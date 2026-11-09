@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { LibraryTree } from '../../sai-home/knowledge/library/model'
-import { mapSkeleton } from '../library/model'
+import { mapSkeleton, shelfKey } from '../library/model'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
@@ -23,17 +23,17 @@ const emptyWeek: WeeklyReview = {
 const saiTree: LibraryTree = {
   domains: [
     {
-      domain: 'Sai', code: 10, count: 23,
+      domain: 'Sai', count: 23,
       topics: [
-        { topic: '商業策略', count: 3, code: 11 },
-        { topic: '檢索', count: 2, code: 12 },
-        { topic: '整體架構', count: 8, code: 13 },
-        { topic: '開發流程', count: 8, code: 14 },
-        { topic: '開發工具', count: 2, code: 15 },
+        { topic: '商業策略', count: 3 },
+        { topic: '檢索', count: 2 },
+        { topic: '整體架構', count: 8 },
+        { topic: '開發流程', count: 8 },
+        { topic: '開發工具', count: 2 },
       ],
-      direct_sources: [{ id: 'loose', title: '不該成為節點', code: '10.01' }],
+      direct_sources: [{ id: 'loose', title: '不該成為節點' }],
     },
-    { domain: '未分類', code: null, count: 1, topics: [{ topic: '雜', count: 1 }] },
+    { domain: '未分類', count: 1, topics: [{ topic: '雜', count: 1 }] },
   ],
 }
 
@@ -121,7 +121,7 @@ describe('shelf skeleton on the star map', () => {
     expect(row).toBeTruthy()
     ;(row as HTMLElement).click()
     await settle()
-    expect(mounted).toEqual({ view: 'shelf', shelf: '12' })
+    expect(mounted).toEqual({ view: 'shelf', shelf: shelfKey('Sai', '檢索') })
   })
 
   it('draws one node when the shelf and a formal domain share a name, and keeps the other concept domain', async () => {

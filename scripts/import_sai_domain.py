@@ -174,15 +174,20 @@ def _why(label: str, item: dict[str, Any]) -> str:
 
 
 def check_shelf_room(base: str, entries: list[Entry]) -> None:
-    """Codes are never reused, so a shelf past the limit fails on the move, after the uploads. Count first."""
+    """A shelf past 8 domains or 9 topics fails on the move, after the uploads. Count first.
+
+    未分類 and 封存 do not take a domain slot. 封存 stays available when the 8 are full.
+    """
     domains = {d["domain"]: d for d in api(base, "GET", "/v1/library")["domains"]}
-    new_domains = {e.domain for e in entries if e.domain not in domains}
-    if len(new_domains) + sum(1 for d in domains.values() if d["code"] and d["code"] < 90) > 8:
-        raise Failure("no free domain code for: " + ", ".join(sorted(new_domains)), 1)
+    open_domains = {name for name in domains if name not in ("未分類", "封存")}
+    new_domains = {e.domain for e in entries if e.domain not in domains and e.domain not in ("未分類", "封存")}
+    if len(open_domains | new_domains) > 8:
+        raise Failure("no room for a new domain: " + ", ".join(sorted(new_domains)), 1)
     for domain in sorted({e.domain for e in entries}):
         have = {t["topic"] for t in domains.get(domain, {}).get("topics", [])}
-        if len(have | {e.topic for e in entries if e.domain == domain}) > 9:
-            raise Failure(f"no free topic code on {domain}", 1)
+        incoming = {e.topic for e in entries if e.domain == domain and e.topic}
+        if len(have | incoming) > 9:
+            raise Failure(f"no room for a new topic on {domain}", 1)
 
 
 def import_new(base: str, entries: list[Entry]) -> dict[str, str]:

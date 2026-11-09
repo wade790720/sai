@@ -283,7 +283,6 @@
 .sn-lib-proposals p { margin: var(--sai-space-2) 0; }
 .sn-lib-proposals s { color: var(--sai-text-3); }
 .sn-lib-sec p.sn-lib-ai { font: 500 var(--sai-fs-10) var(--sai-mono); letter-spacing: 0.08em; color: var(--sai-sem-cognition-soft); }
-.sn-lib-code { display: inline-block; margin-right: var(--sai-space-8); font: 500 var(--sai-fs-11) var(--sai-mono); color: var(--sai-sem-cognition-soft); }
 @media (max-width: 560px) {
   .sn-lib-tools { margin-top: 0; justify-content: flex-start; }
   /* A phone keeps the title and the type; date, state and citations are on the source page. */
@@ -310,8 +309,6 @@
 .sn-lib-job p { margin: 0 0 var(--sai-space-4); }
 .sn-lib-job .sn-lib-actions { padding-top: var(--sai-space-6); border-top: 0; }
 
-/* Owner 2026-10-28: room between the code line and the first section. */
-.sn-lib-drawer .sn-lib-page-code { margin: var(--sai-space-6) 0 var(--sai-space-16); }
 .sn-lib-essence-summary { margin: 0 0 var(--sai-space-12); line-height: 1.75; }
 
 /* A source directly under a domain reads as a file, not a folder. */

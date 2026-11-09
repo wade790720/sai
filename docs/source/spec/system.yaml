@@ -6,12 +6,16 @@ system:
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
-    2026-11-09 (SAI-354, ADR-116): version 0.41. An optional one-way archive
-    copies this Workspace's original bytes into a folder the person names
-    (off by default; domain and topic prefixes are computed when writing
-    and are not stored). The browser downloads the same tree as a zip.
-    The visible name is 檔案庫 / Archive. The shelf stays the store
-    (ADR-103 point 1 amended only for this projection).
+    2026-11-09 (SAI-354, ADR-116; SAI-357, ADR-117): version 0.41.
+    An optional one-way archive copies this Workspace's original bytes into
+    a folder the person names (off by default; domain and topic prefixes are
+    computed when writing and are not stored). The browser downloads the same
+    tree as a zip. The visible name is 檔案庫 / Archive. The shelf stays the
+    store (ADR-103 point 1 amended only for this projection). A shelf is its
+    domain and topic; shelf numbers are gone from storage and from the library
+    screens. Order is the Owner's drag order, or first-shelved order when none
+    is saved, with 未分類 last. The caps stay 8 domains and 9 topics, counted
+    on the live tree. 封存 does not take a domain slot.
     2026-11-08 (SAI-304, ADR-112, Owner approved design r3 2026-11-08): version
     0.40. A claim store (claims) and a topic registry (topics): a claim has its
     own id, is linked to the topics its evidence came from, keeps the Owner's

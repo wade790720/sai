@@ -11,7 +11,6 @@ import {
   proposalChanges,
   quoteLocator,
   reasonKey,
-  withCode,
   withoutDecided,
   sourceListNote,
   type LibraryProposal,
@@ -102,12 +101,6 @@ describe('reorganize proposals (LIBRARY-REORG-001)', () => {
     expect(withoutDecided(list, new Set(['a'])).map((item) => item.id)).toEqual(['b'])
   })
 
-  it('shows a code only when there is one', () => {
-    expect(withCode(21, '護理')).toBe('21 · 護理')
-    expect(withCode('21.03', 'note')).toBe('21.03 · note')
-    expect(withCode(null, '未分類')).toBe('未分類')
-    expect(withCode(undefined, 'x')).toBe('x')
-  })
 })
 
 describe('evidence reasons (LIBRARY-EVIDENCE-001)', () => {

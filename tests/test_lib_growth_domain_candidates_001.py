@@ -117,7 +117,7 @@ def test_reorg_proposes_formal_domain_from_growth_candidates(tmp_path):
     assert proposal["to"]["domain"] == "護理"
     assert "needs_shelf" not in proposal
     assert "merged_from" not in proposal
-    assert reorg.accept(proposal["id"])["code"]
+    assert reorg.accept(proposal["id"])["shelf"]["domain"] == "護理"
     assert library._current(a)["domain"] == "護理"
     assert "護理" in {d["domain"] for d in library.tree()["domains"]}
 
@@ -126,15 +126,11 @@ def test_prior_growth_built_domains_can_be_proposed_for_merge_or_rename(tmp_path
     files = {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}}
     library, _s, ids, _v = _setup(tmp_path, files)
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
-    from sai.knowledge.library_reorg import Codes
-
     # Related pair (core overlap ≥ 2): 酸種麵包配方 → rename into 酸種麵包. Unrelated names stay put.
     growth_names = ["酸種麵包配方", "番茄技巧筆記", "指數策略分析", "單元覆蓋報告", "跑步計畫表單", "電子報文案", "曝光三角基礎", "港口年表整理"]
-    codes = Codes(library)
     for name, sid in zip(growth_names, others):
-        # Sai-placed growth shelves with codes (Owner never confirmed these domains).
+        # Sai-placed growth shelves (Owner never confirmed these domains).
         library.shelve(sid, by="sai", reason="promote", domain=name, topic="t")
-        codes.ensure(name, "t", sid)
     library.domains = _GrowthDomains(growth_names)
     a = ids["note.html"]
     reorg = LibraryReorg(
@@ -159,7 +155,7 @@ def test_prior_growth_built_domains_can_be_proposed_for_merge_or_rename(tmp_path
     assert proposal["reason"].startswith("併入 酸種麵包 / 配方，原名 酸種麵包配方")
     assert proposal.get("rename_domain") == "酸種麵包配方"
     done = reorg.accept(proposal["id"])
-    assert done["code"]
+    assert done["proposal"]["status"] == "ACCEPTED"
     assert library._current(a)["domain"] == "酸種麵包"
 
 
@@ -168,13 +164,9 @@ def test_unrelated_growth_domain_is_not_renamed_when_no_lexical_match(tmp_path):
     files = {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}}
     library, _s, ids, _v = _setup(tmp_path, files)
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
-    from sai.knowledge.library_reorg import Codes
-
     growth_names = ["酸種配方", "番茄技巧", "指數策略", "單元覆蓋", "跑步計畫", "電子報文", "曝光三角", "港口年表"]
-    codes = Codes(library)
     for name, sid in zip(growth_names, others):
         library.shelve(sid, by="sai", reason="promote", domain=name, topic="t")
-        codes.ensure(name, "t", sid)
     library.domains = _GrowthDomains(growth_names)
     a = ids["note.html"]
     reorg = LibraryReorg(
@@ -194,7 +186,7 @@ def test_unrelated_growth_domain_is_not_renamed_when_no_lexical_match(tmp_path):
     out = reorg.reorganize(consent=_ok(reorg))
     assert out["counts"]["needs_shelf"] == 1 and out["counts"]["merged"] == 0
     (proposal,) = out["proposals"]
-    assert proposal["needs_shelf"] == "no_free_domain_code"
+    assert proposal["needs_shelf"] == "domain_full"
     assert "rename_domain" not in proposal and "merged_from" not in proposal
 
 
@@ -224,11 +216,11 @@ def test_owner_confirmed_domain_is_never_auto_merged_or_renamed(tmp_path):
     out = reorg.reorganize(consent=_ok(reorg))
     assert out["counts"]["needs_shelf"] == 1 and out["counts"]["merged"] == 0
     (proposal,) = out["proposals"]
-    assert proposal["needs_shelf"] == "no_free_domain_code"
+    assert proposal["needs_shelf"] == "domain_full"
     assert "merged_from" not in proposal
     with pytest.raises(ReorgError) as err:
         reorg.accept(proposal["id"])
-    assert err.value.code == "no_free_domain_code"
+    assert err.value.code == "domain_full"
 
 
 def test_needs_shelf_candidates_have_own_state_and_do_not_consume_slots(tmp_path):
@@ -280,7 +272,7 @@ def test_needs_shelf_candidates_have_own_state_and_do_not_consume_slots(tmp_path
     assert is_growth_candidate(waiting)
     assert candidate_status(waiting) == CANDIDATE_STATUS_NEEDS_SHELF
     for proposal in out["proposals"]:
-        assert proposal["needs_shelf"] == "no_free_domain_code"
+        assert proposal["needs_shelf"] == "domain_full"
         assert "merged_from" not in proposal
 
 

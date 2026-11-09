@@ -86,7 +86,7 @@ def _placement(ref: str) -> PlacementObservation:
 def test_three_levels_tree_counts_and_search(tmp_path: Path):
     library, _service, _cid, staged = _stage(tmp_path)
     tree = library.tree()
-    assert [set(topic) for domain in tree["domains"] for topic in domain["topics"]] == [{"topic", "count", "code", "topic_id"}] * 2
+    assert [set(topic) for domain in tree["domains"] for topic in domain["topics"]] == [{"topic", "count", "topic_id"}] * 2
     domain = tree["domains"][0]
     assert domain["domain"] == "未分類"
     assert domain["count"] == 2
@@ -243,8 +243,8 @@ def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(reorg_module, "read_jsonl_safe", counting)
     items = {item["id"]: item for item in library.list_sources()}
 
-    assert reads == {"shelves.jsonl": 1, "codes.jsonl": 1, "order.jsonl": 1}
-    assert items[note]["code"] is not None and items[note]["code"] == library.code(note)
+    assert reads == {"shelves.jsonl": 1, "order.jsonl": 1}
+    assert "code" not in items[note]
     assert items[loose]["title"] == "新名字"
     assert (items[note]["citation_count"], items[loose]["citation_count"]) == (1, 0)
 
@@ -388,7 +388,7 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
     try:
         status, tree = _get(f"{base}/v1/library")
         assert status == 200
-        assert tree["domains"][0]["topics"] == [{"topic": "課/週/章", "count": 1, "code": None, "topic_id": None}]
+        assert tree["domains"][0]["topics"] == [{"topic": "課/週/章", "count": 1, "topic_id": None}]
         status, found = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('獨特全文標記')}")
         assert status == 200 and found["count"] == 1 and found["sources"][0]["title"] == "章節筆記"
         status, titled = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('章節筆記')}")
@@ -620,8 +620,8 @@ def test_exact_copies_share_one_key_when_an_interrupted_inventory_resumes(monkey
     assert len(keys) == 1, keys
 
 
-def test_owner_order_is_not_the_code_and_survives_a_new_library(tmp_path: Path):
-    """The order file is its own record. Codes and shelf rows stay as they were."""
+def test_owner_order_survives_a_new_library_and_unclassified_stays_last(tmp_path: Path):
+    """The order file is its own record. With no row, topics stay in the order they were first shelved."""
     root = tmp_path / "knowledge"
     library = Library(WS, root=root)
     library.shelve(_source("s-a", "甲"))
@@ -630,8 +630,9 @@ def test_owner_order_is_not_the_code_and_survives_a_new_library(tmp_path: Path):
     library.reshelve("s-a", domain="工作", topic="後")
     library.reshelve("s-b", domain="工作", topic="前")
     library.reshelve("s-c", domain="工作", topic="前")
+    library.shelve(_source("s-d", "丁"))
     shelves_before = library.file.read_bytes()
-    coded = {item["topic"]: item["code"] for item in library.tree()["domains"][0]["topics"]}
+    assert [item["domain"] for item in library.tree()["domains"]] == ["工作", "未分類"]
     assert [item["topic"] for item in library.tree()["domains"][0]["topics"]] == ["後", "前"]
     on_front = [item["id"] for item in library.list_sources(domain="工作", topic="前")]
     assert on_front == ["s-b", "s-c"]
@@ -640,7 +641,6 @@ def test_owner_order_is_not_the_code_and_survives_a_new_library(tmp_path: Path):
     assert saved["v"] == 1 and saved["by"] == "owner" and saved["ids"] == ["前", "後"]
     topics = library.tree()["domains"][0]["topics"]
     assert [item["topic"] for item in topics] == ["前", "後"]
-    assert {item["topic"]: item["code"] for item in topics} == coded
     library.set_order(kind="sources", domain="工作", topic="前", ids=["s-c", "s-b", "s-a"])
     assert [item["id"] for item in library.list_sources(domain="工作", topic="前")] == ["s-c", "s-b"]
     assert [item["id"] for item in library.list_sources(domain="工作", topic="後")] == ["s-a"]
@@ -656,9 +656,9 @@ def test_owner_order_is_not_the_code_and_survives_a_new_library(tmp_path: Path):
     assert library.file.read_bytes() == shelves_before
 
     reloaded = Library(WS, root=root)
+    assert [item["domain"] for item in reloaded.tree()["domains"]] == ["工作", "未分類"]
     assert [item["topic"] for item in reloaded.tree()["domains"][0]["topics"]] == ["前", "後"]
     assert [item["id"] for item in reloaded.list_sources(domain="工作", topic="前")] == ["s-c", "s-b"]
-    assert {item["topic"]: item["code"] for item in reloaded.tree()["domains"][0]["topics"]} == coded
     assert on_front == ["s-b", "s-c"]
 
 

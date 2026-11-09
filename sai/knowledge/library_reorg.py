@@ -1,15 +1,15 @@
 """LIBRARY-REORG-001. Sai proposes a shelf and a display name; the Owner decides.
 
-Two append-only files sit next to shelves.jsonl (latest row wins):
+proposals.jsonl sits next to shelves.jsonl (latest row wins):
+{id, source_id, from, to, reason, by: sai, status, at, ...}.
+status is PENDING, ACCEPTED, REJECTED or SUPERSEDED.
 
-- proposals.jsonl: {id, source_id, from, to, reason, by: sai, status, at, ...}.
-  status is PENDING, ACCEPTED, REJECTED or SUPERSEDED.
-- codes.jsonl: {kind: domain | topic | source, name, parent, code, at}.
-  A code, once given, is never renumbered.
+A library has at most 8 domains and 9 topics in a domain. 未分類 and 封存
+do not take a domain slot. 封存 is the archive shelf: it stays available
+when the 8 domains are full. Past a limit Sai must use an existing shelf.
 
-Code rule (Johnny.Decimal style): a domain is 10..80 (90 is always 封存),
-a topic is the domain's tens digit plus 1..9 (21..29), a source is
-`<topic>.<two digits>` (21.03). Past a limit Sai must use an existing shelf.
+An old codes.jsonl is ignored. An old proposal row may still carry a code
+or a no_free_*_code reason; reading it does not fail.
 
 Nothing here edits an original, and nothing here accepts on its own.
 The catalogue sent to the model is data, never instructions.
@@ -32,9 +32,12 @@ from sai.knowledge.library import UNCLASSIFIED, _one_label
 _log = logging.getLogger(__name__)
 
 ARCHIVE = "封存"
-ARCHIVE_CODE = 90
-MAX_DOMAINS = 8  # 10..80; 90 is the archive
+MAX_DOMAINS = 8
 MAX_TOPICS = 9
+#: A new shelf past the live cap. Old rows said no_free_domain_code / no_free_topic_code.
+DOMAIN_FULL = "domain_full"
+TOPIC_FULL = "topic_full"
+_LEGACY_CAP = {"no_free_domain_code": DOMAIN_FULL, "no_free_topic_code": TOPIC_FULL}
 MAX_CATALOGUE = 40
 HEAD_CHARS = 300
 MAX_LABEL = 20
@@ -105,145 +108,42 @@ class ReorgError(ValueError):
         self.status = status
 
 
-class CodeIndex:
-    """Shelf codes as read once from codes.jsonl."""
-
-    def __init__(self, rows: list[dict[str, Any]]) -> None:
-        # Keyed by (kind, parent, name). The first domain or topic row wins; a later source row
-        # wins, because it is the number the source got last on that topic.
-        self._rows: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
-        for row in rows:
-            key = (row["kind"], row.get("parent") if row["kind"] != "domain" else None, row.get("name"))
-            try:
-                if row["kind"] == "source" or key not in self._rows:
-                    self._rows[key] = row
-            except TypeError:  # a hand-edited row with a list or object name can never match a lookup
-                continue
-
-    def domain(self, name: str) -> Optional[int]:
-        if name == ARCHIVE:
-            return ARCHIVE_CODE
-        row = self._rows.get(("domain", None, name))
-        return None if row is None else int(row["code"])
-
-    def topic(self, domain: str, name: str) -> Optional[int]:
-        if not name:  # a source directly under the domain is numbered on the domain: 10.01
-            return self.domain(domain)
-        row = self._rows.get(("topic", domain, name))
-        return None if row is None else int(row["code"])
-
-    def source(self, source_id: str, topic_code: Optional[int]) -> Optional[str]:
-        """The source's number on that topic; a source that moved keeps its old number there."""
-        if topic_code is None:
-            return None
-        row = self._rows.get(("source", topic_code, source_id))
-        return None if row is None else str(row["code"])
-
-
-class Codes:
-    """Shelf codes of one Workspace. Read on every call: the file is small."""
-
-    def __init__(self, library: Any) -> None:
-        self.file = library.file.parent / "codes.jsonl"
-        self._lock = library._lock  # one lock per Workspace: every Codes instance shares the library's
-
-    def _rows(self) -> list[dict[str, Any]]:
-        rows, _stats = read_jsonl_safe(self.file)
-        return [r for r in rows if isinstance(r, dict) and r.get("kind") in ("domain", "topic", "source")]
-
-    def index(self) -> CodeIndex:
-        """One read of the file, for a caller that looks up many codes."""
-        return CodeIndex(self._rows())
-
-    def domain(self, name: str) -> Optional[int]:
-        return self.index().domain(name)
-
-    def topic(self, domain: str, name: str) -> Optional[int]:
-        return self.index().topic(domain, name)
-
-    def source(self, source_id: str, topic_code: Optional[int]) -> Optional[str]:
-        return self.index().source(source_id, topic_code)
-
-    def free_domains(self) -> int:
-        """Domain codes not given yet. Codes are never freed, so an emptied domain still holds one."""
-        used = {int(r["code"]) for r in self._rows() if r["kind"] == "domain"}
-        return sum(1 for c in range(10, 10 * MAX_DOMAINS + 1, 10) if c not in used)
-
-    def free_topics(self, domain: str) -> int:
-        d_code = self.domain(domain)
-        if d_code is None:
-            return MAX_TOPICS
-        used = {int(r["code"]) for r in self._rows() if r["kind"] == "topic" and r.get("parent") == domain}
-        return sum(1 for n in range(1, MAX_TOPICS + 1) if d_code + n not in used)
-
-    def missing(self, domain: str, topic: str) -> Optional[str]:
-        """Why this shelf cannot get a code ("no_free_domain_code" / "no_free_topic_code"), or None."""
-        if domain == UNCLASSIFIED:
-            return None
-        if self.domain(domain) is None and not self.free_domains():
-            return "no_free_domain_code"
-        if topic and self.topic(domain, topic) is None and not self.free_topics(domain):
-            return "no_free_topic_code"
+def cap_reason(value: Optional[str]) -> Optional[str]:
+    """The cap error a caller sees. An old no_free_*_code row is the same refusal."""
+    if not value:
         return None
+    return _LEGACY_CAP.get(str(value), str(value))
 
-    def ensure(self, domain: str, topic: str, source_id: str) -> Optional[str]:
-        """Give codes where none exist yet. 未分類 gets none. Returns the source code."""
-        if domain == UNCLASSIFIED:
-            return None
-        with self._lock:
-            rows = self._rows()
-            d_code = self.domain(domain)
-            if d_code is None:
-                used = {int(r["code"]) for r in rows if r["kind"] == "domain"}
-                free = [c for c in range(10, 10 * MAX_DOMAINS + 1, 10) if c not in used]
-                if not free:
-                    return None
-                d_code = free[0]
-                self._append({"kind": "domain", "name": domain, "parent": None, "code": d_code})
-            t_code = self.topic(domain, topic)
-            if t_code is None and topic:
-                used = {int(r["code"]) for r in self._rows() if r["kind"] == "topic" and r.get("parent") == domain}
-                free = [d_code + n for n in range(1, MAX_TOPICS + 1) if d_code + n not in used]
-                if not free:
-                    return None
-                t_code = free[0]
-                self._append({"kind": "topic", "name": topic, "parent": domain, "code": t_code})
-            s_code = self.source(source_id, t_code)
-            if s_code is None:
-                taken = [
-                    int(str(r["code"]).split(".")[1])
-                    for r in self._rows()
-                    if r["kind"] == "source" and r.get("parent") == t_code
-                ]
-                s_code = f"{t_code}.{(max(taken) + 1 if taken else 1):02d}"
-                self._append({"kind": "source", "name": source_id, "parent": t_code, "code": s_code})
-            return s_code
 
-    def reuse_domain_code(self, *, old_name: str, new_name: str) -> Optional[int]:
-        """LIB-GROWTH-DOMAIN-CANDIDATES-001: map a new domain label onto an existing code.
+def counts_as_domain(name: str) -> bool:
+    """封存 keeps the old code-90 place: it is a shelf, and it is not one of the 8."""
+    return name not in (UNCLASSIFIED, ARCHIVE)
 
-        Codes are never freed; renaming a growth-built shelf reuses its code number
-        under the new name so accept does not need a free domain slot.
-        """
-        new_name = _one_label(new_name)
-        old_name = _one_label(old_name)
-        if not new_name or not old_name or new_name == old_name:
-            return self.domain(new_name)
-        existing = self.domain(new_name)
-        if existing is not None:
-            return existing
-        old_code = self.domain(old_name)
-        if old_code is None:
-            return None
-        with self._lock:
-            if self.domain(new_name) is not None:
-                return self.domain(new_name)
-            self._append({"kind": "domain", "name": new_name, "parent": None, "code": old_code})
-            return old_code
 
-    def _append(self, row: dict[str, Any]) -> None:
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        append_jsonl_line(self.file, json.dumps({**row, "at": _now()}, ensure_ascii=False))
+def shelf_full(library: Any, domain: str, topic: str) -> Optional[str]:
+    """domain_full or topic_full when this shelf is new and the live tree is already full."""
+    if domain == UNCLASSIFIED:
+        return None
+    nodes = library.tree()["domains"]
+    names = {node["domain"] for node in nodes if counts_as_domain(node["domain"])}
+    if counts_as_domain(domain) and domain not in names and len(names) >= MAX_DOMAINS:
+        return DOMAIN_FULL
+    if not topic:
+        return None
+    node = next((item for item in nodes if item["domain"] == domain), None)
+    have = {item["topic"] for item in (node["topics"] if node else [])}
+    if topic not in have and len(have) >= MAX_TOPICS:
+        return TOPIC_FULL
+    return None
+
+
+def public_proposal(row: dict[str, Any]) -> dict[str, Any]:
+    """A proposal for an API response. The stored row is left as it was."""
+    out = {key: value for key, value in row.items() if key != "code"}
+    reason = out.get("needs_shelf")
+    if isinstance(reason, str) and reason in _LEGACY_CAP:
+        out["needs_shelf"] = _LEGACY_CAP[reason]
+    return out
 
 
 class LibraryReorg:
@@ -259,7 +159,6 @@ class LibraryReorg:
         self.library = library
         self.router = router
         self.domain_signals = domain_signals if domain_signals is not None else getattr(library, "domain_signals", None)
-        self.codes = Codes(library)
         self.file = library.file.parent / "proposals.jsonl"
         self._lock = threading.RLock()
 
@@ -430,33 +329,24 @@ class LibraryReorg:
                   "over_limit": 0, "merged": 0, "needs_shelf": 0, "rejected_before": 0, "repeat": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
         tree = self.library.tree()["domains"]
-        domains = {d["domain"] for d in tree if d["domain"] not in (UNCLASSIFIED, ARCHIVE)}
+        domains = {d["domain"] for d in tree if counts_as_domain(d["domain"])}
         topics = {d["domain"]: {t["topic"] for t in d["topics"]} for d in tree}
-        # The limit is the codes still free, not the shelves in the tree: codes are never freed.
-        free_domains = self.codes.free_domains()
-        coded_domains: set[str] = set()  # new domain codes this run will take
-        coded_topics: dict[str, set[str]] = {}
         merged_to: dict[str, str] = {}  # a proposed domain past the limit -> the shelf its first source got
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
 
         def fits_domain(d: str) -> bool:
-            """The domain stays inside the tree limit and can still get its code."""
-            if d not in domains and d not in (UNCLASSIFIED, ARCHIVE) and len(domains) >= MAX_DOMAINS:
-                return False
-            return (d == UNCLASSIFIED or d in coded_domains or self.codes.domain(d) is not None
-                    or len(coded_domains) < free_domains)
+            """A domain already counted, 未分類, 封存, or a new one while fewer than 8 are counted."""
+            if d in domains or not counts_as_domain(d):
+                return True
+            return len(domains) < MAX_DOMAINS
 
         def fits(d: str, t: str) -> bool:
-            """The shelf stays inside the tree limits and can still get its codes."""
+            """The shelf stays inside 8 domains and 9 topics a domain."""
             if not fits_domain(d):
                 return False
-            if t not in topics.get(d, set()) and len(topics.get(d, set())) >= MAX_TOPICS:
-                return False
-            if d == UNCLASSIFIED:
-                return True
-            return not (t not in coded_topics.get(d, set()) and self.codes.topic(d, t) is None
-                        and len(coded_topics.get(d, set())) >= self.codes.free_topics(d))
+            have = topics.get(d, set())
+            return t in have or len(have) < MAX_TOPICS
 
         with self._lock:
             existing = self._current() if job_id else {}
@@ -497,7 +387,7 @@ class LibraryReorg:
                         self._growth_rename_target(domain, domains) if not fits_domain(domain) else None
                     )
                     if rename_from:
-                        # Rename the growth shelf into the proposed domain (same code, new name).
+                        # The old domain's place in the cap moves to the new name.
                         rename_domain = rename_from
                         merged_from = {"domain": rename_from, "topic": topic}
                         into = f"{domain} / {topic}"
@@ -512,7 +402,7 @@ class LibraryReorg:
                     else:
                         target = _nearest_shelf(domain, topic, domains, topics, fits, merged_to.get(domain))
                         if target is None:
-                            needs_shelf = "no_free_topic_code" if fits_domain(domain) else "no_free_domain_code"
+                            needs_shelf = TOPIC_FULL if fits_domain(domain) else DOMAIN_FULL
                             reason = _note(f"需要架位：沒有相近的架位，原名 {named}。",
                                            f"Needs a shelf: no close shelf, originally {named}.", named, reason)
                             counts["needs_shelf"] += 1
@@ -528,26 +418,17 @@ class LibraryReorg:
                             reason = _note(f"併入 {into}，原名 {named}。", f"Merged into {into}, originally {named}.",
                                            named, reason)
                             counts["merged"] += 1
-                new_domain = domain not in domains and domain not in (UNCLASSIFIED, ARCHIVE)
-                code_domain = (domain != UNCLASSIFIED and domain not in coded_domains
-                               and self.codes.domain(domain) is None)
-                code_topic = (domain != UNCLASSIFIED and topic not in coded_topics.get(domain, set())
-                              and self.codes.topic(domain, topic) is None)
+                new_domain = domain not in domains and counts_as_domain(domain)
                 target = {"domain": domain, "topic": topic, "title": title}
                 if any(r.get("to") == target for r in self._rejected(sid)):
                     counts["rejected_before"] += 1
                     continue
                 seen.add(sid)
-                if needs_shelf:  # takes no slot and no code: the Owner picks the shelf
-                    code_domain = code_topic = new_domain = False
+                if needs_shelf:  # takes no slot: the Owner picks the shelf
+                    new_domain = False
                 if rename_domain:
-                    # Reuses the old growth domain's code: not a new domain code this run.
-                    code_domain = False
+                    # The cap slot already moved off the old name above.
                     new_domain = domain not in domains
-                if code_domain:
-                    coded_domains.add(domain)
-                if code_topic:
-                    coded_topics.setdefault(domain, set()).add(topic)
                 if new_domain or rename_domain:
                     domains.add(domain)
                 if not needs_shelf:
@@ -567,11 +448,11 @@ class LibraryReorg:
                     "source_id": sid,
                     "from": {"domain": row["domain"], "topic": row["topic"], "title": row["title"]},
                     "to": target,
-                    # LIB-GROWTH-DOMAIN-CAP-001: the shelf the model named, when it had no free code.
+                    # LIB-GROWTH-DOMAIN-CAP-001: the shelf the model named, when the tree was already full.
                     **({"merged_from": merged_from} if merged_from else {}),
                     # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth domain renamed into the proposed label.
                     **({"rename_domain": rename_domain} if rename_domain else {}),
-                    # No slot and nothing close: accept refuses with this code and the Owner picks a shelf.
+                    # No slot and nothing close: accept refuses with this reason and the Owner picks a shelf.
                     **({"needs_shelf": needs_shelf} if needs_shelf else {}),
                     "reason": reason,
                     "by": "sai",
@@ -696,13 +577,13 @@ class LibraryReorg:
                 self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "shelf_changed"})
                 raise ReorgError("stale", 409)
             to = proposal["to"]
-            # LIB-GROWTH-DOMAIN-CANDIDATES-001: renaming a growth domain reuses its code under the new label.
-            if proposal.get("rename_domain"):
-                self.codes.reuse_domain_code(old_name=str(proposal["rename_domain"]), new_name=to["domain"])
-            # Codes are never renumbered or reused: with none left, refuse before anything moves.
-            no_code = proposal.get("needs_shelf") or self.codes.missing(to["domain"], to["topic"])
-            if no_code:
-                raise ReorgError(no_code, 409)
+            # A stored needs_shelf, including an old no_free_*_code row, is refused before anything moves.
+            # A rename keeps the old domain's slot, so it is not a new domain.
+            full = cap_reason(proposal.get("needs_shelf"))
+            if not full and not proposal.get("rename_domain"):
+                full = shelf_full(self.library, to["domain"], to["topic"])
+            if full:
+                raise ReorgError(full, 409)
             old_title = self.library.display_title(sid)
             row = self.library.place(sid, domain=to["domain"], topic=to["topic"],
                                      title=to["title"], reason=f"proposal {proposal_id}")
@@ -712,10 +593,11 @@ class LibraryReorg:
                 self._carry_topic(proposal)
             # The old name becomes an alias, written by the HTTP route: the route is the one alias writer.
             rename = {"source_id": sid, "old_title": old_title} if old_title and old_title != to["title"] else None
-            code = self.codes.ensure(to["domain"], to["topic"], sid)
-            done = {**proposal, "status": ACCEPTED, "at": _now(), "code": code}
+            done = {key: value for key, value in proposal.items() if key != "code"}
+            done["status"] = ACCEPTED
+            done["at"] = _now()
             self._append(done)
-            return {"proposal": done, "shelf": row, "rename": rename, "code": code}
+            return {"proposal": public_proposal(done), "shelf": row, "rename": rename}
 
     def _carry_topic(self, proposal: dict[str, Any]) -> None:
         """ADR-112 §4: a renamed growth domain carries this one source's topic id to the new domain, only when
@@ -744,20 +626,20 @@ class LibraryReorg:
 
     def accept_all(self) -> dict[str, Any]:
         accepted, stale, renames = [], [], []
-        no_code: dict[str, str] = {}
+        over_cap: dict[str, str] = {}
         for proposal in self.pending():
             try:
                 done = self.accept(proposal["id"])
             except ReorgError as exc:
-                if exc.code.startswith("no_free_"):
-                    no_code[proposal["id"]] = exc.code
+                if exc.code in (DOMAIN_FULL, TOPIC_FULL):
+                    over_cap[proposal["id"]] = exc.code
                 else:
                     stale.append(proposal["id"])
                 continue
             accepted.append(done["proposal"])
             if done["rename"]:
                 renames.append(done["rename"])
-        return {"accepted": accepted, "stale": stale, "no_code": no_code, "renames": renames}
+        return {"accepted": accepted, "stale": stale, "over_cap": over_cap, "renames": renames}
 
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
@@ -834,4 +716,7 @@ def parse(text: str) -> Optional[list[Any]]:
     return proposals if isinstance(proposals, list) else None
 
 
-__all__ = ["ARCHIVE", "Codes", "LibraryReorg", "ReorgError", "parse"]
+__all__ = [
+    "ARCHIVE", "DOMAIN_FULL", "LibraryReorg", "MAX_DOMAINS", "MAX_TOPICS", "ReorgError",
+    "TOPIC_FULL", "cap_reason", "parse", "public_proposal", "shelf_full",
+]

@@ -43,7 +43,6 @@ import {
   searchQuery,
   sourceListNote,
   toggleCollapsed,
-  withCode,
   withoutDecided,
   type LibraryPage,
   type EssenceConflict,
@@ -124,7 +123,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [preview, setPreview] = useState<ReorgPreview | null>(null)
   // LIBRARY-JOBS-001: the organize run is a job under a grant; the panel follows it.
   const [job, setJob] = useState<LibraryJob | null>(null)
-  // Proposals that were not applied, with why: 'stale' or a no_free_*_code (codes are never reused).
+  // Proposals that were not applied, with why: 'stale', domain_full, or topic_full.
   const [blocked, setBlocked] = useState<Record<string, string>>({})
   // Changes with every shelf or page switch, so a late answer for an old view is dropped.
   const viewTicket = useRef(0)
@@ -428,8 +427,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       setProposals((list) => withoutDecided(list, new Set([id])))
       if (decision === 'accept') refresh()
     } catch (err) {
-      // 409: the shelf changed after the suggestion, or no code is left; the server applied nothing.
-      const why = err instanceof RuntimeHttpError && err.code?.startsWith('no_free_') ? err.code : 'stale'
+      // 409: the shelf changed after the suggestion, or the live cap is full; the server applied nothing.
+      const why = err instanceof RuntimeHttpError && (err.code === 'domain_full' || err.code === 'topic_full') ? err.code : 'stale'
       setBlocked((prev) => ({ ...prev, [id]: why }))
     }
   }
@@ -438,7 +437,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setReorgBusy(true)
     try {
       const result = await runtimeLibraryAcceptAll()
-      const left: Record<string, string> = { ...(result.no_code ?? {}) }
+      const left: Record<string, string> = { ...(result.over_cap ?? {}) }
       for (const id of result.stale) left[id] = 'stale'
       setBlocked(left)
       setProposals((list) => list.filter((item) => item.id in left))
@@ -479,7 +478,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     aria-current={domain === item.domain && !topic ? 'true' : undefined}
                     onClick={() => openShelf(item.domain, '')}
                   >
-                    <span className="sn-lib-title">{withCode(item.code, item.domain)}</span>
+                    <span className="sn-lib-title">{item.domain}</span>
                     <span className="sn-lib-count">{item.count}</span>
                   </button>
                 </div>
@@ -505,7 +504,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                           aria-current={pageId === row.id ? 'true' : undefined}
                           onClick={() => { openShelf(item.domain, ''); setPageId(row.id) }}
                         >
-                          <span className="sn-lib-title">{withCode(row.code ?? null, row.title)}</span>
+                          <span className="sn-lib-title">{row.title}</span>
                         </button>
                       </li>
                     ))}
@@ -811,10 +810,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           {renameError && <p className="sn-lib-err" data-testid="lib-rename-error">{t('library.renameFailed')}</p>}
           {page && (
             <>
-              {(page.code || (page.original_title && page.original_title !== page.title)) && (
-                <p className="sn-lib-note sn-lib-page-code" data-testid="lib-page-code">
-                  {page.code && <span className="sn-lib-code">{page.code}</span>}
-                  {page.original_title && page.original_title !== page.title && t('library.originalTitle', { title: page.original_title })}
+              {page.original_title && page.original_title !== page.title && (
+                <p className="sn-lib-note" data-testid="lib-original-title">
+                  {t('library.originalTitle', { title: page.original_title })}
                 </p>
               )}
               {page.same_bytes_as && (
@@ -1002,7 +1000,7 @@ function DomainTopics({ topics, domainName, currentDomain, currentTopic, picked,
 }) {
   const { t } = useTranslation('saiShell')
   const [failed, setFailed] = useState(false)
-  const sig = topics.map((row) => `${row.topic}:${row.count}:${row.code ?? ''}`).join('\0')
+  const sig = topics.map((row) => `${row.topic}:${row.count}`).join('\0')
   const draft = useDraftRows(topics, sig)
   const rows = draft.rows
 
@@ -1043,7 +1041,7 @@ function DomainTopics({ topics, domainName, currentDomain, currentTopic, picked,
               else onOpen(domainName, row.topic)
             }}
           >
-            <span className="sn-lib-title">{withCode(row.code, row.topic)}</span>
+            <span className="sn-lib-title">{row.topic}</span>
             <span className="sn-lib-count">{row.count}</span>
           </button>
         </li>
@@ -1066,7 +1064,7 @@ function OrderedSources({ sources, domainName, topicName, canOrder, picked, page
   onOrderError: (failed: boolean) => void
 }) {
   const { t } = useTranslation('saiShell')
-  const sig = sources.map((source) => `${source.id}:${source.title}:${source.code ?? ''}:${source.topic}`).join('\0')
+  const sig = sources.map((source) => `${source.id}:${source.title}:${source.topic}`).join('\0')
   const draft = useDraftRows(sources, sig)
   const rows = draft.rows
 
@@ -1112,11 +1110,10 @@ function OrderedSources({ sources, domainName, topicName, canOrder, picked, page
               data-domain={source.domain}
               data-topic={source.topic}
               data-title={source.title}
-              data-code={source.code ?? ''}
               aria-current={pageId === source.id ? 'true' : undefined}
               onClick={() => onOpen(source.id)}
             >
-              <span className="sn-lib-title">{source.code && <span className="sn-lib-code">{source.code}</span>}{source.title}</span>
+              <span className="sn-lib-title">{source.title}</span>
               <span className="sn-lib-kind">{kindLabel(t, source.source_kind)}</span>
               <span className="sn-lib-meta">{day ?? '—'}</span>
               <span className="sn-lib-meta">{source.active ? t('library.active') : t('library.staged')}</span>

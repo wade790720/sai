@@ -12,7 +12,7 @@ import type { EssenceResult } from '../../../lib/runtimeApi'
 import type { LibraryProposal, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
 import { ShowMockContext } from '../mock'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
-import type { LibraryRoute } from './model'
+import { shelfKey, type LibraryRoute } from './model'
 import type { LibraryStore } from './useLibraryData'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -20,10 +20,11 @@ import type { LibraryStore } from './useLibraryData'
 type Call = { method: string; url: string; body: Record<string, unknown> | null }
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
 
-const tree: LibraryTree = { domains: [{ domain: '系統', code: 10, count: 2, topics: [{ topic: '邊界', count: 2, code: 11 }] }] }
+const SHELF = shelfKey('系統', '邊界')
+const tree: LibraryTree = { domains: [{ domain: '系統', count: 2, topics: [{ topic: '邊界', count: 2 }] }] }
 const sources: LibrarySource[] = [
-  { id: 'a', title: 'SPEC.yaml', code: '11.01', source_kind: 'FILE', imported_at: '2026-11-05T00:00:00Z', active: true, citation_count: 12, domain: '系統', topic: '邊界' },
-  { id: 'source.ingest.run1', title: '新筆記.md', code: '11.02', source_kind: 'FILE', imported_at: '2026-11-06T00:00:00Z', active: false, citation_count: 0, domain: '系統', topic: '邊界' },
+  { id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', imported_at: '2026-11-05T00:00:00Z', active: true, citation_count: 12, domain: '系統', topic: '邊界' },
+  { id: 'source.ingest.run1', title: '新筆記.md', source_kind: 'FILE', imported_at: '2026-11-06T00:00:00Z', active: false, citation_count: 0, domain: '系統', topic: '邊界' },
 ]
 const saved: EssenceResult = {
   ok: true, summary: 'Kernel 是契約。', at: '2026-11-05T00:00:00Z', stances: [], dropped: 0, used: ['a'],
@@ -64,7 +65,7 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
     }
     if (url.endsWith('/v1/library/order')) return json(opts.orderFails ? { error: 'no' } : { ok: true }, opts.orderFails ? 400 : 200)
     if (url.includes('/v1/library/sources/')) return json({ source: {
-      id: 'a', title: 'SPEC.yaml', code: '11.01', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
+      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
       domain: '系統', topic: '邊界', by: 'sai', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
@@ -110,12 +111,12 @@ const click = async (el: Element | null | undefined) => {
 const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelectorAll(sel)].find((x) => x.textContent?.includes(text))
 
 describe('library home', () => {
-  it('shows totals, shelves in code order with spines, what needs the Owner, and links that the engine routes', async () => {
+  it('shows totals, shelves in tree order with spines, what needs the Owner, and links that the engine routes', async () => {
     stub([])
     const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['邊界', { ...saved, stale: true }]]) }))
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('2 份來源1 個領域1 個主題12 次被回答引用')
     const shelf = el.querySelector('[data-testid="v85-lib-shelf"]')
-    expect(shelf?.getAttribute('data-go')).toBe('shelf:11')
+    expect(shelf?.getAttribute('data-go')).toBe(`shelf:${SHELF}`)
     expect(shelf?.querySelectorAll('.spines i')).toHaveLength(2)
     expect(shelf?.querySelectorAll('.spines i.stg')).toHaveLength(1)
     expect(shelf?.querySelector('.etag')?.textContent).toBe('精華過時')
@@ -147,7 +148,7 @@ describe('library home', () => {
 describe('shelf essence', () => {
   it('labels each sentence with its evidence and shows conflicts with both sides', async () => {
     stub([], { essence: saved })
-    const el = await draw({ view: 'shelf', shelf: '11' }, store())
+    const el = await draw({ view: 'shelf', shelf: SHELF }, store())
     const labels = [...el.querySelectorAll('[data-testid="v85-essence-sentence"] .lev')].map((x) => x.textContent)
     expect(labels).toEqual(['有引文', '推論', '證據不足'])
     expect(el.querySelector('[data-testid="v85-essence-sentence"] blockquote')?.textContent).toContain('SPEC.yaml · 第 4 段「decided by the server」')
@@ -163,7 +164,7 @@ describe('shelf essence', () => {
     const calls: Call[] = []
     stub(calls, { essence: null })
     const lib = store()
-    const el = await draw({ view: 'shelf', shelf: '11' }, lib)
+    const el = await draw({ view: 'shelf', shelf: SHELF }, lib)
     await click(el.querySelector('[data-testid="v85-essence-ask"]'))
     expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('2 份')
     expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('3 次')
@@ -190,7 +191,7 @@ describe('shelf essence', () => {
         unread: [{ id: 'missing', title: '還沒讀的筆記' }],
       },
     })
-    const el = await draw({ view: 'shelf', shelf: '11' }, store())
+    const el = await draw({ view: 'shelf', shelf: SHELF }, store())
     expect(el.querySelector('[data-testid="v85-essence-coverage"]')?.textContent).toContain('280')
     expect(el.querySelector('[data-testid="v85-essence-coverage"]')?.textContent).toContain('4000')
     expect(el.querySelector('[data-testid="v85-essence-unread"]')?.textContent).toContain('還沒讀的筆記')
@@ -202,7 +203,7 @@ describe('source page', () => {
     stub([])
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
-    expect(el.querySelector('.over')?.textContent).toBe('檔案庫 · 11 邊界 · 11.01')
+    expect(el.querySelector('.over')?.textContent).toBe('檔案庫 · 邊界')
     expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
     expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
     expect(el.querySelector('.lrev a')?.getAttribute('data-go')).toBe('src:a0')
@@ -233,8 +234,8 @@ describe('source page', () => {
     stub(calls, { orderFails: true })
     const two: LibraryTree = {
       domains: [{
-        domain: '系統', code: 10, count: 2,
-        topics: [{ topic: '邊界', count: 2, code: 11 }, { topic: '活文件', count: 0, code: 12 }],
+        domain: '系統', count: 2,
+        topics: [{ topic: '邊界', count: 2 }, { topic: '活文件', count: 0 }],
       }],
     }
     const el = await draw({}, store({ tree: two }))
