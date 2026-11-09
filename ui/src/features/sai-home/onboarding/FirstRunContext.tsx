@@ -55,9 +55,14 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
   // People often type the whole sentence ("我是插畫家"); drop the frame's own opening so it is not said twice.
   const withoutPrefix = (text: string, key: ChoiceKey) => {
     let out = text.trim()
-    for (const frame of [`first.context.${key}Sentence`, 'first.context.profileOtherSentence']) {
-      const prefix = t(frame, { list: '' }).trim()
-      if (prefix && out.toLowerCase().startsWith(prefix.toLowerCase())) out = out.slice(prefix.length).replace(/^[\s:：,，]+/, '')
+    const frames = key === 'profile' ? ['first.context.profileSentence', 'first.context.profileOtherSentence'] : [`first.context.${key}Sentence`]
+    for (const frame of frames) {
+      // Without its closing colon, so "我現在在做一個 app" matches "我現在在做：" too.
+      const prefix = t(frame, { list: '' }).replace(/[\s:：,，]+$/, '')
+      const rest = out.slice(prefix.length)
+      // A Latin prefix must end on a word boundary: "I amateur" is not "I am" + "ateur".
+      const boundary = !/[a-z]$/i.test(prefix) || !/^[a-z]/i.test(rest)
+      if (prefix && boundary && out.toLowerCase().startsWith(prefix.toLowerCase())) out = rest.replace(/^[\s:：,，]+/, '')
     }
     return out
   }

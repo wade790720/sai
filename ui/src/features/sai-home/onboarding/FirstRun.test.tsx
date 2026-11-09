@@ -185,6 +185,7 @@ describe('first run', () => {
     ['zh-TW', '其他', '插畫家', '我是插畫家'],
     ['en', 'Other', 'Illustrator', 'Who I am: Illustrator'],
     ['en', 'Other', 'I am an illustrator', 'Who I am: an illustrator'],
+    ['en', 'Other', 'I amateur photographer', 'Who I am: I amateur photographer'],
   ])('%s 其他 "%s" typed as "%s" is written as "%s" without a doubled opening', async (lang, other, typed, written) => {
     stub()
     await act(async () => { await i18n.changeLanguage(lang) })
@@ -193,6 +194,25 @@ describe('first run', () => {
     await click(lang === 'en' ? 'Skip' : '略過')
     const profile = [...document.querySelectorAll('fieldset')][0]
     await act(async () => { [...profile.querySelectorAll<HTMLLabelElement>('.sn-set-first__choice')].find((l) => l.textContent === other)!.querySelector('input')!.click() })
+    await type(otherInput()!, typed)
+    await click(lang === 'en' ? 'Save and continue' : '寫入並繼續')
+    await settle()
+    const posts = calls.filter((c) => c.url.endsWith('/v1/context') && c.method === 'POST')
+    expect(posts.map((c) => (c.body as { content: string }).content)).toEqual([written])
+  })
+
+  it.each([
+    ['zh-TW', '其他', '我現在在做一個 app', '我現在在做：一個 app'],
+    ['zh-TW', '其他', '我是社團幹部', '我現在在做：我是社團幹部'],
+    ['en', 'Other', 'Right now I am working on a game', 'Right now I am working on: a game'],
+  ])('%s project 其他 "%s" typed as "%s" is written as "%s"', async (lang, other, typed, written) => {
+    stub()
+    await act(async () => { await i18n.changeLanguage(lang) })
+    await draw()
+    await click(lang === 'en' ? 'Next' : '下一步')
+    await click(lang === 'en' ? 'Skip' : '略過')
+    const project = [...document.querySelectorAll('fieldset')][1]
+    await act(async () => { [...project.querySelectorAll<HTMLLabelElement>('.sn-set-first__choice')].find((l) => l.textContent === other)!.querySelector('input')!.click() })
     await type(otherInput()!, typed)
     await click(lang === 'en' ? 'Save and continue' : '寫入並繼續')
     await settle()
