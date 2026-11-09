@@ -185,6 +185,19 @@
     "olderFailed": "Earlier changes could not be read.",
     "end": "No earlier changes.",
     "open": "Still open",
-    "staged": "{{count}} new sources wait for your decision"
+    "staged": "{{count}} new sources wait for your decision",
+    "together": {
+      "today": "We just met today",
+      "walked": "We have been together for {{span}}",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "join": "{{a}} and {{b}}",
+      "conversations_one": "{{count}} conversation",
+      "conversations_other": "{{count}} conversations"
+    }
   }
 }

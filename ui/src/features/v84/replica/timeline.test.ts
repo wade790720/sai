@@ -29,6 +29,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
+  together: null,
   timeline: {
     load: () => Promise.resolve([]),
     resolve: (rows) => resolveChanges(rows, look),

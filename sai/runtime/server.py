@@ -2418,6 +2418,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._daily(200, lambda: core.daily_recall(path[len("/v1/daily/"):-len("/recall")], offset))
             return
 
+        if path == "/v1/workspace/together":
+            offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
+            if offset is None:
+                self._json(400, {"ok": False, "error": "invalid_tz_offset"})
+                return
+            self._json(200, {"ok": True, **core.together(offset)})
+            return
+
         if path == "/v1/activity/year":
             days = self._bounded_int(qs, "days", 371, 1, 400)
             offset = self._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)

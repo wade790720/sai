@@ -53,6 +53,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
+  together: null,
   timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
   ...over,
 })
@@ -469,7 +470,6 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
     expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)
     expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
-    expect(root.querySelector<HTMLElement>('.since')?.hidden).toBe(false)
     expect(root.querySelector('#terrain')?.getAttribute('data-mock')).toBeTruthy()
     await h.go('doc:chats')
     await settle()

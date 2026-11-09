@@ -1137,6 +1137,7 @@ nodes:
       - SAI-300
       - SAI-339
       - SAI-335
+      - SAI-333
     depends_on:
       - v4-home
     serves:

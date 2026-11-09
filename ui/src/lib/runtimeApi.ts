@@ -1324,6 +1324,13 @@ export async function runtimeWorldDistricts(): Promise<Record<string, WorldDistr
   return (await fetchJson<{ districts: Record<string, WorldDistrict> }>(`/v1/world/districts?tz_offset_minutes=${-new Date().getTimezoneOffset()}`)).districts
 }
 
+export interface Together { since: string | null; today: string; conversations: number }
+
+/** `since` is the local date of the earliest real record, null while there is none. */
+export async function runtimeTogether(): Promise<Together> {
+  return fetchJson<Together>(`/v1/workspace/together?tz_offset_minutes=${-new Date().getTimezoneOffset()}`)
+}
+
 export async function runtimeSetDomainAutomation(id: string, automation: DistrictAutomation): Promise<void> {
   await fetchJson(`/v1/world/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ automation }) })
 }

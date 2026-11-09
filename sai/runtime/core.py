@@ -2398,6 +2398,23 @@ class SaiCore:
             reviews=self.daily.list_reviews(self.workspace_id),
             capture_times=[e.created_at for e in self.excerpts.list(workspace_id=self.workspace_id, limit=100_000)])
 
+    def together(self, offset_minutes: int) -> dict[str, Any]:
+        """The local date of the earliest real record (conversation, source or personal context) and today's.
+
+        `since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
+        from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+        from sai.knowledge.claims import _pc_chains
+
+        threads = self.list_threads(limit=1_000_000)
+        items = [chain[0].created_at for chain in _pc_chains(self.personal_context, self.workspace_id).values()
+                 if chain[-1].status == "active"]
+        stamps = [t["created_at"] for t in threads] + items + [self.library.earliest_shelved_at()]
+        days = [d for d in (daily_mod.local_date(str(s), offset_minutes) for s in stamps if s) if d]
+        today = (_dt.now(_tz.utc) + _td(minutes=offset_minutes)).date()
+        return {"since": min(days).isoformat() if days else None, "today": today.isoformat(),
+                "conversations": len(threads)}
+
     # --- SAI-V4-PRODUCTION-M6b: growth loop (ADR-068) -----------------------
 
     def memory_list(self, *, kind: Optional[str], status: Optional[str], limit: int) -> list[dict[str, Any]]:

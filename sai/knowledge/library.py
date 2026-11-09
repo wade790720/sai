@@ -411,6 +411,12 @@ class Library:
                             "direct_sources": direct_sources, "count": len(roots_in[domain]), "topics": topics})
         return {"domains": domains}
 
+    def earliest_shelved_at(self) -> Optional[str]:
+        rows = self._rows()
+        gone = {source_id for source_id, row in self._current_map(rows).items() if row.get("withdrawn")}
+        stamps = [str(row["at"]) for row in rows if row.get("at") and str(row["source_id"]) not in gone]
+        return min(stamps) if stamps else None
+
     def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
         """Search matches the display name, the original title, an alias (an old name), the code or the text."""
         want_domain = _one_label(domain)
