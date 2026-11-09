@@ -36,7 +36,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 
 1. **The ticket is the contract**: scope, 不做, acceptance and protected paths come from the Notion ticket (see Ticket format). Do not widen scope; report what you did not do.
 2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. Never merge a branch into `main` locally. To bring a branch up to date, use `git rebase main`, never `git merge main` (it moves LOG rows).
-3. **Protected paths** (architect's; touch only when the ticket says so): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/02-how-sai-works/**`, `docs/handbook/05-tester/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
+3. **Protected paths** (architect's; touch only when the ticket says so; a PR edits only its ticket's ROADMAP node): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/02-how-sai-works/**`, `docs/handbook/05-tester/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
 4. **No model calls in tests** (mock provider). **No writes to the real `data/`.** Never stop or restart the Owner runtime on 8787.
 5. **Checks before a PR: run only what the change touches.**
    - Python (`sai/`, `tests/`, `scripts/`, `config/`): `pytest -q -m quick`.
@@ -47,7 +47,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 6. **Closing a ticket has two levels.**
    - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
    - **Everything else**: one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
-   - **Notion status follows the work.** Start: In Progress. PR open: Review. The PR also updates the ticket's ROADMAP node and runs `python docs/atlas/sync_progress.py`. After the merge: Done, and append the report to the ticket.
+   - **Notion status follows the work.** Start: In Progress. PR open: Review. After merge: Done, append the report to the ticket; the architect runs `python docs/atlas/sync_progress.py`.
 7. Use Taiwan punctuation in zh-TW prose, and no ADR or SPEC codes in 00/01 pages.
 8. A ticket that changes what a person sees or does ends its report with `## 測試指引`: steps for the matching `docs/handbook/05-tester/` page (click path, exact UI labels, expected result, what not to do). The architect edits that page; the executor does not. With no visible change, write `測試指引：無`.
 9. **One ticket, one session**, to keep context small. Sessions can run at the same time; a ticket waits for another ticket's PR only when its `Depends On` names it. Each session works on its own branch (a worktree when sessions share a checkout). When the ticket's PR merges, end that session; do not take the next ticket there. Subagents for parts of the same ticket are fine.
