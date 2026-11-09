@@ -39,7 +39,8 @@
     "conceptsHeading": "Concepts",
     "topicsHeading": "Topics",
     "undrafted": "Not distilled yet",
-    "nameSep": ", "
+    "nameSep": ", ",
+    "refined": "Refined {{done}}/{{total}}"
   },
   "chats": {
     "yours": "Your conversations",

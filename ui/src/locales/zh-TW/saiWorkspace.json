@@ -39,7 +39,8 @@
     "conceptsHeading": "概念",
     "topicsHeading": "主題",
     "undrafted": "還沒提煉",
-    "nameSep": "、"
+    "nameSep": "、",
+    "refined": "已提煉 {{done}}／{{total}}"
   },
   "chats": {
     "yours": "你的對話",

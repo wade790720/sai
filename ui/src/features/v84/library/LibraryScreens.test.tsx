@@ -64,6 +64,40 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
       }
     }
     if (url.endsWith('/v1/library/order')) return json(opts.orderFails ? { error: 'no' } : { ok: true }, opts.orderFails ? 400 : 200)
+    if (url.includes('/v1/library/refined/')) {
+      return json({
+        ok: true,
+        refined: {
+          v: 1, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/1',
+          provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED',
+          body: { paragraphs: [{ text: '重排後的一句。[1]', citations: [1], label: 'ok' }] },
+          editor_notes: { status: 'empty' },
+          references: [{ n: 1, source_id: 'a', segment_id: 'segment.0001', text: '開頭' }],
+          omitted: [{ segment_id: 'segment.0002', text: '省略的一段' }],
+        },
+      })
+    }
+    if (url.includes('/sources/') && url.includes('/refine') && method === 'GET') {
+      return json({
+        ok: true,
+        preview: {
+          ok: true, purpose: 'library_refine', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'],
+          source_id: 'a', title: 'SPEC.yaml', content_hash: 'h1', windows: 1, chars: 40, calls: 1,
+          scope: 'scope-a', sources: [{ id: 'a', content_hash: 'h1' }],
+        },
+        result: null,
+      })
+    }
+    if (url.includes('/sources/') && url.includes('/refine') && method === 'POST') {
+      return json({
+        v: 1, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/1',
+        provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED', ok: true,
+        body: { paragraphs: [{ text: '重排後的一句。[1]', citations: [1], label: 'ok' }] },
+        editor_notes: { status: 'empty' },
+        references: [{ n: 1, source_id: 'a', segment_id: 'segment.0001', text: '開頭' }],
+        omitted: [],
+      })
+    }
     if (url.includes('/v1/library/sources/')) return json({ source: {
       id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
@@ -264,6 +298,37 @@ describe('source page', () => {
     await act(async () => { input.form?.requestSubmit(); await new Promise((r) => setTimeout(r, 0)) })
     expect(calls.find((c) => c.url.endsWith('/v1/library/sources/a/aliases'))?.body).toEqual({ alias: 'Spec' })
     expect(byText(el, '.lc', 'Spec')).toBeTruthy()
+  })
+
+  it('opens 整編 consent listing provider and chain, then saves a refined draft', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    const consent = el.querySelector('[data-testid="v85-refine-consent"]')
+    expect(consent?.textContent).toContain('qwen')
+    expect(consent?.textContent).toContain('qwen-a')
+    const agree = el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!
+    await act(async () => { agree.click() })
+    await click(el.querySelector('[data-testid="v85-refine-send"]'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    const post = calls.find((c) => c.method === 'POST' && c.url.includes('/refine'))
+    expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', provider: 'qwen' } })
+    expect(el.querySelector('[data-testid="v85-open-refined"]')?.getAttribute('data-go')).toBe('refined:ref_1')
+  })
+})
+
+describe('refined page', () => {
+  it('shows body citations, empty editor notes, omitted segments and 看原文', async () => {
+    stub([])
+    const el = await draw({ view: 'refined', refined: 'ref_1' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-testid="v85-refined-page"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('重排後的一句')
+    expect(el.querySelector('[data-testid="v85-refined-notes"]')?.textContent).toContain('還沒有補充')
+    expect(el.querySelector('[data-testid="v85-refined-omitted"]')?.textContent).toContain('省略的一段')
+    expect(el.querySelector('[data-testid="v85-refined-see-original"]')?.getAttribute('data-go')).toBe('src:a')
   })
 })
 

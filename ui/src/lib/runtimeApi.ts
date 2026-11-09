@@ -459,6 +459,82 @@ export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
   return body.source
 }
 
+export interface RefinePreview {
+  ok: boolean
+  error?: string | null
+  purpose: string
+  provider: string | null
+  model: string | null
+  chain: string[]
+  source_id: string
+  title?: string
+  content_hash?: string
+  windows: number
+  chars: number
+  calls: number
+  scope: string
+  sources: { id: string; content_hash: string | null }[]
+}
+
+export interface RefinedParagraph {
+  text: string
+  citations: number[]
+  label: 'ok' | 'INSUFFICIENT'
+  reason?: string | null
+}
+
+export interface RefinedDocument {
+  v: number
+  id: string
+  sources: { id: string; content_hash: string | null }[]
+  source_id?: string
+  content_hash?: string
+  pipeline: string
+  provider: string | null
+  model: string | null
+  chain?: string[]
+  at?: string
+  status: string
+  ok?: boolean
+  partial?: boolean
+  body: { paragraphs: RefinedParagraph[] }
+  editor_notes: { status: string }
+  references: { n: number; source_id: string; segment_id: string; text: string; page?: number | null; heading?: string | null }[]
+  omitted: { segment_id: string; text: string; page?: number | null; heading?: string | null }[]
+  stale?: boolean
+  stale_reason?: string | null
+  counts?: Record<string, number>
+}
+
+export async function runtimeLibraryRefineGet(id: string): Promise<{ preview: RefinePreview; result: RefinedDocument | null }> {
+  const body = await fetchJson<{ preview: RefinePreview; result: RefinedDocument | null }>(
+    `/v1/library/sources/${encodeURIComponent(id)}/refine`,
+  )
+  return { preview: body.preview, result: body.result ?? null }
+}
+
+export async function runtimeLibraryRefine(id: string, preview: RefinePreview): Promise<RefinedDocument> {
+  const consent = {
+    purpose: preview.purpose,
+    provider: preview.provider,
+    model: preview.model,
+    chain: preview.chain,
+    scope: preview.scope,
+    windows: preview.windows,
+    calls: preview.calls,
+    sources: preview.sources,
+  }
+  return fetchJson<RefinedDocument>(`/v1/library/sources/${encodeURIComponent(id)}/refine`, {
+    method: 'POST',
+    body: JSON.stringify({ consent }),
+  })
+}
+
+export async function runtimeLibraryRefined(id: string): Promise<RefinedDocument> {
+  const body = await fetchJson<{ refined: RefinedDocument }>(`/v1/library/refined/${encodeURIComponent(id)}`)
+  return body.refined
+}
+
 export interface EssenceSentence {
   text: string
   source_ids: string[]

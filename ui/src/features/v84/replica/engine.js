@@ -22,7 +22,7 @@ const MOCK=!!ADAPT.mock;
 const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
-function __topicTuple(c){return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf]:['rc_'+c.id,c.label,c.n,'']}
+function __topicTuple(c){return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n]:['rc_'+c.id,c.label,c.n,'',0,0]}
 function __applyReal(DIST,mk){(ADAPT.domains||[]).forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);DIST.push(mk({id:'r_'+i,l:r.label,ang:ADAPT.domains.length===1?0:-70+i*140/(ADAPT.domains.length-1),orb:i%2?420:340,src:r.count,unit,conf:null,q:0,real:1,rid:r.id,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
@@ -34,10 +34,10 @@ function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" da
 function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、概念數與概念、連結線、未知的邊界、待歸架。<br>${MK} 軌道距離（多常來）、進度弧、你這一側、地形。</p>`}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
-const LIBDOCS=new Set(['lib','shelf','src','intake','reorg']);
-const LIB={T:null,S:null,D:null};
-function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D})}
-async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;await openDoc('shelf')}else if(k==='src'){LIB.S=id;await openDoc('src')}else{LIB.D=id||null;await openDoc('lib')}}
+const LIBDOCS=new Set(['lib','shelf','src','intake','reorg','refined']);
+const LIB={T:null,S:null,D:null,R:null};
+function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R})}
+async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;LIB.R=null;await openDoc('shelf')}else if(k==='src'){LIB.S=id;LIB.R=null;await openDoc('src')}else if(k==='refined'){LIB.R=id;await openDoc('refined')}else{LIB.D=id||null;LIB.R=null;await openDoc('lib')}}
 const __ST={real:['chip.real','v84r-realchip'],part:['chip.partial','v84r-partchip'],mock:['chip.mock','v84r-mockchip']};
 const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${T(__ST[s][0])}</em>`:'';
 function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}　${__st('part')} ${T('index.count',{count:c.part})}　${__st('mock')} ${T('index.count',{count:c.mock})}</p>`}
@@ -87,7 +87,7 @@ const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.coun
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
 const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,shelf:t[3]||''}}
-function topicSat(t){return t[3]?`${t[1]} · ${t[2]} · ${T('map.undrafted')}`:`${t[1]} · ${t[2]}`}
+function topicSat(t){return t[3]?`${t[1]} · ${t[2]} · ${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}`:`${t[1]} · ${t[2]}`}
 function openMapped(id){const top=TOP[id];if(!top)return;if(top.shelf){libOpen('shelf',top.shelf);return}FT=id;FD=top.d;go('topic')}
 const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
@@ -193,7 +193,7 @@ function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',
 
 /* ───────── 文件 ───────── */
 const DOCS={
- lib:()=>'<div id="v85lib" class="v85lib"></div>',shelf:()=>'<div id="v85lib" class="v85lib"></div>',src:()=>'<div id="v85lib" class="v85lib"></div>',intake:()=>'<div id="v85lib" class="v85lib"></div>',reorg:()=>'<div id="v85lib" class="v85lib"></div>',
+ lib:()=>'<div id="v85lib" class="v85lib"></div>',shelf:()=>'<div id="v85lib" class="v85lib"></div>',src:()=>'<div id="v85lib" class="v85lib"></div>',intake:()=>'<div id="v85lib" class="v85lib"></div>',reorg:()=>'<div id="v85lib" class="v85lib"></div>',refined:()=>'<div id="v85lib" class="v85lib"></div>',
  letter:()=>`<div class="ghead">${orbHTML('m')}<div><div class="dateline">${esc(ADAPT.dateline)}</div>
 <h1 class="greet">${esc(ADAPT.greeting)}</h1></div></div>
 <p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
@@ -410,7 +410,7 @@ ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.
 ${MOCK?`<div class="v84r-mockblock" data-mock="自動化的實際動作：Sai 照這個選擇去整理"><p class="expl">${AUTO_EXPL[ai]}</p></div>`:''}
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function topicBlocks(d){
- const row=(t,shelf)=>`<li data-t="${t[0]}">${esc(t[1])}${shelf?` <em>${T('map.undrafted')}</em>`:''}<span>${shelf?T('district.sources',{count:t[2]}):(d.real?T('topic.sources',{count:t[2]}):t[2]+' 份')}</span></li>`;
+ const row=(t,shelf)=>`<li data-t="${t[0]}">${esc(t[1])}${shelf?` <em>${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}</em>`:''}<span>${shelf?T('district.sources',{count:t[2]}):(d.real?T('topic.sources',{count:t[2]}):t[2]+' 份')}</span></li>`;
  const shelf=d.topics.filter(t=>t[3]),rest=d.topics.filter(t=>!t[3]);
  return `${shelf.length?`<h4>${T('map.topicsHeading')}</h4><ul class="rec">${shelf.map(t=>row(t,1)).join('')}</ul>`:''}${rest.length?`<h4>${d.real?T('map.conceptsHeading')+' '+REAL():'主題'}</h4><ul class="rec">${rest.map(t=>row(t,0)).join('')}</ul>`:''}`}
 function setAuto(d,i){NUDGED=true;
@@ -825,7 +825,7 @@ wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
  const g=e.target.closest('[data-go]');if(g&&!e.target.closest('.opt'))goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
- if(k==='shelf'||k==='src'||k==='lib'){await libOpen(k,id);return}
+ if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
  if(k==='atlas'){const d=DIST.find(x=>x.real&&x.l===decodeURIComponent(id));if(d)await v84Go('district:'+d.id);return}
  if(k==='district'){await v84Go(spec);return}
  if(k==='chat'){openThread(id);return}
@@ -885,7 +885,7 @@ function v84Snapshot(){
  if(LV==='city')return{kind:'city',d:FD,selected:CSEL||null,mode:VIEWMODE};
  if(LV==='district')return{kind:'district',d:FD,mode:VIEWMODE};
  if(LV==='topic')return{kind:'topic',t:FT};
- return{kind:'doc',doc:DOC,lt:DOC==='shelf'?LIB.T:null,ls:DOC==='src'?LIB.S:null};
+ return{kind:'doc',doc:DOC,lt:DOC==='shelf'?LIB.T:null,ls:DOC==='src'?LIB.S:null,lr:DOC==='refined'?LIB.R:null};
 }
 function v84Url(s){
  if(s.kind==='city')return '#/atlas'+(s.selected?'?selected='+encodeURIComponent(s.selected):'');
@@ -894,7 +894,7 @@ function v84Url(s){
  if(s.doc==='letter')return '#/today';
  if(s.doc==='chats')return '#/conversations';
  if(s.doc==='review')return '#/review';
- if(s.doc==='lib')return '#/library';if(s.doc==='shelf')return '#/library/shelf/'+encodeURIComponent(s.lt);if(s.doc==='src')return '#/library/source/'+encodeURIComponent(s.ls);if(s.doc==='intake')return '#/library/intake';if(s.doc==='reorg')return '#/library/reorg';
+ if(s.doc==='lib')return '#/library';if(s.doc==='shelf')return '#/library/shelf/'+encodeURIComponent(s.lt);if(s.doc==='src')return '#/library/source/'+encodeURIComponent(s.ls);if(s.doc==='intake')return '#/library/intake';if(s.doc==='reorg')return '#/library/reorg';if(s.doc==='refined')return '#/library/refined/'+encodeURIComponent(s.lr);
  if(s.doc==='self')return '#/self';
  return '#/today';
 }
@@ -902,7 +902,7 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
  if(!v.startsWith('/'))return null;
  if(v==='/today')return{kind:'doc',doc:'letter'};
  if(v==='/review')return{kind:'doc',doc:'review'};
- if(v==='/library')return{kind:'doc',doc:'lib'};if(v==='/library/intake')return{kind:'doc',doc:'intake'};if(v==='/library/reorg')return{kind:'doc',doc:'reorg'};if(v.startsWith('/library/shelf/')&&v.split('/')[3])return{kind:'doc',doc:'shelf',lt:v.split('/')[3]};if(v.startsWith('/library/source/')&&v.split('/')[3])return{kind:'doc',doc:'src',ls:v.split('/')[3]};
+ if(v==='/library')return{kind:'doc',doc:'lib'};if(v==='/library/intake')return{kind:'doc',doc:'intake'};if(v==='/library/reorg')return{kind:'doc',doc:'reorg'};if(v.startsWith('/library/shelf/')&&v.split('/')[3])return{kind:'doc',doc:'shelf',lt:v.split('/')[3]};if(v.startsWith('/library/source/')&&v.split('/')[3])return{kind:'doc',doc:'src',ls:v.split('/')[3]};if(v.startsWith('/library/refined/')&&v.split('/')[3])return{kind:'doc',doc:'refined',lr:v.split('/')[3]};
  if(v==='/self')return{kind:'doc',doc:'self'};
  if(v==='/conversations')return{kind:'doc',doc:'chats'};
  if(v.startsWith('/conversations/'))return{kind:'doc',doc:'chats'};
@@ -916,7 +916,7 @@ function v84Breadcrumb(){
  if(LV==='city'){add(T('map.starMap'),'city',ICON.city,!CSEL);if(CSEL)add(T('crumb.selected',{name:D(CSEL).l}),'district:'+CSEL,ICON.district,true)}
  else if(LV==='district'){add(T('map.starMap'),'city',ICON.city,false);add(D(FD).l,'district:'+FD,ICON.district,true)}
  else if(LV==='topic'){add(T('map.starMap'),'city',ICON.city,false);add(D(TOP[FT].d).l,'district:'+TOP[FT].d,ICON.district,false);add(TOP[FT].l,'topic:'+FT,ICON.topic,true)}
- else if(LIBDOCS.has(DOC)){const c=ADAPT.library.crumbs({view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D});add(T('docName.lib'),'doc:lib',ICON.doc,!c.length);c.forEach((x,i)=>add(x.label,x.route,ICON.doc,i===c.length-1))}
+ else if(LIBDOCS.has(DOC)){const c=ADAPT.library.crumbs({view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R});add(T('docName.lib'),'doc:lib',ICON.doc,!c.length);c.forEach((x,i)=>add(x.label,x.route,ICON.doc,i===c.length-1))}
  else add(docName(DOC),'doc:'+DOC,ICON.doc,true);
  return b.join('')+`<span class="v84label">${T('crumb.zoomLevels')}</span>`;
 }
@@ -950,7 +950,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
  try{
   await v84WaitIdle();
   if(__dead)return;
-  if(s.kind==='doc'){if(s.lt)LIB.T=s.lt;if(s.ls)LIB.S=s.ls;LIB.D=null;
+  if(s.kind==='doc'){if(s.lt)LIB.T=s.lt;if(s.ls)LIB.S=s.ls;if(s.lr)LIB.R=s.lr;LIB.D=null;
    await openDoc(s.doc||'letter');await v84WaitIdle()
   } else {
    if(s.mode&&s.mode!==VIEWMODE)setMode(s.mode);
@@ -975,7 +975,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await tween(camDist(D(FD)),600)}else await go('district');return}
  if(kind==='topic'&&TOP[id]){await goTo('topic:'+id);return}
  if(kind==='doc'){await openDoc(id||'letter');return}
- if(kind==='shelf'||kind==='src'||kind==='lib'){await libOpen(kind,id);return}
+ if(kind==='shelf'||kind==='src'||kind==='lib'||kind==='refined'){await libOpen(kind,id);return}
  if(kind==='chat'){openThread(id);return}
  if(kind==='panel'){ADAPT.openPanel(id);return}
  if(kind==='tour'){ADAPT.startTour();return}

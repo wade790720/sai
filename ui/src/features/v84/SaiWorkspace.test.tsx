@@ -149,13 +149,13 @@ describe('the star map reads the shelves', () => {
     await waitFor(async () => {
       const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === 'Sai')
       await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      return (host.querySelector('#mapside')?.textContent ?? '').includes('還沒提煉')
+      return (host.querySelector('#mapside')?.textContent ?? '').includes('已提煉')
     })
     const side = host.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('商業策略')
     expect(side).toContain('3 份來源')
     expect(side).toContain('檢索')
-    expect(side.match(/還沒提煉/g)?.length).toBe(5)
+    expect(side.match(/已提煉 0／\d+/g)?.length).toBe(5)
 
     const row = Array.from(host.querySelectorAll('#mapside [data-t]')).find((el) => el.textContent?.includes('檢索'))
     await act(async () => { (row as HTMLElement).click() })

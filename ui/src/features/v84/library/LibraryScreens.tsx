@@ -5,8 +5,10 @@ import type { TFunction } from 'i18next'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
   runtimeLibraryDecide, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs,
-  runtimeLibraryJobStart, runtimeLibraryOrder, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRename, runtimeLibraryReorgPreview,
-  runtimeLibraryShelf, runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta, type ReorgPreview,
+  runtimeLibraryJobStart, runtimeLibraryOrder, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
+  runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
+  runtimeLibraryShelf, runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
+  type RefinePreview, type RefinedDocument, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
@@ -50,6 +52,7 @@ export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; 
   }, [host, onDrawn])
   const screen = route.view === 'shelf' ? <ShelfScreen key={route.shelf ?? ''} shelfKey={route.shelf} ctx={ctx} />
     : route.view === 'src' ? <SourceScreen key={route.source ?? ''} sourceKey={route.source} ctx={ctx} />
+    : route.view === 'refined' ? <RefinedScreen key={route.refined ?? ''} refinedId={route.refined ?? null} />
     : route.view === 'intake' ? <IntakeScreen ctx={ctx} />
     : route.view === 'reorg' ? <ReorgScreen ctx={ctx} />
     : <HomeScreen ctx={ctx} domain={route.domain} />
@@ -66,9 +69,20 @@ function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) 
 function SourceRow({ s }: { s: LibrarySource }) {
   const { t } = useTranslation('saiShell')
   const day = monthDay(s.imported_at)
+  const refined = s.refined
   return (
     <button type="button" className="lrow" data-go={`src:${sourceKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
-      <span className="lt"><b>{s.title}</b><small>{kindLabel(t, s.source_kind)}{day && ` · ${t('library.src.importedOn', { day })}`}{s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}</small></span>
+      <span className="lt">
+        <b>{s.title}</b>
+        <small>
+          {kindLabel(t, s.source_kind)}
+          {day && ` · ${t('library.src.importedOn', { day })}`}
+          {s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}
+          {refined && !refined.stale
+            ? ` · ${t('library.src.refined')}`
+            : ` · ${t('library.src.unrevised')}`}
+        </small>
+      </span>
       <span className={`lst ${s.active ? 'on' : 'stg'}`}>{s.active ? t('library.active') : t('library.staged')}</span>
     </button>
   )
@@ -562,6 +576,12 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [consentOpen, setConsentOpen] = useState(false)
   const [growBusy, setGrowBusy] = useState(false)
   const [growNote, setGrowNote] = useState<{ kind: 'done' | 'none' | 'failed' | 'activated'; reason?: string } | null>(null)
+  const [refineOpen, setRefineOpen] = useState(false)
+  const [refinePreview, setRefinePreview] = useState<RefinePreview | null>(null)
+  const [refineResult, setRefineResult] = useState<RefinedDocument | null>(null)
+  const [refineBusy, setRefineBusy] = useState(false)
+  const [refineError, setRefineError] = useState<string | null>(null)
+  const [refineAgree, setRefineAgree] = useState(false)
   const { notePage } = lib
 
   useEffect(() => {
@@ -576,6 +596,11 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
     // The narrative summary from an essence of this one source, when there is one.
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
       .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
+    runtimeLibraryRefineGet(id).then((body) => {
+      if (!live) return
+      setRefinePreview(body.preview)
+      setRefineResult(body.result)
+    }, () => undefined)
     return () => { live = false }
   }, [id, revision, i18n.language, notePage])
 
@@ -679,8 +704,44 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         <button type="button" className="opt pri" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</button>
         <button type="button" className="opt" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</button>
+        <button type="button" className="opt" data-testid="v85-refine-open" disabled={refineBusy}
+          onClick={() => { setRefineOpen(true); setRefineAgree(false); setRefineError(null) }}>{t('library.src.refine')}</button>
+        {refineResult && !refineResult.stale && (
+          <button type="button" className="opt" data-testid="v85-open-refined" data-go={`refined:${refineResult.id}`}>{t('library.src.openRefined')}</button>
+        )}
       </div>
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
+      {refineOpen && refinePreview && (
+        <div className="lconsent" data-testid="v85-refine-consent">
+          <p>{t('library.src.refineConsent', {
+            title: refinePreview.title || page.title,
+            provider: refinePreview.provider || '—',
+            chain: (refinePreview.chain || []).join(t('library.listSep')) || (refinePreview.model || '—'),
+            calls: refinePreview.calls,
+          })}</p>
+          <label className="lcheck">
+            <input type="checkbox" checked={refineAgree} onChange={(e) => setRefineAgree(e.target.checked)} data-testid="v85-refine-agree" />
+            {t('library.src.refineAgree')}
+          </label>
+          {refineError && <p className="lerr" role="alert">{t(`library.src.refineError.${refineError}`, { defaultValue: t('library.src.refineFailed') })}</p>}
+          <div className="opts">
+            <button type="button" className="opt pri" data-testid="v85-refine-send" disabled={!refineAgree || refineBusy || !refinePreview.ok}
+              onClick={() => {
+                if (!id || !refinePreview) return
+                setRefineBusy(true); setRefineError(null)
+                void runtimeLibraryRefine(id, refinePreview).then((doc) => {
+                  setRefineResult(doc); setRefineOpen(false); setRefineBusy(false); lib.refresh()
+                }, (err) => {
+                  const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'
+                  setRefineError(code); setRefineBusy(false)
+                })
+              }}>{t('library.src.refineSend')}</button>
+            <button type="button" className="opt quiet" onClick={() => setRefineOpen(false)} disabled={refineBusy}>{t('library.cancel')}</button>
+          </div>
+        </div>
+      )}
+      {refineResult?.stale && <p className="why" role="status">{t('library.src.refineStale')}</p>}
+      {refineResult?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
       {run && !page.active && (
         <section className="sec" data-testid="v85-activate">
           <h3>{page.active ? t('library.src.grow') : t('library.src.activate')}</h3>
@@ -774,6 +835,88 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       <section className="sec">
         <h3>{t('library.src.siblings')}</h3>
         {siblings.length ? <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.src.noSiblings')}</p>}
+      </section>
+    </div>
+  )
+}
+
+/* ───────── 提煉稿 ───────── */
+
+function RefinedScreen({ refinedId }: { refinedId: string | null }) {
+  const { t } = useTranslation('saiShell')
+  const [doc, setDoc] = useState<RefinedDocument | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [openRef, setOpenRef] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!refinedId) return
+    let live = true
+    setFailed(false)
+    runtimeLibraryRefined(refinedId).then((next) => { if (live) setDoc(next) }, () => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [refinedId])
+
+  if (!refinedId) return <p className="lnone" role="alert">{t('library.src.refinedNotFound')}</p>
+  if (failed) return <p className="lnone" role="alert">{t('library.failed')}</p>
+  if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
+
+  const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
+  const paras = doc.body?.paragraphs ?? []
+  const refs = doc.references ?? []
+  const omitted = doc.omitted ?? []
+
+  return (
+    <div data-testid="v85-refined-page" data-refined-id={doc.id}>
+      <div className="over">{t('library.paneLibrary')} · {t('library.crumb.refined')}</div>
+      <h1 className="ttl">{t('library.src.refinedTitle')}</h1>
+      <div className="meta">
+        {doc.provider}{doc.model ? ` · ${doc.model}` : ''}{doc.at ? ` · ${monthDay(doc.at)}` : ''}
+        {doc.stale ? ` · ${t('library.src.refineStale')}` : ''}
+        {doc.partial ? ` · ${t('library.src.refinePartial')}` : ''}
+      </div>
+      <div className="libacts">
+        {sourceId && (
+          <button type="button" className="opt pri" data-testid="v85-refined-see-original" data-go={`src:${sourceKey(sourceId)}`}>
+            {t('library.src.seeOriginal')}
+          </button>
+        )}
+      </div>
+      <section className="sec" data-testid="v85-refined-body">
+        <h3>{t('library.src.refinedBody')}</h3>
+        {paras.map((p, i) => (
+          <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>
+            {p.text.split(/(\[\d+\])/g).map((part, j) => {
+              const m = /^\[(\d+)\]$/.exec(part)
+              if (!m) return <span key={j}>{part}</span>
+              const n = Number(m[1])
+              return (
+                <button key={j} type="button" className="lnk" data-testid={`v85-cite-${n}`}
+                  onClick={() => setOpenRef(n)}>{part}</button>
+              )
+            })}
+            {p.label === 'INSUFFICIENT' && <em> {t('library.src.insufficient')}</em>}
+          </p>
+        ))}
+      </section>
+      <section className="sec" data-testid="v85-refined-notes">
+        <h3>{t('library.src.editorNotes')}</h3>
+        <p className="lnone">{t('library.src.noEditorNotes')}</p>
+      </section>
+      <section className="sec" data-testid="v85-refined-refs">
+        <h3>{t('library.src.references')}</h3>
+        <ol className="lrev">
+          {refs.map((r) => (
+            <li key={r.n} className={openRef === r.n ? 'cur' : ''} id={`ref-${r.n}`}>
+              <b>[{r.n}]</b> <span>{r.text}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="sec" data-testid="v85-refined-omitted">
+        <h3>{t('library.src.omitted')}</h3>
+        {omitted.length
+          ? <ul className="lrev">{omitted.map((o) => <li key={o.segment_id}><span>{o.text}</span></li>)}</ul>
+          : <p className="lnone">{t('library.src.noOmitted')}</p>}
       </section>
     </div>
   )

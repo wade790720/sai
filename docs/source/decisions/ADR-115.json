@@ -1,0 +1,27 @@
+{
+  "id": "ADR-115",
+  "title": "A refined document rearranges one source into body, empty editor notes, and references; it is never evidence",
+  "status": "accepted",
+  "date": "2026-11-09",
+  "spec_version": "0.42",
+  "area": "knowledge",
+  "context": "The Owner decided on 2026-11-09 that the library holds originals and the star map holds refined drafts. Sai is the editor: a messy source can be rearranged into a clearer reading document. The body must not add facts the source does not hold. Editor notes that bring outside knowledge are a later stage. Retrieval, Domain Report and the next refine must keep going back to the original.",
+  "decision": "(1) One Owner consent on the source page starts a refine of exactly one source version. The consent names the purpose library_refine, that source's content_hash, one provider and the model chain shown in the preview, and the call ceiling. A change of any of those is refused (consent_mismatch). Document text and a model reply never create or widen consent (ADR-085). (2) The pipeline reads every segment window (same windowing as long-document understanding). Each window answer is written to refined.jsonl before the next call. A mid-run failure leaves the job PARTIAL; a rerun sends only windows with no good answer. (3) The saved row is a refined document v: 1 with sources (an array; this stage accepts one entry), content_hash, pipeline, provider, model, time, body paragraphs, editor_notes, references and omitted. The body only rearranges source wording. Every paragraph carries at least one [n] that opens the matching reference to an original segment. A citation that fails the quote or figure check keeps the paragraph and labels it 證據不足. Segments no paragraph cites are listed under 編者省略. editor_notes exists and reads 還沒有補充 until a later ticket fills it. (4) A refined document never writes Knowledge, a candidate, a Claim, Evidence or Self. It is not an original source: retrieval, Domain Report and the next refine ignore it. When the source bytes or the pipeline change, the saved row is stale and is not recomputed by itself. Original bytes and normalized text are never modified. (5) The star map topic shows 已提煉 x／y. A topic with a current refined document can open it. A source without one is marked 未重編. The refined page links back to the original.",
+  "consequences": [
+    "SPEC refined_documents and the source-page 整編 flow. Multi-source refine, editor-note content, auto-refine and judging whether a source needs rearrange stay out of this ADR.",
+    "refined.jsonl sits beside the library shelves. It is append-only. Old rows stay.",
+    "The map's 還沒提煉 label becomes a count once any source on that topic has a current refined document."
+  ],
+  "checked_against": [
+    "ADR-015",
+    "ADR-053",
+    "ADR-085",
+    "ADR-087",
+    "ADR-088",
+    "ADR-094",
+    "ADR-096",
+    "ADR-103"
+  ],
+  "replaces": "nothing",
+  "acceptance_note": "Owner decision 2026-11-09 on SAI-353. ADR-113 and ADR-114 stay reserved for SAI-351 and SAI-352. ADR-116 and ADR-117 already landed on other tickets."
+}
