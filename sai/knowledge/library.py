@@ -159,6 +159,8 @@ class Library:
         self.workspace_id = workspace_id
         self.root = Path(root)
         self.file = safe_scope_dir(self.root, workspace_id) / "library" / "shelves.jsonl"
+        # Owner order, apart from codes. Missing file means the code order.
+        self.order_file = self.file.parent / "order.jsonl"
         self.knowledge = knowledge
         self.placements = placements
         self.domains = domains
@@ -282,6 +284,71 @@ class Library:
                 self._record_move(row)
             return row
 
+    def set_order(self, *, kind: str, domain: str, topic: str = "", ids: Any) -> dict[str, Any]:
+        """Remember the Owner's order. Codes are not touched. The same order writes nothing again.
+
+        `kind` is `topics` (names inside one domain; `topic` stays empty) or `sources`
+        (ids on one shelf, including an empty topic for sources directly under the domain).
+        """
+        from sai.knowledge.library_order import ORDER_VERSION, clean_ids
+
+        if kind not in ("topics", "sources"):
+            raise ValueError("kind")
+        label_domain = _one_label(domain)
+        label_topic = "" if kind == "topics" else _one_label(topic)
+        if not label_domain:
+            raise ValueError("domain_required")
+        wanted = clean_ids(kind, ids)
+        with self._lock:
+            if kind == "topics":
+                allowed = set(self._topic_names(label_domain))
+            else:
+                allowed = set(self._shelf_ids(label_domain, label_topic))
+            ordered = [item for item in wanted if item in allowed]
+            if not ordered:
+                raise ValueError("order_empty")
+            if self._orders().get((kind, label_domain, label_topic)) == ordered:
+                return {
+                    "v": ORDER_VERSION, "kind": kind, "domain": label_domain,
+                    "topic": label_topic, "ids": ordered, "by": "owner",
+                }
+            row = {
+                "v": ORDER_VERSION, "kind": kind, "domain": label_domain, "topic": label_topic,
+                "ids": ordered, "by": "owner", "at": _now(),
+            }
+            self.order_file.parent.mkdir(parents=True, exist_ok=True)
+            append_jsonl_line(self.order_file, json.dumps(row, ensure_ascii=False))
+            return row
+
+    def _orders(self) -> dict[tuple[str, str, str], list[str]]:
+        from sai.knowledge.library_order import read_orders
+
+        rows, _stats = read_jsonl_safe(self.order_file)
+        return read_orders(rows)
+
+    def _topic_names(self, domain: str) -> list[str]:
+        index = self._lineage_index()
+        hidden = index["hidden"] | index["superseded"]
+        found: list[str] = []
+        for source_id, row in self._current_map().items():
+            if row.get("withdrawn") or source_id in hidden or str(row.get("domain") or "") != domain:
+                continue
+            topic = str(row.get("topic") or "")
+            if topic and topic not in found:
+                found.append(topic)
+        return found
+
+    def _shelf_ids(self, domain: str, topic: str) -> list[str]:
+        index = self._lineage_index()
+        hidden = index["hidden"] | index["superseded"]
+        found: list[str] = []
+        for source_id, row in self._current_map().items():
+            if row.get("withdrawn") or source_id in hidden:
+                continue
+            if str(row.get("domain") or "") == domain and str(row.get("topic") or "") == topic:
+                found.append(source_id)
+        return found
+
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
         """Owner rename of the display name. The shelf stays; the original title is untouched.
 
@@ -369,10 +436,12 @@ class Library:
         return found
 
     def tree(self) -> dict[str, Any]:
+        from sai.knowledge.library_order import place
         from sai.knowledge.library_reorg import Codes
         from sai.knowledge.topics import TopicRegistry
 
         codes = Codes(self).index()
+        orders = self._orders()
         registry = TopicRegistry.for_library(self)
         topic_rows = registry.rows()
         titles = self._owner_titles()
@@ -406,6 +475,9 @@ class Library:
         domains = []
         for domain in sorted(by_domain, key=lambda name: (name == UNCLASSIFIED, codes.domain(name) or 999, name)):
             topics = sorted(by_domain[domain], key=lambda item: (item["code"] or 999, item["topic"]))
+            saved_topics = orders.get(("topics", domain, ""))
+            if saved_topics:
+                topics = place(topics, saved_topics, lambda item: item["topic"])
             direct_sources = sorted(loose.get(domain, []), key=lambda item: (item["code"] or "~", item["title"]))
             domains.append({"domain": domain, "code": codes.domain(domain), "direct": direct.get(domain, 0),
                             "direct_sources": direct_sources, "count": len(roots_in[domain]), "topics": topics})
@@ -456,7 +528,9 @@ class Library:
                     continue
             found.append(item)
         found.sort(key=lambda item: (item["code"] is None, item["code"] or "", item["title"].casefold(), item["id"]))
-        return found
+        from sai.knowledge.library_order import apply_source_order
+
+        return apply_source_order(found, self._orders())
 
     def page(self, source_id: str) -> Optional[dict[str, Any]]:
         if not self._visible(source_id):
