@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import email.errors
+import gzip
 import json
 import logging
 import os
@@ -739,16 +740,34 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     def _mark_body_consumed(self) -> None:
         self._body_fully_consumed = True
 
-    def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True) -> None:
+    def _accepts_gzip(self) -> bool:
+        for part in self.headers.get("Accept-Encoding", "").lower().split(","):
+            name, _, params = part.partition(";")
+            if name.strip() == "gzip":
+                q = params.strip().removeprefix("q=")
+                try:
+                    return not q or float(q) > 0
+                except ValueError:
+                    return False
+        return False
+
+    def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True, gzip_ok: bool = False) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
         # not an http(s) link (a local path, file:, javascript:…) leaves as null,
         # including records stored before the catalog stopped carrying paths.
         # scrub=False only for the one response that hands out a capture token (M5).
         body = json.dumps(outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False,
                           default=str).encode("utf-8")
+        compressed = gzip_ok and self._accepts_gzip()
+        if compressed:
+            body = gzip.compress(body, compresslevel=6)
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            if gzip_ok:
+                self.send_header("Vary", "Accept-Encoding")
+            if compressed:
+                self.send_header("Content-Encoding", "gzip")
             self._cors()
             self.send_header("Content-Length", str(len(body)))
             self._send_connection_header()
@@ -2334,7 +2353,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
             ensure_today_snapshot(core)
             since = (parse_qs(urlparse(self.path).query).get("since") or [""])[0]
-            self._json(200, {"ok": True, "snapshots": history(core, since)})
+            # One snapshot per day repeats most of the day before, so gzip shrinks it about 100x.
+            self._json(200, {"ok": True, "snapshots": history(core, since)}, gzip_ok=True)
             return
 
         if path.startswith("/v1/versions/"):

@@ -35,6 +35,9 @@ _SECRET_PATTERNS = [
     re.compile(r"1//[A-Za-z0-9_\-]{8,}"),
 ]
 
+#: One search that finds whether any pattern above matches, so text with no secret skips the seven substitutions.
+_ANY_SECRET = re.compile("|".join(p.pattern for p in _SECRET_PATTERNS))
+
 _REDACT_ENV_NAMES = (
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
@@ -198,31 +201,50 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
     return path
 
 
-def redact(text: str) -> str:
-    """Remove plausible secret substrings from error / log text."""
-    if not text:
-        return text
-    out = text
-    for pat in _SECRET_PATTERNS:
-        out = pat.sub("[REDACTED]", out)
+def _live_keys() -> list[str]:
+    keys = []
     for base in _REDACT_ENV_NAMES:
         for env_name in [base] + [f"{base}_{i}" for i in range(2, MAX_EXTRA_KEYS + 1)]:
             key = os.environ.get(env_name, "").strip()
-            if key and len(key) >= 8 and key in out:
-                out = out.replace(key, "[REDACTED]")
+            if key and len(key) >= 8:
+                keys.append(key)
+    return keys
+
+
+def _redact(text: str, keys: list[str]) -> str:
+    if not text:
+        return text
+    out = text
+    if _ANY_SECRET.search(out):
+        for pat in _SECRET_PATTERNS:
+            out = pat.sub("[REDACTED]", out)
+    for key in keys:
+        if key in out:
+            out = out.replace(key, "[REDACTED]")
     return out
 
 
-def scrub_secrets(obj: Any) -> Any:
-    """Recursively scrub strings that look like secrets."""
+def redact(text: str) -> str:
+    """Remove plausible secret substrings from error / log text."""
+    return _redact(text, _live_keys()) if text else text
+
+
+def _scrub(obj: Any, keys: list[str]) -> Any:
     if isinstance(obj, dict):
         return {
-            k: scrub_secrets(v)
+            k: _scrub(v, keys)
             for k, v in obj.items()
             if k.lower() not in {"api_key", "authorization", "token", "secret", "password"}
         }
     if isinstance(obj, list):
-        return [scrub_secrets(x) for x in obj]
+        return [_scrub(x, keys) for x in obj]
     if isinstance(obj, str):
-        return redact(obj)
+        return _redact(obj, keys)
     return obj
+
+
+def scrub_secrets(obj: Any) -> Any:
+    """Recursively scrub strings that look like secrets."""
+    # One environment read per payload: a large response has millions of strings,
+    # and reading ~150 env names for each one was most of its serialization time.
+    return _scrub(obj, _live_keys())

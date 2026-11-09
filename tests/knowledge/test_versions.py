@@ -99,3 +99,29 @@ def test_history_route_answers_only_the_app_origin(monkeypatch):
         assert _call("GET", f"{base}/v1/world/history", origin=None)[0] == 403
     finally:
         httpd.shutdown()
+
+
+def test_history_is_gzipped_only_for_a_client_that_asks(monkeypatch):
+    import gzip
+    import json
+    import urllib.request
+
+    from sai.runtime.core import SaiCore
+    from tests.test_excerpts_m2 import ORIGIN
+    from tests.test_reset_context_workspace import _serve
+
+    httpd, base = _serve(monkeypatch, SaiCore(prefer_mock=True, development_mode=True))
+
+    def get(accept):
+        headers = {"Origin": ORIGIN, **({"Accept-Encoding": accept} if accept else {})}
+        with urllib.request.urlopen(urllib.request.Request(f"{base}/v1/world/history", headers=headers), timeout=10) as r:
+            return r.headers.get("Content-Encoding"), r.read()
+
+    try:
+        plain_encoding, plain = get(None)
+        zipped_encoding, zipped = get("gzip, deflate, br")
+        refused_encoding, _ = get("gzip;q=0")
+        assert plain_encoding is None and refused_encoding is None and zipped_encoding == "gzip"
+        assert json.loads(gzip.decompress(zipped)) == json.loads(plain)
+    finally:
+        httpd.shutdown()

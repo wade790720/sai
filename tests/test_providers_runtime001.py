@@ -266,6 +266,13 @@ def test_redact_and_scrub():
     assert "[REDACTED]" in cleaned["msg"]
 
 
+def test_scrub_redacts_a_configured_key_at_every_depth(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY_3", "plainkey12345")
+    cleaned = scrub_secrets({"rows": [{"note": "uses plainkey12345 here"}, "plainkey12345"], "n": 3})
+    assert cleaned == {"rows": [{"note": "uses [REDACTED] here"}, "[REDACTED]"], "n": 3}
+    assert redact("plainkey12345") == "[REDACTED]"
+
+
 def test_legacy_mock_router_still_works():
     """MODEL-CHAIN-002: local_only without a live local endpoint is an error;
     an explicit mock pin still answers."""
