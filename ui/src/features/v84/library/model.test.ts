@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
 import {
   catalog, crumbs, domainKey, essenceState, findShelf, monthDay, needs, recent, refIndex, searchLine, shelfKey, shelfOfSource,
   sourceIdOf, sourceKey, spines, stagedRunId, totals,
 } from './model'
+
+const t = i18n.getFixedT(null, 'saiShell')
+afterEach(() => setAppLocale('zh-TW'))
 
 const src = (over: Partial<LibrarySource> & { id: string }): LibrarySource => ({
   title: over.id, source_kind: 'FILE', imported_at: '2026-11-01T08:00:00Z', active: true, citation_count: 0, domain: '系統', topic: '邊界', ...over,
@@ -123,36 +127,36 @@ describe('essence state and 需要你', () => {
         { shelf: { key: '11', topic: '邊界' }, essence: { ...base, stale: true } },
         { shelf: { key: '61', topic: '半馬訓練' }, essence: null },
       ],
-    })
+    }, t)
     expect(list).toEqual([
       { tone: 'attn', text: '2 份新來源，等你決定要不要長出知識', go: 'doc:intake' },
       { tone: 'attn', text: 'Sai 有 4 筆整理提議，什麼都還沒動', go: 'doc:reorg' },
       { tone: 'red', text: '「測試/隔離」的精華裡有 1 個矛盾', go: 'shelf:13' },
       { tone: 'pen', text: '「邊界」的精華過時了', go: 'shelf:11' },
     ])
-    expect(needs({ staged: 0, proposals: 0, essences: [] })).toEqual([])
+    expect(needs({ staged: 0, proposals: 0, essences: [] }, t)).toEqual([])
   })
 
   it('lists a topic name shared by two shelves once, on the first shelf', () => {
     const essence = { ...base, stale: true }
-    const list = needs({ staged: 0, proposals: 0, essences: [{ shelf: { key: '11', topic: '邊界' }, essence }, { shelf: { key: 's.x.y', topic: '邊界' }, essence }] })
+    const list = needs({ staged: 0, proposals: 0, essences: [{ shelf: { key: '11', topic: '邊界' }, essence }, { shelf: { key: 's.x.y', topic: '邊界' }, essence }] }, t)
     expect(list).toEqual([{ tone: 'pen', text: '「邊界」的精華過時了', go: 'shelf:11' }])
   })
 })
 
 describe('search line, breadcrumb and dates', () => {
   it('says when the search was widened, and with which words', () => {
-    expect(searchLine(2, null)).toBe('找到 2 份')
-    expect(searchLine(2, { q: 'Workspace', terms: ['Workspace'], fallback: 'direct', rewritten: false })).toBe('找到 2 份')
-    expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }))
+    expect(searchLine(2, null, t)).toBe('找到 2 份')
+    expect(searchLine(2, { q: 'Workspace', terms: ['Workspace'], fallback: 'direct', rewritten: false }, t)).toBe('找到 2 份')
+    expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
       .toBe('找到 3 份 · 已用同義詞擴展搜尋：Workspace → 工作區')
-    expect(searchLine(1, { q: 'a b', terms: ['a b'], fallback: 'token_match', rewritten: false })).toBe('找到 1 份 · 已用同義詞擴展搜尋')
+    expect(searchLine(1, { q: 'a b', terms: ['a b'], fallback: 'token_match', rewritten: false }, t)).toBe('找到 1 份 · 已用同義詞擴展搜尋')
   })
 
   it('builds the steps after 「圖書館」 for each screen', () => {
     const source = (id: string) => (id === 'a' ? { title: 'SPEC.yaml', domain: '系統', topic: '邊界' } : undefined)
     const at = (view: 'lib' | 'shelf' | 'src' | 'intake' | 'reorg', shelf: string | null = null, src: string | null = null) =>
-      crumbs({ view, shelf, source: src, domain: null }, { tree, source })
+      crumbs({ view, shelf, source: src, domain: null }, { tree, source }, t)
     expect(at('lib')).toEqual([])
     expect(at('shelf', '11')).toEqual([{ label: '11 邊界', route: 'shelf:11' }])
     expect(at('src', null, 'a')).toEqual([{ label: '11 邊界', route: 'shelf:11' }, { label: 'SPEC.yaml', route: 'src:a' }])
@@ -165,5 +169,19 @@ describe('search line, breadcrumb and dates', () => {
     expect(monthDay('2026-11-05T08:00:00Z')).toBe('11/5')
     expect(monthDay(null)).toBe('')
     expect(monthDay('soon')).toBe('')
+  })
+})
+
+describe('on a language switch', () => {
+  it('words the search line, the needs and the breadcrumb in English', async () => {
+    await setAppLocale('en')
+    expect(searchLine(1, null, t)).toBe('Found 1 source')
+    expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
+      .toBe('Found 3 sources · Search widened with synonyms: Workspace → 工作區')
+    expect(needs({ staged: 2, proposals: 1, essences: [] }, t).map((n) => n.text)).toEqual([
+      '2 new sources are waiting for you to decide whether to grow knowledge from them',
+      'Sai has 1 organizing suggestion. Nothing has moved yet',
+    ])
+    expect(crumbs({ view: 'reorg', shelf: null, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Suggestions', route: 'doc:reorg' }])
   })
 })

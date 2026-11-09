@@ -7,7 +7,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '../../../i18n'
+import { setAppLocale } from '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
 import type { LibraryProposal, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
 import { ShowMockContext } from '../mock'
@@ -239,5 +239,21 @@ describe('intake', () => {
     const el = await draw({ view: 'intake' }, store(), vi.fn(), true)
     expect(el.querySelector('[data-testid="v85-intake-mock"]')?.getAttribute('data-mock')).toContain('runtime 還沒有')
     expect(el.textContent).toContain('可及性設計指引.pdf')
+  })
+})
+
+describe('library on a language switch', () => {
+  afterEach(async () => { await setAppLocale('zh-TW') })
+
+  it('shows English labels, and a switch redraws the same screen in place', async () => {
+    stub([])
+    const el = await draw({}, store())
+    const stats = el.querySelector('[data-testid="v85-lib-stats"]')
+    expect(stats?.textContent).toContain('份來源')
+    await act(async () => { await setAppLocale('en') })
+    expect(el.querySelector('[data-testid="v85-lib-stats"]')).toBe(stats)
+    expect(stats?.textContent).toBe('2 sources1 domain1 topic12 citations in answers')
+    expect(el.querySelector('.greet')?.textContent).toBe('Your originals are all here.')
+    expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toContain('1 new source is waiting')
   })
 })

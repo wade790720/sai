@@ -3,6 +3,7 @@
  *
  * The sidebar timeline shows the change log. Real rows show whatever 「顯示 MOCK」 says, and the demo timeline is gone.
  */
+import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ChangeRow } from '../../../lib/runtimeApi'
 import { resolveChanges, type TimelineLookup } from '../timeline'
@@ -22,7 +23,7 @@ const look: TimelineLookup = {
 }
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false, dev: true, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -172,7 +173,7 @@ describe('the sidebar timeline', () => {
 
   it('opens the star-map domain a change links to', async () => {
     start({
-      domains: [{ id: 'd1', label: '區域一', count: 2, unit: '份', concepts: [] }],
+      domains: [{ id: 'd1', label: '區域一', count: 2, concepts: [] }],
       timeline: { ...adapter().timeline, load: () => Promise.resolve([row('d1', 'domain_accepted')]) },
     })
     await settle()
@@ -184,7 +185,7 @@ describe('the sidebar timeline', () => {
 
   it('leaves a change as plain text when its domain is gone', async () => {
     start({
-      domains: [{ id: 'd1', label: '區域一', count: 2, unit: '份', concepts: [] }],
+      domains: [{ id: 'd1', label: '區域一', count: 2, concepts: [] }],
       timeline: { ...adapter().timeline, load: () => Promise.resolve([row('gone', 'domain_accepted')]) },
     })
     await settle()

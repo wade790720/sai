@@ -60,7 +60,7 @@ function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) 
   const { t } = useTranslation('saiShell')
   return failed
     ? <p className="lnone" role="alert">{t('library.failed')} <button type="button" className="lnk" onClick={onRetry}>{t('library.retry')}</button></p>
-    : <p className="lnone" role="status">正在讀取圖書館⋯</p>
+    : <p className="lnone" role="status">{t('library.home.loading')}</p>
 }
 
 function SourceRow({ s }: { s: LibrarySource }) {
@@ -69,8 +69,8 @@ function SourceRow({ s }: { s: LibrarySource }) {
   return (
     <button type="button" className="lrow" data-go={`src:${sourceKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
       {s.code && <span className="code">{s.code}</span>}
-      <span className="lt"><b>{s.title}</b><small>{kindLabel(t, s.source_kind)}{day && ` · ${day} 匯入`}{s.citation_count > 0 && ` · 被引用 ${s.citation_count} 次`}</small></span>
-      <span className={`lst ${s.active ? 'on' : 'stg'}`}>{s.active ? '已啟用' : '尚未啟用'}</span>
+      <span className="lt"><b>{s.title}</b><small>{kindLabel(t, s.source_kind)}{day && ` · ${t('library.src.importedOn', { day })}`}{s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}</small></span>
+      <span className={`lst ${s.active ? 'on' : 'stg'}`}>{s.active ? t('library.active') : t('library.staged')}</span>
     </button>
   )
 }
@@ -80,14 +80,16 @@ function Spines({ list }: { list: Spine[] }) {
 }
 
 function EssenceTag({ essence }: { essence: EssenceResult | null | undefined }) {
+  const { t } = useTranslation('saiShell')
   if (essence === undefined) return <span className="etag none" aria-hidden="true">…</span>
   const [label, tone] = ESSENCE_TAG[essenceState(essence)]
-  return <span className={`etag ${tone}`}>{label}</span>
+  return <span className={`etag ${tone}`}>{t(label)}</span>
 }
 
 /* ───────── 圖書館首頁 ───────── */
 
 function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | null }) {
+  const { t, i18n } = useTranslation('saiShell')
   const { lib, atlas } = ctx
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
@@ -123,96 +125,98 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
     staged,
     proposals: lib.proposals.length,
     essences: shelves.filter((s) => lib.essences.has(s.topic)).map((s) => ({ shelf: s, essence: lib.essences.get(s.topic) ?? null })),
-  })
+  }, t)
 
   return (
     <div ref={root} data-testid="v85-lib-home">
       <Header />
       <div className="libstats" data-testid="v85-lib-stats">
-        <span><b>{all.sources}</b> 份來源</span><span><b>{all.domains}</b> 個領域</span><span><b>{all.shelves}</b> 個主題</span>
-        <span><b>{all.cited.toLocaleString('zh-TW')}</b> 次被回答引用</span>
+        <span><b>{all.sources}</b> {t('library.home.stat.sources', { count: all.sources })}</span><span><b>{all.domains}</b> {t('library.home.stat.domains', { count: all.domains })}</span><span><b>{all.shelves}</b> {t('library.home.stat.topics', { count: all.shelves })}</span>
+        <span><b>{all.cited.toLocaleString(i18n.language)}</b> {t('library.home.stat.cited', { count: all.cited })}</span>
       </div>
       <div className="libsearch" data-n="libsearch">
         <svg className="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
-        <input id="libq" data-testid="v85-lib-search" placeholder="搜尋標題與全文…" aria-label="搜尋標題與全文" autoComplete="off" value={query}
+        <input id="libq" data-testid="v85-lib-search" placeholder={t('library.home.searchPlaceholder')} aria-label={t('library.search')} autoComplete="off" value={query}
           onChange={(e) => setQuery(e.target.value)} />
       </div>
       {q && hits !== null && (
         <div className="lres" data-testid="v85-lib-results">
           {hits === 'failed'
-            ? <p className="lnone" role="alert">搜尋沒有完成。請確認 Sai 已啟動。</p>
+            ? <p className="lnone" role="alert">{t('library.home.searchFailed')}</p>
             : <>
-              <p className="meta" data-testid="v85-lib-search-meta" data-fallback={hits.search?.fallback ?? ''}>{searchLine(hits.sources.length, hits.search)}</p>
+              <p className="meta" data-testid="v85-lib-search-meta" data-fallback={hits.search?.fallback ?? ''}>{searchLine(hits.sources.length, hits.search, t)}</p>
               {hits.sources.length
                 ? <div className="lrows">{hits.sources.slice(0, 8).map((s) => <SourceRow key={s.id} s={s} />)}</div>
-                : <p className="lnone">沒有符合的來源。試試別的字，或用全文裡的一句話。</p>}
+                : <p className="lnone">{t('library.home.noHits')}</p>}
             </>}
         </div>
       )}
-      <h3 className="sh">需要你</h3>
+      <h3 className="sh">{t('library.home.needHeading')}</h3>
       <div className="libneed" data-n="libneed" data-testid="v85-lib-need">
         {need.length
           ? need.map((n) => <div key={n.go + n.text} className={`pin c-${n.tone}`} data-go={n.go}><p>{n.text}</p></div>)
-          : <p className="lnone">現在沒有需要你決定的事。</p>}
+          : <p className="lnone">{t('library.home.needNone')}</p>}
       </div>
       <RetrievalConsent />
-      <h3 className="sh" data-n="lshelves">書架</h3>
-      {rows.length === 0 && <p className="lnone">架上還沒有來源。到首頁，用輸入框旁的「檔案」或「資料夾」加入來源。</p>}
+      <h3 className="sh" data-n="lshelves">{t('library.home.shelves')}</h3>
+      {rows.length === 0 && <p className="lnone">{t('library.home.emptyShelves')}</p>}
       {rows.map((d) => (
         <section key={d.key} className="ldom" data-dom={d.key} data-testid="v85-lib-domain">
           <div className="ldh">
-            <span className="code">{d.code ?? '—'}</span><b>{d.domain}</b><span className="n">{d.count} 份</span>
-            {atlas.has(d.domain) && <a className="lnk" data-go={`atlas:${encodeURIComponent(d.domain)}`}>在星圖上 →</a>}
+            <span className="code">{d.code ?? '—'}</span><b>{d.domain}</b><span className="n">{t('library.count.sources', { count: d.count })}</span>
+            {atlas.has(d.domain) && <a className="lnk" data-go={`atlas:${encodeURIComponent(d.domain)}`}>{t('library.home.onMap')}</a>}
           </div>
           {d.shelves.map((s) => (
             <button key={s.key} type="button" className="ltop" data-go={`shelf:${s.key}`} data-testid="v85-lib-shelf" data-topic={s.topic}>
               <span className="code">{s.code ?? ''}</span><span className="nm">{s.topic || d.domain}</span>
-              <Spines list={s.spines} /><EssenceTag essence={lib.essences.get(s.topic)} /><span className="cnt">{s.count} 份</span>
+              <Spines list={s.spines} /><EssenceTag essence={lib.essences.get(s.topic)} /><span className="cnt">{t('library.count.sources', { count: s.count })}</span>
             </button>
           ))}
           {d.direct.map((x) => (
             <button key={x.id} type="button" className="ltop" data-go={`src:${sourceKey(x.id)}`}>
-              <span className="code">{x.code ?? ''}</span><span className="nm">{x.title}</span><span /><span /><span className="cnt">來源 →</span>
+              <span className="code">{x.code ?? ''}</span><span className="nm">{x.title}</span><span /><span /><span className="cnt">{t('library.home.sourceArrow')}</span>
             </button>
           ))}
         </section>
       ))}
-      <h3 className="sh">最近加入</h3>
+      <h3 className="sh">{t('library.home.recent')}</h3>
       <div className="lrows">{recent(sources).map((s) => <SourceRow key={s.id} s={s} />)}</div>
     </div>
   )
 }
 
 function Header() {
+  const { t } = useTranslation('saiShell')
   return <>
-    <div className="dateline">圖書館</div>
-    <h1 className="greet">你的原件，都在這裡。</h1>
-    <p className="sub">我讀過、整理過，但從不改動原件。書架照「領域 › 主題」排，每個位置有固定的編號。</p>
+    <div className="dateline">{t('library.paneLibrary')}</div>
+    <h1 className="greet">{t('library.home.greet')}</h1>
+    <p className="sub">{t('library.home.sub')}</p>
   </>
 }
 
 /* ───────── 書架 ───────── */
 
 function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryContext }) {
+  const { t } = useTranslation('saiShell')
   const { lib, atlas } = ctx
   if (!lib.tree || !lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
   const shelf = findShelf(lib.tree, shelfKey)
-  if (!shelf) return <><div className="over">圖書館</div><p className="lnone" role="alert">找不到這個書架。它可能已經改名或移走了。</p><a className="lnk" data-go="doc:lib">回圖書館 →</a></>
+  if (!shelf) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.shelf.notFound')}</p><a className="lnk" data-go="doc:lib">{t('library.shelf.back')}</a></>
   const domain = lib.tree.domains.find((d) => d.domain === shelf.domain)
   const list = onShelf(lib.sources, shelf)
   const active = list.filter((s) => s.active).length
   const cited = list.reduce((n, s) => n + s.citation_count, 0)
   return (
     <div data-testid="v85-lib-shelf-page" data-topic={shelf.topic}>
-      <div className="over">圖書館 · {codeLabel(domain?.code, shelf.domain)}</div>
+      <div className="over">{t('library.paneLibrary')} · {codeLabel(domain?.code, shelf.domain)}</div>
       <h1 className="ttl">{shelf.code && <span className="tcode">{shelf.code}</span>}{shelf.topic || shelf.domain}</h1>
-      <div className="meta">{list.length} 份來源 · {active === list.length ? '全部已啟用' : `${active} 份已啟用`} · 被回答引用 {cited} 次</div>
-      {atlas.has(shelf.domain) && <div className="libacts"><a className="lnk" data-go={`atlas:${encodeURIComponent(shelf.domain)}`}>在星圖上看「你的理解」 →</a></div>}
+      <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.shelf.allActive') : t('library.shelf.someActive', { count: active })} · {t('library.shelf.cited', { count: cited })}</div>
+      {atlas.has(shelf.domain) && <div className="libacts"><a className="lnk" data-go={`atlas:${encodeURIComponent(shelf.domain)}`}>{t('library.shelf.onMap')}</a></div>}
       {shelf.topic && <Essence shelf={shelf} count={list.length} ctx={ctx} />}
       {shelf.topic && <TopicRecord shelf={shelf} topicId={domain?.topics.find((t) => t.topic === shelf.topic)?.topic_id ?? null} ctx={ctx} />}
       <section className="sec" data-n="lsrcs">
-        <h3>這個書架上的來源</h3>
-        {list.length ? <div className="lrows">{list.map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">這個書架上沒有來源。</p>}
+        <h3>{t('library.shelf.sourcesHeading')}</h3>
+        {list.length ? <div className="lrows">{list.map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.shelf.noSources')}</p>}
       </section>
     </div>
   )
@@ -277,40 +281,40 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
   }
   const consent = (
     <div className="lconsent" data-testid="v85-essence-consent">
-      <small>要送出這台電腦</small>
-      <p>Sai 會把這個書架 {count} 份來源的內容，送給你目前使用的模型服務。只用在這一次萃取，不會改用其他服務。</p>
+      <small>{t('library.consentLeaves')}</small>
+      <p>{t('library.ess.consentBody', { count })}</p>
       <MockBlock as="p" className="why" label="萃取的預估量與費用：萃取還沒有預覽 API">預估 token 與費用：還沒有預覽，這裡先不寫數字。</MockBlock>
-      <label className="tg"><input type="checkbox" data-testid="v85-essence-agree" checked={agree} onChange={(e) => { setAgree(e.target.checked); setNeedAgree(false) }} /> 我同意把上面寫的內容送給模型</label>
-      {needAgree && <p className="lerr" role="alert">要先勾選同意，我才會送出。</p>}
+      <label className="tg"><input type="checkbox" data-testid="v85-essence-agree" checked={agree} onChange={(e) => { setAgree(e.target.checked); setNeedAgree(false) }} /> {t('library.ess.agree')}</label>
+      {needAgree && <p className="lerr" role="alert">{t('library.ess.needAgree')}</p>}
       <div className="opts">
-        <button type="button" className="opt pri" data-testid="v85-essence-go" onClick={() => void run()}>送出並萃取</button>
-        <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false); setNeedAgree(false) }}>取消</button>
+        <button type="button" className="opt pri" data-testid="v85-essence-go" onClick={() => void run()}>{t('library.ess.send')}</button>
+        <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false); setNeedAgree(false) }}>{t('library.cancel')}</button>
       </div>
     </div>
   )
   const err = error && <p className="lerr" data-testid="v85-essence-error" data-error={error} role="alert">{t([`library.essenceError.${error}`, 'library.essenceFailed'])}</p>
   const has = essence && essence.logic?.length > 0
 
-  if (busy) return <section className="sec" data-n="less"><h3>精華</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
-  if (essence === undefined) return <section className="sec" data-n="less"><h3>精華</h3><p className="lnone" role="status">正在讀取精華⋯</p></section>
+  if (busy) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
+  if (essence === undefined) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.ess.loading')}</p></section>
   if (!has) return (
     <section className="sec" data-n="less" data-testid="v85-essence">
-      <h3>精華</h3>
-      <p className="lnone">這個書架還沒萃取精華。萃取之後，每一句都會標出依據。</p>
+      <h3>{t('library.ess.heading')}</h3>
+      <p className="lnone">{t('library.ess.none')}</p>
       {err}
-      {asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>萃取精華（{count} 份）</button></div>}
+      {asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
     </section>
   )
   const stale = Boolean(essence.stale)
   const at = monthDay(essence.at)
   return (
     <section className="sec" data-n="less" data-testid="v85-essence">
-      <h3>精華{at && ` · 萃取於 ${at}`}</h3>
+      <h3>{t('library.ess.heading')}{at && ` · ${t('library.ess.extractedOn', { day: at })}`}</h3>
       {essence.question && <p className="why">{t('library.essenceQuestion', { question: essence.question })}</p>}
       {stale && !asking && (
         <div className="lstale" data-testid="v85-essence-stale">
-          <p>這個書架的來源在萃取之後變了，所以這份精華可能過時。</p>
-          <button type="button" className="opt" onClick={() => setAsking(true)}>重新萃取</button>
+          <p>{t('library.ess.staleNote')}</p>
+          <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>
         </div>
       )}
       {asking && consent}
@@ -326,21 +330,21 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
               role="button" tabIndex={0} aria-expanded={isOpen}
               onClick={(e) => { if (!(e.target as HTMLElement).closest('.lwhy')) setOpen((prev) => toggle(prev, i)) }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((prev) => toggle(prev, i)) } }}>
-              <p>{look && <span className="lev">{look.label}</span>}{sentence.text}</p>
+              <p>{look && <span className="lev">{t(look.labelKey)}</span>}{sentence.text}</p>
               {sentence.source_ids.length > 0 && <span className="lsrc">{sentence.source_ids.map(title).join(' · ')}</span>}
               <div className="lwhy">
-                <small>依據</small>
+                <small>{t('library.evidence.why')}</small>
                 {ev && ev.checks.length > 0
                   ? ev.checks.map((check, j) => (
                     <blockquote key={`${check.source_id}:${j}`}>
                       <b>{title(check.source_id)}{quoteLocator(check, t) && ` · ${quoteLocator(check, t)}`}</b>
-                      {check.quote ? `「${check.quote}」` : ''}
+                      {check.quote ? t('library.quote', { text: check.quote }) : ''}
                       {/* An inference needs no quote, so a missing one is not shown as a failure. */}
                       {!check.ok && ev.label !== 'INFERRED' && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
                     </blockquote>
                   ))
-                  : <p>{ev ? '沒有引文。' : '這份精華沒有逐句的依據；重新萃取後才會有。'}</p>}
-                {look && <em>{look.hint}</em>}
+                  : <p>{ev ? t('library.ess.noQuote') : t('library.ess.noBasis')}</p>}
+                {look && <em>{t(look.hintKey)}</em>}
               </div>
             </div>
           )
@@ -348,18 +352,18 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
       </div>
       {(essence.conflicts ?? []).map((c, i) => (
         <div key={`${i}:${c.about}`} className="lconf" data-n={i === 0 ? 'lconf' : undefined} data-testid="v85-essence-conflict" data-status={c.status}>
-          <h4><i />{c.status === 'CONFLICTED' ? '來源之間的矛盾' : '可能矛盾，待確認'}：{c.about}</h4>
+          <h4><i />{t('library.ess.conflictHead', { kind: c.status === 'CONFLICTED' ? t('library.evidence.conflicts') : t('library.evidence.UNCONFIRMED'), about: c.about })}</h4>
           {c.sides.map((side, j) => (
             <div key={`${side.source_id}:${j}`} className="lside">
               <b>{title(side.source_id)} · {side.position}</b>
-              {side.quote && <blockquote>「{side.quote}」</blockquote>}
+              {side.quote && <blockquote>{t('library.quote', { text: side.quote })}</blockquote>}
               {!side.ok && <p className="why">{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</p>}
             </div>
           ))}
-          <p className="why">{c.status === 'CONFLICTED' ? '雙方的引文都在各自的來源裡找得到。我不替你選邊，等你看過再決定。' : `${t('library.evidence.hintUNCONFIRMED')}我不替你選邊。`}</p>
+          <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
         </div>
       ))}
-      {!stale && !asking && <div className="opts" style={{ marginTop: 14 }}><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>重新萃取</button></div>}
+      {!stale && !asking && <div className="opts" style={{ marginTop: 14 }}><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
     </section>
   )
 }
@@ -416,15 +420,15 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
 
   const reload = useCallback(() => { setRevision((n) => n + 1); lib.refresh() }, [lib])
 
-  if (!id) return <p className="lnone" role="alert">找不到這份來源。</p>
-  if (failed) return <><div className="over">圖書館</div><p className="lnone" role="alert">{t('library.failed')} <button type="button" className="lnk" onClick={() => setRevision((n) => n + 1)}>{t('library.retry')}</button></p></>
-  if (!page) return <p className="lnone" role="status">正在讀取來源⋯</p>
+  if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
+  if (failed) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.failed')} <button type="button" className="lnk" onClick={() => setRevision((n) => n + 1)}>{t('library.retry')}</button></p></>
+  if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
 
   const shelf = shelfOfSource(lib.tree, page)
   const run = stagedRunId(page.id)
   const revisions = [...(page.revisions ?? [])].reverse()
   const current = page.revisions?.find((r) => r.current)?.revision ?? 1
-  const where = page.original.location === 'WEB' ? '網路上' : page.original.location === 'LOCAL_FILE' ? '在這台電腦上' : page.by === 'chat' ? 'Sai 記下的對話' : '在這台電腦上'
+  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'LOCAL_FILE' ? t('library.localFile') : page.by === 'chat' ? t('library.src.whereChat') : t('library.localFile')
   const day = monthDay(page.imported_at)
   const siblings = lib.sources && page.domain ? onShelf(lib.sources, { domain: page.domain, topic: page.topic ?? '' }).filter((s) => s.id !== page.id) : []
   const domains = lib.tree ? shelfDomains(lib.tree) : []
@@ -497,64 +501,64 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
-      <div className="over">圖書館{shelf && ` · ${codeLabel(shelf.code, shelf.topic || shelf.domain)}`}{page.code && ` · ${page.code}`}</div>
+      <div className="over">{t('library.paneLibrary')}{shelf && ` · ${codeLabel(shelf.code, shelf.topic || shelf.domain)}`}{page.code && ` · ${page.code}`}</div>
       {renaming !== null
         ? (
           <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
             <h1 className="ttl"><input className="lrn" data-testid="v85-rename-input" aria-label={t('library.renameLabel')} value={renaming} maxLength={80} autoFocus
               onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} /></h1>
             <div className="opts" style={{ margin: '-4px 0 12px' }}>
-              <button type="submit" className="opt pri" data-testid="v85-rename-save" disabled={!renaming.trim()}>儲存</button>
-              <button type="button" className="opt quiet" onClick={() => setRenaming(null)}>取消</button>
+              <button type="submit" className="opt pri" data-testid="v85-rename-save" disabled={!renaming.trim()}>{t('library.renameSave')}</button>
+              <button type="button" className="opt quiet" onClick={() => setRenaming(null)}>{t('library.cancel')}</button>
             </div>
           </form>
         )
         : <h1 className="ttl">{page.title}</h1>}
       {renameError && <p className="lerr" role="alert">{t('library.renameFailed')}</p>}
-      {page.original_title && page.original_title !== page.title && <div className="meta">原名：{page.original_title}</div>}
+      {page.original_title && page.original_title !== page.title && <div className="meta">{t('library.originalTitle', { title: page.original_title })}</div>}
       <div className="meta">
-        {kindLabel(t, page.source_kind)} · {where}{day && ` · ${day} 匯入`} · 第 {current} 版 · 被引用 {page.citation_count} 次 · {page.active ? '已啟用' : '尚未啟用'}
+        {kindLabel(t, page.source_kind)} · {where}{day && ` · ${t('library.src.importedOn', { day })}`} · {t('library.versionN', { n: current })} · {t('library.src.citedTimes', { count: page.citation_count })} · {page.active ? t('library.active') : t('library.staged')}
       </div>
       <div className="libacts" data-n="lacts">
         <button type="button" className="opt pri" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
-          title={!page.original.uri && !page.original.file ? '原件只在這台電腦上，這裡打不開。' : undefined} onClick={() => void openOriginal()}>開啟原件</button>
-        <button type="button" className="opt" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>問這份</button>
-        <button type="button" className="opt" data-testid="v85-move" aria-expanded={moving} onClick={() => setMoving((v) => !v)}>移到…</button>
-        <button type="button" className="opt quiet" data-testid="v85-rename" onClick={() => setRenaming(page.title)}>改名稱</button>
+          title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</button>
+        <button type="button" className="opt" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</button>
+        <button type="button" className="opt" data-testid="v85-move" aria-expanded={moving} onClick={() => setMoving((v) => !v)}>{t('library.move')}</button>
+        <button type="button" className="opt quiet" data-testid="v85-rename" onClick={() => setRenaming(page.title)}>{t('library.rename')}</button>
       </div>
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       {moving && (
         <div className="lmove" data-testid="v85-move-form">
-          <label>領域<Select testId="v85-move-domain" label={t('library.domain')} value={moveDomain} options={domainOptions.map((n) => ({ value: n, label: n }))}
+          <label>{t('library.domain')}<Select testId="v85-move-domain" label={t('library.domain')} value={moveDomain} options={domainOptions.map((n) => ({ value: n, label: n }))}
             onChange={(name) => { setMoveDomain(name); const list = lib.tree ? shelfTopics(lib.tree, name) : []; setMoveTopic((prev) => (prev === '' || list.includes(prev) ? prev : list[0] ?? '')) }} /></label>
-          <label>主題<Select testId="v85-move-topic" label={t('library.topic')} value={moveTopic}
+          <label>{t('library.topic')}<Select testId="v85-move-topic" label={t('library.topic')} value={moveTopic}
             options={[{ value: '', label: t('library.noTopic') }, ...topicOptions.map((n) => ({ value: n, label: n }))]} onChange={setMoveTopic} /></label>
           <div className="opts">
-            <button type="button" className="opt pri" data-testid="v85-move-go" disabled={!choice || moveBusy} onClick={() => void move()}>移到這裡</button>
-            <button type="button" className="opt quiet" onClick={() => setMoving(false)}>取消</button>
+            <button type="button" className="opt pri" data-testid="v85-move-go" disabled={!choice || moveBusy} onClick={() => void move()}>{t('library.moveAction')}</button>
+            <button type="button" className="opt quiet" onClick={() => setMoving(false)}>{t('library.cancel')}</button>
           </div>
-          <p className="why">移架只改位置，原件不動；這份的編號會換成新架位的編號。</p>
+          <p className="why">{t('library.src.moveNote')}</p>
           {moveError && <p className="lerr" role="alert">{t(moveError === 'failed' ? 'library.moveFailed' : moveError === 'name_too_long' ? 'library.moveTooLong' : `library.noCode.${moveError}`)}</p>}
         </div>
       )}
       {run && !page.active && (
         <section className="sec" data-testid="v85-activate">
-          <h3>{page.active ? '長出知識' : '啟用'}</h3>
-          {!page.active && <p className="lnone">這份已經暫存，但我還不會在回答裡用它。啟用之後才會用。</p>}
+          <h3>{page.active ? t('library.src.grow') : t('library.src.activate')}</h3>
+          {!page.active && <p className="lnone">{t('library.src.stagedNote')}</p>}
           {consentOpen
             ? <ActivateConsent runIds={[run]} busy={growBusy} growOnly={page.active}
               onConfirm={(grantId) => { if (page.active && !grantId) setConsentOpen(false); else void activate(grantId) }} onCancel={() => setConsentOpen(false)} />
             : <div className="opts"><button type="button" className="opt" data-testid="v85-activate-open" disabled={growBusy} onClick={() => { setGrowNote(null); setConsentOpen(true) }}>
-              {page.active ? '從這份長出知識…' : '啟用這份…'}</button></div>}
-          {growNote?.kind === 'activated' && <p className="why" role="status">啟用了，沒有長出知識。之後可以在這裡再決定。</p>}
+              {page.active ? t('library.src.growFrom') : t('library.src.activateThis')}</button></div>}
+          {growNote?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
           {growNote?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
           {growNote?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: growNote.reason })}</p>}
           {growNote?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
         </section>
       )}
       <section className="sec" data-n="lsum">
-        <h3>{summary ? '摘要' : '開頭'}</h3>
-        <p className="ess">{summary || page.summary || '還沒有摘要。'}</p>
+        <h3>{summary ? t('library.summary') : t('library.src.opening')}</h3>
+        <p className="ess">{summary || page.summary || t('library.src.noSummary')}</p>
         {!summary && page.summary && <p className="why">{t('library.openingHint')}</p>}
         {page.original.uri && <p className="lpath">{page.original.uri}</p>}
         {page.figures.map((figure, i) => figure.src
@@ -562,40 +566,40 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           : figure.path ? <p key={`${figure.path}:${i}`} className="lpath">{figure.path}</p> : null)}
       </section>
       <section className="sec" data-n="lgrow">
-        <h3>從這份長出的</h3>
+        <h3>{t('library.src.grown')}</h3>
         {page.concepts.length || page.candidates.length
           ? <div className="lchips">
             {page.concepts.map((c) => <span key={c.id} className="lc ok">{c.title}</span>)}
             {page.candidates.map((c) => <span key={c.id} className="lc pen">{grownLabel(c, t)}</span>)}
           </div>
-          : <p className="lnone">還沒有長出概念。</p>}
+          : <p className="lnone">{t('library.src.noConcepts')}</p>}
       </section>
       {run && page.active && (
         <section className="sec" data-testid="v85-activate">
-          <h3>{page.active ? '長出知識' : '啟用'}</h3>
-          {!page.active && <p className="lnone">這份已經暫存，但我還不會在回答裡用它。啟用之後才會用。</p>}
+          <h3>{page.active ? t('library.src.grow') : t('library.src.activate')}</h3>
+          {!page.active && <p className="lnone">{t('library.src.stagedNote')}</p>}
           {consentOpen
             ? <ActivateConsent runIds={[run]} busy={growBusy} growOnly={page.active}
               onConfirm={(grantId) => { if (page.active && !grantId) setConsentOpen(false); else void activate(grantId) }} onCancel={() => setConsentOpen(false)} />
             : <div className="opts"><button type="button" className="opt" data-testid="v85-activate-open" disabled={growBusy} onClick={() => { setGrowNote(null); setConsentOpen(true) }}>
-              {page.active ? '從這份長出知識…' : '啟用這份…'}</button></div>}
-          {growNote?.kind === 'activated' && <p className="why" role="status">啟用了，沒有長出知識。之後可以在這裡再決定。</p>}
+              {page.active ? t('library.src.growFrom') : t('library.src.activateThis')}</button></div>}
+          {growNote?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
           {growNote?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
           {growNote?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: growNote.reason })}</p>}
           {growNote?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
         </section>
       )}
       <section className="sec" data-n="lrev">
-        <h3>版本</h3>
+        <h3>{t('library.src.versions')}</h3>
         {revisions.length > 1
           ? <ol className="lrev">{revisions.map((r) => (
             <li key={r.id} className={r.current ? 'cur' : ''}>
-              {r.current ? <b>第 {r.revision} 版</b> : <a className="lnk" data-go={`src:${sourceKey(r.id)}`}>第 {r.revision} 版</a>}
-              <span>{monthDay(r.imported_at)}{r.current ? ' · 目前' : ''}</span>
+              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <a className="lnk" data-go={`src:${sourceKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</a>}
+              <span>{monthDay(r.imported_at)}{r.current ? ` · ${t('library.current')}` : ''}</span>
             </li>
           ))}</ol>
-          : <ol className="lrev"><li className="cur"><b>第 1 版</b><span>{day}{day && ' · '}目前</span></li></ol>}
-        {revisions.length > 1 && <p className="why">舊版本保留不動。回答引用的是當時那一版。</p>}
+          : <ol className="lrev"><li className="cur"><b>{t('library.versionN', { n: 1 })}</b><span>{day}{day && ' · '}{t('library.current')}</span></li></ol>}
+        {revisions.length > 1 && <p className="why">{t('library.src.oldKept')}</p>}
         {page.restored_from && <p className="why">{t('library.restored', { n: page.revisions?.find((r) => r.id === page.restored_from)?.revision ?? '?' })}</p>}
         {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <a className="lnk" data-go={`src:${sourceKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</a></p>}
         {(page.same_content ?? []).length > 0 && (
@@ -603,28 +607,28 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         )}
       </section>
       <section className="sec" data-n="lcite">
-        <h3>引用過它的回答 · {page.citation_count} 則</h3>
+        <h3>{t('library.src.citedBy', { count: page.citation_count })}</h3>
         {page.citation_count > 0
           ? <MockBlock as="p" className="lnone" label="引用過它的回答列表：runtime 只給次數">回答的列表還沒接上，這裡只有次數。</MockBlock>
-          : <p className="lnone">還沒有回答引用這份。</p>}
+          : <p className="lnone">{t('library.citedEmpty')}</p>}
       </section>
       <section className="sec" data-n="lalias">
-        <h3>別名</h3>
+        <h3>{t('library.aliases')}</h3>
         <div className="lchips">
           {(page.aliases ?? []).map((a) => <span key={a} className="lc">{a}</span>)}
           {aliasing
             ? <form onSubmit={(e) => { e.preventDefault(); void addAlias() }}>
-              <input className="lal" data-testid="v85-alias-input" aria-label={t('library.aliases')} placeholder="例如中文名稱或縮寫" value={alias} autoFocus
+              <input className="lal" data-testid="v85-alias-input" aria-label={t('library.aliases')} placeholder={t('library.src.aliasPlaceholder')} value={alias} autoFocus
                 onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAliasing(false) } }} />
             </form>
-            : <button type="button" className="lc add" data-testid="v85-alias-add" onClick={() => setAliasing(true)}>＋ 加上別名</button>}
+            : <button type="button" className="lc add" data-testid="v85-alias-add" onClick={() => setAliasing(true)}>{t('library.src.addAlias')}</button>}
         </div>
         {aliasError && <p className="lerr" role="alert">{t('library.aliasFailed')}</p>}
-        <p className="why">搜尋認得別名。</p>
+        <p className="why">{t('library.src.aliasHint')}</p>
       </section>
       <section className="sec">
-        <h3>同書架的其他來源</h3>
-        {siblings.length ? <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">這個書架上沒有其他來源。</p>}
+        <h3>{t('library.src.siblings')}</h3>
+        {siblings.length ? <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.src.noSiblings')}</p>}
       </section>
     </div>
   )
@@ -640,6 +644,7 @@ const MOCK_INTAKE: { id: string; title: string; kind: string; sug: ReactNode; wh
 ]
 
 function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
+  const { t } = useTranslation('saiShell')
   const { lib } = ctx
   const [picks, setPicks] = useState<Record<string, 'ok' | 'alt' | null>>({})
   const [busy, setBusy] = useState(false)
@@ -662,26 +667,26 @@ function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
 
   return (
     <div data-testid="v85-lib-intake">
-      <div className="dateline">圖書館 · 新進來源</div>
-      <h1 className="greet">{staged.length ? `${staged.length} 份新來源，等你看一眼` : '都放好了。'}</h1>
-      <p className="sub">{staged.length ? '這些來源已經讀過、暫存在圖書館，還沒啟用。啟用之前，我不會在回答裡用它們。' : '目前沒有尚未啟用的來源。'}</p>
-      <div className="libstats"><span>尚未啟用 <b>{staged.length}</b> 份</span><span>可以在這裡啟用 <b>{runs.length}</b> 份</span><span>只在這台電腦上讀</span></div>
+      <div className="dateline">{t('library.paneLibrary')} · {t('library.crumb.intake')}</div>
+      <h1 className="greet">{staged.length ? t('library.intake.title', { count: staged.length }) : t('library.intake.allSet')}</h1>
+      <p className="sub">{staged.length ? t('library.intake.sub') : t('library.intake.subNone')}</p>
+      <div className="libstats"><span>{t('library.intake.statStaged')} <b>{staged.length}</b> {t('library.intake.statUnit', { count: staged.length })}</span><span>{t('library.intake.statHere')} <b>{runs.length}</b> {t('library.intake.statUnit', { count: runs.length })}</span><span>{t('library.intake.localOnly')}</span></div>
       {staged.length > 0 && <>
-        <h3 className="sh">尚未啟用</h3>
+        <h3 className="sh">{t('library.staged')}</h3>
         <div className="lrows">{staged.map((s) => <SourceRow key={s.id} s={s} />)}</div>
       </>}
       {done && (
         <div className="lconsent done" role="status">
-          <small>已啟用</small>
-          <p>{done.grown ? '啟用了，正在長出知識；長出的候選要你點頭才算數。' : '啟用了，沒有長出知識。之後可以在來源頁再決定。'}{done.failed > 0 && ` 有 ${done.failed} 份沒有啟用成功。`}</p>
+          <small>{t('library.active')}</small>
+          <p>{done.grown ? t('library.intake.doneGrown') : t('library.intake.doneNone')}{done.failed > 0 && ` ${t('library.intake.failedSome', { count: done.failed })}`}</p>
         </div>
       )}
       {runs.length > 0 && !done && (
         <div className="lconsent" data-n="lgrowc" data-testid="v85-intake-consent">
-          <small>Sai 想問你 · {runs.length} 份來源</small>
+          <small>{t('library.intake.ask', { count: runs.length })}</small>
           {asking
             ? <ActivateConsent runIds={runs} busy={busy} onConfirm={(grantId) => void activate(grantId)} onCancel={() => setAsking(false)} />
-            : <div className="opts"><button type="button" className="opt" onClick={() => setAsking(true)}>再看一次</button></div>}
+            : <div className="opts"><button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.intake.again')}</button></div>}
         </div>
       )}
       <MockBlock className="v84r-mockblock" label="架位建議、分流到「你」那一側、讀不到的原因：runtime 還沒有" testId="v85-intake-mock">
@@ -811,9 +816,9 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const phase = job && jobActive(job) ? jobPhase(job) : null
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
-      <small>要送出這台電腦</small>
-      <h4>請 Sai 提出整理建議</h4>
-      {preview === null && note !== 'failed' && <p>正在確認要送出什麼⋯</p>}
+      <small>{t('library.consentLeaves')}</small>
+      <h4>{t('library.rp.askTitle')}</h4>
+      {preview === null && note !== 'failed' && <p>{t('library.rp.checking')}</p>}
       {preview && preview.count === 0 && <p>{t('library.reorgNone')}</p>}
       {disclosure && <p data-testid="v85-reorg-disclosure" data-provider={preview?.provider ?? ''} data-count={preview?.count ?? 0}>{disclosure}</p>}
       <label className="tg"><input type="checkbox" data-testid="v85-reorg-agree" checked={consent} disabled={!preview?.provider || !preview.count}
@@ -828,9 +833,9 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
 
   return (
     <div data-testid="v85-lib-reorg">
-      <div className="dateline">圖書館 · 整理提議</div>
-      <h1 className="greet">Sai 的整理提議</h1>
-      <p className="sub">{proposals.length ? '什麼都還沒移動。你接受的才會動，原件不會改。' : decided.length ? '都決定好了。' : '現在沒有待決定的提議。'}</p>
+      <div className="dateline">{t('library.paneLibrary')} · {t('library.crumb.reorg')}</div>
+      <h1 className="greet">{t('library.rp.title')}</h1>
+      <p className="sub">{proposals.length ? t('library.rp.subPending') : decided.length ? t('library.rp.subDecided') : t('library.rp.subNone')}</p>
       {job && (
         <div className="ljob" data-n="ljob" data-testid="v85-reorg-job" data-state={job.state} data-reason={job.reason ?? ''}>
           {JOB_PHASES.map((name, i) => {
@@ -861,7 +866,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {job?.state === 'SUCCEEDED' && (job.result?.counts?.over_limit ?? 0) > 0 && (
         <p className="lerr">{t('library.reorgOverLimit', { count: job.result?.counts?.over_limit })}</p>
       )}
-      {job && disclosure && <details className="lsent2"><summary>這次送出了什麼</summary><p>{disclosure} {t('library.job.grantNote')}</p></details>}
+      {job && disclosure && <details className="lsent2"><summary>{t('library.rp.sent')}</summary><p>{disclosure} {t('library.job.grantNote')}</p></details>}
       {note === 'failed' && <p className="lerr" role="alert">{t('library.reorgFailed')}</p>}
       {note === 'consent' && <p className="lerr" role="alert">{t('library.reorgConsentNeeded')}</p>}
       {note === 'changed' && <p className="lerr" role="alert">{t('library.reorgChanged')}</p>}
@@ -869,12 +874,12 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {note === 'none' && <p className="why">{t('library.reorgNone')}</p>}
       {proposals.length === 0 || needsNewRun || jobRetryable(job)
         ? start
-        : <details className="lsent2"><summary>請 Sai 再整理一次</summary>{start}</details>}
-      {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">提議 · {proposals.length} 筆待決定</h3>}
+        : <details className="lsent2"><summary>{t('library.rp.again')}</summary>{start}</details>}
+      {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">{t('library.rp.heading', { count: proposals.length })}</h3>}
       {proposals.map((p) => <Proposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
       {decided.map(({ p, v }) => <Proposal key={p.id} p={p} done={v} />)}
-      {proposals.length > 1 && <div className="opts" style={{ marginTop: 16 }}><button type="button" className="opt" data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>全部接受</button></div>}
-      <p className="why" style={{ marginTop: 26 }}>編號用過就不會再給別的架位：領域最多 8 個，每個領域的主題最多 9 個。</p>
+      {proposals.length > 1 && <div className="opts" style={{ marginTop: 16 }}><button type="button" className="opt" data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>{t('library.reorgAcceptAll')}</button></div>}
+      <p className="why" style={{ marginTop: 26 }}>{t('library.rp.codesNote')}</p>
     </div>
   )
 }
@@ -885,16 +890,16 @@ function Proposal({ p, blocked, done, onDecide }: { p: LibraryProposal; blocked?
   return (
     <div className={`prop${done ? ' done' : ''}`} data-testid="v85-proposal" data-proposal-id={p.id}>
       <div className="pt">
-        <b>{changes.title ? `${p.from.title} 改名為「${p.to.title}」` : p.from.title}</b>
+        <b>{changes.title ? t('library.rp.renamed', { from: p.from.title, to: p.to.title }) : p.from.title}</b>
         {changes.shelf && <p className="pmv"><span>{p.from.domain} / {p.from.topic}</span><i>→</i><span className="to">{p.to.domain} / {p.to.topic}</span></p>}
-        {p.reason && <small>理由：{p.reason}</small>}
+        {p.reason && <small>{t('library.reorgReason', { reason: p.reason })}</small>}
         {blocked && <p className="lerr" data-testid="v85-proposal-blocked" data-reason={blocked}>{t(blocked === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked}`)}</p>}
       </div>
       {done
-        ? <span className={`lst${done === 'accept' ? ' on' : ''}`}>{done === 'accept' ? '已接受' : '已略過'}</span>
+        ? <span className={`lst${done === 'accept' ? ' on' : ''}`}>{done === 'accept' ? t('library.rp.accepted') : t('library.rp.skipped')}</span>
         : <div className="opts">
-          <button type="button" className="opt pri" data-testid="v85-proposal-accept" disabled={Boolean(blocked)} onClick={() => onDecide?.('accept')}>接受</button>
-          <button type="button" className="opt quiet" data-testid="v85-proposal-skip" onClick={() => onDecide?.('reject')}>略過</button>
+          <button type="button" className="opt pri" data-testid="v85-proposal-accept" disabled={Boolean(blocked)} onClick={() => onDecide?.('accept')}>{t('library.reorgAccept')}</button>
+          <button type="button" className="opt quiet" data-testid="v85-proposal-skip" onClick={() => onDecide?.('reject')}>{t('library.reorgSkip')}</button>
         </div>}
     </div>
   )

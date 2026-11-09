@@ -3,13 +3,14 @@
  *
  * The sidebar line 「我們一起走了…」 shows what the adapter gives it, or stays hidden. The MOCK switch changes nothing.
  */
+import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
 const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
-  mock: false, dev: true, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,

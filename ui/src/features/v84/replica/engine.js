@@ -20,27 +20,27 @@ const __on=(t,ty,fn,o)=>t.addEventListener(ty,fn,Object.assign(typeof o==='boole
 const __raf=f=>__dead?0:requestAnimationFrame(f);
 const MOCK=!!ADAPT.mock;
 const RID={};
-const MK='<em class="v84r-mockchip">MOCK · 待補</em>',REAL='<em class="v84r-realchip">真資料</em>';
+const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
-function __applyReal(DIST,mk){(ADAPT.domains||[]).forEach((r,i)=>{RID[r.id]='r_'+i;DIST.push(mk({id:'r_'+i,l:r.label,ang:ADAPT.domains.length===1?0:-70+i*140/(ADAPT.domains.length-1),orb:i%2?420:340,src:r.count,unit:r.unit,conf:null,q:0,real:1,rid:r.id,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
-   topics:r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,'（還沒有概念）',0]]}))})}
-function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">你的對話 ${REAL}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">還沒有對話。在下方輸入，就會開始第一個。</p>'}</div>`}
-function __realTopic(c,d){return `<div class="over">${esc(d.l)} 區域 · 概念 ${REAL}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?'你已確認':'候選，你還沒確認'} · ${c.sources.length} 個來源</div>
-<section class="sec" data-n="ess"><h3>描述</h3><p class="ess">${c.description?esc(c.description):'這個概念還沒有描述。'}</p></section>
-<section class="sec" data-n="srcs"><h3>根據</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">沒有來源</li>'}</ul></section>
+function __applyReal(DIST,mk){(ADAPT.domains||[]).forEach((r,i)=>{RID[r.id]='r_'+i;DIST.push(mk({id:'r_'+i,l:r.label,ang:ADAPT.domains.length===1?0:-70+i*140/(ADAPT.domains.length-1),orb:i%2?420:340,src:r.count,conf:null,q:0,real:1,rid:r.id,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
+   topics:r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,T('map.noConcepts'),0]]}))})}
+function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
+function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
+<section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
+<section class="sec" data-n="srcs"><h3>${T('topic.basis')}</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">'+T('topic.noSources')+'</li>'}</ul></section>
 ${__realTopicShelves(c)}`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
-function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>你的理解 · 版本與主張</h3>${S===null?'<p class="why">還在讀取圖書館。稍後再打開這一頁。</p>':S.length?`<p class="why">版本與主張記在這些圖書館主題頁：</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">這個概念的來源不在任何圖書館主題上，所以還沒有版本與主張。到圖書館把來源放上主題書架，再萃取精華。</p>'}</section>`}
-function __mapStatus(){return `<p class="v84r-status">${REAL} 區域名稱、概念數與概念、連結線、未知的邊界、待歸架。<br>${MK} 軌道距離（多常來）、進度弧、你這一側、地形。</p>`}
+function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
+function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、概念數與概念、連結線、未知的邊界、待歸架。<br>${MK} 軌道距離（多常來）、進度弧、你這一側、地形。</p>`}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
 const LIBDOCS=new Set(['lib','shelf','src','intake','reorg']);
 const LIB={T:null,S:null,D:null};
 function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D})}
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;await openDoc('shelf')}else if(k==='src'){LIB.S=id;await openDoc('src')}else{LIB.D=id||null;await openDoc('lib')}}
-const __ST={real:['真資料','v84r-realchip'],part:['部分真資料','v84r-partchip'],mock:['MOCK · 待補','v84r-mockchip']};
-const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${__ST[s][0]}</em>`:'';
-function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[4]]++));return `<p class="v84r-summary">${__st('real')} ${c.real} 個　${__st('part')} ${c.part} 個　${__st('mock')} ${c.mock} 個</p>`}
+const __ST={real:['chip.real','v84r-realchip'],part:['chip.partial','v84r-partchip'],mock:['chip.mock','v84r-mockchip']};
+const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${T(__ST[s][0])}</em>`:'';
+function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}　${__st('part')} ${T('index.count',{count:c.part})}　${__st('mock')} ${T('index.count',{count:c.mock})}</p>`}
 
 const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>"};
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
@@ -81,13 +81,14 @@ const YOU_SIDE=!MOCK?[]:[
 ];
 const SINCE=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')};
 /* Only the 200 strongest links are drawn, so 40 busy domains stay fast. */
+const bridgeLabel=b=>b.w>1?T('map.bridgeMore',{name:b.concepts0,count:b.w}):b.concepts0;
 const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.count-x.count).slice(0,200).map((l,i)=>({id:'b'+i,a:RID[l.a],b:RID[l.b],w:l.count,when:SINCE(l.since),names:l.concepts.map(c=>c.label),
-  l:(l.concepts[0]?l.concepts[0].label:'')+(l.count>1?` 等 ${l.count} 個`:'')}));
+  concepts0:l.concepts[0]?l.concepts[0].label:'',l:''})).map(b=>{b.l=bridgeLabel(b);return b});
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
 const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id}}
-const DOCNAME={letter:'今天的信',chats:'對話',review:'週回顧',self:'Sai 眼中的你',lib:'圖書館',shelf:'書架',src:'來源',intake:'新進來源',reorg:'整理提議'};
-const AUTO=['只建議','做了告訴我','直接做'];
+const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
+
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
 
 /* ───────── 狀態 ───────── */
@@ -126,7 +127,7 @@ const tlGo=g=>{if(!g)return '';if(g.startsWith('district:')){const r=RID[g.slice
 
 const teHTML=it=>{const go=tlGo(it.go),dec=/_(accepted|rejected)$/.test(it.kind),
 
- text=esc(WKIND[it.kind]||it.kind)+(it.name?` 「${esc(it.name)}」`:''),
+ text=esc(wkind(it.kind))+(it.name?T('timeline.named',{name:esc(it.name)}):''),
 
  time=new Date(it.at).toLocaleTimeString(ADAPT.timeline.lang(),{hour:'2-digit',minute:'2-digit',hour12:false});
 
@@ -164,7 +165,7 @@ function renderTL(){
 
  const staged=ADAPT.library.staged(),pin=staged?`<div class="tlpin"><h5>${tlT('open')}<span>1</span></h5><div class="pin c-attn" data-go="doc:intake"><p>${tlT('staged',{count:staged})}</p></div></div>`:'';
 
- $('#tl').innerHTML=`<div class="tlh"><b>我們的時間線</b></div>${pin}${tlBody()}`;markTL()}
+ $('#tl').innerHTML=`<div class="tlh"><b>${T('timeline.heading')}</b></div>${pin}${tlBody()}`;markTL()}
 
 function tlLoad(){TLS.state='loading';renderTL();
 
@@ -198,56 +199,56 @@ ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  chats:()=>chatsHTML(),
  review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
-const WKIND={source_imported:'匯入來源',source_activated:'啟用來源',concept_created:'提出概念',concept_accepted:'採納概念',concept_rejected:'拒絕概念',concepts_merged:'合併概念',library_restructured:'整理圖書館',summary_revised:'改寫理解',domain_created:'提出區域',domain_accepted:'採納區域',domain_rejected:'拒絕區域',personal_context_changed:'改過個人脈絡',claim_changed:'改過主張'};
-const WKFILTER=[['all','全部',null],['made','提出',['concept_created','domain_created']],['yes','採納',['concept_accepted','domain_accepted']],['no','拒絕',['concept_rejected','domain_rejected']]];
+const wkind=k=>T('kind.'+k,{defaultValue:k});
+const WKFILTER=[['all',null],['made',['concept_created','domain_created']],['yes',['concept_accepted','domain_accepted']],['no',['concept_rejected','domain_rejected']]];
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const wkDay=iso=>`${+iso.slice(5,7)}/${+iso.slice(8)}`;
 function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review'&&LV==='doc')renderDoc();
  return ADAPT.weekly.load(week).then(d=>{if(__dead||WK.week!==week)return;WK.data=d;if(!week)WK.cur=d.week.start;WK.state='ready'}).catch(()=>{if(!__dead&&WK.week===week)WK.state='failed'})
   .then(()=>{if(!__dead&&WK.week===week&&DOC==='review'&&LV==='doc')renderDoc()})}
 function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';renderDoc();
- return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'現在沒有可用的模型，這一週先只列數字。':'這次沒有寫成，這一週先只列數字。請稍後再試。'})
+ return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'wk.noModel':'wk.writeFailed'})
   .then(()=>{WK.writing=false;if(!__dead&&DOC==='review'&&LV==='doc')renderDoc()})}
 function wkHTML(){const d=WK.data;
- if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">週回顧</div><h1 class="greet">這一週</h1><p class="empty">${WK.state==='failed'?'讀不到這一週。請確認 Sai 已啟動，再重新打開這一頁。':'正在讀這一週…'}</p>`;
+ if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('wk.thisWeek')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>`;
  const n=d.numbers,w=d.week;
- const nav=`<div class="rvbar"><button class="opt" data-wk="-1">← 上一週</button><button class="opt" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>下一週 →</button></div>`;
- const head=`<div class="dateline">週回顧 · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">這一週</h1>${nav}`;
- if(n.empty)return head+`<p class="empty">這一週沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入一份來源 →</a></p>`;
+ const nav=`<div class="rvbar"><button class="opt" data-wk="-1">${T('wk.prev')}</button><button class="opt" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
+ const head=`<div class="dateline">${T('docName.review')} · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">${T('wk.thisWeek')}</h1>${nav}`;
+ if(n.empty)return head+`<p class="empty">${T('wk.empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
  const rows=[];let bar="";
- if(n.changes){const only=WKFILTER.find(x=>x[0]===WK.f)[2],ent=Object.entries(n.changes_by_kind).filter(([k])=>!only||only.includes(k)),sum=ent.reduce((a,[,c])=>a+c,0);
-  bar=`<div class="rvbar" role="group" aria-label="依事件類型過濾">${WKFILTER.map(([id,l])=>`<button class="opt${id===WK.f?' pri':''}" data-wkf="${id}" aria-pressed="${id===WK.f}">${l}</button>`).join('')}</div>`;
-  rows.push(sum?`<li><b>知識有 ${sum} 項變動</b><span>${ent.map(([k,c])=>`${esc(WKIND[k]||k)} ${c}`).join(' · ')}</span></li>`:`<li><b>這一類這週沒有變動</b><span>選「全部」看這週所有的變動。</span></li>`)}
- if(n.plans_confirmed)rows.push(`<li><b>確認了 ${n.plans_confirmed} 天的計畫</b><span>完成 ${n.plan_items_done} / ${n.plan_items} 件</span></li>`);
- if(n.reviews)rows.push(`<li><b>寫了 ${n.reviews} 天的每日回顧</b></li>`);
- if(n.recall_answers)rows.push(`<li><b>回答了 ${n.recall_answers} 個每日提問</b></li>`);
+ if(n.changes){const only=WKFILTER.find(x=>x[0]===WK.f)[1],ent=Object.entries(n.changes_by_kind).filter(([k])=>!only||only.includes(k)),sum=ent.reduce((a,[,c])=>a+c,0);
+  bar=`<div class="rvbar" role="group" aria-label="${T('wk.filterAria')}">${WKFILTER.map(([id])=>`<button class="opt${id===WK.f?' pri':''}" data-wkf="${id}" aria-pressed="${id===WK.f}">${T('wk.filter.'+id)}</button>`).join('')}</div>`;
+  rows.push(sum?`<li><b>${T('wk.changes',{count:sum})}</b><span>${ent.map(([k,c])=>`${esc(wkind(k))} ${c}`).join(' · ')}</span></li>`:`<li><b>${T('wk.noneOfKind')}</b><span>${T('wk.pickAll')}</span></li>`)}
+ if(n.plans_confirmed)rows.push(`<li><b>${T('wk.plans',{count:n.plans_confirmed})}</b><span>${T('wk.planItems',{done:n.plan_items_done,total:n.plan_items})}</span></li>`);
+ if(n.reviews)rows.push(`<li><b>${T('wk.reviews',{count:n.reviews})}</b></li>`);
+ if(n.recall_answers)rows.push(`<li><b>${T('wk.recall',{count:n.recall_answers})}</b></li>`);
  const obs=d.evidence.filter(e=>e.kind==='observation');
  const s=d.summary;
- const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">這週之後又有新紀錄，上面的摘要還沒包含它們。</p>':''}`:'';
- const ask=(!s||s.stale)?`<p class="para small"><button class="opt pri" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?'正在寫…':s?'重寫這週的摘要':'請 Sai 寫這週的摘要'}</button></p>`:'';
- return head+`<h3 class="sh">數字</h3>${bar}<ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">新的觀察</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">摘要</h3>${sum}${WK.msg?`<p class="empty">${esc(WK.msg)}</p>`:''}${ask}`}
+ const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">'+T('wk.staleNote')+'</p>':''}`:'';
+ const ask=(!s||s.stale)?`<p class="para small"><button class="opt pri" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?T('wk.writing'):s?T('wk.rewrite'):T('wk.write')}</button></p>`:'';
+ return head+`<h3 class="sh">${T('wk.numbers')}</h3>${bar}<ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
- return s.sentences.map((x,i)=>({f:'w'+i,h:'<b>根據</b>　'+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
+ return s.sentences.map((x,i)=>({f:'w'+i,h:T('topic.basisNote')+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
 const NOTES={
- lib:()=>[{f:'libsearch',h:'搜尋標題和全文。我也會試同義詞和別的語言，例如 Workspace 和「工作區」。'},
-  {f:'libneed',h:'圖書館裡需要你決定的事，只放在這裡。平常不會用紅點催你。'},
-  {f:'lshelves',h:'<b>編號固定</b>　主題改名，編號不變；用過的編號不會再給別的架位。<br><br>每一根細線是一份來源：越高，代表越常被回答引用；虛線是還沒啟用的來源。<br><br>圖書館放原件，星圖放你從原件長出來的理解。'}],
- shelf:()=>[{f:'less',h:'<b>精華</b>　我讀完這個書架的所有來源寫的。每一句都標出依據：有引文、推論，或證據不足。<br>「有引文」只代表來源裡找得到這句，不代表內容一定是對的。<br>點一句，看引文在哪裡。'},
-  {f:'lconf',k:'red',h:'<b>矛盾</b>　兩份來源說法相反。我不替你選邊。'},
-  {f:'lsrcs',h:'「尚未啟用」的來源已經暫存，但我還不會在回答裡用它。'}],
- src:()=>[{f:'lacts',h:'「開啟原件」用這台電腦的程式打開。我讀的是副本，原件一個字都沒改。'},
-  {f:'lgrow',h:'實心是你確認過的概念，虛線是候選，你點頭之前不算數。'},
-  {f:'lrev',h:'來源更新時，舊版保留不動；回答引用的是當時那一版。'},
-  {f:'lcite',h:'被引用越多，代表這份越常幫你回答問題。'}],
- intake:()=>[{f:'i_health',h:'像你自己的紀錄，所以我建議放到「你」那一側，而不是書架。書架上的東西會被當成一般知識用。'},
-  {f:'i_scan',h:'掃描檔裡沒有文字層。要讀它，需要 OCR，之後可以在設定裡打開。'},
-  {f:'lgrowc',h:'這是唯一會把內容送出這台電腦的步驟，所以一定先問你。只啟用、不長知識，也完全沒問題。'}],
- reorg:()=>[{f:'ljob',h:'整理是一個有授權的工作：只送到上面寫的服務、只能呼叫一次。它停在「等你決定」，什麼都還沒動。'}],
+ lib:()=>[{f:'libsearch',h:T('note.libsearch')},
+  {f:'libneed',h:T('note.libneed')},
+  {f:'lshelves',h:T('note.lshelves')}],
+ shelf:()=>[{f:'less',h:T('note.less')},
+  {f:'lconf',k:'red',h:T('note.lconf')},
+  {f:'lsrcs',h:T('note.lsrcs')}],
+ src:()=>[{f:'lacts',h:T('note.lacts')},
+  {f:'lgrow',h:T('note.lgrow')},
+  {f:'lrev',h:T('note.lrev')},
+  {f:'lcite',h:T('note.lcite')}],
+ intake:()=>[{f:'i_health',h:T('note.i_health')},
+  {f:'i_scan',h:T('note.i_scan')},
+  {f:'lgrowc',h:T('note.lgrowc')}],
+ reorg:()=>[{f:'ljob',h:T('note.ljob')}],
  chats:()=>[],
  letter:()=>[],
  review:()=>wkNotes(),
  self:()=>[]};
-function topicNotes(){return FT.startsWith('rc_')?[{f:'srcs',h:'<b>真資料</b>　描述與來源來自你的知識庫。版本與主張在圖書館的主題頁。'}]:[]}
+function topicNotes(){return FT.startsWith('rc_')?[{f:'srcs',h:T('note.topicReal')}]:[]}
 function renderNotes(w){const T=w==='topic',a=T?$('#tdoc'):$('#doc'),m=T?$('#tmargin'):$('#margin');
  const list=T?topicNotes():NOTES[DOC]();
  $$('.note',m).forEach(x=>x.remove());
@@ -261,16 +262,16 @@ function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMo
 
 /* ───────── 主題頁 ───────── */
 function topicHTML(){const t=TOP[FT],d=D(t.d);if(FT.startsWith('rc_')){const c=ADAPT.concept(FT.slice(3));if(c)return __realTopic(c,d)}
- return `<div class="over">區域 · 概念 ${d.real?REAL:''}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">這個區域還沒有概念。</p><p class="expl"><a class="lnk" data-go="doc:lib">到圖書館匯入來源，Sai 讀完後會長出概念 →</a></p>`}
+ return `<div class="over">${T('topic.overEmpty')} ${d.real?REAL():''}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
 function renderMini(){const t=TOP[FT],d=D(t.d),list=DIST;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const q of list){x0=Math.min(x0,q.x-q.r);y0=Math.min(y0,q.y-q.r);x1=Math.max(x1,q.x+q.r);y1=Math.max(y1,q.y+q.r)}
  const p=30,sw=(x1-x0)/260;
- $('#mini').innerHTML=`<div class="mcap"><span>你在這裡：<b>${esc(d.l)} › ${esc(t.l)}</b></span><span>− 往外縮</span></div><svg viewBox="${x0-p} ${y0-p} ${x1-x0+2*p} ${y1-y0+2*p}">${list.map(q=>`<circle cx="${q.x}" cy="${q.y}" r="${q.r}" class="mc${q.id===d.id?' foc':''}" stroke-width="${sw*1.1}"/>`).join('')}<circle cx="${SAI.x}" cy="${SAI.y}" r="${sw*7}" class="mh" stroke-width="${sw}"/><circle cx="${t.x}" cy="${t.y}" r="${sw*5}" class="mt"/></svg>`}
+ $('#mini').innerHTML=`<div class="mcap"><span>${T('topic.youAreHere')}<b>${esc(d.l)} › ${esc(t.l)}</b></span><span>${T('topic.zoomOut')}</span></div><svg viewBox="${x0-p} ${y0-p} ${x1-x0+2*p} ${y1-y0+2*p}">${list.map(q=>`<circle cx="${q.x}" cy="${q.y}" r="${q.r}" class="mc${q.id===d.id?' foc':''}" stroke-width="${sw*1.1}"/>`).join('')}<circle cx="${SAI.x}" cy="${SAI.y}" r="${sw*7}" class="mh" stroke-width="${sw}"/><circle cx="${t.x}" cy="${t.y}" r="${sw*5}" class="mt"/></svg>`}
 function renderTopic(){$('#tdoc').innerHTML=topicHTML();renderMini();renderNotes('topic');markTL()}
 
 /* ───────── 星圖 ───────── */
 const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
-let TLRESET=null,INTAKE=null;
+let TLRESET=null,INTAKE=null,GTLTEXT=null;
 function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(par)par.appendChild(e);return e}
 const ORBITS=[[300,'近 · 這週常來'],[430,'中 · 這個月'],[565,'遠 · 很久沒來']];
 function arcPath(r,a0,a1){const p=a=>[(Math.cos(a*Math.PI/180)*r).toFixed(1),(Math.sin(a*Math.PI/180)*r*.92).toFixed(1)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${(r*.92).toFixed(1)} 0 0 1 ${x1} ${y1}`}
@@ -284,7 +285,7 @@ function drawIntake(){
  if(!n)return;
  const g=INTAKE=el('g',{class:'intake',transform:'translate(-250 190)'}),s=el('g',{},g);$('#gdist').prepend(g);
  el('rect',{x:-170,y:0,width:170,height:52,class:'ihit'},s);el('circle',{cx:-24,cy:26,r:19,class:'ibody'},s);
- el('text',{x:-24,y:26,class:'inum'},s).textContent=n>99?'99+':n;el('text',{x:-53,y:18,class:'dl','text-anchor':'end'},s).textContent='待歸架';el('text',{x:-53,y:38,class:'dsub','text-anchor':'end'},s).textContent=`${n} 份新來源`;
+ el('text',{x:-24,y:26,class:'inum'},s).textContent=n>99?'99+':n;el('text',{x:-53,y:18,class:'dl','text-anchor':'end'},s).textContent=T('map.intake');el('text',{x:-53,y:38,class:'dsub','text-anchor':'end'},s).textContent=T('map.intakeCount',{count:n});
  s.setAttribute('transform',`scale(${1/cam.k})`)}
 function buildMap(){
  const defs=el('defs',{});SV.insertBefore(defs,WORLD);
@@ -293,7 +294,7 @@ function buildMap(){
  const gO=el('g',{},WORLD),gS=el('g',{},WORLD),gB=el('g',{},WORLD),gD=el('g',{id:'gdist'},WORLD),gH=el('g',{},WORLD);el('g',{id:'fx'},WORLD);
  if(MOCK){const f=mockFrame(gO,-164,-552,200,296,'軌道距離');
  for(const[r,l]of ORBITS){el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;el('text',{x:(Math.cos(a)*r-8).toFixed(1),y:(Math.sin(a)*r*.92-10).toFixed(1),class:'orbl','text-anchor':'end'},f).textContent=l}}
- el('text',{x:330,y:-360,class:'cap'},gO).textContent='知識';
+ el('text',{x:330,y:-360,class:'cap','data-i18n':'map.knowledge'},gO);
  el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
  for(const d of ALL)d.sp=el('line',{class:'spoke'+(d.side==='you'?' you':'')},gS);
  for(const b of BRIDGES){b.p=el('path',{class:'bridge','data-b':b.id,style:b.w?`--bw:${Math.min(1.2+b.w*.5,4).toFixed(1)}px`:''},gB);b.t=el('text',{class:'blab','data-b':b.id},gB);b.t.textContent=b.l}
@@ -313,7 +314,7 @@ function buildMap(){
    el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:(tr+9).toFixed(1),class:'hit'},tg);el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:tr.toFixed(1),class:'td'},tg);
    const left=Math.cos(a)<-.2;el('text',{x:(lx+(left?-1:1)*(tr+6)).toFixed(1),y:ly.toFixed(1),class:'tlb','text-anchor':left?'end':'start'},tg).textContent=`${t[1]} · ${t[2]}`})}
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
- el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl'},gH).textContent='你';
+ el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl','data-i18n':'map.you'},gH);
  layout();drawIntake()}
 /* ───────── 星圖的時間軸：只重播存下來的每日快照 ───────── */
 function buildGrowthTL(){
@@ -321,12 +322,12 @@ function buildGrowthTL(){
  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const U=H?[...new Map(H.map(x=>[x.date,x])).values()]:[];
  const S=U.slice();if(S.length&&S[S.length-1].date===today)S[S.length-1]=null;else S.push(null);
- const last=S.length-1,box=document.createElement('div');box.className='v84r-tl';box.id='gtl';box.setAttribute('role','group');box.setAttribute('aria-label','星圖的時間軸');
+ const last=S.length-1,box=document.createElement('div');box.className='v84r-tl';box.id='gtl';box.setAttribute('role','group');
  const md=s=>{const [y,m,d]=String(s).split('-');return (y===today.slice(0,4)?'':y+'/')+(+m)+'/'+(+d)};
- if(!H)box.innerHTML='<p class="empty">讀不到每日紀錄，暫時不能回看。</p>';
- else if(last<1){if(!DIST.length)return;box.innerHTML=!U.length?'<p class="empty">還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。</p>':`<p class="empty">從 ${md(U[0].date)} 開始記錄。再過一天，就能回看星圖怎麼長。</p>`}
+ let paint;if(!H)paint=()=>{box.innerHTML=`<p class="empty">${T('growth.unread')}</p>`};
+ else if(last<1){if(!DIST.length)return;paint=()=>{box.innerHTML=!U.length?`<p class="empty">${T('growth.none')}</p>`:`<p class="empty">${T('growth.since',{date:md(U[0].date)})}</p>`}}
  else{
-  box.innerHTML=`<button class="opt" id="gtlPlay" aria-pressed="false">播放</button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}" aria-label="選一份每日快照"><span id="gtlLab" aria-live="polite"></span>`;
+  box.innerHTML=`<button class="opt" id="gtlPlay" aria-pressed="false"></button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}"><span id="gtlLab" aria-live="polite"></span>`;
   const RREV={};for(const k in RID)RREV[RID[k]]=k;
   const KNOWN=new Set(U.flatMap(x=>x.domains.map(y=>y.id)));
   const range=box.querySelector('#gtlRange'),play=box.querySelector('#gtlPlay'),lab=box.querySelector('#gtlLab');
@@ -344,22 +345,24 @@ function buildGrowthTL(){
     for(const [c,o] of d.circ)c.setAttribute('r',(d.r+o).toFixed(1));
     for(const t of d.lx0)t.setAttribute('x',(d.r+12).toFixed(1))}
    for(const b of BRIDGES){const c=snap?links.get(pair(RREV[b.a],RREV[b.b])):b.w,on=!!c;b.p.style.display=b.t.style.display=on?'':'none';if(on){nb++;if(snap)b.p.style.setProperty('--bw',Math.min(1.2+c*.5,4).toFixed(1)+'px');else b.p.style.setProperty('--bw',b.bw0)}}
-   layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):'今天');
-   lab.textContent=`${snap?md(snap.date):'今天'} · ${nd} 個領域 · ${nb} 條連結`+(snap?' · 大小是當天記錄的概念數':'')+(off?` · 未分類與星系不在每日紀錄，先不畫（${off} 個）`:'')};
-  const stop=()=>{if(!timer)return;clearInterval(timer);timer=0;play.textContent='播放';play.setAttribute('aria-pressed','false');lab.setAttribute('aria-live','polite');lab.textContent=lab.textContent};
+   layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):T('docName.today'));
+   lab.textContent=`${snap?md(snap.date):T('docName.today')} · ${T('growth.domains',{count:nd})} · ${T('growth.links',{count:nb})}`+(snap?T('growth.sized'):'')+(off?T('growth.off',{count:off}):'')};
+  const stop=()=>{if(!timer)return;clearInterval(timer);timer=0;play.textContent=T('growth.play');play.setAttribute('aria-pressed','false');lab.setAttribute('aria-live','polite');lab.textContent=lab.textContent};
   __on(range,'input',()=>{stop();show(+range.value)});
   __on(play,'click',()=>{if(timer){stop();return}
-   let i=0;show(0);play.textContent='停止';play.setAttribute('aria-pressed','true');lab.setAttribute('aria-live','off');
+   let i=0;show(0);play.textContent=T('growth.stop');play.setAttribute('aria-pressed','true');lab.setAttribute('aria-live','off');
    timer=setInterval(()=>{show(++i);if(i>=last)stop()},Math.max(40,Math.min(600,6000/last)))});
   __ac.signal.addEventListener('abort',stop);
   TLRESET=()=>{if(!timer&&!SV.classList.contains('tl'))return;stop();show(last)};
+  paint=()=>{play.textContent=T(timer?'growth.stop':'growth.play');range.setAttribute('aria-label',T('growth.rangeAria'));show(+range.value)};
   show(last)}
+ GTLTEXT=()=>{box.setAttribute('aria-label',T('growth.aria'));paint()};GTLTEXT();
  $('#mapView').appendChild(box)}
 function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
-  const sub=d.real?`${d.src} ${d.unit}`:(d.stt||`${d.src} 則`);if(d.sub.textContent!==sub)d.sub.textContent=sub}
+  const sub=d.real?T('map.concepts',{count:d.src}):(d.stt||`${d.src} 則`);if(d.sub.textContent!==sub)d.sub.textContent=sub}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}}
@@ -375,55 +378,55 @@ function camDist(d){const W=SV.clientWidth||1000,H=SV.clientHeight||700,R=d.r+82
  return{x:d.x+Math.cos(a)*R*.3,y:d.y+Math.sin(a)*R*.3+30/k,k}}
 function camTopic(t){return{x:t.x,y:t.y,k:9}}
 function ripple(id){if(RM)return;const d=D(id);if(!d)return;const c=el('circle',{cx:d.x.toFixed(1),cy:d.y.toFixed(1),r:(d.r+6).toFixed(1),class:'ripple'},$('#fx'));setTimeout(()=>c.remove(),2000)}
-const bridgeNames=b=>`<li class="expl">${b.names.slice(0,5).map(esc).join('、')}${b.w>5?' …':''}</li>`;
+const bridgeNames=b=>`<li class="expl">${b.names.slice(0,5).map(esc).join(T('map.nameSep'))}${b.w>5?' …':''}</li>`;
 function hlBridge(id){starMode();$$('.bridge,.blab').forEach(x=>x.classList.toggle('hl',x.dataset.b===id));const b=BRIDGES.find(x=>x.id===id);if(b){ripple(b.a);setTimeout(()=>ripple(b.b),350)}}
 
 /* ───────── 側欄（星圖） ───────── */
 function spark(arr,left,right){const W=272,H=48,m=Math.max(1,...arr),bw=W/arr.length;
- return `<svg class="spark" viewBox="0 0 ${W} ${H}">${arr.map((v,i)=>{const h=Math.max(2,(v/m)*(H-8));return `<rect x="${(i*bw+4).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${i===arr.length-1?'cur':''}"/>`}).join('')}</svg><div class="sparkx"><span>${left}</span><span>${right||'這個月'}</span></div>`}
+ return `<svg class="spark" viewBox="0 0 ${W} ${H}">${arr.map((v,i)=>{const h=Math.max(2,(v/m)*(H-8));return `<rect x="${(i*bw+4).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${i===arr.length-1?'cur':''}"/>`}).join('')}</svg><div class="sparkx"><span>${left}</span><span>${right||T('district.thisMonth')}</span></div>`}
 const AUTO_KEYS=['suggest','tell','do'];
-const OPEN_TXT={red:o=>`「${o.title}」被挑戰過 ${o.n} 次`,ask:o=>`問過 ${o.n} 次，沒有找到來源：${o.title}`,pen:o=>`主張「${o.title}」還沒確認`};
+const OPEN_TXT={red:o=>T('district.openRed',{title:o.title,count:o.n}),ask:o=>T('district.openAsk',{title:o.title,count:o.n}),pen:o=>T('district.openPen',{title:o.title})};
 const OPEN_CLS={red:'red',ask:'attn',pen:'pen'};
 const dayNo=t=>Math.floor(new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime()/864e5+.5);
-function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(new Date())-dayNo(t);return n<1?'今天':n<31?`${n} 天前`:`${Math.floor(n/30)} 個月前`}
-function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?'這個月開始':`已 ${n} 個月`}
-const monthName=m=>`${+m.slice(5,7)} 月`;
-function districtMeta(d,P){return [`${d.src} ${d.unit}`,`${P.sources} 份來源`,monthsText(P.since),P.last_seen?`上次有新內容：${agoText(P.last_seen)}`:''].filter(Boolean).join(' · ')}
+function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(new Date())-dayNo(t);return n<1?T('docName.today'):n<31?T('district.daysAgo',{count:n}):T('district.monthsAgo',{count:Math.floor(n/30)})}
+function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?T('district.startedThisMonth'):T('district.forMonths',{count:n})}
+const monthName=m=>T('district.month',{month:+m.slice(5,7),name:new Date(2000,+m.slice(5,7)-1,1).toLocaleDateString(ADAPT.timeline.lang(),{month:'short'})});
+function districtMeta(d,P){return [T('map.concepts',{count:d.src}),T('district.sources',{count:P.sources}),monthsText(P.since),P.last_seen?T('district.lastSeen',{ago:agoText(P.last_seen)}):''].filter(Boolean).join(' · ')}
 /* Five blocks of one real domain. A block with nothing stored behind it is left out. */
 function districtBlocks(d,P,links){
  const m=P.month,ms=P.months,bits=[],now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
- if(m.sources_added>0)bits.push(`這個月多了 ${m.sources_added} 份來源`);
- if(m.concepts_new>0)bits.push(`提出 ${m.concepts_new} 個概念`);
- const story=bits.length?bits.join('，')+'。':m.sources_added==null?'這個月還沒有新增概念。':m.sources_added===0?'這個月沒有新變化。':'這個月沒有新增。';
+ if(m.sources_added>0)bits.push(T('district.addedSources',{count:m.sources_added}));
+ if(m.concepts_new>0)bits.push(T('district.proposed',{count:m.concepts_new}));
+ const story=bits.length?bits.join(T('district.joiner'))+T('district.period'):m.sources_added==null?T('district.noNewConcepts'):m.sources_added===0?T('district.noChange'):T('district.noAdditions');
  const ai=Math.max(0,AUTO_KEYS.indexOf(P.automation));
- return `<h4>它怎麼長大的</h4>${ms.length>1?spark(ms.map(x=>x.sources),monthName(ms[0].month),ms[ms.length-1].month===cur?'這個月':monthName(ms[ms.length-1].month)):'<p class="empty">每天記一次來源數，過一個月就看得到它長大的樣子。</p>'}<p class="expl">${esc(story)}</p>
-${P.goals.length?`<h4>它在幫你</h4><div class="chips">${P.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
+ return `<h4>${T('district.howGrew')}</h4>${ms.length>1?spark(ms.map(x=>x.sources),monthName(ms[0].month),ms[ms.length-1].month===cur?T('district.thisMonth'):monthName(ms[ms.length-1].month)):'<p class="empty">'+T('district.growthPending')+'</p>'}<p class="expl">${esc(story)}</p>
+${P.goals.length?`<h4>${T('district.helping')}</h4><div class="chips">${P.goals.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
 ${links}
-${P.opens.length?`<h4>還沒解決</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">還有 ${P.opens_more} 件</li>`:''}</ul>`:''}
-<h4>Sai 在這裡可以</h4><div class="seg" id="auto">${AUTO.map((a,i)=>`<button data-a="${i}" aria-pressed="${ai===i}">${a}</button>`).join('')}</div>
-<p class="expl">${d.autoErr?'沒有存成，再按一次。':'已存下你的選擇。目前還沒有任何功能照它動作。'}</p>
+${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">${T('district.moreOpen',{count:P.opens_more})}</li>`:''}</ul>`:''}
+<h4>${T('district.saiCan')}</h4><div class="seg" id="auto">${AUTO_KEYS.map((a,i)=>`<button data-a="${i}" aria-pressed="${ai===i}">${T('auto.'+a)}</button>`).join('')}</div>
+<p class="expl">${d.autoErr?T('district.autoFailed'):T('district.autoSaved')}</p>
 ${MOCK?`<div class="v84r-mockblock" data-mock="自動化的實際動作：Sai 照這個選擇去整理"><p class="expl">${AUTO_EXPL[ai]}</p></div>`:''}
-${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>過去 30 天這個領域有 ${P.tidy} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？</p><div class="opts"><button class="opt" data-nd="yes">好，做了再告訴我</button><button class="opt quiet" data-nd="no">維持只建議</button></div></div>`:''}`}
+${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function setAuto(d,i){NUDGED=true;
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
  Promise.resolve(ADAPT.setAutomation(d.rid,AUTO_KEYS[i])).catch(()=>{if(P.automation!==AUTO_KEYS[i])return;P.automation=prev;d.autoErr=true;renderSide()})}
 function renderSide(){const s=$('#mapside');if(YSEL&&LV==='city'){s.innerHTML=`<div class="v84r-mockblock" data-mock="你這一側（示範）">${selfSide()}</div>`;return}if(FSEL&&LV==='city'){s.innerHTML=frontierSide();return}
  if(LV==='city'&&!CSEL){const list=DIST;
-  s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?'地形':'星圖'}</small><h2>現在</h2><p class="meta">${list.length} 個區域</p>
-${!list.length?'<p class="empty">星圖上還沒有區域。</p><p class="expl"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p>':''}
+  s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?T('map.terrain'):T('map.starMap')}</small><h2>${T('map.now')}</h2><p class="meta">${T('map.areas',{count:list.length})}</p>
+${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>`:''}
 <div class="v84r-mockblock" data-mock="星圖的軌道距離、你這一側、畫法">
 <p class="lead">方向代表它是什麼，永遠不會變；離 Sai 越近，代表你最近越常來。左邊是你：越靠近你，越是這陣子的你。</p>${__mapStatus()}
 <h4>畫法${MK}</h4><div class="seg" id="vmode"><button data-vm="star" aria-pressed="${VIEWMODE==='star'}">星圖</button><button data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">地形</button></div>
 <p class="expl">${VIEWMODE==='terrain'?'地形：越高代表理解越深，山谷是空白，青色的霧是還沒走到的地方。區域很多時特別好讀。':'星圖：方向是它是什麼，距離是你最近多常來。'}</p>
-</div>${frontierList()}${BRIDGES.length?`<h4>領域之間的連結</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${b.w} 個共用概念 · ${b.when} 起</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
-<p class="expl" style="margin-top:26px">不確定某個顏色或標記的意思？按右上角的 <b>?</b>。</p>`;return}
+</div>${frontierList()}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
+<p class="expl" style="margin-top:26px">${T('map.helpHint')}</p>`;return}
  const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
-  realLinks=brs.length?`<h4>它連到</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${b.w} 個共用概念</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
- s.innerHTML=`${LV==='city'?'<div class="zrow"><button class="opt pri" data-zin>走進這一區 ＋</button><button class="opt quiet" data-cclose>← 回到星圖</button></div>':''}<small class="over">${d.side==='you'?'你這一側':'區域'}</small><h2>${esc(d.l)}</h2>
-<p class="meta">${P?esc(districtMeta(d,P)):`${d.src} ${d.unit}`}</p>
-${d.real?(P?districtBlocks(d,P,realLinks):`${realLinks}<p class="empty">這個領域的細節讀不到，重新整理再試一次。</p>`):''}
-${d.side==='k'?(x=>x?`<h4>原件</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">在圖書館看這個領域的書架<span>${x.count} 份 →</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}<h4>${d.real?'概念 '+REAL:'主題'}</h4><ul class="rec">${d.topics.map(t=>`<li data-t="${t[0]}">${esc(t[1])}<span>${t[2]} ${d.real?'個來源':'份'}</span></li>`).join('')}</ul>`}
+  realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
+ s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="opt pri" data-zin>${T('map.enter')}</button><button class="opt quiet" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${d.side==='you'?'你這一側':T('map.area')}</small><h2>${esc(d.l)}</h2>
+<p class="meta">${P?esc(districtMeta(d,P)):T('map.concepts',{count:d.src})}</p>
+${d.real?(P?districtBlocks(d,P,realLinks):`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`):''}
+${d.side==='k'?(x=>x?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:x.count})}</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}<h4>${d.real?T('map.conceptsHeading')+' '+REAL():'主題'}</h4><ul class="rec">${d.topics.map(t=>`<li data-t="${t[0]}">${esc(t[1])}<span>${d.real?T('topic.sources',{count:t[2]}):t[2]+' 份'}</span></li>`).join('')}</ul>`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
@@ -437,12 +440,13 @@ $('#mapside').addEventListener('click',e=>{
 /* ───────── 縮放 ───────── */
 function setFD(id){FD=id;if(TOP[FT].d!==id)FT=D(id).topics[0][0]}
 function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'&&YSEL)clearYsel();if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})}
+function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
- const names=[DOCNAME[DOC],TOP[FT]?.l,D(FD)?.l,'星圖'],kinds=['文件','主題','區域','星圖'],i=ORDER.indexOf(LV);
+
  $('#ladder').innerHTML=v84Breadcrumb();
  $('#stage').className='lv-'+LV;SV.classList.toggle('lv-city',LV==='city');SV.classList.toggle('lv-district',LV!=='city');
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
- $('#ctx').textContent='關於：'+names[i];markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView()}
+ $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView()}
 $('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)go(b.dataset.l)});
 function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.offsetWidth;v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto'}
 function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.transform=to||'none';v.style.opacity=0;v.style.pointerEvents='none'}
@@ -476,17 +480,18 @@ __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
 SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
  if(t&&LV==='district'&&TOP[t.dataset.t].d===FD){FT=t.dataset.t;go('topic');return}
  if(d&&D(d.dataset.id).side==='you'){if(LV==='city')selSelf(d.dataset.id);return}
- if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','點一下只會選取，右邊是它的故事。按兩下、按 +，或按「走進這一區」才會放大。');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','白色的線：兩個區域共用同一個概念的地方。只在你選到相關區域時出現。');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
+ if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','hint.select');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','hint.bridge');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
 SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||busy)return;const dd=D(d.dataset.id);if(dd.side==='you')return;CSEL=null;setFD(dd.id);if(LV==='city')go('district');else{updateUI();tween(camDist(dd),800)}});
-SV.addEventListener('mouseover',e=>{if(e.target.closest('.neb'))hint('frontier','外緣的霧：你問過、但我還答不好的地方。點開看我們可以怎麼往前走。')});
+SV.addEventListener('mouseover',e=>{if(e.target.closest('.neb'))hint('frontier','hint.frontier')});
 
 /* ───────── 未知的邊界 ───────── */
 let FSEL=null;
 const NEAR=f=>D(f.near)||{x:0,y:0,l:'Sai'};
 const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>({id:'u'+i,l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:560,near:RID[u.near]||null,asked:u.asked,net:false,q:u.question,
-  why:`你問過 ${u.asked} 次，我的回答都沒有引用任何來源。`}));
+ }));
 function fpos(f){const a=f.ang*Math.PI/180;return{x:Math.cos(a)*f.orb,y:Math.sin(a)*f.orb*.92}}
+const frontierSub=f=>T('frontier.sub',{count:f.asked});
 function buildFrontier(){
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="nebG"><stop offset="0" stop-color="#9d8cff" stop-opacity=".32"/><stop offset=".5" stop-color="#6fd3c4" stop-opacity=".11"/><stop offset="1" stop-color="#6fd3c4" stop-opacity="0"/></radialGradient>`);
  const g=el('g',{id:'frL'});WORLD.insertBefore(g,WORLD.firstChild);const R=rng(5);
@@ -497,22 +502,22 @@ function buildFrontier(){
   for(let i=0;i<8;i++){const a=R()*6.283,r=12+R()*46;el('circle',{cx:(Math.cos(a)*r).toFixed(1),cy:(Math.sin(a)*r).toFixed(1),r:(.8+R()*1.5).toFixed(1),class:'nstar'},ng)}
   el('circle',{r:28,class:'nring'},ng);el('text',{class:'nq'},ng).textContent='?';
   f.lab=el('text',{x:40,y:-7,class:'nl'},ng);f.lab.textContent=f.l;
-  f.sub=el('text',{x:40,y:11,class:'ns'},ng);f.sub.textContent=`未知 · 問過 ${f.asked} 次`}
+  f.sub=el('text',{x:40,y:11,class:'ns'},ng);f.sub.textContent=frontierSub(f)}
 }
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length)return '';
- return `<h4>還沒走到的地方</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${f.state==='exploring'?'探索中':'問過 '+f.asked+' 次'}</span></li>`).join('')}</ul>`}
+ return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${f.state==='exploring'?'探索中':T('frontier.asked',{count:f.asked})}</span></li>`).join('')}</ul>`}
 function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);let act='';
  if(!MOCK)act='';else if(!f.state)act=`<div class="opts" style="margin-top:22px"><button class="opt pri" data-fx="go">一起去探索</button><button class="opt" data-fx="add">我來補資料</button><button class="opt quiet" data-fx="hide">不重要</button></div>`;
  else if(f.state==='asknet')act=`<div class="nudge"><p>這件事需要連網：我會用 Claude 讀 3 到 5 個網站，預估 NT$1.2，在本月上限內。可以嗎？</p><div class="opts"><button class="opt pri" data-fx="net">可以</button><button class="opt quiet" data-fx="local">只用這台電腦的資料</button></div></div>`;
  else if(f.state==='exploring')act=`<div class="nudge ok"><p>${f.netok?'好，我會去讀幾篇可靠的資料，預估 NT$1.2。':'好，我只用這台電腦上的資料，不會連網。'}找到的東西會先放進待歸架，結果寫在明天的信裡。</p></div>`;
  else if(f.state==='waiting')act=`<div class="nudge ok"><p>好，丟給我就好。檔案會先進待歸架，我整理好再跟你說。</p></div>`;
- return `<small class="over">未知的邊界</small><h2>${esc(f.l)}</h2><p class="meta">${f.near?`靠近「${esc(NEAR(f).l)}」 · `:''}你問過 ${f.asked} 次</p>
-<p class="lead">我們還沒走到這裡。要不要一起去？</p>
-<h4>你問過</h4><p class="qline2">「${esc(f.q)}」</p>
-<h4>為什麼我答不好</h4><p class="expl">${esc(f.why)}</p>
-<h4>怎麼往前走</h4><ul class="rec"><li><a class="lnk" data-go="doc:lib">把相關資料匯入圖書館 →</a></li></ul>
-${act?`<div class="v84r-mockblock" data-mock="一起去探索：Sai 自己去找資料">${act}</div>`:''}<div class="opts" style="margin-top:20px"><button class="opt quiet" data-fx="close">← 回到星圖</button></div>`}
-function selFrontier(id){CSEL=null;starMode();hint('frontier','外緣的霧：你問過、但我還答不好的地方。點開看我們可以怎麼往前走。');clearYsel();FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
+ return `<small class="over">${T('frontier.over')}</small><h2>${esc(f.l)}</h2><p class="meta">${f.near?T('frontier.near',{name:esc(NEAR(f).l)}):''}${T('frontier.youAsked',{count:f.asked})}</p>
+<p class="lead">${T('frontier.lead')}</p>
+<h4>${T('frontier.asked2')}</h4><p class="qline2">${T('frontier.question',{q:esc(f.q)})}</p>
+<h4>${T('frontier.whyHeading')}</h4><p class="expl">${esc(T('frontier.why',{count:f.asked}))}</p>
+<h4>${T('frontier.forward')}</h4><ul class="rec"><li><a class="lnk" data-go="doc:lib">${T('frontier.import')}</a></li></ul>
+${act?`<div class="v84r-mockblock" data-mock="一起去探索：Sai 自己去找資料">${act}</div>`:''}<div class="opts" style="margin-top:20px"><button class="opt quiet" data-fx="close">${T('map.back')}</button></div>`}
+function selFrontier(id){CSEL=null;starMode();hint('frontier','hint.frontier');clearYsel();FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
  const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
  const W=SV.clientWidth,H=SV.clientHeight,x0=Math.min(0,n.x,f.x)-140,x1=Math.max(n.x,f.x)+260,y0=Math.min(0,n.y,f.y)-130,y1=Math.max(0,n.y,f.y)+130,k=Math.min(1.25,(W-80)/(x1-x0),(H-220)/(y1-y0));
  tween({x:(x0+x1)/2,y:(y0+y1)/2+40/k,k},900)}
@@ -532,10 +537,10 @@ $('#mapside').addEventListener('click',e=>{
 const rad=a=>a*Math.PI/180;
 /* ───────── Sai 的五種狀態 ───────── */
 let ORB='idle',TRANS=false,MORB=null;
-const ORBTXT={idle:'在這裡，一切都很安靜',think:'正在想…',ctx:'正在用 3 個來源',learn:'我學到一件事',ask:'有事想問你'};
+
 function orbHTML(c){return `<span class="orbx ${c}"><i class="core"></i><i class="ring"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="adot"></i></span>`}
 function setOrb(s,text){ORB=s;TRANS=s==='think'||s==='ctx'||s==='learn';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='ctx');
- const t=text||ORBTXT[s];$('#pstat').textContent=t;const h=$('#hstat');if(h){h.textContent=t;h.dataset.s=s}updateMapOrb()}
+ const t=text||T('orb.'+s);$('#pstat').textContent=t;const h=$('#hstat');if(h){h.textContent=t;h.dataset.s=s}updateMapOrb()}
 function ambient(){setOrb('idle');TRANS=false;renderTL()}
 function flashLearn(text){setOrb('learn',text);clearTimeout(flashLearn.t);flashLearn.t=setTimeout(ambient,3400)}
 function initMapOrb(){const og=$('.orb');if(!og)return;
@@ -780,8 +785,9 @@ function clearCsel(){if(!CSEL)return;CSEL=null;updateUI()}
 /* 第一次遇到某個概念，才說明一次 */
 const SEEN=new Set(),HQ=[];let HT=0;
 function hint(key,text,btn){if(SEEN.has(key))return;SEEN.add(key);HQ.push({text,btn});if(!$('#hint').classList.contains('on'))nextHint()}
+function hintDraw(){const el=$('#hint'),h=el._h;el.innerHTML=`<small>${T('hint.first')}</small><p>${T(h.text)}</p><div class="opts">${h.btn?`<button class="opt pri" data-hb>${h.btn[0]}</button>`:''}<button class="opt quiet" data-hx>${T('hint.gotIt')}</button></div>`}
 function nextHint(){const h=HQ.shift(),el=$('#hint');if(!h){el.classList.remove('on');return}
- el.innerHTML=`<small>第一次看到</small><p>${h.text}</p><div class="opts">${h.btn?`<button class="opt pri" data-hb>${h.btn[0]}</button>`:''}<button class="opt quiet" data-hx>知道了</button></div>`;
+ el._h=h;hintDraw();
  el._btn=h.btn;el.classList.add('on');clearTimeout(HT);HT=setTimeout(dismissHint,h.btn?11000:8000)}
 function dismissHint(){clearTimeout(HT);$('#hint').classList.remove('on');setTimeout(nextHint,350)}
 $('#hint').addEventListener('click',e=>{if(e.target.closest('[data-hb]')){const b=$('#hint')._btn;dismissHint();if(b)b[1]()}else if(e.target.closest('[data-hx]'))dismissHint()});
@@ -802,7 +808,7 @@ $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-di
 /* 對話 */
 function openThread(){openDoc('chats')}
 const TRAIL_DEMO=[['SPEC.yaml 第 13 版 §workspace','主要根據'],['ADR-062','補上原因'],['你的偏好：先看結論','決定回答的順序'],['AGENTS.md','發現矛盾，提醒你']];
-function chatsHTML(){return `<div class="dateline">對話</div><h1 class="greet">我們聊過的事</h1><p class="sub">點一則就能接著聊。每一則都記得它用了哪些來源。</p>
+function chatsHTML(){return `<div class="dateline">${T('docName.chats')}</div><h1 class="greet">${T('chats.title')}</h1><p class="sub">${T('chats.sub')}</p>
 ${__realThreads()}<div class="v84r-mockblock" data-mock="回答小圖與思考軌跡"><div class="agraph on"><h4>這個回答怎麼來的（示範）</h4>${agHTML()}</div><h4>在星圖上看思考軌跡（示範）</h4><ol class="steps">${TRAIL_DEMO.map(([src,role],i)=>`<li><b>${i+1}</b><div><p>${esc(src)}</p><small>${esc(role)}</small></div></li>`).join('')}</ol></div>`}
 $('#doc').addEventListener('click',e=>{const rr=e.target.closest('[data-real]');if(rr)ADAPT.openChat(rr.dataset.real)});
 $('#bChats').onclick=()=>openDoc('chats');
@@ -823,7 +829,7 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
-async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind==='lib')setTimeout(()=>hint('lib','圖書館放原件；星圖放你從原件長出來的理解。同一個主題，兩邊都找得到。'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
+async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind==='lib')setTimeout(()=>hint('lib','hint.lib'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
 const openReview=()=>{if(wkShown())openDoc('review')};
 $('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap').onclick=()=>go('city');
 const curTheme=()=>ROOT.dataset.theme||'dark';
@@ -836,10 +842,10 @@ async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.val
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAsk()}});$('#csend').onclick=submitAsk;
 
 /* ───────── ⌘K ───────── */
-function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:'區域'});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:`主題 · ${d.l}`})}
- out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:'圖書館',m:'所有原件'},...(wkShown()?[{k:'g',id:'doc:review',l:'週回顧',m:'文件'}]:[]),{k:'g',id:'doc:self',l:'Sai 眼中的你',m:'文件'});return out}
+function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:T('pal.topic',{name:d.l})})}
+ out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:T('docName.lib'),m:T('pal.originals')},...(wkShown()?[{k:'g',id:'doc:review',l:T('docName.review'),m:T('pal.doc')}]:[]),{k:'g',id:'doc:self',l:T('docName.self'),m:T('pal.doc')});return out}
 function renderPal(q){const it=palItems().filter(x=>!q||x.l.includes(q)||x.m.includes(q)).slice(0,9);
- $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):'<li class="empty">找不到。試試別的字。</li>'}
+ $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):`<li class="empty">${T('pal.none')}</li>`}
 function openPal(){$('#pal').classList.add('on');const i=$('#palIn');i.value='';renderPal('');setTimeout(()=>i.focus(),20)}
 function closePal(){$('#pal').classList.remove('on')}
 $('#palIn').addEventListener('input',e=>renderPal(e.target.value.trim()));
@@ -900,18 +906,18 @@ function v84Crumb(label,route,icon,current){return `<button type="button" class=
 function v84Breadcrumb(){
  const b=[v84Crumb('Sai','doc:letter',ICON.sun,false)];
  const add=(label,route,icon,current)=>{b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
- if(LV==='city'){add('星圖','city',ICON.city,!CSEL);if(CSEL)add(D(CSEL).l+' · 已選取','district:'+CSEL,ICON.district,true)}
- else if(LV==='district'){add('星圖','city',ICON.city,false);add(D(FD).l,'district:'+FD,ICON.district,true)}
- else if(LV==='topic'){add('星圖','city',ICON.city,false);add(D(TOP[FT].d).l,'district:'+TOP[FT].d,ICON.district,false);add(TOP[FT].l,'topic:'+FT,ICON.topic,true)}
- else if(LIBDOCS.has(DOC)){const c=ADAPT.library.crumbs({view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D});add('圖書館','doc:lib',ICON.doc,!c.length);c.forEach((x,i)=>add(x.label,x.route,ICON.doc,i===c.length-1))}
- else add(DOCNAME[DOC]||'今天','doc:'+DOC,ICON.doc,true);
- return b.join('')+'<span class="v84label">− / + 縮放層級</span>';
+ if(LV==='city'){add(T('map.starMap'),'city',ICON.city,!CSEL);if(CSEL)add(T('crumb.selected',{name:D(CSEL).l}),'district:'+CSEL,ICON.district,true)}
+ else if(LV==='district'){add(T('map.starMap'),'city',ICON.city,false);add(D(FD).l,'district:'+FD,ICON.district,true)}
+ else if(LV==='topic'){add(T('map.starMap'),'city',ICON.city,false);add(D(TOP[FT].d).l,'district:'+TOP[FT].d,ICON.district,false);add(TOP[FT].l,'topic:'+FT,ICON.topic,true)}
+ else if(LIBDOCS.has(DOC)){const c=ADAPT.library.crumbs({view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D});add(T('docName.lib'),'doc:lib',ICON.doc,!c.length);c.forEach((x,i)=>add(x.label,x.route,ICON.doc,i===c.length-1))}
+ else add(docName(DOC),'doc:'+DOC,ICON.doc,true);
+ return b.join('')+`<span class="v84label">${T('crumb.zoomLevels')}</span>`;
 }
 function v84RouteLabel(s){
- if(s.kind==='city')return s.selected?'星圖 · '+(D(s.selected)?.l||'選取'):'星圖';
- if(s.kind==='district')return D(s.d)?.l||'區域';
- if(s.kind==='topic')return TOP[s.t]?.l||'主題';
- return DOCNAME[s.doc]||'今天';
+ if(s.kind==='city')return s.selected?T('map.starMap')+' · '+(D(s.selected)?.l||T('crumb.select')):T('map.starMap');
+ if(s.kind==='district')return D(s.d)?.l||T('map.area');
+ if(s.kind==='topic')return TOP[s.t]?.l||T('crumb.topic');
+ return docName(s.doc);
 }
 function v84RenderNav(){
  $('#ladder').innerHTML=v84Breadcrumb();
@@ -921,7 +927,7 @@ function v84RenderNav(){
  $('#v84back').disabled=V84.index<=0;
  $('#v84forward').disabled=V84.index<0||V84.index>=V84.items.length-1;
  const rec=V84.recent.filter(x=>!v84Match(x,s)).slice(0,3);
- $('#v84recent').innerHTML=rec.length?rec.map((r,i)=>`<button class="v84recent" data-recent="${i}" title="${esc(v84RouteLabel(r))}"><i></i>${esc(v84RouteLabel(r))}</button>`).join(''):'<div class="v84recent" style="cursor:default">從這裡開始探索</div>';
+ $('#v84recent').innerHTML=rec.length?rec.map((r,i)=>`<button class="v84recent" data-recent="${i}" title="${esc(v84RouteLabel(r))}"><i></i>${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
  if($('#v84index').classList.contains('on'))v84DrawIndex();
 }
 function v84QueueSync(){if(!V84.ready||V84.restoring)return;clearTimeout(V84.queue);V84.queue=setTimeout(()=>{if(busy){v84QueueSync();return}v84Commit()},280)}
@@ -969,16 +975,16 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
 }
 const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:review'||wkShown())}));
 const V84PAGES=[
- {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事；書架與來源頁各有未完成的格子','8.5','part'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
- {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
- {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、數字、信的內容與問題都是真資料','8.1','real'],['doc:chats','對話列表','你的對話、來源比例與接著問是真資料；回答小圖與思考軌跡是 MOCK','8.3','part'],['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','個人脈絡的主張，分自我與目標兩層；每句附來源，可確認、更正、劃掉、收起來','8.1','real']]},
- {title:'知識與星圖',rows:[['city','完整星圖','區域、概念、連結、時間軸與還沒走到的地方是真資料；軌道距離、你這一側、地形是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','成長、目標、未解決的事與連結是真資料；自動化只存下選擇，還不會動作','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本與主張連到圖書館的主題頁','8.1','real']]},
- {title:'首次使用與導覽',rows:[['tour:first','第一次導覽','Sai 是什麼、連結社群、寫幾條個人脈絡','8.4','real']]}
+ {title:'library',rows:[['doc:lib','lib','8.5','part'],['doc:intake','intake','8.5','part'],['doc:reorg','reorg','8.5','real']]},
+ {title:'real',rows:[['panel:knowledge','knowledge','8.4','real'],['panel:settings','settings','8.4','real']]},
+ {title:'daily',rows:[['doc:letter','letter','8.1','real'],['doc:chats','chats','8.3','part'],['doc:review','review','8.6','real'],['doc:self','self','8.1','real']]},
+ {title:'map',rows:[['city','city','8.1','part'],['district:'+(FD||'none'),'district','8.1','part'],['topic:'+(FT||'none'),'topic','8.1','real']]},
+ {title:'tour',rows:[['tour:first','tour','8.4','real']]}
 ];
 function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true')}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
- $('#v84indexList').innerHTML=__statusSummary()+v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${s.title}<em>${s.rows.length} 個入口</em></div>${s.rows.map(([route,title,desc,ver,st],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${title}</strong><small>${desc} · v${ver}</small>${__st(st)}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
+ $('#v84indexList').innerHTML=__statusSummary()+v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,ver,st],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')} · v${ver}</small>${__st(st)}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
 function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
  try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();
@@ -995,10 +1001,25 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
 __on(window,'popstate',e=>{const s=e.state?.saiV84?e.state.snapshot:v84FromUrl();if(!s)return;V84.index=typeof e.state?.index==='number'?e.state.index:Math.max(0,V84.items.findIndex(x=>v84Match(x,s)));v84Restore(s)});
 
+function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
+ $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
+ ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
+function relabel(){applyText();setOrb(ORB);drawSince();
+ for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
+ for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
+ for(const d of DIST)for(const t of d.topics)if(t[0].startsWith('re_')){t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=`${t[1]} · ${t[2]}`}
+ layout();drawIntake();GTLTEXT&&GTLTEXT();renderTL();
+ if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
+ if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc(); // a topic or map exit shows #doc without redrawing it
+ $('#ctx').textContent=ctxText();v84RenderNav();
+ if($('#hint').classList.contains('on'))hintDraw();
+ if($('#pal').classList.contains('on'))renderPal($('#palIn').value.trim());
+ $$('.v84r-todo').forEach(p=>{p.textContent=T('todo');todoTitle(p,p.parentElement)})}
 /* ───────── 啟動 ───────── */
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
-{const since=$('.since');if(ADAPT.together){since.textContent=ADAPT.together.label;since.title=ADAPT.together.title;since.hidden=false}}
-setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
+function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
+drawSince();
+setRM(RM);buildMap();buildGrowthTL();buildFrontier();if(MOCK)buildYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none'});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
@@ -1009,14 +1030,15 @@ v84Init(); // 8.4: the tour is opt-in so navigation is immediately usable.
 /* With MOCK off, every block marked data-mock (no backend yet) keeps one line instead of its demo content.
    Marked blocks are drawn all over the engine, so one observer replaces them wherever they appear.
    React draws #v84r-panel and #v85lib itself, so those blocks decide for themselves (features/v84/mock.tsx). */
+const todoTitle=(p,b)=>{p.title=ADAPT.timeline.lang()==='zh-TW'?b.dataset.mock:''};
 function __gate(){
  for(const b of $$('[data-mock]')){
   if(!b.isConnected||b.classList.contains('v84r-todo')||b.closest('#v84r-panel,#v85lib'))continue;
   if(b.hasAttribute('data-mock-hide')){b.hidden=true;continue}
   if(b.childElementCount===1&&b.firstElementChild.classList.contains('v84r-todo'))continue;
-  const p=document.createElement('p');p.className='v84r-todo';p.title=b.dataset.mock;p.textContent='這一塊還沒做';b.replaceChildren(p)}}
+  const p=document.createElement('p');p.className='v84r-todo';todoTitle(p,b);p.textContent=T('todo');b.replaceChildren(p)}}
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
 }

@@ -63,6 +63,14 @@ afterEach(async () => {
 })
 
 const mapLabels = () => [...host.querySelectorAll('#map text.dl')].map((el) => el.textContent)
+const CJK = /[㐀-鿿]/
+const chineseIn = (root: Element | null | undefined) => [...(root?.querySelectorAll('*') ?? [])]
+  .filter((el) => !el.closest('[data-mock]'))
+  .flatMap((el) => [
+    [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join(''),
+    el.getAttribute('title') ?? '', el.getAttribute('aria-label') ?? '', el.getAttribute('placeholder') ?? '',
+  ])
+  .filter((text) => CJK.test(text))
 
 describe('SaiWorkspace on a language switch', () => {
   it('reads no data again and keeps the drawn screen', async () => {
@@ -128,6 +136,62 @@ describe('SaiWorkspace on a language switch', () => {
 
     expect(reads()).toBe(before + 1)
     expect(mapLabels()).toEqual(['尚未歸入領域'])
+  }, 30_000)
+
+  it('repaints the interface text in place, with no Chinese left in English', async () => {
+    const calls = stubRuntime()
+    await open()
+    const app = host.querySelector('#app')
+    const docView = host.querySelector('#doc')
+    expect(app?.textContent).toContain('今天')
+    expect(host.querySelector('.youl')?.textContent).toBe('你')
+    const before = calls.length
+
+    await switchTo('en')
+
+    expect(calls.slice(before)).toEqual([])
+    expect(host.querySelector('#app'), 'the engine did not rebuild its markup').toBe(app)
+    expect(host.querySelector('#doc')).toBe(docView)
+    expect(host.querySelector('#bFind span')?.textContent).toBe('Search')
+    expect(host.querySelector('#doc .greet')?.textContent).toMatch(/^Good (morning|afternoon|evening)\.$/)
+    expect(host.querySelector('#cin')?.getAttribute('placeholder')).toBe('Say something to Sai…')
+    expect(chineseIn(app)).toEqual([])
+
+    await switchTo('zh-TW')
+
+    expect(host.querySelector('#bFind span')?.textContent).toBe('搜尋')
+    expect(host.querySelector('#doc .greet')?.textContent).toMatch(/^(早安|午安|晚安)。$/)
+  }, 30_000)
+
+  it('keeps an open search palette and its filter across a switch', async () => {
+    stubRuntime()
+    await open()
+    await openingTransition()
+    await act(async () => { host.querySelector('#app')?.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })) })
+    const input = host.querySelector<HTMLInputElement>('#palIn')!
+    await act(async () => { input.value = 'Sai'; input.dispatchEvent(new Event('input', { bubbles: true })) })
+
+    await switchTo('en')
+
+    expect(host.querySelector('#app'), 'the workspace is still drawn').not.toBeNull()
+    expect(host.querySelector('#pal')?.classList.contains('on'), 'palette still open').toBe(true)
+    expect(input.value).toBe('Sai')
+    expect([...host.querySelectorAll('#palList li')].map((li) => li.firstChild?.textContent)).toEqual(["Sai's view of you"])
+  }, 30_000)
+
+  it('repaints the today page while it is hidden behind the map, so the way back is in the new language', async () => {
+    const calls = stubRuntime()
+    await open()
+    await openingTransition()
+    await act(async () => { host.querySelector<HTMLElement>('#bMap')?.click() })
+    await openingTransition()
+    expect(host.querySelector('#doc .greet')?.textContent).toMatch(/^(早安|午安|晚安)。$/)
+    const before = calls.length
+
+    await switchTo('en')
+
+    expect(calls.slice(before)).toEqual([])
+    expect(host.querySelector('#doc .greet')?.textContent).toMatch(/^Good (morning|afternoon|evening)\.$/)
   }, 30_000)
 
   it('names the unplaced domain in the current language after a reload that follows a switch', async () => {

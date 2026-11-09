@@ -3,6 +3,8 @@
  * Reading this page never calls a model. The semantic support check runs only when the Owner sends it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeSummaryVersions, runtimeSupportCheck, runtimeSupportCheckPreview, runtimeTopicClaims,
   type ClaimAction, type ClaimCheckKind, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
@@ -11,16 +13,8 @@ import {
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
 
-const WHY: Record<string, string> = {
-  first: '第一次萃取。',
-  regenerated: '你重新萃取。',
-  membership_changed: '書架上的來源有增減，所以重新萃取。',
-  source_changed: '來源的內容改了，所以重新萃取。',
-  pipeline_changed: 'Sai 的萃取方法更新了，所以重新萃取。',
-  unknown_sources: '舊的結果沒有記下來源，所以重新萃取。',
-}
-
 export function SummaryVersions({ topic, language, stamp }: { topic: string; language: string; stamp?: string }) {
+  const { t } = useTranslation('saiShell')
   const [versions, setVersions] = useState<SummaryVersion[] | null | undefined>(undefined)
   const [sel, setSel] = useState(0)
   useEffect(() => {
@@ -32,32 +26,24 @@ export function SummaryVersions({ topic, language, stamp }: { topic: string; lan
   }, [topic, language, stamp])
 
   const body = () => {
-    if (versions === undefined) return <p className="lnone" role="status">正在讀取版本⋯</p>
-    if (versions === null) return <p className="lerr" role="alert">讀取版本失敗。請確認 Sai 已啟動。</p>
-    if (!versions.length) return <p className="lnone">還沒有版本。萃取精華後，每次改寫都會留一版。</p>
+    if (versions === undefined) return <p className="lnone" role="status">{t('library.ver.loading')}</p>
+    if (versions === null) return <p className="lerr" role="alert">{t('library.ver.failed')}</p>
+    if (!versions.length) return <p className="lnone">{t('library.ver.none')}</p>
     const cur = versions[sel - 1] ?? versions[versions.length - 1]
     const prev = versions[cur.n - 2]
     return <>
       <div className="vers">{versions.map((v) => (
         <button key={v.id} type="button" aria-pressed={v.n === cur.n} data-testid="v85-version" onClick={() => setSel(v.n)}>
-          <b>第 {v.n} 版</b><span>{monthDay(v.at)}</span>
+          <b>{t('library.versionN', { n: v.n })}</b><span>{monthDay(v.at)}</span>
         </button>))}
       </div>
       {prev
         ? <p className="ess" data-testid="v85-version-diff" dangerouslySetInnerHTML={{ __html: diff(prev.text, cur.text) }} />
         : <p className="ess">{cur.text}</p>}
-      <p className="why">{prev ? <><b>第 {prev.n} → {cur.n} 版</b>為什麼改：</> : <b>第 1 版　</b>}{WHY[cur.why] ?? cur.why}</p>
+      <p className="why">{prev ? <><b>{t('library.versionRange', { from: prev.n, to: cur.n })}</b>{t('library.ver.whyChanged')}</> : <b>{t('library.ver.first')}</b>}{t(`library.ver.why.${cur.why}`, { defaultValue: cur.why })}</p>
     </>
   }
-  return <section className="sec" data-n="lvers" data-testid="v85-versions"><h3>你的理解 · 版本</h3>{body()}</section>
-}
-
-const STATUS: Record<ClaimStatus, string> = {
-  candidate: 'Sai 提出，你還沒表態',
-  confirmed: '你已確認',
-  rejected: '你說這句不成立',
-  retired: '以前成立，現在不適用',
-  archived: '已收起',
+  return <section className="sec" data-n="lvers" data-testid="v85-versions"><h3>{t('library.ver.heading')}</h3>{body()}</section>
 }
 
 /** r3 §5: the Owner actions each status allows. A disputed confirmed claim also takes confirm (still holds). */
@@ -71,49 +57,38 @@ const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
 const actionsFor = (c: TopicClaim): ClaimAction[] =>
   c.status === 'confirmed' && c.review === 'disputed' ? ['confirm', ...ACTIONS.confirmed] : ACTIONS[c.status]
 
-const ACTION_LABEL: Record<ClaimAction, string> = { confirm: '確認', correct: '更正', reject: '拒絕', retire: '停用', archive: '收起', restore: '恢復' }
-
-const ACT_ERROR: Record<string, string> = {
-  stale_version: '這條主張剛被改過。我重新讀取了，請再看一次。',
-  bad_transition: '這個動作不適用於它現在的狀態。我重新讀取了，請再看一次。',
-  duplicate_of: '更正後的文字和另一條主張相同，所以沒有存。',
-  text_empty: '更正的文字不能是空的。',
-  text_too_long: '更正的文字最多 400 字。',
-}
+const ACT_ERRORS = ['stale_version', 'bad_transition', 'duplicate_of', 'text_empty', 'text_too_long']
 
 /** The four counts, never merged: only the first one is support. */
 const BUCKETS = [
-  ['support_count', '支持', 'support'],
-  ['quote_only_count', '引文對得上、還沒檢查意思', 'quote_only'],
-  ['mismatch_count', '引文和主張不完全一致', 'mismatch'],
-  ['counter_count', '反例', 'counter'],
+  ['support_count', 'support'],
+  ['quote_only_count', 'quote_only'],
+  ['mismatch_count', 'mismatch'],
+  ['counter_count', 'counter'],
 ] as const
 
-function evidenceNote(e: ClaimEvidenceView): string {
-  if (!e.current) return '寫給舊的寫法，不再計數'
-  if (e.quote_check.label !== 'SUPPORTED') return '引文檢查沒有通過，不計數'
-  if (e.side === 'counter' && e.model && !e.counted) return '模型檢查過，不算反例'
-  const hit = BUCKETS.find(([, , key]) => key === e.counted)
-  return hit ? hit[1] : '不計數'
+function evidenceNote(e: ClaimEvidenceView, t: TFunction): string {
+  if (!e.current) return t('library.claim.note.old')
+  if (e.quote_check.label !== 'SUPPORTED') return t('library.claim.note.quoteFailed')
+  if (e.side === 'counter' && e.model && !e.counted) return t('library.claim.note.modelNotCounter')
+  const hit = BUCKETS.find(([, key]) => key === e.counted)
+  return hit ? t(`library.claim.bucket.${hit[1]}`) : t('library.claim.note.none')
 }
 
 function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {
+  const { t } = useTranslation('saiShell')
   return (
     <blockquote data-testid="v85-claim-evidence" data-counted={e.counted ?? ''}>
-      <b>{title(e.ref.source_id)}{e.ref.source_rev && ` · 來源版本 ${e.ref.source_rev.slice(0, 8)}`}</b>
-      {e.ref.quote && `「${e.ref.quote}」`}
-      <em>{evidenceNote(e)}{e.model && ` · 由 ${e.model} 檢查`}</em>
+      <b>{title(e.ref.source_id)}{e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
+      {e.ref.quote && t('library.quote', { text: e.ref.quote })}
+      <em>{evidenceNote(e, t)}{e.model && ` · ${t('library.claim.checkedBy', { model: e.model })}`}</em>
     </blockquote>
   )
 }
 
-const EVENT: Record<string, string> = {
-  proposed: 'Sai 提出', confirmed: '你確認', corrected: '你更正', rejected: '你拒絕', retired: '你停用', archived: '你收起',
-  restored: '你恢復', reviewed: '你看過反例，仍然成立',
-}
-
 /** The claim's earlier wordings and decisions; read only when the Owner opens the evidence. */
 function History({ id }: { id: string }) {
+  const { t } = useTranslation('saiShell')
   const [rows, setRows] = useState<ClaimVersionRow[] | null | undefined>(undefined)
   useEffect(() => {
     let live = true
@@ -121,9 +96,9 @@ function History({ id }: { id: string }) {
     return () => { live = false }
   }, [id])
   return <>
-    <small>這條主張的歷史</small>
-    {rows === undefined ? <p>正在讀取⋯</p> : rows === null ? <p>讀取歷史失敗。</p>
-      : rows.map((v) => <p key={v.version} data-testid="v85-claim-version">第 {v.version} 版 · {EVENT[v.event] ?? v.event} · {monthDay(v.at)}：{v.text}</p>)}
+    <small>{t('library.claim.historyHead')}</small>
+    {rows === undefined ? <p>{t('library.claim.historyLoading')}</p> : rows === null ? <p>{t('library.claim.historyFailed')}</p>
+      : rows.map((v) => <p key={v.version} data-testid="v85-claim-version">{t('library.claim.historyRow', { n: v.version, event: t(`library.claim.event.${v.event}`, { defaultValue: v.event }), day: monthDay(v.at), text: v.text })}</p>)}
   </>
 }
 
@@ -144,7 +119,7 @@ function useClaimAct({ c, onDone, onStale }: CardProps) {
       return true
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
-      setError(ACT_ERROR[code] ?? '沒有存成功。請再試一次。')
+      setError(ACT_ERRORS.includes(code) ? code : 'failed')
       if (code === 'stale_version' || code === 'bad_transition') onStale()
       return false
     } finally {
@@ -155,6 +130,7 @@ function useClaimAct({ c, onDone, onStale }: CardProps) {
 }
 
 function ClaimCard(props: CardProps) {
+  const { t } = useTranslation('saiShell')
   const { c, title } = props
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -165,56 +141,46 @@ function ClaimCard(props: CardProps) {
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
-      <small>{STATUS[c.status]} · 第 {c.version} 版{disputed && ' · 確認之後出現了新的反例，請再看一次'}</small>
-      <small className="lcounts">{BUCKETS.map(([field, label, key]) => (
-        <span key={key} data-testid={`v85-claim-${key}`}>{label} {c[field]}</span>))}
+      <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{disputed && ` · ${t('library.claim.disputed')}`}</small>
+      <small className="lcounts">{BUCKETS.map(([field, key]) => (
+        <span key={key} data-testid={`v85-claim-${key}`}>{t(`library.claim.bucket.${key}`)} {c[field]}</span>))}
       </small>
-      {c.conditions.length > 0 && <small>成立條件：{c.conditions.join('、')}</small>}
+      {c.conditions.length > 0 && <small>{t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}</small>}
       {editing
         ? <div className="lconsent">
-          <label><small>更正後的寫法</small><textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
+          <label><small>{t('library.claim.correctedWording')}</small><textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
           <div className="opts">
-            <button type="button" className="opt pri" disabled={busy} onClick={() => void act('correct')}>存成新版</button>
-            <button type="button" className="opt quiet" onClick={() => { setEditing(false); setText(c.text) }}>取消</button>
+            <button type="button" className="opt pri" disabled={busy} onClick={() => void act('correct')}>{t('library.claim.saveNew')}</button>
+            <button type="button" className="opt quiet" onClick={() => { setEditing(false); setText(c.text) }}>{t('library.cancel')}</button>
           </div>
         </div>
         : <div className="opts">
           {actionsFor(c).map((a) => (
             <button key={a} type="button" className="opt" data-action={a} disabled={busy}
               onClick={() => { if (a === 'correct') setEditing(true); else void act(a) }}>
-              {a === 'confirm' && disputed ? '仍然成立' : ACTION_LABEL[a]}
+              {a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)}
             </button>))}
           <button type="button" className="opt quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? '收起證據' : `看證據（${c.support.length + c.counter.length}）`}
+            {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: c.support.length + c.counter.length })}
           </button>
         </div>}
-      {error && <p className="lerr" role="alert">{error}</p>}
+      {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
       {open && <div className="lwhy">
-        <small>支持這一側</small>
-        {c.support.length ? c.support.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>沒有。</p>}
-        <small>反例這一側</small>
-        {c.counter.length ? c.counter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>沒有。</p>}
+        <small>{t('library.claim.sideSupport')}</small>
+        {c.support.length ? c.support.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
+        <small>{t('library.claim.sideCounter')}</small>
+        {c.counter.length ? c.counter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
         {c.version > 1 && <History id={c.id} />}
       </div>}
     </div>
   )
 }
 
-const CHECK_TEXT: Record<ClaimCheckKind, { id: string; ask: string; title: string; what: (n: number, to: string | null) => string; none: string; done: (asked: number, got: number) => string }> = {
-  support: {
-    id: 'v85-support', ask: '檢查語意支持…', title: '檢查語意支持', done: (n, got) => `檢查了 ${n} 段引文，${got} 段有結果。`,
-    what: (n, to) => `Sai 會把 ${n} 段引文和它們的主張，送給 ${to}，問引文的意思是否支持主張。只用在這一次檢查。`,
-    none: '沒有要檢查的引文：每一段都檢查過了，或本機檢查已經有結論。',
-  },
-  contradiction: {
-    id: 'v85-contra', ask: '請模型找可能的矛盾…', title: '找可能的矛盾', done: (n, got) => `檢查了 ${n} 組，${got} 組有結果。`,
-    what: (n, to) => `Sai 會把 ${n} 組「主張和另一份來源的引文」送給 ${to}，問兩邊是否互相矛盾。只用在這一次檢查。`,
-    none: '沒有要檢查的配對：相關的主張都檢查過了，或本機檢查已經有結論。',
-  },
-}
+const CHECK_ID: Record<ClaimCheckKind, string> = { support: 'v85-support', contradiction: 'v85-contra' }
 
 function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: string; onChecked: () => void; kind?: ClaimCheckKind }) {
-  const T = CHECK_TEXT[kind]
+  const { t } = useTranslation('saiShell')
+  const T = { id: CHECK_ID[kind] }
   const [shown, setShown] = useState<SupportCheckPreview | null | undefined>(undefined)
   const [asking, setAsking] = useState(false)
   const [agree, setAgree] = useState(false)
@@ -234,9 +200,7 @@ function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: strin
       onChecked()
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
-      setError(code === 'model_failed' ? '模型沒有回答，標籤維持原樣。可以稍後再試。'
-        : code === 'consent_mismatch' ? '預覽之後內容變了。我重新整理了預覽，請再看一次。'
-          : '沒有完成檢查。請再試一次。')
+      setError(code === 'model_failed' || code === 'consent_mismatch' ? code : 'failed')
       if (code !== 'model_failed') look()
     } finally {
       setBusy(false)
@@ -244,45 +208,43 @@ function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: strin
   }
   if (!asking) return (
     <div className="opts">
-      <button type="button" className="opt" data-testid={`${T.id}-ask`} onClick={() => { setAsking(true); setDone(null); look() }}>{T.ask}</button>
-      {done && <p className="why" data-testid={`${T.id}-done`} role="status">用 {done.provider}/{done.model} {T.done(done.asked, done.labelled)}</p>}
+      <button type="button" className="opt" data-testid={`${T.id}-ask`} onClick={() => { setAsking(true); setDone(null); look() }}>{t(`library.check.${kind}.ask`)}</button>
+      {done && <p className="why" data-testid={`${T.id}-done`} role="status">{t('library.check.used', { provider: done.provider, model: done.model, summary: t(`library.check.${kind}.done`, { count: done.asked, got: done.labelled }) })}</p>}
     </div>
   )
   const body = () => {
-    if (shown === undefined) return <p className="lnone" role="status">正在準備預覽⋯</p>
-    if (shown === null) return <p className="lerr" role="alert">讀取預覽失敗。請確認 Sai 已啟動。</p>
-    if (shown.error === 'no_model') return <p className="why" data-testid={`${T.id}-nomodel`}>現在沒有可以回答的模型服務，所以不能檢查。到「設定 → 模型」加上一個服務商的金鑰，再回來這裡。</p>
-    if (shown.error === 'nothing_to_check') return <p className="why">{T.none}</p>
+    if (shown === undefined) return <p className="lnone" role="status">{t('library.check.preparing')}</p>
+    if (shown === null) return <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>
+    if (shown.error === 'no_model') return <p className="why" data-testid={`${T.id}-nomodel`}>{t('library.check.noModel')}</p>
+    if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
-      <p>{T.what(shown.evidence, shown.provider)}</p>
-      <p className="why">模型依序：{shown.models.length ? shown.models.join(' → ') : `${shown.provider} 的預設模型`}。呼叫 {shown.calls} 次，預估最多約 {shown.tokens_est.toLocaleString()} token。Sai 沒有價格表，實際費用依服務商計價。</p>
-      <label className="tg"><input type="checkbox" data-testid={`${T.id}-agree`} checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 我同意把上面寫的內容送給 {shown.provider}</label>
+      <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to: shown.provider ?? '' })}</p>
+      <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.length ? shown.models.join(' → ') : t('library.check.defaultModel', { provider: shown.provider }), tokens: shown.tokens_est.toLocaleString() })}</p>
+      <label className="tg"><input type="checkbox" data-testid={`${T.id}-agree`} checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {t('library.check.agree', { provider: shown.provider })}</label>
     </>
   }
   const ready = Boolean(shown && shown.ok && agree && !busy)
   return (
     <div className="lconsent" data-testid={`${T.id}-consent`}>
-      <small>{T.title}</small>
+      <small>{t(`library.check.${kind}.title`)}</small>
       {body()}
-      {error && <p className="lerr" role="alert">{error}</p>}
+      {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
       <div className="opts">
-        <button type="button" className="opt pri" data-testid={`${T.id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? '檢查中⋯' : '送出並檢查'}</button>
-        <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false) }}>取消</button>
+        <button type="button" className="opt pri" data-testid={`${T.id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? t('library.check.checking') : t('library.check.send')}</button>
+        <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false) }}>{t('library.cancel')}</button>
       </div>
     </div>
   )
 }
 
 /** Why a counter counts: the local check that found the two sides opposite, or the model. */
-const COUNTER_BY: Record<string, string> = {
-  numbers: '本機比對：數字不同', negation: '本機比對：否定', direction: '本機比對：方向相反', unit: '本機比對：單位不同',
-  condition: '本機比對：條件不同', hedge: '本機比對：語氣不同', model: '模型比對',
-}
+const COUNTER_BY = new Set(['numbers', 'negation', 'direction', 'unit', 'condition', 'hedge', 'model'])
 
 /** A counted counter the Owner has not decided on: a candidate, or a confirmed claim disputed since its review. */
 const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')
 
 function Contradiction(props: CardProps) {
+  const { t } = useTranslation('saiShell')
   const { c, title } = props
   const { busy, error, act } = useClaimAct(props)
   const mine = c.support.filter((e) => e.current && e.quote_check.label === 'SUPPORTED')
@@ -290,23 +252,23 @@ function Contradiction(props: CardProps) {
   return (
     <div className="claim red" data-testid="v85-contradiction" data-status={c.status}>
       <p>{c.text}</p>
-      <small>{STATUS[c.status]} · 反例 {c.counter_count}{c.conditions.length > 0 && ` · 成立條件：${c.conditions.join('、')}`}</small>
+      <small>{t(`library.claim.status.${c.status}`)} · {t('library.claim.counterN', { count: c.counter_count })}{c.conditions.length > 0 && ` · ${t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}`}</small>
       <div className="lwhy">
-        <small>這一邊</small>
+        <small>{t('library.claim.thisSide')}</small>
         {mine.map((e) => <Evidence key={e.id} e={e} title={title} />)}
-        <small>另一邊</small>
+        <small>{t('library.claim.otherSide')}</small>
         {theirs.map((e) => <div key={e.id}>
           <Evidence e={e} title={title} />
-          {e.set_by && COUNTER_BY[e.set_by] && <small data-testid="v85-contradiction-by">{COUNTER_BY[e.set_by]}</small>}
-          {e.ref.context && e.ref.context.replace(e.ref.quote, '').replace(/[\s。．.!?！？]/g, '') && <small data-testid="v85-contradiction-context">原文：{e.ref.context}</small>}
+          {e.set_by && COUNTER_BY.has(e.set_by) && <small data-testid="v85-contradiction-by">{t(`library.claim.counterBy.${e.set_by}`)}</small>}
+          {e.ref.context && e.ref.context.replace(e.ref.quote, '').replace(/[\s。．.!?！？]/g, '') && <small data-testid="v85-contradiction-context">{t('library.claim.context', { text: e.ref.context })}</small>}
         </div>)}
       </div>
-      <small>我不替你選邊。看過兩邊之後，由你決定這句主張：</small>
+      <small>{t('library.claim.decideNote')}</small>
       <div className="opts">
-        <button type="button" className="opt" data-action="confirm" disabled={busy} onClick={() => void act('confirm')}>主張成立</button>
-        <button type="button" className="opt" data-action="reject" disabled={busy} onClick={() => void act('reject')}>主張不成立</button>
+        <button type="button" className="opt" data-action="confirm" disabled={busy} onClick={() => void act('confirm')}>{t('library.claim.holds')}</button>
+        <button type="button" className="opt" data-action="reject" disabled={busy} onClick={() => void act('reject')}>{t('library.claim.doesNotHold')}</button>
       </div>
-      {error && <p className="lerr" role="alert">{error}</p>}
+      {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
     </div>
   )
 }
@@ -318,22 +280,24 @@ function Contradictions({ topicId, claims, title, onDone, onStale }: {
   onDone: (next: TopicClaim) => void
   onStale: () => void
 }) {
+  const { t } = useTranslation('saiShell')
   const open = claims.filter(unresolved)
   return (
     <section className="sec" data-n="lcontra" data-testid="v85-contradictions">
-      <h3>矛盾與相反證據</h3>
+      <h3>{t('library.claim.contraHeading')}</h3>
       {open.length
         ? <>
-          <p className="why">兩份來源對同一件事的說法看起來相反。本機比對只記下用字相同、只差數字或否定的兩句，寫明的時期或條件不同時不記。兩邊也可能都成立，請你看過兩邊再決定。</p>
+          <p className="why">{t('library.claim.contraNote')}</p>
           {open.map((c) => <Contradiction key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
         </>
-        : <p className="lnone">沒有待你決定的矛盾。Sai 萃取精華時，會把每條主張和其他主題的主張比對；找到說法相反的來源，就列在這裡。</p>}
+        : <p className="lnone">{t('library.claim.contraNone')}</p>}
       {claims.length > 0 && <SupportCheck topicId={topicId} onChecked={onStale} kind="contradiction" />}
     </section>
   )
 }
 
 export function TopicClaims({ topicId, title, stamp }: { topicId: string | null; title: (id: string) => string; stamp?: string }) {
+  const { t } = useTranslation('saiShell')
   const [all, setAll] = useState(false)
   const [data, setData] = useState<{ claims: TopicClaim[]; integrity: ClaimIntegrity } | null | undefined>(undefined)
   const latest = useRef(0)
@@ -345,23 +309,23 @@ export function TopicClaims({ topicId, title, stamp }: { topicId: string | null;
   useEffect(() => { load() }, [load, stamp])
   const replace = (next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) })
 
-  const head = <h3>主張</h3>
-  if (!topicId) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone">這個主題還沒有主張。萃取精華後，有引文的句子會成為候選主張，等你確認。</p></section>
-  if (data === undefined) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone" role="status">正在讀取主張⋯</p></section>
-  if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">讀取主張失敗。請確認 Sai 已啟動。</p><div className="opts"><button type="button" className="opt" onClick={load}>再試一次</button></div></section>
+  const head = <h3>{t('library.claim.heading')}</h3>
+  if (!topicId) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone">{t('library.claim.noneYet')}</p></section>
+  if (data === undefined) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
+  if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">{t('library.claim.failed')}</p><div className="opts"><button type="button" className="opt" onClick={load}>{t('library.retry')}</button></div></section>
   const lost = data.integrity.skipped_lines + data.integrity.invalid_ops
   return (<>
     <Contradictions topicId={topicId} claims={data.claims} title={title} onDone={replace} onStale={load} />
     <section className="sec" data-n="lclaims" data-testid="v85-claims">
       {head}
-      <p className="why">「支持」只算模型檢查過意思的引文。另外三種分開列，不算支持。</p>
-      {lost > 0 && <p className="lerr" role="status">主張紀錄有 {lost} 筆讀不到，已略過。</p>}
+      <p className="why">{t('library.claim.supportNote')}</p>
+      {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
       {data.claims.length
         ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
-        : <p className="lnone">{all ? '這個主題還沒有主張。' : '沒有候選或已確認的主張。'}</p>}
+        : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
         <button type="button" className="opt quiet" data-testid="v85-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
-          {all ? '只看候選和已確認' : '也看已拒絕、已停用、已收起的'}
+          {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
         </button>
       </div>
       {data.claims.length > 0 && <SupportCheck topicId={topicId} onChecked={load} />}
