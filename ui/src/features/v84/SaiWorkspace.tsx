@@ -24,7 +24,7 @@ import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandl
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
-import { crumbs, domainKey, refIndex, shelfOfSource, sourceKey } from './library/model'
+import { crumbs, domainKey, mapSkeleton, refIndex, shelfOfSource, shelfSignature, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
@@ -138,6 +138,8 @@ function Frame() {
   // The engine reads the library synchronously (breadcrumb, ⌘K, star map), so it reads the latest copy.
   const libRef = useRef<LibraryStore>(lib)
   libRef.current = lib
+  // A new shelf restarts the map. Essence reads do not, because they leave the tree alone.
+  const shelfSig = shelfSignature(lib.tree)
   const [libHost, setLibHost] = useState<HTMLElement | null>(null)
   const [libRoute, setLibRoute] = useState<LibraryRoute | null>(null)
   const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
@@ -209,10 +211,10 @@ function Frame() {
       history.replaceState(history.state, '', location.pathname + location.search + hash)
     }
     const ix = data.ix
-    const domains = (ix?.domains ?? []).map((d) => ({
+    const domains = mapSkeleton((ix?.domains ?? []).map((d) => ({
       id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length,
       concepts: [...d.concepts].sort((a, b) => b.sources.length - a.sources.length).slice(0, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
-    }))
+    })), libRef.current.tree)
     const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
     const now = new Date()
     const adapter: ReplicaAdapter = {
@@ -360,7 +362,7 @@ function Frame() {
       setLibHost(null)
       setSelfHost(null)
     }
-  }, [data, showMock, loadLetter, setFirstRun])
+  }, [data, showMock, loadLetter, setFirstRun, shelfSig])
 
   useEffect(() => {
     if (host) host.hidden = panel === null
@@ -374,7 +376,10 @@ function Frame() {
     conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     setPanel('chat')
   }
-  const atlas = new Set((data?.ix?.domains ?? []).map((d) => d.unplaced ? unplacedLabel : d.label))
+  const atlas = new Set(mapSkeleton(
+    (data?.ix?.domains ?? []).map((d) => ({ id: d.id, label: d.unplaced ? unplacedLabel : d.label, count: d.concepts.length, concepts: [] })),
+    lib.tree,
+  ).map((d) => d.label))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />

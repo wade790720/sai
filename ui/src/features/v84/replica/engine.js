@@ -22,8 +22,8 @@ const MOCK=!!ADAPT.mock;
 const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
-function __applyReal(DIST,mk){(ADAPT.domains||[]).forEach((r,i)=>{RID[r.id]='r_'+i;DIST.push(mk({id:'r_'+i,l:r.label,ang:ADAPT.domains.length===1?0:-70+i*140/(ADAPT.domains.length-1),orb:i%2?420:340,src:r.count,conf:null,q:0,real:1,rid:r.id,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',
-   topics:r.concepts.length?r.concepts.map(c=>['rc_'+c.id,c.label,c.n]):[['re_'+i,T('map.noConcepts'),0]]}))})}
+function __topicTuple(c){return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf]:['rc_'+c.id,c.label,c.n,'']}
+function __applyReal(DIST,mk){(ADAPT.domains||[]).forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);DIST.push(mk({id:'r_'+i,l:r.label,ang:ADAPT.domains.length===1?0:-70+i*140/(ADAPT.domains.length-1),orb:i%2?420:340,src:r.count,unit,conf:null,q:0,real:1,rid:r.id,r:16+Math.sqrt(Math.max(1,r.count))*1.9,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
@@ -86,14 +86,16 @@ const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.coun
   concepts0:l.concepts[0]?l.concepts[0].label:'',l:''})).map(b=>{b.l=bridgeLabel(b);return b});
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
-const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id}}
+const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,shelf:t[3]||''}}
+function topicSat(t){return t[3]?`${t[1]} · ${t[2]} · ${T('map.undrafted')}`:`${t[1]} · ${t[2]}`}
+function openMapped(id){const top=TOP[id];if(!top)return;if(top.shelf){libOpen('shelf',top.shelf);return}FT=id;FD=top.d;go('topic')}
 const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
 
 /* ───────── 狀態 ───────── */
 const ORDER=['doc','topic','district','city'];
-let LV='doc',DOC='letter',FT=DIST[0]?DIST[0].topics[0][0]:null,FD=DIST[0]?DIST[0].id:null,busy=false;
+let LV='doc',DOC='letter',FT=DIST[0]&&DIST[0].topics[0]?DIST[0].topics[0][0]:null,FD=DIST[0]?DIST[0].id:null,busy=false;
 /* The runtime decides when a week has ended; the browser only remembers which week the person last opened. */
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
 const wkStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -312,7 +314,7 @@ function buildMap(){
    TOP[t[0]].lx=lx;TOP[t[0]].ly=ly;
    const tg=el('g',{class:'top','data-t':t[0]},sg);el('line',{x1:0,y1:0,x2:lx.toFixed(1),y2:ly.toFixed(1),class:'tline'},tg);
    el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:(tr+9).toFixed(1),class:'hit'},tg);el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:tr.toFixed(1),class:'td'},tg);
-   const left=Math.cos(a)<-.2;el('text',{x:(lx+(left?-1:1)*(tr+6)).toFixed(1),y:ly.toFixed(1),class:'tlb','text-anchor':left?'end':'start'},tg).textContent=`${t[1]} · ${t[2]}`})}
+   const left=Math.cos(a)<-.2;el('text',{x:(lx+(left?-1:1)*(tr+6)).toFixed(1),y:ly.toFixed(1),class:'tlb','text-anchor':left?'end':'start'},tg).textContent=topicSat(t)})}
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
  el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl','data-i18n':'map.you'},gH);
  layout();drawIntake()}
@@ -362,7 +364,7 @@ function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
-  const sub=d.real?T('map.concepts',{count:d.src}):(d.stt||`${d.src} 則`);if(d.sub.textContent!==sub)d.sub.textContent=sub}
+  const sub=d.unit==='sources'?T('district.sources',{count:d.src}):(d.real?T('map.concepts',{count:d.src}):(d.stt||`${d.src} 則`));if(d.sub.textContent!==sub)d.sub.textContent=sub}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}}
@@ -407,6 +409,10 @@ ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.
 <p class="expl">${d.autoErr?T('district.autoFailed'):T('district.autoSaved')}</p>
 ${MOCK?`<div class="v84r-mockblock" data-mock="自動化的實際動作：Sai 照這個選擇去整理"><p class="expl">${AUTO_EXPL[ai]}</p></div>`:''}
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
+function topicBlocks(d){
+ const row=(t,shelf)=>`<li data-t="${t[0]}">${esc(t[1])}${shelf?` <em>${T('map.undrafted')}</em>`:''}<span>${shelf?T('district.sources',{count:t[2]}):(d.real?T('topic.sources',{count:t[2]}):t[2]+' 份')}</span></li>`;
+ const shelf=d.topics.filter(t=>t[3]),rest=d.topics.filter(t=>!t[3]);
+ return `${shelf.length?`<h4>${T('map.topicsHeading')}</h4><ul class="rec">${shelf.map(t=>row(t,1)).join('')}</ul>`:''}${rest.length?`<h4>${d.real?T('map.conceptsHeading')+' '+REAL():'主題'}</h4><ul class="rec">${rest.map(t=>row(t,0)).join('')}</ul>`:''}`}
 function setAuto(d,i){NUDGED=true;
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
@@ -424,9 +430,9 @@ ${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class
  const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
   realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="opt pri" data-zin>${T('map.enter')}</button><button class="opt quiet" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${d.side==='you'?'你這一側':T('map.area')}</small><h2>${esc(d.l)}</h2>
-<p class="meta">${P?esc(districtMeta(d,P)):T('map.concepts',{count:d.src})}</p>
-${d.real?(P?districtBlocks(d,P,realLinks):`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`):''}
-${d.side==='k'?(x=>x?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:x.count})}</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}<h4>${d.real?T('map.conceptsHeading')+' '+REAL():'主題'}</h4><ul class="rec">${d.topics.map(t=>`<li data-t="${t[0]}">${esc(t[1])}<span>${d.real?T('topic.sources',{count:t[2]}):t[2]+' 份'}</span></li>`).join('')}</ul>`}
+<p class="meta">${d.unit==='sources'?T('district.sources',{count:d.src}):(P?esc(districtMeta(d,P)):T('map.concepts',{count:d.src}))}</p>
+${d.real?(P?districtBlocks(d,P,realLinks):(d.unit==='sources'?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
+${d.side==='k'?(x=>x?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:x.count})}</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}${topicBlocks(d)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
@@ -435,10 +441,10 @@ $('#mapside').addEventListener('click',e=>{
  const d=D(FD);
  const a=e.target.closest('#auto button');if(a){setAuto(d,+a.dataset.a);return}
  const nd=e.target.closest('[data-nd]');if(nd){if(nd.dataset.nd==='yes')setAuto(d,1);else{NUDGED=true;renderSide()}return}
- const t=e.target.closest('[data-t]');if(t){FT=t.dataset.t;go('topic')}});
+ const t=e.target.closest('[data-t]');if(t)openMapped(t.dataset.t)});
 
 /* ───────── 縮放 ───────── */
-function setFD(id){FD=id;if(TOP[FT].d!==id)FT=D(id).topics[0][0]}
+function setFD(id){FD=id;const d=D(id);if(!d)return;if(FT&&TOP[FT]&&TOP[FT].d===id)return;if(d.topics.length)FT=d.topics[0][0]}
 function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'&&YSEL)clearYsel();if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})}
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
@@ -466,19 +472,19 @@ async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district
   else{const st=b>a?1:-1;for(let i=a;i!==b;i+=st)await trans(ORDER[i],ORDER[i+st],Math.abs(b-a)>1)}}
  finally{busy=false}}
 function zoomOut(){const i=ORDER.indexOf(LV);if(i<3)go(ORDER[i+1])}
-function zoomIn(){const i=ORDER.indexOf(LV);if(i===0)return;if(LV==='district'&&TOP[FT].d!==FD)FT=D(FD).topics[0][0];go(ORDER[i-1])}
+function zoomIn(){const i=ORDER.indexOf(LV);if(i===0)return;if(LV==='district'&&(!FT||!TOP[FT]||TOP[FT].d!==FD)){const ts=D(FD).topics;if(!ts.length)return;FT=ts[0][0]}go(ORDER[i-1])}
 $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;$('#mini').onclick=()=>go('district');
 let wheelT=0,drag=null,dragMoved=false;
 SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||busy)return;wheelT=now;
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd){setFD(hd.dataset.id);go('district')}
- else if(LV==='district'){if(ht&&TOP[ht.dataset.t].d===FD)FT=ht.dataset.t;else if(TOP[FT].d!==FD)FT=D(FD).topics[0][0];go('topic')}},{passive:false});
+ else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit){openMapped(hit);return}if(!FT||!TOP[FT]||TOP[FT].d!==FD){const ts=D(FD).topics;if(!ts.length)return;FT=ts[0][0]}openMapped(FT)}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;e.deltaY>0?zoomOut():zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
 SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
- if(t&&LV==='district'&&TOP[t.dataset.t].d===FD){FT=t.dataset.t;go('topic');return}
+ if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
  if(d&&D(d.dataset.id).side==='you'){if(LV==='city')selSelf(d.dataset.id);return}
  if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','hint.select');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','hint.bridge');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
@@ -825,6 +831,7 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='chat'){openThread(id);return}
  if(k==='doc')return openDoc(id);
  if(k!=='topic'||!TOP[id])return;
+ if(TOP[id].shelf){await libOpen('shelf',TOP[id].shelf);return}
  FT=id;FD=TOP[id].d;
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
  else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
@@ -930,7 +937,7 @@ function v84RenderNav(){
  $('#v84recent').innerHTML=rec.length?rec.map((r,i)=>`<button class="v84recent" data-recent="${i}" title="${esc(v84RouteLabel(r))}"><i></i>${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
  if($('#v84index').classList.contains('on'))v84DrawIndex();
 }
-function v84QueueSync(){if(!V84.ready||V84.restoring)return;clearTimeout(V84.queue);V84.queue=setTimeout(()=>{if(busy){v84QueueSync();return}v84Commit()},280)}
+function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);V84.queue=setTimeout(()=>{if(__dead)return;if(busy){v84QueueSync();return}v84Commit()},280)}
 function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapshot();const old=V84.items[V84.index];
  if(v84Match(s,old)){v84RenderNav();return}
  V84.items=V84.items.slice(0,V84.index+1);V84.items.push(s);V84.index=V84.items.length-1;
@@ -939,21 +946,22 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
  v84RenderNav();
 }
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
-async function v84Restore(s){if(!s)return;V84.restoring=true;clearTimeout(V84.queue);v84CloseIndex();toggleHelp(false);closePal();
+async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);v84CloseIndex();toggleHelp(false);closePal();
  try{
   await v84WaitIdle();
+  if(__dead)return;
   if(s.kind==='doc'){if(s.lt)LIB.T=s.lt;if(s.ls)LIB.S=s.ls;LIB.D=null;
    await openDoc(s.doc||'letter');await v84WaitIdle()
   } else {
    if(s.mode&&s.mode!==VIEWMODE)setMode(s.mode);
    const d=s.kind==='topic'?TOP[s.t]?.d:s.d;
    if(d&&D(d))setFD(d);
-   if(s.kind==='topic'){if(TOP[s.t])FT=s.t;await go('topic')}
+   if(s.kind==='topic'){if(TOP[s.t]){if(TOP[s.t].shelf){await libOpen('shelf',TOP[s.t].shelf);return}FT=s.t;await go('topic')}}
    else if(s.kind==='district')await go('district');
    else if(s.kind==='city'){await go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
   }
   updateUI();
- }finally{V84.restoring=false;v84RenderNav()}
+ }finally{V84.restoring=false;if(!__dead)v84RenderNav()}
 }
 function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.length)return;
  if(V84.nativeHistory){history.go(direction);return}
@@ -988,7 +996,7 @@ function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'
 function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
  try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();
- if(first&&!v84Match(first,initial)){setTimeout(()=>(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>v84Restore(first)).then(()=>{V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()}),80)}
+ if(first&&!v84Match(first,initial)){setTimeout(()=>{if(__dead)return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
 }
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
@@ -1007,7 +1015,7 @@ function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[da
 function relabel(){applyText();setOrb(ORB);drawSince();
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
- for(const d of DIST)for(const t of d.topics)if(t[0].startsWith('re_')){t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=`${t[1]} · ${t[2]}`}
+ for(const d of DIST)for(const t of d.topics){if(t[0].startsWith('re_'))t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
  layout();drawIntake();GTLTEXT&&GTLTEXT();renderTL();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
  if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc(); // a topic or map exit shows #doc without redrawing it
