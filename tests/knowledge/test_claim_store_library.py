@@ -130,8 +130,9 @@ def test_a_refused_proposal_and_a_failing_hook_leave_the_registry_alone(tmp_path
     registry = TopicRegistry.for_library(library)
     tid = registry.resolve("舊", "T", create=True)
     reorg = LibraryReorg(library, router=FakeRouter("{}"))
-    with pytest.raises(ReorgError):
+    with pytest.raises(ReorgError) as err:
         reorg.accept(_proposal(reorg, a, frm=("舊", "T"), to=("新", "T"), rename="舊", needs_shelf="no_free_domain_code"))
+    assert err.value.code == "domain_full"
     before = registry.file.read_text(encoding="utf-8")
     monkeypatch.setattr(TopicRegistry, "carry", lambda *_a: (_ for _ in ()).throw(OSError("registry down")))
     done = reorg.accept(_proposal(reorg, a, frm=("舊", "T"), to=("新", "T"), rename="舊"))

@@ -40,16 +40,13 @@ def _union_by_id(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(seen.values())
 
 
-def _sort_sources(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return sorted(
-        rows,
-        key=lambda item: (
-            item.get("code") is None,
-            item.get("code") or "",
-            (item.get("title") or "").casefold(),
-            item.get("id") or "",
-        ),
-    )
+def _shelf_order(library: Any, domain: str, topic: str) -> dict[str, int]:
+    return {item["id"]: i for i, item in enumerate(library.list_sources(domain=domain, topic=topic, q=""))}
+
+
+def _sort_sources(rows: list[dict[str, Any]], order: dict[str, int]) -> list[dict[str, Any]]:
+    """Keep the shelf order from list_sources. A hit from a later pass stays in that order."""
+    return sorted(rows, key=lambda item: (order.get(str(item.get("id") or ""), 10**9), str(item.get("id") or "")))
 
 
 def _token_hits(library: Any, *, domain: str, topic: str, tokens: set[str]) -> list[dict[str, Any]]:
@@ -62,7 +59,6 @@ def _token_hits(library: Any, *, domain: str, topic: str, tokens: set[str]) -> l
             [
                 item.get("title") or "",
                 item.get("original_title") or "",
-                item.get("code") or "",
                 library._text(item["id"]),
             ]
         )
@@ -109,7 +105,7 @@ def search_sources(
             expanded.extend(_token_hits(library, domain=domain, topic=topic, tokens=term_tokens))
         if expanded:
             return LibrarySearchResult(
-                sources=_sort_sources(_union_by_id(expanded)),
+                sources=_sort_sources(_union_by_id(expanded), _shelf_order(library, domain, topic)),
                 q=query,
                 terms=terms,
                 fallback="query_rewrite",
@@ -119,7 +115,11 @@ def search_sources(
     tokens = {t for t in scoring_tokens(query) if len(t) > 1}
     token_rows = _token_hits(library, domain=domain, topic=topic, tokens=tokens)
     if token_rows:
-        return LibrarySearchResult(sources=_sort_sources(token_rows), q=query, fallback="token_match")
+        return LibrarySearchResult(
+            sources=_sort_sources(token_rows, _shelf_order(library, domain, topic)),
+            q=query,
+            fallback="token_match",
+        )
 
     if terms:
         return LibrarySearchResult(

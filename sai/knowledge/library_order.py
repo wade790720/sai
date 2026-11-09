@@ -1,4 +1,4 @@
-"""Owner order for library shelves. Codes stay in their own file.
+"""Owner order for library shelves. With no row, shelves stay first-shelved.
 
 One append-only row names the order of topics in a domain, or of sources on
 one shelf. The latest row for that place wins. A row this build does not

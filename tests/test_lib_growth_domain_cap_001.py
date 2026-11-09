@@ -132,14 +132,14 @@ def test_reorganize_past_the_domain_limit_writes_a_merge_proposal_not_a_drop(tmp
     assert proposal["to"] == {"domain": "內科護理", "topic": "高血壓", "title": "高血壓護理"}
     assert proposal["merged_from"] == {"domain": "內科護理學", "topic": "高血壓"}
     assert proposal["reason"].startswith("併入 內科護理 / 高血壓，原名 內科護理學 / 高血壓。")
-    assert reorg.accept(proposal["id"])["code"]
+    assert reorg.accept(proposal["id"])["proposal"]["status"] == "ACCEPTED"
     assert library._current(b) == owner_shelf
     assert sorted(d["domain"] for d in library.tree()["domains"]) == sorted(names)
     # Round 2: the Owner fixes a merged shelf with the existing actions; no new screen.
     assert library.rename(a, "護理學筆記")["shelf"]["title"] == "護理學筆記"
     moved = library.reshelve(a, domain="健康", topic="護理學")
     assert (moved["domain"], moved["topic"], moved["by"]) == ("健康", "護理學", "owner")
-    assert library.code(a)
+    assert library.page(a)["domain"] == "健康" and "code" not in library.page(a)
 
 
 def test_a_merge_says_merged_into_x_originally_y_in_english_too(tmp_path):
@@ -180,11 +180,11 @@ def test_photography_with_no_close_shelf_needs_a_shelf_and_is_never_merged_into_
     assert [p["source_id"] for p in out["proposals"]] == [a, b]  # never dropped
     for proposal in out["proposals"]:
         assert proposal["to"]["domain"] == "攝影" and "merged_from" not in proposal
-        assert proposal["needs_shelf"] == "no_free_domain_code"
+        assert proposal["needs_shelf"] == "domain_full"
         assert proposal["reason"].startswith("需要架位：沒有相近的架位，原名 攝影 / ")
         with pytest.raises(ReorgError) as err:
             reorg.accept(proposal["id"])
-        assert err.value.code == "no_free_domain_code"
+        assert err.value.code == "domain_full"
     assert library._current(a)["domain"] != "健康醫療" and library._current(b)["domain"] != "健康醫療"
 
 

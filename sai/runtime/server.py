@@ -1178,7 +1178,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             try:
                 row = library.reshelve(source_id, domain=domain, topic=topic)
-            except ValueError as exc:  # name_too_long, no_free_domain_code, no_free_topic_code
+            except ValueError as exc:  # name_too_long, domain_full, topic_full
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             if row is None:
@@ -1350,7 +1350,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def _library_reorg_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
         """LIBRARY-REORG-001. Sai proposes; only these Owner calls change a shelf."""
-        from sai.knowledge.library_reorg import ReorgError
+        from sai.knowledge.library_reorg import ReorgError, public_proposal
 
         reorg = getattr(core, "library_reorg", None)
         if reorg is None:
@@ -1363,6 +1363,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             elif method == "POST" and path == "/v1/library/reorganize":
                 # ADR-081: the consent names purpose, provider and source set, from the preview the Owner saw.
                 result = reorg.reorganize(consent=data.get("consent"))
+                if isinstance(result.get("proposals"), list):
+                    result["proposals"] = [public_proposal(row) for row in result["proposals"]]
                 self._json(409 if result.get("error") == "consent_mismatch" else 200, result)
             elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
                 self._library_jobs_route(core, method, path, data)
@@ -1378,7 +1380,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 sources = activate_growth.staged_sources(run_ids, staging_root=core.library.staging_root)
                 self._json(200, activate_growth.preview(router=getattr(core, "router", None), sources=sources))
             elif method == "GET" and path == "/v1/library/proposals":
-                rows = reorg.pending()
+                rows = [public_proposal(row) for row in reorg.pending()]
                 self._json(200, {"ok": True, "count": len(rows), "proposals": rows})
             elif method == "POST" and path == "/v1/library/proposals/accept-all":
                 result = reorg.accept_all()
@@ -1391,7 +1393,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, **result})
             elif method == "POST" and path.endswith("/reject"):
                 pid = path[len("/v1/library/proposals/"):-len("/reject")]
-                self._json(200, {"ok": True, "proposal": reorg.reject(pid)})
+                self._json(200, {"ok": True, "proposal": public_proposal(reorg.reject(pid))})
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
         except ReorgError as exc:
