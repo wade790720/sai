@@ -18,7 +18,7 @@ import { OriginalBody } from '../../sai-home/knowledge/library/OriginalMarkdown'
 import { OrderGrip } from '../../sai-home/knowledge/library/OrderGrip'
 import { dropTarget, moved, placeErrorKey, useDraftRows } from '../../sai-home/knowledge/library/shelfGesture'
 import {
-  ESSENCE_TAG, EVIDENCE, catalog, codeLabel, essenceCallCeiling, essenceState, findShelf, monthDay, needs, onShelf, recent, searchLine,
+  ESSENCE_TAG, EVIDENCE, catalog, essenceCallCeiling, essenceState, findShelf, monthDay, needs, onShelf, recent, searchLine,
   shelfKey, shelfOfSource, sourceIdOf, sourceKey, stagedRunId, totals, type LibraryRoute, type Shelf, type ShelfRow, type Spine,
 } from './model'
 import type { LibraryStore } from './useLibraryData'
@@ -68,7 +68,6 @@ function SourceRow({ s }: { s: LibrarySource }) {
   const day = monthDay(s.imported_at)
   return (
     <button type="button" className="lrow" data-go={`src:${sourceKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
-      {s.code && <span className="code">{s.code}</span>}
       <span className="lt"><b>{s.title}</b><small>{kindLabel(t, s.source_kind)}{day && ` · ${t('library.src.importedOn', { day })}`}{s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}</small></span>
       <span className={`lst ${s.active ? 'on' : 'stg'}`}>{s.active ? t('library.active') : t('library.staged')}</span>
     </button>
@@ -163,13 +162,13 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       {rows.map((d) => (
         <section key={d.key} className="ldom" data-dom={d.key} data-testid="v85-lib-domain">
           <div className="ldh">
-            <span className="code">{d.code ?? '—'}</span><b>{d.domain}</b><span className="n">{t('library.count.sources', { count: d.count })}</span>
+            <b>{d.domain}</b><span className="n">{t('library.count.sources', { count: d.count })}</span>
             {atlas.has(d.domain) && <a className="lnk" data-go={`atlas:${encodeURIComponent(d.domain)}`}>{t('library.home.onMap')}</a>}
           </div>
           <TopicList domain={d.domain} shelves={d.shelves} essences={lib.essences} refresh={lib.refresh} />
           {d.direct.map((x) => (
             <button key={x.id} type="button" className="ltop" data-go={`src:${sourceKey(x.id)}`}>
-              <span className="code">{x.code ?? ''}</span><span className="nm">{x.title}</span><span /><span /><span className="cnt">{t('library.home.sourceArrow')}</span>
+              <span className="nm">{x.title}</span><span /><span /><span className="cnt">{t('library.home.sourceArrow')}</span>
             </button>
           ))}
         </section>
@@ -197,7 +196,7 @@ function TopicList({ domain, shelves, essences, refresh }: {
 }) {
   const { t } = useTranslation('saiShell')
   const [failed, setFailed] = useState(false)
-  const sig = shelves.map((s) => `${s.key}:${s.count}:${s.code ?? ''}`).join('\0')
+  const sig = shelves.map((s) => `${s.key}:${s.count}`).join('\0')
   const draft = useDraftRows(shelves, sig)
   const rows = draft.rows
 
@@ -227,7 +226,7 @@ function TopicList({ domain, shelves, essences, refresh }: {
         <div key={s.key} className="ltop-row" data-order-index={i} data-order-kind="topics" data-order-domain={domain}>
           <OrderGrip index={i} count={rows.length} label={t('library.reorder')} testId="v85-topic-grip" onMove={move} onDrag={drag} />
           <button type="button" className="ltop" data-go={`shelf:${s.key}`} data-testid="v85-lib-shelf" data-topic={s.topic}>
-            <span className="code">{s.code ?? ''}</span><span className="nm">{s.topic || domain}</span>
+            <span className="nm">{s.topic || domain}</span>
             <Spines list={s.spines} /><EssenceTag essence={essences.get(s.topic)} /><span className="cnt">{t('library.count.sources', { count: s.count })}</span>
           </button>
         </div>
@@ -272,8 +271,8 @@ function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryC
 
   return (
     <div data-testid="v85-lib-shelf-page" data-topic={shelf.topic}>
-      <div className="over">{t('library.paneLibrary')} · {codeLabel(domain?.code, shelf.domain)}</div>
-      <h1 className="ttl">{shelf.code && <span className="tcode">{shelf.code}</span>}{shelf.topic || shelf.domain}</h1>
+      <div className="over">{t('library.paneLibrary')} · {shelf.domain}</div>
+      <h1 className="ttl">{shelf.topic || shelf.domain}</h1>
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.shelf.allActive') : t('library.shelf.someActive', { count: active })} · {t('library.shelf.cited', { count: cited })}</div>
       {atlas.has(shelf.domain) && <div className="libacts"><a className="lnk" data-go={`atlas:${encodeURIComponent(shelf.domain)}`}>{t('library.shelf.onMap')}</a></div>}
       {shelf.topic && <Essence shelf={shelf} count={list.length} ctx={ctx} />}
@@ -301,7 +300,7 @@ function ShelfSources({ shelf, list, picked, onPick, onPlace, refresh, onOrderEr
   onOrderError: (failed: boolean) => void
 }) {
   const { t } = useTranslation('saiShell')
-  const sig = list.map((s) => `${s.id}:${s.title}:${s.code ?? ''}`).join('\0')
+  const sig = list.map((s) => `${s.id}:${s.title}`).join('\0')
   const draft = useDraftRows(list, sig)
   const rows = draft.rows
 
@@ -357,15 +356,15 @@ function Directory({ tree, current, picked, onPlace }: {
       <p className="why">{t('library.directory')}</p>
       {tree.domains.map((item) => (
         <div key={item.domain}>
-          <p className="dom">{codeLabel(item.code, item.domain)}</p>
+          <p className="dom">{item.domain}</p>
           {item.topics.map((row) => {
             const here = item.domain === current.domain && row.topic === current.topic
             return (
               <button key={row.topic} type="button" data-testid="v85-drop-topic" data-drop-domain={item.domain} data-drop-topic={row.topic}
-                data-go={picked || here ? undefined : `shelf:${shelfKey(item.domain, row.topic, row.code)}`}
+                data-go={picked || here ? undefined : `shelf:${shelfKey(item.domain, row.topic)}`}
                 disabled={here}
                 onClick={() => { if (picked && !here) onPlace(picked, item.domain, row.topic) }}>
-                {codeLabel(row.code, row.topic)}
+                {row.topic}
               </button>
             )
           })}
@@ -650,7 +649,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
-      <div className="over">{t('library.paneLibrary')}{shelf && ` · ${codeLabel(shelf.code, shelf.topic || shelf.domain)}`}{page.code && ` · ${page.code}`}</div>
+      <div className="over">{t('library.paneLibrary')}{shelf && ` · ${shelf.topic || shelf.domain}`}</div>
       {renaming !== null
         ? (
           <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
@@ -936,8 +935,8 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       setDecided((list) => [...list, { p, v }])
       if (v === 'accept') refresh()
     } catch (err) {
-      // 409: the shelf changed after the suggestion, or no code is left; the server applied nothing.
-      const why = err instanceof RuntimeHttpError && err.code?.startsWith('no_free_') ? err.code : 'stale'
+      // 409: the shelf changed after the suggestion, or the live cap is full; the server applied nothing.
+      const why = err instanceof RuntimeHttpError && (err.code === 'domain_full' || err.code === 'topic_full') ? err.code : 'stale'
       setBlocked((prev) => ({ ...prev, [p.id]: why }))
     }
   }
@@ -945,7 +944,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     setBusy(true)
     try {
       const result = await runtimeLibraryAcceptAll()
-      const left: Record<string, string> = { ...(result.no_code ?? {}) }
+      const left: Record<string, string> = { ...(result.over_cap ?? {}) }
       for (const id of result.stale) left[id] = 'stale'
       setBlocked(left)
       setDecided((list) => [...list, ...proposals.filter((x) => !(x.id in left)).map((p) => ({ p, v: 'accept' as const }))])
@@ -1025,7 +1024,6 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {proposals.map((p) => <Proposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
       {decided.map(({ p, v }) => <Proposal key={p.id} p={p} done={v} />)}
       {proposals.length > 1 && <div className="opts" style={{ marginTop: 16 }}><button type="button" className="opt" data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>{t('library.reorgAcceptAll')}</button></div>}
-      <p className="why" style={{ marginTop: 26 }}>{t('library.rp.codesNote')}</p>
     </div>
   )
 }

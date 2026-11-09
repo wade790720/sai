@@ -692,8 +692,8 @@ export async function runtimeLibraryDecide(id: string, decision: 'accept' | 'rej
   await fetchJson(`/v1/library/proposals/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: '{}' })
 }
 
-/** no_code: proposal id -> no_free_domain_code | no_free_topic_code; those stay pending. */
-export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProposal[]; stale: string[]; no_code?: Record<string, string> }> {
+/** over_cap: proposal id -> domain_full | topic_full; those stay pending. */
+export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProposal[]; stale: string[]; over_cap?: Record<string, string> }> {
   return fetchJson('/v1/library/proposals/accept-all', { method: 'POST', body: '{}' })
 }
 
@@ -701,7 +701,7 @@ export async function runtimeLibraryShelf(id: string, shelf: { domain: string; t
   await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/shelf`, { method: 'POST', body: JSON.stringify(shelf) })
 }
 
-/** Owner order of topics in one domain, or of sources on one shelf. Codes are not this order. */
+/** Owner order of topics in one domain, or of sources on one shelf. */
 export async function runtimeLibraryOrder(order: {
   kind: 'topics' | 'sources'
   domain: string

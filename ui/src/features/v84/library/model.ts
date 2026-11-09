@@ -35,13 +35,13 @@ function unb64(text: string): string | null {
   }
 }
 
-/** A coded shelf is keyed by its code (codes are never reused); one without a code by its names. */
-export function shelfKey(domain: string, topic: string, code?: number | null): string {
-  return code !== null && code !== undefined ? String(code) : `s.${b64(domain)}.${b64(topic)}`
+/** A shelf key is its domain and topic. The route split cannot see ':' or '/'. */
+export function shelfKey(domain: string, topic: string): string {
+  return `s.${b64(domain)}.${b64(topic)}`
 }
 
-export function domainKey(domain: string, code?: number | null): string {
-  return code !== null && code !== undefined ? String(code) : `d.${b64(domain)}`
+export function domainKey(domain: string): string {
+  return `d.${b64(domain)}`
 }
 
 /** Source ids are opaque; encodeURIComponent leaves no ':' or '/' in them. */
@@ -99,7 +99,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
   for (const domain of tree.domains) {
     if (domain.domain === UNCLASSIFIED) continue
     const topics: MapTopic[] = domain.topics.filter((t) => t.topic).map((t) => {
-      const key = shelfKey(domain.domain, t.topic, t.code)
+      const key = shelfKey(domain.domain, t.topic)
       return { id: key, label: t.topic, n: t.count, shelf: key }
     })
     const existing = byLabel.get(domain.domain)
@@ -111,7 +111,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
       continue
     }
     const row: MapDomain = {
-      id: domainKey(domain.domain, domain.code),
+      id: domainKey(domain.domain),
       label: domain.domain,
       count: domain.count,
       unit: 'sources',
@@ -126,7 +126,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
 /** Changes when a shelf is added, renamed, or moved. The map restarts on a new value. */
 export function shelfSignature(tree: LibraryTree | null): string {
   if (!tree) return ''
-  return tree.domains.map((d) => `${d.domain}\u0000${d.count}\u0000${d.code ?? ''}\u0000${d.topics.map((t) => `${t.topic}\u0000${t.count}\u0000${t.code ?? ''}`).join('\u0001')}`).join('\u0002')
+  return tree.domains.map((d) => `${d.domain}\u0000${d.count}\u0000${d.topics.map((t) => `${t.topic}\u0000${t.count}`).join('\u0001')}`).join('\u0002')
 }
 
 /** The staging run behind a source, for activation and growth; null for a source that has none. */
@@ -139,7 +139,6 @@ export interface Shelf {
   domain: string
   /** '' for sources directly under the domain. */
   topic: string
-  code: string | null
   count: number
 }
 
@@ -148,14 +147,14 @@ export function findShelf(tree: LibraryTree | null, key: string | null): Shelf |
   if (!tree || !key) return null
   for (const d of tree.domains) {
     for (const t of d.topics) {
-      if (shelfKey(d.domain, t.topic, t.code) === key) return { key, domain: d.domain, topic: t.topic, code: t.code == null ? null : String(t.code), count: t.count }
+      if (shelfKey(d.domain, t.topic) === key) return { key, domain: d.domain, topic: t.topic, count: t.count }
     }
   }
   if (key.startsWith('s.')) {
     const [, d, t] = key.split('.')
     const domain = unb64(d ?? '')
     const topic = unb64(t ?? '')
-    if (domain !== null && topic !== null) return { key, domain, topic, code: null, count: 0 }
+    if (domain !== null && topic !== null) return { key, domain, topic, count: 0 }
   }
   return null
 }
@@ -165,11 +164,8 @@ export function shelfOfSource(tree: LibraryTree | null, source: { domain: string
   const d = tree.domains.find((x) => x.domain === source.domain)
   const t = d?.topics.find((x) => x.topic === (source.topic ?? ''))
   if (!d || !t) return null
-  return { key: shelfKey(d.domain, t.topic, t.code), domain: d.domain, topic: t.topic, code: t.code == null ? null : String(t.code), count: t.count }
+  return { key: shelfKey(d.domain, t.topic), domain: d.domain, topic: t.topic, count: t.count }
 }
-
-export const codeLabel = (code: string | number | null | undefined, label: string) =>
-  code === null || code === undefined || code === '' ? label : `${code} ${label}`
 
 /** One thin line per source on a shelf row: taller = cited more often, dashed = not activated. */
 export interface Spine { h: number; active: boolean }
@@ -187,20 +183,12 @@ export interface ShelfRow extends Shelf {
 export interface DomainRow {
   key: string
   domain: string
-  code: string | null
   count: number
   shelves: ShelfRow[]
-  direct: { id: string; title: string; code: string | null }[]
+  direct: { id: string; title: string }[]
 }
 
-const byCode = (a: { code?: number | null; name: string }, b: { code?: number | null; name: string }) => {
-  if (a.code != null && b.code != null) return a.code - b.code
-  if (a.code != null) return -1
-  if (b.code != null) return 1
-  return a.name.localeCompare(b.name, 'zh-Hant')
-}
-
-/** The shelves in code order (shelves without a code after, by name), each with its spines. */
+/** The shelves in the order the library already has, each with its spines. */
 export function catalog(tree: LibraryTree, sources: readonly LibrarySource[]): DomainRow[] {
   const on = new Map<string, LibrarySource[]>()
   for (const s of sources) {
@@ -209,21 +197,18 @@ export function catalog(tree: LibraryTree, sources: readonly LibrarySource[]): D
     if (list) list.push(s)
     else on.set(k, [s])
   }
-  const domains = [...tree.domains].sort((a, b) => byCode({ code: a.code, name: a.domain }, { code: b.code, name: b.domain }))
-  return domains.map((d: LibraryDomain) => ({
-    key: domainKey(d.domain, d.code),
+  return tree.domains.map((d: LibraryDomain) => ({
+    key: domainKey(d.domain),
     domain: d.domain,
-    code: d.code == null ? null : String(d.code),
     count: d.count,
     shelves: d.topics.map((t) => ({
-        key: shelfKey(d.domain, t.topic, t.code),
+        key: shelfKey(d.domain, t.topic),
         domain: d.domain,
         topic: t.topic,
-        code: t.code == null ? null : String(t.code),
         count: t.count,
         spines: spines(on.get(`${d.domain}\u0000${t.topic}`) ?? []),
       })),
-    direct: (d.direct_sources ?? []).map((x) => ({ id: x.id, title: x.title, code: x.code ?? null })),
+    direct: (d.direct_sources ?? []).map((x) => ({ id: x.id, title: x.title })),
   }))
 }
 
@@ -322,13 +307,13 @@ export function crumbs(route: LibraryRoute, ctx: {
   if (route.view === 'reorg') return [{ label: t('library.crumb.reorg'), route: 'doc:reorg' }]
   if (route.view === 'shelf') {
     const shelf = findShelf(ctx.tree, route.shelf)
-    return [{ label: shelf ? codeLabel(shelf.code, shelf.topic || shelf.domain) : t('library.crumb.shelf'), route: `shelf:${route.shelf ?? ''}` }]
+    return [{ label: shelf ? (shelf.topic || shelf.domain) : t('library.crumb.shelf'), route: `shelf:${route.shelf ?? ''}` }]
   }
   if (route.view === 'src' && route.source) {
     const found = ctx.source(sourceIdOf(route.source))
     const shelf = found ? shelfOfSource(ctx.tree, found) : null
     return [
-      ...(shelf ? [{ label: codeLabel(shelf.code, shelf.topic || shelf.domain), route: `shelf:${shelf.key}` }] : []),
+      ...(shelf ? [{ label: shelf.topic || shelf.domain, route: `shelf:${shelf.key}` }] : []),
       { label: found?.title ?? t('library.crumb.source'), route: `src:${route.source}` },
     ]
   }

@@ -8,19 +8,16 @@
 export interface LibraryTopic {
   topic: string
   count: number
-  /** Johnny.Decimal-style code (21), once the Owner accepted a shelf there. */
-  code?: number | null
   /** The claim store's topic id; null while the topic has no claim yet (ADR-112). */
   topic_id?: string | null
 }
 
 export interface LibraryDomain {
   domain: string
-  code?: number | null
   count: number
   topics: LibraryTopic[]
   /** Sources directly under the domain, without a topic (Owner 2026-10-28). */
-  direct_sources?: { id: string; title: string; code?: string | null }[]
+  direct_sources?: { id: string; title: string }[]
 }
 
 export interface LibraryTree {
@@ -32,7 +29,6 @@ export interface LibrarySource {
   /** The display name: the Owner-approved one, else the source's own title. */
   title: string
   original_title?: string
-  code?: string | null
   source_kind: string | null
   imported_at: string | null
   active: boolean
@@ -78,7 +74,6 @@ export interface LibraryPage {
   id: string
   title: string
   original_title?: string
-  code?: string | null
   /** Another source with the same bytes: the two count as one source. */
   same_bytes_as?: string | null
   /** LIB-IDEAL-002: every version of this source, oldest first; empty when there is one. */
@@ -267,11 +262,6 @@ export interface LibraryProposal {
   to: ShelfSpot
   reason: string
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
-}
-
-/** `21 · 護理` when a code exists, else the plain label. */
-export function withCode(code: number | string | null | undefined, label: string): string {
-  return code === null || code === undefined || code === '' ? label : `${code} · ${label}`
 }
 
 /** What a proposal changes, so the row says only that: the shelf, the name, or both. */

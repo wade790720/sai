@@ -339,7 +339,7 @@
     "reorgStart": "Send and get suggestions",
     "reorgRunning": "Organizing…",
     "reorgNone": "Nothing needs organizing.",
-    "reorgOverLimit": "{{count}} suggestion(s) needed a new domain or topic, but no code is left, so they are not listed. There are at most 8 domains and 9 topics per domain; a used code never goes to another shelf.",
+    "reorgOverLimit": "{{count}} suggestion(s) needed a new domain or topic, but the shelves are already full, so they are not listed. There are at most 8 domains and 9 topics per domain.",
     "reorgFailed": "No suggestions came back. Nothing was written.",
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
     "reorgChanged": "The sources or the model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
@@ -352,7 +352,6 @@
     "reorgStale": "This suggestion is out of date: the shelf changed after it was made, so it was not applied.",
     "reorgClose": "Close the suggestions",
     "reorgCount": "{{count}} to decide",
-    "code": "Code",
     "sameBytes": "This is the same file as another source, so it counts as one source.",
     "openSameBytes": "Open the other copy",
     "revisions": "This source has more than one version. Older versions stay as they were:",
@@ -375,11 +374,10 @@
     "picked": "Picked up. Choose another topic in the directory, or place it directly in the domain.",
     "orderFailed": "The order was not saved. Try again.",
     "placeFailed": "It was not moved to that shelf. Try again.",
-    "moveFailed": "Could not move it.",
     "moveTooLong": "Could not move it. A domain or topic name has at most 20 characters.",
     "noCode": {
-      "no_free_domain_code": "Not applied. No domain code is left: there are at most 8, and a used code never goes to another domain. Use an existing domain, or skip this one.",
-      "no_free_topic_code": "Not applied. No topic code is left in this domain: there are at most 9, and a used code never goes to another topic. Use an existing topic, or skip this one."
+      "domain_full": "Not applied. Domains are full: at most 8. Use an existing domain, or skip this one.",
+      "topic_full": "Not applied. Topics in this domain are full: at most 9. Use an existing topic, or skip this one."
     },
     "ask": "Ask about this",
     "askDraft": "I want to ask about this: {{title}}",
@@ -611,7 +609,7 @@
       "sourceArrow": "Source →",
       "recent": "Recently added",
       "greet": "Your originals are all here.",
-      "sub": "I have read and organized them, but I never change an original. Shelves follow Domain › Topic, and each place has a fixed code."
+      "sub": "I have read and organized them, but I never change an original. Shelves follow Domain › Topic, and you set the order by dragging."
     },
     "shelf": {
       "notFound": "This shelf was not found. It may have been renamed or moved.",
@@ -655,7 +653,6 @@
       "again": "Ask Sai to organize again",
       "heading_one": "Suggestions · {{count}} to decide",
       "heading_other": "Suggestions · {{count}} to decide",
-      "codesNote": "A code that has been used never goes to another place: at most 8 domains, and at most 9 topics in each domain.",
       "renamed": "{{from}} renamed to “{{to}}”",
       "accepted": "Accepted",
       "skipped": "Skipped"

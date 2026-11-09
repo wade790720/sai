@@ -266,10 +266,10 @@ function Frame() {
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
         domainShelf: (label) => {
           const d = libRef.current.tree?.domains.find((x) => x.domain === label)
-          return d ? { key: domainKey(d.domain, d.code), count: d.count } : null
+          return d ? { key: domainKey(d.domain), count: d.count } : null
         },
         palette: () => (libRef.current.sources ?? []).map((x) => ({
-          go: `src:${sourceKey(x.id)}`, label: x.title, meta: T('pal.source', { where: [x.code, x.topic || x.domain].filter(Boolean).join(' ') }),
+          go: `src:${sourceKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.topic || x.domain }),
         })),
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
       },

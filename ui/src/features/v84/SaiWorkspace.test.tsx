@@ -94,21 +94,21 @@ describe('the star map reads the shelves', () => {
     vi.stubEnv('DEV', false)
     let domains = [
       {
-        domain: 'Sai', code: 10, count: 23,
+        domain: 'Sai', count: 23,
         topics: [
-          { topic: '商業策略', count: 3, code: 11 },
-          { topic: '檢索', count: 2, code: 12 },
-          { topic: '整體架構', count: 8, code: 13 },
-          { topic: '開發流程', count: 8, code: 14 },
-          { topic: '開發工具', count: 2, code: 15 },
+          { topic: '商業策略', count: 3 },
+          { topic: '檢索', count: 2 },
+          { topic: '整體架構', count: 8 },
+          { topic: '開發流程', count: 8 },
+          { topic: '開發工具', count: 2 },
         ],
       },
-      { domain: '未分類', code: null, count: 1, topics: [{ topic: '雜', count: 1, code: null }] },
+      { domain: '未分類', count: 1, topics: [{ topic: '雜', count: 1 }] },
     ]
     const sources = [
-      { id: 'a', title: '檢索筆記甲', code: '12.01', source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, domain: 'Sai', topic: '檢索' },
-      { id: 'b', title: '檢索筆記乙', code: '12.02', source_kind: 'FILE', imported_at: '2026-11-02T00:00:00Z', active: true, citation_count: 0, domain: 'Sai', topic: '檢索' },
-      { id: 'c', title: '不該成為節點', code: null, source_kind: 'FILE', imported_at: null, active: true, citation_count: 0, domain: '未分類', topic: '雜' },
+      { id: 'a', title: '檢索筆記甲', source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, domain: 'Sai', topic: '檢索' },
+      { id: 'b', title: '檢索筆記乙', source_kind: 'FILE', imported_at: '2026-11-02T00:00:00Z', active: true, citation_count: 0, domain: 'Sai', topic: '檢索' },
+      { id: 'c', title: '不該成為節點', source_kind: 'FILE', imported_at: null, active: true, citation_count: 0, domain: '未分類', topic: '雜' },
     ]
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -163,7 +163,7 @@ describe('the star map reads the shelves', () => {
     expect(host.textContent).toContain('檢索筆記乙')
     expect(host.querySelector('[data-testid="v85-lib-shelf-page"]')?.textContent).toContain('2 份來源')
 
-    domains = [{ domain: '新領域', code: 20, count: 4, topics: [{ topic: '新主題', count: 4, code: 21 }] }]
+    domains = [{ domain: '新領域', count: 4, topics: [{ topic: '新主題', count: 4 }] }]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => !!host.querySelector('#bMap'))
     await act(async () => { host.querySelector<HTMLElement>('#bMap')?.click() })

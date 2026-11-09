@@ -81,7 +81,7 @@
     "row": {
       "lib": {
         "title": "Archive",
-        "desc": "Originals, shelf numbers, search, and what needs you. Shelf and source pages each have unfinished slots"
+        "desc": "Originals, shelves, search, and what needs you. Shelf and source pages each have unfinished slots"
       },
       "intake": {
         "title": "New sources",
@@ -215,7 +215,7 @@
   "note": {
     "libsearch": "Searches titles and full text. I also try synonyms and other languages.",
     "libneed": "What the archive needs you to decide is only here. No red dots will rush you.",
-    "lshelves": "<b>Fixed numbers</b>  Renaming a topic keeps its number, and a used number never goes to another shelf.<br><br>Each thin line is one source. The taller it is, the more often answers cite it. A dashed line is a source not activated yet.<br><br>The archive holds the originals. The star map holds the understanding you grew from them.",
+    "lshelves": "Each thin line is one source. The taller it is, the more often answers cite it. A dashed line is a source not activated yet.<br><br>The archive holds the originals. The star map holds the understanding you grew from them.",
     "less": "<b>Essence</b>  I wrote this after reading every source on this shelf. Each sentence shows its basis: quoted, inferred, or not enough evidence.<br>\"Quoted\" only means the sentence can be found in a source. It does not mean the content is right.<br>Click a sentence to see where the quote is.",
     "lconf": "<b>Contradiction</b>  Two sources say opposite things. I do not pick a side for you.",
     "lsrcs": "A source marked \"not activated\" is stored, but I will not use it in answers yet.",
