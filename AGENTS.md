@@ -35,7 +35,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
 ## Executor rules
 
 1. **The ticket is the contract**: scope, 不做, acceptance and protected paths come from the Notion ticket (see Ticket format). Do not widen scope; report what you did not do.
-2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. To bring a branch up to date, use `git rebase main`, never `git merge main` (it moves LOG rows).
+2. **One ticket, one branch** from `main`. Never commit to `main`; the Owner merges. PRs merge by **squash only**, so `main` stays linear. Never merge a branch into `main` locally. To bring a branch up to date, use `git rebase main`, never `git merge main` (it moves LOG rows).
 3. **Protected paths** (architect's; touch only when the ticket says so; a PR edits only its ticket's ROADMAP node): `docs/source/ROADMAP.yaml`, `docs/handbook/00-start-here/**`, `docs/handbook/01-vision/**`, `docs/handbook/02-how-sai-works/**`, `docs/handbook/05-tester/**`, `docs/handbook/03-architecture/architecture.md`, `ui/src/features/dev-docs/**`, `scripts/validate_docs.py`.
 4. **No model calls in tests** (mock provider). **No writes to the real `data/`.** Never stop or restart the Owner runtime on 8787.
 5. **Checks before a PR: run only what the change touches.**
@@ -43,7 +43,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
    - `ui/`: `npm test` and `npm run build` (in `ui`). Both regenerate the docs bundle first.
    - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
 
-   Do not run the full suite locally; CI runs it on every PR and a PR merges only green. In the report, say which run each number came from.
+   Do not run the full suite locally; CI runs it; a PR merges only green. In the report, say which run each number came from.
 6. **Closing a ticket has two levels.**
    - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
    - **Everything else**: one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
@@ -86,7 +86,7 @@ Step2..
 
 ## Hard rules
 
-- **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.** Kernel = reusable contracts; Workspace = one person's data boundary = one tenant (`workspace_id`). Every Knowledge bundle declares `scope {kind, id}`. Ingestion starts in STAGING. Direction: data in the cloud; desktop and web are clients. No cloud, multi-tenant or Knowledge Pack runtime exists.
+- **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.** Kernel = reusable contracts; Workspace = one tenant's data boundary (`workspace_id`). Every Knowledge bundle declares `scope {kind, id}`. Ingestion starts in STAGING. Direction: cloud data, desktop/web clients. No cloud, multi-tenant or Knowledge Pack runtime exists.
 - Tests are sandboxed by `tests/conftest.py` (temp `SAI_ROOT`, no keys, no network). Do not work around it. Real-provider tests need `@pytest.mark.real_provider` and `SAI_TEST_REAL_PROVIDERS=1`; a real-model run uses Qwen first (agent-reference). UI smokes use `SAI_AUTOSTART=isolated`, a scratch `SAI_ROOT` and a port that is not 8787.
 - Model keys come only from env, `.env` or `.env.local`; never YAML, LOG, UI or Knowledge.
 - A new stored format carries a version field; changing one ships a test that today's rows still load. Never rewrite append-only rows (`docs/handbook/04-developer/data-safety.md`).
