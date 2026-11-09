@@ -7,6 +7,7 @@ import { SandboxSettings } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
+import { ArchiveFolder } from './ArchiveFolder'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
@@ -62,6 +63,8 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
         <h2 id="sn-set-lang">{t('language.title')}</h2>
         <LanguageSwitcher className="sn-set-lang" />
       </section>
+
+      <ArchiveFolder />
 
       <section aria-labelledby="sn-set-out">
         <h2 id="sn-set-out">{t('outbound.title')}</h2>

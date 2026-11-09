@@ -11,7 +11,7 @@ import { lensLabels, systemNarrative } from './atlasNarrative'
 import './architecture-atlas.css'
 
 const icons = [Cpu, Library, UserRound, BrainCircuit, Network, Workflow, Hand, ShieldCheck, PanelsTopLeft]
-const views = [ ['overview','全貌','Overview'], ['understanding','個人理解','Understanding'], ['library','圖書館','Library'], ['journeys','運作旅程','Journeys'], ['roadmap','落地路線','Roadmap'], ['decisions','設計取捨','Design choices'] ] as const
+const views = [ ['overview','全貌','Overview'], ['understanding','個人理解','Understanding'], ['library','檔案庫','Archive'], ['journeys','運作旅程','Journeys'], ['roadmap','落地路線','Roadmap'], ['decisions','設計取捨','Design choices'] ] as const
 type View = typeof views[number][0]
 const progress: Record<string,LocalText> = {shipped:['Roadmap：已交付','Roadmap: shipped'],in_progress:['Roadmap：進行中','Roadmap: in progress'],planned:['Roadmap：已規劃','Roadmap: planned'],future:['Roadmap：未來','Roadmap: future']}
 const horizonGuides: Record<string,string> = {

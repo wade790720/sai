@@ -1,0 +1,28 @@
+{
+  "id": "ADR-116",
+  "title": "An optional one-way archive copies original bytes into a folder; the shelf stays the store",
+  "status": "accepted",
+  "date": "2026-11-09",
+  "spec_version": "0.41",
+  "area": "knowledge",
+  "context": "The shelf (shelves.jsonl, order.jsonl) is the index. Original bytes stay in the collection store (ADR-086). A person using Sai on this computer asked to see those originals as files under domain and topic. A person using the browser cannot receive a live folder. The desktop shell has no filesystem permission (ADR-111). ADR-103 point 1 says Sai's data lives under the project data folder.",
+  "decision": "(1) The shelf and the collection blobs stay the store. An optional archive is a projection of this Workspace's visible shelf only (ADR-062). It is off until the person turns it on. Sai does not watch the folder and does not read bytes back into Knowledge. (2) The Python runtime writes the folder. The desktop shell gains no filesystem permission (ADR-111). The browser downloads a zip of the same names, built from the stored originals, including when the folder is off. (3) A source with stored bytes is copied unchanged. A URL with no stored bytes is a markdown file of the URL and the import time. Refined text, summaries and concepts are not written. Blobs are not modified. (4) Domain and topic folders get a two-digit prefix from the order used to draw the shelf, computed when writing. Domains follow the shelf's existing domain order, because domains are not reordered. Topics follow the saved topic order. Files have no prefix. The prefix is not stored as an assignment. A later order renames the folders. (5) A file Sai wrote is moved when its shelf position changes, and removed when the source is withdrawn, only while its bytes still match what Sai wrote. A file the person changed is kept and listed. A file Sai never wrote is not deleted and not overwritten. When a whole domain or topic folder moves to one new name, files the person placed in that folder move with it and are not rewritten. A shelf that splits moves only the files Sai wrote. (6) A name that would leave the folder, a reserved Windows name, or a name that is too long is rewritten so the write stays inside the folder. (7) A failed write is recorded and shown in Settings. The shelf write still succeeds. (8) This amends ADR-103 point 1 only for this projection: the folder may sit outside the project data folder. It is not a second store.",
+  "consequences": [
+    "The folder can diverge from the shelf. The shelf wins. The next write does not clobber a file the person changed.",
+    "Changing the folder path writes a fresh projection and does not delete the previous folder.",
+    "A file Sai wrote and the person then deleted is written again on the next pass, because the folder is a projection.",
+    "A name already taken by a file Sai did not write is left in place and listed. It is not overwritten."
+  ],
+  "checked_against": [
+    "ADR-021",
+    "ADR-062",
+    "ADR-086",
+    "ADR-103",
+    "ADR-111"
+  ],
+  "replaces": [
+    "ADR-103 point 1, only for the optional one-way archive copy"
+  ],
+  "acceptance_note": "SAI-354. The ticket authorizes the folder, the zip and the visible rename. ADR-113, ADR-114, ADR-115 and ADR-116 were absent; ADR-112 was the latest in effect. The path is a setting the local runtime writes. It is not an attachment path the browser reads.",
+  "amended": []
+}

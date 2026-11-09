@@ -8,6 +8,7 @@ no matter what `by: sai` writes afterwards. Originals are not modified.
 from __future__ import annotations
 
 import json
+import logging
 import posixpath
 import threading
 from collections import Counter
@@ -171,6 +172,19 @@ class Library:
         self._cache: dict[str, Source] = {}
         #: The alias store, set by SaiCore and only read here: search finds a source by an old name too.
         self.aliases: Any = None
+        #: Optional one-way folder copy. None in tests that do not export. Set by SaiCore.
+        self.archive_export: Any = None
+        self._archive_local = threading.local()
+
+    def _publish_archive(self) -> None:
+        """Copy originals out. A disk error stays on the export and does not fail the shelf write."""
+        export = self.archive_export
+        if export is None:
+            return
+        try:
+            export.sync()
+        except Exception:
+            logging.getLogger(__name__).exception("archive export")
 
     def on_staged(self, run: Any, *, workspace_id: str) -> Optional[dict[str, Any]]:
         """Shelve a collection item that just staged. Called before activation."""
@@ -211,7 +225,11 @@ class Library:
         if by not in _BY:
             raise ValueError("by must be sai or owner")
         with self._lock:
-            return self._shelve_locked(source, by=by, reason=reason, domain=domain, topic=topic)
+            row = self._shelve_locked(source, by=by, reason=reason, domain=domain, topic=topic)
+        # A caller that already holds the shelf lock (rename) publishes once, after it releases it.
+        if row is not None and not getattr(self._archive_local, "defer", False):
+            self._publish_archive()
+        return row
 
     def _shelve_locked(
         self,
@@ -255,8 +273,10 @@ class Library:
             current = self._current(source_id)
             if current is None or current.get("withdrawn"):
                 return current
-            return self._append(source_id, domain=str(current.get("domain") or UNCLASSIFIED),
-                                topic=str(current.get("topic") or ""), by="owner", reason=reason, withdrawn=True)
+            row = self._append(source_id, domain=str(current.get("domain") or UNCLASSIFIED),
+                               topic=str(current.get("topic") or ""), by="owner", reason=reason, withdrawn=True)
+        self._publish_archive()
+        return row
 
     def reshelve(self, source_id: str, *, domain: str, topic: str = "") -> Optional[dict[str, Any]]:
         """Owner move. Unknown here, including another Workspace's id, is None.
@@ -282,7 +302,8 @@ class Library:
             row = self._coded(self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner"))
             if not before or (before.get("domain"), before.get("topic")) != (label_domain, label_topic):
                 self._record_move(row)
-            return row
+        self._publish_archive()
+        return row
 
     def set_order(self, *, kind: str, domain: str, topic: str = "", ids: Any) -> dict[str, Any]:
         """Remember the Owner's order. Codes are not touched. The same order writes nothing again.
@@ -307,18 +328,18 @@ class Library:
             ordered = [item for item in wanted if item in allowed]
             if not ordered:
                 raise ValueError("order_empty")
-            if self._orders().get((kind, label_domain, label_topic)) == ordered:
-                return {
-                    "v": ORDER_VERSION, "kind": kind, "domain": label_domain,
-                    "topic": label_topic, "ids": ordered, "by": "owner",
-                }
+            same = self._orders().get((kind, label_domain, label_topic)) == ordered
             row = {
-                "v": ORDER_VERSION, "kind": kind, "domain": label_domain, "topic": label_topic,
-                "ids": ordered, "by": "owner", "at": _now(),
+                "v": ORDER_VERSION, "kind": kind, "domain": label_domain,
+                "topic": label_topic, "ids": ordered, "by": "owner",
             }
-            self.order_file.parent.mkdir(parents=True, exist_ok=True)
-            append_jsonl_line(self.order_file, json.dumps(row, ensure_ascii=False))
-            return row
+            if not same:
+                row["at"] = _now()
+                self.order_file.parent.mkdir(parents=True, exist_ok=True)
+                append_jsonl_line(self.order_file, json.dumps(row, ensure_ascii=False))
+        if not same:
+            self._publish_archive()
+        return row
 
     def _orders(self) -> dict[tuple[str, str, str], list[str]]:
         from sai.knowledge.library_order import read_orders
@@ -361,18 +382,25 @@ class Library:
             raise ValueError("title_required")
         if len(label) > MAX_TITLE:
             raise ValueError("title_too_long")
-        with self._lock:
-            if not self._visible(source_id):
-                return None
-            old = self.display_title(source_id)
-            row = self._current(source_id) or self.shelve(source_id, by="sai", reason="rename")
-            if row is None:
-                return None
-            if label == old:
-                return {"shelf": row, "old_title": None}
-            new = self._coded(self._append(source_id, domain=str(row["domain"]), topic=str(row["topic"]),
-                                           by="owner", reason="rename", title=label))
-            return {"shelf": new, "old_title": old}
+        self._archive_local.defer = True
+        try:
+            with self._lock:
+                if not self._visible(source_id):
+                    return None
+                old = self.display_title(source_id)
+                row = self._current(source_id) or self.shelve(source_id, by="sai", reason="rename")
+                if row is None:
+                    return None
+                if label == old:
+                    result: Optional[dict[str, Any]] = {"shelf": row, "old_title": None}
+                else:
+                    new = self._coded(self._append(source_id, domain=str(row["domain"]), topic=str(row["topic"]),
+                                                   by="owner", reason="rename", title=label))
+                    result = {"shelf": new, "old_title": old}
+        finally:
+            self._archive_local.defer = False
+        self._publish_archive()
+        return result
 
     def _coded(self, row: dict[str, Any]) -> dict[str, Any]:
         from sai.knowledge.library_reorg import Codes
@@ -391,7 +419,8 @@ class Library:
             row = self._append(source_id, domain=label_domain, topic=label_topic, by="owner",
                                reason=reason, title=label_title or None)
             self._record_move(row)
-            return row
+        self._publish_archive()
+        return row
 
     def _record_move(self, row: dict[str, Any]) -> None:
         record_change(

@@ -34,7 +34,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   dev: true,
   text: zhText, dateline: '11 月 8 日 星期日',
   greeting: '早安。',
-  todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到圖書館匯入第一份來源 →</a></p></div>',
+  todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到檔案庫匯入第一份來源 →</a></p></div>',
   letter: () => ({ props: '', html: '<p class="empty">Sai 還沒有記到任何變化。</p>' }),
   domains: [],
   links: [],
@@ -174,7 +174,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     h = start({ domains, concept: () => page([]) })
     await h.go('topic:rc_c1')
     await settle()
-    expect(root.querySelector('#tdoc [data-n="vers"]')?.textContent).toContain('不在任何圖書館主題上')
+    expect(root.querySelector('#tdoc [data-n="vers"]')?.textContent).toContain('不在任何檔案庫主題上')
   })
 
   it('星圖 has no districts, only 「你」 and the empty-state step', async () => {
@@ -183,7 +183,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     await settle()
     expect(root.querySelectorAll('#map .dist')).toHaveLength(0)
     expect(root.querySelector('#mapside')?.textContent).toContain('星圖上還沒有區域')
-    expect(root.querySelector('#mapside [data-go="doc:lib"]')?.textContent).toContain('到圖書館匯入第一份來源')
+    expect(root.querySelector('#mapside [data-go="doc:lib"]')?.textContent).toContain('到檔案庫匯入第一份來源')
   })
 
   it('今天 draws the letter the adapter gives and no demo letter', async () => {
@@ -251,7 +251,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     await settle()
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('你問過 3 次')
-    expect(side).toContain('把相關資料匯入圖書館')
+    expect(side).toContain('把相關資料匯入檔案庫')
     expect(side).not.toContain('一起去探索')
   })
 

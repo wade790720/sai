@@ -446,6 +446,17 @@ class SaiCore:
         )
         self.collections.library = self.library
         self.library.aliases = self.source_aliases
+        from sai.knowledge.archive_export import ArchiveExport
+
+        def _archive_upload(source: Any) -> Optional[tuple[str, bytes]]:
+            found = self.collections.original(self.workspace_id, str(getattr(source, "uri", "") or ""))
+            if found is None:
+                return None
+            blob, name = found
+            return name, blob.read_bytes()
+
+        # ADR-116: optional copy of originals. Off until Settings turns it on.
+        self.library.archive_export = ArchiveExport(self.library, _archive_upload)
         # LIB-GROWTH-DOMAIN-CANDIDATES-001: reorg reads growth domain signals as material.
         self.library.domain_signals = self.world.domain_signals
         # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
