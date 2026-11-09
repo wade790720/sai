@@ -5,7 +5,7 @@
  * No two shown names may overlap; a hidden name stays whole and its region still opens on click.
  */
 import { zhText } from './zhText.testing'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
@@ -25,11 +25,17 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
 const domains = (n: number): ReplicaAdapter['domains'] =>
   Array.from({ length: n }, (_, i) => ({ id: `d${i}`, label: `知識區域${i}`, count: 3 + ((i * 37) % 120), concepts: [] }))
 
+// happy-dom has no layout. The map is 1440px wide while `visible`; a hidden map is 0px wide and its text measures
+// 0x0, as in Chrome. happy-dom's ResizeObserver never fires, so the test fires it when the map becomes visible.
+let visible = true
+let resized: (() => void)[] = []
+
 // happy-dom has no text layout. A name is 14px per character and 17px tall on screen, like .dl in replica.css,
 // so in world units it is that divided by the zoom (the engine sets --ik = 1/zoom).
 const FONT = 14
 const LINE = 17
 function textBox(this: SVGGraphicsElement) {
+  if (!visible) return new DOMRect(0, 0, 0, 0)
   const ik = +((this.closest('svg') as SVGSVGElement | null)?.style.getPropertyValue('--ik') || 1)
   const w = [...(this.textContent ?? '')].length * FONT * ik
   const h = LINE * ik
@@ -45,6 +51,13 @@ let proto: { getBBox: unknown }
 let realBBox: unknown
 
 beforeEach(() => {
+  visible = true
+  resized = []
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb: () => void) { resized.push(cb) }
+    observe() {}
+    disconnect() {}
+  })
   location.hash = ''
   history.replaceState(null, '', '/')
   localStorage.clear()
@@ -53,6 +66,7 @@ beforeEach(() => {
   proto.getBBox = textBox
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   proto.getBBox = realBBox
   handle?.destroy()
   handle = null
@@ -62,6 +76,7 @@ afterEach(() => {
 async function start(n: number) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
+  Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? 1440 : 0) })
   document.body.append(root)
   handle = startReplica(root, adapter(domains(n)))
   await new Promise((r) => setTimeout(r, 30))
@@ -80,34 +95,67 @@ function regions() {
   })
 }
 
+function overlaps() {
+  const all = regions()
+  const shown = all.filter((x) => x.shown)
+  const names = shown.flatMap((a, i) =>
+    shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
+  // Another region's circle can paint over a name, so a shown name stays off every other circle too.
+  // The selected region always shows its name; the others yield to it.
+  const covered = shown.filter((a) => !a.g.matches('.foc, .ysel')).flatMap((a) =>
+    all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
+      .map((c) => `${a.name} under ${c.name}`))
+  return [...names, ...covered]
+}
+
 describe('星圖區域名稱', () => {
   it.each([25, 60])('shows no name on top of another name or region with %i regions', async (n) => {
     await start(n)
-    const all = regions()
-    const shown = all.filter((x) => x.shown)
-    const overlaps = shown.flatMap((a, i) =>
-      shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
-    expect(overlaps).toEqual([])
-    // Another region's circle can paint over a name, so a shown name stays off every other circle too.
-    const covered = shown.flatMap((a) =>
-      all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
-        .map((c) => `${a.name} under ${c.name}`))
-    expect(covered).toEqual([])
-    expect(shown.length).toBeGreaterThan(0)
+    expect(overlaps()).toEqual([])
+    expect(regions().filter((x) => x.shown).length).toBeGreaterThan(0)
   })
 
-  it('keeps every name when the regions have room', async () => {
-    await start(3)
+  it.each([3, 5])('keeps every name when %i regions have room', async (n) => {
+    await start(n)
     expect(regions().filter((x) => !x.shown).map((x) => x.name)).toEqual([])
   })
 
-  it('keeps a hidden name whole, and a click on its region shows the full name', async () => {
+  it('keeps a hidden name whole, and selecting its region shows its name', async () => {
     await start(60)
     await handle!.go('city')
     const hidden = regions().find((x) => !x.shown)!
     expect(hidden.name).toMatch(/^知識區域\d+$/)
+    expect(hidden.g.querySelector('title')?.textContent).toBe(hidden.name)
     hidden.g.querySelector('.body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(root.querySelector('#mapside h2')?.textContent).toBe(hidden.name)
-    expect(hidden.g.classList.contains('foc')).toBe(true)
+    expect(hidden.g.classList.contains('lhide')).toBe(false)
+    expect(overlaps()).toEqual([])
+  })
+
+  it('names every region in a title, hidden or not', async () => {
+    await start(60)
+    expect(regions().map((x) => x.g.querySelector('title')?.textContent)).toEqual(regions().map((x) => x.name))
+  })
+
+  it('sorts the names again once a map measured while hidden becomes visible', async () => {
+    visible = false
+    await start(60)
+    visible = true
+    for (const cb of resized) cb()
+    expect(regions().filter((x) => !x.shown).length).toBeGreaterThan(0)
+    expect(overlaps()).toEqual([])
+  })
+
+  it('sorts the names again when a region is renamed', async () => {
+    // With 15 regions an inner region shows its name, and this long name would run across an outer region's circle.
+    await start(15)
+    const long = '很長的區域名稱'.repeat(6)
+    const all = regions()
+    const top = all.find((a) => a.shown && !a.g.matches('.foc, .ysel') && all.some((c) => c.g !== a.g &&
+      Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.l + long.length * FONT)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r))
+    expect(top).toBeDefined()
+    handle!.relabelDomain(`d${/\d+$/.exec(top!.name!)![0]}`, long)
+    expect(top!.g.querySelector('title')?.textContent).toBe(long)
+    expect(overlaps()).toEqual([])
   })
 })

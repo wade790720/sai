@@ -302,12 +302,13 @@ function buildMap(){
  for(const b of BRIDGES){b.p=el('path',{class:'bridge','data-b':b.id,style:b.w?`--bw:${Math.min(1.2+b.w*.5,4).toFixed(1)}px`:''},gB);b.t=el('text',{class:'blab','data-b':b.id},gB);b.t.textContent=b.l}
  for(const d of ALL){
   const g=el('g',{class:'dist'+(d.side==='you'?' you':''),'data-id':d.id},gD);d.g=g;
+  d.tt=el('title',{},g);d.tt.textContent=d.l;
   el('circle',{r:(d.r+16).toFixed(1),class:'halo'},g);
   el('circle',{r:d.r.toFixed(1),class:'body'},g);
   for(let i=0;i<Math.min(4,d.q);i++)el('circle',{r:(d.r*(.3+.17*i)).toFixed(1),class:'grow'},g);
   if(d.side==='k'&&d.conf!=null){const R=d.r+5,C=2*Math.PI*R;el('circle',{r:R.toFixed(1),class:'ptrack'},g);d.pc=el('circle',{r:R.toFixed(1),class:'prog','stroke-dasharray':`${(C*d.conf).toFixed(1)} ${C.toFixed(1)}`,transform:'rotate(-90)'},g)}
   const yo=d.side==='you',L=yo?0:d.side==='you'?-(d.r+10):d.r+12,an=yo?'middle':d.side==='you'?'end':'start';
-  d.lab=el('text',{x:L.toFixed(1),y:yo?(d.r+13).toFixed(1):-4,class:'dl','text-anchor':an},g);d.lab.textContent=d.l;
+  d.la=[L,yo?d.r+13:-4];d.lab=el('text',{x:L.toFixed(1),y:d.la[1].toFixed(1),class:'dl','text-anchor':an},g);d.lab.textContent=d.l;
   d.sub=el('text',{x:L.toFixed(1),y:yo?(d.r+28).toFixed(1):13,class:'dsub','text-anchor':an},g);
   const sg=el('g',{class:'sats'},g),n=d.topics.length,spread=Math.min(150,40*(n-1));
   d.topics.forEach((t,i)=>{const a=(d.ang+(n===1?0:-spread/2+i*spread/(n-1)))*Math.PI/180,dist=d.r+48+(i%2)*34,lx=Math.cos(a)*dist,ly=Math.sin(a)*dist,tr=4+Math.sqrt(t[2])*1.1;
@@ -345,7 +346,7 @@ function buildGrowthTL(){
     d.g.style.display=gone?'none':'';if(d.sp)d.sp.style.display=gone?'none':'';if(gone)continue;nd++;
     d.src=snap?s.concept_count:d.n0;d.r=snap?16+Math.sqrt(Math.max(1,d.src))*1.9:d.r0;
     for(const [c,o] of d.circ)c.setAttribute('r',(d.r+o).toFixed(1));
-    for(const t of d.lx0)t.setAttribute('x',(d.r+12).toFixed(1))}
+    for(const t of d.lx0)t.setAttribute('x',(d.r+12).toFixed(1));d.la[0]=d.r+12}
    for(const b of BRIDGES){const c=snap?links.get(pair(RREV[b.a],RREV[b.b])):b.w,on=!!c;b.p.style.display=b.t.style.display=on?'':'none';if(on){nb++;if(snap)b.p.style.setProperty('--bw',Math.min(1.2+c*.5,4).toFixed(1)+'px');else b.p.style.setProperty('--bw',b.bw0)}}
    layout();range.value=i;range.setAttribute('aria-valuetext',snap?md(snap.date):T('docName.today'));
    lab.textContent=`${snap?md(snap.date):T('docName.today')} · ${T('growth.domains',{count:nd})} · ${T('growth.links',{count:nb})}`+(snap?T('growth.sized'):'')+(off?T('growth.off',{count:off}):'')};
@@ -368,17 +369,31 @@ function layout(){
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
- declutter()}
+ declutter(true)}
 let cam={x:0,y:0,k:1},raf=0;
 function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
 /* A region name keeps one screen size at every zoom, so at a low zoom names collide with each other and with other
    regions' circles, which can paint over them. Bigger regions keep their names; a name that would touch a shown name
-   or another circle is hidden (.lhide) and comes back on hover or selection. */
-function declutter(){const k=cam.k,shown=[],on=ALL.filter(d=>d.g.style.display!=='none');
- for(const d of on.sort((a,b)=>(b.src||0)-(a.src||0))){
-  const b=d.lab.getBBox(),x0=(d.x+b.x)*k,y0=(d.y+b.y)*k,x1=x0+b.width*k,y1=y0+b.height*k,
-   hit=shown.some(s=>x0<s[2]&&s[0]<x1&&y0<s[3]&&s[1]<y1)||on.some(c=>c!==d&&Math.hypot(c.x*k-Math.max(x0,Math.min(c.x*k,x1)),c.y*k-Math.max(y0,Math.min(c.y*k,y1)))<c.r*k);
-  d.g.classList.toggle('lhide',hit);if(!hit)shown.push([x0,y0,x1,y1])}}
+   or another circle is hidden (.lhide) and comes back on hover. The selected region keeps its name and others yield to it.
+   applyCam runs this on every tween frame, so a name's box is measured once, in screen pixels around its anchor
+   (d.lb), and each pass after that is arithmetic. A hidden map measures 0x0 (or throws), so it measures nothing
+   and the ResizeObserver runs the pass again once the map has a size. */
+let DCK=0;
+function measureLabel(d){if(!d.lab.textContent){d.lb=[0,0,0,0];return true}
+ let b;try{b=d.lab.getBBox()}catch{return false}
+ if(!b.width||!b.height)return false;
+ // The font scales with the --ik in effect now, which can lag cam.k between a camera change and applyCam.
+ const k=1/(+SV.style.getPropertyValue('--ik')||1),[ax,ay]=d.la;d.lb=[(b.x-ax)*k,(b.y-ay)*k,(b.x+b.width-ax)*k,(b.y+b.height-ay)*k];return true}
+function declutter(force){if(!force&&cam.k===DCK)return;
+ const on=ALL.filter(d=>d.g.style.display!=='none');
+ for(const d of on)if(!d.lb&&!(SV.clientWidth&&measureLabel(d))){DCK=0;return}
+ const k=cam.k,shown=[],hide=new Set(),sel=d=>d.id===YSEL||(d.id===FD&&(LV!=='city'||!!CSEL));
+ for(const d of on.sort((a,b)=>sel(b)-sel(a)||(b.src||0)-(a.src||0))){
+  const ax=(d.x+d.la[0])*k,ay=(d.y+d.la[1])*k,x0=ax+d.lb[0],y0=ay+d.lb[1],x1=ax+d.lb[2],y1=ay+d.lb[3],
+   hit=!sel(d)&&(shown.some(s=>x0<s[2]&&s[0]<x1&&y0<s[3]&&s[1]<y1)||on.some(c=>c!==d&&Math.hypot(c.x*k-Math.max(x0,Math.min(c.x*k,x1)),c.y*k-Math.max(y0,Math.min(c.y*k,y1)))<c.r*k));
+  if(hit)hide.add(d);else shown.push([x0,y0,x1,y1])}
+ for(const d of ALL)d.g.classList.toggle('lhide',hide.has(d));
+ DCK=k}
 function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
  const step=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=DIST;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
@@ -454,7 +469,7 @@ $('#mapside').addEventListener('click',e=>{
 
 /* ───────── 縮放 ───────── */
 function setFD(id){FD=id;const d=D(id);if(!d)return;if(FT&&TOP[FT]&&TOP[FT].d===id)return;if(d.topics.length)FT=d.topics[0][0]}
-function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'&&YSEL)clearYsel();if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})}
+function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'&&YSEL)clearYsel();if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));declutter(true);$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})}
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
 
@@ -590,9 +605,9 @@ function buildYou(){const f=mockFrame($('#world').querySelector('.orbit').parent
  for(const d of YOU_SIDE){d.g.classList.add('st-'+d.st,'ty-'+d.type);
   if(d.st==='done')el('text',{class:'ydone'},d.g).textContent='✦';
   if(d.st==='new')el('circle',{cx:(d.r*.75).toFixed(1),cy:(-d.r*.75).toFixed(1),class:'ynew'},d.g)}}
-function clearYsel(){YSEL=null;SV.classList.remove('yzoom');$$('.dist.ysel').forEach(x=>x.classList.remove('ysel'))}
+function clearYsel(){YSEL=null;SV.classList.remove('yzoom');$$('.dist.ysel').forEach(x=>x.classList.remove('ysel'));declutter(true)}
 function selSelf(id){CSEL=null;starMode();if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}
- YSEL=id;SV.classList.add('yzoom');for(const d of ALL)d.g.classList.toggle('ysel',d.id===id);updateUI();
+ YSEL=id;SV.classList.add('yzoom');for(const d of ALL)d.g.classList.toggle('ysel',d.id===id);declutter(true);updateUI();
  const pts=YOU_SIDE.concat([{x:YOU.x,y:0,r:30,side:'you'}]);
  const W=SV.clientWidth,H=SV.clientHeight;let x0=YOU.x-500,x1=-1e9,y0=-480,y1=-1e9;
  for(const p of pts){x1=Math.max(x1,p.x+p.r+(p.side==='you'?60:170));y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+60)}
@@ -1025,6 +1040,7 @@ function relabel(){applyText();setOrb(ORB);drawSince();
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics){if(t[0].startsWith('re_'))t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
+ for(const d of ALL)d.lb=null;
  layout();drawIntake();GTLTEXT&&GTLTEXT();renderTL();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();
  if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc(); // a topic or map exit shows #doc without redrawing it
@@ -1056,6 +1072,9 @@ function __gate(){
   const p=document.createElement('p');p.className='v84r-todo';todoTitle(p,b);p.textContent=T('todo');b.replaceChildren(p)}}
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
+const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;
+if(__ro)__ro.observe(SV);
+document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL)d.lb=null;declutter(true)});
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; declutter(); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect(); if (__ro) __ro.disconnect() } }
 }
