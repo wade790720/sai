@@ -221,11 +221,13 @@ kernel_workspace_boundary:
     - copying Self Model when creating a new Sai
     - credentials inside Template export
     - automatic promotion of personal discoveries to universal Kernel truth
-    - building multi-tenant SaaS / billing / org model / auth service prematurely
+    - building a multi-tenant runtime, billing, org model or auth service before its own approved ticket
     - introducing a database solely to support this abstraction
   platform_analogy_caution: >
     Structurally closer to platform / cognitive workspace than one hard-coded
-    personal assistant — but do NOT turn the current project into SaaS architecture now.
+    personal assistant. The direction is a cloud SaaS (ADR-118): data in Sai's
+    cloud store, the desktop app and the web app as clients. Its runtime is
+    built only through its own approved tickets; this section asks for none.
   ingestion_consequences_for_k003:
     status: k003a_intake_staging_verified
     rule: >

@@ -30,8 +30,11 @@ personal_universe:
       maturity percentage is computed, because no measurement here would
       support one.
   saas_boundary: >
-    The identity triple exists so that multi-owner support later is additive
-    rather than a destructive rewrite. NOT implemented and deliberately out
-    of scope: OAuth, authentication, billing, subscriptions, tenant
-    administration, multi-user UI, universe sharing or marketplace.
+    Direction (ADR-118): Sai's data lives in Sai's cloud store; the desktop
+    app and the web app are clients. A tenant is one Workspace: tenant_id
+    holds the workspace_id value, and new code uses workspace_id. The
+    identity triple exists so that multi-owner support is additive rather
+    than a destructive rewrite. NOT implemented here: the cloud store,
+    OAuth, authentication, billing, subscriptions, tenant administration,
+    multi-tenant runtime, multi-user UI, universe sharing or marketplace.
 

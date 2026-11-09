@@ -1,0 +1,35 @@
+{
+  "id": "ADR-118",
+  "title": "Sai's data lives in Sai's cloud store; the desktop app and the web app are clients; a tenant is one Workspace",
+  "status": "accepted",
+  "date": "2026-11-09",
+  "spec_version": "0.43",
+  "area": "architecture",
+  "context": "On 2026-11-07 the Owner decided that Sai becomes a SaaS product. AGENTS.md, the core charter and ADR-103 still said that one person keeps Sai's data on this computer, and no ADR recorded the SaaS direction. The field tenant_id was already written by 15 Python files with no definition. ChangeLogStore.query returned the rows of every Workspace when tenant_id was empty. This ADR records the direction, defines tenant_id, and closes that unscoped read. It does not choose a technology.",
+  "decision": "(1) Direction: Sai's data lives in Sai's cloud store. The desktop app and the web app are both clients of that store. Neither one is where the data lives. Nothing of the cloud store is built. (2) Today stays as built until its own ticket replaces it: the runtime keeps files under the data folder of the machine that runs it (ADR-103), it answers on loopback only (ADR-052 point 8), and the desktop shell starts or attaches to that runtime (ADR-111). Each of these changes only through its own Owner-approved ticket and ADR. (3) This ADR chooses no technology: no database engine, server framework, host, login provider, multi-tenant runtime or data migration. The SQLite target (ADR-059) and login by OAuth (ADR-021, ADR-062) are unchanged. (4) Definition: a tenant is one Workspace. tenant_id and workspace_id hold the same value, the Workspace id (for example workspace.local-default). No tenant groups several Workspaces. New code names the field workspace_id. tenant_id stays only as a field name that is already stored (change log, letters, weekly reviews, summary versions, world snapshots, claims, topics, first-run flags). Stored rows are not rewritten. (5) The server decides the Workspace and never trusts a value from the client; a row with no stamp belongs to workspace.local-default (ADR-062). (6) A read of tenant-stamped rows names its Workspace. A store method that takes the Workspace for a read has no default and refuses an empty value. ChangeLogStore.query is the first such method. A store with an optional Workspace filter keeps it until its own ticket; the SAI-341 report lists each one. (7) Sai's own cloud store is not a model provider and not an outside host. Keeping data there is not a send under ADR-049, ADR-085 or ADR-108 point 8. Those rules still govern every send to a model provider or another outside host. (8) ADR-103 point 1 keeps its rule that the data belongs to Sai, not to the model. Only where the data is stored changes, by point 1 of this ADR.",
+  "consequences": [
+    "ADR-103 point 1 now names the machine that runs Sai for today and this ADR for the direction",
+    "AGENTS.md, the core charter, SPEC kernel_workspace_boundary and SPEC personal_universe say the same direction; SPEC version 0.43",
+    "ChangeLogStore.query takes tenant_id with no default and raises ValueError for an empty one; every caller already passes the server's Workspace",
+    "Building the cloud store, choosing its stack, login and any migration each need their own Owner-approved ticket and ADR",
+    "Stores whose Workspace filter is optional stay as they are; their callers pass the Workspace (SAI-341 audit)"
+  ],
+  "checked_against": [
+    "ADR-021",
+    "ADR-022",
+    "ADR-029",
+    "ADR-049",
+    "ADR-052",
+    "ADR-059",
+    "ADR-062",
+    "ADR-085",
+    "ADR-103",
+    "ADR-108",
+    "ADR-111",
+    "ADR-116"
+  ],
+  "replaces": [
+    "ADR-103 point 1 (where the data is stored: on this computer)"
+  ],
+  "acceptance_note": "The Owner decided the SaaS direction on 2026-11-07. On 2026-11-09 the Owner pre-approved, for the overnight run of SAI-341, that the executor writes this ADR and the matching core charter and AGENTS.md text, and that it ships accepted. The Owner may revise it. ADR-113 and ADR-114 stay reserved for SAI-351 and SAI-352 (ADR-115 acceptance note), so this decision is ADR-118."
+}

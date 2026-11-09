@@ -1,12 +1,12 @@
 {
   "id": "ADR-103",
-  "title": "Sai keeps its data in its own files on this computer; the storage can be replaced",
+  "title": "Sai's data belongs to Sai, not to the model; today it is files on the machine that runs Sai; the storage can be replaced",
   "status": "accepted",
   "date": "2026-11-06",
   "spec_version": "0.33",
   "area": "persistence",
   "context": "A memory that lives only in a model's conversation is lost when the model changes. A database, graph or vector stack chosen too early adds cost before the data model exists. These two rules were ADR-004 and ADR-010. This ADR states them together and adds what was decided since.",
-  "decision": "(1) Sai's memory and data belong to Sai, not to the model in use. They are stored under the project data folder on this computer. Changing the model never erases them. An optional one-way archive may copy original bytes to a folder the person names (ADR-116). That folder is a projection, not the store, and Sai does not read it back. (2) Today the storage is files: YAML, JSON and JSONL. No database is in use. (3) Code reaches storage through an interface, so the storage can change without changing rule (1). Files are not assumed to be permanent. (4) The target is a governed SQLite store beside the JSONL files (ADR-059). It is not built, and the switch needs its own authorization. (5) Retrieval: the Owner decided on 2026-11-06 to add hybrid retrieval (word match together with meaning match). Its index, its storage and its design belong to its own ticket and ADR. That ADR is ADR-108. The earlier sentence of ADR-010, no embedding infrastructure until justified, no longer applies.",
+  "decision": "(1) Sai's memory and data belong to Sai, not to the model in use. Changing the model never erases them. Today they are stored under the project data folder of the machine that runs Sai. The direction is Sai's cloud store, with the desktop app and the web app as clients (ADR-118). An optional one-way archive may copy original bytes to a folder the person names (ADR-116). That folder is a projection, not the store, and Sai does not read it back. (2) Today the storage is files: YAML, JSON and JSONL. No database is in use. (3) Code reaches storage through an interface, so the storage can change without changing rule (1). Files are not assumed to be permanent. (4) The target is a governed SQLite store beside the JSONL files (ADR-059). It is not built, and the switch needs its own authorization. (5) Retrieval: the Owner decided on 2026-11-06 to add hybrid retrieval (word match together with meaning match). Its index, its storage and its design belong to its own ticket and ADR. That ADR is ADR-108. The earlier sentence of ADR-010, no embedding infrastructure until justified, no longer applies.",
   "consequences": [
     "A model swap keeps Sai's continuity",
     "Stores that a person can open and read are preferred",
@@ -32,6 +32,11 @@
       "on": "2026-11-09",
       "by": "SAI-354 (ADR-116)",
       "change": "point 1 allows one optional projection of original bytes outside the project data folder. The shelf stays the store."
+    },
+    {
+      "on": "2026-11-09",
+      "by": "SAI-341 (ADR-118)",
+      "change": "point 1 no longer says the data is stored on this computer. Today it is the data folder of the machine that runs Sai; the direction is Sai's cloud store (ADR-118). The rule that the data belongs to Sai, not to the model, is unchanged."
     }
   ]
 }

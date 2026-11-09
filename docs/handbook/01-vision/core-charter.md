@@ -282,7 +282,7 @@ Personal Context、Knowledge 檢索、對話連續性（conversation continuity�
 - 有治理的自主實作迴圈
 - 完整 Self Model / Goal Model runtime
 - Proposal Executor（批准後才套用）
-- 多 Workspace 註冊與雲端多租戶（目前刻意不做）
+- 雲端 SaaS：資料以雲端為主，桌面版與網頁版都是用戶端；一個租戶就是一個 Workspace（方向已定，尚未實作）
 
 ### 更遠的方向：Cognitive Economy
 
