@@ -1,0 +1,12 @@
+time	ticket	decision	why
+2026-11-09T09:40:42+08:00	all	Order 342,347,346,348	Owner chose; later PRs skip Atlas sync
+2026-11-09T09:40:42+08:00	all	Done = per-ticket acceptance + CI green + review + squash merge by me	Owner chose
+2026-11-09T09:43:52+08:00	SAI-342	Rule 3 wording: "a PR edits only its ticket's ROADMAP node"	Reviewer: keeps the limit and the duty the old rule 6 carried; 9038<=9039 bytes
+2026-11-09T09:43:52+08:00	SAI-342	No CURRENT_STATE line	No state part covers the dev process; earlier AGENTS.md PRs (#62,#73) added none
+2026-11-09T09:43:52+08:00	SAI-342	docs/atlas/README.md:129 left as is	Ticket forbids Atlas changes; reported
+2026-11-09T09:55:35+08:00	SAI-347	Review FAIL fixed: word boundary, profile-only frames, colon-less prefix	concrete failing inputs from reviewer; tests added
+2026-11-09T09:55:35+08:00	SAI-347	Firefox Space behaviour left unverified	Chromium verified by real key press; reported
+2026-11-09T10:17:20+08:00	SAI-346	Fix in vite.config.ts, not the test	Instrumented run showed two ensureRuntime loops; test was right to fail
+2026-11-09T10:17:20+08:00	SAI-346	Volume-switch-during-startup gap left as follow-up	Reviewer: outside the flaky test; ticket scope is one test
+2026-11-09T10:17:20+08:00	SAI-348	No PR	fd2a2084 (Owner, on main) already removed all old names from Atlas and ROADMAP; only SAI-315 Notion text needed changing
+2026-11-09T10:17:20+08:00	SAI-348	Kept atlas "時間切換"	It is the SAI-52 version snapshot mapping, not the deleted 10-year demo
