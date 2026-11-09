@@ -15,6 +15,7 @@ the column name of the planned table.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import threading
@@ -251,10 +252,26 @@ NOTE_PROMPT_HEADER = (
 _TRUNCATED = " [truncated]"
 
 
+#: A Markdown backslash escape of ASCII punctuation, or an HTML entity, as the editor writes them.
+_ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
+
+
+def _plain(text: str) -> str:
+    """The text the person typed: escapes and entities decoded, except inside fenced code where they are literal."""
+    lines, fenced = [], False
+    for line in text.split("\n"):
+        if _FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            line = _ESCAPED.sub(lambda m: m.group(1) or html.unescape(m.group(0)), line)
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _render(section: Section) -> str:
     head = f"{'#' * section.level} {section.title}" if section.level else ""
-    # The note cannot write a marker: every run of three angle brackets is replaced.
-    text = "\n".join(p for p in (head, section.body) if p)
+    # Decoding comes first, so an escaped or encoded bracket cannot rebuild a marker after the replace.
+    text = _plain("\n".join(p for p in (head, section.body) if p))
     return text.replace("<<<", "‹‹‹").replace(">>>", "›››")
 
 

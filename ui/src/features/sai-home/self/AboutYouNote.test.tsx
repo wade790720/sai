@@ -2,7 +2,8 @@
  * @vitest-environment happy-dom
  *
  * 「你認識的你」 saves after a 5-second pause, on blur and when the page goes away; it never overwrites
- * another window's save, keeps the text when a save fails, and does not write unchanged text.
+ * another window's save, keeps the text when a save fails, does not write unchanged text, and offers back
+ * unsaved text after the person left 關於你 inside the app.
  */
 import { act, type ChangeEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -19,6 +20,9 @@ vi.mock('./MarkdownEditor', () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+const TENANT = 'workspace.local-default'
+const DRAFT = `sai.aboutYou.draft.${TENANT}`
+
 type Put = { path: string; body: Record<string, unknown>; keepalive?: boolean }
 
 function runtime(start: { markdown: string; version_id: string } | null, putReply?: (n: number) => { status: number; body: unknown }) {
@@ -30,13 +34,13 @@ function runtime(start: { markdown: string; version_id: string } | null, putRepl
     if (init?.method === 'PUT') {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>
       puts.push({ path, body, keepalive: init.keepalive })
-      if (path === '/v1/about-you/settings') return reply(200, { ok: true, note, reading_enabled: body.reading_enabled, max_chars: 20000 })
+      if (path === '/v1/about-you/settings') return reply(200, { ok: true, tenant_id: TENANT, note, reading_enabled: body.reading_enabled, max_chars: 20000 })
       const custom = putReply?.(puts.length)
       if (custom) return reply(custom.status, custom.body)
       note = { markdown: String(body.markdown), version_id: `v${puts.length}` }
       return reply(200, { ok: true, written: true, note: { ...note, updated_at: 'now' } })
     }
-    return reply(200, { ok: true, note: note && { ...note, updated_at: 'now' }, reading_enabled: true, max_chars: 20000 })
+    return reply(200, { ok: true, tenant_id: TENANT, note: note && { ...note, updated_at: 'now' }, reading_enabled: true, max_chars: 20000 })
   })
   vi.stubGlobal('fetch', fetch)
   return { puts, setServer: (n: typeof note) => { note = n } }
@@ -59,6 +63,14 @@ const area = () => document.querySelector('textarea') as HTMLTextAreaElement
 const text = () => document.body.textContent ?? ''
 const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement | undefined
 
+/** Leaving 關於你 inside the app: the component unmounts; no beforeunload fires. */
+async function leaveAndReturn() {
+  await act(async () => { root?.unmount() })
+  host?.remove()
+  await flush()
+  await draw()
+}
+
 async function type(value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
   await act(async () => {
@@ -67,7 +79,7 @@ async function type(value: string) {
   })
 }
 
-beforeEach(() => { vi.useFakeTimers() })
+beforeEach(() => { vi.useFakeTimers(); sessionStorage.clear() })
 afterEach(async () => {
   await act(async () => { root?.unmount() })
   vi.unstubAllGlobals()
@@ -215,5 +227,78 @@ describe('AboutYouNote', () => {
     expect(puts.map((p) => [p.path, p.body])).toEqual([['/v1/about-you/settings', { reading_enabled: false }]])
     expect(sw.getAttribute('aria-checked')).toBe('false')
     expect(text()).toContain('Sai 完全不讀這一頁')
+  })
+
+  it('keeps a refused text across in-app navigation and offers it back without saving it', async () => {
+    const { puts, setServer } = runtime({ markdown: 'old', version_id: 'v0' },
+      () => ({ status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } }))
+    await draw()
+    setServer({ markdown: 'theirs', version_id: 'v9' })
+    await type('mine')
+    await wait(SAVE_PAUSE_MS)
+    expect(text()).toContain('另一個視窗已經改過這一頁')
+    await leaveAndReturn()
+    expect(area().value).toBe('theirs')
+    expect(text()).toContain('上次離開時有一段沒有儲存的內容')
+    await wait(SAVE_PAUSE_MS * 2)
+    expect(puts).toHaveLength(1) // the draft is never saved before the person chooses
+    await act(async () => { button('恢復未儲存的內容')!.click() })
+    expect(area().value).toBe('mine')
+    expect(text()).not.toContain('上次離開時有一段沒有儲存的內容')
+    expect(text()).toContain('有變更')
+  })
+
+  it('keeps an over-the-limit text across in-app navigation until it is discarded', async () => {
+    runtime({ markdown: 'old', version_id: 'v0' })
+    await draw()
+    const long = '字'.repeat(20001)
+    await type(long)
+    await leaveAndReturn()
+    expect(area().value).toBe('old')
+    await act(async () => { button('捨棄')!.click() })
+    expect(area().value).toBe('old')
+    expect(sessionStorage.getItem(DRAFT)).toBeNull()
+    await leaveAndReturn()
+    expect(text()).not.toContain('上次離開時有一段沒有儲存的內容')
+  })
+
+  it('drops the draft after a save lands and after loading the other version', async () => {
+    const { setServer } = runtime({ markdown: 'old', version_id: 'v0' }, (n) =>
+      (n === 2 ? { status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } } : undefined)!)
+    await draw()
+    await type('first')
+    expect(sessionStorage.getItem(DRAFT)).toBe('first')
+    await wait(SAVE_PAUSE_MS)
+    expect(text()).toContain('已儲存')
+    expect(sessionStorage.getItem(DRAFT)).toBeNull()
+    setServer({ markdown: 'theirs', version_id: 'v9' })
+    await type('second')
+    await wait(SAVE_PAUSE_MS)
+    expect(sessionStorage.getItem(DRAFT)).toBe('second')
+    await act(async () => { button('載入另一個視窗的版本')!.click() })
+    await flush()
+    expect(sessionStorage.getItem(DRAFT)).toBeNull()
+  })
+
+  it('does not offer a draft that matches the saved page', async () => {
+    sessionStorage.setItem(DRAFT, 'old')
+    runtime({ markdown: 'old', version_id: 'v0' })
+    await draw()
+    expect(text()).not.toContain('上次離開時有一段沒有儲存的內容')
+    expect(sessionStorage.getItem(DRAFT)).toBeNull()
+  })
+
+  it('works when the browser blocks storage', async () => {
+    const blocked = () => { throw new DOMException('blocked', 'SecurityError') }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked)
+    const { puts } = runtime({ markdown: '', version_id: 'v0' })
+    await draw()
+    await type('# 目標')
+    await wait(SAVE_PAUSE_MS)
+    expect(puts).toHaveLength(1)
+    expect(text()).toContain('已儲存')
+    vi.restoreAllMocks()
   })
 })

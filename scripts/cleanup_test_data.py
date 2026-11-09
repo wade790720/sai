@@ -317,6 +317,7 @@ def guard_write_root(root: Path, allow_real_root: bool) -> None:
 
 
 def _service(root: Path):
+    from sai.runtime.about_you import AboutYouRepository
     from sai.runtime.domain_candidate import DomainCandidateStore
     from sai.runtime.domain_placement import DomainPlacementStore
     from sai.runtime.domain_signal import DomainSignalStore
@@ -333,7 +334,9 @@ def _service(root: Path):
     }
     service = PersonalWorldResetService(
         workspace_id=DEFAULT_WORKSPACE_ID, **stores, snapshot_dir=data / "world_snapshots",
-        extra_files={"knowledge_candidates": data / FILES["knowledge_candidates"]})
+        extra_files={"knowledge_candidates": data / FILES["knowledge_candidates"]},
+        # The runtime's reset snapshots include the note; without it, --restore would refuse them.
+        about_you=AboutYouRepository(persist_dir=data / "context"))
     return service, stores
 
 

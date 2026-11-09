@@ -170,6 +170,11 @@
       "conflict": "Another window changed this page, so this save was not made. Your text is still in the editor.",
       "tooLong": "Over {{max}} characters, so this was not saved. Your text is still here and saves once it is shorter."
     },
+    "draft": {
+      "found": "You left unsaved text here last time. It differs from the saved version.",
+      "restore": "Restore unsaved text",
+      "discard": "Discard"
+    },
     "retry": "Retry",
     "loadOther": "Load the other window's version",
     "keepMine": "Keep my version",

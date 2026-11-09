@@ -2392,11 +2392,11 @@ export async function runtimeSelfDocument(): Promise<SelfDocument> {
 
 /** 「你認識的你」 (ADR-119): the person's own Markdown note. `note` is null before the first save. */
 export type AboutYouNote = { version_id: string; markdown: string; updated_at: string }
-export type AboutYou = { note: AboutYouNote | null; reading_enabled: boolean; max_chars: number }
+export type AboutYou = { tenant_id: string; note: AboutYouNote | null; reading_enabled: boolean; max_chars: number }
 
 export async function runtimeAboutYou(): Promise<AboutYou> {
-  const { note, reading_enabled, max_chars } = await fetchJson<{ ok: boolean } & AboutYou>('/v1/about-you')
-  return { note, reading_enabled, max_chars }
+  const { tenant_id, note, reading_enabled, max_chars } = await fetchJson<{ ok: boolean } & AboutYou>('/v1/about-you')
+  return { tenant_id, note, reading_enabled, max_chars }
 }
 
 /** 409 version_conflict when another window saved first; 413 too_long over max_chars. `written` is false for unchanged text. */
@@ -2408,8 +2408,8 @@ export async function runtimeSaveAboutYou(markdown: string, baseVersionId: strin
 
 /** Off: Sai does not read the note at all. */
 export async function runtimeSetAboutYouReading(on: boolean): Promise<AboutYou> {
-  const { note, reading_enabled, max_chars } = await fetchJson<{ ok: boolean } & AboutYou>('/v1/about-you/settings', { method: 'PUT', body: JSON.stringify({ reading_enabled: on }) })
-  return { note, reading_enabled, max_chars }
+  const { tenant_id, note, reading_enabled, max_chars } = await fetchJson<{ ok: boolean } & AboutYou>('/v1/about-you/settings', { method: 'PUT', body: JSON.stringify({ reading_enabled: on }) })
+  return { tenant_id, note, reading_enabled, max_chars }
 }
 
 /** The Owner pressed 更新. 409 owner_narrative_exists until `overwrite`; 422 no_usable_narrative when no sentence had a cite. */

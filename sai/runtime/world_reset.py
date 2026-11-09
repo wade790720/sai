@@ -607,8 +607,9 @@ class PersonalWorldResetService:
             _PLACEMENT_FILE_KEY: self.domain_placements,
         }
         paths = {key: store.file_path() for key, store in stores.items()}
-        paths.update({key: Path(path) for key, path in self.extra_files.items()})
-        # A snapshot taken before the note was in scope must not empty the note on restore.
+        # A file outside the snapshot's scope was never captured; restoring it would empty it.
+        # So a snapshot taken before the note was in scope leaves the note as it is.
+        paths.update({key: Path(path) for key, path in self.extra_files.items() if key in manifest.reset_scope})
         if self.about_you is not None and _ABOUT_YOU_FILE_KEY in manifest.reset_scope:
             paths[_ABOUT_YOU_FILE_KEY] = self.about_you.file_path()
         unknown = sorted(set(manifest.files_captured) - set(paths))
@@ -624,6 +625,8 @@ class PersonalWorldResetService:
                     try:
                         for key, live_path in paths.items():
                             captured_path = snap_dir / f"{key}.jsonl"
+                            if key == _ABOUT_YOU_FILE_KEY and not captured_path.exists() and not live_path.exists():
+                                continue  # no note then or now: restore must not create an empty note file
                             text = ""
                             if captured_path.exists():  # an unreadable snapshot raises, never restores as empty
                                 with captured_path.open(encoding="utf-8", newline="") as f:

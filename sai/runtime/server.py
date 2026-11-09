@@ -253,7 +253,7 @@ _MODEL_CATALOG = ModelCatalog()
 
 def _about_you_view(core: Any) -> dict[str, Any]:
     version = core.about_you.latest_version(core.workspace_id)
-    return {"note": version.view() if version else None,
+    return {"tenant_id": core.workspace_id, "note": version.view() if version else None,
             "reading_enabled": core.about_you.reading_enabled(core.workspace_id),
             "max_chars": about_you.MAX_CHARS}
 

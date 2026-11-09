@@ -23,6 +23,10 @@
 .sn-note-suggest button { padding: var(--sai-space-4) var(--sai-space-10); border-radius: var(--sai-radius-round); border: 1px dashed color-mix(in srgb, var(--ce) 55%, transparent); background: none; font: inherit; color: var(--sai-text); cursor: pointer; }
 .sn-note-suggest button:hover { background: color-mix(in srgb, var(--ce) 10%, transparent); }
 .sn-note-suggest button:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
+.sn-note-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-10); margin-top: var(--sai-space-12); padding: var(--sai-space-8) var(--sai-space-12); border-radius: var(--sai-radius-8); border: 1px solid color-mix(in srgb, var(--sai-amber) 45%, transparent); font-size: var(--sai-fs-12); color: var(--sai-text); }
+.sn-note-draft span { flex: 1 1 16rem; }
+.sn-note-draft button { padding: var(--sai-space-2) var(--sai-space-10); border-radius: var(--sai-radius-8); border: 1px solid var(--sai-border); background: none; font: inherit; color: var(--sai-text); cursor: pointer; }
+.sn-note-draft button:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
 .sn-note-body { margin-top: var(--sai-space-12); }
 .sn-note-editor { position: relative; }
 .sn-note-prose { min-height: 280px; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-10); border: 1px solid var(--sai-border); background: rgb(var(--sai-white-rgb) / 0.02); font-size: var(--sai-fs-13-5); line-height: 1.7; color: var(--sai-text); overflow-wrap: anywhere; outline: none; }

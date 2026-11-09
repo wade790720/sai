@@ -12,10 +12,18 @@ const SUGGESTED = ['personality', 'faith', 'beliefs', 'goals', 'manifest', 'movi
 /** Characters as the runtime counts them (code points, not UTF-16 units). */
 const chars = (s: string) => [...s].length
 
+// Leaving 關於你 inside the app fires no beforeunload, and a refused save cannot run on the way out,
+// so unsaved text also lives in this tab's sessionStorage. Storage may be blocked; the page works without it.
+const draftKey = (tenant: string) => `sai.aboutYou.draft.${tenant}`
+const readDraft = (key: string) => { try { return sessionStorage.getItem(key) } catch { return null } }
+const writeDraft = (key: string, md: string) => { try { sessionStorage.setItem(key, md) } catch { /* optional */ } }
+const dropDraft = (key: string) => { try { sessionStorage.removeItem(key) } catch { /* optional */ } }
+
 /**
  * 「你認識的你」: one free-form Markdown page per tenant. It saves after a 5-second pause, on blur and
  * when the page goes away; a save names the version it started from, so a second window cannot overwrite it.
- * While the text differs from the saved text, closing or reloading the tab asks the browser to confirm.
+ * While the text differs from the saved text, closing or reloading the tab asks the browser to confirm, and the
+ * text is kept as a draft that the page offers back the next time it opens. The draft is never saved unasked.
  */
 export function AboutYouNote() {
   const { t } = useTranslation('saiSelf')
@@ -25,23 +33,39 @@ export function AboutYouNote() {
   const [reading, setReading] = useState(true)
   const [maxChars, setMaxChars] = useState(20000)
   const [picked, setPicked] = useState(0)
+  const [offer, setOffer] = useState<string | null>(null)
   // Timers and unload handlers read these, so they never see a stale render.
-  const live = useRef({ value: '', saved: '', base: null as string | null, status: 'saved' as Status })
+  const live = useRef({ value: '', saved: '', base: null as string | null, status: 'saved' as Status, key: '', offer: null as string | null })
   const timer = useRef<number | null>(null)
 
   const show = (next: Status) => { live.current.status = next; setStatus(next) }
 
-  const load = useCallback(async () => {
+  /** The draft holds the text while it differs from the saved text. An open offer keeps the older draft until answered. */
+  const remember = useCallback(() => {
+    const l = live.current
+    if (!l.key || l.offer !== null) return
+    if (l.value === l.saved) dropDraft(l.key)
+    else writeDraft(l.key, l.value)
+  }, [])
+
+  const settle = (next: string | null) => { live.current.offer = next; setOffer(next) }
+
+  /** `offerDraft`: on opening the page, a draft that differs from the saved page is offered back, never saved. */
+  const load = useCallback(async (offerDraft: boolean) => {
     try {
       const data = await runtimeAboutYou()
       const md = data.note?.markdown ?? ''
-      live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved' }
-      setValue(md); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')
+      const key = draftKey(data.tenant_id)
+      const draft = offerDraft ? readDraft(key) : null
+      const pending = draft !== null && draft !== md ? draft : null
+      live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
+      remember()
+      setValue(md); setOffer(pending); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')
     } catch {
       setLoaded('failed')
     }
-  }, [])
-  useEffect(() => { void load() }, [load])
+  }, [remember])
+  useEffect(() => { void load(true) }, [load])
 
   const save = useCallback(async (keepalive = false) => {
     if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null }
@@ -54,17 +78,19 @@ export function AboutYouNote() {
       const res = await runtimeSaveAboutYou(sent, l.base, keepalive)
       live.current.saved = sent
       live.current.base = res.note?.version_id ?? live.current.base
+      remember()
       show(live.current.value === sent ? 'saved' : 'dirty')
       if (live.current.value !== sent) timer.current = window.setTimeout(() => void save(), SAVE_PAUSE_MS)
     } catch (e) {
       const code = e instanceof RuntimeHttpError ? e.status : 0
       show(code === 409 ? 'conflict' : code === 413 ? 'tooLong' : 'failed')
     }
-  }, [])
+  }, [remember])
 
   const onChange = (md: string) => {
     live.current.value = md
     setValue(md)
+    remember()
     if (live.current.status === 'conflict') return
     if (chars(md) > maxChars) { show('tooLong'); return }
     show(md === live.current.saved ? 'saved' : 'dirty')
@@ -106,6 +132,15 @@ export function AboutYouNote() {
     }
   }
 
+  const restoreDraft = () => {
+    const draft = live.current.offer
+    if (draft === null) return
+    settle(null)
+    onChange(draft)
+  }
+
+  const discardDraft = () => { settle(null); remember() }
+
   const toggleReading = async () => {
     try {
       setReading((await runtimeSetAboutYouReading(!reading)).reading_enabled)
@@ -116,7 +151,7 @@ export function AboutYouNote() {
 
   if (loaded === 'loading') return <p className="sn-g-empty">{t('loading')}</p>
   if (loaded === 'failed') return (
-    <p className="sn-g-empty" role="alert">{t('note.loadFailed')} <button type="button" onClick={() => { setLoaded('loading'); void load() }}>{t('note.retry')}</button></p>
+    <p className="sn-g-empty" role="alert">{t('note.loadFailed')} <button type="button" onClick={() => { setLoaded('loading'); void load(true) }}>{t('note.retry')}</button></p>
   )
 
   const count = chars(value)
@@ -129,6 +164,13 @@ export function AboutYouNote() {
         </button>
         <small>{reading ? t('note.readingOn') : t('note.readingOff')}</small>
       </div>
+      {offer !== null && (
+        <div className="sn-note-draft" role="alert">
+          <span>{t('note.draft.found')}</span>
+          <button type="button" onClick={restoreDraft}>{t('note.draft.restore')}</button>
+          <button type="button" onClick={discardDraft}>{t('note.draft.discard')}</button>
+        </div>
+      )}
       {value.trim() === '' && (
         <div className="sn-note-suggest" aria-label={t('note.suggestLabel')} role="group">
           <span>{t('note.suggestLead')}</span>
@@ -145,7 +187,7 @@ export function AboutYouNote() {
         {status === 'failed' && <button type="button" onClick={() => void save()}>{t('note.retry')}</button>}
         {status === 'conflict' && (
           <>
-            <button type="button" onClick={() => void load()}>{t('note.loadOther')}</button>
+            <button type="button" onClick={() => void load(false)}>{t('note.loadOther')}</button>
             <button type="button" onClick={() => void keepMine()}>{t('note.keepMine')}</button>
           </>
         )}
