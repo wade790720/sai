@@ -367,9 +367,18 @@ function layout(){
   const sub=d.unit==='sources'?T('district.sources',{count:d.src}):(d.real?T('map.concepts',{count:d.src}):(d.stt||`${d.src} 則`));if(d.sub.textContent!==sub)d.sub.textContent=sub}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
-  b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}}
+  b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
+ declutter()}
 let cam={x:0,y:0,k:1},raf=0;
-function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
+function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);declutter();if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
+/* A region name keeps one screen size at every zoom, so at a low zoom names collide with each other and with other
+   regions' circles, which can paint over them. Bigger regions keep their names; a name that would touch a shown name
+   or another circle is hidden (.lhide) and comes back on hover or selection. */
+function declutter(){const k=cam.k,shown=[],on=ALL.filter(d=>d.g.style.display!=='none');
+ for(const d of on.sort((a,b)=>(b.src||0)-(a.src||0))){
+  const b=d.lab.getBBox(),x0=(d.x+b.x)*k,y0=(d.y+b.y)*k,x1=x0+b.width*k,y1=y0+b.height*k,
+   hit=shown.some(s=>x0<s[2]&&s[0]<x1&&y0<s[3]&&s[1]<y1)||on.some(c=>c!==d&&Math.hypot(c.x*k-Math.max(x0,Math.min(c.x*k,x1)),c.y*k-Math.max(y0,Math.min(c.y*k,y1)))<c.r*k);
+  d.g.classList.toggle('lhide',hit);if(!hit)shown.push([x0,y0,x1,y1])}}
 function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
  const step=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=DIST;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
@@ -1048,5 +1057,5 @@ function __gate(){
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; declutter(); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
 }

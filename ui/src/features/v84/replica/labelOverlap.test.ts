@@ -75,17 +75,24 @@ function regions() {
     const b = label.getBBox()
     const x = (+m[1] + b.x) * k
     const y = (+m[2] + b.y) * k
-    return { g, name: label.textContent, shown: !g.classList.contains('lhide'), l: x, t: y, r: x + b.width * k, b: y + b.height * k }
+    const body = { x: +m[1] * k, y: +m[2] * k, r: +g.querySelector('.body')!.getAttribute('r')! * k }
+    return { g, name: label.textContent, shown: !g.classList.contains('lhide'), body, l: x, t: y, r: x + b.width * k, b: y + b.height * k }
   })
 }
 
 describe('星圖區域名稱', () => {
-  it.each([25, 60])('shows no two names on top of each other with %i regions', async (n) => {
+  it.each([25, 60])('shows no name on top of another name or region with %i regions', async (n) => {
     await start(n)
-    const shown = regions().filter((x) => x.shown)
+    const all = regions()
+    const shown = all.filter((x) => x.shown)
     const overlaps = shown.flatMap((a, i) =>
       shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
     expect(overlaps).toEqual([])
+    // Another region's circle can paint over a name, so a shown name stays off every other circle too.
+    const covered = shown.flatMap((a) =>
+      all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
+        .map((c) => `${a.name} under ${c.name}`))
+    expect(covered).toEqual([])
     expect(shown.length).toBeGreaterThan(0)
   })
 

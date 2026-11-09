@@ -731,6 +731,7 @@
 .v84r .neb:hover .nl,.v84r .neb:hover .ns,.v84r .neb.sel .nl,.v84r .neb.sel .ns,.v84r .neb.exploring .nl,.v84r .neb.exploring .ns{opacity:1}
 .v84r .neb .nstar{opacity:.25}
 .v84r #map.lv-city .dist:not(:hover):not(.foc):not(.forming):not(.ysel) .dsub{opacity:0}
+.v84r .dist.lhide:not(:hover):not(.foc):not(.ysel) .dl{opacity:0}
 .v84r .dist .dsub{transition:opacity .25s}
 .v84r #map.csel .dist:not(.foc):not(.you){opacity:calc(var(--att,1) * .45)}
 .v84r .dist .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
