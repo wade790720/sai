@@ -1597,16 +1597,23 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(code, {"ok": True, **result})
 
-    def _about_you_put(self, core: Any, path: str, data: dict[str, Any]) -> None:
-        """ADR-119: save the note (409 on a stale base) or change its reading setting."""
-        repo = core.about_you
+    def _about_you_note_put(self, core: Any, data: dict[str, Any]) -> None:
+        """ADR-119: save the note; a stale base answers 409."""
+        def save() -> dict[str, Any]:
+            version, written = core.about_you.save(core.workspace_id, data.get("markdown"), data.get("base_version_id"))
+            return {"written": written, "note": version.view() if version else None}
+        self._about_you_write(save)
+
+    def _about_you_settings_put(self, core: Any, data: dict[str, Any]) -> None:
+        """ADR-119: turn chat reading of the note on or off."""
+        def change() -> dict[str, Any]:
+            core.about_you.set_setting(core.workspace_id, about_you.READING_ENABLED, data.get("reading_enabled"))
+            return _about_you_view(core)
+        self._about_you_write(change)
+
+    def _about_you_write(self, fn: Any) -> None:
         try:
-            if path == "/v1/about-you/note":
-                version, written = repo.save(core.workspace_id, data.get("markdown"), data.get("base_version_id"))
-                self._json(200, {"ok": True, "written": written, "note": version.view() if version else None})
-            else:
-                repo.set_setting(core.workspace_id, about_you.READING_ENABLED, data.get("reading_enabled"))
-                self._json(200, {"ok": True, **_about_you_view(core)})
+            self._json(200, {"ok": True, **fn()})
         except about_you.NoteError as exc:
             self._json(exc.status, exc.payload())
         except PersistenceError as exc:
@@ -3797,12 +3804,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
-        if path in ("/v1/about-you/note", "/v1/about-you/settings"):
+        about_you_put = {"/v1/about-you/note": self._about_you_note_put,
+                         "/v1/about-you/settings": self._about_you_settings_put}.get(path)
+        if about_you_put is not None:
             if self._reject_untrusted_mutation():
                 return
             data = self._read_json(path)
             if data is not None:
-                self._about_you_put(get_core(), path, data)
+                about_you_put(get_core(), data)
             return
         if not (path.startswith("/v1/daily/") and path.count("/") == 3):
             # Only the Daily Sync plan takes PUT; anywhere else stays the stdlib 501, body unread, connection closed.

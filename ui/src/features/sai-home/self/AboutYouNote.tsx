@@ -7,7 +7,7 @@ import { MarkdownEditor } from './MarkdownEditor'
 type Status = 'saved' | 'dirty' | 'saving' | 'failed' | 'conflict' | 'tooLong'
 
 export const SAVE_PAUSE_MS = 5000
-export const SUGGESTED = ['personality', 'faith', 'beliefs', 'goals', 'manifest', 'movies'] as const
+const SUGGESTED = ['personality', 'faith', 'beliefs', 'goals', 'manifest', 'movies'] as const
 
 /** Characters as the runtime counts them (code points, not UTF-16 units). */
 const chars = (s: string) => [...s].length
@@ -15,6 +15,7 @@ const chars = (s: string) => [...s].length
 /**
  * 「你認識的你」: one free-form Markdown page per tenant. It saves after a 5-second pause, on blur and
  * when the page goes away; a save names the version it started from, so a second window cannot overwrite it.
+ * While the text differs from the saved text, closing or reloading the tab asks the browser to confirm.
  */
 export function AboutYouNote() {
   const { t } = useTranslation('saiSelf')
@@ -23,8 +24,9 @@ export function AboutYouNote() {
   const [status, setStatus] = useState<Status>('saved')
   const [reading, setReading] = useState(true)
   const [maxChars, setMaxChars] = useState(20000)
+  const [picked, setPicked] = useState(0)
   // Timers and unload handlers read these, so they never see a stale render.
-  const live = useRef({ value: '', saved: '', base: null as string | null, status: 'saved' as Status, max: 20000 })
+  const live = useRef({ value: '', saved: '', base: null as string | null, status: 'saved' as Status })
   const timer = useRef<number | null>(null)
 
   const show = (next: Status) => { live.current.status = next; setStatus(next) }
@@ -33,7 +35,7 @@ export function AboutYouNote() {
     try {
       const data = await runtimeAboutYou()
       const md = data.note?.markdown ?? ''
-      live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', max: data.max_chars }
+      live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved' }
       setValue(md); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')
     } catch {
       setLoaded('failed')
@@ -44,7 +46,7 @@ export function AboutYouNote() {
   const save = useCallback(async (keepalive = false) => {
     if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null }
     const l = live.current
-    if (l.status === 'conflict' || l.status === 'saving' || chars(l.value) > l.max) return
+    if (l.status === 'conflict' || l.status === 'saving' || l.status === 'tooLong') return
     if (l.value === l.saved) { if (l.status !== 'saved') show('saved'); return }
     const sent = l.value
     show('saving')
@@ -64,19 +66,27 @@ export function AboutYouNote() {
     live.current.value = md
     setValue(md)
     if (live.current.status === 'conflict') return
-    if (chars(md) > live.current.max) { show('tooLong'); return }
+    if (chars(md) > maxChars) { show('tooLong'); return }
     show(md === live.current.saved ? 'saved' : 'dirty')
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => void save(), SAVE_PAUSE_MS)
   }
 
-  // Leaving the page (closing the tab, reloading, or leaving 關於你) saves what is unsaved.
+  // Leaving the page (closing the tab, reloading, or leaving 關於你) saves what is unsaved. A save that is
+  // running, refused or too large for a keepalive request may not land, so the browser asks first.
   useEffect(() => {
     const flush = () => void save(true)
     const hidden = () => { if (document.visibilityState === 'hidden') flush() }
+    const confirmLeave = (e: BeforeUnloadEvent) => {
+      if (live.current.value === live.current.saved) return
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', confirmLeave)
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', hidden)
     return () => {
+      window.removeEventListener('beforeunload', confirmLeave)
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', hidden)
       flush()
@@ -123,12 +133,12 @@ export function AboutYouNote() {
         <div className="sn-note-suggest" aria-label={t('note.suggestLabel')} role="group">
           <span>{t('note.suggestLead')}</span>
           {SUGGESTED.map((k) => (
-            <button key={k} type="button" onClick={() => onChange(`## ${t(`note.suggest.${k}`)}`)}>{t(`note.suggest.${k}`)}</button>
+            <button key={k} type="button" onClick={() => { onChange(`## ${t(`note.suggest.${k}`)}`); setPicked((n) => n + 1) }}>{t(`note.suggest.${k}`)}</button>
           ))}
         </div>
       )}
       <div className="sn-note-body" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save() }}>
-        <MarkdownEditor value={value} onChange={onChange} />
+        <MarkdownEditor value={value} onChange={onChange} focusEnd={picked} />
       </div>
       <div className="sn-note-foot">
         <span role="status" aria-live="polite" className={`sn-note-status is-${status}`}>{t(`note.status.${status}`, { max: maxChars.toLocaleString() })}</span>

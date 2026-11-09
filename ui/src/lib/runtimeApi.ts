@@ -2402,7 +2402,7 @@ export async function runtimeAboutYou(): Promise<AboutYou> {
 /** 409 version_conflict when another window saved first; 413 too_long over max_chars. `written` is false for unchanged text. */
 export async function runtimeSaveAboutYou(markdown: string, baseVersionId: string | null, keepalive = false): Promise<{ written: boolean; note: AboutYouNote | null }> {
   const body = JSON.stringify({ markdown, base_version_id: baseVersionId })
-  // A keepalive request (page closing) must stay under the browser's 64 KiB limit.
+  // Browsers refuse a keepalive body over 64 KiB. A larger one goes as a plain request; the page's leave prompt covers it.
   return fetchJson('/v1/about-you/note', { method: 'PUT', body, keepalive: keepalive && new TextEncoder().encode(body).length < 60_000 })
 }
 

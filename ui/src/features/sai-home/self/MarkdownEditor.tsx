@@ -1,4 +1,5 @@
 import { Editor, Extension, type Range } from '@tiptap/core'
+import { Paragraph } from '@tiptap/extension-paragraph'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import { Markdown } from '@tiptap/markdown'
@@ -73,9 +74,24 @@ function slashMenu(setMenu: (m: Menu | null) => void, label: (id: string) => str
   })
 }
 
+// Lines of paragraph text that Markdown would read as a heading, list, quote, fence, rule or setext underline.
+const BLOCK_MARKER = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+*](?=[ \t]|$)|>|`{3}|~{3}|[-=_]+[ \t]*$)/gm
+const ORDERED_MARKER = /^( {0,3}\d{1,9})([.)])(?=[ \t]|$)/gm
+
+/** A backslash before the marker keeps the text a paragraph when the note is read back. */
+const escapeBlockMarkers = (markdown: string) =>
+  markdown.replace(ORDERED_MARKER, '$1\\$2').replace(BLOCK_MARKER, '$1\\$2')
+
+const NoteParagraph = Paragraph.extend({
+  renderMarkdown(node, helpers, context) {
+    return escapeBlockMarkers(this.parent?.(node, helpers, context) ?? '')
+  },
+})
+
 /** The blocks the note supports. The editor and the round trip below use the same list. */
 const noteExtensions = (todoLabel: (text: string) => string = (text) => text) => [
-  StarterKit.configure({ code: false, codeBlock: false, strike: false, underline: false, link: false }),
+  StarterKit.configure({ paragraph: false, code: false, codeBlock: false, strike: false, underline: false, link: false }),
+  NoteParagraph,
   TaskList,
   TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => todoLabel(node.textContent) } }),
   Markdown,
@@ -89,7 +105,11 @@ export function markdownRoundTrip(markdown: string): string {
   return out
 }
 
-export function MarkdownEditor({ value, onChange }: { value: string; onChange: (markdown: string) => void }) {
+/**
+ * `focusEnd`: each new number puts the cursor at the end, on the empty line under a closing heading.
+ * The caller bumps it when the person picks a suggested heading; a new `value` alone never moves focus.
+ */
+export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: string; onChange: (markdown: string) => void; focusEnd?: number }) {
   const { t } = useTranslation('saiSelf')
   const [menu, setMenuState] = useState<Menu | null>(null)
   const menuRef = useRef<Menu | null>(null)
@@ -111,18 +131,17 @@ export function MarkdownEditor({ value, onChange }: { value: string; onChange: (
     },
   })
 
-  // A value the editor did not emit (a suggested heading, the other window's version) replaces the content.
+  // A value the editor did not emit (a suggested heading, the other window's version) replaces the content quietly.
   useEffect(() => {
     if (!editor || value === emitted.current) return
     emitted.current = value
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
-    // A heading the person just picked gets an empty line under it, so typing continues below the heading.
-    if (editor.state.doc.lastChild?.type.name === 'heading') {
-      editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).focus('end').run()
-    } else {
-      editor.commands.focus('end')
-    }
   }, [editor, value])
+
+  // StarterKit's trailing node keeps an empty paragraph after a closing heading, so the end is the line under it.
+  useEffect(() => {
+    if (editor && focusEnd) editor.commands.focus('end')
+  }, [editor, focusEnd])
 
   return (
     <div className="sn-note-editor">

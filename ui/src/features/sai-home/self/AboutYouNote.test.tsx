@@ -158,6 +158,53 @@ describe('AboutYouNote', () => {
     expect(puts).toEqual([{ path: '/v1/about-you/note', body: { markdown: '# 個性', base_version_id: 'v0' }, keepalive: true }])
   })
 
+  it('sends a leave-save too large for keepalive as a plain request', async () => {
+    const { puts } = runtime({ markdown: '', version_id: 'v0' })
+    await draw()
+    const big = '字'.repeat(19990) // 3 bytes each: the JSON body passes 60,000 bytes while under 20,000 characters
+    await type(big)
+    await act(async () => { window.dispatchEvent(new Event('pagehide')) })
+    await flush()
+    expect(puts.map((p) => [p.body.markdown, p.keepalive])).toEqual([[big, false]])
+  })
+
+  it('asks before the tab closes while the text is not saved', async () => {
+    const leave = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    let release = () => {}
+    const { setServer } = runtime({ markdown: 'old', version_id: 'v0' }, (n) => {
+      if (n === 1) return { status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } }
+      return undefined!
+    })
+    await draw()
+    expect(leave(), 'saved').toBe(false)
+    await type('mine')
+    expect(leave(), 'dirty').toBe(true)
+    setServer({ markdown: 'theirs', version_id: 'v9' })
+    await wait(SAVE_PAUSE_MS)
+    expect(text()).toContain('另一個視窗已經改過這一頁')
+    expect(leave(), 'conflict').toBe(true)
+    await act(async () => { button('載入另一個視窗的版本')!.click() })
+    await flush()
+    expect(leave(), 'other version loaded').toBe(false)
+    await type('字'.repeat(20001))
+    expect(leave(), 'too long').toBe(true)
+    // A save in flight: the text is not saved until the runtime answers.
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
+      release = () => resolve({ ok: true, status: 200, json: async () => ({ ok: true, written: true, note: { markdown: 'short', version_id: 'v10', updated_at: 'now' } }) })
+    })))
+    await type('short')
+    await wait(SAVE_PAUSE_MS)
+    expect(text()).toContain('正在儲存')
+    expect(leave(), 'saving').toBe(true)
+    await act(async () => { release() })
+    await flush()
+    expect(leave(), 'saved again').toBe(false)
+  })
+
   it('the reading switch is on by default and turns off', async () => {
     const { puts } = runtime(null)
     await draw()
