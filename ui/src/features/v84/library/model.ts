@@ -261,6 +261,14 @@ export function essenceState(e: EssenceResult | null | undefined): EssenceState 
   return 'ok'
 }
 
+/** Same numbers as sai/runtime/essence.py call_ceiling: 8 per batch, 3 calls per batch, 30 per run. */
+export function essenceCallCeiling(count: number): number {
+  const n = Math.max(0, Math.floor(count) || 0)
+  if (n <= 0) return 0
+  const batches = Math.ceil(n / 8)
+  return Math.min(30, batches * 3)
+}
+
 export const ESSENCE_TAG: Record<EssenceState, [string, string]> = {
   none: ['library.ess.tag.none', 'none'],
   stale: ['library.ess.tag.stale', 'stale'],

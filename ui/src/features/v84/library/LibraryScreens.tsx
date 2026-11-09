@@ -16,7 +16,7 @@ import {
   type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource,
 } from '../../sai-home/knowledge/library/model'
 import {
-  ESSENCE_TAG, EVIDENCE, catalog, codeLabel, essenceState, findShelf, monthDay, needs, onShelf, recent, searchLine,
+  ESSENCE_TAG, EVIDENCE, catalog, codeLabel, essenceCallCeiling, essenceState, findShelf, monthDay, needs, onShelf, recent, searchLine,
   shelfOfSource, sourceIdOf, sourceKey, stagedRunId, totals, type LibraryRoute, type Shelf, type Spine,
 } from './model'
 import type { LibraryStore } from './useLibraryData'
@@ -253,6 +253,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Set<number>>(() => new Set())
+  const [left, setLeft] = useState<{ id: string; title?: string }[]>([])
 
   // The saved essence is read again here, so a result made elsewhere since shows.
   useEffect(() => {
@@ -269,6 +270,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
     try {
       // Same call and messages as the library panel: the answer follows the screen language.
       const result = await runtimeEssence({ topic: shelf.topic, language: i18n.language })
+      setLeft(result.unread ?? [])
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) { setError(result.error || 'failed'); return }
       const next = { ...result, stale: false }
       setEssence(next)
@@ -282,7 +284,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
   const consent = (
     <div className="lconsent" data-testid="v85-essence-consent">
       <small>{t('library.consentLeaves')}</small>
-      <p>{t('library.ess.consentBody', { count })}</p>
+      <p data-testid="v85-essence-consent-body">{t('library.ess.consentBody', { count, calls: essenceCallCeiling(count) })}</p>
       <MockBlock as="p" className="why" label="萃取的預估量與費用：萃取還沒有預覽 API">預估 token 與費用：還沒有預覽，這裡先不寫數字。</MockBlock>
       <label className="tg"><input type="checkbox" data-testid="v85-essence-agree" checked={agree} onChange={(e) => { setAgree(e.target.checked); setNeedAgree(false) }} /> {t('library.ess.agree')}</label>
       {needAgree && <p className="lerr" role="alert">{t('library.ess.needAgree')}</p>}
@@ -294,6 +296,13 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
   )
   const err = error && <p className="lerr" data-testid="v85-essence-error" data-error={error} role="alert">{t([`library.essenceError.${error}`, 'library.essenceFailed'])}</p>
   const has = essence && essence.logic?.length > 0
+  const unreadRows = left.length ? left : (essence?.unread ?? [])
+  const unreadNote = unreadRows.length > 0
+    ? <p className="why" data-testid="v85-essence-unread">{t('library.ess.unread', { titles: unreadRows.map((row) => row.title || row.id).join(i18n.language.startsWith('en') ? ', ' : '、') })}</p>
+    : null
+  const coverage = essence && typeof essence.chars_total === 'number'
+    ? <p className="why" data-testid="v85-essence-coverage">{t('library.ess.coverage', { read: essence.chars_read ?? 0, total: essence.chars_total })}</p>
+    : null
 
   if (busy) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
   if (essence === undefined) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.ess.loading')}</p></section>
@@ -302,6 +311,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
       <h3>{t('library.ess.heading')}</h3>
       <p className="lnone">{t('library.ess.none')}</p>
       {err}
+      {unreadNote}
       {asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
     </section>
   )
@@ -320,6 +330,8 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
       {asking && consent}
       {err}
       {essence.summary && <p className={`ess${stale ? ' dim' : ''}`}>{essence.summary}</p>}
+      {coverage}
+      {unreadNote}
       <div className="llogic">
         {essence.logic.map((sentence, i) => {
           const ev = essence.evidence?.[i]

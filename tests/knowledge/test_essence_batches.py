@@ -1,0 +1,335 @@
+"""SAI-355: a topic is read in batches of eight, then joined. Mock provider only.
+
+Isolated runtime (scratch SAI_ROOT via tests/conftest.py). No network and no real model.
+"""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+from sai.models.routing import ModelRouter
+from sai.models.schema import ModelRequest, ModelResponse, ProviderErrorCode
+from sai.runtime import essence
+from sai.runtime.core import SaiCore
+
+WS = "workspace.local-default"
+LABELS = {"SUPPORTED", "INFERRED", "INSUFFICIENT"}
+
+
+def _html(title: str, body: str) -> bytes:
+    return f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>".encode()
+
+
+def _feed(data: bytes):
+    def stream(sink):
+        sink(data)
+        return len(data)
+
+    return stream
+
+
+def _rows(prompt: str) -> list[dict]:
+    raw = prompt.split("CATALOGUE:\n", 1)[-1]
+    rows = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            rows.append(json.loads(line))
+    return rows
+
+
+def _reply(prompt: str) -> str:
+    """Quotes only the catalogue passage. One stated, one inferred, one unquoted sentence."""
+    rows = _rows(prompt)
+    logic = []
+    for row in rows:
+        quote = " ".join(str(row.get("text") or "").split())[:24]
+        if len(quote) < 4:
+            continue
+        logic.append({
+            "text": "這份來源寫了這段話。",
+            "source_ids": [row["id"]],
+            "kind": "stated",
+            "support": [{"source_id": row["id"], "quote": quote}],
+        })
+    if rows:
+        logic.append({
+            "text": "這是從這批來源做出的推論。",
+            "source_ids": [rows[0]["id"]],
+            "kind": "inferred",
+        })
+        logic.append({
+            "text": "這句沒有對上的引文。",
+            "source_ids": [rows[0]["id"]],
+            "kind": "stated",
+            "support": [{"source_id": rows[0]["id"], "quote": "這段文字不在來源裡"}],
+        })
+    return json.dumps({
+        "summary": "MOCK 摘要只重述這一批來源。",
+        "logic": logic,
+        "stances": [{"source_id": rows[0]["id"], "position": "來源如此記載。"}] if rows else [],
+        "conflicts": [],
+    }, ensure_ascii=False)
+
+
+class _Mock:
+    """The mock provider. No other house is on this router, so a call cannot leave it."""
+
+    def __init__(self, *, fail_on: int | None = None) -> None:
+        self.fail_on = fail_on
+        self.prompts: list[str] = []
+
+    def generate_request(self, request, **_kwargs):
+        self.prompts.append(request.prompt)
+        n = len(self.prompts)
+        if self.fail_on is not None and n == self.fail_on:
+            return ModelResponse(
+                text="", provider="mock", model="mock-v0", mock=True, status="error",
+                error_code=ProviderErrorCode.TIMEOUT.value,
+            )
+        return ModelResponse(
+            text=_reply(request.prompt), provider="mock", model="mock-v0", mock=True, status="ok",
+        )
+
+
+class _Shelf:
+    def __init__(self, texts: dict[str, str]) -> None:
+        self.texts = texts
+        self.file = None
+
+    def page(self, source_id: str):
+        if source_id not in self.texts:
+            return None
+        return {"id": source_id, "title": f"標題{source_id}", "content_hash": "h", "topic": "主題"}
+
+    def list_sources(self, *, topic: str = "", domain: str = "", q: str = ""):
+        return [{"id": sid, "title": f"標題{sid}"} for sid in self.texts]
+
+    def _text(self, source_id: str) -> str:
+        return self.texts.get(source_id, "")
+
+
+def _mem(n: int, router: _Mock):
+    body = "甲" * 2000
+    texts = {f"s{i:03d}": f"{body}標記{i:03d}" for i in range(n)}
+    core = SimpleNamespace(library=_Shelf(texts), router=router, workspace_id=WS, knowledge=None)
+    ids = list(texts)
+    return core, ids
+
+
+def _batches(router: _Mock) -> list[list[str]]:
+    return [[row["id"] for row in _rows(prompt)] for prompt in router.prompts]
+
+
+def _assert_grounded(result: dict, texts: dict[str, str]) -> None:
+    assert result["ok"] is True
+    assert result["logic"]
+    assert len(result["evidence"]) == len(result["logic"])
+    labels = {row["label"] for row in result["evidence"]}
+    assert labels <= LABELS
+    assert "SUPPORTED" in labels
+    for sentence, label in zip(result["logic"], result["evidence"]):
+        assert sentence["source_ids"]
+        for sid in sentence["source_ids"]:
+            assert sid in texts
+        for check in label["checks"]:
+            if check.get("ok"):
+                folded = "".join(str(check["quote"]).split())
+                assert folded and folded in "".join(texts[check["source_id"]].split())
+
+
+def test_call_ceiling_matches_the_consent_screen():
+    assert essence.call_ceiling(0) == 0
+    assert essence.call_ceiling(1) == 3
+    assert essence.call_ceiling(8) == 3
+    assert essence.call_ceiling(9) == 6
+    assert essence.call_ceiling(20) == 9
+    assert essence.call_ceiling(80) == 30
+    assert essence.call_ceiling(81) == 30
+
+
+def test_eight_sources_stay_one_call_on_an_isolated_runtime():
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    router = _Mock()
+    core.router = router
+    ids = _stage(core, 8)
+    result = essence.respond(core, {"topic": "血壓", "question": "這些來源說了什麼", "language": "zh-TW"})
+    texts = {sid: core.library._text(sid) for sid in ids}
+    assert [len(batch) for batch in _batches(router)] == [8]
+    assert set(_batches(router)[0]) == set(ids)
+    assert result["calls"] == 1
+    assert result["unread"] == []
+    assert result["partial"] is False
+    assert result["truncated"] is False
+    assert set(result["used"]) == set(ids)
+    assert 0 < result["chars_read"] < result["chars_total"]
+    _assert_grounded(result, texts)
+    assert set(result["evidence"][i]["label"] for i in range(len(result["evidence"]))) >= {"SUPPORTED", "INFERRED", "INSUFFICIENT"}
+
+
+def test_twenty_sources_are_three_batches_joined_on_the_same_mock():
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    router = _Mock()
+    core.router = router
+    ids = _stage(core, 20)
+    result = essence.respond(core, {"topic": "血壓", "question": "這些來源說了什麼", "language": "zh-TW"})
+    batches = _batches(router)
+    assert [len(batch) for batch in batches] == [8, 8, 4]
+    assert {sid for batch in batches for sid in batch} == set(ids)
+    assert result["calls"] == 3
+    assert result["unread"] == []
+    assert result["partial"] is False
+    assert set(result["used"]) == set(ids)
+    assert 0 < result["chars_read"] < result["chars_total"]
+    _assert_grounded(result, {sid: core.library._text(sid) for sid in ids})
+
+
+def test_the_thirty_first_batch_is_listed_unread():
+    router = _Mock()
+    core, ids = _mem(241, router)
+    result = essence.respond(core, {"source_ids": ids, "question": "這些來源說了什麼"})
+    assert result["ok"] is True
+    assert result["calls"] == essence.RUN_MAX_CALLS
+    assert result["partial"] is True
+    assert [row["id"] for row in result["unread"]] == [ids[-1]]
+    assert result["unread"][0]["reason"] == "call_limit"
+    assert ids[-1] not in result["used"]
+    assert set(result["used"]) == set(ids[:-1])
+    _assert_grounded(result, core.library.texts)
+
+
+def test_a_first_batch_failure_lists_every_source_and_keeps_no_sentences():
+    router = _Mock(fail_on=1)
+    core, ids = _mem(20, router)
+    result = essence.respond(core, {"source_ids": ids, "question": "這些來源說了什麼"})
+    assert result["ok"] is False
+    assert result["partial"] is True
+    assert result["error"] == "no_model"
+    assert result["logic"] == []
+    assert [row["id"] for row in result["unread"]] == ids
+
+
+def test_a_failed_batch_keeps_what_was_read_and_names_the_rest():
+    router = _Mock(fail_on=2)
+    core, ids = _mem(20, router)
+    result = essence.respond(core, {"source_ids": ids, "question": "這些來源說了什麼"})
+    assert result["ok"] is True
+    assert result["partial"] is True
+    assert result["calls"] == 2
+    assert result["used"] == ids[:8]
+    assert [row["id"] for row in result["unread"]] == ids[8:]
+    assert {row["reason"] for row in result["unread"]} == {"failed"}
+    cited = {sid for sentence in result["logic"] for sid in sentence["source_ids"]}
+    assert cited <= set(ids[:8])
+    _assert_grounded(result, core.library.texts)
+
+
+def test_a_second_batch_stays_on_the_provider_the_first_call_bound(monkeypatch):
+    """An unbound second call would ask library_call to pick again. It must not."""
+    picks = {"n": 0}
+    real = __import__("sai.models.provider_chain", fromlist=["library_call"]).library_call
+
+    def _once(router, request, **kwargs):
+        picks["n"] += 1
+        if picks["n"] > 1:
+            raise AssertionError("a later batch re-picked a provider")
+        return real(router, request, **kwargs)
+
+    monkeypatch.setattr("sai.models.provider_chain.library_call", _once)
+    router = _two_houses()
+    sources = [{"id": f"s{i}", "title": f"t{i}", "text": f"來源{i}談血壓控制的日常記錄，內容足夠核對引文。"} for i in range(9)]
+    result = essence.read_in_batches(router, sources, "血壓")
+    assert picks["n"] == 1
+    assert result["ok"] is True
+    assert result["calls"] == 2
+    assert router.providers["local_openai_compatible"].calls == []
+    assert router.providers["mock"].calls == []
+    assert len(router.providers["qwen"].calls) == 2
+
+
+def test_a_saved_row_without_the_new_fields_still_loads(tmp_path):
+    library = SimpleNamespace(file=tmp_path / "shelves.jsonl")
+    library.file.write_text("", encoding="utf-8")
+    library.page = lambda sid: {"content_hash": "present"} if sid == "a" else None
+    row = {
+        "key": "sources:a", "language": "", "question": "",
+        "deps": {"members": ["a"], "hashes": {"a": "present"}, "pipeline": "essence/3"},
+        "at": "2026-11-01T00:00:00+00:00",
+        "result": {
+            "summary": "舊", "logic": [{"text": "一句", "source_ids": ["a"]}],
+            "stances": [], "used": ["a"], "dropped": 0, "truncated": False,
+            "evidence": [], "conflicts": [], "conflicts_dropped": 0,
+        },
+    }
+    (tmp_path / "essence.jsonl").write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+    found = essence.saved(SimpleNamespace(library=library), {"source_ids": ["a"]})
+    assert found["logic"] == [{"text": "一句", "source_ids": ["a"]}]
+    assert found["stale"] is False
+
+
+def _stage(core: SaiCore, n: int) -> list[str]:
+    cid = core.collections.create(WS, "批次")["id"]
+    body = ("甲" * 1500) + "血壓控制的日常記錄"
+    for i in range(n):
+        core.collections.add_file(cid, WS, f"n{i:02d}.html", _feed(_html(f"筆記{i:02d}", f"{body}標記{i:02d}")))
+    ids = []
+    for item in core.collections.inventory(cid, WS)["items"]:
+        if item["status"] != "STAGED":
+            continue
+        sid = f"source.ingest.{item['run_id']}"
+        placed = core.library.place(sid, domain="健康", topic="血壓", title=f"筆記{len(ids):02d}", reason="test")
+        assert placed is not None
+        ids.append(sid)
+    assert len(ids) == n
+    return ids
+
+
+class _House:
+    def __init__(self, name: str, model: str) -> None:
+        self.name, self.model = name, model
+        self.calls: list[str] = []
+
+    def available(self) -> bool:
+        return True
+
+    def configured(self) -> bool:
+        return True
+
+    def generate_request(self, req: ModelRequest, model: str | None = None, **_kwargs) -> ModelResponse:
+        self.calls.append(model or self.model)
+        return ModelResponse(
+            text=_reply(req.prompt), provider=self.name, model=model or self.model,
+            status="ok", mock=self.name == "mock",
+        )
+
+    def generate(self, prompt: str, **kw) -> ModelResponse:
+        return self.generate_request(ModelRequest(prompt=prompt), **kw)
+
+
+def _two_houses() -> ModelRouter:
+    chain = ["qwen-a"]
+    cfg = {
+        "providers": {
+            "mock": {"enabled": True},
+            "qwen": {"model": chain[0], "model_chain": {"GENERAL": chain, "FAST": chain}},
+            "local_openai_compatible": {
+                "model": "other-1",
+                "model_chain": {"GENERAL": ["other-1"], "FAST": ["other-1"]},
+            },
+        },
+        "routing_rules": {"default": ["qwen", "local_openai_compatible", "mock"]},
+        "privacy_preference": {"balanced": {"allow": ["mock", "qwen", "local_openai_compatible"]}},
+    }
+    router = ModelRouter(config=cfg)
+    router.providers = {
+        "mock": _House("mock", "mock-v0"),
+        "qwen": _House("qwen", chain[0]),
+        "local_openai_compatible": _House("local_openai_compatible", "other-1"),
+    }
+    router.model_sources = {
+        "qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": chain[0]},
+        "local_openai_compatible": {"env_var": "LOCAL_MODEL", "env_model": None, "config_model": "other-1"},
+    }
+    router.apply_settings()
+    return router

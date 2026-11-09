@@ -484,6 +484,13 @@ export interface EssenceResult {
   /** One label per logic sentence, same order (LIBRARY-EVIDENCE-001). */
   evidence?: SentenceEvidence[]
   conflicts?: EssenceConflict[]
+  /** Characters of source text sent to the model, and characters in the sources. */
+  chars_read?: number
+  chars_total?: number
+  /** Sources that did not enter a finished batch. */
+  unread?: { id: string; title?: string; reason?: string }[]
+  partial?: boolean
+  calls?: number
 }
 
 export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {
