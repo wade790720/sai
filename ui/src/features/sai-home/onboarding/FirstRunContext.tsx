@@ -45,8 +45,21 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
   const sentence = (key: ChoiceKey) => {
     const { ids, other } = draft.picks[key]
     const parts = CHOICES[key].options.filter((id) => ids.includes(id)).map((id) => t(`first.context.options.${key}.${id}.fragment`))
-    if (ids.includes(OTHER) && other.trim()) parts.push(other.trim())
-    return parts.length ? t(`first.context.${key}Sentence`, { list: parts.join(t('first.context.join')) }) : ''
+    const typed = ids.includes(OTHER) ? withoutPrefix(other, key) : ''
+    // Free text alone has no fragment grammar (no article in English), so it gets its own frame.
+    const frame = key === 'profile' && !parts.length ? 'first.context.profileOtherSentence' : `first.context.${key}Sentence`
+    if (typed) parts.push(typed)
+    if (!parts.length) return ''
+    return t(frame, { list: parts.join(t('first.context.join')) })
+  }
+  // People often type the whole sentence ("我是插畫家"); drop the frame's own opening so it is not said twice.
+  const withoutPrefix = (text: string, key: ChoiceKey) => {
+    let out = text.trim()
+    for (const frame of [`first.context.${key}Sentence`, 'first.context.profileOtherSentence']) {
+      const prefix = t(frame, { list: '' }).trim()
+      if (prefix && out.toLowerCase().startsWith(prefix.toLowerCase())) out = out.slice(prefix.length).replace(/^[\s:：,，]+/, '')
+    }
+    return out
   }
   const value = (key: string) => (key === 'goal' ? draft.goal.trim() : sentence(key as ChoiceKey))
   const dirty = FIELDS.filter((f) => value(f.key) !== (saved[f.key]?.content ?? ''))
@@ -111,7 +124,11 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
               {[...options, OTHER].map((id) => (
                 <label key={id} className="sn-set-first__choice">
                   <input type={multiple ? 'checkbox' : 'radio'} name={`ctx-${key}`} checked={pick.ids.includes(id)}
-                    onChange={() => undefined} onClick={() => choose(key, id)} />
+                    onChange={() => undefined} onClick={() => choose(key, id)}
+                    onKeyDown={(e) => {
+                      // Space on a checked radio does nothing natively; match the click, which unpicks it.
+                      if (e.key === ' ' && !multiple && pick.ids.includes(id)) { e.preventDefault(); choose(key, id) }
+                    }} />
                   <span>{t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`)}</span>
                 </label>
               ))}

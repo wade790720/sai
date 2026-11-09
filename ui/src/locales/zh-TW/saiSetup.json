@@ -57,12 +57,13 @@
       "save": "寫入並繼續",
       "failed": "有 {{count}} 條沒有存成功。請再試一次。",
       "profileSentence": "我是{{list}}",
+      "profileOtherSentence": "我是{{list}}",
       "projectSentence": "我現在在做：{{list}}",
       "preferenceSentence": "回答時請{{list}}",
       "join": "、",
       "other": "其他",
       "otherLabel": "{{question}}：其他",
-      "otherExample": "請寫下你的答案",
+      "otherExample": "寫幾個字就好",
       "options": {
         "profile": {
           "engineer": {
