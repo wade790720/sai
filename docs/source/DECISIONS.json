@@ -112,5 +112,6 @@
   {"id": "ADR-111", "title": "Owner-only Windows desktop shell starts or attaches to the existing Python runtime", "status": "accepted", "date": "2026-11-07", "area": "architecture", "file": "decisions/ADR-111.json"},
   {"id": "ADR-112", "title": "Claim store: a claim has its own id and is linked to the topics its evidence came from; adoption and evidence are kept apart; counts only semantic support; equivalence passes the guard; one operation per line", "status": "accepted", "date": "2026-11-08", "area": "knowledge", "file": "decisions/ADR-112.json"},
   {"id": "ADR-116", "title": "An optional one-way archive copies original bytes into a folder; the shelf stays the store", "status": "accepted", "date": "2026-11-09", "area": "knowledge", "file": "decisions/ADR-116.json"},
-  {"id": "ADR-117", "title": "A library shelf is its domain and topic; shelf numbers are gone", "status": "accepted", "date": "2026-11-09", "area": "knowledge", "file": "decisions/ADR-117.json"}
+  {"id": "ADR-117", "title": "A library shelf is its domain and topic; shelf numbers are gone", "status": "accepted", "date": "2026-11-09", "area": "knowledge", "file": "decisions/ADR-117.json"},
+  {"id": "ADR-115", "title": "A refined document rearranges one source into body, empty editor notes, and references; it is never evidence", "status": "accepted", "date": "2026-11-09", "area": "knowledge", "file": "decisions/ADR-115.json"}
 ]

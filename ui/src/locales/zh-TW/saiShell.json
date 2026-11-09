@@ -533,13 +533,42 @@
       "addAlias": "＋ 加上別名",
       "aliasHint": "搜尋認得別名。",
       "siblings": "同書架的其他來源",
-      "noSiblings": "這個書架上沒有其他來源。"
+      "noSiblings": "這個書架上沒有其他來源。",
+      "refine": "整編",
+      "refineConsent": "來源「{{title}}」會送到 {{provider}}，模型鏈：{{chain}}。這一次最多呼叫 {{calls}} 次。只用在這一次整編，不會改用其他服務，也不會到外面找別的內容。",
+      "refineAgree": "我同意把上面寫的內容送給模型",
+      "refineSend": "送出並整編",
+      "refineFailed": "整編失敗。",
+      "refineStale": "來源在整編之後變了，所以這份提煉稿可能過時。",
+      "refinePartial": "這次只完成一部分。再按一次整編會只送還沒有答案的段落。",
+      "openRefined": "打開提煉稿",
+      "refined": "已提煉",
+      "unrevised": "未重編",
+      "refinedTitle": "提煉稿",
+      "refinedBody": "正文",
+      "editorNotes": "編者補充",
+      "noEditorNotes": "還沒有補充",
+      "references": "參考文獻",
+      "omitted": "編者省略",
+      "noOmitted": "沒有省略的段落。",
+      "seeOriginal": "看原文",
+      "insufficient": "證據不足",
+      "refinedNotFound": "找不到這份提煉稿。",
+      "refinedLoading": "正在讀取提煉稿⋯",
+      "refineError": {
+        "consent_mismatch": "同意內容和現在的預覽不一致，請重新打開整編。",
+        "consent_required": "要先同意，我才會送出。",
+        "no_model": "現在沒有可用的模型服務。",
+        "no_text": "這份來源沒有可讀文字。",
+        "failed": "整編失敗。"
+      }
     },
     "crumb": {
       "intake": "新進來源",
       "reorg": "整理提議",
       "shelf": "書架",
-      "source": "來源"
+      "source": "來源",
+      "refined": "提煉稿"
     },
     "ess": {
       "tag": {

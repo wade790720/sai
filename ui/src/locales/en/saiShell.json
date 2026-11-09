@@ -533,13 +533,42 @@
       "addAlias": "+ Add alias",
       "aliasHint": "Search knows aliases.",
       "siblings": "Other sources on this shelf",
-      "noSiblings": "There are no other sources on this shelf."
+      "noSiblings": "There are no other sources on this shelf.",
+      "refine": "Refine",
+      "refineConsent": "Source “{{title}}” will be sent to {{provider}}, model chain: {{chain}}. At most {{calls}} calls this time. Only for this refine; no other provider and no outside search.",
+      "refineAgree": "I agree to send the above to the model",
+      "refineSend": "Send and refine",
+      "refineFailed": "Refine failed.",
+      "refineStale": "The source changed after this refine, so the draft may be out of date.",
+      "refinePartial": "Only part of this refine finished. Running again sends only the unanswered windows.",
+      "openRefined": "Open refined draft",
+      "refined": "Refined",
+      "unrevised": "Not rearranged",
+      "refinedTitle": "Refined draft",
+      "refinedBody": "Body",
+      "editorNotes": "Editor notes",
+      "noEditorNotes": "No notes yet",
+      "references": "References",
+      "omitted": "Omitted by the editor",
+      "noOmitted": "Nothing was omitted.",
+      "seeOriginal": "See original",
+      "insufficient": "Not enough evidence",
+      "refinedNotFound": "This refined draft was not found.",
+      "refinedLoading": "Loading refined draft…",
+      "refineError": {
+        "consent_mismatch": "The consent no longer matches the preview. Open refine again.",
+        "consent_required": "Consent is required before sending.",
+        "no_model": "No model provider is available.",
+        "no_text": "This source has no readable text.",
+        "failed": "Refine failed."
+      }
     },
     "crumb": {
       "intake": "New sources",
       "reorg": "Suggestions",
       "shelf": "Shelf",
-      "source": "Source"
+      "source": "Source",
+      "refined": "Refined draft"
     },
     "ess": {
       "tag": {

@@ -10,6 +10,8 @@ export interface LibraryTopic {
   count: number
   /** The claim store's topic id; null while the topic has no claim yet (ADR-112). */
   topic_id?: string | null
+  /** SAI-353: current refined documents on this shelf vs source count. */
+  refined?: { done: number; total: number }
 }
 
 export interface LibraryDomain {
@@ -37,6 +39,8 @@ export interface LibrarySource {
   topic: string
   /** The keys a Knowledge object cites this source by: its id, and for an upload its folder key. */
   refs?: string[]
+  /** SAI-353: current refined document for this source, when one exists. */
+  refined?: { id: string; stale: boolean; status?: string } | null
 }
 
 export interface LibraryGrown {

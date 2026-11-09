@@ -1117,7 +1117,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(405, {"ok": False, "error": "method"})
             return
         if method == "GET" and path == "/v1/library":
-            self._json(200, {"ok": True, **library.tree()})
+            tree = library.tree()
+            from sai.runtime import refine as refine_mod
+
+            counts = refine_mod.topic_counts(library)
+            for domain in tree.get("domains") or []:
+                for topic in domain.get("topics") or []:
+                    key = (str(domain.get("domain") or ""), str(topic.get("topic") or ""))
+                    topic["refined"] = counts.get(key) or {"done": 0, "total": int(topic.get("count") or 0)}
+            self._json(200, {"ok": True, **tree})
+            return
+        if path.startswith("/v1/library/refined/"):
+            from sai.runtime import refine as refine_mod
+
+            refined_id = unquote(path[len("/v1/library/refined/"):]).strip("/")
+            if method != "GET" or not refined_id or "/" in refined_id or "\\" in refined_id:
+                self._json(404 if method == "GET" else 405, {"ok": False, "error": "not_found" if method == "GET" else "method"})
+                return
+            found = refine_mod.by_id(library, refined_id)
+            if found is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            self._json(200, {"ok": True, "refined": found})
             return
         if method == "POST" and path == "/v1/library/order":
             body = data or {}
@@ -1153,6 +1174,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 items = [row for row in items if row.get("active")]
             elif want_active in ("0", "false", "shelf", "inactive"):
                 items = [row for row in items if not row.get("active")]
+            from sai.runtime import refine as refine_mod
+
+            flags = refine_mod.source_flags(library, [str(row.get("id") or "") for row in items])
+            for row in items:
+                row["refined"] = flags.get(str(row.get("id") or ""))
             self._json(200, {
                 "ok": True,
                 "count": len(items),
@@ -1253,6 +1279,31 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             result = understand.respond(library, reorg.router, route, source_id, data or {})
             status = {"consent_required": 400, "consent_mismatch": 409, "already_running": 409}.get(str(result.get("error")), 200)
+            self._json(status, result)
+            return
+        if rest.endswith("/refine"):
+            from sai.runtime import refine as refine_mod
+
+            source_id = rest[: -len("/refine")].strip("/")
+            reorg = getattr(core, "library_reorg", None)
+            if not source_id or "/" in source_id or "\\" in source_id or library.page(source_id) is None or reorg is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            reorg.router = getattr(core, "router", None)
+            route = reorg.route()
+            if method == "GET":
+                self._json(200, {
+                    "ok": True,
+                    "preview": refine_mod.preview(library, reorg.router, route, source_id),
+                    "result": refine_mod.saved(library, source_id),
+                })
+                return
+            if method != "POST":
+                self._json(405, {"ok": False, "error": "method"})
+                return
+            result = refine_mod.respond(library, reorg.router, route, source_id, data or {})
+            status = {"consent_required": 400, "consent_mismatch": 409, "already_running": 409,
+                      "no_model": 400, "no_text": 400, "not_found": 404}.get(str(result.get("error")), 200)
             self._json(status, result)
             return
         if method == "GET" and rest.endswith("/original"):

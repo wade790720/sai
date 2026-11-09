@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.41"
+  version: "0.42"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-09 (SAI-353, ADR-115): version 0.42. A source-page consent
+    rearranges one source into a refined document (body, empty editor notes,
+    references). The body adds no new facts; failed citations stay labelled
+    證據不足; uncited segments are listed as 編者省略. The draft is never
+    evidence. The star map topic shows 已提煉 x／y.
     2026-11-09 (SAI-354, ADR-116; SAI-357, ADR-117): version 0.41.
     An optional one-way archive copies this Workspace's original bytes into
     a folder the person names (off by default; domain and topic prefixes are

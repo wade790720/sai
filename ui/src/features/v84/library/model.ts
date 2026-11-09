@@ -8,13 +8,15 @@ import type { TFunction } from 'i18next'
 import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
 import { UNCLASSIFIED, type EvidenceLabel, type LibraryDomain, type LibrarySource, type LibraryTree } from '../../sai-home/knowledge/library/model'
 
-export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg'
+export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg' | 'refined'
 
 export interface LibraryRoute {
   view: LibraryView
   shelf: string | null
   source: string | null
   domain: string | null
+  /** Refined document id when view is `refined`. */
+  refined?: string | null
 }
 
 const STAGED_PREFIX = 'source.ingest.'
@@ -61,6 +63,9 @@ export interface MapTopic {
   n: number
   /** Set only for a shelf topic. Opening it shows that shelf's source list. */
   shelf?: string
+  /** SAI-353: refined count on a shelf topic (已提煉 done／total). */
+  refinedDone?: number
+  refinedTotal?: number
 }
 
 /** One star-map domain. A shelf and a formal domain with the same name are one of these. */
@@ -100,7 +105,14 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
     if (domain.domain === UNCLASSIFIED) continue
     const topics: MapTopic[] = domain.topics.filter((t) => t.topic).map((t) => {
       const key = shelfKey(domain.domain, t.topic)
-      return { id: key, label: t.topic, n: t.count, shelf: key }
+      return {
+        id: key,
+        label: t.topic,
+        n: t.count,
+        shelf: key,
+        refinedDone: t.refined?.done ?? 0,
+        refinedTotal: t.refined?.total ?? t.count,
+      }
     })
     const existing = byLabel.get(domain.domain)
     if (existing) {
@@ -316,6 +328,9 @@ export function crumbs(route: LibraryRoute, ctx: {
       ...(shelf ? [{ label: shelf.topic || shelf.domain, route: `shelf:${shelf.key}` }] : []),
       { label: found?.title ?? t('library.crumb.source'), route: `src:${route.source}` },
     ]
+  }
+  if (route.view === 'refined' && route.refined) {
+    return [{ label: t('library.crumb.refined'), route: `refined:${route.refined}` }]
   }
   return []
 }
