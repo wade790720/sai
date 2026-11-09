@@ -833,6 +833,25 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
         self._finish_response_lifecycle()
 
+    def _library_archive_zip(self, export: Any) -> None:
+        """GET /v1/library/archive.zip. Same names as the folder. This Workspace only."""
+        if not self._ui_request_allowed():
+            self._json(403, {"ok": False, "error": "forbidden_origin"})
+            return
+        body = export.zip_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/zip")
+        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''Sai-archive.zip")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "private, no-store")
+        self._cors()
+        self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+        self.send_header("Content-Length", str(len(body)))
+        self._send_connection_header()
+        self.end_headers()
+        self.wfile.write(body)
+        self._finish_response_lifecycle()
+
     def _attachment_preview(self, core: Any, attachment_id: str) -> None:
         """RUNTIME-CHAT-003D: a small thumbnail of an IMAGE attachment — the
         003C sanitizer's pixel-only re-encode (no EXIF/GPS/ICC), never the
@@ -1069,6 +1088,33 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         library = getattr(core, "library", None)
         if library is None:
             self._json(404, {"ok": False, "error": "not_found"})
+            return
+        export = getattr(library, "archive_export", None)
+        if path in ("/v1/library/archive", "/v1/library/archive.zip"):
+            if export is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            if method == "GET" and path == "/v1/library/archive.zip":
+                self._library_archive_zip(export)
+                return
+            if method == "GET" and path == "/v1/library/archive":
+                self._json(200, {"ok": True, **export.status()})
+                return
+            if method == "POST" and path == "/v1/library/archive":
+                body = data or {}
+                enabled = body.get("enabled")
+                folder = body.get("path") if "path" in body else None
+                try:
+                    status = export.update(
+                        enabled=None if enabled is None else bool(enabled),
+                        path=None if folder is None else str(folder),
+                    )
+                except ValueError:
+                    self._json(400, {"ok": False, "error": "path"})
+                    return
+                self._json(200, {"ok": True, **status})
+                return
+            self._json(405, {"ok": False, "error": "method"})
             return
         if method == "GET" and path == "/v1/library":
             self._json(200, {"ok": True, **library.tree()})

@@ -520,6 +520,32 @@ export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBas
   return { blob: await res.blob(), name, inline: disposition.toLowerCase().startsWith('inline') }
 }
 
+/** One-way folder copy of originals, plus the zip of the same shape. */
+export interface ArchiveStatus {
+  enabled: boolean
+  path: string
+  default_path: string
+  path_is_default: boolean
+  last_error: string
+  modified: string[]
+  blocked: string[]
+}
+
+export async function runtimeArchive(): Promise<ArchiveStatus> {
+  return fetchJson<ArchiveStatus>('/v1/library/archive')
+}
+
+export async function runtimeSetArchive(change: { enabled?: boolean; path?: string }): Promise<ArchiveStatus> {
+  return fetchJson<ArchiveStatus>('/v1/library/archive', { method: 'POST', body: JSON.stringify(change) })
+}
+
+export async function runtimeArchiveZip(): Promise<Blob> {
+  const res = await fetch(`${getRuntimeApiBase()}/v1/library/archive.zip`)
+  noteRuntimeReachable()
+  if (!res.ok) throw await httpError(res)
+  return res.blob()
+}
+
 /** Owner 2026-10-28: the Owner's own display name for a source. The original title stays. */
 export async function runtimeLibraryRename(id: string, title: string): Promise<void> {
   await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/title`, { method: 'POST', body: JSON.stringify({ title }) })

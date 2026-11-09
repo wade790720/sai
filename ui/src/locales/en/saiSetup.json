@@ -16,7 +16,7 @@
     "tour": {
       "title": "What Sai is",
       "lead": "Sai helps you organise what you read and remembers what you tell it. Today it has:",
-      "library": "Library",
+      "library": "Archive",
       "libraryBody": "Import documents. The original stays, and each source gets a code and a shelf.",
       "chat": "Chat",
       "chatBody": "Ask Sai directly. Answers cite their sources.",
@@ -201,6 +201,18 @@
   "settings": {
     "title": "Settings",
     "replay": "Show first-run setup again"
+  },
+  "archive": {
+    "title": "Archive folder",
+    "lead": "When on, Sai writes originals one way into this folder. The default is your Documents folder. Changes in the folder are not read back.",
+    "toggle": "Export to a folder",
+    "path": "Folder path",
+    "save": "Save path",
+    "saving": "Saving",
+    "download": "Download all originals (zip)",
+    "modified": "You changed these files, so they were not overwritten or deleted:",
+    "blocked": "Something else is already at these paths, so nothing was written:",
+    "unread": "The archive settings could not be read."
   },
   "extension": {
     "title": "Browser extension",

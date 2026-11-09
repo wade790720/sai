@@ -97,7 +97,7 @@ describe('first run', () => {
     stub()
     await draw()
     expect(heading()).toBe('Sai 是什麼')
-    expect(document.body.textContent).toContain('圖書館')
+    expect(document.body.textContent).toContain('檔案庫')
     await click('下一步')
     expect(heading()).toBe('連結社群')
     await click('略過')

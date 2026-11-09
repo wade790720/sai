@@ -47,7 +47,7 @@
     "check": "Check again"
   },
   "mix": {
-    "library": "Library",
+    "library": "Archive",
     "personal": "Personal context",
     "web": "Web",
     "model": "The model's own knowledge, no cited source",

@@ -202,7 +202,7 @@ describe('source page', () => {
     stub([])
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
-    expect(el.querySelector('.over')?.textContent).toBe('圖書館 · 11 邊界 · 11.01')
+    expect(el.querySelector('.over')?.textContent).toBe('檔案庫 · 11 邊界 · 11.01')
     expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
     expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
     expect(el.querySelector('.lrev a')?.getAttribute('data-go')).toBe('src:a0')

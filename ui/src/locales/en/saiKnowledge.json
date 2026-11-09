@@ -154,7 +154,7 @@
     "phase": {
       "phase1": "Two models think on their own",
       "phase2": "Web check",
-      "phase3": "Compare with your Library",
+      "phase3": "Compare with your Archive",
       "phase4": "Judge each claim",
       "phase5": "Write the article"
     },
@@ -180,7 +180,7 @@
     "failed": "The timeline could not be read. Check that Sai is running.",
     "retry": "Try again",
     "empty": "Sai has not recorded any change yet.",
-    "emptyNext": "Import your first source in the library →",
+    "emptyNext": "Import your first source in the archive →",
     "more": "Load earlier changes",
     "olderFailed": "Earlier changes could not be read.",
     "end": "No earlier changes.",
