@@ -1,8 +1,9 @@
-"""ESSENCE-SYNTHESIS-001. One bounded reading of at most eight sources.
+"""ESSENCE-SYNTHESIS-001. One reading of a topic's sources, eight at a time.
 
-The catalogue is data. The reply is one JSON object. Nothing is stored and
-nothing already written is changed. A stance whose source id is not in the
-catalogue is dropped.
+Each model call sees at most eight passages. A longer list is split into
+batches, and the batch results are joined without another model call, so the
+join cannot add text the batches did not already take from the sources.
+The catalogue is data. A stance whose source id is not in the catalogue is dropped.
 """
 
 from __future__ import annotations
@@ -101,8 +102,19 @@ def passage_limit(count: int) -> int:
     return max(280, min(PASSAGE_CHARS, 2000 // n))
 
 
-#: One essence run may call the model at most this many times (pack shrink + truncate retry).
+#: One batch may call the model at most this many times (pack shrink + truncate retry).
 ESSENCE_MAX_CALLS = 3
+#: One extraction, batches included, stops here. Sources past the cap are listed, not dropped.
+RUN_MAX_CALLS = 30
+
+
+def call_ceiling(count: int) -> int:
+    """Most calls one extraction of `count` sources can make. The consent screen shows this."""
+    n = max(0, int(count or 0))
+    if n <= 0:
+        return 0
+    batches = (n + MAX_SOURCES - 1) // MAX_SOURCES
+    return min(RUN_MAX_CALLS, batches * ESSENCE_MAX_CALLS)
 
 
 def pack_attempts(sources: list[dict[str, Any]]) -> list[tuple[list[dict[str, Any]], int, tuple[int, ...]]]:
@@ -252,18 +264,41 @@ def _truncated_empty(response: Any) -> bool:
     return (not text) and bool(getattr(response, "truncated", False) or getattr(response, "finish_reason", None) == "length")
 
 
-def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None) -> dict[str, Any]:
-    """Bound model calls; shrink the catalogue on the same provider when TPM is tight. Never writes.
+def _stamp(result: dict[str, Any], *, calls: int, chars_read: int,
+           provider: Optional[str], models: Optional[list[str]]) -> dict[str, Any]:
+    """Call count and the passage characters actually sent. Provider stays off the saved row."""
+    result["calls"] = calls
+    result["chars_read"] = chars_read
+    if provider:
+        result["provider"] = provider
+    if models:
+        result["models"] = list(models)
+    return result
+
+
+def synthesize(
+    router: Any,
+    sources: list[dict[str, Any]],
+    question: str = "",
+    language: str | None = None,
+    *,
+    provider: Optional[str] = None,
+    models: Optional[list[str]] = None,
+    call_cap: Optional[int] = None,
+) -> dict[str, Any]:
+    """One batch. Bound model calls; shrink the catalogue on the same provider when TPM is tight.
 
     LIBRARY-ESSENCE-PROVIDER-BIND-001: the first library_call's provider is fixed for every
     later pack and truncate retry. That provider's chain failing returns rate_limited /
-    no_model; another provider never sees the catalogue text.
+    no_model; another provider never sees the catalogue text. `provider` continues a
+    previous batch on that same provider. `call_cap` is the calls this batch may still spend.
     """
     from sai.models.provider_chain import CHAIN_USED_UP, provider_chain
     from sai.models.schema import ProviderErrorCode
 
+    cap = ESSENCE_MAX_CALLS if call_cap is None else max(0, min(ESSENCE_MAX_CALLS, int(call_cap)))
     if not sources:
-        return _empty("no_sources", [])
+        return _stamp(_empty("no_sources", []), calls=0, chars_read=0, provider=provider, models=models)
     system = ESSENCE_SYSTEM + language_rule(language)
     last_error = "no_model"
     used: list[str] = []
@@ -271,22 +306,25 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
     rows: list[dict[str, str]] = []
     parsed = None
     offered = min(len(sources), MAX_SOURCES)
-    bound_provider: Optional[str] = None
-    bound_models: list[str] = []
+    bound_provider = provider
+    bound_models = list(models or [])
     calls = 0
+
+    def finish(result: dict[str, Any], *, chars_read: int = 0) -> dict[str, Any]:
+        return _stamp(result, calls=calls, chars_read=chars_read, provider=bound_provider, models=bound_models)
 
     for subset, limit, budgets in pack_attempts(sources):
         rows = catalogue(subset, question, limit=limit)
         used = [row["id"] for row in rows]
         if not rows:
-            return _empty("no_sources", [])
+            return finish(_empty("no_sources", []))
         prompt = f"QUESTION:\n{question}\n\nCATALOGUE:\n" + "\n".join(
             json.dumps(row, ensure_ascii=False) for row in rows
         )
         pack_refused = False
         for index, budget in enumerate(budgets):
-            if calls >= ESSENCE_MAX_CALLS:
-                return _empty("failed", used)
+            if calls >= cap:
+                return finish(_empty("failed", used))
             request = ModelRequest(
                 prompt=prompt, system=system, capability=Capability.FAST.value,
                 temperature=0, max_tokens=budget, metadata={"purpose": "essence"},
@@ -296,7 +334,7 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
                     router, request, provider=bound_provider, models=bound_models or None,
                 )
             except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
-                return _empty("no_model", used)
+                return finish(_empty("no_model", used))
             calls += 1
             if bound_provider is None:
                 name = getattr(response, "provider", None)
@@ -305,7 +343,7 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
                     bound_models = provider_chain(router, bound_provider, request.capability)
             if getattr(response, "status", "ok") != "ok":
                 if (getattr(response, "metadata", None) or {}).get("chain_used_up"):
-                    return _empty(CHAIN_USED_UP, used)
+                    return finish(_empty(CHAIN_USED_UP, used))
                 code = getattr(response, "error_code", None)
                 # This provider cannot answer now: stop. Do not re-pick another house.
                 if code in {
@@ -313,33 +351,124 @@ def synthesize(router: Any, sources: list[dict[str, Any]], question: str = "", l
                     ProviderErrorCode.TIMEOUT.value,
                 }:
                     err = "rate_limited" if code == ProviderErrorCode.RATE_LIMITED.value else "no_model"
-                    return _empty(err, used)
-                return _empty("no_model", used)
+                    return finish(_empty(err, used))
+                return finish(_empty("no_model", used))
             parsed = parse(getattr(response, "text", "") or "", {row["id"] for row in rows})
             if parsed is not None:
                 logic, stances, dropped, logic_dropped = parsed
                 materials = materials_for(rows)
                 labels = [evidence(item.pop("_raw"), item, materials) for item in logic]
                 conflicts, conflicts_dropped = check_conflicts(getattr(response, "text", "") or "", materials)
-                return {
+                return finish({
                     "ok": True, "error": None,
                     "summary": summary_of(getattr(response, "text", "") or ""),
                     "logic": logic, "stances": stances,
                     "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
                     "evidence": labels, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
-                    # Fewer passages than the topic offered, to fit the route's TPM.
+                    # Fewer passages than this batch offered, to fit the route's TPM.
                     "truncated": len(used) < offered,
-                }
+                }, chars_read=sum(len(row.get("text") or "") for row in rows))
             last_error = "no_logic"
             # Reasoning models can burn the budget on hidden tokens; try more room once.
-            if index + 1 < len(budgets) and _truncated_empty(response) and calls < ESSENCE_MAX_CALLS:
+            if index + 1 < len(budgets) and _truncated_empty(response) and calls < cap:
                 continue
             pack_refused = True
             break
         if not pack_refused:
             break
 
-    return _empty(last_error, used)
+    return finish(_empty(last_error, used))
+
+
+def _unread(source: dict[str, Any], reason: str) -> dict[str, str]:
+    sid = str(source.get("id") or "")
+    return {"id": sid, "title": str(source.get("title") or sid), "reason": reason}
+
+
+def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """One result from batch results. No model call: a rewrite could add text the sources never held."""
+    logic: list[dict[str, Any]] = []
+    evidence_rows: list[dict[str, Any]] = []
+    stances: list[dict[str, str]] = []
+    seen: set[str] = set()
+    conflicts: list[dict[str, Any]] = []
+    summaries: list[str] = []
+    used: list[str] = []
+    dropped = logic_dropped = conflicts_dropped = 0
+    for part in parts:
+        logic.extend(part.get("logic") or [])
+        evidence_rows.extend(part.get("evidence") or [])
+        for stance in part.get("stances") or []:
+            sid = str(stance.get("source_id") or "")
+            if sid and sid not in seen:
+                seen.add(sid)
+                stances.append(stance)
+        conflicts.extend(part.get("conflicts") or [])
+        summary = str(part.get("summary") or "").strip()
+        if summary:
+            summaries.append(summary)
+        for sid in part.get("used") or []:
+            if sid not in used:
+                used.append(sid)
+        dropped += int(part.get("dropped") or 0)
+        logic_dropped += int(part.get("logic_dropped") or 0)
+        conflicts_dropped += int(part.get("conflicts_dropped") or 0)
+    return {
+        "ok": True, "error": None,
+        "summary": "\n\n".join(summaries),
+        "logic": logic, "stances": stances,
+        "dropped": dropped, "logic_dropped": logic_dropped, "used": used,
+        "evidence": evidence_rows, "conflicts": conflicts, "conflicts_dropped": conflicts_dropped,
+    }
+
+
+def read_in_batches(router: Any, sources: list[dict[str, Any]], question: str = "", language: str | None = None) -> dict[str, Any]:
+    """Every source enters one batch of at most eight. Stop at RUN_MAX_CALLS and list what was not read.
+
+    A failed batch leaves that batch and every later source unread. Finished batches stay,
+    so the caller gets a partial result instead of nothing.
+    """
+    groups = [sources[i:i + MAX_SOURCES] for i in range(0, len(sources), MAX_SOURCES)]
+    remaining = RUN_MAX_CALLS
+    provider: Optional[str] = None
+    models: Optional[list[str]] = None
+    done: list[dict[str, Any]] = []
+    unread: list[dict[str, str]] = []
+    stopped = "failed"
+    for index, group in enumerate(groups):
+        if remaining < 1:
+            unread.extend(_unread(src, "call_limit") for later in groups[index:] for src in later)
+            break
+        out = synthesize(
+            router, group, question, language,
+            provider=provider, models=models, call_cap=min(ESSENCE_MAX_CALLS, remaining),
+        )
+        remaining = max(0, remaining - int(out.get("calls") or 0))
+        if provider is None and out.get("provider"):
+            provider = str(out["provider"])
+            models = list(out.get("models") or []) or None
+        if not out.get("ok"):
+            stopped = str(out.get("error") or "failed")
+            unread.extend(_unread(src, "failed") for later in groups[index:] for src in later)
+            break
+        used = set(out.get("used") or [])
+        for src in group:
+            if str(src.get("id") or "") not in used:
+                unread.append(_unread(src, "not_sent"))
+        done.append(out)
+    calls = RUN_MAX_CALLS - remaining
+    chars_read = sum(int(part.get("chars_read") or 0) for part in done)
+    if not done:
+        result = _empty(stopped, [])
+        result.update(calls=calls, chars_read=0, unread=unread, partial=True, truncated=True)
+        return result
+    merged = _merge(done)
+    merged["calls"] = calls
+    merged["chars_read"] = chars_read
+    merged["unread"] = unread
+    merged["partial"] = bool(unread)
+    merged["truncated"] = bool(unread) or any(part.get("truncated") for part in done)
+    return merged
 
 
 # -- WS-D evidence labels (LIBRARY-EVIDENCE-001) -------------------------------------
@@ -453,23 +582,23 @@ def locate_quotes(library: Any, result: dict[str, Any]) -> None:
                 check.update(found)
 
 
-def _passage(core: Any, source_id: str, query: str = "") -> str:
+def _full_text(core: Any, source_id: str) -> str:
     """The source's text: active segments, else its staged text (Library._text, scope-checked).
 
     A staged source used to give an empty passage, so no quote could ever be checked.
+    The passage sent to the model is a slice of this. The result reports both lengths.
     """
     library = getattr(core, "library", None)
     knowledge = getattr(core, "knowledge", None)
-    text = ""
     try:
         if library is not None:
-            text = library._text(source_id)
-        elif knowledge is not None:
+            return library._text(source_id) or ""
+        if knowledge is not None:
             segments = knowledge.get_segments(source_id, scope_id=core.workspace_id)
-            text = "\n\n".join(str(getattr(seg, "text", "") or "") for seg in segments)
+            return "\n\n".join(str(getattr(seg, "text", "") or "") for seg in segments)
     except Exception:  # noqa: BLE001 — an unreadable source is absent, not a crash
         return ""
-    return select_passage(text, query)
+    return ""
 
 
 def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
@@ -498,19 +627,32 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         wanted = library.one_per_document(wanted)
 
     query = question or topic
-    sources: list[dict[str, str]] = []
+    sources: list[dict[str, Any]] = []
     for sid in wanted:
         if library is None or library.page(sid) is None:
             continue
         page = library.page(sid)
+        full = _full_text(core, sid)
         sources.append({
             "id": sid,
             "title": str(page.get("title") or sid),
-            "text": _passage(core, sid, query),
+            "text": select_passage(full, query),
+            "chars_total": len(full),
         })
-    result = synthesize(getattr(core, "router", None), sources, question or topic, body.get("language"))
-    # Over MAX_SOURCES, or a tighter pack that dropped sources to fit the route's TPM.
-    result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
+    router = getattr(core, "router", None)
+    if len(sources) <= MAX_SOURCES:
+        result = synthesize(router, sources, question or topic, body.get("language"))
+        # A request that names more ids than exist still says so. A real list of at most
+        # eight keeps the old single-call flow, including a tighter pack's truncated flag.
+        result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
+        result.setdefault("unread", [])
+        result.setdefault("partial", False)
+    else:
+        result = read_in_batches(router, sources, question or topic, body.get("language"))
+    result["chars_total"] = sum(int(src.get("chars_total") or 0) for src in sources)
+    result.setdefault("chars_read", 0)
+    result.setdefault("unread", [])
+    result.setdefault("calls", 0)
     if result.get("ok") and library is not None:
         locate_quotes(library, result)
     if result.get("ok"):
@@ -582,7 +724,11 @@ def _quietly(fn: Any, *args: Any) -> Any:
 # -- saved results (Owner 2026-10-28: an essence shows again when its topic or source opens) --
 
 _SAVE_LOCK = threading.Lock()
-_KEPT = ("summary", "logic", "stances", "used", "dropped", "logic_dropped", "truncated", "evidence", "conflicts", "conflicts_dropped")
+_KEPT = (
+    "summary", "logic", "stances", "used", "dropped", "logic_dropped", "truncated",
+    "evidence", "conflicts", "conflicts_dropped",
+    "chars_read", "chars_total", "unread", "partial", "calls",
+)
 
 
 def target_key(body: dict[str, Any]) -> Optional[str]:

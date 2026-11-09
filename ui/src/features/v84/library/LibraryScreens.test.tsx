@@ -156,6 +156,8 @@ describe('shelf essence', () => {
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: '11' }, lib)
     await click(el.querySelector('[data-testid="v85-essence-ask"]'))
+    expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('2 份')
+    expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('3 次')
     await click(el.querySelector('[data-testid="v85-essence-go"]'))
     expect(calls.filter((c) => c.method === 'POST')).toEqual([])
     expect(el.textContent).toContain('要先勾選同意，我才會送出。')
@@ -167,6 +169,22 @@ describe('shelf essence', () => {
     expect(posts[0].body).toMatchObject({ topic: '邊界' })
     expect(lib.setEssence).toHaveBeenCalled()
     expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')).toHaveLength(3)
+  })
+
+  it('shows how many characters were read, and names sources the run did not finish', async () => {
+    stub([], {
+      essence: {
+        ...saved,
+        chars_read: 280,
+        chars_total: 4000,
+        partial: true,
+        unread: [{ id: 'missing', title: '還沒讀的筆記' }],
+      },
+    })
+    const el = await draw({ view: 'shelf', shelf: '11' }, store())
+    expect(el.querySelector('[data-testid="v85-essence-coverage"]')?.textContent).toContain('280')
+    expect(el.querySelector('[data-testid="v85-essence-coverage"]')?.textContent).toContain('4000')
+    expect(el.querySelector('[data-testid="v85-essence-unread"]')?.textContent).toContain('還沒讀的筆記')
   })
 })
 

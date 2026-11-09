@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
 import {
-  catalog, crumbs, domainKey, essenceState, findShelf, mapSkeleton, monthDay, needs, recent, refIndex, searchLine, shelfKey, shelfOfSource,
+  catalog, crumbs, domainKey, essenceCallCeiling, essenceState, findShelf, mapSkeleton, monthDay, needs, recent, refIndex, searchLine, shelfKey, shelfOfSource,
   sourceIdOf, sourceKey, spines, stagedRunId, totals,
 } from './model'
 
@@ -169,6 +169,18 @@ describe('search line, breadcrumb and dates', () => {
     expect(monthDay('2026-11-05T08:00:00Z')).toBe('11/5')
     expect(monthDay(null)).toBe('')
     expect(monthDay('soon')).toBe('')
+  })
+})
+
+describe('essence call ceiling', () => {
+  it('is three calls for one batch, and never more than thirty', () => {
+    expect(essenceCallCeiling(0)).toBe(0)
+    expect(essenceCallCeiling(1)).toBe(3)
+    expect(essenceCallCeiling(8)).toBe(3)
+    expect(essenceCallCeiling(9)).toBe(6)
+    expect(essenceCallCeiling(20)).toBe(9)
+    expect(essenceCallCeiling(80)).toBe(30)
+    expect(essenceCallCeiling(81)).toBe(30)
   })
 })
 
