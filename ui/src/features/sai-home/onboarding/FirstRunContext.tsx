@@ -45,8 +45,26 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
   const sentence = (key: ChoiceKey) => {
     const { ids, other } = draft.picks[key]
     const parts = CHOICES[key].options.filter((id) => ids.includes(id)).map((id) => t(`first.context.options.${key}.${id}.fragment`))
-    if (ids.includes(OTHER) && other.trim()) parts.push(other.trim())
-    return parts.length ? t(`first.context.${key}Sentence`, { list: parts.join(t('first.context.join')) }) : ''
+    const typed = ids.includes(OTHER) ? withoutPrefix(other, key) : ''
+    // Free text alone has no fragment grammar (no article in English), so it gets its own frame.
+    const frame = key === 'profile' && !parts.length ? 'first.context.profileOtherSentence' : `first.context.${key}Sentence`
+    if (typed) parts.push(typed)
+    if (!parts.length) return ''
+    return t(frame, { list: parts.join(t('first.context.join')) })
+  }
+  // People often type the whole sentence ("我是插畫家"); drop the frame's own opening so it is not said twice.
+  const withoutPrefix = (text: string, key: ChoiceKey) => {
+    let out = text.trim()
+    const frames = key === 'profile' ? ['first.context.profileSentence', 'first.context.profileOtherSentence'] : [`first.context.${key}Sentence`]
+    for (const frame of frames) {
+      // Without its closing colon, so "我現在在做一個 app" matches "我現在在做：" too.
+      const prefix = t(frame, { list: '' }).replace(/[\s:：,，]+$/, '')
+      const rest = out.slice(prefix.length)
+      // A Latin prefix must end on a word boundary: "I amateur" is not "I am" + "ateur".
+      const boundary = !/[a-z]$/i.test(prefix) || !/^[a-z]/i.test(rest)
+      if (prefix && boundary && out.toLowerCase().startsWith(prefix.toLowerCase())) out = rest.replace(/^[\s:：,，]+/, '')
+    }
+    return out
   }
   const value = (key: string) => (key === 'goal' ? draft.goal.trim() : sentence(key as ChoiceKey))
   const dirty = FIELDS.filter((f) => value(f.key) !== (saved[f.key]?.content ?? ''))
@@ -111,7 +129,11 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
               {[...options, OTHER].map((id) => (
                 <label key={id} className="sn-set-first__choice">
                   <input type={multiple ? 'checkbox' : 'radio'} name={`ctx-${key}`} checked={pick.ids.includes(id)}
-                    onChange={() => undefined} onClick={() => choose(key, id)} />
+                    onChange={() => undefined} onClick={() => choose(key, id)}
+                    onKeyDown={(e) => {
+                      // Space on a checked radio does nothing natively; match the click, which unpicks it.
+                      if (e.key === ' ' && !multiple && pick.ids.includes(id)) { e.preventDefault(); choose(key, id) }
+                    }} />
                   <span>{t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`)}</span>
                 </label>
               ))}

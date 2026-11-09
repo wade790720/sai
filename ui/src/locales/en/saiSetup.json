@@ -57,12 +57,13 @@
       "save": "Save and continue",
       "failed": "{{count}} lines did not save. Try again.",
       "profileSentence": "I am {{list}}",
+      "profileOtherSentence": "Who I am: {{list}}",
       "projectSentence": "Right now I am working on: {{list}}",
       "preferenceSentence": "When you answer, please {{list}}",
       "join": ", ",
       "other": "Other",
       "otherLabel": "{{question}}: other",
-      "otherExample": "Write your answer",
+      "otherExample": "A few words are enough",
       "options": {
         "profile": {
           "engineer": {
@@ -105,27 +106,27 @@
         "project": {
           "work": {
             "label": "Work projects",
-            "fragment": "Work projects"
+            "fragment": "work projects"
           },
           "venture": {
             "label": "A startup or side business",
-            "fragment": "A startup or side business"
+            "fragment": "a startup or side business"
           },
           "learning": {
             "label": "Learning a new skill",
-            "fragment": "Learning a new skill"
+            "fragment": "learning a new skill"
           },
           "exam": {
             "label": "Preparing for an exam",
-            "fragment": "Preparing for an exam"
+            "fragment": "preparing for an exam"
           },
           "writing": {
             "label": "Research or writing",
-            "fragment": "Research or writing"
+            "fragment": "research or writing"
           },
           "creating": {
             "label": "Creating content",
-            "fragment": "Creating content"
+            "fragment": "creating content"
           }
         },
         "preference": {
