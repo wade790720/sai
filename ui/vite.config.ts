@@ -201,20 +201,17 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
         })
         runtime = child
         shutdownToken = token
-        child.on('exit', () => {
+        // Only this loop clears runtimeStarting, on every way out. If a child's exit
+        // cleared it, a /__sai/restart landing mid-loop would start a second loop, and
+        // this one's retry would then replace `runtime`, leaving the live server untracked.
+        const forget = () => {
           if (runtime === child) {
             runtime = null
             shutdownToken = null
-            runtimeStarting = false
           }
-        })
-        child.on('error', () => {
-          if (runtime === child) {
-            runtime = null
-            shutdownToken = null
-            runtimeStarting = false
-          }
-        })
+        }
+        child.on('exit', forget)
+        child.on('error', forget)
         for (let i = 0; i < (volumesOn ? 900 : 40) && !(await portInUse(port)); i++) {
           if (child.exitCode != null) break
           await new Promise((r) => setTimeout(r, 200))
