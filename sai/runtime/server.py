@@ -760,7 +760,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                           default=str).encode("utf-8")
         compressed = gzip_ok and self._accepts_gzip()
         if compressed:
-            body = gzip.compress(body, compresslevel=6)
+            body = gzip.compress(body, compresslevel=6, mtime=0)
         try:
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")

@@ -19,6 +19,7 @@ import os
 import sys
 import time
 import types
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -69,6 +70,9 @@ def breakdown(root: Path) -> dict:
 
 
 def http(base: str, runs: int, out: Path | None) -> list[dict]:
+    # The route writes today's snapshot, so never aim it at the Owner runtime.
+    if urllib.parse.urlsplit(base).port in (8787, 80, 443, None):
+        raise SystemExit(f"refusing {base}: point --base at an isolated runtime")
     results, body = [], b""
     for _ in range(runs):
         # Asks for gzip the way a browser does; `bytes` is what crossed the wire.
