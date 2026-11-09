@@ -383,7 +383,7 @@ function Frame() {
       </div>, host)}
     {selfHost && createPortal(<SelfModelView onStart={() => setFirstRun(true)} />, selfHost)}
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
-    {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); if (review) setPanel('review') }} />}
+    {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector />
     {import.meta.env.DEV && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider></ShowMockContext.Provider>

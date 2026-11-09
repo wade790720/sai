@@ -31,7 +31,7 @@ function __realTopic(c,d){return `<div class="over">${esc(d.l)} 區域 · 概念
 ${__realTopicShelves(c)}`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
 function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>你的理解 · 版本與主張</h3>${S===null?'<p class="why">還在讀取圖書館。稍後再打開這一頁。</p>':S.length?`<p class="why">版本與主張記在這些圖書館主題頁：</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">這個概念的來源不在任何圖書館主題上，所以還沒有版本與主張。到圖書館把來源放上主題書架，再萃取精華。</p>'}</section>`}
-function __mapStatus(){return `<p class="v84r-status">${REAL} 區域名稱、概念數與概念、連結線、未知的邊界。<br>${MK} 軌道距離（多常來）、進度弧、你這一側、收件、地形。</p>`}
+function __mapStatus(){return `<p class="v84r-status">${REAL} 區域名稱、概念數與概念、連結線、未知的邊界、待歸架。<br>${MK} 軌道距離（多常來）、進度弧、你這一側、地形。</p>`}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
 const LIBDOCS=new Set(['lib','shelf','src','intake','reorg']);
@@ -270,7 +270,7 @@ function renderTopic(){$('#tdoc').innerHTML=topicHTML();renderMini();renderNotes
 
 /* ───────── 星圖 ───────── */
 const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
-let TLRESET=null;
+let TLRESET=null,INTAKE=null;
 function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(par)par.appendChild(e);return e}
 const ORBITS=[[300,'近 · 這週常來'],[430,'中 · 這個月'],[565,'遠 · 很久沒來']];
 function arcPath(r,a0,a1){const p=a=>[(Math.cos(a*Math.PI/180)*r).toFixed(1),(Math.sin(a*Math.PI/180)*r*.92).toFixed(1)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${(r*.92).toFixed(1)} 0 0 1 ${x1} ${y1}`}
@@ -278,6 +278,14 @@ function pos(d){const o=d.orb,a=d.ang*Math.PI/180,h=d.side==='you'?YOU:SAI;d.o=o
 function att(d){if(d.side==='you')return 1;return Math.max(.26,Math.min(1,1.3-(d.o-300)/480))}
 /* SVG has no ::before, so a demo overlay on the map draws its own dashed frame and label. */
 function mockFrame(par,x,y,w,h,label){const g=el('g',{class:'v84r-mockframe','data-mock':label},par);el('rect',{x,y,width:w,height:h,rx:12},g);el('text',{x:x+6,y:y-8},g).textContent='MOCK · 待補：'+label;return g}
+/* The marker keeps its screen size while the world shrinks, so it can only grow into space that stays empty at every zoom. Real domains never cross to the left of this point, so it grows left and down from it. */
+function drawIntake(){
+ const n=ADAPT.library.staged();if(INTAKE){INTAKE.remove();INTAKE=null}
+ if(!n)return;
+ const g=INTAKE=el('g',{class:'intake',transform:'translate(-250 190)'}),s=el('g',{},g);$('#gdist').prepend(g);
+ el('rect',{x:-170,y:0,width:170,height:52,class:'ihit'},s);el('circle',{cx:-24,cy:26,r:19,class:'ibody'},s);
+ el('text',{x:-24,y:26,class:'inum'},s).textContent=n>99?'99+':n;el('text',{x:-53,y:18,class:'dl','text-anchor':'end'},s).textContent='待歸架';el('text',{x:-53,y:38,class:'dsub','text-anchor':'end'},s).textContent=`${n} 份新來源`;
+ s.setAttribute('transform',`scale(${1/cam.k})`)}
 function buildMap(){
  const defs=el('defs',{});SV.insertBefore(defs,WORLD);
  defs.innerHTML=`<radialGradient id="og" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e4ddff"/><stop offset=".3" stop-color="#a596ff"/><stop offset=".75" stop-color="#5141c4"/><stop offset="1" stop-color="#2b2273"/></radialGradient>
@@ -289,8 +297,6 @@ function buildMap(){
  el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
  for(const d of ALL)d.sp=el('line',{class:'spoke'+(d.side==='you'?' you':'')},gS);
  for(const b of BRIDGES){b.p=el('path',{class:'bridge','data-b':b.id,style:b.w?`--bw:${Math.min(1.2+b.w*.5,4).toFixed(1)}px`:''},gB);b.t=el('text',{class:'blab','data-b':b.id},gB);b.t.textContent=b.l}
- if(MOCK){const ig=el('g',{class:'intake',transform:`translate(${(Math.cos(-68*Math.PI/180)*228).toFixed(1)} ${(Math.sin(-68*Math.PI/180)*228*.92).toFixed(1)})`},gD);
- const f=mockFrame(ig,-26,-30,264,60,'待歸架');el('circle',{r:19,class:'ibody'},f);el('text',{class:'inum'},f).textContent='3';el('text',{x:29,y:-3,class:'dl'},f).textContent='待歸架';el('text',{x:29,y:14,class:'dsub'},f).textContent='3 份新來源 · 有建議位置'}
  for(const d of ALL){
   const g=el('g',{class:'dist'+(d.side==='you'?' you':''),'data-id':d.id},gD);d.g=g;
   el('circle',{r:(d.r+16).toFixed(1),class:'halo'},g);
@@ -308,7 +314,7 @@ function buildMap(){
    const left=Math.cos(a)<-.2;el('text',{x:(lx+(left?-1:1)*(tr+6)).toFixed(1),y:ly.toFixed(1),class:'tlb','text-anchor':left?'end':'start'},tg).textContent=`${t[1]} · ${t[2]}`})}
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
  el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl'},gH).textContent='你';
- layout()}
+ layout();drawIntake()}
 /* ───────── 星圖的時間軸：只重播存下來的每日快照 ───────── */
 function buildGrowthTL(){
  const H=ADAPT.history;
@@ -358,7 +364,7 @@ function layout(){
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}}
 let cam={x:0,y:0,k:1},raf=0;
-function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);}
+function applyCam(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;WORLD.setAttribute('transform',`translate(${W/2} ${H/2}) scale(${cam.k}) translate(${-cam.x} ${-cam.y})`);SV.style.setProperty('--ik',1/cam.k);if(INTAKE)INTAKE.firstChild.setAttribute('transform',`scale(${1/cam.k})`)}
 function tween(to,dur){if(RM)dur=1;cancelAnimationFrame(raf);return new Promise(res=>{const f0={...cam},t0=performance.now(),lk0=Math.log(f0.k),lk1=Math.log(to.k);
  const step=now=>{const p=Math.min(1,(now-t0)/dur),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;cam.x=f0.x+(to.x-f0.x)*e;cam.y=f0.y+(to.y-f0.y)*e;cam.k=Math.exp(lk0+(lk1-lk0)*e);applyCam();if(p<1)raf=__raf(step);else res()};raf=__raf(step)})}
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700,list=DIST;let x0=YOU.x-500,y0=-470,x1=200,y1=300;
@@ -467,7 +473,7 @@ $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='distr
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
-SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){openReview();return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
+SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
  if(t&&LV==='district'&&TOP[t.dataset.t].d===FD){FT=t.dataset.t;go('topic');return}
  if(d&&D(d.dataset.id).side==='you'){if(LV==='city')selSelf(d.dataset.id);return}
  if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','點一下只會選取，右邊是它的故事。按兩下、按 +，或按「走進這一區」才會放大。');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','白色的線：兩個區域共用同一個概念的地方。只在你選到相關區域時出現。');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
@@ -966,7 +972,7 @@ const V84PAGES=[
  {title:'圖書館（8.5 新增）',rows:[['doc:lib','圖書館','原件、書架編號、搜尋與需要你的事；書架與來源頁各有未完成的格子','8.5','part'],['doc:intake','新進來源','尚未啟用的來源與啟用同意；架位建議與分流是 MOCK','8.5','part'],['doc:reorg','整理提議','移架、開新主題、改名稱，接受了才會動','8.5','real']]},
  {title:'接上真資料',rows:[['panel:knowledge','知識地圖','概念、主張、重點與歸檔','8.4','real'],['panel:settings','設定','模型供應商、金鑰與外送開關','8.4','real']]},
  {title:'日常與對話',rows:[['doc:letter','今天的信','日期、問候、本週動態、數字、信的內容與問題都是真資料','8.1','real'],['doc:chats','對話列表','你的對話、來源比例與接著問是真資料；回答小圖與思考軌跡是 MOCK','8.3','part'],['doc:review','週回顧','一週的數字來自變更紀錄與每日紀錄；摘要由模型寫，每句有依據','8.6','real'],['doc:self','Sai 眼中的你','個人脈絡的主張，分自我與目標兩層；每句附來源，可確認、更正、劃掉、收起來','8.1','real']]},
- {title:'知識與星圖',rows:[['city','完整星圖','區域、概念、連結、時間軸與還沒走到的地方是真資料；軌道距離、你這一側、待歸架、地形是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','成長、目標、未解決的事與連結是真資料；自動化只存下選擇，還不會動作','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本與主張連到圖書館的主題頁','8.1','real']]},
+ {title:'知識與星圖',rows:[['city','完整星圖','區域、概念、連結、時間軸與還沒走到的地方是真資料；軌道距離、你這一側、地形是 MOCK','8.1','part'],['district:'+(FD||'none'),'區域頁','成長、目標、未解決的事與連結是真資料；自動化只存下選擇，還不會動作','8.1','part'],['topic:'+(FT||'none'),'主題頁','描述與來源是真資料；版本與主張連到圖書館的主題頁','8.1','real']]},
  {title:'首次使用與導覽',rows:[['tour:first','第一次導覽','Sai 是什麼、連結社群、寫幾條個人脈絡','8.4','real']]}
 ];
 function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
@@ -1011,5 +1017,5 @@ function __gate(){
 const __mo=MOCK?null:new MutationObserver(__gate);
 if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) renderTL() }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent='關於：'+label; v84RenderNav() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect() } }
 }

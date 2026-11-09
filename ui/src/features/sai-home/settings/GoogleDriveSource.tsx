@@ -31,6 +31,8 @@ type GoogleWindow = Window & {
   google?: { picker: PickerNs }
 }
 
+const libraryChanged = () => window.dispatchEvent(new Event('sai:library'))
+
 let pickerScript: Promise<PickerNs> | null = null
 /** Google Picker is browser-only JS; loaded the first time the person picks. */
 function loadPicker(): Promise<PickerNs> {
@@ -105,6 +107,7 @@ export function GoogleDriveSource() {
       try { if ((await runtimeDriveImport(id)).status !== 'UNCHANGED') staged += 1 } catch { toast(t('drive.importFailed')) }
     }
     await read()
+    libraryChanged()
     if (ids.length) toast(t('drive.staged', { count: staged }))
   })
   const pick = () => run(async () => {
@@ -115,6 +118,7 @@ export function GoogleDriveSource() {
     await runtimeActivateStaged(runId, grantId)
     setSkipped((prev) => { const next = new Set(prev); if (grantId) next.delete(runId); else next.add(runId); return next })
     await read()
+    libraryChanged()
     toast(t('drive.activated'))
   })
   const disconnect = () => run(async () => {

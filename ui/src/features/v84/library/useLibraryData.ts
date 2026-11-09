@@ -60,6 +60,10 @@ export function useLibraryData(language: string): LibraryStore {
   }, [tree, language])
 
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
+  useEffect(() => {
+    window.addEventListener('sai:library', refresh)
+    return () => window.removeEventListener('sai:library', refresh)
+  }, [refresh])
   const setProposals = useCallback((rows: LibraryProposal[]) => setData((prev) => ({ ...prev, proposals: rows })), [])
   const setEssence = useCallback((topic: string, essence: EssenceResult | null) => setData((prev) => {
     const essences = new Map(prev.essences)
