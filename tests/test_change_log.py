@@ -22,7 +22,7 @@ from tests.test_reset_context_workspace import _serve
 
 
 def _rows(**query):
-    return ChangeLogStore().query(**query)["changes"]
+    return ChangeLogStore().query(tenant_id=WS, **query)["changes"]
 
 
 def _concept(title: str) -> KnowledgeCandidate:
@@ -64,12 +64,12 @@ def test_each_change_point_writes_one_row(tmp_path):
     first = context.create(category="PROJECT", title="Site", content="ship it", workspace_id=WS)
     context.update_supersede(first.id, content="ship it in May")
 
-    result = ChangeLogStore().query()
+    result = ChangeLogStore().query(tenant_id=WS)
     assert set(result["counts"]) == set(KINDS)
     assert result["counts"][changes.CONCEPT_CREATED] == 2
     assert result["counts"][changes.PERSONAL_CONTEXT_CHANGED] == 2
     context.deactivate(first.id)
-    assert ChangeLogStore().query()["counts"][changes.PERSONAL_CONTEXT_CHANGED] == 3
+    assert ChangeLogStore().query(tenant_id=WS)["counts"][changes.PERSONAL_CONTEXT_CHANGED] == 3
     row = _rows(kind=changes.CONCEPTS_MERGED)[0]
     assert (row["tenant_id"], row["version"], row["subject_id"], row["refs"]) == (WS, 1, keep.id, [drop.id])
     assert result["skipped_lines"] == 0
@@ -80,13 +80,36 @@ def test_query_filters_by_time_and_kind_and_counts(tmp_path):
     for at, kind in [("2026-11-03T10:00:00+00:00", "source_imported"), ("2026-11-01T10:00:00+00:00", "concept_created"),
                      ("2026-11-05T23:00:00+00:00", "source_imported")]:
         store.append({"id": at, "at": at, "kind": kind, "tenant_id": "t", "version": 1})
-    out = store.query(since="2026-11-02", until="2026-11-05")
+    out = store.query(tenant_id="t", since="2026-11-02", until="2026-11-05")
     assert [r["at"][:10] for r in out["changes"]] == ["2026-11-03", "2026-11-05"]  # a bare until date covers that day
     assert out["counts"] == {"source_imported": 2}
-    assert [r["kind"] for r in store.query(kind="concept_created,nothing")["changes"]] == ["concept_created"]
-    assert store.query()["changes"][0]["at"].startswith("2026-11-01")  # oldest first
+    assert [r["kind"] for r in store.query(tenant_id="t", kind="concept_created,nothing")["changes"]] == ["concept_created"]
+    assert store.query(tenant_id="t")["changes"][0]["at"].startswith("2026-11-01")  # oldest first
     with pytest.raises(ValueError):
-        store.query(since="yesterday")
+        store.query(tenant_id="t", since="yesterday")
+
+
+def test_a_query_returns_only_the_named_workspace(tmp_path):
+    store = ChangeLogStore(tmp_path / "c.jsonl")
+    for i, tenant in enumerate(["ws.a", "ws.b", "ws.a", "ws.b"]):
+        store.append({"id": f"{tenant}-{i}", "at": f"2026-11-0{i + 1}T10:00:00+00:00", "kind": "source_imported",
+                      "tenant_id": tenant, "version": 1})
+    store.append({"id": "unstamped", "at": "2026-11-05T10:00:00+00:00", "kind": "source_imported"})
+    a = store.query(tenant_id="ws.a")
+    assert [r["id"] for r in a["changes"]] == ["ws.a-0", "ws.a-2"] and a["counts"] == {"source_imported": 2}
+    assert [r["id"] for r in store.query(tenant_id="ws.b")["changes"]] == ["ws.b-1", "ws.b-3"]
+    assert [r["id"] for r in store.query(tenant_id=WS)["changes"]] == ["unstamped"]
+    assert store.query(tenant_id="ws.missing")["changes"] == []
+
+
+@pytest.mark.parametrize("tenant", ["", "   "])
+def test_a_query_without_a_workspace_is_refused(tmp_path, tenant):
+    store = ChangeLogStore(tmp_path / "c.jsonl")
+    store.append({"id": "a", "at": "2026-11-01T00:00:00+00:00", "kind": "source_imported", "tenant_id": "ws.a"})
+    with pytest.raises(ValueError, match="tenant_id"):
+        store.query(tenant_id=tenant)
+    with pytest.raises(TypeError):
+        store.query()  # no default: a caller cannot forget the Workspace
 
 
 def test_a_broken_line_does_not_hide_the_rest(tmp_path):
@@ -95,7 +118,7 @@ def test_a_broken_line_does_not_hide_the_rest(tmp_path):
     with store.path.open("ab") as f:
         f.write(b'{"torn": \n{"id": "no-time", "kind": "x"}\n')
     store.append({"id": "b", "at": "2026-11-02T00:00:00+00:00", "kind": "source_imported"})
-    out = store.query()
+    out = store.query(tenant_id=WS)
     assert [r["id"] for r in out["changes"]] == ["a", "b"] and out["skipped_lines"] == 2
 
 
@@ -161,9 +184,9 @@ def test_a_bare_date_follows_the_local_day_offset(tmp_path):
     for at in ("2026-11-02T17:00:00+00:00", "2026-11-02T15:59:00+00:00"):
         store.append({"id": at, "at": at, "kind": "source_imported"})
     # UTC+8: local 11-03 starts at 11-02 16:00 UTC.
-    assert [r["id"][11:16] for r in store.query(since="2026-11-03", offset_minutes=480)["changes"]] == ["17:00"]
-    assert [r["id"][11:16] for r in store.query(until="2026-11-02", offset_minutes=480)["changes"]] == ["15:59"]
-    assert len(store.query(since="2026-11-03")["changes"]) == 0
+    assert [r["id"][11:16] for r in store.query(tenant_id=WS, since="2026-11-03", offset_minutes=480)["changes"]] == ["17:00"]
+    assert [r["id"][11:16] for r in store.query(tenant_id=WS, until="2026-11-02", offset_minutes=480)["changes"]] == ["15:59"]
+    assert len(store.query(tenant_id=WS, since="2026-11-03")["changes"]) == 0
 
 
 def test_changes_route_scopes_to_the_workspace_and_rejects_bad_times(monkeypatch):
@@ -207,7 +230,7 @@ def test_decisions_are_logged_apart_from_proposals_and_never_twice(tmp_path):
     assert line(changes.DOMAIN_ACCEPTED) == [(domain.id, "Accepted domain: 烘焙")]
     assert line(changes.DOMAIN_REJECTED) == [(other.id, "Rejected domain: 園藝")]
     assert len(_rows(kind="concept_created,domain_created")) == 4  # proposals stay
-    both = ChangeLogStore().query(kind="concept_accepted,concept_rejected")
+    both = ChangeLogStore().query(tenant_id=WS, kind="concept_accepted,concept_rejected")
     assert both["counts"] == {"concept_accepted": 1, "concept_rejected": 1}
 
 

@@ -149,7 +149,7 @@ def test_http_route_with_mock_provider_shows_counts_and_not_written(monkeypatch)
         assert _call("GET", f"{base}/v1/letter/today", origin=None)[0] == 403
     finally:
         httpd.shutdown()
-    assert ChangeLogStore().query()["counts"] == {"source_imported": 1}
+    assert ChangeLogStore().query(tenant_id=WS)["counts"] == {"source_imported": 1}
 
 
 def test_only_confirmed_context_reaches_the_prompt(tmp_path):

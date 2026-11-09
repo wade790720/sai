@@ -43,7 +43,7 @@ Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-develo
    - `ui/`: `npm test` and `npm run build` (in `ui`). Both regenerate the docs bundle first.
    - `docs/source/`, `docs/handbook/` or this file: `python scripts/ctx.py brief --write`, then `python scripts/validate_docs.py`.
 
-   Do not run the full suite locally. CI (`.github/workflows/ci.yml`) runs everything on every PR; a PR merges only green. In the report, say which run each number came from.
+   Do not run the full suite locally; CI runs it; a PR merges only green. In the report, say which run each number came from.
 6. **Closing a ticket has two levels.**
    - **Wording only** (typo, comment, formatting, wording of a handbook page): the checks in rule 5 and a short report. No LOG entry and no CURRENT_STATE change.
    - **Everything else**: one LOG entry, the matching CURRENT_STATE line, and a report (did, did not, deleted, needs a decision) that ends with the test guide of rule 8.
@@ -86,7 +86,7 @@ Step2..
 
 ## Hard rules
 
-- **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.** Kernel = reusable contracts; Workspace = one person's data boundary. Every Knowledge bundle declares `scope {kind, id}`. Ingestion starts in STAGING. No Workspace registry, multi-tenant or Knowledge Pack runtime exists.
+- **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.** Kernel = reusable contracts; Workspace = one tenant's data boundary (`workspace_id`). Every Knowledge bundle declares `scope {kind, id}`. Ingestion starts in STAGING. Direction: cloud data, desktop/web clients. No cloud, multi-tenant or Knowledge Pack runtime exists.
 - Tests are sandboxed by `tests/conftest.py` (temp `SAI_ROOT`, no keys, no network). Do not work around it. Real-provider tests need `@pytest.mark.real_provider` and `SAI_TEST_REAL_PROVIDERS=1`; a real-model run uses Qwen first (agent-reference). UI smokes use `SAI_AUTOSTART=isolated`, a scratch `SAI_ROOT` and a port that is not 8787.
 - Model keys come only from env, `.env` or `.env.local`; never YAML, LOG, UI or Knowledge.
 - A new stored format carries a version field; changing one ships a test that today's rows still load. Never rewrite append-only rows (`docs/handbook/04-developer/data-safety.md`).

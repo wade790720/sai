@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.42"
+  version: "0.43"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-09 (SAI-341, ADR-118): version 0.43. Direction: Sai's data
+    lives in Sai's cloud store; the desktop app and the web app are clients.
+    Nothing of it is built and no technology is chosen. A tenant is one
+    Workspace: tenant_id holds the workspace_id value, and new code uses
+    workspace_id. ChangeLogStore.query needs a non-empty tenant_id.
     2026-11-09 (SAI-353, ADR-115): version 0.42. A source-page consent
     rearranges one source into a refined document (body, empty editor notes,
     references). The body adds no new facts; failed citations stay labelled

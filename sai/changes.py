@@ -83,13 +83,17 @@ class ChangeLogStore:
         append_jsonl_line(self.path, json.dumps(row, ensure_ascii=False))
         return row
 
-    def query(self, *, since: str = "", until: str = "", kind: str = "", tenant_id: str = "",
+    def query(self, *, tenant_id: str, since: str = "", until: str = "", kind: str = "",
               offset_minutes: int = 0) -> dict[str, Any]:
-        """Rows by time, oldest first, with a count per kind. `kind` may list several, comma separated.
+        """One Workspace's rows by time, oldest first, with a count per kind. `kind` may list several, comma separated.
 
-        `tenant_id` keeps one Workspace's rows. Raises ValueError for a time that is not ISO
-        and OverflowError for one past year 9999. A row without `at` or `kind` is skipped.
+        `tenant_id` is the Workspace id. It has no default and an empty one raises ValueError,
+        because an unscoped read would return every Workspace's rows. Raises ValueError for a
+        time that is not ISO and OverflowError for one past year 9999. A row without `at` or
+        `kind` is skipped.
         """
+        if not isinstance(tenant_id, str) or not tenant_id.strip():
+            raise ValueError("tenant_id is required")
         lo = _moment(since, offset_minutes=offset_minutes) if since else None
         hi = _moment(until, end_of_day=True, offset_minutes=offset_minutes) if until else None
         kinds = {k.strip() for k in kind.split(",") if k.strip()}
@@ -104,7 +108,7 @@ class ChangeLogStore:
             except (KeyError, ValueError):
                 skipped += 1
                 continue
-            if tenant_id and row.get("tenant_id") != tenant_id:
+            if (row.get("tenant_id") or DEFAULT_WORKSPACE_ID) != tenant_id:  # an unstamped row is the default Workspace's
                 continue
             if (lo and at < lo) or (hi and at >= hi) or (kinds and row["kind"] not in kinds):
                 continue

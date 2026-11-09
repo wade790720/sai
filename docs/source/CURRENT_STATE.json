@@ -1,7 +1,7 @@
 {
   "_index": "DOCS-CONTEXT-BUDGET-001 (ADR-093): CURRENT_STATE is this object with each $file / $dir loaded. Read one part: python scripts/ctx.py state <key> (systems.<name> for one system). Edit the part file; a new system is a file in state/systems/ plus its name in systems.order.",
   "last_updated": "2026-11-09",
-  "spec_version": "0.42",
+  "spec_version": "0.43",
   "phase": {
     "$file": "state/phase.json"
   },
