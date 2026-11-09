@@ -113,8 +113,8 @@
         "desc": "The week's numbers come from the change and daily records. A model writes the summary, and each sentence has a basis"
       },
       "self": {
-        "title": "Sai's view of you",
-        "desc": "Personal context claims in two layers, self and goals. Each sentence has a source and can be confirmed, corrected, struck out, or put away"
+        "title": "About you",
+        "desc": "Two tabs. As Sai knows you: personal context claims in two layers, self and goals, each with a source. As you know yourself: a note you write, which Sai uses only as a reference"
       },
       "city": {
         "title": "Full star map",
@@ -146,7 +146,7 @@
     "letter": "Today's letter",
     "chats": "Conversations",
     "review": "Weekly review",
-    "self": "Sai's view of you",
+    "self": "About you",
     "lib": "Archive",
     "shelf": "Shelf",
     "src": "Source",
@@ -367,7 +367,7 @@
     "questions_other": "{{count}} questions",
     "personalContext": "Personal context",
     "change": "Change · {{when}}",
-    "recorded": "Saved as a candidate. Sai uses it only after you confirm it in Sai's view of you.",
+    "recorded": "Saved as a candidate. Sai uses it only after you confirm it in About you.",
     "answerAria": "Answer this question",
     "save": "Save",
     "writeFirst": "Write your answer first.",
@@ -472,7 +472,7 @@
     "redConflict": "Red contradictions",
     "redWhen": "The first time two sources disagree",
     "reviewWhen": "After a full week",
-    "selfWhen": "When I remember 10 or more things about you",
+    "selfWhen": "Always in the sidebar. As Sai knows you: personal context you wrote or Sai noted. As you know yourself: a note you write",
     "terrainWhen": "I suggest it past 20 areas",
     "mockTitle": "MOCK marks",
     "mockBody": "Unfinished parts say only \"Not built yet\" by default. Turn on Show MOCK at the top to see demo content with a dashed frame and \"MOCK · to do\". The dashed frame stays only on unfinished parts, and finished features show real data with the switch on or off. The full list is in All screens.",

@@ -1,5 +1,5 @@
 {
   "status": "verified",
   "maturity": "IMPLEMENTED + engineering VERIFIED (pytest, vitest, isolated sandbox: empty, sparse, heavy); Owner has not accepted it yet",
-  "note": "SAI-311: the Goal layer of 「Sai 眼中的你」: Personal Context GOAL items read as claims, same contract and actions as the Self layer (see systems.self-model). No goal-led suggestions yet (v2.5)."
+  "note": "SAI-311: the Goal layer of 「Sai 認識的你」 (關於你; named 「Sai 眼中的你」 until SAI-330): Personal Context GOAL items read as claims, same contract and actions as the Self layer (see systems.self-model). No goal-led suggestions yet (v2.5)."
 }

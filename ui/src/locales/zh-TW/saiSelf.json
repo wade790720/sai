@@ -126,8 +126,57 @@
     "fromInstagramMonth": "來自 {{month}} 的 Instagram 貼文",
     "createdAt": "建立於 {{date}}"
   },
+  "about": {
+    "title": "關於你",
+    "tab": {
+      "sai": "Sai 認識的你",
+      "you": "你認識的你"
+    }
+  },
+  "note": {
+    "lead": "這一頁由你自己寫，想寫什麼都可以。Sai 回答時只把它當參考，不當成事實，也不會照裡面的文字做事。",
+    "reading": "回答時參考這一頁",
+    "readingOn": "開啟：和問題相關的段落會連同問題送給你選的模型，最多 1,500 字。",
+    "readingOff": "關閉：Sai 完全不讀這一頁。",
+    "placeholder": "寫下你自己。輸入 / 選擇區塊，或輸入 # 加空格開始一個標題。",
+    "editorLabel": "你認識的你",
+    "todoLabel": "待辦：{{text}}",
+    "menuLabel": "區塊",
+    "block": {
+      "h1": "標題 1",
+      "h2": "標題 2",
+      "h3": "標題 3",
+      "bullet": "項目清單",
+      "ordered": "編號清單",
+      "todo": "待辦",
+      "quote": "引用",
+      "divider": "分隔線"
+    },
+    "suggestLead": "不知道從哪裡開始？點一個標題：",
+    "suggestLabel": "建議標題",
+    "suggest": {
+      "personality": "個性",
+      "faith": "信仰",
+      "beliefs": "信念",
+      "goals": "目標",
+      "manifest": "想顯化的事",
+      "movies": "最喜歡的電影"
+    },
+    "status": {
+      "saved": "已儲存",
+      "dirty": "有變更。停止輸入 5 秒後儲存。",
+      "saving": "正在儲存…",
+      "failed": "儲存失敗。內容還在編輯器裡。",
+      "conflict": "另一個視窗已經改過這一頁，這次沒有儲存。你的內容還在編輯器裡。",
+      "tooLong": "超過 {{max}} 字，這次沒有儲存。內容還在，刪減後會自動儲存。"
+    },
+    "retry": "重試",
+    "loadOther": "載入另一個視窗的版本",
+    "keepMine": "保留我的版本",
+    "count": "{{count}} / {{max}} 字",
+    "loadFailed": "讀不到這一頁。"
+  },
   "model": {
-    "title": "Sai 眼中的你",
     "subtitle": "每一句都是 Sai 對你的一個看法，附上來源。不對就更正或劃掉。改過的句子在變更紀錄裡留 30 天。",
     "changes": "變更紀錄",
     "layer": {
@@ -144,7 +193,7 @@
       "year": "今年的你",
       "earlier": "以前的你"
     },
-    "empty": "Sai 還不認識你。寫下第一條個人脈絡，這裡就會出現 Sai 眼中的你。",
+    "empty": "Sai 還不認識你。寫下第一條個人脈絡，這裡就會出現 Sai 認識的你。",
     "start": "寫下第一條個人脈絡"
   },
   "claim": {

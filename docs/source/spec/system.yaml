@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.43"
+  version: "0.44"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-10 (SAI-330, ADR-119): version 0.44. 「Sai 眼中的你」 is
+    renamed 「關於你」 with two tabs. 「你認識的你」 is one Markdown page per
+    tenant that the person writes, append-only with a base version (409 on
+    a stale one) and a 20,000-character cap. While its switch is on, chat
+    turns read the matching sections through the Personal Context selector,
+    marked as a note that can be wrong.
     2026-11-09 (SAI-341, ADR-118): version 0.43. Direction: Sai's data
     lives in Sai's cloud store; the desktop app and the web app are clients.
     Nothing of it is built and no technology is chosen. A tenant is one

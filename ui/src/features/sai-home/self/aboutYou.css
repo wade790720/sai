@@ -1,0 +1,58 @@
+/* 關於你: the page heading and its two tabs, then the person's own note. --ce comes from SelfModelView's palette. */
+.sn-about-head { padding: var(--sai-space-16) 0 0; }
+.sn-about-head { display: block; }
+.sn-about-head h1 { margin: 0 0 var(--sai-space-12); }
+.sn-about-tabs { display: flex; gap: var(--sai-space-4); border-bottom: 1px solid var(--sai-border); }
+.sn-about-tabs [role='tab'] { position: relative; min-height: 36px; padding: var(--sai-space-6) var(--sai-space-12); border: 0; background: none; font: inherit; font-size: var(--sai-fs-13); color: var(--sai-text-2); cursor: pointer; }
+.sn-about-tabs [role='tab'][aria-selected='true'] { color: var(--sai-text); font-weight: 500; }
+.sn-about-tabs [role='tab'][aria-selected='true']::after { content: ''; position: absolute; left: var(--sai-space-8); right: var(--sai-space-8); bottom: -1px; height: 2px; border-radius: 1px; background: var(--ce); }
+.sn-about-tabs [role='tab']:hover { color: var(--sai-text); }
+.sn-about-tabs [role='tab']:focus-visible { outline: 2px solid var(--ce); outline-offset: -2px; border-radius: var(--sai-radius-8); }
+
+.sn-note { padding-top: var(--sai-space-16); }
+.sn-note-lead { margin: 0; font-size: var(--sai-fs-12-5); line-height: 1.6; color: var(--sai-text-2); }
+.sn-note-reading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-12); margin-top: var(--sai-space-12); }
+.sn-note-reading small { font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
+.sn-note-switch { display: inline-flex; align-items: center; gap: var(--sai-space-8); min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--sai-fs-12-5); color: var(--sai-text); cursor: pointer; }
+.sn-note-switch i { position: relative; width: 28px; height: 16px; border-radius: 8px; background: var(--sai-border); transition: background 160ms ease; }
+.sn-note-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sai-text); transition: transform 160ms ease; }
+.sn-note-switch[aria-checked='true'] i { background: var(--ce); }
+.sn-note-switch[aria-checked='true'] i::after { transform: translateX(12px); }
+.sn-note-switch:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; border-radius: var(--sai-radius-4); }
+.sn-note-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6); margin-top: var(--sai-space-14); font-size: var(--sai-fs-12); color: var(--sai-text-2); }
+.sn-note-suggest button { padding: var(--sai-space-4) var(--sai-space-10); border-radius: var(--sai-radius-round); border: 1px dashed color-mix(in srgb, var(--ce) 55%, transparent); background: none; font: inherit; color: var(--sai-text); cursor: pointer; }
+.sn-note-suggest button:hover { background: color-mix(in srgb, var(--ce) 10%, transparent); }
+.sn-note-suggest button:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
+.sn-note-body { margin-top: var(--sai-space-12); }
+.sn-note-editor { position: relative; }
+.sn-note-prose { min-height: 280px; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-10); border: 1px solid var(--sai-border); background: rgb(var(--sai-white-rgb) / 0.02); font-size: var(--sai-fs-13-5); line-height: 1.7; color: var(--sai-text); overflow-wrap: anywhere; outline: none; }
+.sn-note-prose:focus-visible { border-color: color-mix(in srgb, var(--ce) 60%, transparent); }
+.sn-note-prose > :first-child { margin-top: 0; }
+.sn-note-prose h1 { margin: var(--sai-space-16) 0 var(--sai-space-6); font-size: 1.5em; }
+.sn-note-prose h2 { margin: var(--sai-space-14) 0 var(--sai-space-4); font-size: 1.25em; }
+.sn-note-prose h3 { margin: var(--sai-space-12) 0 var(--sai-space-4); font-size: 1.08em; }
+.sn-note-prose p { margin: var(--sai-space-4) 0; }
+.sn-note-prose ul, .sn-note-prose ol { margin: var(--sai-space-4) 0; padding-left: 1.4em; }
+.sn-note-prose ul { list-style: disc; }
+.sn-note-prose ol { list-style: decimal; }
+.sn-note-prose li::marker { color: var(--sai-text-2); }
+.sn-note-prose ul[data-type='taskList'] { padding-left: 0.2em; list-style: none; }
+.sn-note-prose ul[data-type='taskList'] li { display: flex; gap: var(--sai-space-8); align-items: flex-start; }
+.sn-note-prose ul[data-type='taskList'] li > label { margin-top: 0.2em; }
+.sn-note-prose ul[data-type='taskList'] li > div { flex: 1; min-width: 0; }
+.sn-note-prose input[type='checkbox'] { accent-color: var(--ce); }
+.sn-note-prose blockquote { margin: var(--sai-space-8) 0; padding: var(--sai-space-4) var(--sai-space-12); border-left: 2px solid color-mix(in srgb, var(--ce) 55%, transparent); color: var(--sai-text-2); }
+.sn-note-prose hr { margin: var(--sai-space-14) 0; border: 0; border-top: 1px solid var(--sai-border); }
+.sn-note-prose p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--sai-text-3); pointer-events: none; }
+.sn-note-menu { z-index: 50; min-width: 180px; margin: 0; padding: var(--sai-space-4); list-style: none; border-radius: var(--sai-radius-10); border: 1px solid var(--sai-border); background: var(--sai-surface, var(--sai-bg)); box-shadow: var(--sai-shadow-1); }
+.sn-note-menu button { display: block; width: 100%; padding: var(--sai-space-6) var(--sai-space-10); border: 0; border-radius: var(--sai-radius-8); background: none; font: inherit; font-size: var(--sai-fs-12-5); text-align: left; color: var(--sai-text); cursor: pointer; }
+.sn-note-menu [aria-selected='true'] button, .sn-note-menu button:hover { background: color-mix(in srgb, var(--ce) 14%, transparent); }
+.sn-note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-12); margin-top: var(--sai-space-8); font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
+.sn-note-foot button { padding: var(--sai-space-2) var(--sai-space-10); border-radius: var(--sai-radius-8); border: 1px solid var(--sai-border); background: none; font: inherit; color: var(--sai-text); cursor: pointer; }
+.sn-note-status.is-failed, .sn-note-status.is-conflict, .sn-note-status.is-tooLong { color: var(--sai-amber); }
+.sn-note-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.sn-note-count.is-over { color: var(--sai-amber); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-note-switch i, .sn-note-switch i::after { transition: none; }
+}

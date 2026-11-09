@@ -12,7 +12,7 @@ import '../growth/growth.css'
 import './selfDocument.css'
 
 /**
- * 「Sai 眼中的你」: the layered self and goal model. Each sentence is a Personal Context claim, grouped by
+ * 「Sai 認識的你」, the first tab of 關於你: the layered self and goal model. Each sentence is a Personal Context claim, grouped by
  * layer, category and time, with its source; the person confirms, corrects, crosses out or puts it away.
  */
 export function SelfModelView({ onStart }: { onStart?: () => void }) {
@@ -49,7 +49,6 @@ export function SelfModelView({ onStart }: { onStart?: () => void }) {
     <div className="sn-g sn-self sn-self-model" style={{ ['--ce' as string]: pal.memory }}>
       <header className="sn-g-head sn-self-head">
         <div>
-          <h1>{t('model.title')}</h1>
           <p>{t('model.subtitle')}</p>
         </div>
         {model && (

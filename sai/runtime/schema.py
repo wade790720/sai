@@ -109,6 +109,8 @@ class SaiRun:
     excerpts_used: list[dict[str, Any]] = field(default_factory=list)
     #: ADR-068: skills whose body this turn's prompt loaded - [{skill_id, name}].
     skills_used: list[dict[str, Any]] = field(default_factory=list)
+    #: ADR-119: {version_id, headings} when this turn's prompt read the person's own note.
+    about_you_used: Optional[dict[str, Any]] = None
     # RUNTIME-CHAT-002: links read this turn — provenance summaries, no text.
     read_sources: list[dict[str, Any]] = field(default_factory=list)
     # RUNTIME-CHAT-003B: attachments read this turn — receipts, no text.

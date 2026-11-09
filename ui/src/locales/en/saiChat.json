@@ -68,6 +68,8 @@
     "highlights_other": "Used {{count}} of your highlights",
     "skill_one": "Used skill: {{names}}",
     "skill_other": "Used skills: {{names}}",
+    "aboutYou": "Read your own note (As you know yourself)",
+    "aboutYouHeadings": "Read your own note (As you know yourself): {{headings}}",
     "maybe": "Maybe related"
   },
   "switch": {

@@ -18,5 +18,12 @@
     "behavior": "Sai 怎麼看你 header button 審查推測（n） opens one page of lifecycle CANDIDATE items grouped by category, each with the PC-EVIDENCE quote. 確認 = PATCH /v1/context/{id} {confirm}; 更正 = POST /v1/context/{id}/correct (new DECLARED item supersedes, old one REJECTED owner_corrected); 劃掉 = PATCH {reject} (archived). Checkbox + 全選 + 確認勾選的 confirms one by one. Keys ↑ ↓ Y N E (off while typing or a rewrite form is open). Empty state. Existing APIs only; no data format change; leaving the page confirms nothing (沉默不是確認).",
     "tests": "vitest self/review.test.ts (grouping, keys, focus); full vitest 47 files / 264 passed; isolated runtime smoke on :8801 with fake candidates (Y, N, E, batch, empty state, 看原對話) — screenshots in the session notes folder",
     "open": "Confirmed items that need re-confirmation (needs_reconfirmation) are not listed here, only lifecycle CANDIDATE; batch confirm is sequential (one request per item); the orbit 推測 item still opens the Self document, not this screen."
+  },
+  "about_you": {
+    "task": "SAI-330 「關於你」 and 「你認識的你」",
+    "status": "IMPLEMENTED + ENGINEERING VERIFIED on branch sai-330 (PR open, not merged; Owner acceptance pending). ADR-119, SPEC 0.44 about_you.",
+    "behavior": "「Sai 眼中的你」 is 「關於你」 with two tabs: 「Sai 認識的你」 (default, unchanged) and 「你認識的你」, one Markdown page per tenant written in a Tiptap editor (MIT, one component file). Append-only rows with schema_version and tenant_id; base version, 409 on a stale one; unchanged text writes nothing; 20,000-character cap; autosave after 5 s, on blur and on leaving. Chat turns read matching sections (Personal Context selector, 1,500 characters) as a note that can be wrong, while the switch 回答時參考這一頁 is on (default on); the reply's used line names the sections. In backup and in the Personal World reset.",
+    "tests": "tests/test_about_you_330.py 19 passed; vitest MarkdownEditor, AboutYouNote, AboutYouView, usedAboutYou; Testing Guide steps 1-7 driven in the built-in browser against an isolated runtime (:8841, MOCK provider) — docs/reports/2026-11-10-sai-330/",
+    "open": "No export of personal data exists; no real full delete (only the Personal World reset); ROADMAP node not updated (protected path); handbook 02-how-sai-works is the architect's."
   }
 }
