@@ -1073,6 +1073,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/v1/library":
             self._json(200, {"ok": True, **library.tree()})
             return
+        if method == "POST" and path == "/v1/library/order":
+            body = data or {}
+            try:
+                row = library.set_order(
+                    kind=str(body.get("kind") or ""),
+                    domain=str(body.get("domain") or ""),
+                    topic=str(body.get("topic") or ""),
+                    ids=body.get("ids"),
+                )
+            except ValueError as exc:
+                self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "order": row})
+            return
         if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants",
                             "/v1/library/jobs", "/v1/library/activate-growth", "/v1/library/retrieval")):
             self._library_reorg_route(core, method, path, data or {})
@@ -1206,7 +1220,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             stored = _library_original_file(core, rest)
             detail["original"]["file"] = stored is not None
             # inline: a PDF, an image or text opens in a tab; anything else downloads.
-            detail["original"]["inline"] = stored is not None and os.path.splitext(stored[1])[1].lower() in _ORIGINAL_INLINE
+            ext = os.path.splitext(stored[1])[1].lower() if stored is not None else ""
+            detail["original"]["inline"] = ext in _ORIGINAL_INLINE
+            detail["original"]["markdown"] = ext in {".md", ".markdown"}
             detail["aliases"] = [
                 a.alias for a in core.source_aliases.list_for_source(
                     workspace_id=core.workspace_id, source_id=rest,
@@ -3732,16 +3748,16 @@ def _alias_old_name(core: Any, rename: Optional[dict[str, Any]]) -> Optional[str
 
 
 def _library_original_file(core: Any, source_id: str) -> Any:
-    """(blob path, file name) of a source's stored upload in this workspace, or None."""
+    """(blob path, file name) of a source's stored upload in this workspace, or None.
+
+    The shelf lists a file before promotion. The staged bundle carries the same
+    collection uri, so the original is the upload either way.
+    """
     collections = getattr(core, "collections", None)
-    knowledge = getattr(core, "knowledge", None)
-    if collections is None or knowledge is None:
+    library = getattr(core, "library", None)
+    if collections is None or library is None:
         return None
-    try:
-        sources = knowledge.list_sources(scope_id=core.workspace_id)
-    except Exception:  # noqa: BLE001 — no readable source means no original
-        return None
-    source = next((s for s in sources if s.id == source_id), None)
+    source = library._find_source(source_id)
     if source is None:
         return None
     return collections.original(core.workspace_id, str(getattr(source, "uri", "") or ""))

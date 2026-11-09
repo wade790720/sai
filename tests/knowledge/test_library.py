@@ -243,7 +243,7 @@ def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(reorg_module, "read_jsonl_safe", counting)
     items = {item["id"]: item for item in library.list_sources()}
 
-    assert reads == {"shelves.jsonl": 1, "codes.jsonl": 1}
+    assert reads == {"shelves.jsonl": 1, "codes.jsonl": 1, "order.jsonl": 1}
     assert items[note]["code"] is not None and items[note]["code"] == library.code(note)
     assert items[loose]["title"] == "新名字"
     assert (items[note]["citation_count"], items[loose]["citation_count"]) == (1, 0)
@@ -618,3 +618,88 @@ def test_exact_copies_share_one_key_when_an_interrupted_inventory_resumes(monkey
     ax = service.inventory(a, WS)["items"][0]
     keys = {ax["independence_key"], _bundle_keys(staging, ax)[0], bx["independence_key"], _bundle_keys(staging, bx)[0]}
     assert len(keys) == 1, keys
+
+
+def test_owner_order_is_not_the_code_and_survives_a_new_library(tmp_path: Path):
+    """The order file is its own record. Codes and shelf rows stay as they were."""
+    root = tmp_path / "knowledge"
+    library = Library(WS, root=root)
+    library.shelve(_source("s-a", "甲"))
+    library.shelve(_source("s-b", "乙"))
+    library.shelve(_source("s-c", "丙"))
+    library.reshelve("s-a", domain="工作", topic="後")
+    library.reshelve("s-b", domain="工作", topic="前")
+    library.reshelve("s-c", domain="工作", topic="前")
+    shelves_before = library.file.read_bytes()
+    coded = {item["topic"]: item["code"] for item in library.tree()["domains"][0]["topics"]}
+    assert [item["topic"] for item in library.tree()["domains"][0]["topics"]] == ["後", "前"]
+    on_front = [item["id"] for item in library.list_sources(domain="工作", topic="前")]
+    assert on_front == ["s-b", "s-c"]
+
+    saved = library.set_order(kind="topics", domain="工作", topic="", ids=["前", "沒有", "後"])
+    assert saved["v"] == 1 and saved["by"] == "owner" and saved["ids"] == ["前", "後"]
+    topics = library.tree()["domains"][0]["topics"]
+    assert [item["topic"] for item in topics] == ["前", "後"]
+    assert {item["topic"]: item["code"] for item in topics} == coded
+    library.set_order(kind="sources", domain="工作", topic="前", ids=["s-c", "s-b", "s-a"])
+    assert [item["id"] for item in library.list_sources(domain="工作", topic="前")] == ["s-c", "s-b"]
+    assert [item["id"] for item in library.list_sources(domain="工作", topic="後")] == ["s-a"]
+    library.set_order(kind="topics", domain="工作", ids=["前", "後"])
+    assert sum(1 for line in library.order_file.read_text(encoding="utf-8").splitlines() if line.strip()) == 2
+    with pytest.raises(ValueError, match="order_empty"):
+        library.set_order(kind="sources", domain="工作", topic="前", ids=["nobody"])
+
+    append_jsonl_line(library.order_file, json.dumps({
+        "v": 99, "kind": "topics", "domain": "工作", "topic": "", "ids": ["後", "前"], "by": "owner",
+    }, ensure_ascii=False))
+    assert [item["topic"] for item in library.tree()["domains"][0]["topics"]] == ["前", "後"]
+    assert library.file.read_bytes() == shelves_before
+
+    reloaded = Library(WS, root=root)
+    assert [item["topic"] for item in reloaded.tree()["domains"][0]["topics"]] == ["前", "後"]
+    assert [item["id"] for item in reloaded.list_sources(domain="工作", topic="前")] == ["s-c", "s-b"]
+    assert {item["topic"]: item["code"] for item in reloaded.tree()["domains"][0]["topics"]} == coded
+    assert on_front == ["s-b", "s-c"]
+
+
+def test_http_order_and_markdown_original(monkeypatch, tmp_path: Path):
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    collection = core.collections.create(WS, "庫")
+    core.collections.add_file(collection["id"], WS, "notes/readme.md", _feed("# 標題\n\n**粗**".encode("utf-8")))
+    core.collections.add_file(collection["id"], WS, "notes/page.html", _feed(_html("頁", "甲" * 40)))
+    view = core.collections.inventory(collection["id"], WS)
+    md = next(row for row in view["items"] if row["path"].endswith(".md"))
+    html = next(row for row in view["items"] if row["path"].endswith(".html"))
+    md_id = f"source.ingest.{md['run_id']}"
+    html_id = f"source.ingest.{html['run_id']}"
+
+    from sai.runtime import server as srv
+
+    monkeypatch.setattr(srv, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        status, detail = _get(f"{base}/v1/library/sources/{md_id}")
+        assert status == 200 and detail["source"]["original"]["markdown"] is True
+        status, other = _get(f"{base}/v1/library/sources/{html_id}")
+        assert status == 200 and other["source"]["original"]["markdown"] is False
+        status, moved = _post(f"{base}/v1/library/sources/{md_id}/shelf", {"domain": "工作", "topic": "筆記"})
+        assert status == 200 and moved["shelf"]["by"] == "owner"
+        _post(f"{base}/v1/library/sources/{html_id}/shelf", {"domain": "工作", "topic": "網頁"})
+        status, bad = _post(f"{base}/v1/library/order", {"kind": "topics", "domain": "工作", "ids": ["沒有"]})
+        assert status == 400 and bad["error"] == "order_empty"
+        status, ordered = _post(f"{base}/v1/library/order", {"kind": "topics", "domain": "工作", "ids": ["網頁", "筆記"]})
+        assert status == 200 and ordered["order"]["v"] == 1 and ordered["order"]["by"] == "owner"
+        status, tree = _get(f"{base}/v1/library")
+        assert status == 200
+        assert [item["topic"] for item in tree["domains"][0]["topics"]] == ["網頁", "筆記"]
+        req = urllib.request.Request(
+            f"{base}/v1/library/sources/{md_id}/original",
+            headers={"Origin": "http://localhost:5173"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = resp.read().decode("utf-8")
+        assert body == "# 標題\n\n**粗**"
+    finally:
+        httpd.shutdown()

@@ -39,7 +39,7 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?: LibraryProposal[] } = {}) {
+function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?: LibraryProposal[]; orderFails?: boolean; markdown?: boolean } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -54,8 +54,17 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
     if (url.includes('/v1/library/proposals/') && url.endsWith('/accept')) return json({ ok: true })
     if (url.includes('/v1/library/proposals')) return json({ proposals: opts.proposals ?? [] })
     if (url.includes('/v1/library/sources?')) return json({ sources: [sources[0]], search: { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true } })
+    if (url.endsWith('/original')) {
+      return {
+        ok: true, status: 200,
+        headers: { get: (name: string) => (name.toLowerCase() === 'content-disposition' ? "inline; filename*=UTF-8''note.md" : null) },
+        blob: async () => new Blob(['# 標題\n\n**粗**']),
+        json: async () => ({}),
+      }
+    }
+    if (url.endsWith('/v1/library/order')) return json(opts.orderFails ? { error: 'no' } : { ok: true }, opts.orderFails ? 400 : 200)
     if (url.includes('/v1/library/sources/')) return json({ source: {
-      id: 'a', title: 'SPEC.yaml', code: '11.01', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true },
+      id: 'a', title: 'SPEC.yaml', code: '11.01', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
       domain: '系統', topic: '邊界', by: 'sai', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
@@ -201,6 +210,44 @@ describe('source page', () => {
     expect(byText(el, '.lc.ok', '系統邊界')).toBeTruthy()
     await click(el.querySelector('[data-testid="v85-ask"]'))
     expect(onAsk).toHaveBeenCalledWith({ id: 'a', title: 'SPEC.yaml', summary: '開頭' })
+    const rename = el.querySelector('[data-testid="v85-rename"]')
+    expect(rename?.getAttribute('aria-label')).toBe('改名稱')
+    expect(rename?.getAttribute('title')).toBe('改名稱')
+    expect(rename?.textContent).not.toContain('改名稱')
+    expect(el.querySelector('[data-testid="v85-move"]')).toBeNull()
+    expect(el.querySelector('[data-testid="lib-read-via-original"]')?.textContent).toContain('開啟原件')
+  })
+
+  it('renders the uploaded markdown and keeps the summary', async () => {
+    stub([], { markdown: true, essence: saved })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-n="lsum"]')?.textContent).toContain('Kernel 是契約。')
+    expect(el.querySelector('.lmd h1')?.textContent).toBe('標題')
+    expect(el.querySelector('.lmd strong')?.textContent).toBe('粗')
+    expect(el.querySelector('[data-testid="v85-open-original"]')?.textContent).toBe('開啟原件')
+  })
+
+  it('reorders topics from the keyboard and restores them when the save fails', async () => {
+    const calls: Call[] = []
+    stub(calls, { orderFails: true })
+    const two: LibraryTree = {
+      domains: [{
+        domain: '系統', code: 10, count: 2,
+        topics: [{ topic: '邊界', count: 2, code: 11 }, { topic: '活文件', count: 0, code: 12 }],
+      }],
+    }
+    const el = await draw({}, store({ tree: two }))
+    const names = () => [...el.querySelectorAll('[data-testid="v85-lib-shelf"]')].map((node) => node.getAttribute('data-topic'))
+    expect(names()).toEqual(['邊界', '活文件'])
+    const grip = el.querySelector('[data-testid="v85-topic-grip"]') as HTMLElement
+    await act(async () => {
+      grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/order') && (c.body?.ids as string[])?.join() === '活文件,邊界')).toBe(true)
+    expect(names()).toEqual(['邊界', '活文件'])
+    expect(el.textContent).toContain('順序沒有留下')
   })
 
   it('adds an alias through the runtime', async () => {

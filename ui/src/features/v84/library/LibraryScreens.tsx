@@ -2,22 +2,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Select } from '../../../components/Listbox'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
   runtimeLibraryDecide, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs,
-  runtimeLibraryJobStart, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRename, runtimeLibraryReorgPreview,
+  runtimeLibraryJobStart, runtimeLibraryOrder, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibraryShelf, runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
   JOB_PHASES, grownLabel, jobActive, jobNeedsNewRun, jobPhase, jobReasonKey, jobRetryable, proposalChanges, providerErrorKey,
-  quoteLocator, reasonKey, searchQuery, shelfDomains, shelfMove, shelfTopics,
+  quoteLocator, reasonKey, searchQuery,
   type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource,
 } from '../../sai-home/knowledge/library/model'
+import { OriginalBody } from '../../sai-home/knowledge/library/OriginalMarkdown'
+import { OrderGrip } from '../../sai-home/knowledge/library/OrderGrip'
+import { dropTarget, moved, placeErrorKey, useDraftRows } from '../../sai-home/knowledge/library/shelfGesture'
 import {
   ESSENCE_TAG, EVIDENCE, catalog, codeLabel, essenceCallCeiling, essenceState, findShelf, monthDay, needs, onShelf, recent, searchLine,
-  shelfOfSource, sourceIdOf, sourceKey, stagedRunId, totals, type LibraryRoute, type Shelf, type Spine,
+  shelfKey, shelfOfSource, sourceIdOf, sourceKey, stagedRunId, totals, type LibraryRoute, type Shelf, type ShelfRow, type Spine,
 } from './model'
 import type { LibraryStore } from './useLibraryData'
 import { MockBlock } from '../mock'
@@ -36,8 +38,6 @@ export interface LibraryContext {
 
 const kindLabel = (t: TFunction, kind: string | null) =>
   t(kind ? `library.kind.${kind}` : 'library.kind.FILE', { defaultValue: t('library.kind.FILE') })
-
-const MOVE_ERRORS = ['name_too_long', 'no_free_domain_code', 'no_free_topic_code']
 
 /** The library screen for one route, drawn into the element the engine gave. */
 export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; route: LibraryRoute; ctx: LibraryContext; onDrawn: () => void }) {
@@ -166,12 +166,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
             <span className="code">{d.code ?? '—'}</span><b>{d.domain}</b><span className="n">{t('library.count.sources', { count: d.count })}</span>
             {atlas.has(d.domain) && <a className="lnk" data-go={`atlas:${encodeURIComponent(d.domain)}`}>{t('library.home.onMap')}</a>}
           </div>
-          {d.shelves.map((s) => (
-            <button key={s.key} type="button" className="ltop" data-go={`shelf:${s.key}`} data-testid="v85-lib-shelf" data-topic={s.topic}>
-              <span className="code">{s.code ?? ''}</span><span className="nm">{s.topic || d.domain}</span>
-              <Spines list={s.spines} /><EssenceTag essence={lib.essences.get(s.topic)} /><span className="cnt">{t('library.count.sources', { count: s.count })}</span>
-            </button>
-          ))}
+          <TopicList domain={d.domain} shelves={d.shelves} essences={lib.essences} refresh={lib.refresh} />
           {d.direct.map((x) => (
             <button key={x.id} type="button" className="ltop" data-go={`src:${sourceKey(x.id)}`}>
               <span className="code">{x.code ?? ''}</span><span className="nm">{x.title}</span><span /><span /><span className="cnt">{t('library.home.sourceArrow')}</span>
@@ -194,11 +189,62 @@ function Header() {
   </>
 }
 
+function TopicList({ domain, shelves, essences, refresh }: {
+  domain: string
+  shelves: ShelfRow[]
+  essences: LibraryStore['essences']
+  refresh: () => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const [failed, setFailed] = useState(false)
+  const sig = shelves.map((s) => `${s.key}:${s.count}:${s.code ?? ''}`).join('\0')
+  const draft = useDraftRows(shelves, sig)
+  const rows = draft.rows
+
+  const move = async (from: number, to: number) => {
+    const next = moved(rows, from, to)
+    if (!next) return
+    draft.replace(next)
+    setFailed(false)
+    try {
+      await runtimeLibraryOrder({ kind: 'topics', domain, ids: next.map((s) => s.topic) })
+    } catch {
+      draft.revert()
+      setFailed(true)
+      return
+    }
+    refresh()
+  }
+
+  const drag = (from: number, x: number, y: number) => {
+    const hit = dropTarget(x, y, 'topics')
+    if (hit?.kind === 'index' && hit.domain === domain) void move(from, hit.index)
+  }
+
+  return (
+    <>
+      {rows.map((s, i) => (
+        <div key={s.key} className="ltop-row" data-order-index={i} data-order-kind="topics" data-order-domain={domain}>
+          <OrderGrip index={i} count={rows.length} label={t('library.reorder')} testId="v85-topic-grip" onMove={move} onDrag={drag} />
+          <button type="button" className="ltop" data-go={`shelf:${s.key}`} data-testid="v85-lib-shelf" data-topic={s.topic}>
+            <span className="code">{s.code ?? ''}</span><span className="nm">{s.topic || domain}</span>
+            <Spines list={s.spines} /><EssenceTag essence={essences.get(s.topic)} /><span className="cnt">{t('library.count.sources', { count: s.count })}</span>
+          </button>
+        </div>
+      ))}
+      {failed && <p className="lerr" role="alert">{t('library.orderFailed')}</p>}
+    </>
+  )
+}
+
 /* ───────── 書架 ───────── */
 
 function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib, atlas } = ctx
+  const [picked, setPicked] = useState<string | null>(null)
+  const [orderError, setOrderError] = useState(false)
+  const [placeError, setPlaceError] = useState<string | false>(false)
   if (!lib.tree || !lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
   const shelf = findShelf(lib.tree, shelfKey)
   if (!shelf) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.shelf.notFound')}</p><a className="lnk" data-go="doc:lib">{t('library.shelf.back')}</a></>
@@ -206,6 +252,24 @@ function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryC
   const list = onShelf(lib.sources, shelf)
   const active = list.filter((s) => s.active).length
   const cited = list.reduce((n, s) => n + s.citation_count, 0)
+
+  const place = async (id: string, nextDomain: string, nextTopic: string) => {
+    const source = lib.sources?.find((s) => s.id === id)
+    if (!source || (source.domain === nextDomain && (source.topic ?? '') === nextTopic)) {
+      setPicked(null)
+      return
+    }
+    setPlaceError(false)
+    try {
+      await runtimeLibraryShelf(id, { domain: nextDomain, topic: nextTopic })
+      setPicked(null)
+      lib.refresh()
+    } catch (err) {
+      const code = err instanceof RuntimeHttpError ? err.code : null
+      setPlaceError(placeErrorKey(code))
+    }
+  }
+
   return (
     <div data-testid="v85-lib-shelf-page" data-topic={shelf.topic}>
       <div className="over">{t('library.paneLibrary')} · {codeLabel(domain?.code, shelf.domain)}</div>
@@ -213,12 +277,105 @@ function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryC
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.shelf.allActive') : t('library.shelf.someActive', { count: active })} · {t('library.shelf.cited', { count: cited })}</div>
       {atlas.has(shelf.domain) && <div className="libacts"><a className="lnk" data-go={`atlas:${encodeURIComponent(shelf.domain)}`}>{t('library.shelf.onMap')}</a></div>}
       {shelf.topic && <Essence shelf={shelf} count={list.length} ctx={ctx} />}
-      {shelf.topic && <TopicRecord shelf={shelf} topicId={domain?.topics.find((t) => t.topic === shelf.topic)?.topic_id ?? null} ctx={ctx} />}
+      {shelf.topic && <TopicRecord shelf={shelf} topicId={domain?.topics.find((row) => row.topic === shelf.topic)?.topic_id ?? null} ctx={ctx} />}
       <section className="sec" data-n="lsrcs">
         <h3>{t('library.shelf.sourcesHeading')}</h3>
-        {list.length ? <div className="lrows">{list.map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.shelf.noSources')}</p>}
+        <p className="why">{t('library.reorderHint')}</p>
+        {picked && <p className="why" role="status">{t('library.picked')}</p>}
+        <ShelfSources shelf={shelf} list={list} picked={picked} onPick={setPicked} onPlace={place} refresh={lib.refresh} onOrderError={setOrderError} />
+        {orderError && <p className="lerr" role="alert">{t('library.orderFailed')}</p>}
+        {placeError && <p className="lerr" role="alert">{t(placeError)}</p>}
+        <Directory tree={lib.tree} current={shelf} picked={picked} onPlace={place} />
       </section>
     </div>
+  )
+}
+
+function ShelfSources({ shelf, list, picked, onPick, onPlace, refresh, onOrderError }: {
+  shelf: Shelf
+  list: LibrarySource[]
+  picked: string | null
+  onPick: (id: string | null) => void
+  onPlace: (id: string, domain: string, topic: string) => void
+  refresh: () => void
+  onOrderError: (failed: boolean) => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const sig = list.map((s) => `${s.id}:${s.title}:${s.code ?? ''}`).join('\0')
+  const draft = useDraftRows(list, sig)
+  const rows = draft.rows
+
+  const move = async (from: number, to: number) => {
+    const next = moved(rows, from, to)
+    if (!next) return
+    draft.replace(next)
+    onOrderError(false)
+    try {
+      await runtimeLibraryOrder({ kind: 'sources', domain: shelf.domain, topic: shelf.topic, ids: next.map((s) => s.id) })
+    } catch {
+      draft.revert()
+      onOrderError(true)
+      return
+    }
+    refresh()
+  }
+
+  const drag = (from: number, x: number, y: number) => {
+    const hit = dropTarget(x, y, 'sources')
+    if (!hit) return
+    if (hit.kind === 'shelf') {
+      const id = rows[from]?.id
+      if (id) onPlace(id, hit.domain, hit.topic)
+      return
+    }
+    if (hit.domain === shelf.domain) void move(from, hit.index)
+  }
+
+  if (!rows.length) return <p className="lnone">{t('library.shelf.noSources')}</p>
+  return (
+    <div className="lrows">
+      {rows.map((s, i) => (
+        <div key={s.id} className={`lrow-line${picked === s.id ? ' is-picked' : ''}`} data-order-index={i} data-order-kind="sources" data-order-domain={shelf.domain}>
+          <OrderGrip index={i} count={rows.length} label={t('library.reorder')} testId="v85-source-grip" sourceId={s.id} pressed={picked === s.id}
+            onMove={move} onPick={() => onPick(picked === s.id ? null : s.id)} onDrag={drag} />
+          <SourceRow s={s} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Directory({ tree, current, picked, onPlace }: {
+  tree: NonNullable<LibraryStore['tree']>
+  current: Shelf
+  picked: string | null
+  onPlace: (id: string, domain: string, topic: string) => void
+}) {
+  const { t } = useTranslation('saiShell')
+  return (
+    <nav className="ldir" aria-label={t('library.tree')} data-testid="v85-lib-directory">
+      <p className="why">{t('library.directory')}</p>
+      {tree.domains.map((item) => (
+        <div key={item.domain}>
+          <p className="dom">{codeLabel(item.code, item.domain)}</p>
+          {item.topics.map((row) => {
+            const here = item.domain === current.domain && row.topic === current.topic
+            return (
+              <button key={row.topic} type="button" data-testid="v85-drop-topic" data-drop-domain={item.domain} data-drop-topic={row.topic}
+                data-go={picked || here ? undefined : `shelf:${shelfKey(item.domain, row.topic, row.code)}`}
+                disabled={here}
+                onClick={() => { if (picked && !here) onPlace(picked, item.domain, row.topic) }}>
+                {codeLabel(row.code, row.topic)}
+              </button>
+            )
+          })}
+          <button type="button" data-testid="v85-drop-direct" data-domain={item.domain} data-drop-domain={item.domain} data-drop-topic=""
+            onClick={() => { if (picked) onPlace(picked, item.domain, '') }}>
+            {t('library.noTopic')}
+          </button>
+        </div>
+      ))}
+    </nav>
   )
 }
 
@@ -399,11 +556,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [summary, setSummary] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [renameError, setRenameError] = useState(false)
-  const [moving, setMoving] = useState(false)
-  const [moveDomain, setMoveDomain] = useState('')
-  const [moveTopic, setMoveTopic] = useState('')
-  const [moveBusy, setMoveBusy] = useState(false)
-  const [moveError, setMoveError] = useState<string | false>(false)
   const [aliasing, setAliasing] = useState(false)
   const [alias, setAlias] = useState('')
   const [aliasError, setAliasError] = useState(false)
@@ -421,8 +573,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       if (!live) return
       setPage(next)
       notePage(next)
-      setMoveDomain(next.domain ?? '')
-      setMoveTopic(next.topic ?? '')
     }, () => { if (live) { setPage(null); setFailed(true) } })
     // The narrative summary from an essence of this one source, when there is one.
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
@@ -443,11 +593,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'LOCAL_FILE' ? t('library.localFile') : page.by === 'chat' ? t('library.src.whereChat') : t('library.localFile')
   const day = monthDay(page.imported_at)
   const siblings = lib.sources && page.domain ? onShelf(lib.sources, { domain: page.domain, topic: page.topic ?? '' }).filter((s) => s.id !== page.id) : []
-  const domains = lib.tree ? shelfDomains(lib.tree) : []
-  const domainOptions = page.domain && !domains.includes(page.domain) ? [page.domain, ...domains] : domains
-  const topics = lib.tree ? shelfTopics(lib.tree, moveDomain) : []
-  const topicOptions = page.topic && moveDomain === page.domain && !topics.includes(page.topic) ? [page.topic, ...topics] : topics
-  const choice = shelfMove(page, { domain: moveDomain, topic: moveTopic })
 
   const openOriginal = async () => {
     setOriginalFailed(false)
@@ -476,14 +621,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
     if (renaming.trim() === page.title) { setRenaming(null); return }
     setRenameError(false)
     try { await runtimeLibraryRename(page.id, renaming); setRenaming(null); reload() } catch { setRenameError(true) }
-  }
-  const move = async () => {
-    if (!choice || moveBusy) return
-    setMoveBusy(true); setMoveError(false)
-    try { await runtimeLibraryShelf(page.id, choice); setMoving(false); reload() } catch (err) {
-      const code = err instanceof RuntimeHttpError ? err.code : null
-      setMoveError(code && MOVE_ERRORS.includes(code) ? code : 'failed')
-    } finally { setMoveBusy(false) }
   }
   const addAlias = async () => {
     const value = alias.trim()
@@ -525,7 +662,15 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
             </div>
           </form>
         )
-        : <h1 className="ttl">{page.title}</h1>}
+        : (
+          <h1 className="ttl">
+            {page.title}
+            <button type="button" className="lrename" data-testid="v85-rename" aria-label={t('library.rename')} title={t('library.rename')}
+              onClick={() => setRenaming(page.title)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M11.5 1.8 14.2 4.5 5.2 13.5H2.5V10.8zM2 14.5h12" /></svg>
+            </button>
+          </h1>
+        )}
       {renameError && <p className="lerr" role="alert">{t('library.renameFailed')}</p>}
       {page.original_title && page.original_title !== page.title && <div className="meta">{t('library.originalTitle', { title: page.original_title })}</div>}
       <div className="meta">
@@ -535,24 +680,8 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         <button type="button" className="opt pri" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</button>
         <button type="button" className="opt" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</button>
-        <button type="button" className="opt" data-testid="v85-move" aria-expanded={moving} onClick={() => setMoving((v) => !v)}>{t('library.move')}</button>
-        <button type="button" className="opt quiet" data-testid="v85-rename" onClick={() => setRenaming(page.title)}>{t('library.rename')}</button>
       </div>
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
-      {moving && (
-        <div className="lmove" data-testid="v85-move-form">
-          <label>{t('library.domain')}<Select testId="v85-move-domain" label={t('library.domain')} value={moveDomain} options={domainOptions.map((n) => ({ value: n, label: n }))}
-            onChange={(name) => { setMoveDomain(name); const list = lib.tree ? shelfTopics(lib.tree, name) : []; setMoveTopic((prev) => (prev === '' || list.includes(prev) ? prev : list[0] ?? '')) }} /></label>
-          <label>{t('library.topic')}<Select testId="v85-move-topic" label={t('library.topic')} value={moveTopic}
-            options={[{ value: '', label: t('library.noTopic') }, ...topicOptions.map((n) => ({ value: n, label: n }))]} onChange={setMoveTopic} /></label>
-          <div className="opts">
-            <button type="button" className="opt pri" data-testid="v85-move-go" disabled={!choice || moveBusy} onClick={() => void move()}>{t('library.moveAction')}</button>
-            <button type="button" className="opt quiet" onClick={() => setMoving(false)}>{t('library.cancel')}</button>
-          </div>
-          <p className="why">{t('library.src.moveNote')}</p>
-          {moveError && <p className="lerr" role="alert">{t(moveError === 'failed' ? 'library.moveFailed' : moveError === 'name_too_long' ? 'library.moveTooLong' : `library.noCode.${moveError}`)}</p>}
-        </div>
-      )}
       {run && !page.active && (
         <section className="sec" data-testid="v85-activate">
           <h3>{page.active ? t('library.src.grow') : t('library.src.activate')}</h3>
@@ -568,10 +697,15 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           {growNote?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
         </section>
       )}
-      <section className="sec" data-n="lsum">
-        <h3>{summary ? t('library.summary') : t('library.src.opening')}</h3>
-        <p className="ess">{summary || page.summary || t('library.src.noSummary')}</p>
-        {!summary && page.summary && <p className="why">{t('library.openingHint')}</p>}
+      {summary && (
+        <section className="sec" data-n="lsum">
+          <h3>{t('library.summary')}</h3>
+          <p className="ess">{summary}</p>
+        </section>
+      )}
+      <section className="sec" data-n="lorig">
+        <h3>{t('library.originalFile')}</h3>
+        <OriginalBody id={page.id} markdown={page.original.markdown} />
         {page.original.uri && <p className="lpath">{page.original.uri}</p>}
         {page.figures.map((figure, i) => figure.src
           ? <img key={`${figure.src}:${i}`} className="lfig" src={figure.src} alt="" />

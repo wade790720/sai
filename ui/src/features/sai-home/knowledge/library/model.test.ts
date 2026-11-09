@@ -17,8 +17,6 @@ import {
   type LibraryProposal,
   sameTopicOthers,
   searchQuery,
-  shelfMove,
-  shelfTopics,
   stepsToSource,
   toggleCollapsed,
   UNCLASSIFIED,
@@ -52,7 +50,6 @@ describe('library catalog', () => {
       { domain: UNCLASSIFIED, topic: 'Books' },
       { domain: UNCLASSIFIED, topic: 'Course' },
     ])
-    expect(shelfTopics(tree, UNCLASSIFIED)).toEqual(['a/b/c', 'Books', 'Course'])
   })
 
   it('reaches a source in three steps: domain, topic, source', () => {
@@ -66,15 +63,6 @@ describe('library catalog', () => {
     const once = toggleCollapsed(new Set(), UNCLASSIFIED)
     expect(once.has(UNCLASSIFIED)).toBe(true)
     expect(toggleCollapsed(once, UNCLASSIFIED).has(UNCLASSIFIED)).toBe(false)
-  })
-
-  it('moves only to a different shelf with both labels', () => {
-    const here = { domain: UNCLASSIFIED, topic: 'Course' }
-    expect(shelfMove(here, { domain: UNCLASSIFIED, topic: 'Books' })).toEqual({ domain: UNCLASSIFIED, topic: 'Books' })
-    expect(shelfMove(here, { domain: '  ', topic: 'Books' })).toBeNull()
-    expect(shelfMove(here, { domain: UNCLASSIFIED, topic: 'Course' })).toBeNull()
-    expect(shelfMove(here, { domain: 'Media', topic: '' })).toEqual({ domain: 'Media', topic: '' })
-    expect(shelfMove({ domain: 'Media', topic: null }, { domain: 'Media', topic: '' })).toBeNull()
   })
 
   it('lists the other sources on the same topic', () => {

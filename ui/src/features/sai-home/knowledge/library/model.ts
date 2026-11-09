@@ -90,7 +90,8 @@ export interface LibraryPage {
   source_kind: string | null
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */
-  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | null; file?: boolean; inline?: boolean }
+  /** `markdown`: the stored upload is .md or .markdown, so the page can render it. */
+  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | null; file?: boolean; inline?: boolean; markdown?: boolean }
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
   citation_count: number
@@ -101,11 +102,6 @@ export interface LibraryPage {
   active: boolean
   imported_at: string | null
   aliases?: string[]
-}
-
-export interface ShelfChoice {
-  domain: string
-  topic: string
 }
 
 /** The shelf Sai uses when a source has no domain placement. The label is data, not a translation. */
@@ -133,27 +129,6 @@ export function toggleCollapsed(closed: ReadonlySet<string>, domain: string): Se
   if (next.has(domain)) next.delete(domain)
   else next.add(domain)
   return next
-}
-
-export function shelfDomains(tree: LibraryTree): string[] {
-  return tree.domains.map((domain) => domain.domain)
-}
-
-export function shelfTopics(tree: LibraryTree, domain: string): string[] {
-  const found = tree.domains.find((item) => item.domain === domain)
-  return found ? found.topics.map((topic) => topic.topic) : []
-}
-
-/** A move needs a domain; an empty topic means directly under the domain (Owner 2026-10-28). It has to be a different shelf. */
-export function shelfMove(
-  current: { domain: string | null; topic: string | null },
-  next: { domain: string; topic: string },
-): ShelfChoice | null {
-  const domain = next.domain.trim()
-  const topic = next.topic.trim()
-  if (!domain) return null
-  if (domain === (current.domain ?? '') && topic === (current.topic ?? '')) return null
-  return { domain, topic }
 }
 
 /** The other sources on this source's shelf. */

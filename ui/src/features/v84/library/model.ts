@@ -215,9 +215,7 @@ export function catalog(tree: LibraryTree, sources: readonly LibrarySource[]): D
     domain: d.domain,
     code: d.code == null ? null : String(d.code),
     count: d.count,
-    shelves: [...d.topics]
-      .sort((a, b) => byCode({ code: a.code, name: a.topic }, { code: b.code, name: b.topic }))
-      .map((t) => ({
+    shelves: d.topics.map((t) => ({
         key: shelfKey(d.domain, t.topic, t.code),
         domain: d.domain,
         topic: t.topic,

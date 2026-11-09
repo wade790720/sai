@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Select } from '../../../../components/Listbox'
 import { ActivateConsent } from '../../collection/ActivateConsent'
 import {
   runtimeActivateStaged,
@@ -19,6 +18,7 @@ import {
   runtimeLibraryJobs,
   runtimeLibraryJobStart,
   type ReorgPreview,
+  runtimeLibraryOrder,
   runtimeLibraryOriginal,
   runtimeLibrary,
   runtimeLibraryAlias,
@@ -41,9 +41,6 @@ import {
   reasonKey,
   sameTopicOthers,
   searchQuery,
-  shelfDomains,
-  shelfMove,
-  shelfTopics,
   sourceListNote,
   toggleCollapsed,
   withCode,
@@ -54,8 +51,12 @@ import {
   type LibraryProposal,
   type SentenceEvidence,
   type LibrarySource,
+  type LibraryTopic,
   type LibraryTree,
 } from './model'
+import { OriginalBody } from './OriginalMarkdown'
+import { OrderGrip } from './OrderGrip'
+import { dropTarget, moved, placeErrorKey, useDraftRows } from './shelfGesture'
 import './library.css'
 
 const STAGED_PREFIX = 'source.ingest.'
@@ -65,10 +66,8 @@ const kindLabel = (t: TFunction, kind: string | null) =>
 
 /**
  * The library tab: domain, topic, then the source. One page holds the catalog.
- * "Move to" uses the shared Listbox. "Ask about this" hands the source to the
- * conversation that is already open.
+ * "Ask about this" hands the source to the conversation that is already open.
  */
-const MOVE_ERRORS = ['name_too_long', 'no_free_domain_code', 'no_free_topic_code']
 
 export function LibraryView({ closeToken, onDrawer, onAsk }: {
   closeToken: number
@@ -94,11 +93,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [renameError, setRenameError] = useState(false)
   const [pageFailed, setPageFailed] = useState(false)
   const [siblings, setSiblings] = useState<LibrarySource[]>([])
-  const [moveDomain, setMoveDomain] = useState('')
-  const [moveTopic, setMoveTopic] = useState('')
-  const [moving, setMoving] = useState(false)
-  // A known error code from the runtime gets its own sentence; anything else is 'failed'.
-  const [moveError, setMoveError] = useState<string | false>(false)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [placeError, setPlaceError] = useState<string | false>(false)
+  const [orderError, setOrderError] = useState(false)
   const [essence, setEssence] = useState<{
     summary?: string
     logic: { text: string; source_ids: string[] }[]
@@ -136,7 +133,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setOriginalFailed(false)
     setGrowAsking(false)
     setGrowNote(null)
-    setMoveError(false)
+    setPlaceError(false)
     setEditing(null)
     setRenameError(false)
   }, [pageId])
@@ -194,13 +191,6 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     return () => { gone = true }
   }, [page])
 
-  useEffect(() => {
-    if (!page) return
-    setMoveDomain(page.domain ?? '')
-    setMoveTopic(page.topic ?? '')
-    setMoveError(false)
-  }, [page])
-
   // Picking a shelf in the catalog closes the open source page, so the essence shown
   // is the new shelf's, not the previous source's.
   // Owner 2026-10-28: nothing from the previous shelf stays on screen. The organize panel
@@ -243,7 +233,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setEssenceError(null)
     setQuery('')
     setQ('')
-    setMoveError(false)
+    setPlaceError(false)
+    setPicked(null)
     setOriginalFailed(false)
     setReorgOpen(false)
     setReorgNote(null)
@@ -251,10 +242,24 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     setBlocked({})
   }
 
-  const chooseDomain = (name: string) => {
-    setMoveDomain(name)
-    const topics = tree ? shelfTopics(tree, name) : []
-    setMoveTopic((prev) => (prev === '' || topics.includes(prev) ? prev : topics[0] ?? ''))
+  const place = async (id: string, nextDomain: string, nextTopic: string) => {
+    const source = sources?.find((item) => item.id === id)
+    if (source && source.domain === nextDomain && (source.topic ?? '') === nextTopic) {
+      setPicked(null)
+      return
+    }
+    setPlaceError(false)
+    try {
+      await runtimeLibraryShelf(id, { domain: nextDomain, topic: nextTopic })
+      setPicked(null)
+      setDomain(nextDomain)
+      setTopic(nextTopic)
+      setPageId(null)
+      refresh()
+    } catch (err) {
+      const code = err instanceof RuntimeHttpError ? err.code : null
+      setPlaceError(placeErrorKey(code))
+    }
   }
 
   // PDF, images and text open in a new tab; HTML and other types download, so no script in them runs here.
@@ -445,33 +450,6 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
     }
   }
 
-  const move = async () => {
-    if (!page || moving) return
-    const choice = shelfMove(page, { domain: moveDomain, topic: moveTopic })
-    if (!choice) return
-    setMoving(true)
-    setMoveError(false)
-    try {
-      await runtimeLibraryShelf(page.id, choice)
-      setDomain(choice.domain)
-      setTopic(choice.topic)
-      refresh()
-    } catch (err) {
-      const code = err instanceof RuntimeHttpError ? err.code : null
-      setMoveError(code && MOVE_ERRORS.includes(code) ? code : 'failed')
-    } finally {
-      setMoving(false)
-    }
-  }
-
-  const domains = tree ? shelfDomains(tree) : []
-  const domainOptions = page?.domain && !domains.includes(page.domain) ? [page.domain, ...domains] : domains
-  const topics = tree ? shelfTopics(tree, moveDomain) : []
-  const topicOptions = page?.topic && moveDomain === page.domain && !topics.includes(page.topic)
-    ? [page.topic, ...topics]
-    : topics
-  const choice = page ? shelfMove(page, { domain: moveDomain, topic: moveTopic }) : null
-
   return (
     <div className={`sn-lib${pageId ? ' has-page' : ''}`} onClick={(event) => event.stopPropagation()}>
       <nav className="sn-lib-tree" data-testid="lib-tree" data-levels="2" aria-label={t('library.tree')}>
@@ -507,22 +485,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 </div>
                 {open && (
                   <ul className="sn-lib-topics">
-                    {item.topics.map((row) => (
-                      <li key={row.topic}>
-                        <button
-                          type="button"
-                          className="sn-lib-topic"
-                          data-testid="lib-topic"
-                          data-domain={item.domain}
-                          data-topic={row.topic}
-                          aria-current={domain === item.domain && topic === row.topic ? 'true' : undefined}
-                          onClick={() => openShelf(item.domain, row.topic)}
-                        >
-                          <span className="sn-lib-title">{withCode(row.code, row.topic)}</span>
-                          <span className="sn-lib-count">{row.count}</span>
-                        </button>
-                      </li>
-                    ))}
+                    <DomainTopics
+                      topics={item.topics}
+                      domainName={item.domain}
+                      currentDomain={domain}
+                      currentTopic={topic}
+                      picked={picked}
+                      onOpen={openShelf}
+                      onPlace={(id, nextDomain, nextTopic) => void place(id, nextDomain, nextTopic)}
+                    />
                     {(item.direct_sources ?? []).map((row) => (
                       <li key={row.id}>
                         <button
@@ -538,6 +509,13 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                         </button>
                       </li>
                     ))}
+                    <li>
+                      <button type="button" className="sn-lib-direct-drop" data-testid="lib-drop-direct" data-domain={item.domain}
+                        data-drop-domain={item.domain} data-drop-topic=""
+                        onClick={() => { if (picked) void place(picked, item.domain, '') }}>
+                        {t('library.noTopic')}
+                      </button>
+                    </li>
                   </ul>
                 )}
               </li>
@@ -783,33 +761,21 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
           <span>{t('library.colCited')}</span>
         </div>
         )}
-        <ul>
-          {sources?.map((source) => {
-            const day = importedDay(source.imported_at)
-            return (
-              <li key={source.id}>
-                <button
-                  type="button"
-                  className="sn-lib-row"
-                  data-testid="lib-source"
-                  data-source-id={source.id}
-                  data-domain={source.domain}
-                  data-topic={source.topic}
-                  data-title={source.title}
-                  data-code={source.code ?? ''}
-                  aria-current={pageId === source.id ? 'true' : undefined}
-                  onClick={() => setPageId(source.id)}
-                >
-                  <span className="sn-lib-title">{source.code && <span className="sn-lib-code">{source.code}</span>}{source.title}</span>
-                  <span className="sn-lib-kind">{kindLabel(t, source.source_kind)}</span>
-                  <span className="sn-lib-meta">{day ?? '—'}</span>
-                  <span className="sn-lib-meta">{source.active ? t('library.active') : t('library.staged')}</span>
-                  <span className="sn-lib-meta">{t('library.citations', { count: source.citation_count })}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+        {picked && <p className="sn-lib-note" role="status">{t('library.picked')}</p>}
+        {placeError && <p className="sn-lib-err" role="alert" data-testid="lib-place-error">{t(placeError)}</p>}
+        {orderError && <p className="sn-lib-err" role="alert">{t('library.orderFailed')}</p>}
+        <OrderedSources
+          sources={sources ?? []}
+          domainName={domain}
+          topicName={topic}
+          canOrder={Boolean(domain) && !q}
+          picked={picked}
+          pageId={pageId}
+          onOpen={setPageId}
+          onPick={setPicked}
+          onPlace={(id, nextDomain, nextTopic) => void place(id, nextDomain, nextTopic)}
+          onOrderError={setOrderError}
+        />
       </section>
 
       {pageId && (
@@ -887,12 +853,15 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                   ))}
                 </p>
               )}
-              {/* Owner 2026-10-28: the summary is the narrative one from 萃取本質; before that, the opening text says what it is. */}
-              <div className="sn-lib-sec" data-testid="lib-page-summary">
-                {essence?.summary
-                  ? <><span>{t('library.summary')}</span><p>{essence.summary}</p></>
-                  : <><span>{t('library.opening')}</span><p>{page.summary || t('library.noneYet')}</p>
-                    {page.summary && <p className="sn-lib-note">{t('library.openingHint')}</p>}</>}
+              {(essence?.summary || page.summary) && (
+                <div className="sn-lib-sec" data-testid="lib-page-summary">
+                  <span>{t('library.summary')}</span>
+                  <p>{essence?.summary || page.summary}</p>
+                </div>
+              )}
+              <div className="sn-lib-sec" data-testid="lib-page-original">
+                <span>{t('library.originalFile')}</span>
+                <OriginalBody id={page.id} markdown={page.original.markdown} className="sn-lib-note" />
               </div>
               <div className="sn-lib-sec">
                 <span>{t('library.original')}</span>
@@ -947,31 +916,6 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                     </ul>
                   )}
               </div>
-              <div className="sn-lib-sec">
-                <span>{t('library.move')}</span>
-                <div className="sn-lib-move">
-                  <Select
-                    testId="lib-move-domain"
-                    label={t('library.domain')}
-                    value={moveDomain}
-                    options={domainOptions.map((name) => ({ value: name, label: name }))}
-                    onChange={chooseDomain}
-                  />
-                  <Select
-                    testId="lib-move-topic"
-                    label={t('library.topic')}
-                    value={moveTopic}
-                    options={[{ value: '', label: t('library.noTopic') }, ...topicOptions.map((name) => ({ value: name, label: name }))]}
-                    onChange={setMoveTopic}
-                  />
-                </div>
-                {moveError && (
-                  <p className="sn-lib-err" data-testid="lib-move-error">
-                    {t(moveError === 'failed' ? 'library.moveFailed'
-                      : moveError === 'name_too_long' ? 'library.moveTooLong' : `library.noCode.${moveError}`)}
-                  </p>
-                )}
-              </div>
               {growRunId(page.id) && (
                 <div className="sn-lib-sec" data-testid="lib-grow-sec">
                   <span>{t('growthConsent.growButton')}</span>
@@ -994,9 +938,6 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 </div>
               )}
               <div className="sn-lib-actions">
-                <button type="button" data-testid="lib-move" disabled={!choice || moving} onClick={() => void move()}>
-                  {t('library.moveAction')}
-                </button>
                 <button
                   type="button"
                   data-testid="lib-essence-source"
@@ -1047,5 +988,143 @@ function AliasBox({ aliases, onAdd, t }: { aliases: string[]; onAdd: (alias: str
       </form>
       {failed && <p className="sn-lib-err">{t('library.aliasFailed')}</p>}
     </div>
+  )
+}
+
+function DomainTopics({ topics, domainName, currentDomain, currentTopic, picked, onOpen, onPlace }: {
+  topics: LibraryTopic[]
+  domainName: string
+  currentDomain: string
+  currentTopic: string
+  picked: string | null
+  onOpen: (domain: string, topic: string) => void
+  onPlace: (id: string, domain: string, topic: string) => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const [failed, setFailed] = useState(false)
+  const sig = topics.map((row) => `${row.topic}:${row.count}:${row.code ?? ''}`).join('\0')
+  const draft = useDraftRows(topics, sig)
+  const rows = draft.rows
+
+  const move = async (from: number, to: number) => {
+    const next = moved(rows, from, to)
+    if (!next) return
+    draft.replace(next)
+    setFailed(false)
+    try {
+      await runtimeLibraryOrder({ kind: 'topics', domain: domainName, ids: next.map((row) => row.topic) })
+    } catch {
+      draft.revert()
+      setFailed(true)
+    }
+  }
+
+  const drag = (from: number, x: number, y: number) => {
+    const hit = dropTarget(x, y, 'topics')
+    if (hit?.kind === 'index' && hit.domain === domainName) void move(from, hit.index)
+  }
+
+  return (
+    <>
+      {rows.map((row, index) => (
+        <li key={row.topic} className="sn-lib-line" data-order-index={index} data-order-kind="topics" data-order-domain={domainName} data-drop-domain={domainName} data-drop-topic={row.topic}>
+          <OrderGrip index={index} count={rows.length} label={t('library.reorder')} testId="lib-topic-grip" onMove={move} onDrag={drag} />
+          <button
+            type="button"
+            className="sn-lib-topic"
+            data-testid="lib-topic"
+            data-domain={domainName}
+            data-topic={row.topic}
+            data-drop-domain={domainName}
+            data-drop-topic={row.topic}
+            aria-current={currentDomain === domainName && currentTopic === row.topic ? 'true' : undefined}
+            onClick={() => {
+              if (picked) onPlace(picked, domainName, row.topic)
+              else onOpen(domainName, row.topic)
+            }}
+          >
+            <span className="sn-lib-title">{withCode(row.code, row.topic)}</span>
+            <span className="sn-lib-count">{row.count}</span>
+          </button>
+        </li>
+      ))}
+      {failed && <li><p className="sn-lib-err" role="alert">{t('library.orderFailed')}</p></li>}
+    </>
+  )
+}
+
+function OrderedSources({ sources, domainName, topicName, canOrder, picked, pageId, onOpen, onPick, onPlace, onOrderError }: {
+  sources: LibrarySource[]
+  domainName: string
+  topicName: string
+  canOrder: boolean
+  picked: string | null
+  pageId: string | null
+  onOpen: (id: string) => void
+  onPick: (id: string | null) => void
+  onPlace: (id: string, domain: string, topic: string) => void
+  onOrderError: (failed: boolean) => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const sig = sources.map((source) => `${source.id}:${source.title}:${source.code ?? ''}:${source.topic}`).join('\0')
+  const draft = useDraftRows(sources, sig)
+  const rows = draft.rows
+
+  const move = async (from: number, to: number) => {
+    const next = moved(rows, from, to)
+    if (!next) return
+    draft.replace(next)
+    onOrderError(false)
+    try {
+      await runtimeLibraryOrder({ kind: 'sources', domain: domainName, topic: topicName, ids: next.map((source) => source.id) })
+    } catch {
+      draft.revert()
+      onOrderError(true)
+    }
+  }
+
+  const drag = (from: number, x: number, y: number) => {
+    const hit = dropTarget(x, y, 'sources')
+    if (!hit) return
+    if (hit.kind === 'shelf') {
+      const id = rows[from]?.id
+      if (id) onPlace(id, hit.domain, hit.topic)
+      return
+    }
+    if (hit.domain === domainName) void move(from, hit.index)
+  }
+
+  return (
+    <ul>
+      {rows.map((source, index) => {
+        const day = importedDay(source.imported_at)
+        return (
+          <li key={source.id} className="sn-lib-line" data-order-index={canOrder ? index : undefined} data-order-kind={canOrder ? 'sources' : undefined} data-order-domain={canOrder ? domainName : undefined}>
+            {canOrder && (
+              <OrderGrip index={index} count={rows.length} label={t('library.reorder')} testId="lib-source-grip" sourceId={source.id}
+                pressed={picked === source.id} onMove={move} onPick={() => onPick(picked === source.id ? null : source.id)} onDrag={drag} />
+            )}
+            <button
+              type="button"
+              className="sn-lib-row"
+              data-testid="lib-source"
+              data-source-id={source.id}
+              data-domain={source.domain}
+              data-topic={source.topic}
+              data-title={source.title}
+              data-code={source.code ?? ''}
+              aria-current={pageId === source.id ? 'true' : undefined}
+              onClick={() => onOpen(source.id)}
+            >
+              <span className="sn-lib-title">{source.code && <span className="sn-lib-code">{source.code}</span>}{source.title}</span>
+              <span className="sn-lib-kind">{kindLabel(t, source.source_kind)}</span>
+              <span className="sn-lib-meta">{day ?? '—'}</span>
+              <span className="sn-lib-meta">{source.active ? t('library.active') : t('library.staged')}</span>
+              <span className="sn-lib-meta">{t('library.citations', { count: source.citation_count })}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
