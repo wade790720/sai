@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.40"
+  version: "0.41"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-09 (SAI-354, ADR-116): version 0.41. An optional one-way archive
+    copies this Workspace's original bytes into a folder the person names
+    (off by default; domain and topic prefixes are computed when writing
+    and are not stored). The browser downloads the same tree as a zip.
+    The visible name is 檔案庫 / Archive. The shelf stays the store
+    (ADR-103 point 1 amended only for this projection).
     2026-11-08 (SAI-304, ADR-112, Owner approved design r3 2026-11-08): version
     0.40. A claim store (claims) and a topic registry (topics): a claim has its
     own id, is linked to the topics its evidence came from, keeps the Owner's
