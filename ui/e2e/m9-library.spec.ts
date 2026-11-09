@@ -52,10 +52,9 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   await expect(row).toHaveCount(1)
   const title = await row.getAttribute('data-title')
   expect(title).toBeTruthy()
-  await row.click()
-  await page.getByTestId('lib-move-topic').click()
-  await page.getByRole('option', { name: BOOKS, exact: true }).click()
-  await page.getByTestId('lib-move').click()
+  const sourceId = await row.getAttribute('data-source-id')
+  await page.locator(`[data-testid="lib-source-grip"][data-source-id="${sourceId}"]`).click()
+  await page.locator(`[data-testid="lib-topic"][data-topic="${BOOKS}"]`).click()
   const moved = page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)
   await expect(moved).toHaveAttribute('data-topic', BOOKS)
 
@@ -65,10 +64,9 @@ test('a dropped folder shows two catalog levels, and a move survives reload', as
   await expect(page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`)).toHaveAttribute('data-topic', BOOKS)
 
   // Owner 2026-10-28: a source can also sit directly under the domain, without a topic.
-  await page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`).click()
-  await page.getByTestId('lib-move-topic').click()
-  await page.getByRole('option', { name: '(directly in this domain)', exact: true }).click()
-  await page.getByTestId('lib-move').click()
+  const parkedId = await page.locator(`[data-testid="lib-source"][data-title=${JSON.stringify(title)}]`).getAttribute('data-source-id')
+  await page.locator(`[data-testid="lib-source-grip"][data-source-id="${parkedId}"]`).click()
+  await page.locator('[data-testid="lib-drop-direct"][data-domain="未分類"]').click()
   await page.goto('/?view=knowledge')
   await page.getByTestId('k-pane-library').click()
   // It shows in the catalog under the domain, and a click opens its page.

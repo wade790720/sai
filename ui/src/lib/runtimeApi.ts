@@ -675,6 +675,19 @@ export async function runtimeLibraryShelf(id: string, shelf: { domain: string; t
   await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/shelf`, { method: 'POST', body: JSON.stringify(shelf) })
 }
 
+/** Owner order of topics in one domain, or of sources on one shelf. Codes are not this order. */
+export async function runtimeLibraryOrder(order: {
+  kind: 'topics' | 'sources'
+  domain: string
+  topic?: string
+  ids: string[]
+}): Promise<void> {
+  await fetchJson('/v1/library/order', {
+    method: 'POST',
+    body: JSON.stringify({ kind: order.kind, domain: order.domain, topic: order.topic ?? '', ids: order.ids }),
+  })
+}
+
 export async function runtimeAttachment(id: string): Promise<AttachmentReceipt> {
   return (await fetchJson<{ attachment: AttachmentReceipt }>(`/v1/attachments/${encodeURIComponent(id)}`)).attachment
 }

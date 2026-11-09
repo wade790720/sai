@@ -232,7 +232,10 @@
 .sn-lib-sec li > button.sn-lib-cite:first-child { margin-left: 0; }
 .sn-lib-sec button.sn-lib-cite:hover, .sn-lib-sec button.sn-lib-cite:focus-visible { background: rgb(var(--sai-sem-cognition-soft-rgb) / 0.12); color: var(--sai-white); }
 .sn-lib-fig { display: block; max-width: 100%; margin-top: var(--sai-space-8); border-radius: var(--sai-radius-8); }
-.sn-lib-move { display: flex; flex-direction: column; gap: var(--sai-space-8); margin-top: var(--sai-space-8); }
+.sn-lib-line { display: flex; align-items: center; gap: 2px; }
+.sn-lib-line > .sn-lib-topic,
+.sn-lib-line > .sn-lib-row { flex: 1; min-width: 0; }
+.sn-lib-direct-drop { all: unset; cursor: pointer; display: block; min-height: 32px; padding: 4px 0; font-size: var(--sai-fs-12); color: var(--sai-text-3); }
 .sn-lib-actions { display: flex; flex-wrap: wrap; gap: var(--sai-space-8); padding-top: var(--sai-space-14); border-top: 1px solid var(--sai-border); }
 .sn-lib-actions button,
 .sn-lib-tools button {

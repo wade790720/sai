@@ -71,11 +71,11 @@ describe('keys the engine routes by', () => {
 })
 
 describe('real data to shelf rows', () => {
-  it('orders domains and topics by code, uncoded last, and draws one spine per source', () => {
+  it('orders domains by code and keeps the topic order the tree already has', () => {
     const rows = catalog(tree, sources)
     expect(rows.map((d) => d.domain)).toEqual(['系統', '跑步', '未分類'])
-    expect(rows[0].shelves.map((s) => s.code)).toEqual(['11', '13'])
-    const boundary = rows[0].shelves[0]
+    expect(rows[0].shelves.map((s) => s.code)).toEqual(['13', '11'])
+    const boundary = rows[0].shelves[1]
     expect(boundary.spines).toEqual([{ h: 20, active: true }, { h: 6, active: false }])
     expect(rows[0].direct).toEqual([{ id: 'd1', title: '直接放的', code: '10.01' }])
   })

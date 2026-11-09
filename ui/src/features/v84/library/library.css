@@ -16,7 +16,20 @@
 .v84r .ldh .lnk{font-size:var(--sai-fs-12-5);margin:0}
 .v84r .code,.v84r .tcode{font:500 var(--sai-fs-12) var(--mono);color:var(--t3);min-width:30px}
 .v84r .tcode{font-size:var(--sai-fs-16);margin-right:12px;color:var(--t3);vertical-align:3px}
+.v84r .ltop-row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:stretch}
 .v84r .ltop{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto 86px 52px;align-items:center;gap:12px;min-height:44px;padding:0 4px;border-bottom:1px solid var(--line);font-size:var(--sai-fs-14)}
+.sai-grip{all:unset;box-sizing:border-box;cursor:grab;touch-action:none;display:grid;place-items:center;width:44px;min-height:44px;color:inherit;opacity:.55;font-size:var(--sai-fs-14);letter-spacing:-1px}
+.sai-grip:hover,.sai-grip.is-on{opacity:1}
+.sai-grip:active{cursor:grabbing}
+.v84r .lmd{min-width:0}
+.v84r .lmd .sai-prose__table-scroll,.v84r .lmd .sai-code{max-width:100%}
+.v84r .ldir{display:flex;flex-direction:column;gap:6px;margin:8px 0 16px}
+.v84r .ldir .dom{font-size:var(--sai-fs-12);color:var(--t3);margin:8px 0 2px}
+.v84r .ldir button{all:unset;cursor:pointer;min-height:36px;padding:0 8px;border-radius:8px}
+.v84r .ldir button:hover,.v84r .is-picked{background:var(--hover)}
+.v84r .lrename{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:32px;height:32px;margin-left:8px;vertical-align:middle;color:var(--t3)}
+.v84r .lrename:hover{color:var(--t1)}
+.v84r .lrow-line{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:stretch}
 .v84r .ltop:hover{background:var(--hover)}
 .v84r .ltop .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v84r .ltop .cnt{text-align:right;color:var(--t3);font-size:var(--sai-fs-12-5);font-variant-numeric:tabular-nums}
@@ -92,10 +105,6 @@
 .v84r .lrev li.cur::before{background:var(--accent);box-shadow:none}
 .v84r .lrev b{font-weight:500}
 .v84r .lrev span{color:var(--t3);font-size:var(--sai-fs-12-5)}
-.v84r .lmove{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:12px 0 4px;padding:14px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--line2)}
-.v84r .lmove label{display:grid;gap:4px;font-size:var(--sai-fs-12);color:var(--t3)}
-.v84r .lmove select{font:inherit;font-size:var(--sai-fs-13-5);color:var(--t1);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:6px 10px}
-.v84r .lmove .why{flex-basis:100%;margin:0}
 .v84r .irow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) auto;gap:16px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line)}
 .v84r .irow .it b{display:block;font-weight:500;font-size:var(--sai-fs-14)}
 .v84r .irow small{display:block;font-size:var(--sai-fs-12);color:var(--t3)}
@@ -132,7 +141,6 @@
 @keyframes v85pulse{50%{opacity:.35}}
 .v84r.rm .ljob .ph.run i{animation:none}
 .v84r .lsent:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.v84r .lmove label{min-width:180px}
 .v84r .lconsent .sn-growth-consent{margin:0;padding:0;border:0;background:none}
 .v84r .libacts .opt:disabled{opacity:.45;cursor:default}
 .v84r .opts .opt:disabled{opacity:.45;cursor:default}
