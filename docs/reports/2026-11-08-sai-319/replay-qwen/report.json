@@ -733,13 +733,21 @@
     },
     "evidence": {
       "divergences": 31,
-      "labelled": 0,
-      "unlabelled": 31,
+      "labelled": 31,
+      "unlabelled": 0,
       "invalid": 0,
-      "marks": {},
-      "jev_right": 0,
-      "jev_right_share": null,
-      "jev_right_ci95": null
+      "marks": {
+        "jev": 26,
+        "both": 3,
+        "current": 1,
+        "neither": 1
+      },
+      "jev_right": 29,
+      "jev_right_share": 0.935,
+      "jev_right_ci95": [
+        0.793,
+        0.982
+      ]
     },
     "domain_placement": {
       "divergences": 126,
