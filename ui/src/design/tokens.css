@@ -288,15 +288,23 @@
   --v-t1: #e6eaec;
   --v-t2: #c5cbcf;
   --v-t3: #9ca3a3;
-  --v-t4: #858b8c;
+  /* Live shell muted (was duplicated as .v84r --t4 #807d9c; keep that look as the one truth). */
+  --v-t4: #807d9c;
   --v-line: rgba(255, 255, 255, 0.06);
   --v-line2: rgba(255, 255, 255, 0.1);
   --v-accent: #9a90d8;
   --v-accent-2: #c4bdea;
   --v-accent-soft: rgba(169, 155, 255, 0.09);
   --v-teal: #6fd3c4;
+  --v-teal-soft: rgba(111, 211, 196, 0.1);
   --v-attn: #f2c46d;
+  --v-attn-line: rgba(242, 196, 109, 0.4);
+  --v-red: #ef7b7b;
+  --v-red-soft: rgba(239, 123, 123, 0.12);
+  --v-red-line: rgba(239, 123, 123, 0.55);
   --v-green: #7cc9a0;
+  --v-green-soft: rgba(124, 201, 160, 0.15);
+  --v-blue: #86b4ff;
   --v-on-accent: #ffffff;
   --v-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   --v-scrim: rgba(2, 4, 6, 0.55);
@@ -314,6 +322,7 @@
   --sai-sem-cognition-rgb: 169 155 255;
   --sai-sem-cognition-soft-rgb: 195 184 255;
   --sai-bg: var(--v-bg);
+  --sai-canvas: var(--v-bg);
   --sai-surface: var(--v-surface);
   --sai-surface-1: var(--v-surface);
   --sai-surface-2: var(--v-surface2);
@@ -321,6 +330,8 @@
   --sai-border: var(--v-line);
   --sai-hairline: var(--v-line);
   --sai-hairline-strong: var(--v-line2);
+  --sai-text: var(--v-t1);
+  --sai-text-1: var(--v-t1);
   --sai-text-secondary: var(--v-t3);
   --sai-muted: var(--v-t3);
   --sai-neutral: var(--v-t3);
@@ -331,11 +342,8 @@
   --sai-map-tooltip-surface: var(--v-surface);
   /* Derived tokens resolve on :root; declare them again so they follow the rgb values above and the light ones below. */
   --sai-white: rgb(var(--sai-white-rgb));
-  --sai-text: rgb(var(--sai-text-rgb));
-  --sai-text-1: var(--sai-text);
-  --sai-text-2: rgb(var(--sai-text-rgb) / 0.62);
-  --sai-text-3: rgb(var(--sai-text-rgb) / 0.52);
-  --sai-canvas: rgb(var(--sai-canvas-rgb));
+  --sai-text-2: var(--v-t2);
+  --sai-text-3: var(--v-t3);
   --sai-night-1: rgb(var(--sai-night-1-rgb));
   --sai-night-2: rgb(var(--sai-night-2-rgb));
   --sai-night-3: rgb(var(--sai-night-3-rgb));
@@ -370,8 +378,15 @@
   --v-accent-2: #5a4bd6;
   --v-accent-soft: rgba(107, 92, 231, 0.1);
   --v-teal: #1f9e8c;
+  --v-teal-soft: rgba(31, 158, 140, 0.09);
   --v-attn: #b7791f;
+  --v-attn-line: rgba(183, 121, 31, 0.4);
+  --v-red: #d0524a;
+  --v-red-soft: rgba(208, 82, 74, 0.08);
+  --v-red-line: rgba(208, 82, 74, 0.5);
   --v-green: #2f9e6b;
+  --v-green-soft: rgba(47, 158, 107, 0.12);
+  --v-blue: #3f74d8;
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
   --v-scrim: rgba(40, 30, 80, 0.16);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(107, 92, 231, 0.07), transparent 62%);
@@ -402,9 +417,20 @@
   --sai-fs-27: 27px;
 }
 
-/* Sai v8.4 prototype palette (.v84r), generated from sai-v8.4.html. Order matters: later blocks override earlier ones. */
-.v84r{--outer:#020304;--bg:#04060a;--panel:#080b0f;--surface:#0e1117;--surface2:#151820;--hover:rgba(255,255,255,.035);--active:rgba(169,155,255,.1);--t1:#e6eaec;--t2:#c5cbcf;--t3:#9ca3a3;--t4:#646b6c;--line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.1);--accent:#9a90d8;--accent-2:#c4bdea;--accent-soft:rgba(169,155,255,.09);--teal:#6fd3c4;--teal-soft:rgba(111,211,196,.1);--attn:#f2c46d;--attn-line:rgba(242,196,109,.4);--red:#ef7b7b;--red-soft:rgba(239,123,123,.12);--red-line:rgba(239,123,123,.55);--green:#7cc9a0;--green-soft:rgba(124,201,160,.15);--shadow:0 18px 50px rgba(0,0,0,.5);--scrim:rgba(2,4,6,.55);--glow:radial-gradient(1100px 700px at 62% 38%,rgba(120,128,170,.05),transparent 62%)}
-.v84r[data-theme=light]{--outer:#e9e8f1;--bg:#f8f7fc;--panel:#f2f1f8;--surface:#ffffff;--surface2:#f1f0f7;--hover:rgba(40,30,110,.035);--active:rgba(107,92,231,.09);--t1:#1d1b2e;--t2:#46435d;--t3:#75728d;--t4:#a4a1b9;--line:rgba(40,30,110,.07);--line2:rgba(40,30,110,.12);--accent:#6b5ce7;--accent-2:#5a4bd6;--accent-soft:rgba(107,92,231,.1);--teal:#1f9e8c;--teal-soft:rgba(31,158,140,.09);--attn:#b7791f;--attn-line:rgba(183,121,31,.4);--red:#d0524a;--red-soft:rgba(208,82,74,.08);--red-line:rgba(208,82,74,.5);--green:#2f9e6b;--green-soft:rgba(47,158,107,.12);--shadow:0 18px 50px rgba(40,30,110,.12);--scrim:rgba(40,30,80,.16);--glow:radial-gradient(1100px 700px at 62% 38%,rgba(107,92,231,.07),transparent 62%)}
+/* SAI-371: .v84r short surface/text names alias .v84-workspace --v-* (one truth). Orb / chart chrome / MOCK stay local. */
+.v84r{
+  --outer:var(--v-outer);--bg:var(--v-bg);--panel:var(--v-panel);--surface:var(--v-surface);--surface2:var(--v-surface2);
+  --hover:var(--v-hover);--active:var(--v-active);
+  --t1:var(--v-t1);--t2:var(--v-t2);--t3:var(--v-t3);--t4:var(--v-t4);
+  --line:var(--v-line);--line2:var(--v-line2);
+  --accent:var(--v-accent);--accent-2:var(--v-accent-2);--accent-soft:var(--v-accent-soft);
+  --teal:var(--v-teal);--teal-soft:var(--v-teal-soft);
+  --attn:var(--v-attn);--attn-line:var(--v-attn-line);
+  --red:var(--v-red);--red-soft:var(--v-red-soft);--red-line:var(--v-red-line);
+  --green:var(--v-green);--green-soft:var(--v-green-soft);
+  --blue:var(--v-blue);
+  --shadow:var(--v-shadow);--scrim:var(--v-scrim);--glow:var(--v-glow);
+}
 .v84r{--ctr:rgba(255,255,255,.12);--ctr2:rgba(255,255,255,.24);--tstroke:rgba(4,6,10,.78)}
 .v84r[data-theme=light]{--ctr:rgba(60,40,150,.13);--ctr2:rgba(60,40,150,.26);--tstroke:rgba(255,255,255,.85)}
 @property --o1{syntax:'<color>';inherits:true;initial-value:#e4ddff}
@@ -416,8 +442,6 @@
 .v84r[data-orb=ctx]{--o1:#e2edff;--o2:#86b4ff;--o3:#3a66d4;--o4:#1c2e78;--og:rgba(110,160,255,.6)}
 .v84r[data-orb=ask]{--o1:#fff1d6;--o2:#f6c06a;--o3:#c27a1e;--o4:#6b3c0c;--og:rgba(242,180,90,.55)}
 .v84r[data-orb=learn]{--og:rgba(111,211,160,.45)}
-.v84r{--t4:#807d9c;--blue:#86b4ff}
-.v84r[data-theme=light]{--t3:#5d5a75;--t4:#6f6c88;--blue:#3f74d8}
 .v84r{--v84r-c1:#b4a7ff;--v84r-c2:#fff;--v84r-c3:rgba(0,0,0,.15);--v84r-c4:rgba(0,0,0,.5);--v84r-c5:#e4ddff;--v84r-c6:#a596ff;--v84r-c7:#5141c4;--v84r-c8:#2b2273;--v84r-c9:rgba(155,140,255,.45);--v84r-c10:rgba(155,140,255,.6);--v84r-c11:#0f0e1d;--v84r-c12:#ffffff;--v84r-c13:#d9d2ff;--v84r-c14:#a99bff;--v84r-c15:rgba(111,211,160,.95);--v84r-c16:rgba(169,155,255,.55);--v84r-c17:rgba(242,180,90,.38);--v84r-c18:#e2dcff;--v84r-c19:#f6c06a;--v84r-c20:#f2b45a;--v84r-c21:#86b4ff;--v84r-c22:#6fd3a0;--v84r-c23:rgba(134,180,255,.35);--v84r-c24:#1b1408;--v84r-c25:rgba(242,180,90,.18);--v84r-c26:rgba(242,180,90,.14);--v84r-c27:rgba(255,255,255,.08);--v84r-c28:rgba(242,180,90,.16);--v84r-c29:rgba(3,3,9,.72)}
 /* MOCK marks in the v8.4 workspace: amber, the color the prototype uses for "needs your decision". */
 .v84r { --v84r-mock-line: rgba(242, 196, 109, 0.55); --v84r-mock-bg: rgba(242, 196, 109, 0.14); --v84r-mock-text: #f2c46d; }
