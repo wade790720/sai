@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10",
+  "what": "SAI-371: v84 shell P1 consistency — replica.css folds .opt/.tb/.ttl/.sec/.greet/.dateline/.meta into one comfortable truth (removed cascade doubles); button contract comment (pri/secondary/quiet/lnk); #bTour quieter than page Primary; .margin tip-rail rule (:not(:has(.note)) hides edge); LibraryScreens action rows use opts--after/before/under-title tokens instead of inline margins.",
+  "not_done": "P0 (Old interface public entry, Real data chips, empty-state lies, composer overlap, Not built) deferred — Owner: Old interface stays until new shell is stable. Half-px type steps remain (top: 12-5×39, 13-5×21, 11-5×16 in v84 CSS); no new half steps added. Legacy sai-home/settings button heights not unified.",
+  "evidence": "ui: npm test → 85 files / 693 passed; npm run build → vite built in 8.56s. Docs: python scripts/validate_docs.py → PASS (log corrections PASS). Branch SAI-371-consistency-p1."
+}
