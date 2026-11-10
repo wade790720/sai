@@ -108,6 +108,23 @@ def test_subscription_off_falls_to_owner_next(tmp_path: Path, monkeypatch) -> No
     assert provider == "openai"
 
 
+def test_predicted_and_chat_active_route_lead_with_subscription(monkeypatch) -> None:
+    """「關於你」 / attachments disclosure use predicted_answer_route; without the
+    subscription in CAPABILITY_ROUTES they used to skip it and name qwen while
+    Settings next_route and generate_request already led with Codex.
+    """
+    router = _router_with(
+        monkeypatch, ("qwen", "openai", "anthropic", "groq", "kimi"), with_sub=True,
+    )
+    router.settings.update(SUB, enabled=True)
+    router.settings.update_chain(order=[SUB, "qwen", "openai", "anthropic"], fallback={})
+    router.apply_settings()
+
+    assert router.predicted_answer_route()["provider"] == SUB
+    assert router.active_answer_route()["provider"] == SUB
+    assert router.active_answer_route(chain=True)["provider"] == SUB
+
+
 def test_subscription_empty_default_beats_proven_qwen(tmp_path: Path, monkeypatch) -> None:
     """Live Codex config uses model \"\". route_available used to treat that as never
     AVAILABLE, so a later Qwen with any past success became proven and stole the
