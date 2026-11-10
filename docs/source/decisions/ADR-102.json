@@ -52,6 +52,11 @@
       "on": "2026-11-06",
       "by": "SUBSCRIPTION-LEADS-001 (Owner decision 2026-11-06, already recorded in point 2)",
       "change": "Point (2) no longer says what is built differently: the code, the Settings list and SPEC 0.35 provider_control.chain_order.pinned_first now follow the decision. The point also says how the rule is applied (when the chain is built; the saved file is not rewritten), what the Settings list does, and what happens when the subscription is off or signed out. No other point changes. Read against ADR-097 (the subscription is off until the Owner turns it on; signed-in states) and ADR-101 (a disabled provider is never checked): no contradiction."
+    },
+    {
+      "on": "2026-11-10",
+      "by": "SAI-363",
+      "change": "Points (1) and (2) already said every kind of task follows Settings order and that the subscription leads when on. Library previews (organize, refine, essence) used active_answer_route(task_type=library), whose seed list omitted codex_subscription, so pinned_first could not surface it. SAI-363 appends the subscription into that seed when on (same inject _fallback_chain already had) and maps library_refine onto the library rule. Chat without task_type is unchanged. This is deliberate Owner-order for library uses, not a return of the old accidental chat GENERAL bleed that LIB-ROUTING-RULE-001 fixed. ADR-087 is unchanged: one request still walks one provider's model chain."
     }
   ]
 }

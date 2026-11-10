@@ -1,0 +1,108 @@
+"""SAI-363 — library uses follow Owner Settings order; GPT subscription can lead.
+
+整編 / 整理 / 萃取 all go through active_answer_route(task_type=\"library\").
+routing_rules.library omits codex_subscription, and _owner_sorted only reorders
+names already in that list, so an enabled subscription never leads those previews.
+
+Synthetic providers only. Tests set SAI_CODEX_SUBSCRIPTION=0, so the subscription
+is injected as a fake (same pattern as test_model_chain_settings_001). No network.
+No real keys. No :8787.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sai.knowledge.activate_growth import preview as activate_preview
+from sai.knowledge.library_reorg import LibraryReorg
+from sai.models.provider_chain import LIBRARY_USES, answer_route, routing_task_type
+from sai.models.routing import ModelRouter
+from sai.models.schema import Capability, ModelRequest, ModelResponse
+from tests.knowledge.test_library_reorg import FILES, _setup
+
+pytestmark = pytest.mark.quick
+
+SUB = "codex_subscription"
+
+
+class _Fake:
+    def __init__(self, name: str) -> None:
+        self.name, self.model = name, f"{name}-m"
+
+    def available(self) -> bool:
+        return True
+
+    def configured(self) -> bool:
+        return True
+
+    def generate_request(self, request: ModelRequest, **_: Any) -> ModelResponse:
+        return ModelResponse(text="ok", provider=self.name, model=self.model, status="ok")
+
+
+def _router_with(monkeypatch, configured: tuple[str, ...], *, with_sub: bool = False) -> ModelRouter:
+    router = ModelRouter()
+    keyed = set(configured)
+    if with_sub:
+        router.providers[SUB] = _Fake(SUB)
+        keyed.add(SUB)
+        for level in router.config.get("privacy_preference", {}).values():
+            allow = level.get("allow")
+            if isinstance(allow, list) and "anthropic" in allow and SUB not in allow:
+                level["allow"] = [*allow, SUB]
+    for name in router.providers:
+        if name != "mock":
+            monkeypatch.setattr(
+                router.providers[name], "configured", lambda _n=name: _n in keyed, raising=False,
+            )
+            monkeypatch.setattr(
+                router.providers[name], "available", lambda _n=name: _n in keyed, raising=False,
+            )
+    return router
+
+
+def test_library_refine_purpose_maps_to_library_rule() -> None:
+    assert "library_refine" in LIBRARY_USES
+    assert routing_task_type("library_refine") == "library"
+
+
+def test_subscription_on_first_leads_refine_reorg_and_essence(tmp_path: Path, monkeypatch) -> None:
+    library, *_ = _setup(tmp_path, FILES)
+    router = _router_with(
+        monkeypatch, ("qwen", "openai", "anthropic", "groq", "kimi"), with_sub=True,
+    )
+    router.settings.update(SUB, enabled=True)
+    router.settings.update_chain(order=[SUB, "qwen", "openai", "anthropic"], fallback={})
+    router.apply_settings()
+
+    assert router.active_answer_route(task_type="library")["provider"] == SUB
+    assert LibraryReorg(library, router=router).preview()["provider"] == SUB
+    assert activate_preview(
+        router=router, sources=[{"id": "run1", "content_hash": "a" * 64}],
+    )["provider"] == SUB
+    provider, _model = answer_route(
+        router, task_type="essence", capability=Capability.FAST.value,
+    )
+    assert provider == SUB
+    provider, _model = answer_route(
+        router, task_type="library_refine", capability=Capability.FAST.value,
+    )
+    assert provider == SUB
+
+
+def test_subscription_off_falls_to_owner_next(tmp_path: Path, monkeypatch) -> None:
+    library, *_ = _setup(tmp_path, FILES)
+    router = _router_with(
+        monkeypatch, ("qwen", "openai", "anthropic", "groq", "kimi"), with_sub=True,
+    )
+    router.settings.update(SUB, enabled=False)
+    router.settings.update_chain(order=["openai", "qwen", "anthropic"], fallback={})
+    router.apply_settings()
+
+    assert LibraryReorg(library, router=router).preview()["provider"] == "openai"
+    provider, _model = answer_route(
+        router, task_type="essence", capability=Capability.FAST.value,
+    )
+    assert provider == "openai"

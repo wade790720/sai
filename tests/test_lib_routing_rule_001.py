@@ -55,7 +55,8 @@ def test_library_rule_order_in_config() -> None:
 
 def test_library_purposes_map_to_library_rule() -> None:
     for purpose in (
-        "library_reorg", ACTIVATE_PURPOSE, UNDERSTAND_PURPOSE, "essence", LIBRARY_ROUTE,
+        "library_reorg", "library_refine", ACTIVATE_PURPOSE, UNDERSTAND_PURPOSE,
+        "essence", LIBRARY_ROUTE,
     ):
         assert purpose in LIBRARY_USES
         assert routing_task_type(purpose) == LIBRARY_ROUTE

@@ -33,11 +33,13 @@ NOT_JSON = "not_json"
 #: Same-model not_json retry when the provider has no JSON-object mode.
 JSON_ONLY_HINT = "只回 JSON"
 
-#: LIB-ROUTING-RULE-001: these purposes share routing_rules.library (qwen first).
+#: Library purposes share routing_rules.library, then Owner Settings order
+#: (ADR-102) and the ChatGPT subscription when it is on (SAI-363).
 LIBRARY_ROUTE = "library"
 LIBRARY_USES = frozenset({
     LIBRARY_ROUTE,
     "library_reorg",
+    "library_refine",
     "library_activate_growth",
     "library_understand",
     "essence",
@@ -63,8 +65,9 @@ _NEXT_ROUND_WAIT = (15, 120)  # base, cap — seconds; exponential on consecutiv
 def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optional[str], Optional[str]]:
     """(provider, model) of the engine that is actually answering now.
 
-    Library uses resolve via routing_rules.library (LIB-ROUTING-RULE-001). Chat and
-    other task types keep the chat / capability order. Filters: configured, enabled,
+    Library uses resolve via routing_rules.library, then the Owner's Settings order
+    and the ChatGPT subscription when it is on (SAI-363 / ADR-102). Chat and other
+    task types keep the chat / capability order. Filters: configured, enabled,
     not cooling down, and not stuck on a lasting failure (payment, key, quota, model).
     When network engines exist but none can answer, there is no engine: nothing is sent.
     Only when no network engine is set up at all (sandbox, development) is the local
