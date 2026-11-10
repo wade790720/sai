@@ -206,6 +206,13 @@ def _qwen_generate() -> Optional[Callable[[str, str], str]]:
         timeout=180.0))  # a thinking model takes ~25 s and sometimes > 60 s; 180 s is the chat deadline
 
 
+class LedgerTimeout(RuntimeError):
+    """The current path gave no answer in time: a real outcome of that item, recorded, not a crash."""
+
+
+TIMED_OUT = "TIMEOUT"
+
+
 def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[str, str], str]:
     """Walk the GENERAL chain like production does when a model's free quota runs out.
 
@@ -222,9 +229,11 @@ def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[st
                 generate.models.add(chain[state["i"]])
                 return response.text or ""
             code = getattr(response.error_code, "value", response.error_code)
-            if code == "TIMEOUT" and timeouts < 1:  # ponytail: one retry; a second timeout stops the run
-                timeouts += 1
-                continue
+            if code == "TIMEOUT":
+                if timeouts < 1:
+                    timeouts += 1
+                    continue
+                raise LedgerTimeout(f"qwen {chain[state['i']]}: {code}")
             if code not in CHAIN_SWITCH or state["i"] + 1 >= len(chain):
                 raise RuntimeError(f"qwen {chain[state['i']]}: {code}")
             state["i"] += 1
@@ -252,22 +261,30 @@ class _AllSwitchesOn:
 
 
 def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[[str, str], str]],
-           set_dir: Path = SET_DIR, limit: Optional[int] = None) -> list[dict[str, Any]]:
-    """Each item once through the current path and once through the production shadow request."""
+           set_dir: Path = SET_DIR, limit: Optional[int] = None, resume: bool = False) -> list[dict[str, Any]]:
+    """Each item once through the current path and once through the production shadow request.
+
+    resume=True keeps the rows already in replay.jsonl and runs only the missing items (a full run takes ~90 min)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    if (out_dir / "replay.jsonl").exists():
-        raise SystemExit(f"{out_dir / 'replay.jsonl'} exists: move it away first (labels.csv marks carry over)")
-    shadow = ReflexShadow(settings=_AllSwitchesOn(), provider=provider, configured=lambda: True)
     path = out_dir / "replay.jsonl"
-    rows: list[dict[str, Any]] = []
-    with path.open("w", encoding="utf-8", newline="\n") as stream:
+    if path.exists() and not resume:
+        raise SystemExit(f"{path} exists: move it away first, or pass --resume (labels.csv marks carry over)")
+    rows: list[dict[str, Any]] = ([json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
+                                   if line.strip()] if path.exists() else [])
+    done = {(r["reflex_type"], r["item_id"]) for r in rows}
+    shadow = ReflexShadow(settings=_AllSwitchesOn(), provider=provider, configured=lambda: True)
+    with path.open("a", encoding="utf-8", newline="\n") as stream:
         for kind, items in load_set(set_dir).items():
             for item in items[:limit]:
+                if (kind, item["id"]) in done:
+                    continue
                 baseline = _replay_one(shadow, kind, item, ledger)
                 shadow.flush()
                 rec = dict(shadow.records[-1])
-                if kind == "evidence" and baseline is None:
+                if kind == "evidence" and baseline in (None, TIMED_OUT):
                     rec.update(baseline=None, agreed=None)
+                    if baseline == TIMED_OUT:
+                        rec["baseline_error"] = TIMED_OUT
                 row = {**rec, "item_id": item["id"], "lang": item["lang"],
                        "expected": sorted(item["expected"]) if kind == "domain_placement" else item["expected"],
                        "shape": item.get("shape") or item.get("turn_shape"),
@@ -287,8 +304,12 @@ def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any],
         baseline = classify_capability(item["text"])
         shadow.model_route(item["text"], baseline)
     elif kind == "evidence":
-        baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None
-        shadow.evidence(item["claim"], item["evidence"], baseline or "INSUFFICIENT")  # cleared by the caller when None
+        try:
+            baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None
+        except LedgerTimeout:
+            baseline = TIMED_OUT
+        # Jev still answers; the caller clears the baseline when there is none.
+        shadow.evidence(item["claim"], item["evidence"], "INSUFFICIENT" if baseline in (None, TIMED_OUT) else baseline)
     else:
         baseline = sorted(item["touched"])  # the current path places a Concept in every Domain its turn touched
         shadow.domain_placement(item["title"], item["summary"],
@@ -480,6 +501,7 @@ def _replay_main(argv: list[str]) -> None:
     parser.add_argument("--replay-report", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     if args.replay:
         if args.out is None:
@@ -494,7 +516,7 @@ def _replay_main(argv: list[str]) -> None:
             print("No DashScope key: evidence gets no current-path answer, so no evidence agreement.", file=sys.stderr)
         else:
             print("evidence current-path baseline: approximate; " + EVIDENCE_BASELINE["differs"], file=sys.stderr)
-        replay(args.out, JevProvider(), ledger, limit=args.limit)
+        replay(args.out, JevProvider(), ledger, limit=args.limit, resume=args.resume)
         if ledger is not None:
             print(f"evidence current path answered by: {sorted(ledger.models)}", file=sys.stderr)
     sys.stdout.reconfigure(encoding="utf-8")  # the report holds Chinese; a Windows redirect defaults to cp950

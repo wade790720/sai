@@ -257,3 +257,23 @@ def test_chain_generate_retries_one_timeout_on_the_same_model():
     twice = NS(generate=lambda prompt, **kw: NS(status="error", error_code="TIMEOUT", text=""))
     with pytest.raises(RuntimeError):
         ra.chain_generate(["a", "b"], lambda model: twice)("sys", "p")
+
+
+def test_a_timed_out_ledger_is_recorded_and_resume_runs_only_missing_items(tmp_path):
+    s = write_set(tmp_path)
+    out = tmp_path / "out"
+
+    def slow(system, prompt):
+        raise ra.LedgerTimeout("qwen x: TIMEOUT")
+
+    rows = ra.replay(out, FakeJev(), slow, set_dir=s)
+    ev = [r for r in rows if r["reflex_type"] == "evidence"]
+    assert ev and all(r["baseline"] is None and r["baseline_error"] == "TIMEOUT" for r in ev)
+    assert all(r["decision"] for r in ev), "Jev still answers when the current path timed out"
+
+    before = (out / "replay.jsonl").read_text(encoding="utf-8")
+    jev = FakeJev()
+    again = ra.replay(out, jev, slow, set_dir=s, resume=True)
+    assert len(again) == len(rows) and (out / "replay.jsonl").read_text(encoding="utf-8") == before
+    with pytest.raises(SystemExit):
+        ra.replay(out, jev, slow, set_dir=s)
