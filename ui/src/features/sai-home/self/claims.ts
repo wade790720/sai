@@ -54,6 +54,17 @@ export async function loadSelfModel(status?: string, now = new Date()): Promise<
   return { doc, statements }
 }
 
+/** One node on the star map's 你 side. Rejected and put-away claims are never one. */
+export type YouClaim = { id: string; text: string; status: 'candidate' | 'confirmed'; layer: Layer; at: string }
+
+/** The claims alone, without the document: the star map never shows narratives or evidence. */
+export async function loadYouClaims(): Promise<YouClaim[]> {
+  const lists = await Promise.all(SELF_CATEGORIES.map((c) => runtimePersonalContextClaims(c)))
+  const layerOf = (category: string) => LAYERS.find((l) => (l.categories as readonly string[]).includes(category))!.layer
+  return lists.flatMap((list, n) => list.flatMap(({ id, text, status, at }) =>
+    status === 'candidate' || status === 'confirmed' ? [{ id, text, status, layer: layerOf(SELF_CATEGORIES[n]), at }] : []))
+}
+
 /** The saiSelf line that explains a failed claim action. */
 export function claimErrorKey(e: unknown): string {
   const code = e instanceof RuntimeHttpError ? e.code : null

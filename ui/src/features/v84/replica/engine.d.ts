@@ -1,4 +1,5 @@
 import type { ChangeRow, DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
+import type { YouClaim } from '../../sai-home/self/claims'
 import type { TimelineItem } from '../timeline'
 
 export type ReplicaPanel = 'chat' | 'settings' | 'knowledge' | 'review'
@@ -92,6 +93,8 @@ export interface ReplicaAdapter {
   }
   /** 「關於你」: the engine routes to it; React draws it into the element it is given. */
   self: { mount(el: HTMLElement): void }
+  /** The star map's 你 side: candidate and confirmed Personal Context claims. null when they could not be read. */
+  you: YouClaim[] | null
 }
 
 export interface ReplicaHandle {

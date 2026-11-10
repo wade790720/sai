@@ -54,6 +54,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
+  you: [],
   together: null,
   timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
   ...over,
@@ -465,8 +466,7 @@ describe('「顯示 MOCK」 on', () => {
     await settle()
     await h.go('city')
     await settle()
-    expect(Array.from(root.querySelectorAll('#map g[data-mock]')).map((g) => g.getAttribute('data-mock'))).toEqual(['軌道距離', '你這一側'])
-    expect(root.querySelector('#map g[data-mock="你這一側"]')?.textContent).toContain('這陣子的你')
+    expect(Array.from(root.querySelectorAll('#map g[data-mock]')).map((g) => g.getAttribute('data-mock'))).toEqual(['軌道距離'])
     expect(root.querySelector('#map g[data-mock="軌道距離"]')?.textContent).toContain('這週常來')
     expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
     expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)
@@ -477,19 +477,6 @@ describe('「顯示 MOCK」 on', () => {
     const box = root.querySelector('#doc [data-mock]')
     expect(box?.textContent).toContain('這個回答怎麼來的')
     expect(box?.textContent).toContain('思考軌跡')
-  })
-
-  it('a click on a 你這一側 node opens a boxed panel that touches no real domain', async () => {
-    const h = start({ ...real, mock: true })
-    await settle()
-    await h.go('city')
-    await settle()
-    ;(root.querySelector('.dist[data-id="y_jp"]') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await settle()
-    expect(root.querySelector('#mapside > [data-mock]')?.textContent).toContain('學日語')
-    ;(root.querySelector('[data-ys="let"]') as HTMLElement).click()
-    await settle()
-    expect(root.querySelector('#mapside > [data-mock]')?.textContent).toContain('先放下')
   })
 
   it('區域頁 boxes only the part of automation that does nothing yet', async () => {

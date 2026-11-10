@@ -18,6 +18,7 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
+  you: [],
   together: null,
   timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
 })
@@ -102,7 +103,7 @@ function overlaps() {
     shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
   // Another region's circle can paint over a name, so a shown name stays off every other circle too.
   // The selected region always shows its name; the others yield to it.
-  const covered = shown.filter((a) => !a.g.matches('.foc, .ysel')).flatMap((a) =>
+  const covered = shown.filter((a) => !a.g.matches('.foc')).flatMap((a) =>
     all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
       .map((c) => `${a.name} under ${c.name}`))
   return [...names, ...covered]
@@ -151,7 +152,7 @@ describe('星圖區域名稱', () => {
     await start(15)
     const long = '很長的區域名稱'.repeat(6)
     const all = regions()
-    const top = all.find((a) => a.shown && !a.g.matches('.foc, .ysel') && all.some((c) => c.g !== a.g &&
+    const top = all.find((a) => a.shown && !a.g.matches('.foc') && all.some((c) => c.g !== a.g &&
       Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.l + long.length * FONT)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r))
     expect(top).toBeDefined()
     handle!.relabelDomain(`d${/\d+$/.exec(top!.name!)![0]}`, long)
