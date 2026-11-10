@@ -364,7 +364,6 @@
 .v84r .dist .halo{fill:var(--accent);opacity:0;transition:opacity .3s}
 .v84r .dist.foc .halo{opacity:.08}
 .v84r .dist.foc .body{stroke-opacity:.9}
-.v84r .dist.you .body{fill:var(--surface2);stroke:var(--t3);stroke-opacity:.3}
 .v84r .dist.forming .body{stroke:var(--attn);stroke-opacity:.7;stroke-dasharray:3 4;fill:none}
 .v84r .dist.forming .prog,.v84r .dist.forming .ptrack{display:none}
 .v84r .dist .live{r:calc(4px*var(--ik));fill:var(--teal);animation:v84r-livep 2s ease-in-out infinite}
@@ -494,41 +493,15 @@
 .v84r .nudge.ok::before{content:'好，我們一起去';color:var(--teal)}
 .v84r a.tl2{color:var(--teal);text-decoration:none;cursor:pointer;font-weight:500;margin:0 1px}
 .v84r a.tl2:hover{text-decoration:underline;text-underline-offset:3px}
-.v84r .yring{fill:none;stroke:var(--t3);stroke-opacity:.2;stroke-width:1;stroke-dasharray:2 6;vector-effect:non-scaling-stroke}
-.v84r .orbl.yl{fill:var(--t3)}
 .v84r .ycap{fill:var(--t3);letter-spacing:.3em}
-.v84r .dist.you .body{fill:var(--surface2);stroke:var(--t2);stroke-opacity:.55}
+.v84r .dist.you .body{fill:var(--t2);stroke:var(--t2);stroke-opacity:.55}
+.v84r .dist.you.cand .body{fill:none;stroke:var(--t3);stroke-opacity:.9}
+.v84r .dist.you.cand .dl{fill:var(--t3)}
+.v84r .dist.you{cursor:pointer}
+.v84r .yempty{fill:var(--t2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle}
+.v84r .ystart{fill:var(--accent-2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle;cursor:pointer;text-decoration:underline}
+.v84r .v84r-claimfocus{outline:2px solid var(--accent);outline-offset:4px;border-radius:10px}
 .v84r .dist.you .dl{font-size:calc(var(--sai-fs-12-5)*var(--ik))}
-.v84r .dist.you .dsub{font-size:calc(var(--sai-fs-9-5)*var(--ik))}
-.v84r #map:not(.yzoom) .dist.you .dsub{display:none}
-.v84r .nudge.ok.y::before{content:'記下了'}
-.v84r .dist.st-infer .body{fill:none;stroke:var(--t3);stroke-opacity:.9;stroke-dasharray:2 4}
-.v84r .dist.st-infer .dl{fill:var(--t2)}
-.v84r .dist.st-fade{opacity:.45}
-.v84r .dist.st-fade .body{stroke-dasharray:3 4}
-.v84r .dist.st-let{opacity:.2}
-.v84r .dist.st-done .body{stroke:var(--accent);stroke-opacity:.95;fill:var(--accent-soft)}
-.v84r .dist.st-new .body{stroke:var(--teal);stroke-opacity:.9}
-.v84r .dist.st-new .dsub{fill:var(--teal)}
-.v84r .ydone{fill:var(--accent-2);font-size:calc(var(--sai-fs-11)*var(--ik));text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.v84r .ynew{r:calc(3.5px*var(--ik));fill:var(--teal);animation:v84r-livep 2s ease-in-out infinite}
-.v84r .dist.ysel .halo{opacity:.14}
-.v84r .dist.ysel .body{stroke:var(--accent);stroke-opacity:1;stroke-dasharray:none}
-.v84r .dist.ysel{opacity:1!important}
-.v84r .dist.you{transition:opacity .6s}
-.v84r .hist{list-style:none;margin:0;padding:0 0 0 16px;border-left:1px solid var(--line2)}
-.v84r .hist li{position:relative;padding:5px 0 7px 4px}
-.v84r .hist li::before{content:'';position:absolute;left:-21px;top:11px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--t4)}
-.v84r .hist li.start::before{border-color:var(--accent)}
-.v84r .hist li.done::before{background:var(--accent);border-color:var(--accent)}
-.v84r .hist li.fade::before{border-style:dashed}
-.v84r .hist li.new::before{background:var(--teal);border-color:var(--teal)}
-.v84r .hist li.infer::before{border-style:dashed;border-color:var(--t3)}
-.v84r .hist time{display:block;font-size:var(--sai-fs-11);color:var(--t4);font-family:var(--mono)}
-.v84r .hist p{margin:0;font-size:var(--sai-fs-13-5);color:var(--t2);line-height:1.65}
-.v84r .cele{margin-top:16px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,var(--accent-soft),var(--teal-soft));border:1px solid var(--line)}
-.v84r .cele b{display:block;color:var(--accent-2);font-weight:500;font-size:var(--sai-fs-13)}
-.v84r .cele p{margin:4px 0 0;font-size:var(--sai-fs-13);line-height:1.75;color:var(--t2)}
 .v84r .key .k-yr{border-style:dashed;border-color:var(--t3);background:none;width:14px;height:14px;border-radius:50%}
 .v84r .rec li[data-lk]{cursor:pointer}
 .v84r .rec li[data-lk]:hover{background:var(--hover)}
@@ -703,10 +676,7 @@
 .v84r .insight{background:linear-gradient(135deg,var(--green-soft),transparent 70%)}
 .v84r .insight small{color:var(--green)}
 .v84r .insight small::before{background:var(--green);box-shadow:none}
-.v84r .dist .live,.v84r .ynew{fill:var(--green)}
-.v84r .dist.st-new .body{stroke:var(--green)}
-.v84r .dist.st-new .dsub{fill:var(--green)}
-.v84r .hist li.new::before{background:var(--green);border-color:var(--green)}
+.v84r .dist .live{fill:var(--green)}
 .v84r .nudge.ok::before{color:var(--green)}
 .v84r .ripple{stroke:var(--accent-2)}
 .v84r .tpath.k-lib{stroke:var(--blue)}
@@ -730,12 +700,11 @@
 .v84r .neb .nl,.v84r .neb .ns{opacity:0;transition:opacity .25s}
 .v84r .neb:hover .nl,.v84r .neb:hover .ns,.v84r .neb.sel .nl,.v84r .neb.sel .ns,.v84r .neb.exploring .nl,.v84r .neb.exploring .ns{opacity:1}
 .v84r .neb .nstar{opacity:.25}
-.v84r #map.lv-city .dist:not(:hover):not(.foc):not(.forming):not(.ysel) .dsub{opacity:0}
-.v84r .dist.lhide:not(:hover):not(.foc):not(.ysel) .dl{opacity:0}
+.v84r #map.lv-city .dist:not(:hover):not(.foc):not(.forming) .dsub{opacity:0}
+.v84r .dist.lhide:not(:hover):not(.foc) .dl{opacity:0}
 .v84r .dist .dsub{transition:opacity .25s}
 .v84r #map.csel .dist:not(.foc):not(.you){opacity:calc(var(--att,1) * .45)}
 .v84r .dist .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
-.v84r .dist.you .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .orbl{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .cap{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .ns,.v84r .tps{font-size:calc(var(--sai-fs-12)*var(--ik))}

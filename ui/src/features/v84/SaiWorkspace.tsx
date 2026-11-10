@@ -14,6 +14,7 @@ import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex } from 
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { ReviewView } from '../sai-home/self/ReviewView'
 import { AboutYouView } from '../sai-home/self/AboutYouView'
+import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { ToastProvider } from '../sai-home/shell/Toast'
@@ -55,6 +56,7 @@ type Loaded = {
   districts: Record<string, WorldDistrict> | null
   history: WorldSnapshot[] | null
   together: Together | null
+  you: YouClaim[] | null
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
   /** True only when the library answered and holds no source. */
@@ -149,7 +151,7 @@ function Frame() {
   useEffect(() => {
     let alive = true
     const today = localDate(new Date())
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether()]).then(([u, g, s, w, d, k, q, z, h, o]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims()]).then(([u, g, s, w, d, k, q, z, h, o, y]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
@@ -166,6 +168,7 @@ function Frame() {
         districts: z.status === 'fulfilled' ? z.value : null,
         history: h.status === 'fulfilled' ? h.value : null,
         together: o.status === 'fulfilled' ? o.value : null,
+        you: y.status === 'fulfilled' ? y.value : null,
         refs: refIndex(libSources),
         libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
@@ -274,6 +277,7 @@ function Frame() {
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
       },
       self: { mount: setSelfHost },
+      you: data.you,
       timeline: {
         load: (part) => {
           const day = (ago: number) => { const d = new Date(); d.setDate(d.getDate() - ago); return localDate(d) }
