@@ -91,3 +91,46 @@ describe('OutboundSwitches: Jev formal evidence (ADR-121)', () => {
     expect(posts).toEqual([{ jev_evidence_formal: true }])
   })
 })
+
+describe('OutboundSwitches: Tavily key', () => {
+  it('saves a key, shows only that one is set, and removes it', async () => {
+    await i18n.changeLanguage('zh-TW')
+    let configured = false
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/providers/keys')) {
+        const body = JSON.parse(String(init?.body))
+        posts.push(body)
+        configured = !body.remove
+        return json({ ok: true, written: body.remove ? [] : ['tavily'], skipped: [], removed: body.remove ?? [], providers: [] })
+      }
+      if (url.includes('/v1/about-you')) return json(aboutYou(true))
+      if (url.includes('/reflex')) return json({ jev_shadow: false, jev_domain_shadow: false, domain_names: false, key_configured: false, active: false })
+      if (url.includes('read-now')) return json({ youtube_model_transcript: false, source: 'default', active: false })
+      return json({ enabled: true, key_configured: configured, reading_enabled: true, workspace_allowed: false, available: false, standing_consent: null })
+    }))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => { root!.render(<ToastProvider><OutboundSwitches /></ToastProvider>) })
+
+    const input = () => document.querySelector<HTMLInputElement>('input[aria-label="貼上你的 Tavily API 金鑰"]')
+    await vi.waitFor(() => expect(input()).not.toBeNull())
+    expect(document.body.textContent).toContain('沒有金鑰時，Sai 不會上網搜尋。')
+    expect(input()!.type).toBe('password')
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      set.call(input()!, 'tvly-test-ui-0000')
+      input()!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input()!.form!.requestSubmit() })
+    const remove = () => document.querySelector<HTMLButtonElement>('button[aria-label="移除 Tavily 金鑰"]')
+    await vi.waitFor(() => expect(remove()).not.toBeNull())
+    expect(document.body.textContent).not.toContain('tvly-test-ui-0000')
+
+    await act(async () => { remove()!.click() })
+    await vi.waitFor(() => expect(input()).not.toBeNull())
+    expect(posts).toEqual([{ tavily: 'tvly-test-ui-0000' }, { remove: ['tavily'] }])
+  })
+})

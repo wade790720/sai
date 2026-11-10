@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtimeSetPortraitEnabled, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
+import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtimeRemoveProviderKeys, runtimeSaveProviderKeys, runtimeSetPortraitEnabled, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 
 /**
@@ -69,6 +69,7 @@ export function OutboundSwitches() {
         disabled={!search || busy !== null || (Boolean(blocker) && !allowed)}
         onToggle={() => void run('search', async () => { setSearch(await runtimeSetSearchPermission(!allowed)) })}
       />
+      {search && <SearchKeyRow configured={search.key_configured} onChanged={async () => setSearch(await runtimeSearchStatus())} />}
       <SwitchRow
         label={t('outbound.auto')}
         lead={t('outbound.autoLead')}
@@ -127,6 +128,61 @@ function SwitchRow({ label, lead, reason, on, disabled, onToggle }: {
       <button type="button" role="switch" aria-checked={on} aria-label={label} className={`sn-set-switch${on ? ' is-on' : ''}`} disabled={disabled} onClick={onToggle}>
         <i aria-hidden />
       </button>
+    </div>
+  )
+}
+
+/**
+ * The Tavily key, through the same runtime path as the model keys: the value goes
+ * only to `.env.local` on this computer. The page learns only whether a key is set.
+ */
+function SearchKeyRow({ configured, onChanged }: { configured: boolean; onChanged: () => Promise<void> }) {
+  const { t } = useTranslation('saiSetup')
+  const toast = useToast()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const apply = async (change: () => Promise<string>) => {
+    setBusy(true)
+    try {
+      toast(await change())
+      setValue('')
+      setEditing(false)
+      await onChanged()
+    } catch {
+      toast(t('keys.saveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const save = () => apply(async () => {
+    const res = await runtimeSaveProviderKeys({ tavily: value.trim() })
+    return t(res.written.includes('tavily') ? 'keys.saved' : 'keys.saveFailed')
+  })
+  const remove = () => apply(async () => {
+    await runtimeRemoveProviderKeys(['tavily'])
+    // A key from the system environment survives; say so instead of claiming it is gone.
+    const still = (await runtimeSearchStatus()).key_configured
+    return t(still ? 'outbound.searchKeyStillSet' : 'outbound.searchKeyRemoved')
+  })
+
+  return (
+    <div className="sn-set-key">
+      {configured && !editing ? (
+        <span className="sn-set-key__form">
+          <span className="sn-set-key__mask">{t('outbound.searchKey')} <span aria-hidden>••••••••</span></span>
+          <button type="button" disabled={busy} onClick={() => setEditing(true)} aria-label={t('outbound.searchKeyEdit')}>{t('keys.replace')}</button>
+          <button type="button" disabled={busy} onClick={() => void remove()} aria-label={t('outbound.searchKeyRemoveLabel')}>{t('outbound.searchKeyRemove')}</button>
+        </span>
+      ) : (
+        <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
+          <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('outbound.searchKeyPlaceholder')} aria-label={t('outbound.searchKeyPlaceholder')} />
+          {configured && <button type="button" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
+          <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+        </form>
+      )}
+      {!configured && <span className="sn-set-reason">{t('outbound.searchKeyNone')}</span>}
     </div>
   )
 }

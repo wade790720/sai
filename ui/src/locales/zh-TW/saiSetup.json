@@ -201,7 +201,15 @@
     "reflex_domain_names": "領域白話名稱",
     "reflex_domain_namesLead": "開啟後，你可以請 Sai 為領域想白話名稱。Sai 會把領域名稱、說明和最多 5 個筆記標題送到你的模型服務，再把候選名稱送到 TypeSafe 的 Jev。你選定名稱前，什麼都不會改。",
     "portrait": "「Sai 認識的你」",
-    "portraitLead": "Sai 用你選的模型，讀你的個人脈絡、你說過的話和「你認識的你」，寫成一篇文章，每次對話都帶入精簡版。關閉後不再呼叫模型，對話也不帶入。"
+    "portraitLead": "Sai 用你選的模型，讀你的個人脈絡、你說過的話和「你認識的你」，寫成一篇文章，每次對話都帶入精簡版。關閉後不再呼叫模型，對話也不帶入。",
+    "searchKey": "Tavily 金鑰",
+    "searchKeyPlaceholder": "貼上你的 Tavily API 金鑰",
+    "searchKeyEdit": "編輯 Tavily 金鑰",
+    "searchKeyRemove": "移除",
+    "searchKeyRemoveLabel": "移除 Tavily 金鑰",
+    "searchKeyRemoved": "金鑰已移除",
+    "searchKeyStillSet": "金鑰設在系統環境變數，Sai 不能移除。",
+    "searchKeyNone": "沒有金鑰時，Sai 不會上網搜尋。"
   },
   "settings": {
     "title": "設定",
