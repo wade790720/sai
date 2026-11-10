@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10",
+  "what": "library.css: .v84r .lmd.sai-prose (the 來源 tab's rendered Markdown, OriginalMarkdown.tsx) gets its own max-width (720px, centered) and h1/h2/h3 size scale (1.6x/1.3x/1.1x body), scoped off the chat bubble's .sai-prose so chat prose is untouched. h3 also pins weight/color/margin/border explicitly to beat .v84r .sec h3 (the <h3>原件</h3> section-label rule), which was otherwise winning those properties by specificity and making document h3 headings look like faint section labels.",
+  "not_done": "CJK-Latin spacing, a dedicated CJK font stack, and a further line-height/font-size bump (directions 3-5 from the same design discussion) are deliberately out of scope, left as backlog on SAI-361's ticket.",
+  "evidence": "npm test -- --run: 693/693 passed. npm run build: tsc + vite build succeeded. Visual: injected .lmd.sai-prose markup into the running v8.5 library screen (isolated SAI_ROOT, 1m fixture) and read computed styles/screenshot."
+}
