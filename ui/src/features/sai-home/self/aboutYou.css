@@ -5,7 +5,7 @@
 .sn-about-tabs { display: flex; gap: var(--sai-space-4); border-bottom: 1px solid var(--sai-border); }
 .sn-about-tabs [role='tab'] { position: relative; min-height: 36px; padding: var(--sai-space-6) var(--sai-space-12); border: 0; background: none; font: inherit; font-size: var(--sai-fs-13); color: var(--sai-text-2); cursor: pointer; }
 .sn-about-tabs [role='tab'][aria-selected='true'] { color: var(--sai-text); font-weight: 500; }
-.sn-about-tabs [role='tab'][aria-selected='true']::after { content: ''; position: absolute; left: var(--sai-space-8); right: var(--sai-space-8); bottom: -1px; height: 2px; border-radius: 1px; background: var(--ce); }
+.sn-about-tabs [role='tab'][aria-selected='true']::after { content: ''; position: absolute; left: var(--sai-space-8); right: var(--sai-space-8); bottom: -1px; height: 2px; border-radius: var(--sai-radius-1); background: var(--ce); }
 .sn-about-tabs [role='tab']:hover { color: var(--sai-text); }
 .sn-about-tabs [role='tab']:focus-visible { outline: 2px solid var(--ce); outline-offset: -2px; border-radius: var(--sai-radius-8); }
 
@@ -14,8 +14,8 @@
 .sn-note-reading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-12); margin-top: var(--sai-space-12); }
 .sn-note-reading small { font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
 .sn-note-switch { display: inline-flex; align-items: center; gap: var(--sai-space-8); min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--sai-fs-12-5); color: var(--sai-text); cursor: pointer; }
-.sn-note-switch i { position: relative; width: 28px; height: 16px; border-radius: 8px; background: var(--sai-border); transition: background 160ms ease; }
-.sn-note-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sai-text); transition: transform 160ms ease; }
+.sn-note-switch i { position: relative; width: 28px; height: 16px; border-radius: var(--sai-radius-8); background: var(--sai-border); transition: background 160ms ease; }
+.sn-note-switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: var(--sai-radius-round); background: var(--sai-text); transition: transform 160ms ease; }
 .sn-note-switch[aria-checked='true'] i { background: var(--ce); }
 .sn-note-switch[aria-checked='true'] i::after { transform: translateX(12px); }
 .sn-note-switch:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; border-radius: var(--sai-radius-4); }

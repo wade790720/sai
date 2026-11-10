@@ -88,7 +88,7 @@
 
 .sai-home__phases {
   list-style: none;
-  margin: 26px 0 0;
+  margin: var(--sai-space-26) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -253,7 +253,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sai-space-2);
-  padding: 9px var(--sai-space-10);
+  padding: var(--sai-space-9) var(--sai-space-10);
   border: none;
   border-radius: inherit;
   background: transparent;
@@ -304,8 +304,8 @@
 .sai-home__thread-rename {
   flex: 1;
   min-width: 0;
-  margin: 5px var(--sai-space-6);
-  padding: 5px var(--sai-space-8);
+  margin: var(--sai-space-5) var(--sai-space-6);
+  padding: var(--sai-space-5) var(--sai-space-8);
   border: 1px solid rgb(var(--sai-sem-cognition-rgb) / 0.45);
   border-radius: var(--sai-radius-7);
   background: rgba(10, 10, 20, 0.55);
@@ -379,7 +379,7 @@
 }
 
 .sai-msg--user .sai-msg__body {
-  padding: 9px var(--sai-space-14);
+  padding: var(--sai-space-9) var(--sai-space-14);
   border-radius: var(--sai-radius-14);
   background: rgb(var(--sai-sem-cognition-rgb) / 0.11);
   border: 1px solid rgb(var(--sai-sem-cognition-rgb) / 0.14);
@@ -480,7 +480,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--sai-space-3);
 }
 
 .sai-why__item {
@@ -626,7 +626,7 @@
 /* --- Core presence per mode ----------------------------------------------- */
 
 .sai-stage--compact .sai-presence {
-  padding-right: 452px;
+  padding-right: var(--sai-space-452);
 }
 
 .sai-stage--compact .sai-presence__orb {
@@ -731,7 +731,7 @@
 .sai-surface__identity {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--sai-space-9);
   min-width: 0;
 }
 
@@ -762,7 +762,7 @@
 .sai-surface__divider {
   width: 1px;
   height: 16px;
-  margin: 0 5px;
+  margin: 0 var(--sai-space-5);
   background: var(--sai-hairline);
 }
 
@@ -823,7 +823,7 @@
   align-items: center;
   gap: var(--sai-space-10);
   width: 100%;
-  padding: var(--sai-space-8) var(--sai-space-8) var(--sai-space-8) 13px;
+  padding: var(--sai-space-8) var(--sai-space-8) var(--sai-space-8) var(--sai-space-13);
   border: 1px solid var(--sai-hairline);
   border-radius: var(--sai-radius-13);
   background: rgb(var(--sai-white-rgb) / 0.022);
@@ -987,7 +987,7 @@
 /* --- message rhythm -------------------------------------------------------- */
 
 .sai-stream__inner {
-  gap: 26px;
+  gap: var(--sai-space-26);
 }
 
 .sai-msg {
@@ -1013,7 +1013,7 @@
 .sai-read {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--sai-space-3);
   margin: 0 0 var(--sai-space-10);
   padding: 0;
   list-style: none;
@@ -1025,7 +1025,7 @@
 .sai-read__item {
   display: flex;
   align-items: baseline;
-  gap: 7px;
+  gap: var(--sai-space-7);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1096,7 +1096,7 @@
 .sai-msg__action {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sai-space-5);
   padding: 0;
   border: none;
   background: transparent;
@@ -1352,7 +1352,7 @@
 }
 
 .sai-prose__code {
-  padding: 1px 5px;
+  padding: var(--sai-space-1) var(--sai-space-5);
   border-radius: var(--sai-radius-5);
   background: rgb(var(--sai-white-rgb) / 0.06);
   border: 1px solid var(--sai-hairline);
@@ -1381,7 +1381,7 @@
 
 .sai-prose th,
 .sai-prose td {
-  padding: var(--sai-space-8) 11px;
+  padding: var(--sai-space-8) var(--sai-space-11);
   text-align: left;
   border-bottom: 1px solid var(--sai-hairline);
   white-space: nowrap;
@@ -1429,8 +1429,8 @@
 .sai-code__copy {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px var(--sai-space-8);
+  gap: var(--sai-space-5);
+  padding: var(--sai-space-3) var(--sai-space-8);
   border: none;
   border-radius: var(--sai-radius-6);
   background: transparent;
@@ -1451,7 +1451,7 @@
 
 .sai-code__body {
   margin: 0;
-  padding: 11px var(--sai-space-12);
+  padding: var(--sai-space-11) var(--sai-space-12);
   overflow-x: auto;
   font-family: var(--sai-mono);
   font-size: calc(var(--sai-fs-body) * 0.92);
@@ -1482,7 +1482,7 @@
 
 /* The send button is an action: it belongs at the bottom as the box grows. */
 .sai-composer__send {
-  margin-bottom: 3px;
+  margin-bottom: var(--sai-space-3);
 }
 
 /* The mark is presence, not an action, so it sits beside the FIRST line of
@@ -1495,7 +1495,7 @@
    1.6 line, minus half the 14px mark. */
 .sai-composer__mark {
   align-self: flex-start;
-  margin-top: calc(4px + (var(--sai-fs-body) * 1.6 - 14px) / 2);
+  margin-top: calc(var(--sai-space-4) + (var(--sai-fs-body) * 1.6 - var(--sai-space-14)) / 2);
 }
 
 .sai-composer__input {
@@ -1540,7 +1540,7 @@
 .sai-growth__counts li {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: var(--sai-space-5);
   font-size: var(--sai-fs-12);
 }
 
@@ -1564,13 +1564,13 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 3px;
+  gap: var(--sai-space-3);
 }
 
 .sai-growth__items li {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--sai-space-7);
   font-size: var(--sai-fs-12-5);
   color: var(--sai-text-secondary);
 }

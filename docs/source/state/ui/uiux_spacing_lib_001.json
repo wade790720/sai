@@ -1,6 +1,6 @@
 {
   "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10",
   "what": "features/v84/library/library.css SPACE_LEFT 91 → 0 via --sai-space-* / --sai-radius-*; tokens.css gains --sai-space-26; refine consent checkbox uses .tg (was unstyled .lcheck) so paragraph / tick / button rhythm matches other .lconsent boxes",
-  "not_done": "v84/workspace and remaining non-replica SPACE_LEFT wait for SAI-367; replica.css (375) deferred",
+  "not_done": "replica.css (375) deferred; non-replica cleared by SAI-367",
   "evidence": "cd ui && npx vitest run --dir src src/design/tokens.lint.test.ts src/features/v84/library/LibraryScreens.test.tsx src/features/v84/library/RetrievalConsent.test.tsx → focused green; full npm test + npm run build on SAI-366 branch"
 }

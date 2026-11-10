@@ -206,7 +206,7 @@
 
 .sai-picker__tag {
   flex: none;
-  padding: 1px 7px;
+  padding: var(--sai-space-1) var(--sai-space-7);
   border: 1px solid var(--sai-hairline-strong);
   color: var(--sai-text-secondary);
   font-size: var(--sai-fs-11);
@@ -240,7 +240,7 @@
 
 .sai-picker__foot {
   margin: 0;
-  padding: 9px var(--sai-space-12);
+  padding: var(--sai-space-9) var(--sai-space-12);
   border-top: 1px solid var(--sai-hairline);
   color: var(--sai-muted);
   font-size: var(--sai-fs-11-5);

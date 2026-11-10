@@ -1,27 +1,27 @@
 /* ROADMAP v3: the goal × progress map (dev build only). Columns = goals, rows = status bands. */
-.rm { --rm-shipped: #6fcf97; --rm-progress: #6ea8ff; --rm-planned: var(--sai-amber); --rm-future: #8a9099; display: flex; flex-direction: column; gap: 12px; }
-.rm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.rm { --rm-shipped: #6fcf97; --rm-progress: #6ea8ff; --rm-planned: var(--sai-amber); --rm-future: #8a9099; display: flex; flex-direction: column; gap: var(--sai-space-12); }
+.rm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-12) var(--sai-space-20); }
 .rm-bar h1 { margin: 0; font-size: var(--sai-fs-22); }
-.rm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: var(--sai-fs-12); color: var(--sai-text-2); }
-.rm-legend i, .rm-status i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--c); vertical-align: 0; }
+.rm-legend { display: flex; flex-wrap: wrap; gap: var(--sai-space-4) var(--sai-space-14); margin: 0; padding: 0; list-style: none; font-size: var(--sai-fs-12); color: var(--sai-text-2); }
+.rm-legend i, .rm-status i { display: inline-block; width: 9px; height: 9px; margin-right: var(--sai-space-6); border-radius: var(--sai-radius-round); background: var(--c); vertical-align: 0; }
 .rm .is-shipped { --c: var(--rm-shipped); }
 .rm .is-in_progress { --c: var(--rm-progress); }
 .rm .is-planned { --c: var(--rm-planned); }
 .rm .is-future { --c: var(--rm-future); }
 
-.rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.rm-canvas { height: min(84vh, 1040px); min-height: 480px; border: 1px solid var(--sai-border); border-radius: 12px; overflow: hidden; background: rgb(var(--sai-white-rgb) / 0.015); }
+.rm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sai-space-12); }
+.rm-canvas { height: min(84vh, 1040px); min-height: 480px; border: 1px solid var(--sai-border); border-radius: var(--sai-radius-12); overflow: hidden; background: rgb(var(--sai-white-rgb) / 0.015); }
 
-.rm-horizons { display: flex; flex-direction: column; gap: 6px; }
+.rm-horizons { display: flex; flex-direction: column; gap: var(--sai-space-6); }
 .rm-horizon__proves { margin: 0; font-size: var(--sai-fs-12-5); line-height: 1.5; color: var(--sai-text-2); }
 .rm-lead { margin: 0; max-width: 78ch; font-size: var(--sai-fs-13); line-height: 1.5; color: var(--sai-text-2); }
 
 /* Goal columns and status bands are plain nodes behind the capabilities. */
-.rm .react-flow__node.rm-goal { padding: 0; border: 1px solid rgb(var(--sai-white-rgb) / 0.09); border-radius: 14px; background: rgb(var(--sai-white-rgb) / 0.025); box-shadow: none; cursor: default; }
-.rm-goal__head { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; text-align: left; }
+.rm .react-flow__node.rm-goal { padding: 0; border: 1px solid rgb(var(--sai-white-rgb) / 0.09); border-radius: var(--sai-radius-14); background: rgb(var(--sai-white-rgb) / 0.025); box-shadow: none; cursor: default; }
+.rm-goal__head { display: flex; flex-direction: column; gap: var(--sai-space-3); padding: var(--sai-space-10) var(--sai-space-14); text-align: left; }
 .rm-goal__head strong { font-size: var(--sai-fs-13); font-weight: 600; color: var(--sai-text); }
 .rm-goal__head span { font-size: var(--sai-fs-11); line-height: 1.35; color: var(--sai-text-3); white-space: normal; }
-.rm-goal__head.is-focus { background: rgb(var(--sai-white-rgb) / 0.05); border-radius: 14px 14px 0 0; }
+.rm-goal__head.is-focus { background: rgb(var(--sai-white-rgb) / 0.05); border-radius: var(--sai-radius-14) var(--sai-radius-14) 0 0; }
 .rm .react-flow__node.rm-band { display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: default; }
 .rm-band__label { writing-mode: vertical-rl; font: 500 var(--sai-fs-11) var(--sai-mono); letter-spacing: 0.18em; color: var(--c); }
 
@@ -34,33 +34,33 @@
 .rm .rm-edge.is-dim path { stroke: rgb(var(--sai-text-rgb) / 0.08); }
 
 /* What is being solved now, under the goal it serves. */
-.rm-now { padding: 12px 16px; border: 1px solid var(--sai-border); border-radius: 12px; background: var(--sai-panel); }
-.rm-now h2 { margin: 0 0 8px; font-size: var(--sai-fs-14); font-weight: 500; }
-.rm-now__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; }
-.rm-now__goal h3 { margin: 0 0 4px; font-size: var(--sai-fs-12); font-weight: 500; color: var(--sai-text-3); }
-.rm-now__goal ul { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.rm-now { padding: var(--sai-space-12) var(--sai-space-16); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-12); background: var(--sai-panel); }
+.rm-now h2 { margin: 0 0 var(--sai-space-8); font-size: var(--sai-fs-14); font-weight: 500; }
+.rm-now__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sai-space-10) var(--sai-space-18); }
+.rm-now__goal h3 { margin: 0 0 var(--sai-space-4); font-size: var(--sai-fs-12); font-weight: 500; color: var(--sai-text-3); }
+.rm-now__goal ul { display: flex; flex-direction: column; gap: var(--sai-space-5); margin: 0; padding: 0; list-style: none; }
 .rm-now__goal li { font-size: var(--sai-fs-12-5); line-height: 1.4; }
 .rm-now__goal li span { display: block; color: var(--sai-text-2); }
 
 .rm .react-flow__node.rm-node {
-  display: flex; align-items: center; box-sizing: border-box; padding: 0 10px 0 22px;
-  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 9px;
+  display: flex; align-items: center; box-sizing: border-box; padding: 0 var(--sai-space-10) 0 var(--sai-space-22);
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: var(--sai-radius-9);
   background: color-mix(in srgb, var(--c) 12%, #0b0f14); color: var(--sai-text);
   font-size: var(--sai-fs-11-5); line-height: 1.25; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.rm .react-flow__node.rm-node::before { content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--c); }
+.rm .react-flow__node.rm-node::before { content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: var(--sai-radius-round); background: var(--c); }
 .rm .react-flow__node.rm-node.is-future { opacity: 0.5; border-style: dashed; filter: grayscale(1); }
-.rm .react-flow__node.rm-node { gap: 6px; }
+.rm .react-flow__node.rm-node { gap: var(--sai-space-6); }
 .rm-node__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Built, not yet accepted by the Owner: blue, with an outline and the 「待驗收」 badge. */
 .rm .react-flow__node.rm-node.is-pending { box-shadow: 0 0 0 2px var(--rm-progress); }
-.rm-badge { flex-shrink: 0; margin-left: 6px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; font-size: var(--sai-fs-10); line-height: 16px; color: var(--sai-text-2); white-space: nowrap; }
+.rm-badge { flex-shrink: 0; margin-left: var(--sai-space-6); padding: 0 var(--sai-space-6); border: 1px solid currentColor; border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-10); line-height: 16px; color: var(--sai-text-2); white-space: nowrap; }
 .rm-badge.is-pending { color: var(--rm-progress); }
 .rm-badge.is-verified { color: var(--rm-shipped); }
 .rm-node .rm-badge { margin-left: auto; }
 .rm-legend li.is-pending i { box-shadow: 0 0 0 2px var(--rm-progress); background: transparent; }
 .rm-legend li.is-verified i { box-shadow: 0 0 0 2px var(--rm-shipped); background: transparent; }
-.rm-ticket { margin-right: 8px; }
+.rm-ticket { margin-right: var(--sai-space-8); }
 a.rm-ticket { color: #b9b0ff; }
 .rm-key, .rm-evidence { display: block; }
 .rm .react-flow__node.rm-node .react-flow__handle { opacity: 0; }
@@ -69,24 +69,24 @@ a.rm-ticket { color: #b9b0ff; }
 .rm .react-flow__controls { box-shadow: none; }
 .rm .react-flow__controls button { background: #10151b; border-color: var(--sai-border); fill: var(--sai-text-2); }
 
-.rm-panel { width: 300px; max-height: min(84vh, 1040px); overflow: auto; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--sai-border); border-radius: 12px; background: var(--sai-panel); font-size: var(--sai-fs-13); }
-.rm-panel h2 { margin: 0 0 6px; font-size: var(--sai-fs-15); font-weight: 500; line-height: 1.4; word-break: break-word; }
-.rm-status { margin: 0 0 10px; color: var(--sai-text-2); }
+.rm-panel { width: 300px; max-height: min(84vh, 1040px); overflow: auto; box-sizing: border-box; padding: var(--sai-space-16) var(--sai-space-18); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-12); background: var(--sai-panel); font-size: var(--sai-fs-13); }
+.rm-panel h2 { margin: 0 0 var(--sai-space-6); font-size: var(--sai-fs-15); font-weight: 500; line-height: 1.4; word-break: break-word; }
+.rm-status { margin: 0 0 var(--sai-space-10); color: var(--sai-text-2); }
 .rm-panel .sn-docs__src { margin-left: 0; }
-.rm-why { margin: 10px 0 0; line-height: 1.55; }
-.rm-problem { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(110, 168, 255, 0.08); line-height: 1.5; }
-.rm-problem strong { display: block; margin-bottom: 2px; font-size: var(--sai-fs-11); font-weight: 500; color: var(--rm-progress); }
-.rm-serve { display: inline-block; margin: 0 6px 4px 0; padding: 0 7px; border: 1px solid var(--sai-border); border-radius: 999px; font-size: var(--sai-fs-12); line-height: 18px; }
-.rm-note { display: block; margin-top: 2px; color: var(--sai-text-2); }
-.rm-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 14px 0 0; }
+.rm-why { margin: var(--sai-space-10) 0 0; line-height: 1.55; }
+.rm-problem { margin: var(--sai-space-10) 0 0; padding: var(--sai-space-8) var(--sai-space-10); border-radius: var(--sai-radius-8); background: rgba(110, 168, 255, 0.08); line-height: 1.5; }
+.rm-problem strong { display: block; margin-bottom: var(--sai-space-2); font-size: var(--sai-fs-11); font-weight: 500; color: var(--rm-progress); }
+.rm-serve { display: inline-block; margin: 0 var(--sai-space-6) var(--sai-space-4) 0; padding: 0 var(--sai-space-7); border: 1px solid var(--sai-border); border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-12); line-height: 18px; }
+.rm-note { display: block; margin-top: var(--sai-space-2); color: var(--sai-text-2); }
+.rm-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sai-space-6) var(--sai-space-12); margin: var(--sai-space-14) 0 0; }
 .rm-panel dt { color: var(--sai-text-3); }
 .rm-panel dd { margin: 0; word-break: break-word; }
-.rm-link { all: unset; cursor: pointer; display: inline; margin-right: 8px; color: #b9b0ff; text-decoration: underline; text-underline-offset: 3px; }
+.rm-link { all: unset; cursor: pointer; display: inline; margin-right: var(--sai-space-8); color: #b9b0ff; text-decoration: underline; text-underline-offset: 3px; }
 .rm-link:focus-visible { outline: var(--sai-focus-ring); }
 
-.rm-dev h2 { margin: 8px 0 8px; font-size: var(--sai-fs-15); font-weight: 500; }
+.rm-dev h2 { margin: var(--sai-space-8) 0 var(--sai-space-8); font-size: var(--sai-fs-15); font-weight: 500; }
 .rm-dev table { width: 100%; border-collapse: collapse; font-size: var(--sai-fs-13); }
-.rm-dev th, .rm-dev td { padding: 7px 10px; border-bottom: 1px solid var(--sai-border); text-align: left; vertical-align: top; }
+.rm-dev th, .rm-dev td { padding: var(--sai-space-7) var(--sai-space-10); border-bottom: 1px solid var(--sai-border); text-align: left; vertical-align: top; }
 .rm-dev th { font-weight: 500; color: var(--sai-text-3); }
 
 @media (max-width: 1100px) {

@@ -33,7 +33,7 @@
 .sn-tour-card button {
   font: inherit;
   font-size: var(--sai-fs-12-5);
-  padding: 5px var(--sai-space-12);
+  padding: var(--sai-space-5) var(--sai-space-12);
   border-radius: var(--sai-radius-8);
   border: 1px solid rgb(var(--sai-text-rgb) / 0.22);
   background: transparent;
@@ -44,7 +44,7 @@
 .sn-tour-card button.is-primary { background: var(--sai-text); border-color: var(--sai-text); color: var(--sai-canvas); }
 .sn-tour-card .sn-tour-skip { border: 0; padding: var(--sai-space-2) var(--sai-space-4); color: var(--sai-text-2); }
 .sn-tour-card .sn-tour-do { display: block; width: 100%; margin: var(--sai-space-2) 0 var(--sai-space-8); text-align: left; }
-.sn-tour-dots { display: flex; gap: 5px; margin: var(--sai-space-6) 0 var(--sai-space-10); }
+.sn-tour-dots { display: flex; gap: var(--sai-space-5); margin: var(--sai-space-6) 0 var(--sai-space-10); }
 .sn-tour-dots i { width: 6px; height: 6px; border-radius: var(--sai-radius-round); background: rgb(var(--sai-text-rgb) / 0.18); }
 .sn-tour-dots i.is-past { background: rgb(var(--sai-text-rgb) / 0.5); }
 .sn-tour-dots i.is-on { background: var(--sai-text); }

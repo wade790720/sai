@@ -1,5 +1,5 @@
 /* Growth (M6a). Same card language as Profile; Experience and Skills keep their orbit colors (--ce, --cs). */
-.sn-g { position: absolute; inset: 0; overflow: auto; padding: 96px var(--sai-space-48) 60px 96px; box-sizing: border-box; }
+.sn-g { position: absolute; inset: 0; overflow: auto; padding: var(--sai-space-96) var(--sai-space-48) var(--sai-space-60) var(--sai-space-96); box-sizing: border-box; }
 .sn-g > * { max-width: 980px; }
 .sn-g-head h1 { margin: 0; font-size: var(--sai-fs-22); font-weight: 500; }
 .sn-g-head p { margin: var(--sai-space-4) 0 0; font-size: var(--sai-fs-12-5); color: var(--sai-text-3); }
@@ -15,10 +15,10 @@
 .sn-g-card h3 { margin: 0 0 var(--sai-space-12); font-size: var(--sai-fs-13); font-weight: 500; }
 .sn-g-empty { margin: 0; font-size: var(--sai-fs-12-5); line-height: 1.5; color: var(--sai-text-3); }
 .sn-g-note { margin: var(--sai-space-10) 0 0; font-size: var(--sai-fs-10-5); line-height: 1.5; color: var(--sai-text-3); }
-.sn-g-row { display: grid; grid-template-columns: 56px auto 1fr; align-items: baseline; gap: var(--sai-space-10); padding: 7px 0; border-top: 1px solid var(--sai-border); font-size: var(--sai-fs-12-5); }
+.sn-g-row { display: grid; grid-template-columns: 56px auto 1fr; align-items: baseline; gap: var(--sai-space-10); padding: var(--sai-space-7) 0; border-top: 1px solid var(--sai-border); font-size: var(--sai-fs-12-5); }
 .sn-g-row b { font: 500 var(--sai-fs-11) var(--sai-mono); color: var(--sai-text-3); }
 .sn-g-row p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
-.sn-g-chip { justify-self: start; font-size: var(--sai-fs-10-5); padding: var(--sai-space-2) 7px; border-radius: var(--sai-radius-pill); white-space: nowrap; color: var(--sai-text-2); border: 1px solid var(--sai-border); }
+.sn-g-chip { justify-self: start; font-size: var(--sai-fs-10-5); padding: var(--sai-space-2) var(--sai-space-7); border-radius: var(--sai-radius-pill); white-space: nowrap; color: var(--sai-text-2); border: 1px solid var(--sai-border); }
 .sn-g-chip.refl { color: var(--sai-amber); border-color: rgb(var(--sai-amber-rgb) / 0.4); }
 .sn-g-chip.run, .sn-g-chip.st-proposed { color: var(--ce); border-color: color-mix(in srgb, var(--ce) 45%, transparent); }
 .sn-g-chip.st-approved { color: var(--sai-green); border-color: rgb(var(--sai-green-rgb) / 0.4); }
@@ -28,20 +28,20 @@
 .sn-g-prop p { margin: var(--sai-space-4) 0; font-size: var(--sai-fs-12-5); line-height: 1.45; overflow-wrap: anywhere; }
 .sn-g-prop p small { display: block; font-size: var(--sai-fs-10-5); color: var(--sai-text-3); }
 .sn-g-actions { display: flex; gap: var(--sai-space-8); margin-top: var(--sai-space-8); }
-.sn-g-actions button { all: unset; cursor: pointer; font-size: var(--sai-fs-11-5); padding: 5px 11px; border-radius: var(--sai-radius-8); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
+.sn-g-actions button { all: unset; cursor: pointer; font-size: var(--sai-fs-11-5); padding: var(--sai-space-5) var(--sai-space-11); border-radius: var(--sai-radius-8); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
 .sn-g-actions button.primary { color: var(--sai-text); background: color-mix(in srgb, var(--ce) 22%, transparent); border-color: color-mix(in srgb, var(--ce) 50%, transparent); }
 .sn-g-actions button:hover { color: var(--sai-white); }
 .sn-g-actions button:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
 
 @media (max-width: 640px) {
-  .sn-g { padding: 84px var(--sai-space-16) 96px; }
+  .sn-g { padding: var(--sai-space-84) var(--sai-space-16) var(--sai-space-96); }
   .sn-g-stats { grid-template-columns: repeat(2, 1fr); }
   .sn-g-row { grid-template-columns: 48px 1fr; }
   .sn-g-row p { grid-column: 1 / -1; }
 }
 
 /* The way from Profile to Growth. */
-.sn-g-link { all: unset; cursor: pointer; display: inline-block; margin-top: var(--sai-space-10); font-size: var(--sai-fs-12); padding: 5px 11px; border-radius: var(--sai-radius-8); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
+.sn-g-link { all: unset; cursor: pointer; display: inline-block; margin-top: var(--sai-space-10); font-size: var(--sai-fs-12); padding: var(--sai-space-5) var(--sai-space-11); border-radius: var(--sai-radius-8); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
 .sn-g-link:hover { color: var(--sai-white); background: rgb(var(--sai-white-rgb) / 0.05); }
 .sn-g-link:focus-visible { outline: 2px solid var(--sai-amber); outline-offset: 2px; }
 

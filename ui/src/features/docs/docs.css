@@ -201,7 +201,7 @@
   border: 1px solid rgb(var(--sai-text-rgb) / 0.1);
   color: var(--sai-muted, var(--sai-slate-3));
   font-size: var(--sai-fs-11);
-  padding: 5px var(--sai-space-10);
+  padding: var(--sai-space-5) var(--sai-space-10);
   border-radius: var(--sai-radius-6);
   cursor: pointer;
 }
@@ -243,7 +243,7 @@
 .docs-chips span {
   font-size: var(--sai-fs-11);
   border: 1px solid rgb(var(--sai-text-rgb) / 0.1);
-  padding: 3px var(--sai-space-8);
+  padding: var(--sai-space-3) var(--sai-space-8);
   border-radius: var(--sai-radius-pill);
   color: var(--sai-gray-1);
 }
@@ -632,7 +632,7 @@
 
 .docs-shell__nav a,
 .docs-shell__nav button {
-  padding: 9px var(--sai-space-12);
+  padding: var(--sai-space-9) var(--sai-space-12);
   border: none;
   border-bottom: 1px solid transparent;
   border-radius: 0;
@@ -661,7 +661,7 @@
 /* --- reading rhythm ------------------------------------------------------- */
 
 .docs-view {
-  padding: 30px var(--sai-space-28) 72px;
+  padding: var(--sai-space-30) var(--sai-space-28) var(--sai-space-72);
   max-width: 1180px;
 }
 
@@ -718,7 +718,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sai-space-6);
-  padding: 1px var(--sai-space-8);
+  padding: var(--sai-space-1) var(--sai-space-8);
   border: 1px solid var(--docs-rule);
   border-radius: var(--sai-radius-pill);
   background: transparent;
@@ -799,7 +799,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sai-space-4);
-  padding: 9px 11px;
+  padding: var(--sai-space-9) var(--sai-space-11);
   text-align: left;
 }
 
@@ -813,7 +813,7 @@
 .docs-archnode__status {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sai-space-5);
   font-size: var(--sai-fs-10-5);
   letter-spacing: 0.04em;
   color: var(--docs-ink-3);
@@ -891,7 +891,7 @@
 }
 
 .docs-toggle button {
-  padding: var(--sai-space-4) 11px;
+  padding: var(--sai-space-4) var(--sai-space-11);
   border: 1px solid var(--docs-rule-soft);
   background: transparent;
   color: var(--docs-ink-3);
@@ -914,7 +914,7 @@
     padding-right: var(--sai-space-16);
   }
   .docs-view {
-    padding: var(--sai-space-22) var(--sai-space-16) 56px;
+    padding: var(--sai-space-22) var(--sai-space-16) var(--sai-space-56);
   }
   .docs-arch__canvas {
     height: 320px;
@@ -962,7 +962,7 @@
 }
 
 .handbook__article li {
-  margin: 0 0 7px;
+  margin: 0 0 var(--sai-space-7);
   padding-left: var(--sai-space-2);
 }
 
@@ -972,7 +972,7 @@
 
 .handbook__article li > ul,
 .handbook__article li > ol {
-  margin: 7px 0 0;
+  margin: var(--sai-space-7) 0 0;
 }
 
 .handbook__article h1 {
@@ -987,11 +987,11 @@
 }
 
 .handbook__article h3 {
-  margin-top: 26px;
+  margin-top: var(--sai-space-26);
 }
 
 .handbook__article hr {
-  margin: 30px 0;
+  margin: var(--sai-space-30) 0;
   border: none;
   border-top: 1px solid var(--docs-rule-soft, rgb(var(--sai-white-rgb) / 0.045));
 }
@@ -1010,7 +1010,7 @@
 
 /* Inline code should read as a token, not as body text. */
 .handbook__article :not(pre) > code {
-  padding: 1px 5px;
+  padding: var(--sai-space-1) var(--sai-space-5);
   border: 1px solid var(--docs-rule, rgb(var(--sai-white-rgb) / 0.07));
   border-radius: var(--sai-radius-5);
   background: rgb(var(--sai-white-rgb) / 0.05);

@@ -10,27 +10,27 @@
 
 .sn-docs__toc {
   overflow-y: auto;
-  padding: 8px 14px 40px 0;
+  padding: var(--sai-space-8) var(--sai-space-14) var(--sai-space-40) 0;
   border-right: 1px solid var(--sai-border);
   font-size: var(--sai-fs-13);
 }
 .sn-docs__toc h2 {
-  margin: 18px 0 6px;
+  margin: var(--sai-space-18) 0 var(--sai-space-6);
   font: 500 var(--sai-fs-10) var(--sai-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--sai-text-3);
 }
 .sn-docs__toc h3 {
-  margin: 10px 0 2px;
+  margin: var(--sai-space-10) 0 var(--sai-space-2);
   font-size: var(--sai-fs-11-5);
   font-weight: 500;
   color: var(--sai-text-2);
 }
 .sn-docs__toc a {
   display: block;
-  padding: 5px 8px;
-  border-radius: 7px;
+  padding: var(--sai-space-5) var(--sai-space-8);
+  border-radius: var(--sai-radius-7);
   color: var(--sai-text-2);
   text-decoration: none;
   line-height: 1.4;
@@ -38,9 +38,9 @@
 .sn-docs__toc a:hover { color: var(--sai-text); background: rgb(var(--sai-white-rgb) / 0.04); }
 .sn-docs__toc a.is-active { color: var(--sai-white); background: rgb(var(--sai-violet-4-rgb) / 0.16); }
 .sn-docs__tag {
-  margin: 0 0 8px;
+  margin: 0 0 var(--sai-space-8);
   /* Same inset as the links below. */
-  padding: 0 8px;
+  padding: 0 var(--sai-space-8);
   font: 500 var(--sai-fs-10) var(--sai-mono);
   letter-spacing: 0.08em;
   color: var(--sai-amber);
@@ -49,7 +49,7 @@
 .sn-docs__main {
   overflow-y: auto;
   min-height: 0;
-  padding: 8px 40px 60px;
+  padding: var(--sai-space-8) var(--sai-space-40) var(--sai-space-60);
   font-size: var(--sai-fs-15);
   line-height: 1.7;
   color: var(--sai-text);
@@ -60,16 +60,16 @@
 .sn-docs__page {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 18px;
-  padding: 8px 0;
+  gap: var(--sai-space-12);
+  margin: 0 0 var(--sai-space-18);
+  padding: var(--sai-space-8) 0;
   border-bottom: 1px solid var(--sai-border);
 }
 .sn-docs__page code { font: var(--sai-fs-12) var(--sai-mono); color: var(--sai-text-2); }
 .sn-docs__src {
   display: inline-flex;
-  gap: 6px;
-  margin-left: 10px;
+  gap: var(--sai-space-6);
+  margin-left: var(--sai-space-10);
   vertical-align: middle;
   font: 400 var(--sai-fs-11) var(--sai-font);
   letter-spacing: 0;
@@ -78,9 +78,9 @@
 .sn-docs__src button {
   all: unset;
   cursor: pointer;
-  padding: 2px 8px;
+  padding: var(--sai-space-2) var(--sai-space-8);
   border: 1px solid var(--sai-border);
-  border-radius: 6px;
+  border-radius: var(--sai-radius-6);
   color: var(--sai-text-2);
   line-height: 1.6;
 }
@@ -97,11 +97,11 @@
 @media (max-width: 900px) {
   .sn-docs { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .sn-docs__toc { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--sai-border); }
-  .sn-docs__main { padding: 8px 16px 40px; }
+  .sn-docs__main { padding: var(--sai-space-8) var(--sai-space-16) var(--sai-space-40); }
 }
 
 @media (max-width: 640px) {
   /* The dock moves to the bottom on phones. */
   .sn-docs { inset: 92px 0 72px 0; }
-  .sn-docs__toc { padding-left: 8px; }
+  .sn-docs__toc { padding-left: var(--sai-space-8); }
 }

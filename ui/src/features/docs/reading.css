@@ -9,16 +9,16 @@
 .docs-reading__source-menu > a { display: flex; justify-content: space-between; gap: var(--sai-space-12); min-height: 44px; align-items: center; color: var(--sai-text); text-decoration: none; border-bottom: 1px solid var(--sai-hairline); }
 .docs-reading__source-menu code { font-size: var(--sai-fs-11); color: var(--sai-muted); }
 .docs-reading__extra-links { display: flex; flex-wrap: wrap; gap: var(--sai-space-4) var(--sai-space-12); padding-top: var(--sai-space-14); }
-.docs-reading__extra-links a { padding: 9px 0; font-size: var(--sai-fs-13); color: var(--sai-text-secondary); }
+.docs-reading__extra-links a { padding: var(--sai-space-9) 0; font-size: var(--sai-fs-13); color: var(--sai-text-secondary); }
 .docs-reading__landing { max-width: 800px; }
 .docs-reading h1 { font-size: var(--sai-fs-32); font-weight: 500; letter-spacing: -.025em; line-height: 1.4; margin: 0 0 var(--sai-space-18); }
 .docs-reading__welcome > p { font-size: var(--sai-fs-17); max-width: 62ch; color: var(--sai-text-secondary); line-height: 1.9; margin: 0 0 var(--sai-space-24); }
-.docs-reading__start { display: inline-flex; align-items: center; gap: 30px; padding: var(--sai-space-12) var(--sai-space-18); min-height: 48px; border: 1px solid var(--sai-hairline-strong); border-radius: var(--sai-radius-10); color: var(--sai-text); text-decoration: none; background: color-mix(in srgb, var(--sai-sem-cognition) 8%, transparent); }
+.docs-reading__start { display: inline-flex; align-items: center; gap: var(--sai-space-30); padding: var(--sai-space-12) var(--sai-space-18); min-height: 48px; border: 1px solid var(--sai-hairline-strong); border-radius: var(--sai-radius-10); color: var(--sai-text); text-decoration: none; background: color-mix(in srgb, var(--sai-sem-cognition) 8%, transparent); }
 .docs-reading__start:hover { border-color: var(--sai-sem-cognition-soft); }
-.docs-reading__welcome .docs-reading__provenance { font-size: var(--sai-fs-12); margin-top: var(--sai-space-14); margin-bottom: 30px; color: var(--sai-muted); }
-.docs-reading__paths > a { display: flex; align-items: center; justify-content: space-between; gap: var(--sai-space-20); padding: 21px 0; border-top: 1px solid var(--sai-hairline); color: var(--sai-text); text-decoration: none; }
+.docs-reading__welcome .docs-reading__provenance { font-size: var(--sai-fs-12); margin-top: var(--sai-space-14); margin-bottom: var(--sai-space-30); color: var(--sai-muted); }
+.docs-reading__paths > a { display: flex; align-items: center; justify-content: space-between; gap: var(--sai-space-20); padding: var(--sai-space-21) 0; border-top: 1px solid var(--sai-hairline); color: var(--sai-text); text-decoration: none; }
 .docs-reading__paths > a:hover h2 { color: var(--sai-sem-cognition-soft); }
-.docs-reading__paths h2 { font-size: var(--sai-fs-17); font-weight: 500; margin: 0 0 5px; }
+.docs-reading__paths h2 { font-size: var(--sai-fs-17); font-weight: 500; margin: 0 0 var(--sai-space-5); }
 .docs-reading__paths p { font-size: var(--sai-fs-14); color: var(--sai-text-secondary); margin: 0; }
 .docs-reading__paths svg { flex-shrink: 0; color: var(--sai-muted); }
 .docs-reading__appendix { border-top: 1px solid var(--sai-hairline); margin-top: var(--sai-space-16); padding-top: var(--sai-space-10); }
@@ -27,7 +27,7 @@
 .docs-reading__appendix p { font-size: var(--sai-fs-13); color: var(--sai-muted); }
 .docs-reading__appendix-links { display: flex; flex-wrap: wrap; gap: var(--sai-space-8) var(--sai-space-24); }
 .docs-reading__appendix-links a { align-self: flex-start; min-height: 44px; display: flex; align-items: center; gap: var(--sai-space-12); color: var(--sai-text-secondary); font-family: var(--sai-mono); font-size: var(--sai-fs-12); }
-.docs-reading__landing.is-reference { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 30px; max-width: none; }
+.docs-reading__landing.is-reference { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--sai-space-30); max-width: none; }
 .docs-reading__landing.is-reference .docs-reading__welcome { grid-column: 1; }
 .docs-reading__landing.is-reference .docs-reading__paths { grid-column: 1; }
 .docs-reading__landing.is-reference .docs-reading__appendix { grid-column: 2; grid-row: 1 / 3; padding: 0 0 0 var(--sai-space-22); border-top: 0; border-left: 1px solid var(--sai-hairline); margin-top: 0; }
@@ -57,7 +57,7 @@
 .docs-reading .handbook__article a { color: var(--sai-sem-cognition-soft); overflow-wrap: anywhere; }
 .docs-reading .handbook__article li { margin: var(--sai-space-8) 0; }
 .docs-reading .handbook__article blockquote { margin: var(--sai-space-28) 0; border-left: 1px solid var(--sai-hairline-strong); padding: var(--sai-space-8) var(--sai-space-22); color: var(--sai-text-secondary); background: transparent; }
-.reader-provenance { font-size: var(--sai-fs-12); color: var(--sai-muted); padding-bottom: var(--sai-space-18); border-bottom: 1px solid var(--sai-hairline); margin-bottom: 26px; }
+.reader-provenance { font-size: var(--sai-fs-12); color: var(--sai-muted); padding-bottom: var(--sai-space-18); border-bottom: 1px solid var(--sai-hairline); margin-bottom: var(--sai-space-26); }
 .reader-provenance code { font-size: var(--sai-fs-11); overflow-wrap: anywhere; }
 .reader-provenance summary { padding: var(--sai-space-8) 0; }
 .reader-provenance pre { max-height: 55dvh; }
@@ -69,7 +69,7 @@
 .docs-reading .handbook-mermaid { max-width: 100%; overflow: hidden; border: 1px solid var(--sai-hairline); background: transparent; padding: var(--sai-space-18); }
 .docs-reading .handbook-mermaid__svg { overflow: auto; }
 .docs-reading .handbook-mermaid__svg svg { max-width: 100%; }
-.reader-pagination { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--sai-space-18); border-top: 1px solid var(--sai-hairline); padding-top: var(--sai-space-24); margin-top: 44px; }
+.reader-pagination { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--sai-space-18); border-top: 1px solid var(--sai-hairline); padding-top: var(--sai-space-24); margin-top: var(--sai-space-44); }
 .reader-pagination a { min-height: 44px; color: var(--sai-text-secondary); display: flex; gap: var(--sai-space-8); align-items: center; font-size: var(--sai-fs-13); max-width: 100%; }
 .docs-reading .docs-view { padding: 0; font-size: var(--sai-fs-15); line-height: 1.8; }
 .docs-reading .docs-view h2 { font-size: var(--sai-fs-24); font-weight: 500; text-transform: none; }

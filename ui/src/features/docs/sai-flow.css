@@ -1,7 +1,7 @@
 .handbook__article[data-focused-doc=true] { font-family: var(--sai-font, Inter, system-ui, sans-serif); }
 .sn-docs:has(.handbook__article[data-focused-doc=true]) .sn-docs__page { overflow-wrap: anywhere; flex-wrap: wrap; }
 @media (max-width: 900px) { .sn-docs:has(.handbook__article[data-focused-doc=true]) .sn-docs__toc { max-height: 110px; } }
-.sai-flow { margin:var(--sai-space-28) 0 36px; padding:var(--sai-space-12); border:1px solid #34313e; border-radius:var(--sai-radius-16); background:#111116; color:#edeaf2; }
+.sai-flow { margin:var(--sai-space-28) 0 var(--sai-space-36); padding:var(--sai-space-12); border:1px solid #34313e; border-radius:var(--sai-radius-16); background:#111116; color:#edeaf2; }
 .sai-flow figcaption { padding:var(--sai-space-8) var(--sai-space-8) var(--sai-space-18); font-size:var(--sai-fs-18); font-weight:600; line-height:1.5; }
 .handbook__article .sai-flow__stages { list-style:none; margin:0; padding:0; }
 .handbook__article .sai-flow__stages li { margin:0; padding:0; }

@@ -30,29 +30,8 @@ const LEFT: Record<string, number> = {
 }
 
 const SPACE_LEFT: Record<string, number> = {
-  'features/dev-docs/dev-docs.css': 17,
-  'features/dev-docs/roadmap-map.css': 42,
-  'features/docs/architecture-atlas.css': 5,
-  'features/docs/docs.css': 14,
-  'features/docs/reading.css': 8,
-  'features/docs/sai-flow.css': 1,
-  'features/home/attachments/attachments.css': 4,
-  'features/home/home.css': 24,
-  'features/home/homeUx.css': 10,
-  'features/runtime/runtimeCircuit.css': 3,
-  'features/sai-home/growth/growth.css': 6,
-  'features/sai-home/highlight/highlight.css': 7,
-  'features/sai-home/knowledge/knowledge.css': 13,
-  'features/sai-home/knowledge/library/library.css': 16,
-  'features/sai-home/sandbox/sandbox.css': 1,
-  'features/sai-home/self/aboutYou.css': 2,
-  'features/sai-home/self/selfDocument.css': 2,
-  'features/sai-home/skills/skills.css': 11,
-  'features/sai-home/tour/tour.css': 2,
-  'features/sai-home/video/video.css': 7,
-  'features/settings/model-picker.css': 2,
+  // SAI-367 cleared every non-replica file. replica waits for its own ticket.
   'features/v84/replica/replica.css': 375,
-  'features/v84/workspace.css': 45,
 }
 
 const SPACE_PROP =
