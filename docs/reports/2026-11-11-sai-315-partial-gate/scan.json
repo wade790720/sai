@@ -1,0 +1,64 @@
+{
+  "data_mock_count_non_test": 26,
+  "data_mock_files": [
+    [
+      "ui/src/features/v84/workspace.css",
+      15
+    ],
+    [
+      "ui/src/features/v84/replica/engine.js",
+      8
+    ],
+    [
+      "ui/src/features/v84/mock.tsx",
+      3
+    ]
+  ],
+  "mock_switch_files": [
+    "ui/src/features/v84/SaiWorkspace.tsx",
+    "ui/src/features/v84/replica/markup.ts"
+  ],
+  "ui_fixtures_scenario_cli": [
+    "10y",
+    "3m"
+  ],
+  "ui_fixtures_scenario_keys": [
+    "counts"
+  ],
+  "backup_py": true,
+  "export_related_modules_sample": [
+    "sai/cognition/universe.py",
+    "sai/connectors/gdrive/adapter.py",
+    "sai/connectors/gdrive/client.py",
+    "sai/connectors/notebooklm/__init__.py",
+    "sai/connectors/notebooklm/bridge.py",
+    "sai/connectors/notion/normalize.py",
+    "sai/connectors/youtube/transcript.py",
+    "sai/interfaces/cli/main.py",
+    "sai/knowledge/archive_export.py",
+    "sai/knowledge/ingestion/collection.py",
+    "sai/knowledge/ingestion/instagram.py",
+    "sai/knowledge/library.py",
+    "sai/models/providers/__init__.py",
+    "sai/models/secrets.py",
+    "sai/runtime/core.py",
+    "sai/runtime/domain_formation.py",
+    "sai/runtime/learning.py",
+    "sai/runtime/personal_context.py",
+    "sai/runtime/server.py",
+    "sai/runtime/skills.py",
+    "sai/runtime/world_reset.py",
+    "sai/sandbox/seed.py",
+    "sai/vocabulary.py"
+  ],
+  "desktop_src_tauri_or_desktop_dir": true,
+  "ui_fixtures_scenarios": [
+    "empty",
+    "1m",
+    "3m",
+    "3y",
+    "10y"
+  ],
+  "gate_result": "PARTIAL",
+  "main_head": "1b42c32f"
+}
