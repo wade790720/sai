@@ -15,6 +15,8 @@ const chars = (s: string) => [...s].length
 // Leaving 關於你 inside the app fires no beforeunload, and a refused save cannot run on the way out,
 // so unsaved text also lives in this tab's sessionStorage. Storage may be blocked; the page works without it.
 const draftKey = (tenant: string) => `sai.aboutYou.draft.${tenant}`
+// A draft offered back and not yet answered moves here, so new typing (kept under the draft key) never replaces it.
+const offeredKey = (key: string) => `${key}.offered`
 
 /**
  * Unsaved text and the version it started from. `base_version_id` absent: not known (a draft stored as a
@@ -61,24 +63,35 @@ export function AboutYouNote() {
 
   const show = (next: Status) => { live.current.status = next; setStatus(next) }
 
-  /** The draft holds the text while it differs from the saved text. An open offer keeps the older draft until answered. */
+  /** The draft holds the editor text while it differs from the saved text. */
   const remember = useCallback(() => {
     const l = live.current
-    if (!l.key || l.offer !== null) return
+    if (!l.key) return
     if (l.value === l.saved) dropDraft(l.key)
     else writeDraft(l.key, l.base === undefined ? { markdown: l.value } : { markdown: l.value, base_version_id: l.base })
   }, [])
 
-  const settle = (next: Draft | null) => { live.current.offer = next; setOffer(next) }
+  const settle = (next: Draft | null) => {
+    if (next === null && live.current.key) dropDraft(offeredKey(live.current.key))
+    live.current.offer = next; setOffer(next)
+  }
 
-  /** `offerDraft`: on opening the page, a draft that differs from the saved page is offered back, never saved. */
+  /**
+   * `offerDraft`: on opening the page, a draft that differs from the saved page is offered back, never saved.
+   * Loading the other window's version keeps an open offer: only 恢復 or 捨棄 answers it.
+   */
   const load = useCallback(async (offerDraft: boolean) => {
     try {
       const data = await runtimeAboutYou()
       const md = data.note?.markdown ?? ''
       const key = draftKey(data.tenant_id)
-      const draft = offerDraft ? readDraft(key) : null
-      const pending = draft !== null && draft.markdown !== md ? draft : null
+      let pending = offerDraft ? null : live.current.offer
+      if (offerDraft) {
+        const offered = readDraft(offeredKey(key))
+        const draft = readDraft(key)
+        pending = offered ?? (draft !== null && draft.markdown !== md ? draft : null)
+        if (pending !== null && offered === null) { writeDraft(offeredKey(key), pending); dropDraft(key) }
+      }
       live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
       remember()
       setValue(md); setOffer(pending); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')

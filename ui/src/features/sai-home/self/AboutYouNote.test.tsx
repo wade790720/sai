@@ -300,13 +300,30 @@ describe('AboutYouNote', () => {
     await type('old, and new typing')
     expect(text()).toContain('上次離開時有一段沒有儲存的內容')
     expect(button('恢復未儲存的內容')!.disabled).toBe(true)
-    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ markdown: 'earlier', base_version_id: 'v0' })
+    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!)).toEqual({ v: 1, markdown: 'earlier', base_version_id: 'v0' })
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'old, and new typing', base_version_id: 'v0' })
     await wait(SAVE_PAUSE_MS)
     expect(puts.map((p) => p.body)).toEqual([{ markdown: 'old, and new typing', base_version_id: 'v0' }])
     expect(button('恢復未儲存的內容')!.disabled).toBe(false)
     await act(async () => { button('恢復未儲存的內容')!.click() })
     expect(text()).toContain('另一個視窗已經改過這一頁')
     expect(area().value).toBe('earlier')
+  })
+
+  it('keeps typing refused while an offer is open, and keeps the offer across loading the other version', async () => {
+    runtime({ markdown: 'old', version_id: 'v0' }, (n) =>
+      (n === 1 ? { status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } } : undefined)!)
+    sessionStorage.setItem(DRAFT, JSON.stringify({ markdown: 'earlier', base_version_id: 'v0' }))
+    await draw()
+    await type('typed while offered')
+    await wait(SAVE_PAUSE_MS)
+    expect(text()).toContain('另一個視窗已經改過這一頁')
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!).markdown).toBe('typed while offered')
+    await act(async () => { button('載入另一個視窗的版本')!.click() })
+    expect(text()).toContain('上次離開時有一段沒有儲存的內容')
+    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).markdown).toBe('earlier')
+    await act(async () => { button('捨棄')!.click() })
+    expect(sessionStorage.getItem(`${DRAFT}.offered`)).toBeNull()
   })
 
   it('keeps an over-the-limit text across in-app navigation until it is discarded', async () => {
