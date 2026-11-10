@@ -228,8 +228,10 @@ routing_rules:
     - kimi
     - qwen
     - mock
-  # LIB-ROUTING-RULE-001: library uses (reorg, activate growth, understand, essence)
-  # resolve here — qwen first for free quota; chat / knowledge_extraction unchanged.
+  # Library uses (reorg, refine, activate growth, understand, essence) seed here.
+  # Owner Settings order then applies (ADR-102). The ChatGPT subscription is not
+  # listed: when it is on, active_answer_route appends it before sorting (SAI-363),
+  # same as _fallback_chain. Chat / knowledge_extraction stay on their own rules.
   # LIB-ROUTE-DEPLETED-001: a half-dead free-tier house yields to a later AVAILABLE one.
   library:
     - qwen

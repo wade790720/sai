@@ -1282,7 +1282,10 @@ class ModelRouter:
 
         Order: with task_type, routing_rules[task_type] (else default); without task_type,
         the chat GENERAL capability order — unchanged for ordinary chat. Library uses pass
-        task_type="library" (LIB-ROUTING-RULE-001).
+        task_type="library". The YAML list is the seed; Owner Settings order then applies
+        (ADR-102). The ChatGPT subscription is absent from that YAML list, so when it is
+        on it is appended here before sorting — the same inject _fallback_chain already
+        does — otherwise pinned_first cannot surface it (SAI-363).
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
         of its GENERAL chain is. The result names that model and the whole chain.
@@ -1304,6 +1307,12 @@ class ModelRouter:
                 or rules.get("default")
                 or CAPABILITY_ROUTES[Capability.GENERAL.value]
             )
+            # SAI-363: routing_rules.library never listed the subscription. Append it
+            # when on so _owner_sorted / pinned_first can place it first. Chat without
+            # task_type keeps the GENERAL list unchanged.
+            if task_type == "library" and self.pinned_first("codex_subscription") \
+                    and "codex_subscription" not in order:
+                order.append("codex_subscription")
         else:
             order = CAPABILITY_ROUTES[Capability.GENERAL.value]
         order = self._drop_no_fallback(self._owner_sorted(list(order)))
