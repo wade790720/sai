@@ -106,3 +106,29 @@ def test_subscription_off_falls_to_owner_next(tmp_path: Path, monkeypatch) -> No
         router, task_type="essence", capability=Capability.FAST.value,
     )
     assert provider == "openai"
+
+
+def test_subscription_empty_default_beats_proven_qwen(tmp_path: Path, monkeypatch) -> None:
+    """Live Codex config uses model \"\". route_available used to treat that as never
+    AVAILABLE, so a later Qwen with any past success became proven and stole the
+    refine preview while Settings showed the subscription first.
+    """
+    library, *_ = _setup(tmp_path, FILES)
+    router = _router_with(
+        monkeypatch, ("qwen", "openai", "anthropic", "groq", "kimi"), with_sub=True,
+    )
+    router.providers[SUB].model = ""
+    router.settings.update(SUB, enabled=True)
+    router.settings.update_chain(order=[SUB, "qwen", "openai", "anthropic"], fallback={})
+    router.apply_settings()
+    router.health.record_success("qwen", "qwen3.5-plus", latency_ms=10.0)
+
+    assert router.model_chain(SUB) == [""]
+    assert router.route_available(SUB, "") is True
+    route = router.active_answer_route(chain=True, task_type="library")
+    assert route is not None and route["provider"] == SUB
+    assert LibraryReorg(library, router=router).preview()["provider"] == SUB
+    provider, _model = answer_route(
+        router, task_type="library_refine", capability=Capability.FAST.value,
+    )
+    assert provider == SUB
