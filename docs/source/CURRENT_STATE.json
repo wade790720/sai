@@ -162,6 +162,7 @@
       "uiux_fix_docs_001",
       "uiux_fix_home_mobile_001",
       "uiux_fix_a11y_001",
+      "uiux_spacing_lint_001",
       "accepted"
     ]
   },

@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10 (lint only; no runtime or visual change)",
+  "what": "ui/src/design/tokens.lint.test.ts now ratchets raw px on padding*, gap, row-gap, column-gap, margin*, and border-radius via SPACE_LEFT (32 files, 766 hits). Counts may only go down. width/height/positioning px and custom-property definitions stay out of the gate. Colors/font-size/focus-ring gates unchanged.",
+  "not_done": "Existing raw spacing stays until UIUX-LAYOUT-PRIMITIVES-001 and later migrations lower SPACE_LEFT; no shared Card/Dialog/Panel/Stack/Inset yet",
+  "evidence": "cd ui && npx vitest run --dir src src/design/tokens.lint.test.ts → 7 passed"
+}
