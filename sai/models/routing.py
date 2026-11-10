@@ -1107,7 +1107,9 @@ class ModelRouter:
         if state is not None:
             state.cooldown_until = None
         # 16 is the Responses API minimum; every other adapter accepts it.
-        req = ModelRequest(prompt="Reply with: ok", max_tokens=16)
+        # Real calls carry a system message, so the check does too: a model
+        # that rejects the system role (DashScope's qwen-mt-*) must fail here.
+        req = ModelRequest(prompt="Reply with: ok", system="You are a health check.", max_tokens=16)
         try:
             result = p.generate_request(req, model=model_name)
         except Exception as exc:  # noqa: BLE001

@@ -338,6 +338,29 @@ def test_check_route_reports_raw_native_error(monkeypatch):
     assert check["http_status"] == 403
 
 
+class QwenNoSystem(Qwen):
+    """DashScope's qwen-mt-* as observed: any system message is a 400."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and any(
+            m.get("role") == "system" for m in json.loads(request.content).get("messages", [])
+        ):
+            return httpx.Response(
+                400,
+                json={"error": {"code": "invalid_parameter_error", "type": "invalid_request_error",
+                                "message": "<400> InternalError.Algo.InvalidParameter: Role must be in [user, assistant]"}},
+            )
+        return super().__call__(request)
+
+
+def test_check_route_fails_a_model_that_rejects_system(monkeypatch):
+    router = _router(monkeypatch, qwen=QwenNoSystem(exhausted=()), qwen_model="qwen-mt-flash")
+    check = router.check_route("qwen", "qwen-mt-flash")
+    assert check["ok"] is False
+    assert check["error_code"] == E.INVALID_REQUEST.value
+    assert "Role must be in [user, assistant]" in check["message"]
+
+
 def test_check_reason_buckets():
     from sai.models.route_health import check_reason
 
