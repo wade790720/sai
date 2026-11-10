@@ -514,6 +514,8 @@
 .v84r .tctr{fill:none;stroke:var(--ctr);stroke-width:.8}
 .v84r .tctr.major{stroke:var(--ctr2);stroke-width:1}
 .v84r .tpeak{cursor:pointer}
+.v84r .tglow{fill:var(--accent-2);opacity:calc(0.12 + var(--tg, 0.25) * 0.35);pointer-events:none}
+.v84r .tridge{fill:none;stroke:var(--fg);stroke-opacity:.28;pointer-events:none}
 .v84r .tpk{fill:var(--t1);font-size:var(--sai-fs-14);font-weight:500;paint-order:stroke;stroke:var(--tstroke);stroke-width:4px;transition:fill .2s}
 .v84r .tpeak:hover .tpk{fill:var(--accent-2)}
 .v84r .tps{fill:var(--t3);font-size:var(--sai-fs-11);font-family:var(--mono);paint-order:stroke;stroke:var(--tstroke);stroke-width:4px}
