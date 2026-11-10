@@ -9,7 +9,7 @@
 .sai-product-surface :where(button, a, summary) { transition: color var(--sai-dur-fast) var(--sai-ease), background-color var(--sai-dur-fast) var(--sai-ease); }
 .sai-product-surface :where(button):active { opacity: .8; }
 .sai-product-surface :where(input, textarea) { caret-color: var(--sai-sem-cognition-soft); }
-@media (max-width: 700px) { .sai-product-surface__scroll { padding-bottom: 72px; } .sai-product-surface__skip { left: 12px; } }
+@media (max-width: 700px) { .sai-product-surface__scroll { padding-bottom: var(--sai-space-72); } .sai-product-surface__skip { left: 12px; } }
 @media (prefers-reduced-motion: reduce) { .sai-product-surface *, .sai-product-surface *::before, .sai-product-surface *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
 /* Docs is the reference for both reading and settings route geometry. */

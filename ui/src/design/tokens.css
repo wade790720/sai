@@ -155,13 +155,20 @@
   --sai-fs-meta: var(--sai-fs-11-5);
   --sai-fw-meta: 400;
 
-  /* ── Space scale (T-5): padding, margin, gap. Odd px values are still literal. ── */
+  /* ── Space scale (T-5 + UIUX-LAYOUT-PRIMITIVES-001): padding, margin, gap. ── */
+  --sai-space-1: 1px;
   --sai-space-2: 2px;
+  --sai-space-3: 3px;
   --sai-space-4: 4px;
+  --sai-space-5: 5px;
   --sai-space-6: 6px;
+  --sai-space-7: 7px;
   --sai-space-8: 8px;
+  --sai-space-9: 9px;
   --sai-space-10: 10px;
+  --sai-space-11: 11px;
   --sai-space-12: 12px;
+  --sai-space-13: 13px;
   --sai-space-14: 14px;
   --sai-space-16: 16px;
   --sai-space-18: 18px;
@@ -170,8 +177,15 @@
   --sai-space-24: 24px;
   --sai-space-28: 28px;
   --sai-space-32: 32px;
+  --sai-space-34: 34px;
+  --sai-space-36: 36px;
   --sai-space-40: 40px;
   --sai-space-48: 48px;
+  --sai-space-60: 60px;
+  --sai-space-72: 72px;
+  --sai-space-84: 84px;
+  --sai-space-90: 90px;
+  --sai-space-96: 96px;
 
   /* ── Radius scale (T-5) ── */
   --sai-radius-1: 1px;

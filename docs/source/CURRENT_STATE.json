@@ -163,6 +163,7 @@
       "uiux_fix_home_mobile_001",
       "uiux_fix_a11y_001",
       "uiux_spacing_lint_001",
+      "uiux_layout_primitives_001",
       "accepted"
     ]
   },
