@@ -35,12 +35,15 @@ class ResearchService:
 
     def _research_begin(self, run: SaiRun, request: SaiRequest) -> Optional[Any]:
         md = request.metadata or {}
-        standing = self.standing_receipt()
-        trig = research_mod.research_trigger(request.input or "", md, standing=standing is not None)
-        if trig is None:
-            return None
-        origin, ui = trig
         hint = str(md["provider"]) if md.get("provider") else ("mock" if self.core.prefer_mock else None)
+        trig = research_mod.research_trigger(request.input or "", md)
+        standing = None
+        if trig is None:
+            standing = self.standing_receipt()
+            if standing is None or not self.core.search_budget.has_room() or not self._model_wants_web(request, hint):
+                return None
+            trig = ("AUTO_STANDING_CONSENT", False)
+        origin, ui = trig
         rec = research_mod.new_run(
             workspace_id=self.core.workspace_id, thread_id=md.get("_thread_id"),
             client_turn_id=md.get("_client_turn_id"), sai_run_id=run.run_id,
@@ -54,12 +57,13 @@ class ResearchService:
         self._research_emit(run, RuntimeEventType.RESEARCH_STARTED, research_run_id=rec["research_run_id"],
                             trigger_origin=origin)
         raw = md.get("_search_consent")
-        if origin == "AUTO_STANDING_CONSENT":
-            # ADR-066: the standing receipt stands in for the per-run grant, same route and cap
+        if standing is not None:
+            # ADR-123: the standing receipt stands in for the per-run grant, same route, smaller cap
             raw = {"granted": True, "provider": standing["provider"], "egress_host": standing["egress_host"],
-                   "max_searches": standing["max_searches_per_run"]}
+                   "max_searches": min(standing["max_searches_per_run"], research_mod.AUTO_MAX_SEARCHES)}
             coord.run["search"]["standing_receipt"] = {k: standing.get(k) for k in (
                 "granted_at", "provider", "egress_host", "max_searches_per_run")}
+            coord.run["search"]["decided_by"] = "MODEL"
         self._search_gate(coord, raw, request)
         data, planned = None, False
         if coord.enter("PLANNING"):
@@ -85,6 +89,24 @@ class ResearchService:
             self._research_emit(run, RuntimeEventType.RESEARCH_PLAN_COMPLETED,
                                 research_run_id=rec["research_run_id"], planned=data is not None)
         return coord
+
+    def _model_wants_web(self, request: SaiRequest, hint: Optional[str]) -> bool:
+        """ADR-123: one small model call that sees only this turn's question. Any
+        failure means no search: normal chat wins."""
+        from sai.models.schema import ModelRequest
+
+        req = ModelRequest(prompt=request.input or "", system=research_mod.WEB_DECISION_SYSTEM, capability="GENERAL",
+                           max_tokens=40, metadata={"research_stage": "web_decision",
+                                                    "extra_body": {"response_format": {"type": "json_object"}}})
+        try:
+            resp = self.core.router.generate_request(req, provider=hint, allow_fallback=self.core.allow_fallback)
+        except Exception as exc:  # a failed decision must never fail the turn
+            _log.warning("web decision failed: %s", exc)
+            return False
+        if resp.status != "ok" or resp.error:
+            _log.warning("web decision gave no answer: %s", resp.error)
+            return False
+        return research_mod.wants_web(research_mod.parse_json(resp.text or ""))
 
     def _research_record(self, coord: Any, **fields: Any) -> dict:
         entry = {"index": len(coord.run["sources"]), "state": "FAILED", "failure_code": None, "cite_id": None,
@@ -240,7 +262,7 @@ class ResearchService:
                 **{k: rec.get(k) for k in ("granted_at", "provider", "egress_host", "max_searches_per_run")}}
 
     def standing_receipt(self) -> Optional[dict]:
-        """ADR-066: the Workspace's standing web-search receipt, only while search is
+        """The Workspace's standing web-search receipt, only while search is
         available on the exact route it was granted for; otherwise None."""
         rec = self._stored_receipt()
         if rec is None or not self._search_available():

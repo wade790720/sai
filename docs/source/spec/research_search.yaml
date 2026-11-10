@@ -1,8 +1,8 @@
-# LIVING-004C — governed web search inside ResearchRun (ADR-054)
+# LIVING-004C — governed web search inside ResearchRun (ADR-123, was ADR-054)
 research_search:
   status: implemented
   source_task: LIVING-004C
-  decision: ADR-054 (provider ADR-055)
+  decision: ADR-123 (was ADR-054; provider ADR-055)
   module: sai/runtime/search.py (contracts, Gateway, budget, Tavily + Brave adapters); wired in sai/runtime/core.py
   provider: "config research.search.provider: tavily (default, ADR-055) | brave (kept). Tavily: POST api.tavily.com/search, basic depth only, no LLM answer / raw content / images / auto-parameters, include_usage"
   default: "OFF. Runs only when config research.search.enabled AND the Workspace permission (Settings) AND the provider's key (TAVILY_API_KEY / BRAVE_SEARCH_API_KEY; env or root .env.local only) AND link reading AND the person's explicit per-run consent"
