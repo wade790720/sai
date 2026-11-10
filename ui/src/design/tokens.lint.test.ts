@@ -30,8 +30,7 @@ const LEFT: Record<string, number> = {
 }
 
 const SPACE_LEFT: Record<string, number> = {
-  // SAI-367 cleared every non-replica file. replica waits for its own ticket.
-  'features/v84/replica/replica.css': 375,
+  // SAI-369 cleared replica.css. Keep the map for future one-off residuals.
 }
 
 const SPACE_PROP =
