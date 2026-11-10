@@ -15,9 +15,11 @@ const POLL_MS = 1500
  * 「Sai 認識的你」 as an article Sai writes (ADR-120). Each sentence opens its sources; each section can be
  * rewritten by the person and then stays theirs. `basis(section)` draws the section's 依據 (its claims).
  */
-export function PortraitArticle({ basis, onOpenNote, onStart, onChange, onPortrait }: {
+export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, onChange, onPortrait }: {
   basis: (section: PortraitSection) => ReactNode
   onOpenNote?: () => void
+  /** The shell's own way to Settings; without one, ?view=settings. */
+  onOpenSettings?: () => void
   onStart?: () => void
   /** The article changed (a write ended): the claims under it may have changed too. */
   onChange?: () => void
@@ -82,7 +84,7 @@ export function PortraitArticle({ basis, onOpenNote, onStart, onChange, onPortra
   const route = state.route
   const routeText = !route ? t('portrait.routeNone')
     : t(route.external ? 'portrait.routeExternal' : 'portrait.route', { route: route.model ? `${route.provider} / ${route.model}` : route.provider })
-  const openSettings = () => setParams((p) => { p.set('view', 'settings'); return p })
+  const openSettings = onOpenSettings ?? (() => setParams((p) => { p.set('view', 'settings'); return p }))
   const portrait = state.portrait
   const lastFailed = state.last_run && state.last_run.outcome !== 'written' ? state.last_run : null
 

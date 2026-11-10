@@ -17,7 +17,7 @@ import './selfDocument.css'
  * rests on (依據), then every other claim, grouped by layer, category and time. The person confirms, corrects,
  * crosses out or puts away each claim.
  */
-export function SelfModelView({ onStart, onOpenNote }: { onStart?: () => void; onOpenNote?: () => void }) {
+export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart?: () => void; onOpenNote?: () => void; onOpenSettings?: () => void }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')
   const toast = useToast()
@@ -74,7 +74,7 @@ export function SelfModelView({ onStart, onOpenNote }: { onStart?: () => void; o
       {!model && !failed && <p className="sn-g-empty">{t('loading')}</p>}
       {model && showChanges && <ChangeList changes={model.doc.changes} />}
 
-      <PortraitArticle basis={basis} onOpenNote={onOpenNote} onStart={onStart} onChange={reload} onPortrait={setPortrait} />
+      <PortraitArticle basis={basis} onOpenNote={onOpenNote} onOpenSettings={onOpenSettings} onStart={onStart} onChange={reload} onPortrait={setPortrait} />
 
       {model && portrait && statements.length > 0 && <h2 className="sn-portrait-rest">{t('portrait.otherBasis')}</h2>}
 

@@ -55,7 +55,9 @@ ARTICLE_CHARS = 3_000
 TITLE_CHARS = 80
 HEADING_CHARS = 60
 USER_SECTION_CHARS = 4_000
-MAX_TOKENS = 3_000
+#: Twice the article's 3,000 characters: the JSON, the codes and the keep lists come on top of the text, and a real
+#: run with 3,000 tokens was cut off (finish reason length) on the 3-month data volume.
+MAX_TOKENS = 6_000
 
 #: What every chat turn carries (ADR-120 point 6).
 CONTEXT_CHARS = 1_000

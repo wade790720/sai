@@ -401,7 +401,7 @@ function Frame() {
         <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><em className="v84r-realchip">{T('chip.real')}</em><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
-    {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} />, selfHost)}
+    {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => setPanel('settings')} />, selfHost)}
     {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector />
