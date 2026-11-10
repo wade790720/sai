@@ -1186,6 +1186,20 @@ class ModelRouter:
                         "reason": reason})
         return out
 
+    def _seed_with_subscription(self, names: list[str]) -> list[str]:
+        """CAPABILITY_ROUTES / routing_rules lists omit codex_subscription. When the
+        ChatGPT subscription is on, append it so _owner_sorted / pinned_first can
+        lead — same inject _fallback_chain and the library path already use
+        (ADR-102 / SAI-363). Without this, predicted_answer_route and chat-shaped
+        active_answer_route skip the subscription and land on the next free-tier
+        house (often qwen), while Settings next_route and generate_request lead
+        with Codex.
+        """
+        order = list(names)
+        if self.pinned_first("codex_subscription") and "codex_subscription" not in order:
+            order.append("codex_subscription")
+        return self._drop_no_fallback(self._owner_sorted(order))
+
     def predicted_answer_route(self) -> Optional[dict[str, Any]]:
         """RUNTIME-CHAT-003D: the engine the next ordinary chat turn would try
         first (configured, enabled, not cooling down) and the host that would
@@ -1195,7 +1209,7 @@ class ModelRouter:
 
         # The declared order only: no availability probe — disclosing where
         # text WOULD go must not itself reach out to any provider.
-        for name in self._drop_no_fallback(self._owner_sorted(CAPABILITY_ROUTES[Capability.GENERAL.value])):
+        for name in self._seed_with_subscription(CAPABILITY_ROUTES[Capability.GENERAL.value]):
             p = self.providers.get(name)
             if name == "mock" or p is None:
                 continue
@@ -1323,15 +1337,10 @@ class ModelRouter:
                 or rules.get("default")
                 or CAPABILITY_ROUTES[Capability.GENERAL.value]
             )
-            # SAI-363: routing_rules.library never listed the subscription. Append it
-            # when on so _owner_sorted / pinned_first can place it first. Chat without
-            # task_type keeps the GENERAL list unchanged.
-            if task_type == "library" and self.pinned_first("codex_subscription") \
-                    and "codex_subscription" not in order:
-                order.append("codex_subscription")
         else:
-            order = CAPABILITY_ROUTES[Capability.GENERAL.value]
-        order = self._drop_no_fallback(self._owner_sorted(list(order)))
+            order = list(CAPABILITY_ROUTES[Capability.GENERAL.value])
+        # YAML / CAPABILITY_ROUTES omit the subscription; inject when on (ADR-102).
+        order = self._seed_with_subscription(order)
 
         def make_entry(name: str, models: list[Any], found: list[Any], avail: list[Any]) -> dict[str, Any]:
             p = self.providers[name]

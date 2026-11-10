@@ -62,6 +62,11 @@
       "on": "2026-11-10",
       "by": "SAI-363 residual (Owner report: refine still showed Qwen after restart)",
       "change": "Points (1) and (2) already required the subscription to lead when on. After SAI-363 inject, active_answer_route(chain=True) still preferred a later house with any AVAILABLE named model over codex_subscription because its configured model is \"\" and route_available treated empty as never available. route_available / route_refusal now treat model \"\" as a real default-route key (never-tried empty counts as open). LIB-ROUTE-DEPLETED-001 unchanged for named free-tier chains."
+    },
+    {
+      "on": "2026-11-10",
+      "by": "SAI-363 residual (Owner: 關於你 still showed Qwen)",
+      "change": "Point (2): CAPABILITY_ROUTES and predicted_answer_route also omitted codex_subscription, so 「關於你」 / attachment disclosure named the next free-tier house (often qwen) while Settings next_route and generate_request already led with the subscription. _seed_with_subscription now injects it for predicted_answer_route and every active_answer_route path (library and chat)."
     }
   ]
 }
