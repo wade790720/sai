@@ -109,8 +109,6 @@ export function AboutYouNote() {
   }, [remember])
 
   const onChange = (md: string) => {
-    // Typing while the offer is open answers it: the editor text becomes the draft, so nothing typed is lost.
-    if (live.current.offer !== null) settle(null)
     live.current.value = md
     setValue(md)
     remember()
@@ -151,13 +149,15 @@ export function AboutYouNote() {
       show('dirty')
       await save()
     } catch {
-      show('failed')
+      // Stay in the conflict state so its choices can be tried again; a failed state here could not save.
+      show('conflict')
     }
   }
 
   const restoreDraft = () => {
     const draft = live.current.offer
-    if (draft === null) return
+    // Restoring replaces the editor, so it waits until what was typed since opening is saved.
+    if (draft === null || live.current.value !== live.current.saved) return
     settle(null)
     if (draft.base_version_id === live.current.base) { onChange(draft.markdown); return }
     // Another window saved since this text was written (or the draft does not say): ask, never save over it.
@@ -196,7 +196,7 @@ export function AboutYouNote() {
       {offer !== null && (
         <div className="sn-note-draft" role="alert">
           <span>{t('note.draft.found')}</span>
-          <button type="button" onClick={restoreDraft}>{t('note.draft.restore')}</button>
+          <button type="button" onClick={restoreDraft} disabled={value !== live.current.saved}>{t('note.draft.restore')}</button>
           <button type="button" onClick={discardDraft}>{t('note.draft.discard')}</button>
         </div>
       )}
