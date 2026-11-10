@@ -1,14 +1,15 @@
 reflex_shadow: >
   R-001 / ADR-073: sai/runtime/reflex.py. A provider-neutral DecisionProvider (Jev =
   TypeSafe System One, POST https://api.typesafe.ai/v1/systemone, key TYPESAFE_API_KEY
-  from the environment, read per call, never stored or logged) answers two shadow
-  decisions: model_route (Capability, baseline classify_capability) and evidence
-  (SUPPORTS/CONTRADICTS/INSUFFICIENT for a ledger row with quote_found, baseline the
-  ledger relation). Shadow only: accepted is always false; the baseline routes and the
-  ledger keeps its relation. Off unless the person turns on Settings > outbound
+  from the environment, read per call, never stored or logged) answers the evidence
+  shadow decision (SUPPORTS/CONTRADICTS/INSUFFICIENT for a ledger row with quote_found,
+  baseline the ledger relation). Shadow only: accepted is always false; the ledger keeps
+  its relation. Jev does not choose models (ADR-122): a chat turn sends nothing to Jev,
+  and a Domain report takes its providers from the routing order. Shadow-log rows with
+  reflex_type model_route, written before 0.47, still load and are skipped. Off unless the person turns on Settings > outbound
   "Reflex shadow check" (data/settings/providers.json reflex.jev_shadow; GET/POST
   /v1/settings/reflex, origin-guarded, bool only) AND a key is set; inert under
-  prefer_mock. When on, the turn text and claim + quote go to TypeSafe; locally
+  prefer_mock. When on, the claim + quote go to TypeSafe, never the person's messages; locally
   data/reflex/shadow.jsonl keeps only input_hash (sha256, 16 hex), decision,
   confidence, baseline, agreed, latency and error — never the text. One background
   thread, queue of 64; a full queue drops the decision, never delays the turn.
@@ -30,5 +31,4 @@ reflex_shadow: >
   current|jev, reason formal_off|not_allowed|shadow_off|no_key|no_shadow_log|gate_not_met|
   gate_met, gate_failed, rows {reason: count}}; each row Jev was asked about carries
   decided_by and decision_reason. Shadow-log rows now carry version 2, decided_by and
-  formal_reason; rows without a version still load. model_route and domain_placement stay
-  shadow-only.
+  formal_reason; rows without a version still load. domain_placement stays shadow-only.

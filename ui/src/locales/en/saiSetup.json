@@ -190,7 +190,7 @@
     "video": "Video page",
     "videoLead": "Opening a video in Sai connects to YouTube (youtube-nocookie.com) to play it. YouTube sees that the video is played. Nothing else from Sai is sent.",
     "reflex_jev_shadow": "Let Jev check Sai's decisions",
-    "reflex_jev_shadowLead": "When on, Sai sends your message, and the claims and quotes from research, to TypeSafe's Jev. Jev makes the same decision on the side and only the comparison is logged. It never changes Sai's answer. Only a hash is kept on this computer, never the text.",
+    "reflex_jev_shadowLead": "When on, Sai sends only the claims and quotes from research to TypeSafe's Jev. Your messages are never sent. Jev makes the same decision on the side and only the comparison is logged. It never changes Sai's answer. Only a hash is kept on this computer, never the text.",
     "reflex_jev_evidence_formal": "Let Jev make research citations stricter (formal mode)",
     "reflex_jev_evidence_formalLead": "When on, research waits for Jev's judgement of each quote. Jev can only make a judgement stricter: it turns \"supports\" or \"challenges\" into \"insufficient\" and never adds \"supports\". Until the shadow log meets the go-live conditions (at least 30 records over 7 days, at most 2% errors, 95% within 750 ms, at least 70% high-confidence, at least 80% agreement with Sai), Sai decides as it does now and records why. Every round records who decided.",
     "reflexFormalNeedsShadow": "Turn on \"Let Jev check Sai's decisions\" first.",

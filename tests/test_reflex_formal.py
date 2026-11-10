@@ -184,7 +184,7 @@ def test_formal_needs_consent_a_key_and_permission(tmp_path: Path, change, reaso
 
 def test_the_runtime_gate_uses_the_approved_conditions():
     assert rx.GATE == {"min_decided": 30, "min_days": 7, "max_error_rate": 0.02, "max_p95_latency_ms": 750}
-    assert rx.MIN_HIGH_CONF_COVERAGE == {"model_route": 0.75, "evidence": 0.70}
+    assert rx.MIN_HIGH_CONF_COVERAGE == {"evidence": 0.70}
     assert rx.MIN_AGREEMENT == {"evidence": 0.80}
 
 

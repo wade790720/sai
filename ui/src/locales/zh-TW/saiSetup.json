@@ -190,7 +190,7 @@
     "video": "影片頁",
     "videoLead": "在 Sai 裡打開影片時，會連到 YouTube（youtube-nocookie.com）播放。YouTube 會知道影片被播放，Sai 不會送出其他資料。",
     "reflex_jev_shadow": "讓 Jev 對照 Sai 的判斷",
-    "reflex_jev_shadowLead": "開啟後，Sai 會把你的訊息和研究時的主張與引文送到 TypeSafe 的 Jev，讓它在旁邊做同樣的判斷，只記錄比對結果。它不會改變 Sai 的回答。本機只存雜湊值，不存原文。",
+    "reflex_jev_shadowLead": "開啟後，Sai 只把研究時的主張與引文送到 TypeSafe 的 Jev，不送你的訊息。Jev 在旁邊做同樣的判斷，只記錄比對結果。它不會改變 Sai 的回答。本機只存雜湊值，不存原文。",
     "reflex_jev_evidence_formal": "讓 Jev 把研究引用判得更嚴（正式模式）",
     "reflex_jev_evidence_formalLead": "開啟後，研究時 Sai 會等 Jev 對每段引文的判斷。Jev 只能讓判斷變嚴：把「支持」或「反駁」改成「不足」，絕不新增「支持」。影子紀錄還沒達到上線條件（至少 30 筆、7 天、錯誤 2% 以內、95% 在 750 毫秒內、高信心至少 70%、與 Sai 一致至少 80%）時，Sai 照現在的方式判斷，並記下原因。每一輪都記下由誰決定。",
     "reflexFormalNeedsShadow": "要先開啟「讓 Jev 對照 Sai 的判斷」。",

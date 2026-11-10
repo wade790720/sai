@@ -3,9 +3,8 @@
 
 Usage: python scripts/reflex_agreement.py [shadow.jsonl]   (default: data/reflex/shadow.jsonl)
 
-Read-only. Agreement with the baseline is not accuracy: the model_route baseline (classify_capability)
-was 25% accurate in R-001, so a high agreement there would mean Jev adds little, not that it is right.
-The gate only checks what the log can show; the reviewed-disagreement condition needs a labelled set.
+Read-only. Agreement with the baseline is not accuracy. Older logs and replays also hold model_route
+rows (removed by ADR-122); they are skipped. The gate only checks what the log can show; the reviewed-disagreement condition needs a labelled set.
 
 Replay (manual, paid, never in CI): sends only tests/fixtures/reflex_replay text to TypeSafe.
 
@@ -63,7 +62,6 @@ EVIDENCE_BASELINE = {
                "one claim and one source with an empty title and UNKNOWN authority; the quote is the whole source, "
                "so the quote-found check is not exercised",
 }
-GENERAL_SHARES = (0.5, 0.7)
 EXAMPLES_PER_TYPE = 12
 
 
@@ -153,8 +151,6 @@ def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[st
 
 
 def _input_text(kind: str, item: dict[str, Any]) -> str:
-    if kind == "model_route":
-        return item["text"]
     if kind == "evidence":
         return f"主張：{item['claim']}\n引文：{item['evidence']}"
     groups = "、".join(f"{d['id']}（{d['label']}）" for d in item["domains"])
@@ -207,12 +203,7 @@ def replay(out_dir: Path, provider: DecisionProvider, ledger: Optional[Callable[
 
 def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any],
                 ledger: Optional[Callable[[str, str], str]]) -> Any:
-    from sai.runtime.classify import classify_capability
-
-    if kind == "model_route":
-        baseline = classify_capability(item["text"])
-        shadow.model_route(item["text"], baseline)
-    elif kind == "evidence":
+    if kind == "evidence":
         try:
             baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None
         except LedgerTimeout:
@@ -253,7 +244,7 @@ def write_labels(out_dir: Path, rows: list[dict[str, Any]], set_dir: Path = SET_
     marks = {_label_key(r): (r.get("who_right", ""), r.get("note", "")) for r in old}
     items = {(k, i["id"]): i for k, lst in load_set(set_dir).items() for i in lst}
     new = []
-    for r in sorted((r for r in rows if r.get("agreed") is False),
+    for r in sorted((r for r in rows if r.get("agreed") is False and r.get("reflex_type") in TYPES),
                     key=lambda r: hashlib.sha256(r["item_id"].encode()).hexdigest()):
         row = {"kind": r["reflex_type"], "id": r["item_id"], "input": _input_text(r["reflex_type"],
                                                                                  items[(r["reflex_type"], r["item_id"])]),
@@ -319,31 +310,6 @@ def _placement_accuracy(decided: list[dict[str, Any]], with_base: list[dict[str,
             "current_pairs": pairs([r for r in with_base if r.get("confidence")], lambda r, d: d in r["baseline"])}
 
 
-def _class_mix(decided: list[dict[str, Any]]) -> dict[str, Any]:
-    """model_route accuracy by class. The set is 20% GENERAL; the current path answers GENERAL for almost
-    everything, so its overall share moves with the mix. Reweighting changes the share, never a recall."""
-    from sai.models.routing import CAPABILITY_ROUTES
-
-    out: dict[str, Any] = {}
-    for name, pick in (("jev", lambda r: r["decision"]), ("current_path", lambda r: r["baseline"])):
-        recs = [r for r in decided if pick(r) is not None]
-        general = [r for r in recs if r["expected"] == "GENERAL"]
-        other = [r for r in recs if r["expected"] != "GENERAL"]
-        g, o = (_share(sum(pick(r) == r["expected"] for r in part), len(part)) for part in (general, other))
-        misses = [r for r in recs if pick(r) != r["expected"]]
-        out[name] = {
-            "general_share_in_set": round(len(general) / len(recs), 3) if recs else None,
-            "general_recall": g, "non_general_recall": o,
-            **{f"accuracy_at_{round(w * 100)}pct_general": round(w * g["share"] + (1 - w) * o["share"], 3)
-               for w in GENERAL_SHARES if g["share"] is not None and o["share"] is not None},
-            "label_misses": len(misses),
-            # REASONING and GENERAL share one provider order: such a miss changes no provider choice.
-            "label_misses_same_provider_order": sum(
-                pick(r) in CAPABILITY_ROUTES and r["expected"] in CAPABILITY_ROUTES
-                and CAPABILITY_ROUTES[pick(r)] == CAPABILITY_ROUTES[r["expected"]] for r in misses)}
-    return out
-
-
 def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Against the set's expected labels. Item accuracy for placement means the exact set of Domains."""
     out: dict[str, Any] = {}
@@ -366,8 +332,6 @@ def accuracy(rows: list[dict[str, Any]]) -> dict[str, Any]:
                             for lang in sorted({r["lang"] for r in decided})},
         }
         s.update(_placement_accuracy(decided, with_base) if kind == "domain_placement" else _choice_accuracy(decided))
-        if kind == "model_route":
-            s["class_mix"] = _class_mix(decided)
         if kind == "domain_placement":
             # No current-path code ran: the baseline is the item's own touched field, so it is not a measurement.
             s["current_simulated_from_turn_shape"] = s.pop("current_path")

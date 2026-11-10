@@ -102,7 +102,7 @@ def _json_with(key: str) -> Callable[[str], Optional[dict[str, Any]]]:
     return parse
 
 
-# -- model choice (Owner 2026-11-03: Jev ranks once; again only when a provider is added) ----------
+# -- model choice: the person's provider order decides (ADR-102, ADR-122) ----------
 
 
 def candidate_models(router: Any) -> list[dict[str, str]]:
@@ -117,44 +117,15 @@ def candidate_models(router: Any) -> list[dict[str, str]]:
     return out
 
 
-def rank_models(models: list[dict[str, str]], *, jev: Any, cache_file: Any) -> dict[str, Any]:
-    """{method, ranked:[{provider, model, p}], providers, at}. Cached until the provider set grows."""
-    providers = sorted({m["provider"] for m in models})
-    cached = None
-    if cache_file is not None and cache_file.exists():
-        try:
-            cached = json.loads(cache_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            cached = None
-    if cached and cached.get("method") == "JEV" and set(providers) <= set(cached.get("providers") or []):
-        known = {(r["provider"], r["model"]) for r in cached.get("ranked") or []}
-        wanted = {(m["provider"], m["model"]) for m in models}
-        ranked = [r for r in cached["ranked"] if (r["provider"], r["model"]) in wanted]
-        # A model added to a known provider's chain goes last until the next ranking.
-        ranked += [{**m, "p": None} for m in models if (m["provider"], m["model"]) not in known]
-        return {**cached, "ranked": ranked, "cached": True}
-    if jev is None:
-        # Not silent: the report shows that routing order chose, not Jev.
-        return {"method": "ROUTING_ORDER_NO_JEV", "ranked": [{**m, "p": None} for m in models],
-                "providers": providers, "at": _iso(), "cached": False}
-    questions = {f"m{i}": {"type": "noul", "instructions": (
-        f'Is the model "{m["model"]}" served by "{m["provider"]}" one of the strongest models available today '
-        "for long, careful multi-step reasoning and research writing? Judge the model itself, not the vendor.")}
-        for i, m in enumerate(models)}
-    answers = jev.ask({"task": "choose models for a research report"}, questions)
-    scored = [{**m, "p": round(float(answers[f"m{i}"]["noul"]), 3)} for i, m in enumerate(models)]
-    scored.sort(key=lambda r: -r["p"])
-    out = {"method": "JEV", "jev_model": getattr(jev, "model", None), "ranked": scored,
-           "providers": providers, "at": _iso(), "cached": False}
-    if cache_file is not None:
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    return out
+def rank_models(models: list[dict[str, str]]) -> dict[str, Any]:
+    """{method, ranked:[{provider, model, p}], providers, at}: the routing order as it is."""
+    return {"method": "ROUTING_ORDER", "ranked": [{**m, "p": None} for m in models],
+            "providers": sorted({m["provider"] for m in models}), "at": _iso()}
 
 
 def pick_two(ranking: dict[str, Any], router: Any) -> list[dict[str, Any]]:
     """The best model, then the best model of another provider. Each keeps its provider's
-    other models (in rank order) for quota switches inside that provider only.
+    other models (in routing order) for quota switches inside that provider only.
     A model that is cooling down or past its quota now is skipped, so a provider whose
     every model is refused cannot be picked (it would fail the report at Phase 1)."""
     from sai.knowledge.library_jobs import egress_host
@@ -479,9 +450,6 @@ class DomainReports:
         base = jobs.library.file.parent
         self.artifacts_file = base / "domain_report_artifacts.jsonl"
         self.reports_file = base / "domain_reports.jsonl"
-        self.rank_file = base / "model_rank.json"
-        #: Jev (TypeSafe), or None: no key, prefer_mock, tests. Tests may set a fake.
-        self.jev: Any = None
         self.fetch_workers = 4
 
     def _rows(self, path: Any) -> list[dict[str, Any]]:
@@ -537,14 +505,14 @@ class DomainReports:
         return rs.search_status() if rs is not None else {"available": False}
 
     def preview(self, domain_id: str, question: str = "") -> dict[str, Any]:
-        """What a report would use and send. Sends nothing, except the one-time Jev ranking."""
+        """What a report would use and send. Sends nothing."""
         from sai.knowledge.library_reorg import ReorgError
 
         d = self.domain(domain_id)
         if d is None:
             raise ReorgError("domain_not_found", 404)
         router = self.core.router
-        ranking = rank_models(candidate_models(router), jev=self.jev, cache_file=self.rank_file)
+        ranking = rank_models(candidate_models(router))
         picked = pick_two(ranking, router)
         search = self.search_status()
         question = (question or "").strip()[:500]

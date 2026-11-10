@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.46"
+  version: "0.47"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-10 (SAI-372, ADR-122): version 0.47. Jev does not choose models.
+    The model_route shadow is deleted: a chat turn sends nothing to Jev. A
+    Domain report takes its two providers from the routing order
+    (ranking.method ROUTING_ORDER); the one-time Jev ranking and its cache are
+    deleted. Old model_route rows in a shadow log still load and are skipped.
     2026-11-10 (SAI-314, ADR-121): version 0.46. Formal evidence: a new
     Settings switch reflex.jev_evidence_formal (off by default). On, and only
     while the shadow log meets the Owner-approved go-live conditions, Jev's

@@ -511,11 +511,6 @@ class SaiCore:
                 index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit)
         self.domain_reports = DomainReports(self, self.library_jobs)
         self.library_jobs.domain_reports = self.domain_reports
-        if not prefer_mock:
-            from sai.runtime.reflex import JevProvider
-
-            # Jev ranks the models once; without a key the preview says routing order chose.
-            self.domain_reports.jev = JevProvider(timeout=30.0) if JevProvider.configured() else None
         # CORE-SPLIT-001: research, search and consent live in their own module.
         self.research_service = ResearchService(self)
         try:
@@ -640,7 +635,6 @@ class SaiCore:
 
             capability = classify_capability(request.input, explicit=request.capability)
             run.selected_capability = capability
-            self.reflex.model_route(request.input, capability, run_id=run.run_id)
             self._emit_event(
                 run,
                 RuntimeEventType.CORE_CAPABILITY_SELECTED,
