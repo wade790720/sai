@@ -18,12 +18,12 @@
 /* ── Pins in the margin ── */
 .sn-hl-msg { position: relative; }
 .sn-hl-msg.is-user { display: flex; flex-direction: column; }
-.sn-hl-pins { position: absolute; top: 10px; right: -22px; display: flex; flex-direction: column; gap: 5px; }
+.sn-hl-pins { position: absolute; top: 10px; right: -22px; display: flex; flex-direction: column; gap: var(--sai-space-5); }
 .sn-hl-pins .pin { all: unset; cursor: pointer; width: 11px; height: 11px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }
 .sn-hl-pins .pin:focus-visible { outline: 2px solid var(--m, var(--sai-amber)); outline-offset: 3px; }
 
 /* ── Highlight button ── */
-.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; /* above the guided tour (80-85), below the sandbox banner (90) */ display: flex; align-items: center; font-size: var(--sai-fs-12-5); font-weight: 500; color: var(--sai-amber-deep); background: var(--sai-amber); padding: 7px var(--sai-space-12); border-radius: var(--sai-radius-9); box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
+.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; /* above the guided tour (80-85), below the sandbox banner (90) */ display: flex; align-items: center; font-size: var(--sai-fs-12-5); font-weight: 500; color: var(--sai-amber-deep); background: var(--sai-amber); padding: var(--sai-space-7) var(--sai-space-12); border-radius: var(--sai-radius-9); box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
 .sn-hl-btn:disabled { cursor: default; opacity: 0.75; }
 .sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: var(--sai-radius-2); background: var(--sai-amber-deep); margin-right: var(--sai-space-8); transform: rotate(45deg); }
 @keyframes sn-hl-up { from { opacity: 0; margin-top: var(--sai-space-6); } }
@@ -50,13 +50,13 @@
 .sn-hl-sticky .s-intents button i { width: 7px; height: 7px; border-radius: var(--sai-radius-round); background: var(--m); }
 .sn-hl-sticky .s-intents button:hover { color: var(--sai-white); }
 .sn-hl-sticky .s-intents button.on { color: var(--sai-white); border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
-.sn-hl-sticky .s-maps { margin-top: 5px; font: 500 var(--sai-fs-9-5) var(--sai-mono); letter-spacing: 0.04em; color: var(--sai-text-3); }
+.sn-hl-sticky .s-maps { margin-top: var(--sai-space-5); font: 500 var(--sai-fs-9-5) var(--sai-mono); letter-spacing: 0.04em; color: var(--sai-text-3); }
 .sn-hl-sticky .s-kind { display: flex; align-items: center; gap: var(--sai-space-8); margin: 0 0 var(--sai-space-8); }
 .sn-hl-sticky .s-kind .s-maps { margin-top: 0; }
 /* Sai's voice: the person's own earlier highlights are solid; quiet when nothing is strong. */
 .sn-hl-sticky .s-voice { margin-top: var(--sai-space-10); }
 .sn-hl-sticky .v-quiet { font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
-.sn-hl-sticky .v-grounded { position: relative; padding: var(--sai-space-8) 26px var(--sai-space-8) var(--sai-space-10); margin-bottom: var(--sai-space-6); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-amber-rgb) / 0.35); background: rgb(var(--sai-amber-rgb) / 0.05); animation: sn-hl-in 300ms ease both; }
+.sn-hl-sticky .v-grounded { position: relative; padding: var(--sai-space-8) var(--sai-space-26) var(--sai-space-8) var(--sai-space-10); margin-bottom: var(--sai-space-6); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-amber-rgb) / 0.35); background: rgb(var(--sai-amber-rgb) / 0.05); animation: sn-hl-in 300ms ease both; }
 .sn-hl-sticky .v-kind { display: block; font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--sai-amber-rgb) / 0.8); }
 .sn-hl-sticky .v-grounded p, .sn-hl-sticky .v-grounded .link { all: unset; display: block; margin: var(--sai-space-2) 0; font-size: var(--sai-fs-12); font-style: italic; line-height: 1.4; color: var(--sai-amber-pale); }
 .sn-hl-sticky .v-grounded.small p, .sn-hl-sticky .v-grounded.small .link { font-size: var(--sai-fs-11-5); }
@@ -65,7 +65,7 @@
 .sn-hl-sticky .v-src { display: block; font-size: var(--sai-fs-11); line-height: 1.4; color: var(--sai-text-3); }
 .sn-hl-sticky .v-grounded .x { all: unset; cursor: pointer; position: absolute; top: 6px; right: 8px; font-size: var(--sai-fs-14); color: var(--sai-text-2); }
 .sn-hl-sticky .v-grounded .x:hover { color: var(--sai-white); }
-.sn-hl-sticky .chip { display: inline-block; font-size: var(--sai-fs-11-5); padding: 3px 9px; border-radius: var(--sai-radius-pill); border: 1px solid color-mix(in srgb, var(--m, var(--sai-amber)) 50%, transparent); color: var(--m, var(--sai-amber)); }
+.sn-hl-sticky .chip { display: inline-block; font-size: var(--sai-fs-11-5); padding: var(--sai-space-3) var(--sai-space-9); border-radius: var(--sai-radius-pill); border: 1px solid color-mix(in srgb, var(--m, var(--sai-amber)) 50%, transparent); color: var(--m, var(--sai-amber)); }
 .sn-hl-sticky .s-file, .sn-hl-sticky .s-sec { display: flex; flex-direction: column; gap: var(--sai-space-4); margin-top: var(--sai-space-10); font-size: var(--sai-fs-12-5); }
 .sn-hl-sticky .s-file > span, .sn-hl-sticky .s-sec > span { font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sai-text-3); }
 .sn-hl-sticky .s-sec p { margin: 0; line-height: 1.45; color: var(--sai-text-2); }
@@ -86,7 +86,7 @@
 /* Capped, as the Daily source list: a long concept list must not push the note past the screen edge. */
 .sn-hl-pick .p-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
 .sn-hl-pick .p-head { padding: var(--sai-space-6) var(--sai-space-8) var(--sai-space-2); font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sai-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-hl-pick .p-opt { cursor: pointer; display: flex; align-items: center; gap: var(--sai-space-6); padding: 5px var(--sai-space-8); border-radius: var(--sai-radius-6); color: var(--sai-text-2); }
+.sn-hl-pick .p-opt { cursor: pointer; display: flex; align-items: center; gap: var(--sai-space-6); padding: var(--sai-space-5) var(--sai-space-8); border-radius: var(--sai-radius-6); color: var(--sai-text-2); }
 .sn-hl-pick .p-opt.on { background: rgb(var(--sai-amber-rgb) / 0.12); color: var(--sai-white); }
 .sn-hl-pick .p-opt.sel .p-label { color: var(--sai-amber); }
 .sn-hl-pick .p-none { margin: var(--sai-space-2) var(--sai-space-8) var(--sai-space-4); font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
@@ -99,7 +99,7 @@
 .sn-hl-sticky .s-note.empty { color: var(--sai-text-3); }
 .sn-hl-sticky .s-filed { margin: var(--sai-space-4) 0 0; font-size: var(--sai-fs-11-5); color: var(--sai-text-2); }
 .sn-hl-sticky .s-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sai-space-6); margin-top: var(--sai-space-12); }
-.sn-hl-sticky .s-actions button, .sn-hl-sticky .s-actions a { all: unset; cursor: pointer; font-size: var(--sai-fs-12-5); line-height: 1.35; padding: 7px var(--sai-space-12); border-radius: var(--sai-radius-8); color: var(--sai-text-2); }
+.sn-hl-sticky .s-actions button, .sn-hl-sticky .s-actions a { all: unset; cursor: pointer; font-size: var(--sai-fs-12-5); line-height: 1.35; padding: var(--sai-space-7) var(--sai-space-12); border-radius: var(--sai-radius-8); color: var(--sai-text-2); }
 .sn-hl-sticky .s-actions .primary { text-decoration: none; color: var(--sai-amber-deep); background: var(--sai-amber); font-weight: 600; }
 /* The editor's "Save to Knowledge" sits on two short lines, as in the prototype. */
 .sn-hl-sticky:not(.view) .s-actions button.primary { max-width: 5.6em; }

@@ -6,11 +6,11 @@
 .v84r #frame { display: none; }
 
 /* MOCK marks: a function that is not wired to real data yet. They show only while the developer switch 「顯示 MOCK」 is on. */
-.v84r.showmock [data-mock] { outline: 1px dashed var(--v84r-mock-line); outline-offset: 4px; border-radius: 6px; }
+.v84r.showmock [data-mock] { outline: 1px dashed var(--v84r-mock-line); outline-offset: 4px; border-radius: var(--sai-radius-6); }
 .v84r.showmock [data-mock]::before {
   content: 'MOCK · 待補：' attr(data-mock);
   position: absolute; z-index: 7; top: 4px; right: 4px; max-width: 240px;
-  padding: 1px 7px; border-radius: 5px; background: var(--v84r-mock-bg); color: var(--v84r-mock-text);
+  padding: var(--sai-space-1) var(--sai-space-7); border-radius: var(--sai-radius-5); background: var(--v84r-mock-bg); color: var(--v84r-mock-text);
   font: 500 var(--sai-fs-11)/1.6 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
 .v84r .v84r-mockblock, .v84r #doc, .v84r #tdoc, .v84r .sec[data-mock], .v84r .props[data-mock] { position: relative; }
@@ -21,73 +21,73 @@
 .v84r #margin[data-mock]::before, .v84r #tmargin[data-mock]::before { display: none; }
 .v84r:not(.showmock) .v84r-mockchip { display: none; }
 /* With the switch off, a block that has no backend yet is one quiet line. */
-.v84r .v84r-todo { margin: 10px 0; font-size: var(--sai-fs-13); color: var(--t3); }
-.v84r #mapside .v84r-mockblock { margin-top: 28px; }
+.v84r .v84r-todo { margin: var(--sai-space-10) 0; font-size: var(--sai-fs-13); color: var(--t3); }
+.v84r #mapside .v84r-mockblock { margin-top: var(--sai-space-28); }
 .v84r.showmock g[data-mock] { outline: none; }
 .v84r .v84r-mockframe rect { fill: none; stroke: var(--v84r-mock-line); stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .v84r .v84r-mockframe > text:first-of-type { fill: var(--v84r-mock-text); font-size: calc(var(--sai-fs-12) * var(--ik)); }
 .v84r [hidden] { display: none !important; }
 
 .v84r .v84r-mockchip, .v84r .v84r-realchip, .v84r .v84r-partchip {
-  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; vertical-align: 1px;
+  display: inline-block; margin-left: var(--sai-space-6); padding: 0 var(--sai-space-6); border-radius: var(--sai-radius-5); vertical-align: 1px;
   font: 500 var(--sai-fs-10-5)/1.7 var(--font); font-style: normal; letter-spacing: 0; white-space: nowrap;
 }
 .v84r .v84r-mockchip { background: var(--v84r-mock-bg); color: var(--v84r-mock-text); }
 .v84r .v84r-realchip { background: var(--green-soft); color: var(--green); }
 .v84r .v84r-partchip { background: var(--accent-soft); color: var(--accent-2); }
-.v84r .v84r-status { margin: 14px 0 0; padding: 10px 12px; border: 1px dashed var(--v84r-mock-line); border-radius: 10px; font-size: var(--sai-fs-12-5); line-height: 1.9; color: var(--t3); }
-.v84r .v84r-summary { margin: 4px 8px 6px; font-size: var(--sai-fs-12); color: var(--t3); }
-.v84r .v84entry small + em { margin: 6px 0 0; }
+.v84r .v84r-status { margin: var(--sai-space-14) 0 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px dashed var(--v84r-mock-line); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-12-5); line-height: 1.9; color: var(--t3); }
+.v84r .v84r-summary { margin: var(--sai-space-4) var(--sai-space-8) var(--sai-space-6); font-size: var(--sai-fs-12); color: var(--t3); }
+.v84r .v84entry small + em { margin: var(--sai-space-6) 0 0; }
 .v84r .v84r-mockbtn[aria-pressed=true] { border-color: var(--v84r-mock-line); color: var(--v84r-mock-text); }
 
 /* Real-data entries in the sidebar */
-.v84r .v84r-realnav { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.v84r .v84r-navh { padding: 0 10px 4px; font-size: var(--sai-fs-11-5); color: var(--t4); }
+.v84r .v84r-realnav { margin-top: var(--sai-space-12); padding-top: var(--sai-space-10); border-top: 1px solid var(--line); }
+.v84r .v84r-navh { padding: 0 var(--sai-space-10) var(--sai-space-4); font-size: var(--sai-fs-11-5); color: var(--t4); }
 .v84r .v84r-realnav a.nav { text-decoration: none; }
 
 /* Real sections inside today's letter */
-.v84r .v84r-real { margin: 0 0 36px; }
+.v84r .v84r-real { margin: 0 0 var(--sai-space-36); }
 .v84r .v84r-real .sh { display: flex; align-items: center; }
 .v84r .v84r-real .srcs li { justify-content: space-between; }
 .v84r .v84r-real .srcs a { color: var(--accent-2); text-decoration: none; }
-.v84r #doc .empty, .v84r #tdoc .empty, .v84r #mapside .empty { margin: 10px 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
-.v84r #doc .rvbar + .empty { margin-top: 40px; }
+.v84r #doc .empty, .v84r #tdoc .empty, .v84r #mapside .empty { margin: var(--sai-space-10) 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
+.v84r #doc .rvbar + .empty { margin-top: var(--sai-space-40); }
 
 .v84r #v84self .sn-g { position: static; overflow: visible; padding: 0; }
 .v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-12-5); }
-.v84r #v84self .sn-g-head h1 { margin: 10px 0 6px; font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
+.v84r #v84self .sn-g-head h1 { margin: var(--sai-space-10) 0 var(--sai-space-6); font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 
 /* Real-data panels (conversation, settings, library, knowledge map) over the stage */
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }
 .v84r #v84r-panel[hidden] { display: none; }
-.v84r .v84r-panelbar { flex: none; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); font-size: var(--sai-fs-13); color: var(--t2); }
+.v84r .v84r-panelbar { flex: none; display: flex; align-items: center; gap: var(--sai-space-10); height: 44px; padding: 0 var(--sai-space-14) 0 var(--sai-space-18); border-bottom: 1px solid var(--line); font-size: var(--sai-fs-13); color: var(--t2); }
 .v84r .v84r-panelbar b { font-weight: 500; color: var(--t1); }
 .v84r .v84r-panelbar .tb { margin-left: auto; }
 .v84r .v84r-panelbody { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .v84r .v84r-panelbody > .sn-chat { position: absolute; inset: 0; }
-.v84r .v84r-panelbody .sn-set-page { position: relative; padding: 32px 48px; }
+.v84r .v84r-panelbody .sn-set-page { position: relative; padding: var(--sai-space-32) var(--sai-space-48); }
 
 /* Shared conversation view, set in the prototype's reading type */
 .v84r .sn-chat { grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--t1); }
-.v84r .sn-chat-list { padding: 14px 10px 20px; border-right: 1px solid var(--line); }
+.v84r .sn-chat-list { padding: var(--sai-space-14) var(--sai-space-10) var(--sai-space-20); border-right: 1px solid var(--line); }
 .v84r .sn-chat-list > * { flex: none; }
-.v84r .sn-chat-new { min-height: 36px; border-radius: 9px; border-color: var(--line); background: var(--hover); color: var(--t2); font-size: var(--sai-fs-13-5); }
-.v84r .sn-chat-search { border: 1px solid var(--line); background: var(--surface); border-radius: 9px; font-size: var(--sai-fs-13); color: var(--t1); }
-.v84r .sn-chat-group-label { padding: 18px 8px 4px; font: 500 var(--sai-fs-12) var(--font); letter-spacing: 0; text-transform: none; color: var(--t3); }
-.v84r .sn-chat-item { border-radius: 8px; color: var(--t2); font-size: var(--sai-fs-13); }
+.v84r .sn-chat-new { min-height: 36px; border-radius: var(--sai-radius-9); border-color: var(--line); background: var(--hover); color: var(--t2); font-size: var(--sai-fs-13-5); }
+.v84r .sn-chat-search { border: 1px solid var(--line); background: var(--surface); border-radius: var(--sai-radius-9); font-size: var(--sai-fs-13); color: var(--t1); }
+.v84r .sn-chat-group-label { padding: var(--sai-space-18) var(--sai-space-8) var(--sai-space-4); font: 500 var(--sai-fs-12) var(--font); letter-spacing: 0; text-transform: none; color: var(--t3); }
+.v84r .sn-chat-item { border-radius: var(--sai-radius-8); color: var(--t2); font-size: var(--sai-fs-13); }
 .v84r .sn-chat-item:hover, .v84r .sn-chat-item:focus-within { background: var(--hover); color: var(--t1); }
 .v84r .sn-chat-item.is-on { background: var(--active); color: var(--t1); }
-.v84r .sn-chat-scroll { padding: 0 56px; }
+.v84r .sn-chat-scroll { padding: 0 var(--sai-space-56); }
 .v84r .sn-chat-head, .v84r .sn-chat-stream, .v84r .sn-chat-composer { width: min(620px, 100%); }
-.v84r .sn-chat-head { padding: 40px 0 16px; border-bottom-color: var(--line); }
+.v84r .sn-chat-head { padding: var(--sai-space-40) 0 var(--sai-space-16); border-bottom-color: var(--line); }
 .v84r .sn-chat-head h2 { font-size: var(--sai-fs-26); font-weight: 500; }
-.v84r .sn-chat-stream { gap: 28px; padding: 28px 0 40px; }
+.v84r .sn-chat-stream { gap: var(--sai-space-28); padding: var(--sai-space-28) 0 var(--sai-space-40); }
 .v84r .sai-msg__body { font-size: var(--sai-fs-16); line-height: 1.95; letter-spacing: .02em; color: var(--t1); }
-.v84r .sai-msg--user .sai-msg__body { font-size: var(--sai-fs-15); line-height: 1.7; color: var(--t2); border-radius: 14px; }
-.v84r .sn-chat-composer { padding-bottom: 18px; background: linear-gradient(transparent, var(--bg) 30%); }
-.v84r .sai-composer__inner { border-radius: 14px; box-shadow: var(--shadow); }
+.v84r .sai-msg--user .sai-msg__body { font-size: var(--sai-fs-15); line-height: 1.7; color: var(--t2); border-radius: var(--sai-radius-14); }
+.v84r .sn-chat-composer { padding-bottom: var(--sai-space-18); background: linear-gradient(transparent, var(--bg) 30%); }
+.v84r .sai-composer__inner { border-radius: var(--sai-radius-14); box-shadow: var(--shadow); }
 .v84r .sai-composer__inner:focus-within { border-color: var(--accent); }
-.v84r .sai-composer__send { border-radius: 9px; background: var(--accent); color: var(--v84r-c2); }
+.v84r .sai-composer__send { border-radius: var(--sai-radius-9); background: var(--accent); color: var(--v84r-c2); }
 
 /* Shared knowledge map inside its panel */
 .v84r .v84r-panelbody .sn-k-root { position: absolute; inset: 0; }
@@ -102,18 +102,18 @@
   /* shortcut: the map's side panel (#mapside is also .margin) is hidden too; make it a bottom sheet if the map is used on phones */
   .v84r .grid, .v84r .mgrid { grid-template-columns: minmax(0, 1fr); }
   .v84r .margin { display: none; }
-  .v84r .wrap { padding: 40px 20px 200px; }
+  .v84r .wrap { padding: var(--sai-space-40) var(--sai-space-20) var(--sai-space-200); }
   .v84r #stage::after { right: 0; }
   .v84r #composer { right: 48px; }
   .v84r #zoom { right: 12px; }
   .v84r .v84r-navh, .v84r #bTour { display: none; }
   .v84r .sn-chat { grid-template-columns: minmax(0, 1fr); }
   .v84r .sn-chat-list { display: none; }
-  .v84r .sn-chat-scroll { padding: 0 18px; }
-  .v84r .v84r-panelbody .sn-set-page { padding: 20px; }
+  .v84r .sn-chat-scroll { padding: 0 var(--sai-space-18); }
+  .v84r .v84r-panelbody .sn-set-page { padding: var(--sai-space-20); }
 }
-.v84r.v84r-loading { display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--outer); color: var(--t3); font-size: var(--sai-fs-13); }
+.v84r.v84r-loading { display: grid; place-content: center; justify-items: center; gap: var(--sai-space-18); background: var(--outer); color: var(--t3); font-size: var(--sai-fs-13); }
 
-.v84-volumes { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px dashed var(--sai-border); border-radius: 8px; background: var(--sai-surface); color: var(--sai-text-2); font-size: var(--sai-fs-12); }
-.v84-volumes button { padding: 2px 8px; border-radius: 6px; }
+.v84-volumes { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: var(--sai-space-4); padding: var(--sai-space-4) var(--sai-space-8); border: 1px dashed var(--sai-border); border-radius: var(--sai-radius-8); background: var(--sai-surface); color: var(--sai-text-2); font-size: var(--sai-fs-12); }
+.v84-volumes button { padding: var(--sai-space-2) var(--sai-space-8); border-radius: var(--sai-radius-6); }
 .v84-volumes button[aria-pressed='true'] { font-weight: 600; text-decoration: underline; }

@@ -24,7 +24,7 @@
   cursor: pointer;
 }
 .sai-rc__summary:hover { border-color: #77718d; }
-.sai-rc__summary-copy { display: grid; gap: 3px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.sai-rc__summary-copy { display: grid; gap: var(--sai-space-3); min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .sai-rc__primary { color: var(--sai-text); font-size: var(--sai-fs-13); font-weight: 500; }
 .sai-rc__context { color: var(--sai-text-secondary); }
 .sai-rc__background { color: #a8afbd; }
@@ -60,11 +60,11 @@
 .sai-rc__step.is-unknown .sai-rc__pad, .sai-rc__step.is-pending .sai-rc__pad, .sai-rc__step.is-skipped .sai-rc__pad { background: transparent; border-style: dashed; }
 .sai-rc__step.is-failed .sai-rc__word { color: var(--sai-sem-critical); }
 .sai-rc__step[open] .sai-rc__step-chevron { transform: rotate(180deg); }
-.sai-rc__detail { padding: 0 var(--sai-space-4) var(--sai-space-12) 17px; color: var(--sai-text-secondary); overflow-wrap: anywhere; }
+.sai-rc__detail { padding: 0 var(--sai-space-4) var(--sai-space-12) var(--sai-space-17); color: var(--sai-text-secondary); overflow-wrap: anywhere; }
 .sai-rc__detail p { margin: 0 0 var(--sai-space-4); }
 .sai-rc__evidence { font-size: var(--sai-fs-11); color: var(--sai-muted); }
 .sai-rc__attempts { list-style: decimal; padding: 0 0 0 var(--sai-space-20); margin: var(--sai-space-8) 0 0; }
-.sai-rc__attempts li { display: flex; flex-wrap: wrap; gap: var(--sai-space-2) var(--sai-space-10); padding: 7px 0; border-top: 1px solid var(--sai-hairline); }
+.sai-rc__attempts li { display: flex; flex-wrap: wrap; gap: var(--sai-space-2) var(--sai-space-10); padding: var(--sai-space-7) 0; border-top: 1px solid var(--sai-hairline); }
 .sai-rc__attempts li > span:first-child { flex-basis: 100%; color: var(--sai-text); }
 .sai-rc__attempts code { color: var(--sai-sem-critical); overflow-wrap: anywhere; }
 .sai-rc__bg { margin-top: var(--sai-space-18); border-top: 1px solid var(--sai-hairline-strong); padding-top: var(--sai-space-12); }
@@ -124,7 +124,7 @@
   z-index: 2;
   justify-content: center;
   gap: var(--sai-space-14);
-  margin: -14px 0 0;
+  margin: -var(--sai-space-14) 0 0;
   padding-left: 0;
 }
 
@@ -141,7 +141,7 @@
   display: block;
   width: 100% !important;
   height: 390px !important;
-  margin-top: -52px;
+  margin-top: -var(--sai-space-52);
   cursor: grab;
   touch-action: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--sai-black) 14%, var(--sai-black) 84%, transparent 100%),

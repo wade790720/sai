@@ -25,7 +25,7 @@
 .sn-sb-acts, .sn-sb-confirm { display: flex; align-items: center; gap: var(--sai-space-6); flex-wrap: wrap; }
 .sn-sb-banner button {
   font: inherit;
-  padding: 3px var(--sai-space-10);
+  padding: var(--sai-space-3) var(--sai-space-10);
   border-radius: var(--sai-radius-6);
   border: 1px solid rgb(var(--sai-canvas-rgb) / 0.3);
   background: transparent;

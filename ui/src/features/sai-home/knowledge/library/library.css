@@ -7,7 +7,7 @@
   left: 84px;
   display: flex;
   gap: var(--sai-space-4);
-  padding: 3px;
+  padding: var(--sai-space-3);
   border-radius: var(--sai-radius-pill);
   background: var(--sai-panel);
   border: 1px solid var(--sai-border);
@@ -15,7 +15,7 @@
 .sn-k-tabs button {
   all: unset;
   cursor: pointer;
-  padding: 5px var(--sai-space-12);
+  padding: var(--sai-space-5) var(--sai-space-12);
   border-radius: var(--sai-radius-pill);
   font-size: var(--sai-fs-12);
   color: var(--sai-text-2);
@@ -66,7 +66,7 @@
   box-sizing: border-box;
   width: 100%;
   margin-bottom: var(--sai-space-10);
-  padding: 7px var(--sai-space-10);
+  padding: var(--sai-space-7) var(--sai-space-10);
   border-radius: var(--sai-radius-8);
   border: 1px solid var(--sai-border);
   background: rgb(var(--sai-white-rgb) / 0.04);
@@ -79,7 +79,7 @@
 .sn-lib-drawer ul { list-style: none; margin: 0; padding: 0; }
 .sn-lib-domain { display: flex; align-items: center; gap: var(--sai-space-4); }
 /* Owner 2026-10-28: topics sit inside their domain, like folders. */
-.sn-lib-tree .sn-lib-topics { margin: var(--sai-space-2) 0 var(--sai-space-6) 13px; padding-left: 13px; border-left: 1px solid var(--sai-border); }
+.sn-lib-tree .sn-lib-topics { margin: var(--sai-space-2) 0 var(--sai-space-6) var(--sai-space-13); padding-left: var(--sai-space-13); border-left: 1px solid var(--sai-border); }
 .sn-lib-tree .sn-lib-topic { font-size: var(--sai-fs-12-5); }
 .sn-lib-rename { display: flex; flex: 1; gap: var(--sai-space-6); align-items: center; }
 .sn-lib-rename input {
@@ -87,7 +87,7 @@
   background: rgb(var(--sai-white-rgb) / 0.04); color: var(--sai-text); font-size: var(--sai-fs-15);
 }
 .sn-lib-rename button {
-  padding: 5px var(--sai-space-10); border-radius: var(--sai-radius-7); border: 1px solid var(--sai-border); background: transparent;
+  padding: var(--sai-space-5) var(--sai-space-10); border-radius: var(--sai-radius-7); border: 1px solid var(--sai-border); background: transparent;
   color: var(--sai-text-2); font-size: var(--sai-fs-12); cursor: pointer;
 }
 .sn-lib-rename button:disabled { opacity: 0.4; cursor: default; }
@@ -106,7 +106,7 @@
   align-items: baseline;
   gap: var(--sai-space-8);
   width: 100%;
-  padding: 5px var(--sai-space-6);
+  padding: var(--sai-space-5) var(--sai-space-6);
   border-radius: var(--sai-radius-7);
   font-size: var(--sai-fs-13);
   color: var(--sai-text-2);
@@ -129,13 +129,13 @@
 .sn-lib-row:hover,
 .sn-lib-domain button[data-testid='lib-domain']:hover { color: var(--sai-text); }
 /* Beats `.sn-lib-tree ul { margin: 0 }`, so a topic sits under its domain's name. */
-.sn-lib-tree .sn-lib-topics { margin: 0 0 var(--sai-space-6) 26px; }
+.sn-lib-tree .sn-lib-topics { margin: 0 0 var(--sai-space-6) var(--sai-space-26); }
 .sn-lib-count,
 .sn-lib-meta { margin-left: auto; font: 500 var(--sai-fs-11) var(--sai-mono); color: var(--sai-text-3); white-space: nowrap; }
 .sn-lib-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-lib-note { margin: var(--sai-space-8) 0 0; font-size: var(--sai-fs-12); color: var(--sai-text-3); line-height: 1.5; }
 /* The source list is a table: the header row names each column for a first-time reader. */
-.sn-lib-list .sn-lib-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 96px 72px 96px; align-items: center; gap: var(--sai-space-12); padding: 7px var(--sai-space-8); }
+.sn-lib-list .sn-lib-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 96px 72px 96px; align-items: center; gap: var(--sai-space-12); padding: var(--sai-space-7) var(--sai-space-8); }
 .sn-lib-list .sn-lib-row .sn-lib-meta { margin-left: 0; }
 .sn-lib-list .sn-lib-cols { cursor: default; padding-top: var(--sai-space-4); padding-bottom: var(--sai-space-6); border-bottom: 1px solid var(--sai-border); margin-bottom: var(--sai-space-4); font: 500 var(--sai-fs-10) var(--sai-mono); letter-spacing: 0.08em; color: var(--sai-text-3); }
 .sn-lib-list .sn-lib-cols:hover { color: var(--sai-text-3); }
@@ -152,7 +152,7 @@
 .sn-lib-drawer .sn-lib-sec li { font-size: var(--sai-fs-13-5); line-height: 1.65; }
 .sn-lib-drawer .sn-lib-sec li + li { margin-top: var(--sai-space-4); }
 /* The shared picker, compact and in the body font (its mono id spaced the Chinese out). */
-.sn-lib-drawer .sai-picker__trigger { padding: 7px var(--sai-space-10); border-radius: var(--sai-radius-8); font-size: var(--sai-fs-13); background: rgb(var(--sai-white-rgb) / 0.04); border-color: var(--sai-border); }
+.sn-lib-drawer .sai-picker__trigger { padding: var(--sai-space-7) var(--sai-space-10); border-radius: var(--sai-radius-8); font-size: var(--sai-fs-13); background: rgb(var(--sai-white-rgb) / 0.04); border-color: var(--sai-border); }
 /* The section label rule (.sn-lib-sec span) must not reach the picker's own text. */
 .sn-lib-drawer .sai-select .sai-picker__id { display: block; margin: 0; font-family: inherit; font-size: var(--sai-fs-13); font-weight: 400; line-height: 1.4; letter-spacing: normal; text-transform: none; color: var(--sai-text); }
 .sn-lib-alias { display: flex; gap: var(--sai-space-8); margin-top: var(--sai-space-8); }
@@ -161,7 +161,7 @@
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  padding: 7px var(--sai-space-10);
+  padding: var(--sai-space-7) var(--sai-space-10);
   border-radius: var(--sai-radius-8);
   border: 1px solid var(--sai-border);
   background: rgb(var(--sai-white-rgb) / 0.04);
@@ -174,7 +174,7 @@
   all: unset;
   cursor: pointer;
   flex: none;
-  padding: 7px var(--sai-space-12);
+  padding: var(--sai-space-7) var(--sai-space-12);
   border-radius: var(--sai-radius-8);
   border: 1px solid rgb(var(--sai-white-rgb) / 0.12);
   font-size: var(--sai-fs-12);
@@ -228,14 +228,14 @@
 .sn-lib-sec .sn-lib-essence-at { margin: 0 0 var(--sai-space-8); font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
 .sn-lib-essence-close { all: unset; cursor: pointer; position: absolute; top: 6px; right: 10px; padding: var(--sai-space-2) var(--sai-space-4); font-size: var(--sai-fs-16); line-height: 1; color: var(--sai-text-3); }
 .sn-lib-essence-close:hover, .sn-lib-essence-close:focus-visible { color: var(--sai-white); }
-.sn-lib-sec button.sn-lib-cite { all: unset; cursor: pointer; display: inline-block; margin: var(--sai-space-2) 0 var(--sai-space-2) var(--sai-space-6); padding: 1px var(--sai-space-8); border: 1px solid rgb(var(--sai-sem-cognition-soft-rgb) / 0.35); border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-11-5); line-height: 1.6; color: var(--sai-violet-2); vertical-align: baseline; }
+.sn-lib-sec button.sn-lib-cite { all: unset; cursor: pointer; display: inline-block; margin: var(--sai-space-2) 0 var(--sai-space-2) var(--sai-space-6); padding: var(--sai-space-1) var(--sai-space-8); border: 1px solid rgb(var(--sai-sem-cognition-soft-rgb) / 0.35); border-radius: var(--sai-radius-pill); font-size: var(--sai-fs-11-5); line-height: 1.6; color: var(--sai-violet-2); vertical-align: baseline; }
 .sn-lib-sec li > button.sn-lib-cite:first-child { margin-left: 0; }
 .sn-lib-sec button.sn-lib-cite:hover, .sn-lib-sec button.sn-lib-cite:focus-visible { background: rgb(var(--sai-sem-cognition-soft-rgb) / 0.12); color: var(--sai-white); }
 .sn-lib-fig { display: block; max-width: 100%; margin-top: var(--sai-space-8); border-radius: var(--sai-radius-8); }
-.sn-lib-line { display: flex; align-items: center; gap: 2px; }
+.sn-lib-line { display: flex; align-items: center; gap: var(--sai-space-2); }
 .sn-lib-line > .sn-lib-topic,
 .sn-lib-line > .sn-lib-row { flex: 1; min-width: 0; }
-.sn-lib-direct-drop { all: unset; cursor: pointer; display: block; min-height: 32px; padding: 4px 0; font-size: var(--sai-fs-12); color: var(--sai-text-3); }
+.sn-lib-direct-drop { all: unset; cursor: pointer; display: block; min-height: 32px; padding: var(--sai-space-4) 0; font-size: var(--sai-fs-12); color: var(--sai-text-3); }
 .sn-lib-actions { display: flex; flex-wrap: wrap; gap: var(--sai-space-8); padding-top: var(--sai-space-14); border-top: 1px solid var(--sai-border); }
 .sn-lib-actions button,
 .sn-lib-tools button {
@@ -273,7 +273,7 @@
 }
 
 /* LIBRARY-REORG-001: Sai's suggestions sit in a closable block like the essence; a suggestion is marked as Sai's, never as a decision. */
-.sn-lib-tools { display: flex; justify-content: flex-end; margin: -30px 0 var(--sai-space-10); }
+.sn-lib-tools { display: flex; justify-content: flex-end; margin: -var(--sai-space-30) 0 var(--sai-space-10); }
 .sn-lib-tools button { display: inline-flex; align-items: center; gap: var(--sai-space-8); }
 .sn-lib-tools .sn-lib-count { margin-left: 0; color: var(--sai-violet-2); }
 .sn-lib-reorg { position: relative; margin: 0 0 var(--sai-space-12); padding: var(--sai-space-10) var(--sai-space-32) var(--sai-space-10) var(--sai-space-12); border: 1px dashed rgb(var(--sai-sem-cognition-soft-rgb) / 0.45); border-radius: var(--sai-radius-10); background: rgb(var(--sai-violet-4-rgb) / 0.04); }
@@ -291,7 +291,7 @@
 }
 
 /* LIBRARY-EVIDENCE-001: a label says what the quote check found. Only "quoted" is solid; the others are outlined. */
-.sn-lib-sec span.sn-lib-ev { display: inline-block; margin: 0 var(--sai-space-8) 0 0; padding: 0 7px; border-radius: var(--sai-radius-pill); font: 500 var(--sai-fs-10-5)/1.7 var(--sai-mono); letter-spacing: 0.04em; text-transform: none; vertical-align: 1px; border: 1px solid currentColor; }
+.sn-lib-sec span.sn-lib-ev { display: inline-block; margin: 0 var(--sai-space-8) 0 0; padding: 0 var(--sai-space-7); border-radius: var(--sai-radius-pill); font: 500 var(--sai-fs-10-5)/1.7 var(--sai-mono); letter-spacing: 0.04em; text-transform: none; vertical-align: 1px; border: 1px solid currentColor; }
 .sn-lib-sec span.sn-lib-ev-supported { color: var(--sai-night-1); background: #9fd8b5; border-color: transparent; }
 .sn-lib-sec span.sn-lib-ev-inferred { color: var(--sai-sem-cognition-soft); }
 .sn-lib-sec span.sn-lib-ev-insufficient { color: #e9c08a; border-style: dashed; }
