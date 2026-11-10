@@ -14,3 +14,21 @@ reflex_shadow: >
   thread, queue of 64; a full queue drops the decision, never delays the turn.
   Read-Now fetch, the research trigger and permission hard rules stay deterministic.
 
+  Formal evidence (SAI-314, ADR-121): Settings switch reflex.jev_evidence_formal (off by
+  default; GET/POST /v1/settings/reflex, bool only). It needs jev_shadow on and a key.
+  Before each research ledger, the runtime checks the evidence rows of data/reflex/shadow.jsonl
+  against the approved gate (sai/runtime/reflex.py GATE; scripts/reflex_agreement.py imports the
+  same code): at least 30 decided records on at least 7 UTC days, error rate <= 2%, p95 latency
+  <= 750 ms, confidence >= 0.90 in at least 70% of decisions, agreement with the ledger >= 80%.
+  Met: Jev is asked for each row with quote_found in the turn (4 at a time). Its answer stands
+  only when it agrees, or when the row is SUPPORTS or CHALLENGES, Jev differs, does not say
+  SUPPORTS, and its confidence is >= 0.90: the row becomes INSUFFICIENT with downgrade_reason
+  JEV_EVIDENCE (model_relation keeps the ledger's answer) and the claim shows limitation
+  JEV_EVIDENCE. Jev never adds a SUPPORTS or a CHALLENGES. A failure, low confidence or a
+  blocked change keeps the row. Not met, or switched off: rows are unchanged and the shadow
+  runs as before. Every research run stores evidence_decision {version 1, decided_by
+  current|jev, reason formal_off|not_allowed|shadow_off|no_key|no_shadow_log|gate_not_met|
+  gate_met, gate_failed, rows {reason: count}}; each row Jev was asked about carries
+  decided_by and decision_reason. Shadow-log rows now carry version 2, decided_by and
+  formal_reason; rows without a version still load. model_route and domain_placement stay
+  shadow-only.

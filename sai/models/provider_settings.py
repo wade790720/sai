@@ -41,7 +41,8 @@ CHAIN_VERSION = 1
 PROVIDER_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 # ADR-073 / ADR-074: each Reflex switch is off unless the person turns it on.
-REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "domain_names")
+# jev_evidence_formal (ADR-121): off by default; on, Jev may make a ledger row stricter once the gate is met.
+REFLEX_SWITCHES = ("jev_shadow", "jev_domain_shadow", "domain_names", "jev_evidence_formal")
 
 
 class ProviderSettingsStore:

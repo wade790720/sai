@@ -71,7 +71,8 @@ CLAIM_STATUSES = ("TEXTUALLY_SUPPORTED_MULTI_GROUP", "TEXTUALLY_SUPPORTED_SINGLE
 #: LIVING-004D evidence vocabulary shown to people (all MODEL_DERIVED relations).
 EVIDENCE_RELATIONS = ("SUPPORTS", "CHALLENGES", "CONTEXT_ONLY", "INSUFFICIENT", "QUOTE_MISMATCH")
 EVIDENCE_LIMITATIONS = ("NO_CORROBORATION", "COPIED_REPORTING", "SAME_PUBLISHER", "DIFFERENT_PERIODS",
-                        "CLAIM_DETAIL_NOT_IN_QUOTE", "QUOTE_MISMATCH", "NO_PRIMARY_SOURCE", "SOURCE_DATE_UNKNOWN")
+                        "CLAIM_DETAIL_NOT_IN_QUOTE", "QUOTE_MISMATCH", "NO_PRIMARY_SOURCE", "SOURCE_DATE_UNKNOWN",
+                        "JEV_EVIDENCE")
 EVIDENCE_UNRESOLVED = ("SOURCES_DISAGREE", "PERIODS_DIFFER")
 
 #: Limitations are stored as codes; people read them translated, the model in English.
@@ -653,7 +654,6 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
     from sai.cognition.grounding import check_support
 
     by_cite = {e["cite_id"]: e for e in catalog}
-    texts = {getattr(m, "id", None): str(getattr(m, "text", "") or "") for m in materials}
     rows: list[dict[str, Any]] = []
     for item in (raw or {}).get("entries") or []:
         if not isinstance(item, dict) or len(rows) >= MAX_LEDGER_ENTRIES:
@@ -707,6 +707,12 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
             "included_at": included_at.get(cite) if entry else None,
         })
 
+    return rows, assess_claims(rows, materials)
+
+
+def assess_claims(rows: list[dict[str, Any]], materials: list) -> list[dict[str, Any]]:
+    """One assessment per claim from its ledger rows (run again after formal evidence changed a row)."""
+    texts = {getattr(m, "id", None): str(getattr(m, "text", "") or "") for m in materials}
     shingles = {cite: _shingles(t) for cite, t in texts.items() if cite}
     claims: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
@@ -764,8 +770,10 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
             limitations.append("COPIED_REPORTING")
         if same_pub:
             limitations.append("SAME_PUBLISHER")
-        if any(r["downgrade_reason"] for r in crows):
+        if any(r["downgrade_reason"] == "CLAIM_DETAIL_NOT_IN_QUOTE" for r in crows):
             limitations.append("CLAIM_DETAIL_NOT_IN_QUOTE")
+        if any(r["downgrade_reason"] == "JEV_EVIDENCE" for r in crows):
+            limitations.append("JEV_EVIDENCE")
         if any(not r["quote_found"] for r in crows):
             limitations.append("QUOTE_MISMATCH")
         if sup and not any(r["source_role"] == "PRIMARY" for r in sup):
@@ -785,7 +793,7 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
             "challenging_groups": sorted({r["group"] for r in ch}),
             "cite_ids": sorted({r["cite_id"] for r in crows if r["quote_found"] and r["cite_id"]}),
         })
-    return rows, out
+    return out
 
 
 _EVIDENCE_KEYS = ("cite_id", "quote", "quote_found", "relation", "model_relation", "downgrade_reason", "group",

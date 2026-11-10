@@ -591,10 +591,11 @@ class ResearchService:
             except research_mod.Stop as stop:
                 coord.stop_reason = stop.reason
             rows, claims = research_mod.evaluate_ledger(data, catalog, materials, included)
+            # ADR-121: who decided each round's evidence (current path or Jev), and why.
+            rec["evidence_decision"] = self.core.reflex.evidence_formal(rows, run_id=run.run_id)
+            if any(r.get("downgrade_reason") == "JEV_EVIDENCE" for r in rows):
+                claims = research_mod.assess_claims(rows, materials)
             rec["ledger"], rec["claims"] = rows, claims
-            for r in rows:
-                if r.get("quote_found"):
-                    self.core.reflex.evidence(r["claim_text"], r["quote"], r["relation"], run_id=run.run_id)
             if analysed:
                 self._research_emit(run, RuntimeEventType.RESEARCH_LEDGER_COMPLETED,
                                     research_run_id=rec["research_run_id"], entries=len(rows), claims=len(claims))

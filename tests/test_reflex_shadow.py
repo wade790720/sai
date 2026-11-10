@@ -209,6 +209,12 @@ def test_http_switch(monkeypatch, tmp_path: Path):
         assert body["active"] is False  # prefer_mock: still inert
         assert json.loads(path.read_text(encoding="utf-8"))["reflex"] == {"jev_shadow": True}
 
+        assert body["jev_evidence_formal"] is False, "ADR-121: formal evidence is off by default"
+        status, body = _post(f"{base}/v1/settings/reflex", {"jev_evidence_formal": True})
+        assert status == 200 and body["jev_evidence_formal"] is True and body["jev_shadow"] is True
+        assert _post(f"{base}/v1/settings/reflex", {"jev_evidence_formal": "on"})[0] == 400
+        _post(f"{base}/v1/settings/reflex", {"jev_evidence_formal": False})
+
         assert _post(f"{base}/v1/settings/reflex", {"jev_shadow": "yes"})[0] == 400
         assert _post(f"{base}/v1/settings/reflex", {"jev_shadow": False}, origin="https://evil.example")[0] == 403
         assert "TYPESAFE" not in json.dumps(body) and "Bearer" not in json.dumps(body)

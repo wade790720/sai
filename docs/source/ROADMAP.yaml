@@ -328,11 +328,13 @@ nodes:
       - reflex
     evidence:
       - SAI-314 第一段分歧量測（2026-11-08）：備份只有 3 筆影子紀錄（model_route 3 筆全同意，evidence 0，domain_placement 0），量不出一致率；提議的上線條件等 Owner 批示。docs/reports/2026-11-08-sai-314-reflex-divergence.md，重跑 scripts/reflex_agreement.py --divergence
+      - SAI-319 重播評估集（2026-11-08）：evidence 一致率 85.0%（176／207），Jev 對 97.1%；Owner 標註 31 筆分歧，Jev 對 29 筆。Owner 2026-11-10 批准上線條件。docs/reports/2026-11-08-sai-319/report.md
+      - SAI-314 第二段（2026-11-10，ADR-121）：evidence 正式模式做好，開關預設關閉；條件符合時 Jev 只能讓研究引用變嚴，絕不新增「支持」；每一輪記下由誰決定。tests/test_reflex_formal.py
     serves:
       - trust
       - answer
     why: 分歧累積到可信時，Reflex 才從旁路變成會影響路由與引用的正式層。
-    problem: 第一段分歧報告只有 3 筆影子紀錄，量不出一致率；SAI-319 用標註過的問題量完，Owner 才決定要不要開第二段（SAI-314 Blocked）。
+    problem: 部分完成。引用（evidence）的正式模式已做好，預設關閉，要真實影子紀錄達到上線條件才會生效；路由還沒開放，要等 Owner 在 model_route 標註至少 50 筆分歧、Jev 對至少 90%，再另開工單；Domain 配置只留影子。
     horizon: v2
   - id: research
     title: 研究與網路搜尋
