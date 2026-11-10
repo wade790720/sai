@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.45"
+  version: "0.46"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-10 (SAI-314, ADR-121): version 0.46. Formal evidence: a new
+    Settings switch reflex.jev_evidence_formal (off by default). On, and only
+    while the shadow log meets the Owner-approved go-live conditions, Jev's
+    answer may make a research ledger row stricter (SUPPORTS or CHALLENGES
+    becomes INSUFFICIENT); it never adds one. Every research round records
+    who decided and why. Model choice and Domain placement stay shadow-only.
     2026-11-10 (SAI-331, ADR-120): version 0.45. Sai writes 「Sai 認識的你」
     itself: a cited article from Personal Context, the person's own messages
     and 「你認識的你」 (a reference only). On by default, written when the

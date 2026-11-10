@@ -1138,7 +1138,7 @@ export async function runtimeSetReadNowSettings(on: boolean): Promise<ReadNowSet
 }
 
 /** ADR-073 / ADR-074: the Reflex switches (each off by default). `active` also needs the key. */
-export type ReflexSwitches = { jev_shadow: boolean; jev_domain_shadow: boolean; domain_names: boolean }
+export type ReflexSwitches = { jev_shadow: boolean; jev_domain_shadow: boolean; domain_names: boolean; jev_evidence_formal: boolean }
 export type ReflexSettings = ReflexSwitches & { key_configured: boolean; active: boolean }
 
 export async function runtimeReflexSettings(): Promise<ReflexSettings> {
