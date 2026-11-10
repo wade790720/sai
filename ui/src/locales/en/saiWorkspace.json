@@ -320,7 +320,10 @@
     "question": "“{{q}}”",
     "whyHeading": "Why I cannot answer well",
     "forward": "How to move forward",
-    "import": "Import related material into the archive →"
+    "import": "Import related material into the archive →",
+    "go": "Explore together",
+    "add": "I’ll add material",
+    "researchCue": "Help me research: {{q}}"
   },
   "orb": {
     "idle": "Here, and all is quiet",

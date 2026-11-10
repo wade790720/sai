@@ -250,10 +250,13 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     await settle()
     ;(root.querySelector('#map .neb') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await settle()
-    const side = root.querySelector('#mapside')?.textContent ?? ''
-    expect(side).toContain('你問過 3 次')
-    expect(side).toContain('把相關資料匯入檔案庫')
-    expect(side).not.toContain('一起去探索')
+    const side = root.querySelector('#mapside')!
+    expect(side.textContent).toContain('你問過 3 次')
+    expect(side.textContent).toContain('把相關資料匯入檔案庫')
+    expect(side.textContent).toContain('一起去探索')
+    expect(side.textContent).toContain('我來補資料')
+    expect(side.querySelector('[data-mock]')).toBeNull()
+    expect(side.querySelector('[data-testid="v84-frontier-acts"]')).not.toBeNull()
   })
 
   it('a domain panel whose facts could not be read says so and shows no demo block', async () => {
@@ -490,7 +493,7 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#auto')?.closest('[data-mock]')).toBeNull()
   })
 
-  it('未知的邊界 shows the real question and boxes only 一起去探索', async () => {
+  it('未知的邊界 shows the real question and real explore buttons with no mock box', async () => {
     const h = start({ ...real, mock: true })
     await settle()
     await h.go('city')
@@ -499,8 +502,49 @@ describe('「顯示 MOCK」 on', () => {
     await settle()
     const side = root.querySelector('#mapside')!
     expect(side.textContent).toContain('你問過 2 次')
-    expect(side.querySelector('[data-mock]')?.textContent).toContain('一起去探索')
-    expect(side.querySelector('[data-mock] .lnk')).toBeNull()
+    expect(side.textContent).toContain('一起去探索')
+    expect(side.textContent).toContain('我來補資料')
+    expect(side.textContent).not.toContain('不重要')
+    expect(side.textContent).not.toContain('NT$1.2')
+    expect(side.querySelector('[data-mock]')).toBeNull()
+    expect(side.querySelector('[data-testid="v84-frontier-acts"] [data-fx="go"]')).not.toBeNull()
+  })
+
+  it('一起去探索 opens a research chat and hides the frontier after reload', async () => {
+    const send = vi.fn()
+    const h = start({ ...real, mock: false, send })
+    await settle()
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('#map .neb') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    root.querySelector<HTMLElement>('[data-fx="go"]')!.click()
+    await settle()
+    expect(send).toHaveBeenCalledWith('幫我研究：還答不好的問題')
+    expect(root.querySelectorAll('#map .neb:not(.hidden)')).toHaveLength(0)
+    expect(JSON.parse(localStorage.getItem('sai.frontier.done.v1') || '{}')).toEqual({ 'u.x': 'explored' })
+    handle?.destroy(); handle = null; root.remove()
+    const again = start({ ...real, mock: false, send })
+    await settle()
+    await again.go('city')
+    await settle()
+    expect(root.querySelectorAll('#map .neb:not(.hidden)')).toHaveLength(0)
+    expect(root.querySelector('#mapside')?.textContent).not.toContain('還沒走到的地方')
+  })
+
+  it('我來補資料 opens the library and does not call send', async () => {
+    const send = vi.fn()
+    const h = start({ ...real, mock: false, send })
+    await settle()
+    await h.go('city')
+    await settle()
+    ;(root.querySelector('#map .neb') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await settle()
+    root.querySelector<HTMLElement>('[data-fx="add"]')!.click()
+    await settle()
+    expect(send).not.toHaveBeenCalled()
+    expect(JSON.parse(localStorage.getItem('sai.frontier.done.v1') || '{}')).toEqual({ 'u.x': 'importing' })
+    expect(root.classList.contains('doc') || root.dataset.view === 'doc' || !!root.querySelector('#v85lib, #doc .lib, [data-n="lib"]')).toBe(true)
   })
 
   it('with 「顯示 MOCK」 on the 導覽 button opens the real first-run flow too', async () => {

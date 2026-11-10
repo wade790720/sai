@@ -506,13 +506,21 @@ SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.
 SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||busy)return;const dd=D(d.dataset.id);if(dd.side==='you')return;CSEL=null;setFD(dd.id);if(LV==='city')go('district');else{updateUI();tween(camDist(dd),800)}});
 SV.addEventListener('mouseover',e=>{if(e.target.closest('.neb'))hint('frontier','hint.frontier')});
 
-/* ───────── 未知的邊界 ───────── */
+/* ───────── 未知的邊界 (SAI-338: real go/add; explored state persists locally) ───────── */
 let FSEL=null;
 const NEAR=f=>D(f.near)||{x:0,y:0,l:'Sai'};
-const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>({id:'u'+i,l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:560,near:RID[u.near]||null,asked:u.asked,net:false,q:u.question,
- }));
+const FR_DONE_KEY='sai.frontier.done.v1';
+function frDoneLoad(){try{return JSON.parse(wkStore.get(FR_DONE_KEY)||'{}')||{}}catch(e){return{}}}
+function frDoneSave(map){wkStore.set(FR_DONE_KEY,JSON.stringify(map))}
+function frKey(u){return String(u.id||u.question||'')}
+const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>{
+ const done=frDoneLoad()[frKey(u)];
+ return{id:'u'+i,key:frKey(u),l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:560,near:RID[u.near]||null,asked:u.asked,q:u.question,state:done?'hidden':undefined};
+});
 function fpos(f){const a=f.ang*Math.PI/180;return{x:Math.cos(a)*f.orb,y:Math.sin(a)*f.orb*.92}}
 const frontierSub=f=>T('frontier.sub',{count:f.asked});
+function hideFrontier(f){f.state='hidden';if(f.g){f.g.classList.add('hidden');f.path.classList.add('hidden')}}
+function markFrontierDone(f,how){const map=frDoneLoad();map[f.key]=how||'explored';frDoneSave(map);hideFrontier(f)}
 function buildFrontier(){
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="nebG"><stop offset="0" stop-color="#9d8cff" stop-opacity=".32"/><stop offset=".5" stop-color="#6fd3c4" stop-opacity=".11"/><stop offset="1" stop-color="#6fd3c4" stop-opacity="0"/></radialGradient>`);
  const g=el('g',{id:'frL'});WORLD.insertBefore(g,WORLD.firstChild);const R=rng(5);
@@ -523,34 +531,30 @@ function buildFrontier(){
   for(let i=0;i<8;i++){const a=R()*6.283,r=12+R()*46;el('circle',{cx:(Math.cos(a)*r).toFixed(1),cy:(Math.sin(a)*r).toFixed(1),r:(.8+R()*1.5).toFixed(1),class:'nstar'},ng)}
   el('circle',{r:28,class:'nring'},ng);el('text',{class:'nq'},ng).textContent='?';
   f.lab=el('text',{x:40,y:-7,class:'nl'},ng);f.lab.textContent=f.l;
-  f.sub=el('text',{x:40,y:11,class:'ns'},ng);f.sub.textContent=frontierSub(f)}
+  f.sub=el('text',{x:40,y:11,class:'ns'},ng);f.sub.textContent=frontierSub(f);
+  if(f.state==='hidden')hideFrontier(f)}
 }
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length)return '';
- return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${f.state==='exploring'?'探索中':T('frontier.asked',{count:f.asked})}</span></li>`).join('')}</ul>`}
-function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);let act='';
- if(!MOCK)act='';else if(!f.state)act=`<div class="opts" style="margin-top:22px"><button class="opt pri" data-fx="go">一起去探索</button><button class="opt" data-fx="add">我來補資料</button><button class="opt quiet" data-fx="hide">不重要</button></div>`;
- else if(f.state==='asknet')act=`<div class="nudge"><p>這件事需要連網：我會用 Claude 讀 3 到 5 個網站，預估 NT$1.2，在本月上限內。可以嗎？</p><div class="opts"><button class="opt pri" data-fx="net">可以</button><button class="opt quiet" data-fx="local">只用這台電腦的資料</button></div></div>`;
- else if(f.state==='exploring')act=`<div class="nudge ok"><p>${f.netok?'好，我會去讀幾篇可靠的資料，預估 NT$1.2。':'好，我只用這台電腦上的資料，不會連網。'}找到的東西會先放進待歸架，結果寫在明天的信裡。</p></div>`;
- else if(f.state==='waiting')act=`<div class="nudge ok"><p>好，丟給我就好。檔案會先進待歸架，我整理好再跟你說。</p></div>`;
+ return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${T('frontier.asked',{count:f.asked})}</span></li>`).join('')}</ul>`}
+function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);if(!f||f.state==='hidden')return '';
+ const act=`<div class="opts" style="margin-top:22px" data-testid="v84-frontier-acts"><button type="button" class="opt pri" data-fx="go">${T('frontier.go')}</button><button type="button" class="opt" data-fx="add">${T('frontier.add')}</button></div>`;
  return `<small class="over">${T('frontier.over')}</small><h2>${esc(f.l)}</h2><p class="meta">${f.near?T('frontier.near',{name:esc(NEAR(f).l)}):''}${T('frontier.youAsked',{count:f.asked})}</p>
 <p class="lead">${T('frontier.lead')}</p>
 <h4>${T('frontier.asked2')}</h4><p class="qline2">${T('frontier.question',{q:esc(f.q)})}</p>
 <h4>${T('frontier.whyHeading')}</h4><p class="expl">${esc(T('frontier.why',{count:f.asked}))}</p>
 <h4>${T('frontier.forward')}</h4><ul class="rec"><li><a class="lnk" data-go="doc:lib">${T('frontier.import')}</a></li></ul>
-${act?`<div class="v84r-mockblock" data-mock="一起去探索：Sai 自己去找資料">${act}</div>`:''}<div class="opts" style="margin-top:20px"><button class="opt quiet" data-fx="close">${T('map.back')}</button></div>`}
+${act}<div class="opts" style="margin-top:20px"><button type="button" class="opt quiet" data-fx="close">${T('map.back')}</button></div>`}
 function selFrontier(id){CSEL=null;starMode();hint('frontier','hint.frontier');FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
  const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
  const W=SV.clientWidth,H=SV.clientHeight,x0=Math.min(0,n.x,f.x)-140,x1=Math.max(n.x,f.x)+260,y0=Math.min(0,n.y,f.y)-130,y1=Math.max(0,n.y,f.y)+130,k=Math.min(1.25,(W-80)/(x1-x0),(H-220)/(y1-y0));
  tween({x:(x0+x1)/2,y:(y0+y1)/2+40/k,k},900)}
-function startExplore(f,net){setTimeout(ambient,0);f.state='exploring';f.netok=net;f.g.classList.add('exploring');f.sub.textContent='探索中 · 明天告訴你';ripple(f.near)}
+function frClose(){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(x=>x.path.classList.remove('on'));updateUI();tween(camCity(),900)}
 function frAct(a){const f=FRONTIER.find(x=>x.id===FSEL);if(!f)return;
- if(a==='close'){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(x=>x.path.classList.remove('on'));updateUI();tween(camCity(),900);return}
- if(a==='go'){if(f.net){f.state='asknet';setOrb('ask','想問你：這件事可以連網嗎？')}else startExplore(f,false)}
- else if(a==='net')startExplore(f,true);else if(a==='local')startExplore(f,false);
- else if(a==='add'){f.state='waiting';f.sub.textContent='等你的資料'}
- else if(a==='hide'){f.state='hidden';f.g.classList.add('hidden');f.path.classList.add('hidden');FSEL=null;updateUI();tween(camCity(),900);return}
+ if(a==='close'){frClose();return}
+ if(a==='go'){markFrontierDone(f,'explored');ADAPT.send(T('frontier.researchCue',{q:f.q}));frClose();return}
+ if(a==='add'){markFrontierDone(f,'importing');frClose();goTo('doc:lib');return}
  renderSide()}
-SV.addEventListener('click',e=>{const n=e.target.closest('.neb');if(n&&!dragMoved)selFrontier(n.dataset.fr)});
+SV.addEventListener('click',e=>{const n=e.target.closest('.neb');if(n&&!dragMoved){const f=FRONTIER.find(x=>x.id===n.dataset.fr);if(f&&f.state==='hidden')return;selFrontier(n.dataset.fr)}});
 $('#mapside').addEventListener('click',e=>{
  const fr=e.target.closest('[data-fr]');if(fr){selFrontier(fr.dataset.fr);return}
  const fx=e.target.closest('[data-fx]');if(fx)frAct(fx.dataset.fx)});
