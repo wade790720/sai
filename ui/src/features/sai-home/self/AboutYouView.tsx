@@ -12,7 +12,7 @@ type Tab = (typeof TABS)[number]
  * 「關於你」: two tabs. 「Sai 認識的你」 (the default) is the Personal Context page as it was;
  * 「你認識的你」 is the person's own note. Both panels stay mounted, so switching never loses an unsaved edit.
  */
-export function AboutYouView({ onStart }: { onStart?: () => void }) {
+export function AboutYouView({ onStart, onOpenSettings }: { onStart?: () => void; onOpenSettings?: () => void }) {
   const { t } = useTranslation('saiSelf')
   const [tab, setTab] = useState<Tab>('sai')
   const refs = useRef<Record<Tab, HTMLButtonElement | null>>({ sai: null, you: null })
@@ -43,7 +43,7 @@ export function AboutYouView({ onStart }: { onStart?: () => void }) {
         </div>
       </header>
       <div role="tabpanel" id="about-panel-sai" aria-labelledby="about-tab-sai" hidden={tab !== 'sai'}>
-        <SelfModelView onStart={onStart} />
+        <SelfModelView onStart={onStart} onOpenSettings={onOpenSettings} onOpenNote={() => { setTab('you'); refs.current.you?.focus() }} />
       </div>
       <div role="tabpanel" id="about-panel-you" aria-labelledby="about-tab-you" hidden={tab !== 'you'}>
         <AboutYouNote />

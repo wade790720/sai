@@ -378,6 +378,21 @@ class ConversationStore:
             messages = list(reversed(messages))
         return messages
 
+    def get_message(self, message_id: str) -> Optional[ConversationMessage]:
+        with self._lock:
+            return self._messages.get(message_id)
+
+    def user_messages(self, workspace_id: str) -> list[ConversationMessage]:
+        """The person's own messages in one Workspace, oldest first; a deleted thread's are left out."""
+        with self._lock:
+            messages = [m for m in self._messages.values()
+                        if m.workspace_id == workspace_id and m.role == MessageRole.USER.value]
+            threads = dict(self._threads)
+        live = [m for m in messages if (t := threads.get(m.thread_id)) is not None
+                and t.workspace_id == workspace_id and t.status != ThreadStatus.DELETED.value]
+        live.sort(key=lambda m: m.created_at)  # stable: one second keeps the order of arrival
+        return live
+
     def all_messages(self, workspace_id: str) -> list[ConversationMessage]:
         """Every stored message of one Workspace, deleted threads included (M6b north star)."""
         with self._lock:

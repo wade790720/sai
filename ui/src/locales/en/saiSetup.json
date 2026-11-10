@@ -25,7 +25,7 @@
       "today": "Today",
       "todayBody": "This week's activity, today's plan, and knowledge waiting for your decision.",
       "privacy": "Your data",
-      "privacyBody": "Your data stays on this computer. Sai asks before it searches the web or uses a model on your data."
+      "privacyBody": "Your data stays on this computer. Sai uses the model you chose to write “As Sai knows you”; you can turn this off in Settings. Sai asks before it searches the web."
     },
     "social": {
       "title": "Connect social",
@@ -196,7 +196,9 @@
     "reflex_jev_domain_shadow": "Let Jev check Domain placement",
     "reflex_jev_domain_shadowLead": "When on, Sai sends each new piece of knowledge (title and summary, up to 1,200 characters) and the names of your Domains to TypeSafe's Jev. Jev says which Domains it fits, on the side. Only the comparison is logged. It never moves your knowledge. Only a hash is kept on this computer, never the text.",
     "reflex_domain_names": "Plain names for Domains",
-    "reflex_domain_namesLead": "When on, you can ask for everyday names for a Domain. Sai sends the Domain's name, its description and up to 5 note titles to your model provider, and the proposed names to TypeSafe's Jev. Nothing changes until you pick a name."
+    "reflex_domain_namesLead": "When on, you can ask for everyday names for a Domain. Sai sends the Domain's name, its description and up to 5 note titles to your model provider, and the proposed names to TypeSafe's Jev. Nothing changes until you pick a name.",
+    "portrait": "“As Sai knows you”",
+    "portraitLead": "Sai uses the model you chose to read your personal context, what you said and “As you know yourself”, and writes an article. Every chat carries a short version. Off: no model call, and chats do not carry it."
   },
   "settings": {
     "title": "Settings",

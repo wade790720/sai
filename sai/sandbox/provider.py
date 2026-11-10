@@ -24,6 +24,24 @@ def scripted_narrative(prompt: str) -> str:
     return "".join(f"你說過：{content.strip().rstrip('。.')}。[{cid}]" for cid, content in _NARRATIVE_ITEM.findall(prompt))
 
 
+# ADR-120: the coded input lines of a portrait prompt (self_portrait.gather).
+_PORTRAIT_INPUT = re.compile(r"^\[([cgmp]\d+)\] (.+)$", re.M)
+_PORTRAIT_HEADINGS = {"c": "MOCK 你確認過的事", "g": "MOCK Sai 的推測", "m": "MOCK 你最近說的話", "p": "MOCK 你自己寫的"}
+
+
+def scripted_portrait(prompt: str) -> str:
+    """MOCK: one section per kind of input, one sentence per input (at most three), each citing its code."""
+    import json
+
+    sections = []
+    for kind, heading in _PORTRAIT_HEADINGS.items():
+        rows = [(code, text) for code, text in _PORTRAIT_INPUT.findall(prompt) if code[0] == kind][:3]
+        if rows:
+            sections.append({"id": None, "heading": heading, "keep": [], "propose": False, "sentences": [
+                {"text": f"MOCK 示範：{text.strip()[:60]}", "cites": [code]} for code, text in rows]})
+    return json.dumps({"title": "MOCK Sai 認識的你", "sections": sections}, ensure_ascii=False)
+
+
 # RUNTIME-ANSWER-THEN-RELATE-001: the catalogue lines of a Librarian prompt (librarian.build_prompt).
 _CATALOGUE_ROW = re.compile(r"^\{.*\}$", re.M)
 
@@ -92,6 +110,11 @@ class DemoProvider(MockProvider):
         from sai.runtime.self_document import NARRATIVE_PROMPT_HEAD
         from sai.sandbox.seed import scripted_reply
 
+        from sai.runtime.self_portrait import PORTRAIT_PROMPT_HEAD
+
+        if prompt.startswith(PORTRAIT_PROMPT_HEAD):
+            return ModelResponse(text=scripted_portrait(prompt), provider=self.name, model="sandbox-demo-v1",
+                                 mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_portrait": True})
         if prompt.startswith(NARRATIVE_PROMPT_HEAD):
             return ModelResponse(text=scripted_narrative(prompt), provider=self.name, model="sandbox-demo-v1",
                                  mock=True, status="ok", metadata={"sandbox_demo": True, "scripted_narrative": True})

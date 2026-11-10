@@ -57,6 +57,8 @@ _QUICK_RELPATHS = frozenset(
         "test_change_log.py",
         "test_weekly_review.py",
         "test_about_you_330.py",
+        "test_self_portrait.py",
+        "test_context_portrait.py",
         "knowledge/test_knowledge_scope.py",
         "knowledge/test_refined_documents.py",
         "knowledge/test_instagram_import.py",

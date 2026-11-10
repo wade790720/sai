@@ -285,7 +285,7 @@ def test_http_read_save_conflict_and_switch(served):
     _, base = served
     status, body = _call("GET", f"{base}/v1/about-you")
     assert status == 200 and body == {"ok": True, "tenant_id": WS, "note": None, "reading_enabled": True,
-                                 "max_chars": MAX_CHARS}
+                                 "portrait_enabled": True, "max_chars": MAX_CHARS}
     status, body = _call("PUT", f"{base}/v1/about-you/note", {"markdown": "# 目標", "base_version_id": None})
     assert status == 200 and body["written"] is True
     v1 = body["note"]["version_id"]

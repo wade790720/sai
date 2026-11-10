@@ -41,7 +41,9 @@ SETTINGS_FILE = "about_you_settings.jsonl"
 
 #: Setting keys and their values before the person changes them.
 READING_ENABLED = "reading_enabled"
-SETTING_DEFAULTS: dict[str, Any] = {READING_ENABLED: True}
+#: ADR-120: Sai writes 「Sai 認識的你」 and every chat turn carries its digest.
+PORTRAIT_ENABLED = "portrait_enabled"
+SETTING_DEFAULTS: dict[str, Any] = {READING_ENABLED: True, PORTRAIT_ENABLED: True}
 
 
 def _utcnow() -> str:

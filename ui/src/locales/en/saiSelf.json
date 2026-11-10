@@ -198,7 +198,6 @@
       "year": "You this year",
       "earlier": "You before"
     },
-    "empty": "Sai does not know you yet. Write your first piece of personal context and it shows here.",
     "start": "Write your first personal context"
   },
   "claim": {
@@ -209,5 +208,61 @@
       "text": "A correction needs 1 to 400 characters.",
       "notSupported": "This sentence cannot do that."
     }
+  },
+  "portrait": {
+    "label": "The article Sai writes",
+    "reads": "Sai reads your personal context and what you said yourself (not Sai's replies), and writes this article.",
+    "readsWithPage": "Sai reads your personal context, what you said yourself (not Sai's replies) and “As you know yourself”, and writes this article.",
+    "route": "Model: {{route}}.",
+    "routeExternal": "Model: {{route}} (external service).",
+    "routeNone": "No model is available now.",
+    "settings": "Turn it off in Settings",
+    "off": "Turned off in Settings. Sai does not write this article and chats do not carry it.",
+    "noModel": "No model is available now, so Sai does not write this time.",
+    "writing": "Sai is writing…",
+    "running": "Sai is already writing.",
+    "failed": "This update did not work.",
+    "lastFailed": "The last update failed ({{date}}). The previous version stays.",
+    "allDropped": "The last update ({{date}}) had no sentence with a source. The previous version stays.",
+    "empty": "Sai does not know you yet. Write about yourself in “As you know yourself” or add your first personal context, and Sai starts this article.",
+    "toNote": "Write in “As you know yourself”",
+    "loadFailed": "This article could not be read. Try again later.",
+    "untitled": "As Sai knows you",
+    "updated": "Last updated {{date}}",
+    "refresh": "Update now",
+    "reason": {
+      "unchanged": "Nothing changed, so no update is needed.",
+      "too_little": "There is too little yet for Sai to write.",
+      "exists": "The article already exists.",
+      "cooling_down": "The last try failed a moment ago. Try again later.",
+      "not_due": "It is not time to update yet."
+    },
+    "yours": "Written by you",
+    "edit": "Edit",
+    "headingField": "Section heading",
+    "textField": "Text",
+    "editNote": "A section you edit is yours: Sai does not change it later. Your personal context does not change.",
+    "saved": "Saved. This section is yours.",
+    "conflict": "This section changed elsewhere. It was loaded again.",
+    "tooLong": "This section is too long. The limit is 4,000 characters.",
+    "saveFailed": "It was not saved.",
+    "proposal": "Sai suggests an update to this section",
+    "accept": "Accept",
+    "dismiss": "Dismiss",
+    "accepted": "Accepted. This section is still yours.",
+    "dismissed": "Dismissed.",
+    "basis": {
+      "guess": "Sai's guess",
+      "selfPage": "You wrote this; not verified"
+    },
+    "sources": "Sources of this sentence",
+    "cite": {
+      "pc": "Personal context: ",
+      "msg": "You said on {{date}} ({{title}}): ",
+      "page": "You wrote in “As you know yourself”: "
+    },
+    "basisTitle": "Based on",
+    "otherBasis": "Other things Sai knows",
+    "save": "Save"
   }
 }

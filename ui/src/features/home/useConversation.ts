@@ -102,6 +102,8 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
     skills_used: Array.isArray(meta?.skills_used) ? meta.skills_used : [],
     // ADR-119: the person's own note, when this turn's prompt read it.
     about_you_used: meta?.about_you_used,
+    // ADR-120: the digest of 「Sai 認識的你」, when this turn carried it.
+    portrait_used: meta?.portrait_used,
     // RUNTIME-ANSWER-THEN-RELATE-001: the "related to you" layer.
     relate: meta?.relate,
     // MODEL-CHAIN-001: each move to the next model of the provider this turn.

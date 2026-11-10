@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeClaimAct, type ClaimAction } from '../../../lib/runtimeApi'
+import { runtimeClaimAct, type ClaimAction, type Portrait, type PortraitSection } from '../../../lib/runtimeApi'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
 import { claimErrorKey, LAYERS, loadSelfModel, PERIODS, type SelfModel, type Statement } from './claims'
 import { Evidence } from './Evidence'
 import { itemBadge, localDate } from './model'
 import { importOrigin, ItemOrigin } from './ReviewView'
-import { ChangeList, Narrative, sourceLine, type Act } from './SelfDocumentView'
+import { PortraitArticle } from './PortraitArticle'
+import { ChangeList, sourceLine, type Act } from './SelfDocumentView'
 import '../growth/growth.css'
 import './selfDocument.css'
 
 /**
- * 「Sai 認識的你」, the first tab of 關於你: the layered self and goal model. Each sentence is a Personal Context claim, grouped by
- * layer, category and time, with its source; the person confirms, corrects, crosses out or puts it away.
+ * 「Sai 認識的你」, the first tab of 關於你: the article Sai writes (ADR-120), each section followed by the claims it
+ * rests on (依據), then every other claim, grouped by layer, category and time. The person confirms, corrects,
+ * crosses out or puts away each claim.
  */
-export function SelfModelView({ onStart }: { onStart?: () => void }) {
+export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart?: () => void; onOpenNote?: () => void; onOpenSettings?: () => void }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')
   const toast = useToast()
@@ -40,10 +42,20 @@ export function SelfModelView({ onStart }: { onStart?: () => void }) {
   }, [reload, t, toast])
 
   const pal = PALETTES[readTheme()]
-  const route = model?.doc.route
-  const routeLabel = !route ? t('narrative.routeNone')
-    : t(route.external ? 'narrative.routeExternal' : 'narrative.route', { route: route.model ? `${route.provider} / ${route.model}` : route.provider })
-  const statements = model?.statements ?? []
+  const [portrait, setPortrait] = useState<Portrait | null>(null)
+  const all = model?.statements
+  const cited = useMemo(() => new Set(portrait?.sections.flatMap((s) => s.items) ?? []), [portrait])
+  // Claims a section cites sit under that section; the rest stay below, as 其他依據.
+  const statements = useMemo(() => (all ?? []).filter((s) => !s.item || !cited.has(s.item.id)), [all, cited])
+  const basis = useCallback((section: PortraitSection) => {
+    const mine = (all ?? []).filter((s) => s.item && section.items.includes(s.item.id))
+    return mine.length > 0 && (
+      <div className="sn-portrait-basis">
+        <h4>{t('portrait.basisTitle')}</h4>
+        <ul className="sn-self-items">{mine.map((s) => <StatementRow key={s.claim.id} statement={s} act={act} />)}</ul>
+      </div>
+    )
+  }, [all, act, t])
 
   return (
     <div className="sn-g sn-self sn-self-model" style={{ ['--ce' as string]: pal.memory }}>
@@ -62,12 +74,9 @@ export function SelfModelView({ onStart }: { onStart?: () => void }) {
       {!model && !failed && <p className="sn-g-empty">{t('loading')}</p>}
       {model && showChanges && <ChangeList changes={model.doc.changes} />}
 
-      {model && statements.length === 0 && (
-        <section className="sn-g-card">
-          <p className="sn-g-empty">{t('model.empty')}</p>
-          {onStart && <div className="sn-g-actions"><button type="button" className="primary" onClick={onStart}>{t('model.start')}</button></div>}
-        </section>
-      )}
+      <PortraitArticle basis={basis} onOpenNote={onOpenNote} onOpenSettings={onOpenSettings} onStart={onStart} onChange={reload} onPortrait={setPortrait} />
+
+      {model && portrait && statements.length > 0 && <h2 className="sn-portrait-rest">{t('portrait.otherBasis')}</h2>}
 
       {model && statements.length > 0 && LAYERS.map(({ layer, categories }) => {
         const shown = categories.filter((c) => statements.some((s) => s.category === c))
@@ -77,15 +86,10 @@ export function SelfModelView({ onStart }: { onStart?: () => void }) {
             <h2>{t(`model.layer.${layer}`)}</h2>
             {shown.length === 0 && <p className="sn-g-empty">{t(`model.layerEmpty.${layer}`)}</p>}
             {shown.map((category) => {
-              const section = model.doc.sections.find((s) => s.category === category)
               const mine = statements.filter((s) => s.category === category)
               return (
                 <section key={category} className="sn-g-card sn-self-sec" aria-label={ts(`category.${category}`)}>
                   <h3>{ts(`category.${category}`)}</h3>
-                  {section && (
-                    <Narrative section={section} cited={mine.flatMap((s) => (s.item ? [{ id: s.item.id, title: s.claim.text }] : []))}
-                      routeLabel={routeLabel} canGenerate={!!route} act={act} />
-                  )}
                   {PERIODS.map((period) => {
                     const at = mine.filter((s) => s.period === period)
                     return at.length > 0 && (

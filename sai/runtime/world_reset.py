@@ -74,6 +74,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.about_you import AboutYouRepository
+from sai.runtime.self_portrait import PortraitStore
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 RESET_CONFIRM_VALUE = "RESET"
@@ -204,6 +205,7 @@ class PersonalWorldResetService:
         worker: Optional[Any] = None,
         extra_files: Optional[dict[str, Path]] = None,
         about_you: Optional[AboutYouRepository] = None,
+        portrait: Optional[PortraitStore] = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.universe_id = universe_id_for_workspace(workspace_id)
@@ -227,6 +229,9 @@ class PersonalWorldResetService:
         # ADR-119: there is no other full delete, so a reset also removes this
         # Workspace's note. A non-persistent repository (the test default) has no file, so it is left out.
         self.about_you = about_you if about_you is not None and about_you.is_persistent else None
+        # ADR-120: 「Sai 認識的你」 is in the same delete scope. Its files are this Workspace's alone, so a reset
+        # removes them whole.
+        self.portrait = portrait if portrait is not None and portrait.is_persistent else None
         # Lazily created — the FIRST real snapshot() creates this directory
         # (via its own mkdir(parents=True)), not construction. A SaiCore
         # built with persist_world=False/persist_personal_context=False
@@ -260,10 +265,17 @@ class PersonalWorldResetService:
             )
 
     def _note_counts(self) -> dict[str, int]:
-        if self.about_you is None:
-            return {}
-        rows = self.about_you.raw_rows()
-        return {"about_you_versions": len({r.get("version_id") for r in rows if self._owns_note(r)})}
+        counts: dict[str, int] = {}
+        if self.about_you is not None:
+            rows = self.about_you.raw_rows()
+            counts["about_you_versions"] = len({r.get("version_id") for r in rows if self._owns_note(r)})
+        portrait = self._portrait_files().get("portrait")
+        if portrait is not None:
+            counts["portrait_versions"] = len(read_jsonl_safe(portrait)[0])
+        return counts
+
+    def _portrait_files(self) -> dict[str, Path]:
+        return self.portrait.owned_files(self.workspace_id) if self.portrait is not None else {}
 
     def _owns_note(self, row: dict[str, Any]) -> bool:
         # A row with no stamp belongs to the legacy Workspace (ADR-062), as the repository reads it.
@@ -271,7 +283,8 @@ class PersonalWorldResetService:
 
     def _stores(self) -> tuple[Any, ...]:
         return (self.personal_context, self.domain_signals, self.domain_candidates, self.domain_placements,
-                *((self.about_you,) if self.about_you is not None else ()))
+                *((self.about_you,) if self.about_you is not None else ()),
+                *((self.portrait,) if self.portrait is not None else ()))
 
     # -- ownership boundary --------------------------------------------
 
@@ -384,6 +397,10 @@ class PersonalWorldResetService:
         if self.about_you is not None and self.about_you.file_path().exists():
             with self.about_you.file_path().open(encoding="utf-8", newline="") as f:
                 captured[_ABOUT_YOU_FILE_KEY] = f.read()
+        for key, path in self._portrait_files().items():
+            if path.exists():
+                with path.open(encoding="utf-8", newline="") as f:
+                    captured[key] = f.read()
         for key, path in self.extra_files.items():
             extra = Path(path)
             if extra.exists():
@@ -421,6 +438,7 @@ class PersonalWorldResetService:
                     "domain_candidates",
                     "domain_placements",
                     *((_ABOUT_YOU_FILE_KEY,) if self.about_you is not None else ()),
+                    *self._portrait_files(),
                     *self.extra_files,
                 ],
                 object_counts={
@@ -536,6 +554,8 @@ class PersonalWorldResetService:
                         _atomic_replace(self.domain_placements.file_path(), placements_text)
                         if self.about_you is not None:
                             _atomic_replace(self.about_you.file_path(), note_text)
+                        for path in self._portrait_files().values():
+                            path.unlink(missing_ok=True)
                     except OSError as exc:
                         raise WorldResetError(
                             f"reset mutation failed after a valid snapshot was taken "
@@ -612,6 +632,8 @@ class PersonalWorldResetService:
         paths.update({key: Path(path) for key, path in self.extra_files.items() if key in manifest.reset_scope})
         if self.about_you is not None and _ABOUT_YOU_FILE_KEY in manifest.reset_scope:
             paths[_ABOUT_YOU_FILE_KEY] = self.about_you.file_path()
+        paths.update({key: path for key, path in self._portrait_files().items() if key in manifest.reset_scope})
+        optional = {_ABOUT_YOU_FILE_KEY, *self._portrait_files()}
         unknown = sorted(set(manifest.files_captured) - set(paths))
         if unknown:  # TEST-DATA-CLEANUP-001: never half-restore a snapshot
             raise WorldResetError(
@@ -625,8 +647,8 @@ class PersonalWorldResetService:
                     try:
                         for key, live_path in paths.items():
                             captured_path = snap_dir / f"{key}.jsonl"
-                            if key == _ABOUT_YOU_FILE_KEY and not captured_path.exists() and not live_path.exists():
-                                continue  # no note then or now: restore must not create an empty note file
+                            if key in optional and not captured_path.exists() and not live_path.exists():
+                                continue  # no file then or now: restore must not create an empty one
                             text = ""
                             if captured_path.exists():  # an unreadable snapshot raises, never restores as empty
                                 with captured_path.open(encoding="utf-8", newline="") as f:

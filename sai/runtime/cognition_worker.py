@@ -21,6 +21,7 @@ implementation of what those phases do.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from datetime import datetime, timezone
@@ -42,6 +43,8 @@ from sai.runtime.cognition_job import (
 )
 from sai.runtime.events import RuntimeEventType
 from sai.runtime.world_router import WorldRouterInput, WorldRouterOutcome
+
+log = logging.getLogger(__name__)
 
 
 def _utcnow() -> str:
@@ -115,7 +118,20 @@ class CognitionWorker:
         while not self._stop_event.is_set():
             processed = self._process_next()
             if not processed:
+                self._idle()
                 self._stop_event.wait(self._poll_interval_s)
+
+    def _idle(self) -> None:
+        """With the queue empty, 「Sai 認識的你」 checks whether it is due. The first idle pass after
+        start() checks at once, so an update missed while the runtime was off runs then. A write runs on its
+        own short thread, so this loop and a world reset never wait for a model."""
+        portrait = getattr(self._core, "portrait", None)
+        if portrait is None:
+            return
+        try:
+            portrait.tick(stopping=self._stop_event.is_set)
+        except Exception:  # noqa: BLE001 — the article must never stop the worker
+            log.exception("portrait tick failed")
 
     def _process_next(self) -> bool:
         """FIFO per workspace. This process serves exactly one workspace

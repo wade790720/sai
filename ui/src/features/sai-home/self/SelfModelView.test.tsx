@@ -9,7 +9,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
-import type { PersonalContextClaim, SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
+import type { PersonalContextClaim, Portrait, PortraitState, SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
 import { HighlightProvider } from '../highlight/HighlightStore'
 import { ToastProvider } from '../shell/Toast'
 import { periodOf, touchedAt } from './claims'
@@ -36,7 +36,13 @@ const row = (id: string, category: string, text: string, over: Partial<SelfDocIt
   claim: { id, version, text, status, at: daysAgo(1) },
 })
 
-function runtime(rows: Row[], fail?: { status: number; error: string }) {
+const portraitState = (over: Partial<PortraitState> = {}): PortraitState => ({
+  portrait: null, running: false, enabled: true, route: null, reading_page: true, has_material: false,
+  last_run: null, last_outcome: null, ...over,
+})
+
+function runtime(rows: Row[], fail?: { status: number; error: string }, portrait: PortraitState = portraitState({ has_material: rows.length > 0 }),
+  answer: (path: string, body: unknown) => unknown = () => ({ ok: true, portrait: portrait.portrait })) {
   const doc: SelfDocument = {
     sections: ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE'].map((category) => ({
       category, narrative: null,
@@ -51,9 +57,11 @@ function runtime(rows: Row[], fail?: { status: number; error: string }) {
     const reply = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body })
     if (init?.method === 'POST') {
       posts.push({ path, body: JSON.parse(String(init.body)) })
+      if (path.startsWith('/v1/self/portrait/')) return reply(path.endsWith('/refresh') ? 202 : 200, answer(path, posts[posts.length - 1].body))
       return fail ? reply(fail.status, { ok: false, error: fail.error }) : reply(200, { ok: true, claim: rows[0].claim })
     }
     if (path.startsWith('/v1/self/document')) return reply(200, { ok: true, document: doc })
+    if (path.startsWith('/v1/self/portrait')) return reply(200, { ok: true, ...portrait })
     const scope = new URL(`http://x${path}`).searchParams.get('scope') ?? ''
     const category = scope.split(':')[1]
     return reply(200, { ok: true, claims: rows.filter((r) => r.item.category === category).map((r) => r.claim), count: 0, integrity: {} })
@@ -66,12 +74,12 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)) })
 
-async function draw(onStart?: () => void) {
+async function draw(onStart?: () => void, onOpenNote?: () => void) {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
   await act(async () => {
-    root?.render(<MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}><SelfModelView onStart={onStart} /></HighlightProvider></ToastProvider></MemoryRouter>)
+    root?.render(<MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}><SelfModelView onStart={onStart} onOpenNote={onOpenNote} /></HighlightProvider></ToastProvider></MemoryRouter>)
   })
   await settle()
 }
@@ -88,15 +96,18 @@ const buttonIn = (claimId: string, label: string) =>
   [...document.querySelectorAll(`[data-claim-id="${claimId}"] button`)].find((b) => b.textContent === label) as HTMLButtonElement | undefined
 
 describe('SelfModelView', () => {
-  it('shows a real empty state with one next step', async () => {
-    runtime([])
+  it('shows a real empty state that leads to 你認識的你', async () => {
+    const { posts } = runtime([])
     const onStart = vi.fn()
-    await draw(onStart)
+    const onOpenNote = vi.fn()
+    await draw(onStart, onOpenNote)
     expect(text()).toContain('Sai 還不認識你')
     expect(document.querySelector('[data-mock]')).toBeNull()
-    const start = [...document.querySelectorAll('button')].find((b) => b.textContent === '寫下第一條個人脈絡')!
-    await act(async () => { start.click() })
+    await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '到「你認識的你」寫下你自己')!.click() })
+    expect(onOpenNote).toHaveBeenCalledOnce()
+    await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '寫下第一條個人脈絡')!.click() })
     expect(onStart).toHaveBeenCalledOnce()
+    expect(posts).toEqual([])  // nothing to write from: no model call is asked for
   })
 
   it('puts each statement in its layer, category and time, and never shows the confidence number', async () => {
@@ -148,5 +159,87 @@ describe('time layers', () => {
     expect(periodOf(new Date(2026, 1, 1).toISOString(), now)).toBe('year')
     expect(periodOf(new Date(2025, 11, 31).toISOString(), now)).toBe('earlier')
     expect(periodOf('not a date', now)).toBe('earlier')
+  })
+})
+
+const ROUTE = { provider: 'qwen', model: 'qwen-plus', external: true }
+const article = (over: Partial<Portrait['sections'][number]> = {}): Portrait => ({
+  version_id: 'por_1', version: 3, title: '你是慢慢想清楚的人', locale: 'zh-TW', updated_at: daysAgo(0),
+  sections: [{
+    id: 'sec_a', heading: '做決定', author: 'SAI', rev: 2, text: '', proposal: null, items: ['ctx_v'],
+    sentences: [
+      { id: 's1', text: '你做決定前需要時間。', basis: 'CONFIRMED', cites: [{ kind: 'pc', id: 'ctx_v', title: '沉澱', content: '決策前需要時間沉澱', category: 'VALUE', settled: true, claim_id: 'ctx_v' }] },
+      { id: 's2', text: '你可能偏內向。', basis: 'GUESS', cites: [{ kind: 'pc', id: 'ctx_g', title: '內向', content: '可能偏內向', category: 'VALUE', settled: false, claim_id: 'ctx_g' }] },
+      { id: 's3', text: '你寫到：你喜歡登山。', basis: 'SELF_PAGE', cites: [{ kind: 'page', version_id: 'ayn_1', quote: '興趣 我喜歡登山' }] },
+      { id: 's4', text: '你最近在學陶藝。', basis: 'CONVERSATION', cites: [{ kind: 'msg', id: 'msg_1', thread_id: 'thr_1', thread_title: '週末', at: daysAgo(2), text: '我最近在學陶藝' }] },
+    ],
+    ...over,
+  }],
+})
+
+describe('the article Sai writes', () => {
+  it('labels guesses and notes, opens a sentence\'s sources, and puts the cited claims under the section', async () => {
+    runtime([row('ctx_v', 'VALUE', '你重視沉澱'), row('ctx_o', 'GOAL', '你想跑半馬')], undefined,
+      portraitState({ portrait: article(), route: ROUTE, has_material: true }))
+    await draw()
+    expect(text()).toContain('你是慢慢想清楚的人')
+    expect(text()).toContain('Sai 推測')
+    expect(text()).toContain('你自己寫的，尚未驗證')
+    expect(text()).toContain('qwen / qwen-plus')
+    const say = (t: string) => [...document.querySelectorAll<HTMLButtonElement>('.sn-portrait-say')].find((b) => b.textContent === t)!
+    await act(async () => { say('你最近在學陶藝。').click() })
+    expect(text()).toContain('「我最近在學陶藝」')
+    await act(async () => { say('你寫到：你喜歡登山。').click() })
+    expect(text()).toContain('「興趣 我喜歡登山」')
+    // 依據: the cited claim sits under its section with its id (the star map links to it); the other stays below.
+    const basis = document.querySelector('#portrait-section-sec_a .sn-portrait-basis')!
+    expect(basis.querySelector('[data-claim-id="ctx_v"]')).toBeTruthy()
+    expect(document.querySelectorAll('[data-claim-id="ctx_v"]')).toHaveLength(1)
+    expect(text()).toContain('其他依據')
+    expect(document.querySelector('.sn-self-layer [data-claim-id="ctx_o"]')).toBeTruthy()
+  })
+
+  it('saves an edited section with its rev and marks it as the person\'s', async () => {
+    const mine = article({ author: 'USER', text: '我自己寫的。', sentences: [], rev: 3, items: [] })
+    const { posts } = runtime([], undefined, portraitState({ portrait: article(), route: ROUTE, has_material: true }),
+      () => ({ ok: true, portrait: mine }))
+    await draw()
+    await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '編輯')!.click() })
+    const area = document.querySelector<HTMLTextAreaElement>('#portrait-section-sec_a textarea')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, '我自己寫的。')
+      area.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { document.querySelector<HTMLFormElement>('#portrait-section-sec_a form')!.requestSubmit() })
+    await settle()
+    expect(posts).toEqual([{ path: '/v1/self/portrait/sections/sec_a', body: { heading: '做決定', text: '我自己寫的。', base_rev: 2 } }])
+    expect(text()).toContain('你寫的')
+    expect(text()).toContain('我自己寫的。')
+  })
+
+  it('offers Sai\'s new text for a section the person wrote, to accept or dismiss', async () => {
+    const mine = article({ author: 'USER', text: '我自己寫的。', sentences: [], items: [], proposal: { heading: '做決定', text: 'Sai 的新寫法。' } })
+    const { posts } = runtime([], undefined, portraitState({ portrait: mine, route: ROUTE, has_material: true }))
+    await draw()
+    expect(text()).toContain('Sai 想更新這段')
+    expect(text()).toContain('Sai 的新寫法。')
+    await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '忽略')!.click() })
+    await settle()
+    expect(posts).toEqual([{ path: '/v1/self/portrait/sections/sec_a/proposal', body: { action: 'dismiss', base_rev: 2 } }])
+  })
+
+  it('asks Sai to write once when the tab opens with no article', async () => {
+    const { posts } = runtime([row('ctx_v', 'VALUE', '你重視沉澱')], undefined, portraitState({ route: ROUTE, has_material: true }),
+      () => ({ ok: true, started: false, reason: 'exists' }))
+    await draw()
+    expect(posts.filter((p) => p.path === '/v1/self/portrait/refresh')).toEqual([
+      { path: '/v1/self/portrait/refresh', body: { trigger: 'open', locale: 'zh-TW' } }])
+  })
+
+  it('says it is turned off, and asks for nothing', async () => {
+    const { posts } = runtime([row('ctx_v', 'VALUE', '你重視沉澱')], undefined, portraitState({ enabled: false, route: ROUTE, has_material: true }))
+    await draw()
+    expect(text()).toContain('已在設定關閉')
+    expect(posts).toEqual([])
   })
 })

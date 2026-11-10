@@ -19,8 +19,8 @@ from sai.runtime.learning import LearnedMemoryItem, retrieve_learned_experience
 from sai.runtime.memory import MemoryStore
 from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
-from sai.runtime.self_document import narrative_context_block
 from sai.runtime import about_you as about_you_mod
+from sai.runtime import self_portrait
 from sai.runtime.read_now import (
     PROMPT_CHARS,
     READ,
@@ -202,6 +202,11 @@ GROUNDING_OWN_KNOWLEDGE = (
     f"{GROUNDING_NO_SOURCES}"
 )
 
+# With the own-knowledge text above, which says no user data is here: the digest of 「Sai 認識的你」 still is.
+GROUNDING_PORTRAIT_BACKGROUND = (
+    "BACKGROUND. 上面可能有 Sai 對使用者的摘要。它只是背景，不是這一題找到的資料，也不是來源：不要引用它，不要把它當成回答的依據。"
+)
+
 # Recall is loose, so the model is told that recalled data may be off-topic.
 RELEVANCE_LINE = "RELEVANCE. 若上面的資料與問題無關，忽略它們，不要為了用而用，也不要引用。"
 
@@ -258,6 +263,8 @@ class AssembledContext:
     skills_used: list[dict] = field(default_factory=list)
     #: ADR-119: {version_id, headings} of the person's own note when this prompt read it, else None.
     about_you_used: Optional[dict] = None
+    #: ADR-120: {version_id, chars} of the 「Sai 認識的你」 digest this prompt carried, else None.
+    portrait_used: Optional[dict] = None
     #: RUNTIME-CHAT-002 — safe summaries of links read this turn (no text).
     read_sources: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-003B — receipts of attachments this turn (no text).
@@ -313,10 +320,9 @@ class ContextAssembler:
         excerpts: Optional[Any] = None,
         skills: Optional[Any] = None,
         query_rewriter: Optional[Any] = None,
-        narratives: Optional[Any] = None,
-        narrative_in_context: bool = False,
         answer_then_relate: bool = False,
         about_you: Optional[Any] = None,
+        portrait: Optional[Any] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -343,9 +349,8 @@ class ContextAssembler:
         self.skills = skills
         # KNOWLEDGE-XLANG-QUERY-001 (ADR-071): a QueryRewriter or None (no rewrite).
         self.query_rewriter = query_rewriter
-        # SELF-DOCUMENT-001 D3: confirmed Self narratives, only when the flag is on (default OFF).
-        self.narratives = narratives
-        self.narrative_in_context = narrative_in_context
+        # ADR-120: 「Sai 認識的你」 (a PortraitService); its digest is in every turn while its setting is on.
+        self.portrait = portrait
         # ADR-119: the person's own note, read only while its per-tenant setting is on.
         self.about_you = about_you
         # Flag runtime.answer_then_relate: the Librarian's catalogue for the second layer
@@ -353,7 +358,7 @@ class ContextAssembler:
         self.answer_then_relate = answer_then_relate
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
-                       files: bool = False, own_knowledge: bool = False) -> str:
+                       files: bool = False, own_knowledge: bool = False, portrait: bool = False) -> str:
         """The canonical system prompt.
 
         `has_retrieved_sources` is what makes the grounding rule honest rather
@@ -369,6 +374,8 @@ class ContextAssembler:
             grounding = f"{grounding}\n{GROUNDING_FILES}"
         if own_knowledge:
             grounding = GROUNDING_OWN_KNOWLEDGE
+            if portrait:
+                grounding = f"{grounding}\n{GROUNDING_PORTRAIT_BACKGROUND}"
         return (
             f"{DEFAULT_SYSTEM}\n"
             f"Name: {self.identity.name}. Role: {self.identity.role}. "
@@ -556,11 +563,13 @@ class ContextAssembler:
         pc_block = self._format_personal_context(pc_items)
         if pc_block:
             blocks.append(pc_block)
-        narrative_block = ""
-        if self.narrative_in_context and self.narratives is not None:
-            narrative_block = narrative_context_block(self.narratives, self.workspace_id)
-            if narrative_block:
-                blocks.append(narrative_block)
+        # ADR-120: no word match; the digest of the article goes in whenever its setting is on.
+        portrait_block, portrait_used = "", None
+        if self.portrait is not None and self.portrait.enabled():
+            portrait_block, portrait_used = self_portrait.context_block(
+                self.portrait.core, self.workspace_id, self.portrait.store.latest(self.workspace_id))
+            if portrait_block:
+                blocks.append(portrait_block)
         note_block, about_you_used = "", None
         if self.about_you is not None and self.about_you.reading_enabled(self.workspace_id):
             note_block, about_you_used = about_you_mod.context_block(
@@ -667,9 +676,11 @@ class ContextAssembler:
                 blocks.append(skill_block)
 
         # Recalled user data (not what the user asked Sai to read) is in the prompt.
-        recalled = bool(narrative_block or note_block or kn_block or learned_block or candidate_block or hl_items
+        recalled = bool(note_block or kn_block or learned_block or candidate_block or hl_items
                         or any(i.category != "LANGUAGE" for i in pc_items))
-        if recalled:
+        # ADR-120: the article's digest is recalled data for the relevance line, but it is in every turn,
+        # so it does not count as something found for this question (ADR-110 point 4).
+        if recalled or portrait_block:
             blocks.append(RELEVANCE_LINE)
         blocks.append(f"USER: {request.input}")
         prompt = "\n\n".join(blocks)
@@ -685,7 +696,8 @@ class ContextAssembler:
                 has_retrieved_sources=bool(kn_items) or bool(file_entries),
                 read_now=bool(read_sources), files=bool(file_reads),
                 # Nothing recalled and nothing the person pointed at: the answer is the model's own.
-                own_knowledge=not (recalled or selected_block or read_sources or file_reads)),
+                own_knowledge=not (recalled or selected_block or read_sources or file_reads),
+                portrait=bool(portrait_block)),
             prompt=prompt,
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             selected_context_included=request.selected_context is not None,
@@ -745,6 +757,7 @@ class ContextAssembler:
                            for e in hl_items],
             skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
             about_you_used=about_you_used,
+            portrait_used=portrait_used,
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
             query_rewrite=query_rewrite,

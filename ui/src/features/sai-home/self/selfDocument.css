@@ -57,3 +57,32 @@
 @media (max-width: 640px) {
   .sn-self-head { flex-direction: column; }
 }
+
+/* ADR-120: 「Sai 認識的你」, the article Sai writes, with each section's 依據 under it. */
+.sn-portrait { margin-top: var(--sai-space-12); }
+.sn-portrait-lead { margin: 0; font-size: var(--sai-fs-12); line-height: 1.6; color: var(--sai-text-3); }
+.sn-portrait-note { margin: var(--sai-space-8) 0 0; font-size: var(--sai-fs-12-5); color: var(--sai-text-2); }
+.sn-portrait-note.is-warn { color: var(--sai-amber); }
+.sn-portrait-empty { margin-top: var(--sai-space-12); }
+.sn-portrait-article { margin-top: var(--sai-space-14); }
+.sn-portrait-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sai-space-6) var(--sai-space-12); }
+.sn-portrait-head h2 { margin: 0; font-size: var(--sai-fs-18, 1.15rem); }
+.sn-portrait-meta { display: flex; align-items: center; gap: var(--sai-space-10); font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
+.sn-portrait-meta button { padding: var(--sai-space-2) var(--sai-space-10); border-radius: var(--sai-radius-8); border: 1px solid var(--sai-border); background: none; font: inherit; color: var(--sai-text); cursor: pointer; }
+.sn-portrait-meta button:disabled { opacity: 0.5; cursor: default; }
+.sn-portrait-sec { margin-top: var(--sai-space-16); padding-top: var(--sai-space-12); border-top: 1px solid var(--sai-border); }
+.sn-portrait-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-8); }
+.sn-portrait-sec-head h3 { margin: 0; font-size: var(--sai-fs-14, 0.95rem); }
+.sn-portrait-sec-head .sn-self-link { margin-left: auto; font-size: var(--sai-fs-12); }
+.sn-portrait-text { margin: var(--sai-space-8) 0 0; font-size: var(--sai-fs-13-5); line-height: 1.8; color: var(--sai-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sn-portrait-sentence .sn-g-chip { margin: 0 var(--sai-space-4); vertical-align: 1px; }
+.sn-portrait-say { all: unset; cursor: pointer; border-radius: var(--sai-radius-4); }
+.sn-portrait-say:hover, .sn-portrait-sentence.is-open .sn-portrait-say { background: color-mix(in srgb, var(--ce) 12%, transparent); }
+.sn-portrait-say:focus-visible { outline: 2px solid var(--ce); outline-offset: 1px; }
+.sn-portrait-sources { display: block; margin: var(--sai-space-4) 0 var(--sai-space-8); padding: var(--sai-space-6) var(--sai-space-10); border-left: 2px solid color-mix(in srgb, var(--ce) 55%, transparent); font-size: var(--sai-fs-12); line-height: 1.6; color: var(--sai-text-2); white-space: normal; }
+.sn-portrait-source { display: block; }
+.sn-portrait-proposal { margin-top: var(--sai-space-10); padding: var(--sai-space-8) var(--sai-space-12); border-radius: var(--sai-radius-8); border: 1px dashed color-mix(in srgb, var(--ce) 55%, transparent); font-size: var(--sai-fs-12-5); }
+.sn-portrait-proposal p { margin: var(--sai-space-4) 0; line-height: 1.7; }
+.sn-portrait-basis { margin-top: var(--sai-space-10); }
+.sn-portrait-basis h4 { margin: 0 0 var(--sai-space-4); font-size: var(--sai-fs-11-5); font-weight: 500; color: var(--sai-text-3); }
+.sn-portrait-rest { margin: var(--sai-space-24, 1.5rem) 0 0; font-size: var(--sai-fs-13, 0.85rem); color: var(--sai-text-2); }
