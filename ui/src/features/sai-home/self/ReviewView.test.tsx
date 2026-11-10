@@ -20,7 +20,7 @@ import type { ReviewGroup, ReviewSource } from './review'
 const item = (id: string, over: Partial<SelfDocItem> = {}): SelfDocItem => ({
   id, workspace_id: 'w', category: 'PREFERENCE', title: `標題 ${id}`, content: `內容 ${id}`, origin: 'INFERRED',
   created_at: '2026-11-08T03:00:00+00:00', updated_at: '2026-11-08T03:00:00+00:00', status: 'active', provenance: 'imported',
-  confidence: 0.87, supersedes: null, source_run_ids: [], metadata: {}, lifecycle: 'CANDIDATE', legacy_auto_admitted: false,
+  supersedes: null, source_run_ids: [], metadata: {}, lifecycle: 'CANDIDATE', legacy_auto_admitted: false,
   needs_reconfirmation: false,
   source: { provenance: 'imported', origin: 'INFERRED', thread_title: null, run_count: 0, quote: null, daily_review: false, turn: null },
   ...over,
