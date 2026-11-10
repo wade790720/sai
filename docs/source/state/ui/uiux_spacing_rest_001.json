@@ -1,6 +1,6 @@
 {
   "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10",
   "what": "Non-replica SPACE_LEFT 242 → 0: workspace.css and remaining home/docs/knowledge/skills/dev-docs/etc. moved onto --sai-space-* / --sai-radius-*. tokens.css gains 17,21,30,44,52,56,66,88,200,452,520 for existing literals. SPACE_LEFT table now only lists replica.css (375).",
-  "not_done": "features/v84/replica/replica.css SPACE_LEFT 375 deferred (UIUX-SPACING-REPLICA-001 if Owner wants it)",
+  "not_done": "replica.css cleared by SAI-369",
   "evidence": "cd ui && npm test; npm run build; python scripts/validate_docs.py on SAI-367 branch"
 }
