@@ -3,7 +3,8 @@
  *
  * 「你認識的你」 saves after a 5-second pause, on blur and when the page goes away; it never overwrites
  * another window's save, keeps the text when a save fails, does not write unchanged text, and offers back
- * unsaved text after the person left 關於你 inside the app.
+ * unsaved text after the person left 關於你 inside the app. Restoring text that started from an older version
+ * opens the conflict choices instead of saving over the other window.
  */
 import { act, type ChangeEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -229,7 +230,7 @@ describe('AboutYouNote', () => {
     expect(text()).toContain('Sai 完全不讀這一頁')
   })
 
-  it('keeps a refused text across in-app navigation and offers it back without saving it', async () => {
+  it('keeps a refused text across in-app navigation and restores it into the conflict choices', async () => {
     const { puts, setServer } = runtime({ markdown: 'old', version_id: 'v0' },
       () => ({ status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } }))
     await draw()
@@ -245,7 +246,65 @@ describe('AboutYouNote', () => {
     await act(async () => { button('恢復未儲存的內容')!.click() })
     expect(area().value).toBe('mine')
     expect(text()).not.toContain('上次離開時有一段沒有儲存的內容')
+    expect(text()).toContain('另一個視窗已經改過這一頁')
+    await wait(SAVE_PAUSE_MS * 2)
+    expect(puts).toHaveLength(1)
+  })
+
+  it('restores a draft that started from the saved version and saves it on that version', async () => {
+    const { puts } = runtime({ markdown: 'old', version_id: 'v0' })
+    sessionStorage.setItem(DRAFT, JSON.stringify({ markdown: 'mine', base_version_id: 'v0' }))
+    await draw()
+    await act(async () => { button('恢復未儲存的內容')!.click() })
+    expect(area().value).toBe('mine')
     expect(text()).toContain('有變更')
+    await wait(SAVE_PAUSE_MS)
+    expect(puts.map((p) => p.body)).toEqual([{ markdown: 'mine', base_version_id: 'v0' }])
+    expect(text()).toContain('已儲存')
+  })
+
+  it('restoring a draft after another window saved opens the conflict choices and keeps my text on request', async () => {
+    const { puts } = runtime({ markdown: 'theirs', version_id: 'v9' })
+    sessionStorage.setItem(DRAFT, JSON.stringify({ markdown: 'mine', base_version_id: 'v0' }))
+    await draw()
+    await act(async () => { button('恢復未儲存的內容')!.click() })
+    expect(area().value).toBe('mine')
+    expect(text()).toContain('另一個視窗已經改過這一頁')
+    await wait(SAVE_PAUSE_MS * 2)
+    await act(async () => { window.dispatchEvent(new Event('pagehide')) })
+    await flush()
+    expect(puts).toEqual([])
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'mine', base_version_id: 'v0' })
+    await act(async () => { button('保留我的版本')!.click() })
+    await flush()
+    expect(puts.map((p) => p.body)).toEqual([{ markdown: 'mine', base_version_id: 'v9' }])
+    expect(text()).toContain('已儲存')
+  })
+
+  it('treats a draft in the old plain-text format as of unknown version', async () => {
+    const { puts } = runtime({ markdown: 'old', version_id: 'v0' })
+    sessionStorage.setItem(DRAFT, 'mine')
+    await draw()
+    await act(async () => { button('恢復未儲存的內容')!.click() })
+    expect(area().value).toBe('mine')
+    expect(text()).toContain('另一個視窗已經改過這一頁')
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'mine' })
+    await wait(SAVE_PAUSE_MS * 2)
+    expect(puts).toEqual([])
+  })
+
+  it('typing while the offer is open answers it and keeps the typed text as the draft', async () => {
+    const { puts } = runtime({ markdown: 'old', version_id: 'v0' })
+    sessionStorage.setItem(DRAFT, JSON.stringify({ markdown: 'earlier', base_version_id: 'v0' }))
+    await draw()
+    expect(text()).toContain('上次離開時有一段沒有儲存的內容')
+    await type('old, and new typing')
+    expect(text()).not.toContain('上次離開時有一段沒有儲存的內容')
+    expect(button('恢復未儲存的內容')).toBeUndefined()
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'old, and new typing', base_version_id: 'v0' })
+    expect(area().value).toBe('old, and new typing')
+    await wait(SAVE_PAUSE_MS)
+    expect(puts.map((p) => p.body)).toEqual([{ markdown: 'old, and new typing', base_version_id: 'v0' }])
   })
 
   it('keeps an over-the-limit text across in-app navigation until it is discarded', async () => {
@@ -267,14 +326,14 @@ describe('AboutYouNote', () => {
       (n === 2 ? { status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } } : undefined)!)
     await draw()
     await type('first')
-    expect(sessionStorage.getItem(DRAFT)).toBe('first')
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'first', base_version_id: 'v0' })
     await wait(SAVE_PAUSE_MS)
     expect(text()).toContain('已儲存')
     expect(sessionStorage.getItem(DRAFT)).toBeNull()
     setServer({ markdown: 'theirs', version_id: 'v9' })
     await type('second')
     await wait(SAVE_PAUSE_MS)
-    expect(sessionStorage.getItem(DRAFT)).toBe('second')
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'second', base_version_id: 'v1' })
     await act(async () => { button('載入另一個視窗的版本')!.click() })
     await flush()
     expect(sessionStorage.getItem(DRAFT)).toBeNull()

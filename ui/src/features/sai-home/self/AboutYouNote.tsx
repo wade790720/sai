@@ -15,15 +15,35 @@ const chars = (s: string) => [...s].length
 // Leaving 關於你 inside the app fires no beforeunload, and a refused save cannot run on the way out,
 // so unsaved text also lives in this tab's sessionStorage. Storage may be blocked; the page works without it.
 const draftKey = (tenant: string) => `sai.aboutYou.draft.${tenant}`
-const readDraft = (key: string) => { try { return sessionStorage.getItem(key) } catch { return null } }
-const writeDraft = (key: string, md: string) => { try { sessionStorage.setItem(key, md) } catch { /* optional */ } }
+
+/**
+ * Unsaved text and the version it started from. `base_version_id` absent: not known (a draft stored as a
+ * plain string before the base was kept), so restoring it can never save over another window unasked.
+ */
+type Draft = { markdown: string; base_version_id?: string | null }
+
+const readDraft = (key: string): Draft | null => {
+  let raw: string | null
+  try { raw = sessionStorage.getItem(key) } catch { return null }
+  if (raw === null) return null
+  try {
+    const d = JSON.parse(raw) as Partial<Draft> | null
+    if (d && typeof d === 'object' && typeof d.markdown === 'string') {
+      const base = d.base_version_id
+      return typeof base === 'string' || base === null ? { markdown: d.markdown, base_version_id: base } : { markdown: d.markdown }
+    }
+  } catch { /* the old format: plain markdown */ }
+  return { markdown: raw }
+}
+const writeDraft = (key: string, d: Draft) => { try { sessionStorage.setItem(key, JSON.stringify({ v: 1, ...d })) } catch { /* optional */ } }
 const dropDraft = (key: string) => { try { sessionStorage.removeItem(key) } catch { /* optional */ } }
 
 /**
  * 「你認識的你」: one free-form Markdown page per tenant. It saves after a 5-second pause, on blur and
  * when the page goes away; a save names the version it started from, so a second window cannot overwrite it.
  * While the text differs from the saved text, closing or reloading the tab asks the browser to confirm, and the
- * text is kept as a draft that the page offers back the next time it opens. The draft is never saved unasked.
+ * text is kept as a draft that the page offers back the next time it opens. The draft is never saved unasked:
+ * restoring a draft that started from another version than the saved one opens the conflict choices.
  */
 export function AboutYouNote() {
   const { t } = useTranslation('saiSelf')
@@ -33,9 +53,10 @@ export function AboutYouNote() {
   const [reading, setReading] = useState(true)
   const [maxChars, setMaxChars] = useState(20000)
   const [picked, setPicked] = useState(0)
-  const [offer, setOffer] = useState<string | null>(null)
-  // Timers and unload handlers read these, so they never see a stale render.
-  const live = useRef({ value: '', saved: '', base: null as string | null, status: 'saved' as Status, key: '', offer: null as string | null })
+  const [offer, setOffer] = useState<Draft | null>(null)
+  // Timers and unload handlers read these, so they never see a stale render. `base` is the version the editor
+  // text started from; undefined (not known) only comes from a restored draft and only in the conflict state.
+  const live = useRef({ value: '', saved: '', base: null as string | null | undefined, status: 'saved' as Status, key: '', offer: null as Draft | null })
   const timer = useRef<number | null>(null)
 
   const show = (next: Status) => { live.current.status = next; setStatus(next) }
@@ -45,10 +66,10 @@ export function AboutYouNote() {
     const l = live.current
     if (!l.key || l.offer !== null) return
     if (l.value === l.saved) dropDraft(l.key)
-    else writeDraft(l.key, l.value)
+    else writeDraft(l.key, l.base === undefined ? { markdown: l.value } : { markdown: l.value, base_version_id: l.base })
   }, [])
 
-  const settle = (next: string | null) => { live.current.offer = next; setOffer(next) }
+  const settle = (next: Draft | null) => { live.current.offer = next; setOffer(next) }
 
   /** `offerDraft`: on opening the page, a draft that differs from the saved page is offered back, never saved. */
   const load = useCallback(async (offerDraft: boolean) => {
@@ -57,7 +78,7 @@ export function AboutYouNote() {
       const md = data.note?.markdown ?? ''
       const key = draftKey(data.tenant_id)
       const draft = offerDraft ? readDraft(key) : null
-      const pending = draft !== null && draft !== md ? draft : null
+      const pending = draft !== null && draft.markdown !== md ? draft : null
       live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
       remember()
       setValue(md); setOffer(pending); setReading(data.reading_enabled); setMaxChars(data.max_chars); setStatus('saved'); setLoaded('ready')
@@ -70,7 +91,7 @@ export function AboutYouNote() {
   const save = useCallback(async (keepalive = false) => {
     if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null }
     const l = live.current
-    if (l.status === 'conflict' || l.status === 'saving' || l.status === 'tooLong') return
+    if (l.status === 'conflict' || l.status === 'saving' || l.status === 'tooLong' || l.base === undefined) return
     if (l.value === l.saved) { if (l.status !== 'saved') show('saved'); return }
     const sent = l.value
     show('saving')
@@ -88,6 +109,8 @@ export function AboutYouNote() {
   }, [remember])
 
   const onChange = (md: string) => {
+    // Typing while the offer is open answers it: the editor text becomes the draft, so nothing typed is lost.
+    if (live.current.offer !== null) settle(null)
     live.current.value = md
     setValue(md)
     remember()
@@ -136,7 +159,13 @@ export function AboutYouNote() {
     const draft = live.current.offer
     if (draft === null) return
     settle(null)
-    onChange(draft)
+    if (draft.base_version_id === live.current.base) { onChange(draft.markdown); return }
+    // Another window saved since this text was written (or the draft does not say): ask, never save over it.
+    live.current.value = draft.markdown
+    live.current.base = draft.base_version_id
+    setValue(draft.markdown)
+    show('conflict')
+    remember()
   }
 
   const discardDraft = () => { settle(null); remember() }
