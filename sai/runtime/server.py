@@ -42,7 +42,7 @@ from sai.knowledge.workspace_store import (
     safe_scope_dir,
 )
 from sai.models import call_log, provider_settings, usage
-from sai.models.provider_keys import control_view, enabled_forced_by, list_key_status, save_keys
+from sai.models.provider_keys import control_view, enabled_forced_by, list_key_status, remove_keys, save_keys
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
@@ -3652,8 +3652,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path in ("/v1/providers/keys", "/providers/keys"):
             # Accept { openai, anthropic, kimi, groq } or env-name keys.
             # A newline in a value is a second env line; reject it before reload.
+            # {"remove": ["tavily"]} drops a key; everything else is a key to save.
+            remove = data.get("remove") or []
+            if not isinstance(remove, list):
+                self._json(400, {"ok": False, "error": "remove_must_be_list"})
+                return
             try:
-                result = save_keys({str(k): str(v) for k, v in data.items() if v is not None})
+                removed = remove_keys(remove)
+                result = save_keys({str(k): str(v) for k, v in data.items() if v is not None and k != "remove"})
+                result["removed"] = removed
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return

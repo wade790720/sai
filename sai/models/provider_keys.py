@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from sai.models.secrets import get_api_key, is_configured, upsert_env_local
+from sai.models.secrets import get_api_key, is_configured, remove_env_local, upsert_env_local
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,16 @@ PROVIDER_KEY_SLOTS: tuple[ProviderKeySlot, ...] = (
         provider="cerebras",
         docs_url="https://cloud.cerebras.ai/",
         note="Free daily tokens · data goes to Cerebras (api.cerebras.ai)",
+    ),
+    # Web search, not a model: no router provider has this name. Same file, same rules.
+    ProviderKeySlot(
+        id="tavily",
+        label="Tavily",
+        env="TAVILY_API_KEY",
+        tier="free",
+        provider="tavily",
+        docs_url="https://app.tavily.com/",
+        note="Web search · 1,000 free credits a month · queries go to api.tavily.com",
     ),
 )
 
@@ -351,3 +361,19 @@ def save_keys(updates: dict[str, str]) -> dict[str, Any]:
         "unknown": unknown,
         "providers": list_key_status(),
     }
+
+
+def remove_keys(ids: list[str]) -> list[str]:
+    """Drop allowlisted keys from `.env.local` (the person's 移除). Returns the slot ids removed.
+
+    A key set in the system environment or in `.env` stays; the status read after
+    this call says so instead of claiming it is gone.
+    """
+    removed: list[str] = []
+    for raw in ids:
+        slot = slot_for(str(raw))
+        if slot is None:
+            raise ValueError(f"unknown key slot: {raw}")
+        remove_env_local(slot.env)
+        removed.append(slot.id)
+    return removed

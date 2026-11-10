@@ -1223,7 +1223,7 @@ export async function runtimeProviderLogout(id: string): Promise<ControlCenter> 
 /** Save allowlisted keys to local `.env.local` via Sai runtime. Never store in browser. */
 export async function runtimeSaveProviderKeys(
   keys: Partial<
-    Record<'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras', string>
+    Record<'openai' | 'anthropic' | 'kimi' | 'groq' | 'qwen' | 'nvidia' | 'cerebras' | 'tavily', string>
   >,
 ): Promise<{
   ok: boolean
@@ -1234,6 +1234,14 @@ export async function runtimeSaveProviderKeys(
   return fetchJson('/v1/providers/keys', {
     method: 'POST',
     body: JSON.stringify(keys),
+  })
+}
+
+/** Drop allowlisted keys from local `.env.local`. A key set in the system environment stays. */
+export async function runtimeRemoveProviderKeys(ids: 'tavily'[]): Promise<{ ok: boolean; removed: string[] }> {
+  return fetchJson('/v1/providers/keys', {
+    method: 'POST',
+    body: JSON.stringify({ remove: ids }),
   })
 }
 

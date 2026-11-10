@@ -201,7 +201,15 @@
     "reflex_domain_names": "Plain names for Domains",
     "reflex_domain_namesLead": "When on, you can ask for everyday names for a Domain. Sai sends the Domain's name, its description and up to 5 note titles to your model provider, and the proposed names to TypeSafe's Jev. Nothing changes until you pick a name.",
     "portrait": "“As Sai knows you”",
-    "portraitLead": "Sai uses the model you chose to read your personal context, what you said and “As you know yourself”, and writes an article. Every chat carries a short version. Off: no model call, and chats do not carry it."
+    "portraitLead": "Sai uses the model you chose to read your personal context, what you said and “As you know yourself”, and writes an article. Every chat carries a short version. Off: no model call, and chats do not carry it.",
+    "searchKey": "Tavily key",
+    "searchKeyPlaceholder": "Paste your Tavily API key",
+    "searchKeyEdit": "Edit Tavily key",
+    "searchKeyRemove": "Remove",
+    "searchKeyRemoveLabel": "Remove Tavily key",
+    "searchKeyRemoved": "Key removed",
+    "searchKeyStillSet": "The key is set in the system environment. Sai can't remove it.",
+    "searchKeyNone": "Without a key, Sai never searches the web."
   },
   "settings": {
     "title": "Settings",
