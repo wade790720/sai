@@ -1,6 +1,6 @@
 /** Spacing steps that exist as `--sai-space-N` in design/tokens.css. */
 export const SPACE_STEPS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 34, 36, 40, 48, 60, 72, 84, 90, 96,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 32, 34, 36, 40, 48, 60, 72, 84, 90, 96,
 ] as const
 
 export type Space = (typeof SPACE_STEPS)[number]

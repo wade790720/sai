@@ -719,7 +719,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
             chain: (refinePreview.chain || []).join(t('library.listSep')) || (refinePreview.model || '—'),
             calls: refinePreview.calls,
           })}</p>
-          <label className="lcheck">
+          <label className="tg">
             <input type="checkbox" checked={refineAgree} onChange={(e) => setRefineAgree(e.target.checked)} data-testid="v85-refine-agree" />
             {t('library.src.refineAgree')}
           </label>
