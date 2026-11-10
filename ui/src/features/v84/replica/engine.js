@@ -275,6 +275,7 @@ const NS='http://www.w3.org/2000/svg',SV=$('#map'),WORLD=$('#world');
 let TLRESET=null,INTAKE=null,GTLTEXT=null;
 function el(tag,at,par){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(par)par.appendChild(e);return e}
 const ORBITS=[[300,'近 · 關係深'],[430,'中 · 有往來'],[565,'遠 · 關係淺']];
+let ORBL=[];
 function arcPath(r,a0,a1){const p=a=>[(Math.cos(a*Math.PI/180)*r).toFixed(1),(Math.sin(a*Math.PI/180)*r*.92).toFixed(1)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${(r*.92).toFixed(1)} 0 0 1 ${x1} ${y1}`}
 function pos(d){const o=d.orb,a=d.ang*Math.PI/180,h=d.side==='you'?YOU:SAI;d.o=o;d.x=h.x+Math.cos(a)*o;d.y=h.y+Math.sin(a)*o*(d.side==='you'?1:.92)}
 function att(d){if(d.side==='you')return 1;return Math.max(.26,Math.min(1,1.3-(d.o-300)/480))}
@@ -293,7 +294,7 @@ function buildMap(){
  defs.innerHTML=`<radialGradient id="og" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e4ddff"/><stop offset=".3" stop-color="#a596ff"/><stop offset=".75" stop-color="#5141c4"/><stop offset="1" stop-color="#2b2273"/></radialGradient>
 <radialGradient id="og2"><stop offset=".45" stop-color="#8f7dff" stop-opacity=".28"/><stop offset="1" stop-color="#8f7dff" stop-opacity="0"/></radialGradient>`;
  const gO=el('g',{},WORLD),gS=el('g',{},WORLD),gB=el('g',{},WORLD),gD=el('g',{id:'gdist'},WORLD),gH=el('g',{},WORLD);el('g',{id:'fx'},WORLD);
- ORBITS.forEach(([r],i)=>{el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;el('text',{x:(Math.cos(a)*r-8).toFixed(1),y:(Math.sin(a)*r*.92-10).toFixed(1),class:'orbl','text-anchor':'end'},gO).textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])})
+ ORBL=[];ORBITS.forEach(([r],i)=>{el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;const t=el('text',{x:(Math.cos(a)*r-8).toFixed(1),y:(Math.sin(a)*r*.92-10).toFixed(1),class:'orbl','text-anchor':'end'},gO);t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i]);ORBL.push(t)})
  el('text',{x:330,y:-360,class:'cap','data-i18n':'map.knowledge'},gO);
  el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
  for(const d of ALL)d.sp=el('line',{class:'spoke'+(d.side==='you'?' you':'')},gS);
@@ -1014,6 +1015,7 @@ function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[da
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
  ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
 function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSince();
+ ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
  for(const d of DIST)for(const t of d.topics){if(t[0].startsWith('re_'))t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
