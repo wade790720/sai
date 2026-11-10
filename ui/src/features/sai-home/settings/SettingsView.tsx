@@ -7,6 +7,7 @@ import { SandboxSettings } from '../sandbox/Sandbox'
 import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
+import { Panel, Stack } from '../../../components/layout'
 import { ArchiveFolder } from './ArchiveFolder'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
@@ -59,14 +60,14 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
             : null}
       />
 
-      <section aria-labelledby="sn-set-lang">
+      <Stack gap={6} as="section" aria-labelledby="sn-set-lang">
         <h2 id="sn-set-lang">{t('language.title')}</h2>
         <LanguageSwitcher className="sn-set-lang" />
-      </section>
+      </Stack>
 
       <ArchiveFolder />
 
-      <section aria-labelledby="sn-set-out">
+      <Panel gap={10} aria-labelledby="sn-set-out">
         <h2 id="sn-set-out">{t('outbound.title')}</h2>
         <OutboundSwitches />
         {/* Not a switch: the video page is opened by the person, and this says what that connects to. */}
@@ -76,7 +77,7 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
             <span>{t('outbound.videoLead')}</span>
           </div>
         </div>
-      </section>
+      </Panel>
 
       <section aria-labelledby="sn-set-ext">
         <h2 id="sn-set-ext">{t('extension.title')}</h2>

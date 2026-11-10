@@ -313,7 +313,7 @@
 .sai-drawer__field select {
   -webkit-appearance: none;
   appearance: none;
-  padding-right: 36px;
+  padding-right: var(--sai-space-36);
   background-color: rgb(var(--sai-black-rgb) / 0.35);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8L9.5 4.5' stroke='%239aa0a6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -350,7 +350,7 @@
   border: 1px solid rgb(var(--sai-accent-rgb) / 0.35);
   background: var(--sai-accent-dim);
   color: var(--sai-accent-soft);
-  padding: 9px var(--sai-space-16);
+  padding: var(--sai-space-9) var(--sai-space-16);
   font-size: var(--sai-fs-13);
   font-family: inherit;
   cursor: pointer;

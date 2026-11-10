@@ -4,7 +4,7 @@
   align-items: center;
   border: 1px solid color-mix(in srgb, var(--sai-border, #2a3534) 80%, transparent);
   border-radius: var(--sai-radius-4);
-  padding: 1px;
+  padding: var(--sai-space-1);
   background: color-mix(in srgb, var(--sai-panel, #0c1212) 70%, transparent);
 }
 
@@ -16,7 +16,7 @@
   font: inherit;
   font-size: var(--sai-fs-11);
   letter-spacing: 0.04em;
-  padding: 3px 7px;
+  padding: var(--sai-space-3) var(--sai-space-7);
   border-radius: var(--sai-radius-3);
   cursor: pointer;
   line-height: 1.2;
