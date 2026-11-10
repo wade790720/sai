@@ -1,7 +1,12 @@
-# Sai
+# Sai — what never belongs in git
+# Canonical product truth lives in docs/source/ (SPEC, LOG, STATE, ADRs), not under data/.
+
+# --- secrets (keys only via env / .env.local) ---
 .env
 .env.local
 .env.*.local
+
+# --- Python ---
 .venv/
 venv/
 __pycache__/
@@ -16,114 +21,64 @@ build/
 .ruff_cache/
 .coverage
 htmlcov/
-*.log
-data/cache/*
-!data/cache/.gitkeep
-data/logs/*
-!data/logs/.gitkeep
-data/events/*
-!data/events/.gitkeep
-data/outcomes/*
-!data/outcomes/.gitkeep
-data/reviews/*
-!data/reviews/.gitkeep
-# INTAKE-COLLECTION-001: uploaded collections (blobs, state, temp) are Workspace data
-data/collections/*
-data/proposals/*
-!data/proposals/.gitkeep
-data/conversations/*
-!data/conversations/.gitkeep
-# ADR-064: the person's highlights and notes are private data.
-data/highlights/**
-# ADR-065: daily plans and reviews are private data.
-data/daily/**
-# ADR-067: captured transcripts and the capture pairing are private data.
-data/capture/**
-# ADR-068: installed and grown skills are the person's data.
-data/skills/**
-# ADR-069: the sandbox root (demo data, reset at will).
-data/sandbox/**
-# Reflex shadow comparisons are written by the running Workspace.
-data/reflex/**
-data/knowledge/staging/**
-# Fetched connector content — the person's own material from Notion etc.
-data/connectors/**
-!data/knowledge/staging/.gitkeep
-data/knowledge/workspace/**
-# Derived data: the vector index of hybrid retrieval, rebuilt from the sources.
-data/knowledge/vector_index/**
-!data/knowledge/workspace/.gitkeep
-# LIVING-004R.2: human-supplied Source aliases (the person's own labels).
-data/knowledge/source_aliases/**
-data/memory/records/*
-!data/memory/records/.gitkeep
-data/memory/personal/*
-!data/memory/personal/.gitkeep
-data/context/*
-!data/context/.gitkeep
-# Keep memory schema but ignore runtime DB dumps if needed
 *.db
 *.db-journal
+*.log
+
+# --- Node / UI ---
+node_modules/
+ui/dist/
+# Regenerated before dev/build/test; tracking only caused diffs and merge conflicts.
+ui/src/generated/docs.bundle.json
+
+# --- editors / OS ---
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 *.swp
-node_modules/
-ui/dist/
-sai.egg-info/
-
-# RUNTIME-SETTINGS-002 / LIVING-003: local, personal, never committed
-data/settings/*
-data/usage/*
-data/cognition/*
-data/runtime/*
-
-# SAI-302 change log: Workspace knowledge events for this machine only.
-data/changes/*
-!data/changes/.gitkeep
-
-# WORLD-001A/B/C: Personal World — Self items, Domain Signals/Candidates,
-# Placements. Real personal data about the user; never committed. Found
-# missing during WORLD-001E's pre-enable git-safety audit, before any real
-# write had ever landed here (data/world/ did not exist yet on disk).
-data/world/*
-
-# WORLD-001E.1: Personal World reset/restore snapshots — full copies of the
-# above real personal data plus manifest.json/audit.jsonl (actor, counts,
-# never secrets). Same reasoning as data/world/* above.
-data/world_snapshots/*
-
-# WORLD-001E.2: post-turn cognition job ledger — holds each turn's own
-# user_text/assistant_text (see sai/runtime/cognition_job.py's own docstring
-# for why), real personal conversation content. Same reasoning as
-# data/world/* above.
-data/cognition_jobs/*
-# RUNTIME-CHAT-003A: uploaded attachments — raw bytes, registry, temp. Never committed.
-data/attachments/**
-
-# Research runs (sai/runtime/research.py): each run's request, thread id,
-# sources and claims — real personal conversation content. Never committed.
-data/research/*
-
-# Report evidence (DOCS-PRUNE-001): screenshots, recordings, JSON and QA scripts live in
-# side-session-notes or the evidence archive, not in git. Reports keep their .md and link out.
-# A key screenshot that a report must keep needs `git add -f`.
-docs/reports/**/evidence/
-docs/reports/*/**
-!docs/reports/*/**/
-!docs/reports/*/**/*.md
-
-# Git Bash crash dumps (bash.exe.stackdump).
 *.stackdump
 
-# local tool output (graphify repo graphs, archify diagrams)
+# --- local scratch and tool output (not product) ---
+.audit/
+.scratch/
+.sai-fixtures/
+.fx/
 graphify-out/
 sai/graphify-out/
 .archify/
 
-# Roots written by scripts/ui_fixtures.py (the sai-ui-volumes launch)
-.sai-fixtures/
-# Generated before dev, build and test by scripts/build_docs_bundle.py; its generated_at
-# changes every run, so tracking it only made diffs and merge conflicts.
-ui/src/generated/docs.bundle.json
+# --- Workspace runtime data (personal / per-machine): default deny ---
+# Keep only shipped fixtures/examples (tests read them) and a few directory
+# placeholders. Do NOT use !data/**/.gitkeep — runtime trees under staging create
+# their own .gitkeep and would otherwise re-enter git status.
+data/**
+!data/**/
+!data/cache/.gitkeep
+!data/changes/.gitkeep
+!data/context/.gitkeep
+!data/conversations/.gitkeep
+!data/dev/.gitkeep
+!data/events/.gitkeep
+!data/letter/.gitkeep
+!data/logs/.gitkeep
+!data/memory/.gitkeep
+!data/memory/personal/.gitkeep
+!data/memory/records/.gitkeep
+!data/outcomes/.gitkeep
+!data/proposals/.gitkeep
+!data/reviews/.gitkeep
+!data/knowledge/staging/.gitkeep
+!data/knowledge/workspace/.gitkeep
+!data/knowledge/fixtures/
+!data/knowledge/fixtures/**
+!data/knowledge/examples/
+!data/knowledge/examples/**
+
+# --- report evidence (DOCS-PRUNE-001) ---
+# Screenshots / recordings / JSON stay out; reports keep their .md. Force-add a
+# key screenshot with `git add -f` only when a report must embed one.
+docs/reports/**/evidence/
+docs/reports/*/**
+!docs/reports/*/**/
+!docs/reports/*/**/*.md
