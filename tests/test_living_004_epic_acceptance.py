@@ -161,28 +161,35 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
                for r in (r_ui, r_noperm, r_nocons, resp))
     assert resp.metadata["turn"]["post_turn_status"] == "not_applicable"
 
-    # G8 — an explicit user action creates a CLAIM with immutable current-run provenance
-    c = core.research_claim_propose(rid, 0)["candidate"]
-    pay = c["payload"]
-    assert c["kind"] == "CLAIM" and c["status"] == "CANDIDATE" and c["schema_version"] == 1
-    assert [s["cite_id"] for s in pay["sources"]] == ["S1", "S2", "S4"]  # S3 (injection) and S9 excluded
-    assert {s["acquisition_mode"] for s in pay["sources"]} == {"FRESH_FETCH", "SEARCH_DISCOVERY"}
-    assert pay["consent"]["search"]["provider"] == "tavily"  # the search that actually happened
-    assert pay["consent"]["knowledge_write"] == "EXPLICIT_USER_PROPOSAL"
-    assert core.research_claim_propose(rid, 0)["existing"] is True and len(cands.list(limit=100)) == 1
+    # G8 — an explicit user action writes a claim-store candidate with research evidence
+    from sai.knowledge.claims import ClaimStore
 
-    # G9 — a material edit keeps the old evidence only as lineage
-    v = core.growth.revise(c["id"], fields={"statement": "Culex mosquitoes are my city's main WNV vector."},
-                           expected_revision=0)
-    assert v["provenance"]["origin"] == "USER_STATEMENT" and v["payload"]["evidence_scope"] == "ORIGINAL_CLAIM_ONLY"
-    assert v["provenance"]["revised_from"]["support"] and v["grounding"] is None
-    assert v["payload"]["sources"] == pay["sources"]
+    out = core.research_claim_propose(rid, 0)
+    c, claim = out["candidate"], out["claim"]
+    assert c["kind"] == "CLAIM" and c["status"] == "CANDIDATE" and claim["id"] == c["id"]
+    cites = {
+        e["ref"]["research"]["cite_id"]
+        for side in (claim["support"], claim["counter"])
+        for e in side
+        if e["ref"].get("research") and e["ref"]["research"].get("cite_id")
+    }
+    assert cites == {"S1", "S2", "S4"}  # S3 (injection) and S9 excluded
+    assert "S3" not in cites and "S9" not in cites
+    assert core.research_claim_propose(rid, 0)["existing"] is True
+    assert cands.list(limit=100) == []  # no CandidateKind.CLAIM rows
+    store = ClaimStore.for_library(core.library)
+    assert len(store.read(status={"candidate", "confirmed"})[0]) == 1
 
-    # G10 — review and promotion stay separate human acts; CLAIMs are not recalled
-    assert v["status"] == "CANDIDATE"
-    done = core.growth.confirm(c["id"], expected_revision=1)
-    assert done["status"] == "CONFIRMED" and done["payload"]["confirmation_means"] == "USER_ADOPTION"
-    assert CandidateKind.CLAIM not in RECALLABLE_KINDS
+    # G9 — a material edit while reviewing stays a candidate (does not adopt)
+    edited = store.act(claim["id"], "edit", claim["version"],
+                       text="Culex mosquitoes are my city's main WNV vector.")
+    assert edited.status == "candidate" and "city" in edited.text
+
+    # G10 — confirm is a separate Owner act; research claims are not recalled as candidates
+    done = store.act(claim["id"], "confirm", edited.version)
+    assert done.status == "confirmed"
+    assert not hasattr(CandidateKind, "CLAIM")
+    assert "CLAIM" not in {k.value for k in RECALLABLE_KINDS}
 
     # G11 — events tell the truth: search only where a request was sent, one terminal each
     t = _types(core, resp.run_id)
@@ -202,8 +209,11 @@ def test_user_urls_only_need_no_search_consent_and_still_save(tmp_path: Path) ->
     rid = resp.metadata["research"]["research_run_id"]
     run = core.research.store.get(rid)
     assert tavily.queries == [] and run["search"]["requested"] is False and "NO_SEARCH" in run["limitations"]
-    c = core.research_claim_propose(rid, 0)["candidate"]
-    assert c["payload"]["consent"] == {"search": "NOT_APPLICABLE", "knowledge_write": "EXPLICIT_USER_PROPOSAL"}
+    preview = core.research_claim_preview(rid, 0)
+    assert preview["consent"] == {"search": "NOT_APPLICABLE", "knowledge_write": "EXPLICIT_USER_PROPOSAL"}
+    out = core.research_claim_propose(rid, 0)
+    assert out["existing"] is False and out["claim"]["status"] == "candidate"
+    assert cands.list(limit=100) == []
 
 
 def test_replay_restart_and_history_are_never_new_evidence(tmp_path: Path) -> None:

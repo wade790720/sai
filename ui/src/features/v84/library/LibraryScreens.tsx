@@ -25,7 +25,7 @@ import {
 } from './model'
 import type { LibraryStore } from './useLibraryData'
 import { MockBlock } from '../mock'
-import { SummaryVersions, TopicClaims } from './TopicReview'
+import { LibraryClaims, SummaryVersions, TopicClaims } from './TopicReview'
 import { RetrievalConsent } from './RetrievalConsent'
 import './library.css'
 
@@ -171,6 +171,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
           : <p className="lnone">{t('library.home.needNone')}</p>}
       </div>
       <RetrievalConsent />
+      <LibraryClaims title={(id) => lib.source(id)?.title ?? id} />
       <h3 className="sh" data-n="lshelves">{t('library.home.shelves')}</h3>
       {rows.length === 0 && <p className="lnone">{t('library.home.emptyShelves')}</p>}
       {rows.map((d) => (

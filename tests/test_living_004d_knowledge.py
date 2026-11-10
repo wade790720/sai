@@ -69,7 +69,7 @@ def test_preview_is_read_only_and_explains_everything(tmp_path: Path) -> None:
     assert p["claim"] == CLAIM and p["wording"] == CLAIM and p["edited"] is False
     assert p["eligible"] is True and p["reasons"] == []
     assert p["can_save"] is True and p["save_blocked"] is None and p["proposed_candidate_id"] is None
-    assert p["would_be"] == {"kind": "CLAIM", "status": "CANDIDATE"}
+    assert p["would_be"] == {"kind": "CLAIM", "status": "candidate"}
     assert p["provenance"]["origin"] == "SOURCE_GROUNDED" and p["provenance"]["support"]
     assert {e["cite_id"] for e in p["supporting"]} == {"S1", "S2"} and p["challenging"] == []
     assert p["relation_origin"] == "MODEL_DERIVED" and p["external_verification"] == "NOT_PERFORMED"

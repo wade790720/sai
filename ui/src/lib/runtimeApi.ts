@@ -2754,7 +2754,7 @@ export async function runtimeSummaryVersions(subjectId: string, language = ''): 
 }
 
 export type ClaimStatus = 'candidate' | 'confirmed' | 'rejected' | 'retired' | 'archived'
-export type ClaimAction = 'confirm' | 'correct' | 'reject' | 'retire' | 'archive' | 'restore'
+export type ClaimAction = 'confirm' | 'correct' | 'edit' | 'reject' | 'retire' | 'archive' | 'restore'
 export type ClaimBucket = 'support' | 'quote_only' | 'mismatch' | 'counter'
 
 export interface ClaimEvidenceView {
@@ -2795,6 +2795,11 @@ export async function runtimeTopicClaims(topicId: string, all = false): Promise<
   return fetchJson(`/v1/claims?topic_id=${encodeURIComponent(topicId)}${all ? '&status=all' : ''}`)
 }
 
+/** Library-wide claim list (SAI-320): research saves and topic claims without a topic filter. */
+export async function runtimeLibraryClaims(all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity }> {
+  return fetchJson(`/v1/claims?scope=library${all ? '&status=all' : ''}`)
+}
+
 export interface ClaimVersionRow { version: number; text: string; status: ClaimStatus; event: string; by: 'sai' | 'owner'; at: string }
 
 /** Every version of one claim, oldest first. */
@@ -2804,7 +2809,7 @@ export async function runtimeClaimVersions(id: string): Promise<ClaimVersionRow[
 
 /** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context. */
 export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string): Promise<TopicClaim> {
-  const body = action === 'correct' ? { version, text } : { version }
+  const body = action === 'correct' || action === 'edit' ? { version, text } : { version }
   return (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim
 }
 
