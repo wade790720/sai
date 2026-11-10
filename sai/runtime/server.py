@@ -1629,7 +1629,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if len(rest) == 2 and rest[0] == "sections":
                 version = self_portrait.edit_section(core.portrait.store, tenant, rest[1], data)
             elif len(rest) == 3 and rest[0] == "sections" and rest[2] == "proposal":
-                version = self_portrait.answer_proposal(core.portrait.store, tenant, rest[1], data)
+                version = self_portrait.answer_proposal(core, tenant, rest[1], data)
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return

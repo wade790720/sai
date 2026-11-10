@@ -202,6 +202,11 @@ GROUNDING_OWN_KNOWLEDGE = (
     f"{GROUNDING_NO_SOURCES}"
 )
 
+# With the own-knowledge text above, which says no user data is here: the digest of 「Sai 認識的你」 still is.
+GROUNDING_PORTRAIT_BACKGROUND = (
+    "BACKGROUND. 上面可能有 Sai 對使用者的摘要。它只是背景，不是這一題找到的資料，也不是來源：不要引用它，不要把它當成回答的依據。"
+)
+
 # Recall is loose, so the model is told that recalled data may be off-topic.
 RELEVANCE_LINE = "RELEVANCE. 若上面的資料與問題無關，忽略它們，不要為了用而用，也不要引用。"
 
@@ -353,7 +358,7 @@ class ContextAssembler:
         self.answer_then_relate = answer_then_relate
 
     def _system_prompt(self, *, has_retrieved_sources: bool = False, read_now: bool = False,
-                       files: bool = False, own_knowledge: bool = False) -> str:
+                       files: bool = False, own_knowledge: bool = False, portrait: bool = False) -> str:
         """The canonical system prompt.
 
         `has_retrieved_sources` is what makes the grounding rule honest rather
@@ -369,6 +374,8 @@ class ContextAssembler:
             grounding = f"{grounding}\n{GROUNDING_FILES}"
         if own_knowledge:
             grounding = GROUNDING_OWN_KNOWLEDGE
+            if portrait:
+                grounding = f"{grounding}\n{GROUNDING_PORTRAIT_BACKGROUND}"
         return (
             f"{DEFAULT_SYSTEM}\n"
             f"Name: {self.identity.name}. Role: {self.identity.role}. "
@@ -689,7 +696,8 @@ class ContextAssembler:
                 has_retrieved_sources=bool(kn_items) or bool(file_entries),
                 read_now=bool(read_sources), files=bool(file_reads),
                 # Nothing recalled and nothing the person pointed at: the answer is the model's own.
-                own_knowledge=not (recalled or selected_block or read_sources or file_reads)),
+                own_knowledge=not (recalled or selected_block or read_sources or file_reads),
+                portrait=bool(portrait_block)),
             prompt=prompt,
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             selected_context_included=request.selected_context is not None,

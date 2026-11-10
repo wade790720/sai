@@ -275,7 +275,7 @@ class PersonalWorldResetService:
         return counts
 
     def _portrait_files(self) -> dict[str, Path]:
-        return self.portrait.tenant_files(self.workspace_id) if self.portrait is not None else {}
+        return self.portrait.owned_files(self.workspace_id) if self.portrait is not None else {}
 
     def _owns_note(self, row: dict[str, Any]) -> bool:
         # A row with no stamp belongs to the legacy Workspace (ADR-062), as the repository reads it.

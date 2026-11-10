@@ -122,14 +122,14 @@ class CognitionWorker:
                 self._stop_event.wait(self._poll_interval_s)
 
     def _idle(self) -> None:
-        """ADR-120: with the queue empty, 「Sai 認識的你」 checks whether it is due. The first idle pass after
+        """With the queue empty, 「Sai 認識的你」 checks whether it is due. The first idle pass after
         start() checks at once, so an update missed while the runtime was off runs then. A write runs on its
         own short thread, so this loop and a world reset never wait for a model."""
         portrait = getattr(self._core, "portrait", None)
         if portrait is None:
             return
         try:
-            portrait.tick()
+            portrait.tick(stopping=self._stop_event.is_set)
         except Exception:  # noqa: BLE001 — the article must never stop the worker
             log.exception("portrait tick failed")
 

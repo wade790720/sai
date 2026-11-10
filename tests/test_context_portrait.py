@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from sai.runtime.about_you import PORTRAIT_ENABLED
-from sai.runtime.context import GROUNDING_OWN_KNOWLEDGE, RELEVANCE_LINE
+from sai.runtime.context import GROUNDING_OWN_KNOWLEDGE, GROUNDING_PORTRAIT_BACKGROUND, RELEVANCE_LINE
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest
 from sai.runtime.self_portrait import (
@@ -110,6 +110,20 @@ def test_the_digest_is_not_something_found_for_the_question(stores):  # noqa: F8
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
     assembled = _prompt(core)
     assert "使用者寫的段落。" in assembled.prompt and GROUNDING_OWN_KNOWLEDGE in assembled.system
+    # The own-knowledge text says no user data is here, so one more clause names the digest as background only.
+    assert GROUNDING_PORTRAIT_BACKGROUND in assembled.system
+    stores["about_you"].set_setting(WS, PORTRAIT_ENABLED, False)
+    assert GROUNDING_PORTRAIT_BACKGROUND not in _prompt(core).system
+
+
+def test_cite_markers_never_reach_the_digest(stores):  # noqa: F811
+    settled = item(stores, "沉澱", "決策前需要時間沉澱")
+    pc = Cite("pc", id=settled.id)
+    _version(stores, (Section("sec_a", "h", AUTHOR_SAI, 1, (_s("確認句（c1、p3）。", pc), _s("另一句[c1, m2]。", pc),
+                                                            _s("第三句【m2】。", pc))),))
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
+    block = _prompt(core).prompt.split(CONTEXT_HEADER + "\n", 1)[1].split("\n\n", 1)[0]
+    assert block.splitlines() == ["確認句。", "另一句。", "第三句。"]
 
 
 def test_a_chat_turn_records_that_it_carried_the_digest(stores):  # noqa: F811

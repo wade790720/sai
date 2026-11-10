@@ -89,11 +89,13 @@ def stores(tmp_path: Path) -> dict[str, Any]:
                 portrait=PortraitStore(persist=True, persist_dir=tmp_path / "portrait"))
 
 
-def make_core(stores: dict[str, Any], reply: Reply, ws: str = WS, **kw: Any) -> tuple[SaiCore, _Stub]:
+def make_core(stores: dict[str, Any], reply: Reply, ws: str = WS, *, persist_world: bool = False,
+              **kw: Any) -> tuple[SaiCore, _Stub]:
     stub = _Stub(reply, **kw)
     router = ModelRouter()
     router.providers = {"mock": stub}
-    return SaiCore(router=router, prefer_mock=True, development_mode=True, workspace_id=ws, **stores), stub
+    return SaiCore(router=router, prefer_mock=True, development_mode=True, workspace_id=ws,
+                   persist_world=persist_world, **stores), stub
 
 
 def run(core: SaiCore, trigger: str = "button", locale: str = "zh-TW") -> dict[str, Any]:
@@ -136,9 +138,12 @@ def age_runs(core: SaiCore, hours: float) -> None:
 
 
 def tick(core: SaiCore) -> None:
-    core.portrait._last_check = None
-    core.portrait.tick()
+    core.portrait.tick(force_check=True)
     core.portrait.wait()
+
+
+def answer(core: SaiCore, section_id: str, data: dict[str, Any]) -> PortraitVersion:
+    return answer_proposal(core, WS, section_id, data)
 
 
 # --- the switch, the 24-hour rule and unchanged inputs ------------------------------------
@@ -410,7 +415,7 @@ def test_an_edited_section_is_never_rewritten_and_a_proposal_needs_propose(store
     assert sec.text == "我自己寫的。" and sec.proposal is not None and sec.proposal.text == "Sai 的新寫法。"
     assert view(core)["sections"][0]["proposal"] == {"heading": "工作", "text": "Sai 的新寫法。"}
 
-    dismissed = answer_proposal(core.portrait.store, WS, work.id, {"action": "dismiss", "base_rev": sec.rev})
+    dismissed = answer(core, work.id, {"action": "dismiss", "base_rev": sec.rev})
     assert dismissed.kind == "PROPOSAL_DISMISSED" and dismissed.section(work.id).proposal is None
     # The same inputs do not bring the same proposal back.
     item(stores, "新事三", "再一件")
@@ -430,7 +435,7 @@ def test_accepting_a_proposal_keeps_the_section_the_persons(stores):
                                        "sentences": [{"text": "提案。", "cites": [code_for(p, "沉澱")]}]}]})
     run(core)
     sec = latest(core).section(work.id)
-    accepted = answer_proposal(core.portrait.store, WS, work.id, {"action": "accept", "base_rev": sec.rev})
+    accepted = answer(core, work.id, {"action": "accept", "base_rev": sec.rev})
     after = accepted.section(work.id)
     assert (accepted.kind, after.author, after.text, after.proposal, after.sentences) == (
         "PROPOSAL_ACCEPTED", AUTHOR_USER, "提案。", None, ())
@@ -569,17 +574,14 @@ def test_tenant_ids_cannot_leave_the_folder(stores):
             store.tenant_files(bad)
 
 
-def test_a_reset_deletes_this_tenant_only_and_restore_brings_it_back(stores, tmp_path):
+def test_a_reset_deletes_this_tenant_only_and_restore_brings_it_back(stores):
     item(stores, "沉澱", "決策前需要時間沉澱")
     item(stores, "別人", "B 的事", ws=OTHER)
-    core_a, _ = make_core(stores, reply_citing("沉澱"))
+    core_a, _ = make_core(stores, reply_citing("沉澱"), persist_world=True)
     core_b, _ = make_core(stores, reply_citing("B 的事"), ws=OTHER)
     run(core_a)
     run(core_b)
     reset = core_a.world_reset
-    for name in ("domain_signals", "domain_candidates", "domain_placements"):
-        getattr(reset, name)._persist = True  # the reset refuses stores that are not on disk
-    reset._snapshot_root = tmp_path / "snapshots"
     result = reset.reset(actor="test", confirm=RESET_CONFIRM_VALUE)
     assert latest(core_a) is None and not stores["portrait"].tenant_files(WS)["portrait"].exists()
     assert latest(core_b) is not None and result.counts["portrait_versions"] == 1
@@ -587,13 +589,10 @@ def test_a_reset_deletes_this_tenant_only_and_restore_brings_it_back(stores, tmp
     assert latest(core_a) is not None
 
 
-def test_a_reset_during_a_run_succeeds_and_the_run_writes_nothing(stores, tmp_path):
+def test_a_reset_during_a_run_succeeds_and_the_run_writes_nothing(stores):
     item(stores, "沉澱", "決策前需要時間沉澱")
-    core, stub = make_core(stores, reply_citing("沉澱"))
+    core, stub = make_core(stores, reply_citing("沉澱"), persist_world=True)
     reset = core.world_reset
-    for name in ("domain_signals", "domain_candidates", "domain_placements"):
-        getattr(reset, name)._persist = True
-    reset._snapshot_root = tmp_path / "snapshots"
     stub.gate = threading.Event()
     core.portrait.refresh("button", "zh-TW")
     reset.reset(actor="test", confirm=RESET_CONFIRM_VALUE)
@@ -675,3 +674,156 @@ def test_the_article_never_reaches_growth_or_world(stores):
     before = (len(stores["personal_context"].raw_rows()), core.growth.candidates.stats())
     run(core)
     assert (len(stores["personal_context"].raw_rows()), core.growth.candidates.stats()) == before
+
+
+# --- review round: replies with nothing left, wrong types, stale proposals, files, the switch ----
+
+
+def _propose_for(section_id: str, needle: str, text: str = "Sai 的新寫法。") -> Callable[[str], str]:
+    def build(prompt: str) -> str:
+        return json.dumps({"title": "t", "sections": [
+            {"id": section_id, "heading": "工作", "propose": True,
+             "sentences": [{"text": text, "cites": [code_for(prompt, needle)]}]}]}, ensure_ascii=False)
+    return build
+
+
+def _edited_with_proposal(stores: dict[str, Any], needle: str,
+                          new_input: Callable[[], Any] = lambda: None) -> tuple[SaiCore, _Stub, str]:
+    """An article whose first section the person rewrote, then a run that proposes new text for it citing `needle`
+    and writes a Sai section 「生活」. `new_input` adds what that run reads besides one new item."""
+    core, stub = make_core(stores, _two_sections)
+    run(core)
+    work = latest(core).sections[0]
+    edit_section(core.portrait.store, WS, work.id, {"text": "我自己寫的。", "base_rev": work.rev})
+    item(stores, "新事", "新的事")
+    new_input()
+    stub.reply = lambda p: json.dumps({"title": "t", "sections": [
+        {"id": work.id, "heading": "工作", "propose": True,
+         "sentences": [{"text": "Sai 的新寫法。", "cites": [code_for(p, needle)]}]},
+        {"id": None, "heading": "生活", "sentences": [{"text": "生活句。", "cites": [code_for(p, "早起")]}]}]},
+        ensure_ascii=False)
+    run(core)
+    assert view(core)["sections"][0]["proposal"] is not None
+    return core, stub, work.id
+
+
+def test_a_reply_with_nothing_left_keeps_sais_sections_beside_an_earlier_proposal(stores):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    item(stores, "早起", "每天早上五點起床")
+    core, stub, _ = _edited_with_proposal(stores, "沉澱")
+    before = latest(core)
+    item(stores, "新事二", "又一件")
+    stub.reply = json.dumps({"title": "t", "sections": [
+        {"id": None, "heading": "h", "sentences": [{"text": "沒有依據。", "cites": ["c99"]}]}]})
+    run(core)
+    assert core.portrait.store.runs(WS)[-1].outcome == "all_dropped"
+    assert latest(core).id == before.id and any(s.heading == "生活" for s in latest(core).sections)
+
+
+@pytest.mark.parametrize("bad", [{"keep": 5}, {"sentences": [{"text": "x", "cites": 3}]}, {"sentences": "x"},
+                                 {"keep": [1]}])
+def test_a_reply_with_a_field_of_the_wrong_type_is_an_invalid_reply(stores, bad):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    core, stub = make_core(stores, reply_citing("沉澱"))
+    run(core)
+    first = latest(core).id
+    item(stores, "新事", "新的事")
+    stub.reply = json.dumps({"title": "t", "sections": [{"id": None, "heading": "h", **bad}]})
+    run(core)
+    last = core.portrait.store.runs(WS)[-1]
+    assert (last.outcome, last.error, latest(core).id) == ("invalid_reply", "ReplyShapeError", first)
+
+
+def test_a_proposal_whose_cite_is_gone_is_hidden_refused_and_cleared(stores):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    item(stores, "早起", "每天早上五點起床")
+    said: list = []
+    core, stub, work_id = _edited_with_proposal(stores, "陶藝", lambda: said.append(say(stores, "我最近在學陶藝")))
+    thread = said[0][0]
+    rev = latest(core).section(work_id).rev
+    core.delete_thread(thread.id)
+    assert view(core)["sections"][0]["proposal"] is None
+    with pytest.raises(PortraitError) as err:
+        answer(core, work_id, {"action": "accept", "base_rev": rev})
+    assert (err.value.status, err.value.code) == (409, "proposal_stale")
+    item(stores, "新事二", "又一件")
+    stub.reply = reply_citing("沉澱")
+    run(core)
+    assert latest(core).kind == "SAI_RUN" and latest(core).section(work_id).proposal is None
+
+
+def test_a_proposal_is_hidden_when_the_page_switch_goes_off(stores):
+    stores["about_you"].save(WS, "# 興趣\n\n我喜歡登山", None)
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    item(stores, "早起", "每天早上五點起床")
+    core, _, _ = _edited_with_proposal(stores, "登山")
+    stores["about_you"].set_setting(WS, READING_ENABLED, False)
+    assert view(core)["sections"][0]["proposal"] is None
+
+
+def test_a_dismissed_proposal_returns_when_its_input_or_its_text_changes(stores):
+    guess = item(stores, "內向", "可能偏內向", guess=True)
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    item(stores, "早起", "每天早上五點起床")
+    core, stub, work_id = _edited_with_proposal(stores, "內向")
+    stub.reply = _propose_for(work_id, "內向")
+    answer(core, work_id, {"action": "dismiss", "base_rev": latest(core).section(work_id).rev})
+    item(stores, "新事二", "又一件")
+    run(core)
+    assert latest(core).section(work_id).proposal is None  # the same text on the same inputs stays dismissed
+    stores["personal_context"].confirm(guess.id)  # the same item id, its content changed
+    run(core)
+    assert latest(core).section(work_id).proposal is not None
+    answer(core, work_id, {"action": "dismiss", "base_rev": latest(core).section(work_id).rev})
+    item(stores, "新事三", "再一件")
+    stub.reply = _propose_for(work_id, "內向", text="Sai 換一種寫法。")
+    run(core)
+    assert latest(core).section(work_id).proposal.text == "Sai 換一種寫法。"
+
+
+def test_a_page_quote_no_longer_on_the_page_is_hidden(stores):
+    stores["about_you"].save(WS, "# 興趣\n\n我喜歡登山", None)
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    core, _ = make_core(stores, reply_citing("登山", "沉澱"))
+    run(core)
+    assert len(sentences(core)) == 2
+    stores["about_you"].save(WS, "# 興趣\n\n我喜歡游泳", stores["about_you"].latest_version(WS).version_id)
+    assert [s["text"] for s in sentences(core)] == ["關於沉澱的一句。"]
+
+
+def test_cite_markers_of_every_form_are_stripped(stores):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    text = "一句[c1, m2]。二句（c1、p3）。三句【m2】。四句(g1; s2)。"
+    core, _ = make_core(stores, lambda p: json.dumps({"title": "t", "sections": [{"id": None, "heading": "h",
+                        "sentences": [{"text": text, "cites": [code_for(p, "沉澱")]}]}]}, ensure_ascii=False))
+    run(core)
+    assert [s["text"] for s in sentences(core)] == ["一句。二句。三句。四句。"]
+
+
+def test_a_tenant_id_with_dots_never_shares_a_file_with_another_tenant(stores):
+    store = stores["portrait"]
+    assert set(store.tenant_files("a").values()).isdisjoint(store.tenant_files("a.runs").values())
+    # The first run-log name is still read, and a reset of "a" leaves the version file of "a.runs" alone.
+    legacy = store.directory().resolve() / "a.runs.jsonl"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_text(json.dumps({"schema_version": 1, "tenant_id": "a", "trigger": "button",
+                                  "outcome": "written", "input_digest": "x"}) + "\n", encoding="utf-8")
+    assert [r.outcome for r in store.runs("a")] == ["written"]
+    assert legacy in store.owned_files("a").values()
+    store.append_version(PortraitVersion(tenant_id="a.runs", version=1, kind="SAI_RUN", locale="zh-TW", title="t",
+                                         sections=(), cursor=None, input_digest=""))
+    assert store.tenant_files("a.runs")["portrait"] == legacy
+    assert legacy not in store.owned_files("a").values()
+
+
+@pytest.mark.parametrize("reply", [reply_citing("沉澱"), "not json"])
+def test_switching_off_during_a_run_keeps_nothing_of_it(stores, reply):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    core, stub = make_core(stores, reply)
+    stub.gate = threading.Event()
+    core.portrait.refresh("button", "zh-TW")
+    stores["about_you"].set_setting(WS, PORTRAIT_ENABLED, False)
+    stub.gate.set()
+    core.portrait.wait()
+    assert latest(core) is None and core.portrait.store.runs(WS) == []
+    assert core.portrait.state()["last_outcome"]["outcome"] == "portrait_off"
