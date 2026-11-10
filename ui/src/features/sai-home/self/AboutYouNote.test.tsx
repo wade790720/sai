@@ -300,7 +300,7 @@ describe('AboutYouNote', () => {
     await type('old, and new typing')
     expect(text()).toContain('上次離開時有一段沒有儲存的內容')
     expect(button('恢復未儲存的內容')!.disabled).toBe(true)
-    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!)).toEqual({ v: 1, markdown: 'earlier', base_version_id: 'v0' })
+    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).drafts).toEqual([{ markdown: 'earlier', base_version_id: 'v0' }])
     expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'old, and new typing', base_version_id: 'v0' })
     await wait(SAVE_PAUSE_MS)
     expect(puts.map((p) => p.body)).toEqual([{ markdown: 'old, and new typing', base_version_id: 'v0' }])
@@ -321,9 +321,25 @@ describe('AboutYouNote', () => {
     expect(JSON.parse(sessionStorage.getItem(DRAFT)!).markdown).toBe('typed while offered')
     await act(async () => { button('載入另一個視窗的版本')!.click() })
     expect(text()).toContain('上次離開時有一段沒有儲存的內容')
-    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).markdown).toBe('earlier')
+    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).drafts.map((d: { markdown: string }) => d.markdown)).toEqual(['earlier'])
     await act(async () => { button('捨棄')!.click() })
     expect(sessionStorage.getItem(`${DRAFT}.offered`)).toBeNull()
+  })
+
+  it('offers typing left unsaved while an older offer was open, after that offer is answered', async () => {
+    runtime({ markdown: 'old', version_id: 'v0' }, (n) =>
+      (n === 1 ? { status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } } : undefined)!)
+    sessionStorage.setItem(DRAFT, JSON.stringify({ markdown: 'earlier', base_version_id: 'v0' }))
+    await draw()
+    await type('typed while offered')
+    await wait(SAVE_PAUSE_MS)
+    await leaveAndReturn()
+    expect(area().value).not.toBe('typed while offered')
+    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).drafts.map((d: { markdown: string }) => d.markdown))
+      .toEqual(['earlier', 'typed while offered'])
+    await act(async () => { button('捨棄')!.click() })
+    expect(text()).toContain('上次離開時有一段沒有儲存的內容')
+    expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).drafts.map((d: { markdown: string }) => d.markdown)).toEqual(['earlier'])
   })
 
   it('keeps an over-the-limit text across in-app navigation until it is discarded', async () => {

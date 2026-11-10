@@ -15,8 +15,28 @@ const chars = (s: string) => [...s].length
 // Leaving 關於你 inside the app fires no beforeunload, and a refused save cannot run on the way out,
 // so unsaved text also lives in this tab's sessionStorage. Storage may be blocked; the page works without it.
 const draftKey = (tenant: string) => `sai.aboutYou.draft.${tenant}`
-// A draft offered back and not yet answered moves here, so new typing (kept under the draft key) never replaces it.
+// Drafts offered back and not yet answered move here, newest last, so new typing (kept under the draft key)
+// never replaces one. Each page open moves an unsaved draft onto this list; 恢復 or 捨棄 answers the newest.
 const offeredKey = (key: string) => `${key}.offered`
+const readOffers = (key: string): Draft[] => {
+  let raw: string | null
+  try { raw = sessionStorage.getItem(offeredKey(key)) } catch { return [] }
+  if (raw === null) return []
+  try {
+    const list = JSON.parse(raw) as { v?: number; drafts?: unknown } | null
+    if (list && Array.isArray(list.drafts)) {
+      return list.drafts.filter((d): d is Draft => !!d && typeof (d as Draft).markdown === 'string')
+    }
+  } catch { /* fall through to the single-draft form */ }
+  const one = readDraft(offeredKey(key))
+  return one === null ? [] : [one]
+}
+const writeOffers = (key: string, drafts: Draft[]) => {
+  try {
+    if (drafts.length === 0) sessionStorage.removeItem(offeredKey(key))
+    else sessionStorage.setItem(offeredKey(key), JSON.stringify({ v: 1, drafts }))
+  } catch { /* optional */ }
+}
 
 /**
  * Unsaved text and the version it started from. `base_version_id` absent: not known (a draft stored as a
@@ -71,8 +91,12 @@ export function AboutYouNote() {
     else writeDraft(l.key, l.base === undefined ? { markdown: l.value } : { markdown: l.value, base_version_id: l.base })
   }, [])
 
-  const settle = (next: Draft | null) => {
-    if (next === null && live.current.key) dropDraft(offeredKey(live.current.key))
+  /** Answers the offered draft shown now; the next older one, if any, is offered after it. */
+  const answerOffer = () => {
+    const key = live.current.key
+    const rest = key ? readOffers(key).slice(0, -1) : []
+    if (key) writeOffers(key, rest)
+    const next = rest.length > 0 ? rest[rest.length - 1] : null
     live.current.offer = next; setOffer(next)
   }
 
@@ -87,10 +111,13 @@ export function AboutYouNote() {
       const key = draftKey(data.tenant_id)
       let pending = offerDraft ? null : live.current.offer
       if (offerDraft) {
-        const offered = readDraft(offeredKey(key))
+        const offers = readOffers(key)
         const draft = readDraft(key)
-        pending = offered ?? (draft !== null && draft.markdown !== md ? draft : null)
-        if (pending !== null && offered === null) { writeDraft(offeredKey(key), pending); dropDraft(key) }
+        if (draft !== null && draft.markdown !== md) offers.push(draft)
+        dropDraft(key)
+        const kept = offers.filter((d) => d.markdown !== md)
+        writeOffers(key, kept)
+        pending = kept.length > 0 ? kept[kept.length - 1] : null
       }
       live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
       remember()
@@ -169,9 +196,9 @@ export function AboutYouNote() {
 
   const restoreDraft = () => {
     const draft = live.current.offer
-    // Restoring replaces the editor, so it waits until what was typed since opening is saved.
-    if (draft === null || live.current.value !== live.current.saved) return
-    settle(null)
+    // Restoring replaces the editor, so it waits until what was typed since opening is saved and no save runs.
+    if (draft === null || live.current.value !== live.current.saved || live.current.status !== 'saved') return
+    answerOffer()
     if (draft.base_version_id === live.current.base) { onChange(draft.markdown); return }
     // Another window saved since this text was written (or the draft does not say): ask, never save over it.
     live.current.value = draft.markdown
@@ -181,7 +208,7 @@ export function AboutYouNote() {
     remember()
   }
 
-  const discardDraft = () => { settle(null); remember() }
+  const discardDraft = () => { answerOffer(); remember() }
 
   const toggleReading = async () => {
     try {
@@ -209,7 +236,7 @@ export function AboutYouNote() {
       {offer !== null && (
         <div className="sn-note-draft" role="alert">
           <span>{t('note.draft.found')}</span>
-          <button type="button" onClick={restoreDraft} disabled={value !== live.current.saved}>{t('note.draft.restore')}</button>
+          <button type="button" onClick={restoreDraft} disabled={value !== live.current.saved || status !== 'saved'}>{t('note.draft.restore')}</button>
           <button type="button" onClick={discardDraft}>{t('note.draft.discard')}</button>
         </div>
       )}
