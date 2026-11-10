@@ -461,7 +461,8 @@ describe('「顯示 MOCK」 on', () => {
     await h.go('city')
     await settle()
     expect(root.querySelector('#mapside')?.textContent).toContain('星圖上還沒有區域')
-    expect(root.querySelectorAll('#map g[data-mock]').length).toBeGreaterThan(0)
+    expect(root.querySelector('#map')?.textContent).toContain('近 · 關係深')
+    expect(root.querySelector('#map g[data-mock="軌道距離"]')).toBeNull()
   })
 
   it('keeps each unfinished part in a dashed box with its demo', async () => {
@@ -469,8 +470,10 @@ describe('「顯示 MOCK」 on', () => {
     await settle()
     await h.go('city')
     await settle()
-    expect(Array.from(root.querySelectorAll('#map g[data-mock]')).map((g) => g.getAttribute('data-mock'))).toEqual(['軌道距離'])
-    expect(root.querySelector('#map g[data-mock="軌道距離"]')?.textContent).toContain('這週常來')
+    // Orbit distance is real (SAI-334): labels show relationship depth, no mock frame.
+    expect(root.querySelector('#map g[data-mock="軌道距離"]')).toBeNull()
+    expect(root.querySelector('#map')?.textContent).toContain('近 · 關係深')
+    expect(root.querySelector('#map')?.textContent).not.toContain('這週常來')
     expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
     expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)
     expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
