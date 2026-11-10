@@ -2,8 +2,8 @@
 # (core.autocrlf=true on Windows) is rewritten on every run. Keep snapshots LF everywhere.
 *.snap text eol=lf
 
-# Append-only logs: almost every branch adds rows, so every branch conflicted here.
+# Append-only log: almost every branch adds rows, so every branch conflicted here.
 # union keeps the rows of both sides. Update a branch with `git rebase main` (rows on
 # main stay first); `git merge main` would put the branch's rows above them.
+# data/dev/executions.jsonl is a local mirror only (gitignored); not merged here.
 docs/source/LOG.jsonl merge=union
-data/dev/executions.jsonl merge=union

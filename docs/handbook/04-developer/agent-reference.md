@@ -14,7 +14,7 @@ Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are ind
 | `docs/source/DECISIONS.json` | **Why** important choices were made |
 | `docs/source/ROADMAP.yaml` | Capability map (ROADMAP v3, ADR-078 rules + goals / serves / why / problem, ADR-079): nodes with `state_key` into CURRENT_STATE, checked by validate_docs (not implementation proof) |
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
-| `data/dev/executions.jsonl` | Mirror of execution records |
+| `data/dev/executions.jsonl` | Local mirror of execution records (gitignored; `devlog.py` still appends here). Correction checks use `tests/fixtures/log_corrections_executions.jsonl` when the mirror is absent |
 | `docs/source/archive/scenes/` | The retired scene graph (retired with ADR-008 by DOCS-ARCHIVE-001). It stays because the Architecture Atlas page cites `sai.yaml` from it. A retired SPEC section, STATE entry or ADR has no folder: `python scripts/ctx.py retire ...` deletes its file and leaves one line in its index (ADR-100); the content is in git history |
 | `ui/src/generated/docs.bundle.json` | Generated, not tracked by git; `npm test`, `npm run dev` and `npm run build` regenerate it — **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
 

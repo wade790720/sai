@@ -28,7 +28,12 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("docs/source/LOG.jsonl", "data/dev/executions.jsonl")
+# Canonical append-only log. The local mirror under data/dev/ is no longer tracked
+# (Workspace machine data); CI and fresh checkouts use the frozen fixture instead.
+LOG = "docs/source/LOG.jsonl"
+MIRROR = "data/dev/executions.jsonl"
+MIRROR_FIXTURE = "tests/fixtures/log_corrections_executions.jsonl"
+FILES = (LOG, MIRROR)
 REQUIRED = ("file", "row", "task_id", "timestamp", "sha256", "hash_method")
 METHOD = "sha256 of git blob line bytes, line feed excluded, no JSON re-serialization"
 SUPERSEDES = "supersedes_metadata_of"
@@ -50,20 +55,44 @@ def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def _lines_from_bytes(raw: bytes) -> list[bytes]:
+    lines = raw.split(b"\n")
+    if lines and lines[-1] == b"":
+        lines.pop()
+    return [ln[:-1] if ln.endswith(b"\r") else ln for ln in lines]
+
+
+def _mirror_bytes(root: Path) -> bytes:
+    """Working-tree mirror, else the frozen fixture used when the mirror is gitignored."""
+    path = root / MIRROR
+    if path.is_file():
+        return path.read_bytes()
+    fixture = root / MIRROR_FIXTURE
+    if fixture.is_file():
+        return fixture.read_bytes()
+    raise FileNotFoundError(f"{MIRROR} missing and no fixture at {MIRROR_FIXTURE}")
+
+
 def load_tree(root: Path = ROOT) -> dict[str, list[bytes]]:
     out = {}
     for p in FILES:
-        lines = (root / p).read_bytes().split(b"\n")
-        if lines and lines[-1] == b"":
-            lines.pop()
-        out[p] = [ln[:-1] if ln.endswith(b"\r") else ln for ln in lines]
+        raw = (root / p).read_bytes() if p != MIRROR else _mirror_bytes(root)
+        out[p] = _lines_from_bytes(raw)
     return out
 
 
 def load_rev(rev: str, root: Path = ROOT) -> dict[str, list[bytes]]:
     out = {}
     for p in FILES:
-        b = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{p}"], capture_output=True, check=True).stdout
+        proc = subprocess.run(
+            ["git", "-C", str(root), "show", f"{rev}:{p}"], capture_output=True,
+        )
+        if proc.returncode != 0 and p == MIRROR:
+            # After the mirror left git, historical correction checks use the fixture.
+            out[p] = _lines_from_bytes(_mirror_bytes(root))
+            continue
+        proc.check_returncode()
+        b = proc.stdout
         out[p] = b[:-1].split(b"\n") if b.endswith(b"\n") else b.split(b"\n")
     return out
 
