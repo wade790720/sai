@@ -35,7 +35,7 @@
 | 退役 SPEC 段落、state 部分或 ADR | `python scripts/ctx.py retire spec|state|adr ...` 會刪除檔案，並在索引留一行：代號、標題、退役日期、由什麼取代。不留 `archive/` 資料夾 |
 | 查已退役的代號 | `python scripts/ctx.py adr <代號>`（`spec`、`state` 相同）會印出索引那一行，以及從 git 歷史讀內容的指令 |
 
-`LOG.jsonl` 和 `executions.jsonl` 用 `merge=union` 合併（`.gitattributes`）：新增的列不會衝突。更新分支用 `git rebase main`，`main` 的列會排在前面。`git merge main` 會把自己的列排到上面，等於搬動舊列，所以不用。
+`LOG.jsonl` 用 `merge=union` 合併（`.gitattributes`）：新增的列不會衝突。更新分支用 `git rebase main`，`main` 的列會排在前面。`git merge main` 會把自己的列排到上面，等於搬動舊列，所以不用。`data/dev/executions.jsonl` 只是本機鏡像，不進 git。
 
 `ui/src/generated/docs.bundle.json` 是產生出來的檔，不進 git，不要手改。`npm test`、`npm run dev`、`npm run build` 之前會自動產生它；dev server 開著時，`docs/` 一改就重新產生。要手動產生：在 `ui` 執行 `npm run docs:bundle`。
 
