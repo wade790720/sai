@@ -1,4 +1,4 @@
-"""SAI-V4-PRODUCTION-C (ADR-066) — standing web-search consent and automatic governed web reading.
+"""Standing web-search consent and model-decided governed web reading (ADR-054, ADR-123).
 
 Reuses the LIVING-004C fakes: no network, no key, no paid call.
 """
@@ -14,11 +14,11 @@ import pytest
 
 from sai.connectors.web.fetch import FetchError
 from sai.models.provider_settings import ProviderSettingsStore
-from sai.runtime.research import detect_auto_search_cue
+from sai.models.schema import ModelResponse
 from sai.runtime.search import SearchBudget
 from tests.test_living_004b import FakeFetcher
-from tests.test_living_004c_search import (CFG, LEAD_A, LEAD_DEAD, PAGES, Q1, FakeBrave, Scripted, _chat, _core,
-                                           _plan, _runs)
+from tests.test_living_004c_search import CFG, LEAD_A, LEAD_DEAD, PAGES, Q1, FakeBrave, _chat, _core, _plan, _runs
+from tests.test_living_004c_search import Scripted as _Scripted
 
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
@@ -31,41 +31,25 @@ def _grant(core) -> dict:
     return view
 
 
-# ------------------------------------------------------------------ the cue
+class Scripted(_Scripted):
+    """MOCK router: also answers the web decision. `web` is what the model decides;
+    a string is sent as raw text (a malformed answer); an exception models a failure."""
 
+    def __init__(self, *, web=True, **kw) -> None:
+        super().__init__(**kw)
+        self.web = web
 
-@pytest.mark.parametrize("text", [
-    "JEV 最新的疫情是什麼？", "台積電股價多少", "台積電今天股價多少？", "美元匯率是多少？", "幫我上網查 JEV 疫苗",
-    "查一下 JEV 疫苗副作用", "上網查一下今天的匯率", "What is the latest news on JEV?",
-    "What's the USD to TWD exchange rate?", "What's the latest iPhone price?", "look it up: JEV vaccine",
-    "Can you look that up for me?", "search the web for JEV outbreaks"])
-def test_conservative_cue_fires_on_outside_fact_questions_and_explicit_lookups(text: str) -> None:
-    assert detect_auto_search_cue(text)
+    def generate_request(self, request, **kw):
+        if (request.metadata or {}).get("research_stage") == "web_decision":
+            self.calls.append(("web_decision", request.prompt, request.system))
+            if isinstance(self.web, Exception):
+                raise self.web
+            text = self.web if isinstance(self.web, str) else json.dumps({"web": self.web})
+            return ModelResponse(text=text, provider="fake", model="fake-1")
+        return super().generate_request(request, **kw)
 
-
-@pytest.mark.parametrize("text", [
-    # generic words are not outside facts
-    "我今天很累", "I'm tired today", "今天吃什麼?", "今天吃什麼？", "我現在該怎麼跟老闆說我要請假？",
-    "What should I cook today?", "現在幾點了？", "tell me about JEV", "JEV 是什麼？", "我現在在寫報告",
-    # a fact word without a question
-    "我在看新聞", "The latest draft is attached.",
-    # closed quotes, double and single
-    "他說「最新消息是什麼？」", 'she wrote "look it up" in the margin', "“What is the latest news?” is a title",
-    "what does 'latest news' mean?", "'look it up' 是什麼意思？", "‘What is the latest price?’ is the headline",
-    # an unterminated quote runs to the end
-    "他寫了「最新消息是什麼？你覺得呢", '"What is the latest news? she asked', "他問 'what is the latest price?",
-    # code blocks, inline code and indented code
-    "```\nwhat is the latest version?\n```", "```py\n# look it up\n```\n這段程式在做什麼？",
-    "這行 `look it up` 是什麼意思？", "我的程式：\n    # TODO look it up later\n為什麼會錯？",
-    # `>` quoted lines
-    "> What's the latest news?\n這句怎麼翻譯？", "＞ 上網查一下\n這句話是誰說的？",
-    # pasted text after an introducer, and a long or multi-line paste
-    "幫我回這封信：\nHi, what's the latest on the invoice? Thanks", "Reply to this email:\nwhat's the latest on the invoice?",
-    "Hi Wade,\nwhat's the latest on the invoice?\nBest, Amy",
-    "Can you rewrite this so it sounds friendlier and shorter for my manager, who keeps asking what the latest status is?",
-    ""])
-def test_ambiguous_quoted_code_or_pasted_text_is_normal_chat(text: str) -> None:
-    assert not detect_auto_search_cue(text)
+    def decisions(self) -> int:
+        return sum(1 for c in self.calls if c[0] == "web_decision")
 
 
 # ------------------------------------------------------------------ the trigger
@@ -87,23 +71,60 @@ def test_receipt_and_cue_start_an_auto_run_that_records_the_receipt(tmp_path: Pa
     assert run["trigger_origin"] == "AUTO_STANDING_CONSENT" and run["ui_mode"] is False
     receipt = run["search"]["standing_receipt"]
     assert receipt["granted_at"] == view["standing_consent"]["granted_at"] and receipt["provider"] == "brave"
-    assert run["search"]["consent"]["provider"] == "brave" and run["search"]["consent"]["max_searches"] == 5
+    assert run["search"]["consent"]["provider"] == "brave" and run["search"]["consent"]["max_searches"] == 3
     assert brave.queries == [Q1["query"]]
     # the answer shows "Read n web pages" with the host Sai fetched itself
     assert any(r.get("host") == "lead-a.example" for r in resp.metadata["read_sources"])
     assert resp.metadata["research"]["search"]["standing_receipt"]["granted_at"] == receipt["granted_at"]
     # replay of the same turn never re-searches
     _chat(core, ASK, "k-auto-yes", thread=thread["id"])
-    assert brave.queries == [Q1["query"]] and len(_runs(core)) == 1
+    assert brave.queries == [Q1["query"]] and len(_runs(core)) == 1 and core.router.decisions() == 1
 
 
-def test_receipt_without_cue_is_normal_chat(tmp_path: Path) -> None:
+def test_model_says_no_web_is_normal_chat(tmp_path: Path) -> None:
     brave = FakeBrave({Q1["query"]: [LEAD_A]})
-    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1)))
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1), web=False))
     _grant(core)
-    _chat(core, "JEV Culex 是什麼？", "k-auto-nocue")
-    _chat(core, "他說「JEV 最新消息是什麼？」", "k-auto-quoted")
-    assert _runs(core) == [] and brave.queries == []
+    _chat(core, "幫我把這句話改得更有禮貌：明天不去了", "k-auto-no")
+    assert core.router.decisions() == 1 and _runs(core) == [] and brave.queries == []
+
+
+@pytest.mark.parametrize("web", ["not json", '{"web": "yes"}', '{"web": 1}', "", RuntimeError("provider down")])
+def test_a_failed_or_unclear_decision_means_no_search(tmp_path: Path, web) -> None:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1), web=web, answer="Plain answer."))
+    _grant(core)
+    resp, _ = _chat(core, ASK, "k-auto-unclear")
+    assert _runs(core) == [] and brave.queries == [] and resp.text == "Plain answer."
+
+
+def test_the_decision_sees_only_the_question(tmp_path: Path) -> None:
+    core = _core(tmp_path, router=Scripted(plan=_plan(Q1), web=False))
+    core.personal_context.create(category="GOAL", title="Kaohsiung marathon", content="Training for Kaohsiung marathon",
+                                 origin="DECLARED", workspace_id=core.workspace_id)
+    _grant(core)
+    _chat(core, ASK, "k-auto-private")
+    [(_, prompt, system)] = [c for c in core.router.calls if c[0] == "web_decision"]
+    assert prompt == ASK and "Kaohsiung" not in system
+
+
+def test_no_decision_call_without_a_receipt_or_on_a_research_turn(tmp_path: Path) -> None:
+    core = _core(tmp_path, router=Scripted(plan=_plan(Q1)))
+    _chat(core, ASK, "k-auto-noreceipt")
+    _grant(core)
+    _chat(core, "幫我研究 日本腦炎 JEV Culex 最新情況", "k-auto-research")
+    assert core.router.decisions() == 0
+
+
+def test_the_model_decided_turn_is_capped_below_the_research_cap(tmp_path: Path) -> None:
+    many = [{"query": f"JEV Culex study {i}", "origin": "RESEARCH_DERIVED"} for i in range(7)]
+    brave = FakeBrave()
+    core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(*many)))
+    _grant(core)
+    _chat(core, ASK, "k-auto-cap")
+    [run] = _runs(core)
+    assert run["search"]["consent"]["max_searches"] == 3 and len(brave.queries) <= 3
+    assert run["search"]["decided_by"] == "MODEL"
 
 
 def test_revoke_stops_the_next_turn(tmp_path: Path) -> None:
@@ -234,7 +255,7 @@ def test_gateway_privacy_and_run_cap_still_apply(tmp_path: Path) -> None:
     _chat(core, ASK, "k-auto-gate")
     [run] = _runs(core)
     assert run["trigger_origin"] == "AUTO_STANDING_CONSENT"
-    assert 0 < len(brave.queries) <= 5 and run["usage"]["search_calls"] <= 5
+    assert 0 < len(brave.queries) <= 3 and run["usage"]["search_calls"] <= 3
     assert not any("Kaohsiung" in q or "sk-ant" in q for q in brave.queries)
     # the planner saw only the question, never the Personal Context
     assert all("Kaohsiung" not in prompt for stage, prompt, _ in core.router.calls if stage == "plan")
@@ -246,8 +267,8 @@ def test_monthly_ceiling_still_stops_auto_search(tmp_path: Path) -> None:
                  budget=SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.004, cost_per_search=0.005))
     _grant(core)
     _chat(core, ASK, "k-auto-broke")
-    [run] = _runs(core)
-    assert brave.queries == [] and run["search"]["refused"] == "MONTHLY_BUDGET"
+    # an empty month skips the decision too: no model call that cannot lead to a search
+    assert brave.queries == [] and _runs(core) == [] and core.router.decisions() == 0
 
 
 def test_search_results_are_transient_and_never_reach_knowledge(tmp_path: Path) -> None:

@@ -1,11 +1,18 @@
 system:
   name: Sai
-  version: "0.47"
+  version: "0.48"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-10 (SAI-374, ADR-123): version 0.48. Normal chat reads the web
+    like Claude and ChatGPT: with a standing consent, the answering model
+    decides whether a turn needs the web (one small call that sees only the
+    question). A yes starts the governed research run with at most 3
+    searches, [S#] citations and an evidence ledger. The fixed cue rule is
+    deleted. ADR-123 replaces ADR-054; the research button stays for a full
+    research.
     2026-11-10 (SAI-372, ADR-122): version 0.47. Jev does not choose models.
     The model_route shadow is deleted: a chat turn sends nothing to Jev. A
     Domain report takes its two providers from the routing order

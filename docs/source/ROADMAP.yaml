@@ -346,6 +346,7 @@ nodes:
       - SAI-V4-PRODUCTION-C
       - RESEARCH-ORIGIN-FALLBACK-001
       - RESEARCH-GROUNDING-PARSE-001
+      - SAI-374
     decisions:
       - ADR-049
       - ADR-054
@@ -354,10 +355,12 @@ nodes:
       - ADR-056
       - ADR-057
       - ADR-066
+      - ADR-123
     evidence:
       - OWNER-LIVE-ACCEPTANCE-001 實機試跑（Cursor，2026-10-30，Tavily 金鑰，隔離資料根）：兩種問法三次都沒有送出搜尋、沒有引用。規劃器把含有題目外詞彙的查詢標成 USER_ORIGIN，閘門以 GATEWAY_FORGED_ORIGIN 拒絕，查詢沒有離開本機；回答明說沒有可引用的來源
       - RESEARCH-ORIGIN-FALLBACK-001 之後再跑（Cursor session2，2026-10-31，Tavily 金鑰，Groq 回答）：降級生效（GATEWAY_ORIGIN_DOWNGRADED，不留查詢文字），但 grounding 的裁定回答格式對不上 parse_verdicts，全部 GATEWAY_UNVERIFIED，搜尋 0 次、沒有引用
       - RESEARCH-GROUNDING-PARSE-001 之後第三次實機（Cursor session2，2026-10-31，Groq 回答、Tavily 搜尋，隔離資料根 port 8811）：搜尋 2 次、引用 S1 到 S5、三則原話查詢降級、一則衍生查詢 GATEWAY_UNGROUNDED
+      - SAI-374（2026-11-10，ADR-123）：一般對話開了常駐同意時，由回答的模型判斷要不要上網；要的話走受管研究流程，最多搜尋 3 次，附 [S#] 來源與證據帳本。固定規則已刪除。只有 MOCK 測試，還沒用真模型試。tests/test_research_auto_c.py
     state_key:
       - systems.research-run
       - systems.research-search

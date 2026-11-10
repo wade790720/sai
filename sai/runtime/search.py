@@ -238,10 +238,13 @@ class SearchBudget:
                          if r["month"] == month and r["state"] != "NOT_BILLED"
                          and r.get("provider", self.provider) == self.provider), 6)
 
+    def has_room(self, month: Optional[str] = None) -> bool:
+        return self.spent(month) + self.price <= self.limit + 1e-9
+
     def reserve(self, research_run_id: str) -> Optional[str]:
         with self._lock:
             month = _now().strftime("%Y-%m")
-            if self.spent(month) + self.price > self.limit + 1e-9:
+            if not self.has_room(month):
                 return None
             rid = f"sres_{uuid4().hex[:12]}"
             self._write({"id": rid, "research_run_id": research_run_id, "month": month, "provider": self.provider,

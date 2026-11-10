@@ -1,8 +1,8 @@
-# SAI-V4-PRODUCTION-C — standing consent and automatic governed web reading (ADR-066, decision C)
+# SAI-V4-PRODUCTION-C, SAI-374 — standing consent; the model decides when a chat turn reads the web (ADR-123)
 research_auto:
   status: implemented
   source_task: SAI-V4-PRODUCTION-C
-  decision: ADR-066
+  decision: ADR-123 (was ADR-066, then ADR-054)
   amends: "research_run.trigger (adds AUTO_STANDING_CONSENT) and research_search.consent (a standing receipt may stand in for the per-run grant)"
   standing_consent: >
     A Workspace receipt {granted_at, provider, egress_host, max_searches_per_run,
@@ -15,24 +15,24 @@ research_auto:
   trigger: >
     AUTO_STANDING_CONSENT starts a ResearchRun only when ALL hold: an active
     standing receipt; search available (config + permission + key + link
-    reading); the turn is not already a research turn; and a deterministic,
-    conservative cue says the question needs current outside facts (recency
-    words such as latest / today / this week / price / news / 最新 / 現在 / 今天 /
-    價格 / 新聞, or an explicit "look it up / 查一下 / 上網查"), outside quoted
-    text. When in doubt, normal chat wins. The model never decides to search.
-  cue_rules: >
-    Implemented (sai/runtime/research.py detect_auto_search_cue). Own words
-    only: code blocks, inline code, indented lines, `>` lines, closed and
-    unclosed quotes (incl. single quotes) and text after a paste introducer
-    are removed first (Read-Now R-001). Then either an explicit lookup phrase
-    (上網查 / 查一下 / look it up / search the web / google it …) or ALL of: an
-    outside-fact word (最新, 價格, 股價, 匯率, 新聞, latest, price, stock price,
-    exchange rate, news), a question form, and a single line of at most 80
-    characters. Generic words (今天, 現在, today, right now) never count alone.
+    reading); the turn is not already a research turn; this month's ceiling
+    has room for one search; and the answering model says the turn needs the
+    web. The model decides like a chat assistant that searches by itself.
+  web_decision: >
+    Implemented (sai/runtime/research_service.py _model_wants_web). One call
+    through the model router, research_stage web_decision, max_tokens 40,
+    JSON mode where the provider accepts it. The prompt is this turn's
+    question only (no memory, knowledge, Personal Context or attachments);
+    the system text is research.WEB_DECISION_SYSTEM. Only {"web": true}
+    starts the run; an error, a non-JSON answer or any other value means
+    normal chat and is logged. No call is made when a condition above fails.
+    The run records search.decided_by = MODEL.
+  search_cap: "at most 3 searches for a model-decided turn (research.AUTO_MAX_SEARCHES; the per-run cap of 5 still bounds person-started runs); the planner is told to use the fewest the request needs"
   revocation: "turning the workspace permission off, or a provider / egress route change, revokes the receipt (revoked_at); the person must grant again. A missing key, config off or link reading off only pauses it (shown as paused)."
   controls_unchanged: "Query Gateway, privacy gate (planner sees only the question), ≤5 searches per run, the monthly ceiling, transient search results, SafeFetcher-only citations, deadline and budget of research_run"
-  receipt: "the ResearchRun records trigger_origin AUTO_STANDING_CONSENT and the standing receipt it used (granted_at, provider); replay never re-searches"
-  ui: "Settings and first run: one switch 'Let Sai search the web when needed' (default OFF; disabled with a reason when search is unavailable). An answer that used the web shows one line 'Read n web pages' with the hosts; web text can be highlighted (quote_origin stays SAI_REPLY for the answer text)."
+  receipt: "the ResearchRun records trigger_origin AUTO_STANDING_CONSENT, search.decided_by MODEL and the standing receipt it used (granted_at, provider); replay never asks the model again and never re-searches"
+  ui: "Settings and first run: one switch 'Let Sai search the web when needed' (default OFF; disabled with a reason when search is unavailable). An answer that used the web shows one line 'Read n web pages' with the hosts; web text can be highlighted (quote_origin stays SAI_REPLY for the answer text). The research-mode button stays for a full research: its hint says so, and that normal chat searches by itself when needed."
   knowledge: "search results and fetched pages never enter Knowledge automatically (unchanged); only the person's highlight records anything"
-  not_in_scope: "model-judged search need, background or scheduled research, search without a provider key"
+  answer: "a web answer is a ResearchRun: [S#] citations only to pages fetched in this turn (ADR-051) and an evidence ledger (ADR-056)"
+  not_in_scope: "native model tool calling (the router does not pass tools), an evidence ledger for pasted-link Read-Now answers (separate ticket), background or scheduled research, search without a provider key"
 
