@@ -57,6 +57,11 @@
       "on": "2026-11-10",
       "by": "SAI-363",
       "change": "Points (1) and (2) already said every kind of task follows Settings order and that the subscription leads when on. Library previews (organize, refine, essence) used active_answer_route(task_type=library), whose seed list omitted codex_subscription, so pinned_first could not surface it. SAI-363 appends the subscription into that seed when on (same inject _fallback_chain already had) and maps library_refine onto the library rule. Chat without task_type is unchanged. This is deliberate Owner-order for library uses, not a return of the old accidental chat GENERAL bleed that LIB-ROUTING-RULE-001 fixed. ADR-087 is unchanged: one request still walks one provider's model chain."
+    },
+    {
+      "on": "2026-11-10",
+      "by": "SAI-363 residual (Owner report: refine still showed Qwen after restart)",
+      "change": "Points (1) and (2) already required the subscription to lead when on. After SAI-363 inject, active_answer_route(chain=True) still preferred a later house with any AVAILABLE named model over codex_subscription because its configured model is \"\" and route_available treated empty as never available. route_available / route_refusal now treat model \"\" as a real default-route key (never-tried empty counts as open). LIB-ROUTE-DEPLETED-001 unchanged for named free-tier chains."
     }
   ]
 }

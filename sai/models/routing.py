@@ -1225,8 +1225,11 @@ class ModelRouter:
         refusals that no success has followed. Used by active_answer_route and by the
         library model-chain walk so a known-dead free-tier model is not hit again
         before the walk can reach an open model (or the next house).
+
+        ``model=""`` is a real key (Codex's configured default). Only ``None`` means
+        "no model named" and skips the check.
         """
-        if not model:
+        if model is None:
             return None
         cooling = self.health.cooling(name, model)
         if cooling is not None:
@@ -1241,10 +1244,23 @@ class ModelRouter:
         return None
 
     def route_available(self, name: str, model: Optional[str]) -> bool:
-        """True when Sai last saw this route succeed (success at/after any failure)."""
-        if not model:
+        """True when Sai last saw this route succeed (success at/after any failure).
+
+        ``model=""`` is Codex's configured default (config ``model: ""``). Health
+        records successes under that key. A never-tried empty default still counts
+        as an open route: otherwise ``active_answer_route(chain=True)`` prefers a
+        later free-tier house with any past AVAILABLE model over a pinned
+        subscription that has no named-model success (SAI-363 residual).
+        """
+        if model is None:
             return False
         state = self.health.get(name, model)
+        if model == "":
+            if state is None or (
+                state.last_success_at is None and state.last_failure_at is None
+            ):
+                return True
+            return (state.last_success_at or 0) >= (state.last_failure_at or 0)
         if state is None or state.last_success_at is None:
             return False
         return (state.last_success_at or 0) >= (state.last_failure_at or 0)
