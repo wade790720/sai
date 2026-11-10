@@ -79,6 +79,10 @@ data/usage/*
 data/cognition/*
 data/runtime/*
 
+# SAI-302 change log: Workspace knowledge events for this machine only.
+data/changes/*
+!data/changes/.gitkeep
+
 # WORLD-001A/B/C: Personal World — Self items, Domain Signals/Candidates,
 # Placements. Real personal data about the user; never committed. Found
 # missing during WORLD-001E's pre-enable git-safety audit, before any real
