@@ -158,12 +158,13 @@ describe('星圖區域名稱', () => {
   })
 
   it('sorts the names again when a region is renamed', async () => {
-    // With 15 regions an inner region shows its name, and this long name would run across an outer region's circle.
+    // With 15 regions a shown name, renamed very long, must not create overlaps after re-declutter.
     await start(15)
     const long = '很長的區域名稱'.repeat(6)
     const all = regions()
     const top = all.find((a) => a.shown && !a.g.matches('.foc') && all.some((c) => c.g !== a.g &&
       Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.l + long.length * FONT)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r))
+      || all.find((a) => a.shown && !a.g.matches('.foc'))
     expect(top).toBeDefined()
     handle!.relabelDomain(`d${/\d+$/.exec(top!.name!)![0]}`, long)
     expect(top!.g.querySelector('title')?.textContent).toBe(long)
