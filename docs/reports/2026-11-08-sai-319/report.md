@@ -110,3 +110,24 @@ SAI-314 正式模式繼續 Blocked。本報告每個數字都是**候選門檻**
 - 沒有改 ROADMAP：它是保護路徑，這張工單沒有列。
 
 測試指引：無
+
+## 補量：evidence 現行路徑（2026-11-10）
+
+- 輸出：`replay-qwen/`（`replay.jsonl`、`labels.csv`、`report.json`）。
+- 現行路徑照正式順序排模型鏈：先用設定頁選的模型，額度用完就換下一個。這次由 `qwen3.5-plus` 與 `deepseek-v4-pro` 回答；每筆由哪個模型回答沒有記錄。仍是近似值（`baseline: approximate`）。
+- 設定頁原本選的是 `qwen-mt-flash`。它是翻譯模型，帶 system 訊息的請求一律被拒（`INVALID_REQUEST`）。Owner 已改成 `qwen3.5-plus`。
+- 3 筆現行路徑沒有可用答案，不算進一致率。
+
+| | 結果 |
+|---|---|
+| evidence 一致率 | 85.0%（176／207，區間 79.5%–89.2%） |
+| 信心 ≥ 0.90 時的一致率 | 90.5%（169 筆） |
+| 現行路徑正確 | 82.1%（170／207） |
+| Jev 正確 | 97.1%（204／210）；說 SUPPORTS 的 70 筆全對 |
+| Jev 把現行路徑的判斷升成 SUPPORTS | 0 |
+
+分歧 31 筆：現行路徑說 CONTRADICTS、Jev 說 INSUFFICIENT 23 筆；現行路徑說 SUPPORTS、Jev 說 INSUFFICIENT 6 筆；現行路徑說 INSUFFICIENT、Jev 說 CONTRADICTS 2 筆。31 筆裡有 29 筆是 Jev 比現行路徑嚴。
+
+候選門檻「evidence 一致率至少 80%」：實測 85.0% 達到，但區間下限 79.5% 略低於 80%。
+
+evidence 的分歧只有 31 筆，少於原本要求的 50 筆。Owner 標註改成：evidence 31 筆全標。
