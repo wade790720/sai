@@ -545,7 +545,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
           <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
         </div>
       ))}
-      {!stale && !asking && <div className="opts" style={{ marginTop: 14 }}><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
+      {!stale && !asking && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
     </section>
   )
 }
@@ -680,7 +680,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
             <h1 className="ttl"><input className="lrn" data-testid="v85-rename-input" aria-label={t('library.renameLabel')} value={renaming} maxLength={80} autoFocus
               onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} /></h1>
-            <div className="opts" style={{ margin: '-4px 0 12px' }}>
+            <div className="opts opts--under-title">
               <button type="submit" className="opt pri" data-testid="v85-rename-save" disabled={!renaming.trim()}>{t('library.renameSave')}</button>
               <button type="button" className="opt quiet" onClick={() => setRenaming(null)}>{t('library.cancel')}</button>
             </div>
@@ -1146,7 +1146,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
         </p>
       )}
       {job && (jobActive(job) || jobRetryable(job)) && (
-        <div className="opts" style={{ marginBottom: 14 }}>
+        <div className="opts opts--before">
           {jobActive(job) && <button type="button" className="opt" onClick={() => void cancel()}>{t('library.job.cancel')}</button>}
           {jobRetryable(job) && <button type="button" className="opt" disabled={busy || !consent} onClick={() => void retry()}>{t('library.job.retry')}</button>}
         </div>
@@ -1166,7 +1166,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">{t('library.rp.heading', { count: proposals.length })}</h3>}
       {proposals.map((p) => <Proposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
       {decided.map(({ p, v }) => <Proposal key={p.id} p={p} done={v} />)}
-      {proposals.length > 1 && <div className="opts" style={{ marginTop: 16 }}><button type="button" className="opt" data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>{t('library.reorgAcceptAll')}</button></div>}
+      {proposals.length > 1 && <div className="opts opts--after"><button type="button" className="opt" data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>{t('library.reorgAcceptAll')}</button></div>}
     </div>
   )
 }

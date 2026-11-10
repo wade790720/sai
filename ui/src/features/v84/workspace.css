@@ -30,19 +30,19 @@
 
 .v84r .v84r-mockchip, .v84r .v84r-realchip, .v84r .v84r-partchip {
   display: inline-block; margin-left: var(--sai-space-6); padding: 0 var(--sai-space-6); border-radius: var(--sai-radius-5); vertical-align: 1px;
-  font: 500 var(--sai-fs-10-5)/1.7 var(--font); font-style: normal; letter-spacing: 0; white-space: nowrap;
+  font: 500 var(--sai-fs-11)/1.7 var(--font); font-style: normal; letter-spacing: 0; white-space: nowrap;
 }
 .v84r .v84r-mockchip { background: var(--v84r-mock-bg); color: var(--v84r-mock-text); }
 .v84r .v84r-realchip { background: var(--green-soft); color: var(--green); }
 .v84r .v84r-partchip { background: var(--accent-soft); color: var(--accent-2); }
-.v84r .v84r-status { margin: var(--sai-space-14) 0 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px dashed var(--v84r-mock-line); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-12-5); line-height: 1.9; color: var(--t3); }
+.v84r .v84r-status { margin: var(--sai-space-14) 0 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px dashed var(--v84r-mock-line); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-13); line-height: 1.9; color: var(--t3); }
 .v84r .v84r-summary { margin: var(--sai-space-4) var(--sai-space-8) var(--sai-space-6); font-size: var(--sai-fs-12); color: var(--t3); }
 .v84r .v84entry small + em { margin: var(--sai-space-6) 0 0; }
 .v84r .v84r-mockbtn[aria-pressed=true] { border-color: var(--v84r-mock-line); color: var(--v84r-mock-text); }
 
 /* Real-data entries in the sidebar */
 .v84r .v84r-realnav { margin-top: var(--sai-space-12); padding-top: var(--sai-space-10); border-top: 1px solid var(--line); }
-.v84r .v84r-navh { padding: 0 var(--sai-space-10) var(--sai-space-4); font-size: var(--sai-fs-11-5); color: var(--t4); }
+.v84r .v84r-navh { padding: 0 var(--sai-space-10) var(--sai-space-4); font-size: var(--sai-fs-12); color: var(--t4); }
 .v84r .v84r-realnav a.nav { text-decoration: none; }
 
 /* Real sections inside today's letter */
@@ -50,11 +50,11 @@
 .v84r .v84r-real .sh { display: flex; align-items: center; }
 .v84r .v84r-real .srcs li { justify-content: space-between; }
 .v84r .v84r-real .srcs a { color: var(--accent-2); text-decoration: none; }
-.v84r #doc .empty, .v84r #tdoc .empty, .v84r #mapside .empty { margin: var(--sai-space-10) 0 0; font-size: var(--sai-fs-13-5); color: var(--t3); }
+.v84r #doc .empty, .v84r #tdoc .empty, .v84r #mapside .empty { margin: var(--sai-space-10) 0 0; font-size: var(--sai-fs-14); color: var(--t3); }
 .v84r #doc .rvbar + .empty { margin-top: var(--sai-space-40); }
 
 .v84r #v84self .sn-g { position: static; overflow: visible; padding: 0; }
-.v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-12-5); }
+.v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-13); }
 .v84r #v84self .sn-g-head h1 { margin: var(--sai-space-10) 0 var(--sai-space-6); font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 
 /* Real-data panels (conversation, settings, library, knowledge map) over the stage */
@@ -71,7 +71,7 @@
 .v84r .sn-chat { grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--t1); }
 .v84r .sn-chat-list { padding: var(--sai-space-14) var(--sai-space-10) var(--sai-space-20); border-right: 1px solid var(--line); }
 .v84r .sn-chat-list > * { flex: none; }
-.v84r .sn-chat-new { min-height: 36px; border-radius: var(--sai-radius-9); border-color: var(--line); background: var(--hover); color: var(--t2); font-size: var(--sai-fs-13-5); }
+.v84r .sn-chat-new { min-height: 36px; border-radius: var(--sai-radius-9); border-color: var(--line); background: var(--hover); color: var(--t2); font-size: var(--sai-fs-14); }
 .v84r .sn-chat-search { border: 1px solid var(--line); background: var(--surface); border-radius: var(--sai-radius-9); font-size: var(--sai-fs-13); color: var(--t1); }
 .v84r .sn-chat-group-label { padding: var(--sai-space-18) var(--sai-space-8) var(--sai-space-4); font: 500 var(--sai-fs-12) var(--font); letter-spacing: 0; text-transform: none; color: var(--t3); }
 .v84r .sn-chat-item { border-radius: var(--sai-radius-8); color: var(--t2); font-size: var(--sai-fs-13); }

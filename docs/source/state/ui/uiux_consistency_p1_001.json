@@ -1,0 +1,6 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10",
+  "what": "SAI-371 P1 all seven: (1) .opt/.ttl/.sec one truth; (2) button pri/secondary/quiet contract; (3) library opts--* not inline spacing; (4) quieter #bTour; (5) tip-rail .margin:not(:has(.note)); (6) .v84r surface/text short names alias .v84-workspace --v-* (sai-bg/canvas/text map to same set); (7) v84 CSS half-px steps folded to whole integers (9-5→10 … 16-5→17), zero half-step refs left under features/v84.",
+  "not_done": "P0 (Old interface public entry, Real data chips, empty-state lies, composer overlap, Not built) deferred — Owner: Old interface stays until new shell is stable. Legacy sai-home/settings outside v84 still use half-px tokens and --sai-bg≠--sai-canvas on :root; out of this ticket. Orb/chart/MOCK local colors stay on .v84r (not surface/text dual aliases).",
+  "evidence": "ui: npm test → 85 files / 693 passed; npm run build → built. Docs: validate_docs PASS after. Color: tokens.css .v84r{--bg:var(--v-bg);…}. Type: rg --sai-fs-*-5 under ui/src/features/v84 → 0. Branch SAI-371-consistency-p1."
+}
