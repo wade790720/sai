@@ -51,7 +51,6 @@ const SPACE_LEFT: Record<string, number> = {
   'features/sai-home/tour/tour.css': 2,
   'features/sai-home/video/video.css': 7,
   'features/settings/model-picker.css': 2,
-  'features/v84/library/library.css': 91,
   'features/v84/replica/replica.css': 375,
   'features/v84/workspace.css': 45,
 }

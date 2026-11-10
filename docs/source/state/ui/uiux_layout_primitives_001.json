@@ -1,6 +1,6 @@
 {
   "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-11-10",
   "what": "ui/src/components/layout exports Stack, Inset, Card, Panel, DialogShell (layout shell only). tokens.css space scale gains odd and page-chrome steps (1..13, 34, 36, 60, 72, 84, 90, 96). High-frequency CSS (search, setup, shell, daily, chat, surface-shell, settings, LanguageSwitcher) moved onto --sai-space-* / --sai-radius-*. GlobalSearchDialog uses DialogShell; SettingsView uses Stack and Panel. SPACE_LEFT fell 766 → 708.",
-  "not_done": "Remaining SPACE_LEFT (mostly v84 replica/library/workspace and older home/docs) waits for later B→C migrations; DialogShell does not own focus trap / Esc / portal",
+  "not_done": "Remaining SPACE_LEFT (v84 replica/workspace and older home/docs) waits for SAI-367 / replica ticket; DialogShell does not own focus trap / Esc / portal",
   "evidence": "cd ui && npx vitest run --dir src src/design/tokens.lint.test.ts src/components/layout/layout.test.ts → 15 passed"
 }
