@@ -1,36 +1,4 @@
-.sai-search__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: min(12vh, 90px) 16px 16px;
-  background: rgb(var(--sai-black-rgb) / 0.7);
-}
-
-.sai-search {
-  width: min(680px, 100%);
-  max-height: min(72vh, 700px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--sai-hairline-strong);
-  border-radius: var(--sai-radius-14);
-  background: var(--sai-surface-2);
-  color: var(--sai-text);
-  box-shadow: var(--sai-shadow-3);
-  font-family: var(--sai-font);
-}
-
-.sai-search__top {
-  display: flex;
-  align-items: center;
-  gap: var(--sai-space-12);
-  padding: var(--sai-space-14) var(--sai-space-18);
-  border-bottom: 1px solid var(--sai-hairline);
-}
-
+/* Shell chrome comes from components/layout DialogShell; keep search-only bits here. */
 .sai-search__top input {
   min-width: 0;
   flex: 1;
@@ -43,7 +11,7 @@
 }
 
 .sai-search__top > button {
-  padding: 3px 7px;
+  padding: var(--sai-space-3) var(--sai-space-7);
   border: 1px solid var(--sai-hairline-strong);
   border-radius: var(--sai-radius-5);
   background: transparent;
@@ -54,7 +22,7 @@
 .sai-search__hint,
 .sai-search__footer {
   margin: 0;
-  padding: 9px var(--sai-space-18);
+  padding: var(--sai-space-9) var(--sai-space-18);
   color: var(--sai-muted);
   font-size: var(--sai-fs-11);
 }

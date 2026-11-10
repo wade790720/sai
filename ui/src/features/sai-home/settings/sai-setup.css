@@ -12,7 +12,7 @@
 .sn-set-startup button {
   font: inherit;
   font-size: var(--sai-fs-12-5);
-  padding: 7px var(--sai-space-14);
+  padding: var(--sai-space-7) var(--sai-space-14);
   border: 1px solid var(--sai-hairline-strong);
   border-radius: var(--sai-radius-9);
   background: transparent;
@@ -60,7 +60,7 @@
   position: fixed;
   inset: 70px 0 0 60px;
   overflow-y: auto;
-  padding: var(--sai-space-24) var(--sai-space-48) 60px calc(var(--sai-page-left) - 60px);
+  padding: var(--sai-space-24) var(--sai-space-48) var(--sai-space-60) calc(var(--sai-page-left) - var(--sai-space-60));
   box-sizing: border-box;
 }
 
@@ -245,7 +245,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--sai-space-3);
 }
 
 .sn-set-row b {
@@ -355,7 +355,7 @@
 
 .sn-set-page .sn-set-lang,
 .sn-set-first .sn-set-lang {
-  padding: 3px;
+  padding: var(--sai-space-3);
   gap: 0;
   border: 0;
   border-radius: var(--sai-radius-9);
@@ -372,7 +372,7 @@
 }
 
 .sn-set-first .sn-set-lang button {
-  padding: 3px var(--sai-space-8);
+  padding: var(--sai-space-3) var(--sai-space-8);
   font-size: var(--sai-fs-11);
 }
 

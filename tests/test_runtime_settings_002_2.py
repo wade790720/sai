@@ -34,7 +34,7 @@ def test_qwen_console_url_is_qwencloud_home():
 def test_model_select_arrow_css_centered():
     css = _read_ui("settings.css")
     assert "appearance: none" in css
-    assert "padding-right: 36px" in css
+    assert "padding-right: var(--sai-space-36)" in css
     assert "background-position: right 12px center" in css
     assert ".sai-drawer__field select" in css
 

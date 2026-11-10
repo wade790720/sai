@@ -89,3 +89,4 @@ jobs:
       - name: Build (tsc + vite, after validate_docs and the docs bundle)
         working-directory: ui
         run: npm run build
+

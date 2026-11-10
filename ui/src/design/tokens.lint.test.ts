@@ -30,7 +30,6 @@ const LEFT: Record<string, number> = {
 }
 
 const SPACE_LEFT: Record<string, number> = {
-  'components/surface-shell.css': 1,
   'features/dev-docs/dev-docs.css': 17,
   'features/dev-docs/roadmap-map.css': 42,
   'features/docs/architecture-atlas.css': 5,
@@ -41,8 +40,6 @@ const SPACE_LEFT: Record<string, number> = {
   'features/home/home.css': 24,
   'features/home/homeUx.css': 10,
   'features/runtime/runtimeCircuit.css': 3,
-  'features/sai-home/chat/chat.css': 9,
-  'features/sai-home/daily/daily.css': 21,
   'features/sai-home/growth/growth.css': 6,
   'features/sai-home/highlight/highlight.css': 7,
   'features/sai-home/knowledge/knowledge.css': 13,
@@ -50,18 +47,13 @@ const SPACE_LEFT: Record<string, number> = {
   'features/sai-home/sandbox/sandbox.css': 1,
   'features/sai-home/self/aboutYou.css': 2,
   'features/sai-home/self/selfDocument.css': 2,
-  'features/sai-home/settings/sai-setup.css': 5,
-  'features/sai-home/shell/sai-home-next.css': 15,
   'features/sai-home/skills/skills.css': 11,
   'features/sai-home/tour/tour.css': 2,
   'features/sai-home/video/video.css': 7,
-  'features/search/global-search.css': 3,
   'features/settings/model-picker.css': 2,
-  'features/settings/settings.css': 2,
   'features/v84/library/library.css': 91,
   'features/v84/replica/replica.css': 375,
   'features/v84/workspace.css': 45,
-  'i18n/LanguageSwitcher.css': 2,
 }
 
 const SPACE_PROP =

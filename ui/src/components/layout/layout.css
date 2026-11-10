@@ -1,0 +1,102 @@
+/* UIUX-LAYOUT-PRIMITIVES-001: shared layout shells. Spacing and radius only via tokens. */
+
+.sai-stack {
+  display: flex;
+  gap: var(--sai-stack-gap, var(--sai-space-12));
+  min-width: 0;
+}
+
+.sai-stack--column {
+  flex-direction: column;
+}
+
+.sai-stack--row {
+  flex-direction: row;
+}
+
+.sai-inset {
+  box-sizing: border-box;
+  padding: var(--sai-inset-pad, var(--sai-space-16));
+  min-width: 0;
+}
+
+.sai-card {
+  box-sizing: border-box;
+  padding: var(--sai-card-pad, var(--sai-space-16));
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: var(--sai-card-radius, var(--sai-radius-12));
+  background: var(--sai-surface-2);
+  color: var(--sai-text);
+  min-width: 0;
+}
+
+.sai-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sai-panel-gap, var(--sai-space-12));
+  padding: var(--sai-panel-pad, var(--sai-space-16));
+  border: 1px solid var(--sai-hairline);
+  border-radius: var(--sai-panel-radius, var(--sai-radius-14));
+  background: var(--sai-surface-1);
+  color: var(--sai-text);
+  min-width: 0;
+}
+
+.sai-panel__title {
+  margin: 0;
+  font-size: var(--sai-fs-13);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--sai-muted);
+}
+
+.sai-dialog-shell__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(12vh, var(--sai-space-90)) var(--sai-space-16) var(--sai-space-16);
+  background: rgb(var(--sai-black-rgb) / 0.7);
+}
+
+.sai-dialog-shell {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  max-height: min(72vh, 700px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sai-hairline-strong);
+  border-radius: var(--sai-dialog-radius, var(--sai-radius-14));
+  background: var(--sai-surface-2);
+  color: var(--sai-text);
+  box-shadow: var(--sai-shadow-3);
+  font-family: var(--sai-font);
+}
+
+.sai-dialog-shell__header {
+  display: flex;
+  align-items: center;
+  gap: var(--sai-space-12);
+  padding: var(--sai-space-14) var(--sai-space-18);
+  border-bottom: 1px solid var(--sai-hairline);
+}
+
+.sai-dialog-shell__body {
+  margin: 0;
+  padding: var(--sai-space-10);
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.sai-dialog-shell__footer {
+  margin: 0;
+  padding: var(--sai-space-9) var(--sai-space-18);
+  border-top: 1px solid var(--sai-hairline);
+  color: var(--sai-muted);
+  font-size: var(--sai-fs-11);
+}
