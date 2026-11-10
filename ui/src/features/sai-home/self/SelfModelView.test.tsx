@@ -23,7 +23,7 @@ const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86400_000).toISOStri
 const item = (id: string, category: string, over: Partial<SelfDocItem> = {}): SelfDocItem => ({
   id, workspace_id: 'w', category, title: id, content: `內容 ${id}`, origin: 'DECLARED',
   created_at: daysAgo(1), updated_at: daysAgo(1), status: 'active', provenance: 'manual',
-  confidence: 0.87, supersedes: null, source_run_ids: [], metadata: {}, lifecycle: 'CONFIRMED', legacy_auto_admitted: false,
+  supersedes: null, source_run_ids: [], metadata: {}, lifecycle: 'CONFIRMED', legacy_auto_admitted: false,
   needs_reconfirmation: false,
   source: { provenance: 'manual', origin: 'DECLARED', thread_title: null, run_count: 0, quote: null, daily_review: false, turn: null },
   claim: { id, version: 1 },

@@ -105,7 +105,6 @@ class PersonalContextItem:
     updated_at: str = field(default_factory=_utcnow)
     status: str = "active"  # active | archived
     provenance: str = PersonalContextProvenance.MANUAL.value
-    confidence: Optional[float] = None
     supersedes: Optional[str] = None
     source_run_ids: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -184,7 +183,6 @@ def _row_to_item(row: dict[str, Any]) -> Optional[PersonalContextItem]:
             updated_at=str(row["updated_at"]),
             status=str(row.get("status") or "active"),
             provenance=str(row.get("provenance") or PersonalContextProvenance.MANUAL.value),
-            confidence=row.get("confidence"),
             supersedes=row.get("supersedes"),
             source_run_ids=list(row.get("source_run_ids") or []),
             metadata=dict(row.get("metadata") or {}),
@@ -311,7 +309,6 @@ class PersonalContextStore:
         origin: str = PersonalContextOrigin.DECLARED.value,
         provenance: str = PersonalContextProvenance.MANUAL.value,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
-        confidence: Optional[float] = None,
         supersedes: Optional[str] = None,
         source_run_ids: Optional[list[str]] = None,
         metadata: Optional[dict[str, Any]] = None,
@@ -329,7 +326,6 @@ class PersonalContextStore:
             updated_at=now,
             status="active",
             provenance=str(provenance),
-            confidence=confidence,
             supersedes=supersedes,
             source_run_ids=list(source_run_ids or []),
             metadata=dict(metadata or {}),
@@ -423,7 +419,6 @@ class PersonalContextStore:
                 origin=old.origin,
                 provenance=old.provenance,
                 workspace_id=old.workspace_id,
-                confidence=old.confidence,
                 supersedes=item_id,
                 source_run_ids=old.source_run_ids,
                 # an edit is not a confirmation (decision 2): governance keys come only from confirm()

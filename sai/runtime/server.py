@@ -3144,7 +3144,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     origin=str(data.get("origin") or "DECLARED"),
                     provenance=str(data.get("provenance") or "manual"),
                     workspace_id=core.workspace_id,
-                    confidence=data.get("confidence"),
                     # F-B1: confirmation fields are written only by confirm(), never taken from a client
                     metadata={k: v for k, v in (data.get("metadata") or {}).items() if k not in _CONFIRMATION_KEYS},
                 )

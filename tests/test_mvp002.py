@@ -357,5 +357,21 @@ def test_memory_store_remains_separate(tmp_path: Path):
     assert len(core.personal_context.list_active()) == 1  # and vice versa
 
 
+# 20a. SAI-321: a row persisted before confidence was removed still loads, and the
+# retired field never reappears in to_safe_dict().
+def test_legacy_row_with_confidence_field_still_loads(tmp_path: Path):
+    legacy = {"id": "ctx_legacy_conf", "workspace_id": "default", "category": "PREFERENCE",
+              "title": "old row", "content": "written while confidence existed", "origin": "DECLARED",
+              "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+              "status": "active", "provenance": "manual", "confidence": 0.9}
+    path = tmp_path / "items.jsonl"
+    path.write_text(json.dumps(legacy, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    store = PersonalContextStore(persist=True, persist_dir=tmp_path)
+    item = store.get("ctx_legacy_conf")
+    assert item is not None
+    assert "confidence" not in item.to_safe_dict()
+
+
 # 20. existing MVP-001 / RUNTIME tests remain passing — verified by the full-suite
 # run in the completion report; not re-imported here to avoid coupling.
