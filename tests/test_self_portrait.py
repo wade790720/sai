@@ -720,6 +720,33 @@ def test_a_reply_with_nothing_left_keeps_sais_sections_beside_an_earlier_proposa
     assert latest(core).id == before.id and any(s.heading == "生活" for s in latest(core).sections)
 
 
+def test_a_reply_with_only_a_proposal_keeps_sais_sections(stores):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    item(stores, "早起", "每天早上五點起床")
+    core, stub = make_core(stores, _two_sections)
+    run(core)
+    work = latest(core).sections[0]
+    edit_section(core.portrait.store, WS, work.id, {"text": "我自己寫的。", "base_rev": work.rev})
+    sai_before = [s.id for s in latest(core).sections if s.author == "SAI"]
+    assert sai_before
+    item(stores, "新事", "新的事")
+    stub.reply = lambda p: json.dumps({"title": "t", "sections": [
+        {"id": work.id, "heading": "工作", "propose": True,
+         "sentences": [{"text": "Sai 的新寫法。", "cites": [code_for(p, "沉澱")]}]}]}, ensure_ascii=False)
+    run(core)
+    assert view(core)["sections"][0]["proposal"] is not None
+    assert [s.id for s in latest(core).sections if s.author == "SAI"] == sai_before
+
+
+def test_a_cite_in_full_width_brackets_is_read(stores):
+    item(stores, "沉澱", "決策前需要時間沉澱")
+    core, stub = make_core(stores, lambda p: json.dumps({"title": "t", "sections": [
+        {"id": None, "heading": "h", "sentences": [{"text": "句。", "cites": [f"【{code_for(p, '沉澱')}】"]}]}]},
+        ensure_ascii=False))
+    run(core)
+    assert core.portrait.store.runs(WS)[-1].outcome == "written"
+
+
 @pytest.mark.parametrize("bad", [{"keep": 5}, {"sentences": [{"text": "x", "cites": 3}]}, {"sentences": "x"},
                                  {"keep": [1]}])
 def test_a_reply_with_a_field_of_the_wrong_type_is_an_invalid_reply(stores, bad):

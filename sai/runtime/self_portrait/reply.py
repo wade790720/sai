@@ -76,7 +76,7 @@ def _codes(value: Any, what: str) -> list[str]:
     items = _list(value, what)
     if not all(isinstance(x, str) for x in items):
         raise ReplyShapeError(f"{what} holds a value that is not a code")
-    return [x.strip("[] ") for x in items]
+    return [x.strip("[]【】()（） ") for x in items]
 
 
 def _text(value: Any, what: str) -> str:
@@ -201,9 +201,10 @@ def merge(latest: Optional[PortraitVersion], draft: Draft, inputs: Inputs, check
     # The person's sections keep their place; Sai's new sections fill the rest in the model's order.
     mine = {i: replace(s, proposal=proposals.get(s.id) or earlier(s)) for i, s in enumerate(current)
             if s.author == AUTHOR_USER}
-    sai_left = list(sai)
+    # A run that only proposed keeps Sai's current sections; it must never write an article without them.
+    sai_left = list(sai) or [s for s in current if s.author == AUTHOR_SAI]
     final: list[Section] = []
-    for pos in range(len(sai) + len(mine)):
+    for pos in range(len(sai_left) + len(mine)):
         if pos in mine:
             final.append(mine.pop(pos))
         elif sai_left:
