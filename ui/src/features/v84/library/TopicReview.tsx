@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
-  RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeSummaryVersions, runtimeSupportCheck, runtimeSupportCheckPreview, runtimeTopicClaims,
+  RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeLibraryClaims, runtimeSummaryVersions, runtimeSupportCheck, runtimeSupportCheckPreview, runtimeTopicClaims,
   type ClaimAction, type ClaimCheckKind, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
   type SupportCheckResult, type TopicClaim,
 } from '../../../lib/runtimeApi'
@@ -48,7 +48,7 @@ export function SummaryVersions({ topic, language, stamp }: { topic: string; lan
 
 /** r3 §5: the Owner actions each status allows. A disputed confirmed claim also takes confirm (still holds). */
 const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
-  candidate: ['confirm', 'correct', 'reject', 'archive'],
+  candidate: ['confirm', 'edit', 'correct', 'reject', 'archive'],
   confirmed: ['correct', 'reject', 'retire', 'archive'],
   rejected: ['correct', 'archive'],
   retired: ['restore', 'correct', 'archive'],
@@ -133,10 +133,10 @@ function ClaimCard(props: CardProps) {
   const { t } = useTranslation('saiShell')
   const { c, title } = props
   const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<null | 'correct' | 'edit'>(null)
   const [text, setText] = useState(c.text)
   const { busy, error, act: send } = useClaimAct(props)
-  const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(false) }
+  const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-status={c.status} data-review={c.review}>
@@ -148,16 +148,16 @@ function ClaimCard(props: CardProps) {
       {c.conditions.length > 0 && <small>{t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}</small>}
       {editing
         ? <div className="lconsent">
-          <label><small>{t('library.claim.correctedWording')}</small><textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
+          <label><small>{t(editing === 'edit' ? 'library.claim.editedWording' : 'library.claim.correctedWording')}</small><textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
           <div className="opts">
-            <button type="button" className="opt pri" disabled={busy} onClick={() => void act('correct')}>{t('library.claim.saveNew')}</button>
-            <button type="button" className="opt quiet" onClick={() => { setEditing(false); setText(c.text) }}>{t('library.cancel')}</button>
+            <button type="button" className="opt pri" disabled={busy} onClick={() => void act(editing)}>{t(editing === 'edit' ? 'library.claim.saveEdit' : 'library.claim.saveNew')}</button>
+            <button type="button" className="opt quiet" onClick={() => { setEditing(null); setText(c.text) }}>{t('library.cancel')}</button>
           </div>
         </div>
         : <div className="opts">
           {actionsFor(c).map((a) => (
             <button key={a} type="button" className="opt" data-action={a} disabled={busy}
-              onClick={() => { if (a === 'correct') setEditing(true); else void act(a) }}>
+              onClick={() => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }}>
               {a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)}
             </button>))}
           <button type="button" className="opt quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -331,4 +331,48 @@ export function TopicClaims({ topicId, title, stamp }: { topicId: string | null;
       {data.claims.length > 0 && <SupportCheck topicId={topicId} onChecked={load} />}
     </section>
   </>)
+}
+
+/** File-library claim list so research saves (no topic link) can be confirmed or rejected (SAI-320). */
+export function LibraryClaims({ title, stamp }: { title: (id: string) => string; stamp?: string }) {
+  const { t } = useTranslation('saiShell')
+  const [all, setAll] = useState(false)
+  const [data, setData] = useState<{ claims: TopicClaim[]; integrity: ClaimIntegrity } | null | undefined>(undefined)
+  const latest = useRef(0)
+  const load = useCallback(() => {
+    const mine = ++latest.current
+    runtimeLibraryClaims(all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
+  }, [all])
+  useEffect(() => { load() }, [load, stamp])
+  const replace = (next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) })
+  const head = <h3>{t('library.claim.libraryHeading')}</h3>
+  if (data === undefined) {
+    return <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
+  }
+  if (data === null) {
+    return (
+      <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">
+        {head}
+        <p className="lerr" role="alert">{t('library.claim.failed')}</p>
+        <div className="opts"><button type="button" className="opt" onClick={load}>{t('library.retry')}</button></div>
+      </section>
+    )
+  }
+  const integrity = data.integrity ?? { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 }
+  const lost = integrity.skipped_lines + integrity.invalid_ops
+  return (
+    <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">
+      {head}
+      <p className="why">{t('library.claim.libraryNote')}</p>
+      {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
+      {data.claims.length
+        ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
+        : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
+      <div className="opts">
+        <button type="button" className="opt quiet" data-testid="v85-library-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
+          {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
+        </button>
+      </div>
+    </section>
+  )
 }

@@ -104,6 +104,9 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
       domain: '系統', topic: '邊界', by: 'sai', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
     } })
+    if (url.includes('/v1/claims?')) {
+      return json({ claims: [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
+    }
     return json({ ok: true })
   }))
 }

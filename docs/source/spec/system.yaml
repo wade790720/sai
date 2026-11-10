@@ -1,11 +1,14 @@
 system:
   name: Sai
-  version: "0.48"
+  version: "0.49"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-11 (SAI-320, ADR-124): version 0.49. Research Save writes the claim
+    store; CandidateKind.CLAIM is deleted; the file library lists scope=library
+    claims for review; edit keeps a candidate; later Saves merge evidence.
     2026-11-10 (SAI-374, ADR-123): version 0.48. Normal chat reads the web
     like Claude and ChatGPT: with a standing consent, the answering model
     decides whether a turn needs the web (one small call that sees only the

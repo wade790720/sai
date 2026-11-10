@@ -134,7 +134,7 @@ def test_too_many_domains_is_skipped_and_logged_without_a_call():
 def test_formation_shadow_uses_this_pass_placements_and_writes_none():
     store, placements = DomainCandidateStore(persist=False), DomainPlacementStore(persist=False)
     a, _ = domains(store, "讀書", "工作")
-    k1, k2, claim = concept("閱讀"), concept("會議"), SimpleNamespace(kind=CandidateKind.CLAIM)
+    k1, k2, claim = concept("閱讀"), concept("會議"), SimpleNamespace(kind=CandidateKind.EVIDENCE)
     p = NoulProvider({a.id: 0.95})
     svc = DomainFormationService(workspace_id=WS, personal_context=None, domain_signals=None,
                                  domain_candidates=store, domain_placements=placements, enabled=True)

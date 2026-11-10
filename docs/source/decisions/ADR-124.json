@@ -1,0 +1,28 @@
+{
+  "id": "ADR-124",
+  "title": "Research Save writes the claim store; CandidateKind.CLAIM is deleted",
+  "status": "accepted",
+  "date": "2026-11-11",
+  "spec_version": "0.49",
+  "area": "knowledge",
+  "context": "SAI-320. ADR-057 kept research claims as CandidateKind.CLAIM. ADR-112 / SAI-304 built one claim store. Both said 「主張」. Owner 2026-11-10 settled five design questions on the ticket.",
+  "decision": "(1) The person's explicit research Save (POST /v1/research/{id}/claims/{n}/propose) writes ClaimStore candidates with EvidenceRef.origin=research and an optional ResearchBlock (run id, claim index, cite, evidence_status, evidence_scope, limitations, unresolved, actor_basis). CandidateKind.CLAIM, ClaimPayload, ClaimSource and the old growth propose_claim path are deleted. Legacy CLAIM candidate rows fail to parse and are skipped on load. (2) Later Saves whose wording matches a live claim join evidence onto that claim; status does not change by itself. This replaces ADR-057's default that a later run never reassesses a stored CLAIM. (3) An Owner-explicit Save of a rejected wording opens a new candidate (override_rejected). Sai proposals still return None on a rejected wording. (4) act(edit) from candidate keeps status candidate (event edited). act(correct) still adopts (confirmed). (5) ORIGINAL_CLAIM_ONLY: a materially edited wording before Save attaches research evidence with quote checks that do not count as support for the new wording. (6) File-library UI lists GET /v1/claims?scope=library so research claims without a topic can be confirmed, edited or rejected. (7) Search block list already reads ClaimStore.all_wordings; research claims stay covered after the move.",
+  "consequences": "ResearchEvidence Save keeps working; the response carries claim + candidate compatibility id. Projection and candidate review no longer show CLAIM nodes. SPEC claims and research_evidence change in the same PR. Tests that expected CandidateKind.CLAIM rewrite to the claim store.",
+  "checked_against": [
+    "ADR-054",
+    "ADR-056",
+    "ADR-057",
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-088",
+    "ADR-112"
+  ],
+  "replaces": [
+    "ADR-057 (CandidateKind.CLAIM persistence and the default that a later run never reassesses a stored CLAIM)",
+    "ADR-112 claims.not_done research CLAIM stay as they are",
+    "ADR-112 statuses: correct is the only edit path for candidates (edit while candidate is added)"
+  ],
+  "amended": [],
+  "acceptance_note": "Owner 2026-11-10 on SAI-320: merge all; override rejected on explicit Save; EvidenceRef research block; edit stays candidate; library claims list in the same ticket."
+}

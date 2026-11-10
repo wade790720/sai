@@ -35,9 +35,11 @@ MAX_TEXT = 400
 MAX_QUOTE = 300
 CANDIDATE, CONFIRMED, REJECTED, RETIRED, ARCHIVED = "candidate", "confirmed", "rejected", "retired", "archived"
 ClaimStatus = Literal["candidate", "confirmed", "rejected", "retired", "archived"]
-ClaimEvent = Literal["proposed", "confirmed", "corrected", "rejected", "retired", "archived", "restored", "reviewed"]
+ClaimEvent = Literal[
+    "proposed", "confirmed", "corrected", "edited", "rejected", "retired", "archived", "restored", "reviewed"
+]
 SupportLabel = Literal["ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"]
-ACTIONS = ("confirm", "correct", "reject", "retire", "archive", "restore")
+ACTIONS = ("confirm", "correct", "edit", "reject", "retire", "archive", "restore")
 #: The op events after which "disputed" starts over; archive and restore are not among them.
 REVIEW_EVENTS = frozenset({"confirmed", "reviewed", "corrected", "rejected", "retired"})
 SUPPORTED, FAILED = "SUPPORTED", "FAILED"
@@ -77,6 +79,25 @@ class ClaimGuard(_Model):
     ok: bool
 
 
+class ResearchBlock(_Model):
+    """Optional research provenance on an EvidenceRef (SAI-320 / ADR-124).
+
+    The ResearchStore row stays the full snapshot; this block is the durable pointer
+    plus the small fields a later reader needs without opening the run.
+    """
+
+    research_run_id: str
+    claim_index: int
+    cite_id: Optional[str] = None
+    evidence_status: Optional[str] = None
+    evidence_scope: Optional[Literal["CURRENT_WORDING", "ORIGINAL_CLAIM_ONLY"]] = None
+    limitations: list[str] = []
+    unresolved: list[str] = []
+    actor_basis: Optional[str] = None
+    by: Optional[Literal["user"]] = None
+    at: Optional[str] = None
+
+
 class EvidenceRef(_Model):
     source_id: str
     segment_id: Optional[str] = None
@@ -84,7 +105,8 @@ class EvidenceRef(_Model):
     independence_key: str
     source_rev: Optional[str] = None
     context: Optional[str] = None
-    origin: Literal["essence", "contradiction", "conversation"]
+    origin: Literal["essence", "contradiction", "conversation", "research"]
+    research: Optional[ResearchBlock] = None
 
 
 class ClaimVersion(_Model):
@@ -523,11 +545,21 @@ class ClaimStore:
         return self.topics.resolve(str(shelf.get("domain") or ""), str(shelf["topic"]), create=True)
 
     def propose(self, text: str, refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], *,
-                by: Literal["sai", "owner"] = "sai") -> Optional[Claim]:
-        """Sai's proposal. Equivalent to a live claim: evidence joins it. Equivalent to a rejected wording:
-        None, nothing written. Otherwise a new candidate."""
+                by: Literal["sai", "owner"] = "sai", sides: Optional[list[str]] = None,
+                override_rejected: bool = False) -> Optional[Claim]:
+        """Sai's or the Owner's proposal. Equivalent to a live claim: evidence joins it.
+
+        Equivalent to a rejected wording: None and nothing written, unless the Owner
+        explicitly overrides (SAI-320): then a new candidate opens. Status of an
+        existing live claim never changes when later evidence joins it.
+        """
         text = _clean_text(text)
         text_key, guard, guard_key = claim_keys(text)
+        side_list = list(sides) if sides is not None else ["support"] * len(refs)
+        if len(side_list) != len(refs) or len(quote_checks) != len(refs):
+            raise ClaimError("bad_evidence", 400)
+        if any(s not in ("support", "counter") for s in side_list):
+            raise ClaimError("bad_side", 400)
         with self._lock:
             state = self._load()
             at = _now()
@@ -535,8 +567,10 @@ class ClaimStore:
             versions: list[ClaimVersion] = []
             if claim_id is None:
                 if (text_key, guard_key) in self._rejected_keys(state):
-                    _log.info("claim proposal matches a rejected wording; not written")
-                    return None
+                    if not (override_rejected and by == "owner"):
+                        _log.info("claim proposal matches a rejected wording; not written")
+                        return None
+                    _log.info("Owner override of rejected wording; opening a new candidate")
                 claim_id = f"clm_{uuid4().hex[:12]}"
                 versions = [ClaimVersion(id=claim_id, tenant_id=self.tenant_id, version=1, text=text, text_key=text_key,
                                          guard=guard, guard_key=guard_key, status=CANDIDATE, event="proposed", by=by, at=at)]
@@ -544,16 +578,50 @@ class ClaimStore:
             else:
                 cur = state.current(claim_id)
                 keys, claim_text, ref_key = (cur.text_key, cur.guard_key), cur.text, claim_id
-            ev_ids = sorted(self._evidence_id(claim_id, "support", keys, r) for r in refs)
+            ev_ids = sorted(self._evidence_id(claim_id, side, keys, r) for side, r in zip(side_list, refs))
             op_id = _sha(self.tenant_id, "propose", ref_key, *ev_ids)[:24]
             if op_id in state.op_ids:
                 return self._view(claim_id, state)
-            evidence, supports, links = self._evidence_rows(state, claim_id, claim_text, keys, "support", refs,
-                                                            quote_checks, at)
+            evidence, supports, links = [], [], []
+            by_side: dict[str, tuple[list[EvidenceRef], list[dict[str, Any]]]] = {}
+            for side, ref, check in zip(side_list, refs, quote_checks):
+                refs_s, checks_s = by_side.setdefault(side, ([], []))
+                refs_s.append(ref)
+                checks_s.append(check)
+            for side, (refs_s, checks_s) in by_side.items():
+                ev, sup, link = self._evidence_rows(state, claim_id, claim_text, keys, side, refs_s, checks_s, at)
+                evidence += ev
+                supports += sup
+                links += [k for k in link if all((k.claim_id, k.topic_id) != (x.claim_id, x.topic_id) for x in links)]
             if not versions and not evidence and not links:
                 return self._view(claim_id, state)
             self._commit("propose", op_id, claims=versions, evidence=evidence, supports=supports, topics=links)
             return self._view(claim_id, self._load())
+
+    def live_match_id(self, statement: str) -> Optional[str]:
+        """Id of a live (not rejected) claim whose wording matches, else None."""
+        text_key, _, guard_key = claim_keys(statement)
+        with self._lock:
+            return self._match(self._load(), text_key, guard_key)
+
+    def find_research_claim(self, research_run_id: str, claim_index: int, statement: str) -> Optional[Claim]:
+        """The live claim that already holds this research proposal (same wording)."""
+        text_key, _, guard_key = claim_keys(statement)
+        with self._lock:
+            state = self._load()
+            for cid, rows in state.versions.items():
+                cur = rows[-1]
+                if cur.status == REJECTED or (cur.text_key, cur.guard_key) != (text_key, guard_key):
+                    continue
+                for ev in state.evidence.values():
+                    if ev.claim_id != cid:
+                        continue
+                    block = ev.ref.research
+                    if block is None:
+                        continue
+                    if block.research_run_id == research_run_id and block.claim_index == claim_index:
+                        return self._view(cid, state)
+            return None
 
     def add_evidence(self, claim_id: str, side: str, ref: EvidenceRef, quote_check: dict[str, Any]) -> Claim:
         """One piece of evidence on the claim's current wording. The store records `quote_check` as the caller
@@ -620,7 +688,7 @@ class ClaimStore:
         """One Owner decision (§5). A resend with the same version is the same op and writes nothing."""
         if action not in ACTIONS:
             raise ClaimError("bad_action", 400)
-        new_text = _clean_text(text) if action == "correct" else None
+        new_text = _clean_text(text) if action in ("correct", "edit") else None
         with self._lock:
             state = self._load()
             cur = state.current(claim_id)
@@ -646,6 +714,15 @@ class ClaimStore:
                 if twin is not None:
                     raise ClaimError("duplicate_of", 409, duplicate_of=twin)
                 status, event = CONFIRMED, "corrected"
+            elif action == "edit" and cur.status == CANDIDATE:
+                # SAI-320: edit while reviewing keeps the claim a candidate (does not adopt).
+                if not new_text:
+                    raise ClaimError("text_empty", 400)
+                text_key, guard, guard_key = claim_keys(new_text)
+                twin = self._match(state, text_key, guard_key, exclude=claim_id)
+                if twin is not None:
+                    raise ClaimError("duplicate_of", 409, duplicate_of=twin)
+                status, event = CANDIDATE, "edited"
             elif action == "reject" and cur.status in (CANDIDATE, CONFIRMED):
                 status, event = REJECTED, "rejected"
             elif action == "retire" and cur.status == CONFIRMED:

@@ -765,9 +765,15 @@ class ResearchService:
         else:
             provenance = {"origin": "SOURCE_GROUNDED" if supporting else "MODEL_INFERENCE",
                           "research_run_id": research_run_id, "support": support, "source_refs": refs}
-        existing = (self.core.growth.find_claim(self.core.workspace_id, research_run_id, claim_index, text)
-                    if self.core.growth is not None else None)
-        can_save = not reasons and self.core.growth is not None
+        existing = None
+        try:
+            from sai.knowledge.claims import ClaimStore
+
+            existing = ClaimStore.for_library(self.core.library).find_research_claim(
+                research_run_id, claim_index, text)
+        except Exception:  # noqa: BLE001
+            existing = None
+        can_save = not reasons and getattr(self.core, "library", None) is not None
         return {
             "research_run_id": research_run_id, "claim_index": claim_index, "claim": c["claim"],
             "wording": text, "edited": edited, "status": c.get("status"),
@@ -777,7 +783,7 @@ class ResearchService:
             "relation_origin": "MODEL_DERIVED", "external_verification": "NOT_PERFORMED",
             "confirmation_means": "USER_ADOPTION", "consent": {"search": consent or "NOT_APPLICABLE",
                                                                "knowledge_write": "EXPLICIT_USER_PROPOSAL"},
-            "provenance": provenance, "would_be": {"kind": "CLAIM", "status": "CANDIDATE"},
+            "provenance": provenance, "would_be": {"kind": "CLAIM", "status": "candidate"},
             "eligible": not reasons, "reasons": reasons, "can_save": can_save,
             "save_blocked": None if can_save or reasons else "KNOWLEDGE_UNAVAILABLE",
             "proposed_candidate_id": existing.id if existing is not None else None,
@@ -785,19 +791,21 @@ class ResearchService:
 
     def research_claim_propose(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
-        """LIVING-004D / OQ-028: save the previewed claim as a CLAIM Knowledge
-        Candidate — only for the person's explicit action on the allowed-origin
-        local seam (the same authority KNOWLEDGE-GOV-001 confirm/revise use; the
-        actor is assigned here, never taken from the request). None when the
-        run/claim is not this Workspace's; ValueError(reason) when not eligible."""
+        """SAI-320 / ADR-124: save the previewed claim into the claim store —
+        only for the person's explicit action on the allowed-origin local seam.
+        None when the run/claim is not this Workspace's; ValueError(reason) when
+        not eligible."""
+        from sai.knowledge.claims import ClaimStore
+        from sai.knowledge.research_claims import propose_from_research
+
         p = self.research_claim_preview(research_run_id, claim_index, wording)
         if p is None:
             return None
         if p["reasons"]:
             raise ValueError(p["reasons"][0])
-        if self.core.growth is None or not self.core.growth.ref.matches(UniverseRef.for_workspace(self.core.workspace_id)):
+        if getattr(self.core, "library", None) is None:
             raise ValueError("KNOWLEDGE_UNAVAILABLE")
-        return self.core.growth.propose_claim(p, workspace_id=self.core.workspace_id)
+        return propose_from_research(ClaimStore.for_library(self.core.library), p)
 
 
 def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
