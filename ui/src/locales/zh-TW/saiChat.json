@@ -68,6 +68,8 @@
     "highlights_other": "用了你 {{count}} 個重點",
     "skill_one": "用了技能：{{names}}",
     "skill_other": "用了技能：{{names}}",
+    "aboutYou": "參考了你寫的「你認識的你」",
+    "aboutYouHeadings": "參考了你寫的「你認識的你」：{{headings}}",
     "maybe": "也許有關"
   },
   "switch": {

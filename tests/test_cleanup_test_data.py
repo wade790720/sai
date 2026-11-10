@@ -259,6 +259,30 @@ def test_runtime_restore_refuses_a_snapshot_with_files_it_cannot_restore(root, t
         service.restore(snapshot_id=manifest.snapshot_id, actor="t")
 
 
+def test_restore_accepts_a_runtime_snapshot_that_holds_the_note(root):
+    """The runtime's reset service snapshots the person's note too; --restore must bring it back, not refuse."""
+    from sai.runtime.about_you import AboutYouRepository
+    from sai.runtime.world_reset import PersonalWorldResetService
+
+    r, _ = root
+    data = r / "data"
+    note = AboutYouRepository(persist_dir=data / "context")
+    note.save(WS, "# 我的", None)
+    runtime = PersonalWorldResetService(
+        workspace_id=WS, personal_context=PersonalContextStore(persist_dir=data / "context"),
+        domain_signals=DomainSignalStore(persist_dir=data / "world"),
+        domain_candidates=DomainCandidateStore(persist_dir=data / "world"),
+        domain_placements=DomainPlacementStore(persist_dir=data / "world"),
+        snapshot_dir=data / "world_snapshots", about_you=note)
+    snap = runtime.snapshot(actor="t")
+    assert "about_you" in snap.files_captured
+    before = _data_files(r)
+    note.save(WS, "# 之後", note.latest_version(WS).version_id)
+    assert ctd.main(["--restore", snap.snapshot_id, "--root", str(r)]) == 0
+    assert _data_files(r) == before
+    assert AboutYouRepository(persist_dir=data / "context").latest_version(WS).markdown == "# 我的"
+
+
 # -- review round (architect): runtime guard, signals, labels, ingest batches --------------
 
 

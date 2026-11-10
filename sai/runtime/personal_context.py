@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from uuid import uuid4
 
 from sai.changes import PERSONAL_CONTEXT_CHANGED, record_change
@@ -694,6 +694,12 @@ def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tupl
     return head + _TRUNCATION_MARKER, True
 
 
+def overlap_scorer(request_text: str) -> Callable[[str], int]:
+    """Counts the request's tokens, with their bridged forms, that a text shares."""
+    tokens = expand_tokens(_tokenize(request_text), request_text or "")
+    return lambda text: len(tokens & _tokenize(text))
+
+
 def select_relevant_context(
     items: list[PersonalContextItem],
     *,
@@ -733,16 +739,14 @@ def select_relevant_context(
             i.origin == "DECLARED" or (i.origin == "INFERRED" and _confirmation_holds(i)))))
     ]
 
-    request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
+    overlap = overlap_scorer(request_text)
     category_hints = detect_category_hints(request_text)
 
     def _score(item: PersonalContextItem) -> float:
         s = 0.0
         if item.category in category_hints:
             s += _CATEGORY_HINT_BONUS
-        item_tokens = _tokenize(f"{item.title} {item.content}")
-        overlap = len(request_tokens & item_tokens)
-        s += overlap * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
+        s += overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
         return s
 
     scored: list[tuple[float, str, PersonalContextItem]] = []

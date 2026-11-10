@@ -203,6 +203,8 @@
 .sn-chat-used-toggle { color: var(--sai-sem-knowledge); }
 .sn-chat-used-toggle i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 .sn-chat-used-toggle.is-web { color: var(--sai-text-secondary); }
+.sn-chat-used-note { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; color: var(--sai-text-secondary); }
+.sn-chat-used-note i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; }
 .sn-chat-used-why { color: var(--sai-muted); text-decoration: underline; text-underline-offset: 3px; }
 .sn-chat-used-toggle:hover, .sn-chat-used-why:hover { color: var(--sai-text); }
 .sn-chat-used-list {

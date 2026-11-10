@@ -62,6 +62,7 @@ from sai.runtime.skills import SkillError, SkillStore
 from sai.runtime.outcome import ORIGIN_DAILY_REVIEW, OutcomeRecord, OutcomeStore, OutcomeType
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore
 from sai.runtime.self_document import SelfNarrativeStore, narrative_in_context_from_config
+from sai.runtime.about_you import AboutYouRepository
 from sai.runtime.proposal import ProposalStore
 from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
@@ -117,6 +118,11 @@ def _detect_spec_version() -> Optional[str]:
         return load_spec(spec_path).get("system", {}).get("version")
     except Exception:  # noqa: BLE001
         return None
+
+
+def _about_you_used(value: Optional[dict]) -> dict[str, Any]:
+    """The `about_you_used` metadata key, present only when the turn read the person's note."""
+    return {"about_you_used": value} if value else {}
 
 
 #: ADR-065: serialises check-then-create of Daily Sync observations.
@@ -186,6 +192,8 @@ class SaiCore:
         narratives: Optional[SelfNarrativeStore] = None,
         persist_narratives: bool = False,
         narrative_in_context: Optional[bool] = None,
+        about_you: Optional[AboutYouRepository] = None,
+        persist_about_you: bool = False,
         answer_then_relate: Optional[bool] = None,
         workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
@@ -287,6 +295,8 @@ class SaiCore:
             domain_placements=self.domain_placements,
             knowledge_candidates=self.growth.candidates,
         )
+        # ADR-119: 「你認識的你」, the person's own note (its own file; not Personal Context).
+        self.about_you = about_you if about_you is not None else AboutYouRepository(persist=persist_about_you)
         # WORLD-001E.1: the one safe way to restart Personal World formation
         # if early real-use data becomes polluted. Read-only construction —
         # no filesystem write happens until an actual snapshot/reset/
@@ -301,6 +311,7 @@ class SaiCore:
             growth_candidates=self.growth.candidates,
             growth_events=self.growth.growth,
             knowledge=self.knowledge,
+            about_you=self.about_you,
         )
         # WORLD-001E.2: durable post-turn cognition job ledger. Constructing
         # this never starts a worker — see CognitionWorker's own docstring
@@ -349,6 +360,7 @@ class SaiCore:
             # ADR-071: off under prefer_mock (the test default), like Read-Now.
             query_rewriter=None if prefer_mock else QueryRewriter(self.router),
             narratives=self.narratives,
+            about_you=self.about_you,
             narrative_in_context=(narrative_in_context if narrative_in_context is not None
                                   else narrative_in_context_from_config()),
             # The Librarian's second layer: config runtime.answer_then_relate, default ON.
@@ -653,6 +665,7 @@ class SaiCore:
             run.candidates_used = list(assembled.candidates_used)
             run.excerpts_used = list(assembled.excerpts_used)
             run.skills_used = list(getattr(assembled, "skills_used", None) or [])
+            run.about_you_used = assembled.about_you_used
             if run.skills_used:
                 self._emit_event(run, RuntimeEventType.SKILL_USED, status="ok", count=len(run.skills_used))
             if research is not None:
@@ -1291,6 +1304,7 @@ class SaiCore:
                     "candidates_used": run.candidates_used,
                     "excerpts_used": run.excerpts_used,
                     "skills_used": run.skills_used,
+                    **_about_you_used(run.about_you_used),
                     "citations": citations,
                     # A mock fallback answer cites nothing real, so it has no mix to show.
                     **({} if development_fallback else {"source_mix": source_mix(citations)}),
@@ -1775,6 +1789,7 @@ class SaiCore:
                     "candidates_used": list(response.metadata.get("candidates_used") or []),
                     "excerpts_used": list(response.metadata.get("excerpts_used") or []),
                     "skills_used": list(response.metadata.get("skills_used") or []),
+                    **_about_you_used(response.metadata.get("about_you_used")),
                     # RUNTIME-CHAT-002: what was (or could not be) read, so the
                     # message keeps its read receipt after a reload.
                     "read_sources": list(response.metadata.get("read_sources") or []),
@@ -1879,6 +1894,7 @@ class SaiCore:
             "candidates_used": list(md.get("candidates_used") or []),
             "excerpts_used": list(md.get("excerpts_used") or []),
             "skills_used": list(md.get("skills_used") or []),
+            **_about_you_used(md.get("about_you_used")),
             "read_sources": list(md.get("read_sources") or []),
             "attachment_reads": list(md.get("attachment_reads") or []),
             **({"source_mix": md["source_mix"]} if md.get("source_mix") else {}),

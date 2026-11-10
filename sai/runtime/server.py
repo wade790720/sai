@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import domain_names, http_input, self_document, turns
+from sai.runtime import about_you, domain_names, http_input, self_document, turns
 from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -243,11 +243,19 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_daily=True,
         persist_skills=True,
         persist_narratives=True,
+        persist_about_you=True,
         workspace_id=_active_workspace_id(),
     )
 
 
 _MODEL_CATALOG = ModelCatalog()
+
+
+def _about_you_view(core: Any) -> dict[str, Any]:
+    version = core.about_you.latest_version(core.workspace_id)
+    return {"tenant_id": core.workspace_id, "note": version.view() if version else None,
+            "reading_enabled": core.about_you.reading_enabled(core.workspace_id),
+            "max_chars": about_you.MAX_CHARS}
 
 
 def _config_models(name: str) -> list[str]:
@@ -789,7 +797,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
          "/v1/providers/chain",
          "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest", "/v1/sources/read",
          "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
-         "/v1/skills", "/v1/skills/import", "/v1/skills/draft"}
+         "/v1/skills", "/v1/skills/import", "/v1/skills/draft", "/v1/about-you/note", "/v1/about-you/settings"}
     )
     #: ADR-068: a 2 MB skill package arrives base64-encoded inside JSON.
     _SKILL_IMPORT_BODY_BYTES = 3 * 1024 * 1024
@@ -1589,6 +1597,28 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(code, {"ok": True, **result})
 
+    def _about_you_note_put(self, core: Any, data: dict[str, Any]) -> None:
+        """ADR-119: save the note; a stale base answers 409."""
+        def save() -> dict[str, Any]:
+            version, written = core.about_you.save(core.workspace_id, data.get("markdown"), data.get("base_version_id"))
+            return {"written": written, "note": version.view() if version else None}
+        self._about_you_write(save)
+
+    def _about_you_settings_put(self, core: Any, data: dict[str, Any]) -> None:
+        """ADR-119: turn chat reading of the note on or off."""
+        def change() -> dict[str, Any]:
+            core.about_you.set_setting(core.workspace_id, about_you.READING_ENABLED, data.get("reading_enabled"))
+            return _about_you_view(core)
+        self._about_you_write(change)
+
+    def _about_you_write(self, fn: Any) -> None:
+        try:
+            self._json(200, {"ok": True, **fn()})
+        except about_you.NoteError as exc:
+            self._json(exc.status, exc.payload())
+        except PersistenceError as exc:
+            self._json(500, {"ok": False, "error": str(exc), "durable": False})
+
     def _skill(self, code: int, fn: Any) -> None:
         """SAI-V4-PRODUCTION-M6b: one error mapping for every Skill route."""
         try:
@@ -2246,6 +2276,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "count": len(items), "items": [i.to_safe_dict() for i in items]},
             )
+            return
+
+        if path == "/v1/about-you":
+            self._json(200, {"ok": True, **_about_you_view(core)})
             return
 
         if path == "/v1/self/document":
@@ -3770,6 +3804,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
+        about_you_put = {"/v1/about-you/note": self._about_you_note_put,
+                         "/v1/about-you/settings": self._about_you_settings_put}.get(path)
+        if about_you_put is not None:
+            if self._reject_untrusted_mutation():
+                return
+            data = self._read_json(path)
+            if data is not None:
+                about_you_put(get_core(), data)
+            return
         if not (path.startswith("/v1/daily/") and path.count("/") == 3):
             # Only the Daily Sync plan takes PUT; anywhere else stays the stdlib 501, body unread, connection closed.
             self.send_error(501, f"Unsupported method ({self.command!r})")

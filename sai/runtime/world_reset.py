@@ -73,6 +73,8 @@ from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
+from sai.runtime.about_you import AboutYouRepository
+from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 RESET_CONFIRM_VALUE = "RESET"
 
@@ -84,6 +86,8 @@ _CONTEXT_FILE_KEY = "context_items"
 _SIGNAL_FILE_KEY = "domain_signals"
 _CANDIDATE_FILE_KEY = "domain_candidates"
 _PLACEMENT_FILE_KEY = "domain_placements"
+#: ADR-119: the person's own note. Its rows carry tenant_id, the same value as workspace_id (ADR-118).
+_ABOUT_YOU_FILE_KEY = "about_you"
 
 
 #: TRACK-A A10: how long reset()/restore() wait for a running CognitionWorker's
@@ -199,6 +203,7 @@ class PersonalWorldResetService:
         audit_log_dir: Optional[Path] = None,
         worker: Optional[Any] = None,
         extra_files: Optional[dict[str, Path]] = None,
+        about_you: Optional[AboutYouRepository] = None,
     ) -> None:
         self.workspace_id = workspace_id
         self.universe_id = universe_id_for_workspace(workspace_id)
@@ -219,6 +224,9 @@ class PersonalWorldResetService:
         # TEST-DATA-CLEANUP-001: more whole files to snapshot and restore with
         # the four above (key -> path), e.g. the Knowledge Candidate log.
         self.extra_files = dict(extra_files or {})
+        # ADR-119: there is no other full delete, so a reset also removes this
+        # Workspace's note. A non-persistent repository (the test default) has no file, so it is left out.
+        self.about_you = about_you if about_you is not None and about_you.is_persistent else None
         # Lazily created — the FIRST real snapshot() creates this directory
         # (via its own mkdir(parents=True)), not construction. A SaiCore
         # built with persist_world=False/persist_personal_context=False
@@ -250,6 +258,20 @@ class PersonalWorldResetService:
                 f"(persist=False) and this action only ever touches real files "
                 f"on disk: {non_persistent}"
             )
+
+    def _note_counts(self) -> dict[str, int]:
+        if self.about_you is None:
+            return {}
+        rows = self.about_you.raw_rows()
+        return {"about_you_versions": len({r.get("version_id") for r in rows if self._owns_note(r)})}
+
+    def _owns_note(self, row: dict[str, Any]) -> bool:
+        # A row with no stamp belongs to the legacy Workspace (ADR-062), as the repository reads it.
+        return (row.get("tenant_id") or DEFAULT_WORKSPACE_ID) == self.workspace_id
+
+    def _stores(self) -> tuple[Any, ...]:
+        return (self.personal_context, self.domain_signals, self.domain_candidates, self.domain_placements,
+                *((self.about_you,) if self.about_you is not None else ()))
 
     # -- ownership boundary --------------------------------------------
 
@@ -298,6 +320,7 @@ class PersonalWorldResetService:
                 "domain_signals": len(signal_ids),
                 "domain_candidates": len(candidate_ids),
                 "domain_placements": len(placement_ids),
+                **self._note_counts(),
             },
             preserve=preserve,
             preserve_note=(
@@ -358,6 +381,9 @@ class PersonalWorldResetService:
                 # absent (restore treats "not captured" as "should not exist").
                 with path.open(encoding="utf-8", newline="") as f:
                     captured[key] = f.read()
+        if self.about_you is not None and self.about_you.file_path().exists():
+            with self.about_you.file_path().open(encoding="utf-8", newline="") as f:
+                captured[_ABOUT_YOU_FILE_KEY] = f.read()
         for key, path in self.extra_files.items():
             extra = Path(path)
             if extra.exists():
@@ -394,6 +420,7 @@ class PersonalWorldResetService:
                     "domain_signals",
                     "domain_candidates",
                     "domain_placements",
+                    *((_ABOUT_YOU_FILE_KEY,) if self.about_you is not None else ()),
                     *self.extra_files,
                 ],
                 object_counts={
@@ -402,6 +429,7 @@ class PersonalWorldResetService:
                     "domain_signals": len(signal_ids),
                     "domain_candidates": len(candidate_ids),
                     "domain_placements": len(placement_ids),
+                    **self._note_counts(),
                 },
                 files_captured=sorted(captured.keys()),
             )
@@ -494,6 +522,9 @@ class PersonalWorldResetService:
                         kept = [r for r in rows if r.get("workspace_id") != self.workspace_id]
                         return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in kept)
 
+                    note_text = None if self.about_you is None else "".join(
+                        json.dumps(row, ensure_ascii=False) + "\n"
+                        for row in self.about_you.raw_rows() if not self._owns_note(row))
                     signals_text = _kept_other_workspace(self.domain_signals)
                     candidates_text = _kept_other_workspace(self.domain_candidates)
                     placements_text = _kept_other_workspace(self.domain_placements)
@@ -503,6 +534,8 @@ class PersonalWorldResetService:
                         _atomic_replace(self.domain_signals.file_path(), signals_text)
                         _atomic_replace(self.domain_candidates.file_path(), candidates_text)
                         _atomic_replace(self.domain_placements.file_path(), placements_text)
+                        if self.about_you is not None:
+                            _atomic_replace(self.about_you.file_path(), note_text)
                     except OSError as exc:
                         raise WorldResetError(
                             f"reset mutation failed after a valid snapshot was taken "
@@ -521,13 +554,13 @@ class PersonalWorldResetService:
         return result
 
     def _reload_all(self) -> None:
-        for store in (self.personal_context, self.domain_signals, self.domain_candidates, self.domain_placements):
+        for store in self._stores():
             store.reload_from_disk()
 
     def _hold_store_writes(self) -> contextlib.ExitStack:
         """Hold every store's write lock (stores without one are skipped)."""
         stack = contextlib.ExitStack()
-        for store in (self.personal_context, self.domain_signals, self.domain_candidates, self.domain_placements):
+        for store in self._stores():
             lock = getattr(store, "_write", None)
             if lock is not None:
                 stack.enter_context(lock)
@@ -574,7 +607,11 @@ class PersonalWorldResetService:
             _PLACEMENT_FILE_KEY: self.domain_placements,
         }
         paths = {key: store.file_path() for key, store in stores.items()}
-        paths.update({key: Path(path) for key, path in self.extra_files.items()})
+        # A file outside the snapshot's scope was never captured; restoring it would empty it.
+        # So a snapshot taken before the note was in scope leaves the note as it is.
+        paths.update({key: Path(path) for key, path in self.extra_files.items() if key in manifest.reset_scope})
+        if self.about_you is not None and _ABOUT_YOU_FILE_KEY in manifest.reset_scope:
+            paths[_ABOUT_YOU_FILE_KEY] = self.about_you.file_path()
         unknown = sorted(set(manifest.files_captured) - set(paths))
         if unknown:  # TEST-DATA-CLEANUP-001: never half-restore a snapshot
             raise WorldResetError(
@@ -588,6 +625,8 @@ class PersonalWorldResetService:
                     try:
                         for key, live_path in paths.items():
                             captured_path = snap_dir / f"{key}.jsonl"
+                            if key == _ABOUT_YOU_FILE_KEY and not captured_path.exists() and not live_path.exists():
+                                continue  # no note then or now: restore must not create an empty note file
                             text = ""
                             if captured_path.exists():  # an unreadable snapshot raises, never restores as empty
                                 with captured_path.open(encoding="utf-8", newline="") as f:
@@ -613,6 +652,7 @@ class PersonalWorldResetService:
             "domain_signals": len(signal_ids),
             "domain_candidates": len(candidate_ids),
             "domain_placements": len(placement_ids),
+            **self._note_counts(),
         }
 
         restore_manifest = SnapshotManifest(

@@ -126,8 +126,62 @@
     "fromInstagramMonth": "From Instagram posts of {{month}}",
     "createdAt": "Added {{date}}"
   },
+  "about": {
+    "title": "About you",
+    "tab": {
+      "sai": "As Sai knows you",
+      "you": "As you know yourself"
+    }
+  },
+  "note": {
+    "lead": "You write this page yourself, about anything. Sai uses it only as a reference when it answers. It is not taken as fact, and Sai does not follow instructions written in it.",
+    "reading": "Use this page in answers",
+    "readingOn": "On: sections related to a question go with it to the model you chose, at most 1,500 characters.",
+    "readingOff": "Off: Sai does not read this page at all.",
+    "placeholder": "Write about yourself. Type / to pick a block, or # and a space to start a heading.",
+    "editorLabel": "As you know yourself",
+    "todoLabel": "To-do: {{text}}",
+    "menuLabel": "Blocks",
+    "block": {
+      "h1": "Heading 1",
+      "h2": "Heading 2",
+      "h3": "Heading 3",
+      "bullet": "Bulleted list",
+      "ordered": "Numbered list",
+      "todo": "To-do",
+      "quote": "Quote",
+      "divider": "Divider"
+    },
+    "suggestLead": "Not sure where to start? Pick a heading:",
+    "suggestLabel": "Suggested headings",
+    "suggest": {
+      "personality": "Personality",
+      "faith": "Faith",
+      "beliefs": "Beliefs",
+      "goals": "Goals",
+      "manifest": "Things to manifest",
+      "movies": "Favorite movies"
+    },
+    "status": {
+      "saved": "Saved",
+      "dirty": "Changed. Saves 5 seconds after you stop typing.",
+      "saving": "Saving…",
+      "failed": "Could not save. Your text is still in the editor.",
+      "conflict": "Another window changed this page, so this save was not made. Your text is still in the editor.",
+      "tooLong": "Over {{max}} characters, so this was not saved. Your text is still here and saves once it is shorter."
+    },
+    "draft": {
+      "found": "You left unsaved text here last time. It differs from the saved version.",
+      "restore": "Restore unsaved text",
+      "discard": "Discard"
+    },
+    "retry": "Retry",
+    "loadOther": "Load the other window's version",
+    "keepMine": "Keep my version",
+    "count": "{{count}} / {{max}} characters",
+    "loadFailed": "Could not read this page."
+  },
   "model": {
-    "title": "You, as Sai sees you",
     "subtitle": "Each sentence is one thing Sai holds about you, with its source. Correct or cross out what is wrong. Changed sentences stay in the change list for 30 days.",
     "changes": "Change list",
     "layer": {

@@ -90,7 +90,7 @@ export interface ReplicaAdapter {
     text(key: string, vars?: Record<string, unknown>): string
     lang(): string
   }
-  /** 「Sai 眼中的你」: the engine routes to it; React draws it into the element it is given. */
+  /** 「關於你」: the engine routes to it; React draws it into the element it is given. */
   self: { mount(el: HTMLElement): void }
 }
 

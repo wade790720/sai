@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * Sai's view of you reads Personal Context through the claim contract: layers, categories, time; one word per
+ * 「Sai 認識的你」 reads Personal Context through the claim contract: layers, categories, time; one word per
  * action, each sent with the version the person saw; a real empty state; never the confidence number.
  */
 import { act } from 'react'

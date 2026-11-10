@@ -20,6 +20,7 @@ from sai.runtime.memory import MemoryStore
 from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
 from sai.runtime.self_document import narrative_context_block
+from sai.runtime import about_you as about_you_mod
 from sai.runtime.read_now import (
     PROMPT_CHARS,
     READ,
@@ -255,6 +256,8 @@ class AssembledContext:
     excerpts_used: list[dict] = field(default_factory=list)
     #: ADR-068: skills whose body was loaded into this prompt - [{skill_id, name}].
     skills_used: list[dict] = field(default_factory=list)
+    #: ADR-119: {version_id, headings} of the person's own note when this prompt read it, else None.
+    about_you_used: Optional[dict] = None
     #: RUNTIME-CHAT-002 — safe summaries of links read this turn (no text).
     read_sources: list[dict] = field(default_factory=list)
     #: RUNTIME-CHAT-003B — receipts of attachments this turn (no text).
@@ -313,6 +316,7 @@ class ContextAssembler:
         narratives: Optional[Any] = None,
         narrative_in_context: bool = False,
         answer_then_relate: bool = False,
+        about_you: Optional[Any] = None,
     ) -> None:
         self.identity = identity or SaiIdentity.load()
         self.max_recent_turns = max_recent_turns
@@ -342,6 +346,8 @@ class ContextAssembler:
         # SELF-DOCUMENT-001 D3: confirmed Self narratives, only when the flag is on (default OFF).
         self.narratives = narratives
         self.narrative_in_context = narrative_in_context
+        # ADR-119: the person's own note, read only while its per-tenant setting is on.
+        self.about_you = about_you
         # Flag runtime.answer_then_relate: the Librarian's catalogue for the second layer
         # (跟你有關). False for a bare ContextAssembler(); SaiCore sets it.
         self.answer_then_relate = answer_then_relate
@@ -555,6 +561,12 @@ class ContextAssembler:
             narrative_block = narrative_context_block(self.narratives, self.workspace_id)
             if narrative_block:
                 blocks.append(narrative_block)
+        note_block, about_you_used = "", None
+        if self.about_you is not None and self.about_you.reading_enabled(self.workspace_id):
+            note_block, about_you_used = about_you_mod.context_block(
+                self.about_you.latest_version(self.workspace_id), request.input)
+            if note_block:
+                blocks.append(note_block)
 
         kn_items: list[RetrievedKnowledgeItem] = []
         query_rewrite: Optional[dict] = None
@@ -655,7 +667,7 @@ class ContextAssembler:
                 blocks.append(skill_block)
 
         # Recalled user data (not what the user asked Sai to read) is in the prompt.
-        recalled = bool(narrative_block or kn_block or learned_block or candidate_block or hl_items
+        recalled = bool(narrative_block or note_block or kn_block or learned_block or candidate_block or hl_items
                         or any(i.category != "LANGUAGE" for i in pc_items))
         if recalled:
             blocks.append(RELEVANCE_LINE)
@@ -732,6 +744,7 @@ class ContextAssembler:
             excerpts_used=[{"excerpt_id": e.id, **excerpts_mod.source_fields(e), "quote_origin": e.quote_origin}
                            for e in hl_items],
             skills_used=[{"skill_id": sk.id, "name": sk.name} for sk in loaded_skills],
+            about_you_used=about_you_used,
             read_sources=[s.summary() for s in read_sources],
             attachment_reads=[r.summary() for r in file_reads],
             query_rewrite=query_rewrite,

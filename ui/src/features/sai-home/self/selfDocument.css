@@ -34,7 +34,7 @@
 .sn-self-change b { white-space: nowrap; }
 .sn-self-change p small { display: inline; }
 
-/* Sai 眼中的你: layers, then categories, then time */
+/* Sai 認識的你: layers, then categories, then time */
 .sn-self-model .sn-self-head { flex-wrap: wrap; }
 .sn-self-layer { margin-top: var(--sai-space-16); }
 .sn-self-layer > h2 { margin: 0 0 var(--sai-space-8); font-size: var(--sai-fs-13); font-weight: 500; letter-spacing: 0.04em; color: var(--sai-text-2); }
