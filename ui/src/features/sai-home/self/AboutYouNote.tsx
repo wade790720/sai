@@ -31,11 +31,13 @@ const readOffers = (key: string): Draft[] => {
   const one = readDraft(offeredKey(key))
   return one === null ? [] : [one]
 }
-const writeOffers = (key: string, drafts: Draft[]) => {
+/** False when storage refused the write, so the caller keeps the draft where it is. */
+const writeOffers = (key: string, drafts: Draft[]): boolean => {
   try {
     if (drafts.length === 0) sessionStorage.removeItem(offeredKey(key))
     else sessionStorage.setItem(offeredKey(key), JSON.stringify({ v: 1, drafts }))
-  } catch { /* optional */ }
+    return true
+  } catch { return false }
 }
 
 /**
@@ -114,9 +116,8 @@ export function AboutYouNote() {
         const offers = readOffers(key)
         const draft = readDraft(key)
         if (draft !== null && draft.markdown !== md) offers.push(draft)
-        dropDraft(key)
         const kept = offers.filter((d) => d.markdown !== md)
-        writeOffers(key, kept)
+        if (writeOffers(key, kept)) dropDraft(key)
         pending = kept.length > 0 ? kept[kept.length - 1] : null
       }
       live.current = { value: md, saved: md, base: data.note?.version_id ?? null, status: 'saved', key, offer: pending }
