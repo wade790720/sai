@@ -17,14 +17,15 @@ from sai.models.provider_settings import ProviderSettingsStore
 from sai.runtime.reflex import JevProvider, ReflexShadow, default_path
 from tests.test_runtime_settings_002 import _post
 
-TEXT = "我的 Excel 公式一直出現 #N/A，怎麼修？"
+CLAIM = "Excel 的 XLOOKUP 在 2019 年推出。"
+QUOTE = "XLOOKUP 於 2019 年 8 月推出。"
 
 
 class FakeProvider:
     name = "fake"
     model = "fake-1"
 
-    def __init__(self, choice: str = "CODING", fail: bool = False) -> None:
+    def __init__(self, choice: str = "CONTRADICTS", fail: bool = False) -> None:
         self.choice, self.fail, self.calls = choice, fail, []
 
     def ask(self, state, questions):
@@ -48,6 +49,10 @@ def settings(on: bool, path: Path | None = None) -> ProviderSettingsStore:
     return s
 
 
+def ev(s: ReflexShadow, suffix: str = "", **kw) -> bool:
+    return s.evidence(CLAIM + suffix, QUOTE, "SUPPORTS", **kw)
+
+
 def shadow(on: bool = True, provider=None, **kw) -> ReflexShadow:
     return ReflexShadow(settings=settings(on), provider=provider or FakeProvider(),
                         configured=kw.pop("configured", lambda: True), **kw)
@@ -59,7 +64,7 @@ def test_off_by_default_and_nothing_is_sent():
     p = FakeProvider()
     s = ReflexShadow(settings=ProviderSettingsStore(None), provider=p, configured=lambda: True)
     assert s.status()["jev_shadow"] is False and not s.active()
-    assert s.model_route(TEXT, "GENERAL") is False
+    assert ev(s) is False
     s.flush()
     assert p.calls == [] and s.records == []
 
@@ -68,7 +73,7 @@ def test_off_by_default_and_nothing_is_sent():
 def test_switch_on_still_needs_permission_and_a_key(kw):
     p = FakeProvider()
     s = shadow(provider=p, **kw)
-    assert s.model_route(TEXT, "GENERAL") is False
+    assert ev(s) is False
     s.flush()
     assert p.calls == []
 
@@ -84,16 +89,16 @@ def test_setting_persists_and_rejects_non_booleans(tmp_path: Path):
 
 # -- records ------------------------------------------------------------------------
 
-def test_model_route_logs_both_decisions_and_never_the_text(tmp_path: Path):
+def test_evidence_logs_both_decisions_and_never_the_text(tmp_path: Path):
     path = tmp_path / "shadow.jsonl"
-    s = shadow(provider=FakeProvider("CODING"), path=path)
-    assert s.model_route(TEXT, "GENERAL", run_id="run_1") is True
+    s = shadow(provider=FakeProvider("CONTRADICTS"), path=path)
+    assert ev(s, run_id="run_1") is True
     s.flush()
     rec = json.loads(path.read_text(encoding="utf-8").strip())
-    assert rec["reflex_type"] == "model_route" and rec["decision"] == "CODING" and rec["baseline"] == "GENERAL"
+    assert rec["reflex_type"] == "evidence" and rec["decision"] == "CONTRADICTS" and rec["baseline"] == "SUPPORTS"
     assert rec["agreed"] is False and rec["accepted"] is False and rec["confidence"] == 0.93
     assert rec["run_id"] == "run_1" and len(rec["input_hash"]) == 16
-    assert "Excel" not in path.read_text(encoding="utf-8")
+    assert "XLOOKUP" not in path.read_text(encoding="utf-8")
 
 
 def test_evidence_maps_ledger_relations_and_skips_a_missing_quote():
@@ -108,7 +113,7 @@ def test_evidence_maps_ledger_relations_and_skips_a_missing_quote():
 
 def test_provider_failure_is_a_record_not_an_error():
     s = shadow(provider=FakeProvider(fail=True))
-    s.model_route(TEXT, "GENERAL")
+    ev(s)
     s.flush()
     assert s.records[0]["error"] == "TimeoutError" and s.records[0]["decision"] is None
     assert s.records[0]["agreed"] is None
@@ -117,13 +122,13 @@ def test_provider_failure_is_a_record_not_an_error():
 def test_a_fresh_root_gets_a_shadow_file(tmp_path: Path) -> None:
     path = default_path()
     assert path.name == "shadow.jsonl" and not path.parent.exists()
-    s = shadow(provider=FakeProvider("CODING"), path=path)
-    assert s.model_route(TEXT, "GENERAL", run_id="run_fresh") is True
+    s = shadow(provider=FakeProvider("CONTRADICTS"), path=path)
+    assert ev(s, run_id="run_fresh") is True
     s.flush()
     lines = path.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     rec = json.loads(lines[0])
-    assert rec["decision"] == "CODING" and rec["accepted"] is False and "Excel" not in lines[0]
+    assert rec["decision"] == "CONTRADICTS" and rec["accepted"] is False and "XLOOKUP" not in lines[0]
 
 
 def test_a_shadow_write_failure_is_counted_and_the_worker_continues(monkeypatch, tmp_path: Path) -> None:
@@ -133,11 +138,11 @@ def test_a_shadow_write_failure_is_counted_and_the_worker_continues(monkeypatch,
         raise OSError("disk full")
 
     monkeypatch.setattr(rx, "append_jsonl_line", fail)
-    s = shadow(provider=FakeProvider("CODING"), path=tmp_path / "reflex" / "shadow.jsonl")
-    assert s.model_route(TEXT, "GENERAL") is True
+    s = shadow(provider=FakeProvider("CONTRADICTS"), path=tmp_path / "reflex" / "shadow.jsonl")
+    assert ev(s) is True
     s.flush()
-    assert s.dropped == 1 and s.records[0]["decision"] == "CODING"
-    assert s.model_route(TEXT + " again", "REASONING") is True
+    assert s.dropped == 1 and s.records[0]["decision"] == "CONTRADICTS"
+    assert ev(s, " again") is True
     s.flush()
     assert s.dropped == 2 and len(s.records) == 2
 
@@ -154,7 +159,7 @@ def test_a_full_queue_drops_instead_of_blocking(monkeypatch):
 
     monkeypatch.setattr(rx, "QUEUE_MAX", 1)
     s = shadow(provider=Slow())
-    results = [s.model_route(f"{TEXT} {i}", "GENERAL") for i in range(4)]
+    results = [ev(s, f" {i}") for i in range(4)]
     gate.set()
     s.flush()
     assert results[0] is True and s.dropped >= 1
@@ -162,17 +167,18 @@ def test_a_full_queue_drops_instead_of_blocking(monkeypatch):
 
 # -- runtime: shadow never changes behaviour ----------------------------------------
 
-def test_core_keeps_its_capability_and_logs_the_shadow():
+def test_a_chat_turn_sends_nothing_to_jev():
+    """ADR-122: the person's provider order picks the model; the message never goes to Jev."""
     from sai.runtime.core import SaiCore
     from sai.runtime.schema import SaiRequest
 
-    p = FakeProvider("VISUAL_DESIGN")
+    p = FakeProvider()
     core = SaiCore(prefer_mock=True, development_mode=True, reflex=shadow(provider=p))
     resp = core.handle(SaiRequest(input="Write a Python function that sorts a list."))
     core.reflex.flush()
-    assert resp.run.selected_capability == "CODING"  # the regex still routes
-    rec = core.reflex.records[-1]
-    assert rec["decision"] == "VISUAL_DESIGN" and rec["baseline"] == "CODING" and rec["accepted"] is False
+    assert resp.run.selected_capability == "CODING"
+    assert p.calls == [] and core.reflex.records == []
+    assert not hasattr(core.reflex, "model_route")
 
 
 def test_prefer_mock_core_builds_an_inert_shadow():

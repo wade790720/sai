@@ -126,7 +126,7 @@ def _pages(claim, hosts, *, same_text=False):
     return out
 
 
-def _setup(tmp_path, router, *, read=None, leads=None, search_available=True, library_items=(), jev=None):
+def _setup(tmp_path, router, *, read=None, leads=None, search_available=True, library_items=()):
     library = Library(WS, root=tmp_path / "knowledge", staging_root=tmp_path / "staging")
     jobs = LibraryJobs(LibraryReorg(library, router=router))
     if read is None:
@@ -143,7 +143,6 @@ def _setup(tmp_path, router, *, read=None, leads=None, search_available=True, li
         read_now=read,
     )
     reports = dr.DomainReports(core, jobs)
-    reports.jev = jev
     reports.retrieve = lambda text, ws: list(library_items)
     jobs.domain_reports = reports
     return jobs, reports, core
@@ -168,47 +167,21 @@ def _report(reports, job):
 # -- model choice -------------------------------------------------------------------------------
 
 
-class FakeJev:
-    model = "jev-test"
-
-    def __init__(self, scores):
-        self.scores, self.asked = scores, 0
-
-    def ask(self, state, questions):
-        self.asked += 1
-        out = {}
-        for key, q in questions.items():
-            m = re.search(r'model "([^"]+)"', q["instructions"]).group(1)
-            out[key] = {"noul": self.scores.get(m, 0.1)}
-        return out
-
-
-def test_jev_ranks_once_picks_two_houses_and_reranks_only_for_a_new_provider(tmp_path):
-    jev = FakeJev({"alpha-1": 0.95, "alpha-2": 0.94, "beta-2": 0.9, "beta-1": 0.5})
-    cache = tmp_path / "rank.json"
+def test_routing_order_picks_two_houses(tmp_path):
     router = FakeRouter()
-    ranking = dr.rank_models(dr.candidate_models(router), jev=jev, cache_file=cache)
+    ranking = dr.rank_models(dr.candidate_models(router))
+    assert ranking["method"] == "ROUTING_ORDER" and all(r["p"] is None for r in ranking["ranked"])
     picked = dr.pick_two(ranking, router)
-    # The two best are both alpha: the second pick must come from another provider.
-    assert [(p["provider"], p["model"]) for p in picked] == [("alpha", "alpha-1"), ("beta", "beta-2")]
-    assert picked[1]["models"] == ["beta-2", "beta-1"]
-    dr.rank_models(dr.candidate_models(router), jev=jev, cache_file=cache)
-    assert jev.asked == 1  # cached
-    bigger = FakeRouter(providers=("alpha", "beta", "gamma"))
-    dr.rank_models(dr.candidate_models(bigger), jev=jev, cache_file=cache)
-    assert jev.asked == 2  # a new provider: ranked again
+    # The first model, then the first model of another provider; each keeps its own chain.
+    assert [(p["provider"], p["model"]) for p in picked] == [("alpha", "alpha-1"), ("beta", "beta-1")]
+    assert picked[1]["models"] == ["beta-1", "beta-2"]
 
 
 def test_a_provider_whose_models_are_all_refused_is_not_picked(tmp_path):
     router = FakeRouter(providers=("alpha", "beta", "gamma"))
     router.route_refusal = lambda p, m: "QUOTA_EXHAUSTED" if p == "beta" else None
-    ranking = dr.rank_models(dr.candidate_models(router), jev=None, cache_file=tmp_path / "r.json")
+    ranking = dr.rank_models(dr.candidate_models(router))
     assert [p["provider"] for p in dr.pick_two(ranking, router)] == ["alpha", "gamma"]
-
-
-def test_without_jev_routing_order_is_named_not_hidden(tmp_path):
-    ranking = dr.rank_models(dr.candidate_models(FakeRouter()), jev=None, cache_file=tmp_path / "r.json")
-    assert ranking["method"] == "ROUTING_ORDER_NO_JEV"
 
 
 def test_one_provider_is_blocked_not_downgraded(tmp_path):
