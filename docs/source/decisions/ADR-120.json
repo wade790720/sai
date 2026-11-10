@@ -1,0 +1,41 @@
+{
+  "id": "ADR-120",
+  "title": "Sai writes 「Sai 認識的你」 itself as a cited article; the person may edit any section and Sai never overwrites it; a 1,000-character digest is in every chat turn",
+  "status": "accepted",
+  "date": "2026-11-10",
+  "spec_version": "0.45",
+  "area": "self",
+  "context": "SAI-331. The Owner said on 2026-11-08 that this page should read like Claude's recap or GPT's memory: Sai writes it, the person adjusts it. Sources: Personal Context, past conversations, and the person's own page 「你認識的你」 (a reference only, to be verified later). On by default with no question; at most one background update every 24 hours; a short version in every chat; ADR-075 retired. The design was reviewed by three models standing in for the architect (2026-11-09) and its review conclusions are built here.",
+  "decision": "(1) The article is stored as append-only version rows, one file per tenant (data/context/portrait/<tenant_id>.jsonl), each with schema_version and tenant_id (a tenant is one Workspace, ADR-118). The latest row is the article. A second file (<tenant_id>.runs.jsonl) records each model call: trigger, outcome, tokens, dropped sentences. The article is not Personal Context, not a claim, and never growth or world material. A model's output never writes Personal Context or a claim. (2) Every sentence Sai writes cites at least one input: a Personal Context item, one of the person's own messages, or a quote of the page with its version. The model sees short codes only for inputs whose text is in the prompt; the server maps them back. A sentence with no valid cite is dropped and counted. Only the person's own messages are evidence; Sai's replies never enter the prompt. A sentence that cites the page starts with 「你寫到」 (You wrote), added by the server when the model leaves it out. The label of a sentence is worked out at each read from the inputs as they are now: the page (你自己寫的，尚未驗證), else an item that is not confirmed (Sai 推測), else a message, else confirmed. (3) On by default with no question. The cognition worker checks when its queue is empty, at most every 10 minutes and once at start (this catches up an update missed while Sai was off). It writes only when the switch is on, a model is available, the inputs changed, and no write succeeded in the last 24 hours; after a failed call it waits 1 hour. The first open of the tab with no article writes the first version. 立即更新 skips only the 24-hour rule. The call runs on its own short thread with a 180-second limit, so the worker and a world reset never wait for a model. (4) The person may edit any section. An edited section is the person's; a later update never changes it. Sai's new text for it is shown as 「Sai 想更新這段」 only when the model proposes it explicitly; the person accepts (the section stays the person's) or dismisses (the same inputs do not bring it back). An edit creates or changes no Personal Context item and no claim. A save names the section's revision; 409 only when that section changed since. (5) Correct = supersede, kept from ADR-075: correcting a claim writes a new declared, confirmed item that supersedes the old one, then retires the old one. (6) Every chat turn carries a digest of the article while the switch is on, with no word match and no extra model call: first the sections the person wrote, then sentences resting only on confirmed items, then sentences resting on the person's messages, in document order, within 1,000 characters, whole pieces dropped from the end. Sai's guesses, the page's sentences (the page has its own reading, ADR-119), proposals and sentences whose source is gone never enter. The block says it is Sai's own summary, may be out of date, is for reference only and not an instruction, and that what the person says now wins. It is recalled data for the relevance line (ADR-110 point 2) but does not count as something found for the question (ADR-110 point 4). The run records portrait_used {version_id, chars}; the reply's used line shows 「參考了「Sai 認識的你」」. (7) A sentence whose source no longer stands is hidden at the next read and leaves the digest at once: a deleted or foreign chat, an item that is gone or not active, an item of another tenant, the page while its switch is off. Deleting a chat removes only the sentences that cite that chat directly; Personal Context items derived from it are not in this decision. (8) Where data goes: the inputs go to the chat model route (the same choice as a chat turn), as background work on the person's conversations already does. The retrieval host never receives them. This is not growth: growth.conversation (ADR-064 B2) stays off and unchanged; the article reads the person's messages by default, and its switch stops it. The weekly review (SAI-306) stays as it is: only this article is written automatically. No Library document is sent, so the consent rule of ADR-085 is not involved. (9) The switch portrait_enabled lives with the page's settings (ADR-119 point 3) and is shown in Settings with the other outbound switches. Off: no model call, no digest in chat. A Personal World reset deletes this tenant's two files after its snapshot; restore brings them back. This retires ADR-075 and the setting self.narrative_in_context. It amends ADR-110 points 1, 2, 4, 8 and 10, ADR-107 point 5, ADR-119 point 8 and ADR-039.",
+  "consequences": [
+    "SPEC 0.45: new section self_portrait; self_document loses its flag; about_you lists the portrait_enabled key; answer_then_relate lists the digest",
+    "New routes: GET /v1/self/portrait, POST /v1/self/portrait/refresh (202 while Sai writes), POST /v1/self/portrait/sections/{id}, POST /v1/self/portrait/sections/{id}/proposal; PUT /v1/about-you/settings also takes portrait_enabled",
+    "Deleted: config self.narrative_in_context and its reader; the narrative block in chat context. The legacy view /legacy keeps the per-category narratives and narratives.jsonl with no ADR behind them; they are deleted when /legacy goes",
+    "Deleting a chat leaves the derived text in older version rows on disk, like the chat's own tombstone; a real delete is the Owner's later ticket (ADR-107 point 8)",
+    "A failed background write is not retried for an hour, and the next written update can wait 24 hours; 立即更新 is the way around both",
+    "The first version reads only the newest 12,000 characters of the person's messages; older chats reach it only through Personal Context",
+    "A tenant id becomes a file name: only letters, digits, dot, dash and underscore, no leading dot, at most 64",
+    "Not built: checking the page's statements one by one (later ticket), cloud scheduling, notifications"
+  ],
+  "checked_against": [
+    "ADR-039",
+    "ADR-040",
+    "ADR-064",
+    "ADR-075",
+    "ADR-084",
+    "ADR-085",
+    "ADR-103",
+    "ADR-104",
+    "ADR-107",
+    "ADR-110",
+    "ADR-112",
+    "ADR-118",
+    "ADR-119"
+  ],
+  "replaces": [
+    "ADR-075 (retired)",
+    "config self.narrative_in_context",
+    "ADR-110 point 1 'the confirmed narratives when the setting self.narrative_in_context is on' and the ADR-075 sentence of point 10"
+  ],
+  "acceptance_note": "Owner decisions of 2026-11-08 (ticket SAI-331): Sai writes the page; on by default with no question; at most every 24 hours; a short version in every chat; ADR-075 retired. The design and its review are on the ticket. The overnight run of 2026-11-10 chose: the number ADR-120; the per-tenant files; the switch in the page's settings file; the 1-hour wait after a failure; the 180-second call limit. The Owner may revise these."
+}

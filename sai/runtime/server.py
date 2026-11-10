@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import about_you, domain_names, http_input, self_document, turns
+from sai.runtime import about_you, domain_names, http_input, self_document, self_portrait, turns
 from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -244,6 +244,7 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_skills=True,
         persist_narratives=True,
         persist_about_you=True,
+        persist_portrait=True,
         workspace_id=_active_workspace_id(),
     )
 
@@ -255,6 +256,7 @@ def _about_you_view(core: Any) -> dict[str, Any]:
     version = core.about_you.latest_version(core.workspace_id)
     return {"tenant_id": core.workspace_id, "note": version.view() if version else None,
             "reading_enabled": core.about_you.reading_enabled(core.workspace_id),
+            "portrait_enabled": bool(core.about_you.setting(core.workspace_id, about_you.PORTRAIT_ENABLED)),
             "max_chars": about_you.MAX_CHARS}
 
 
@@ -1605,11 +1607,37 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._about_you_write(save)
 
     def _about_you_settings_put(self, core: Any, data: dict[str, Any]) -> None:
-        """ADR-119: turn chat reading of the note on or off."""
+        """ADR-119: chat reading of the note; ADR-120: Sai writing 「Sai 認識的你」. Each key sent is set."""
         def change() -> dict[str, Any]:
-            core.about_you.set_setting(core.workspace_id, about_you.READING_ENABLED, data.get("reading_enabled"))
+            keys = [k for k in (about_you.READING_ENABLED, about_you.PORTRAIT_ENABLED) if k in data]
+            if not keys:
+                raise about_you.NoteError(400, "setting_invalid")
+            for key in keys:
+                core.about_you.set_setting(core.workspace_id, key, data.get(key))
             return _about_you_view(core)
         self._about_you_write(change)
+
+    def _portrait_post(self, core: Any, path: str, data: dict[str, Any]) -> None:
+        """ADR-120: 立即更新 or the first open (202 while Sai writes), and the person's edits of one section."""
+        rest = path[len("/v1/self/portrait/"):].split("/")
+        tenant = core.workspace_id
+        try:
+            if rest == ["refresh"]:
+                result = core.portrait.refresh(str(data.get("trigger") or ""), data.get("locale"))
+                self._json(202 if result["started"] else 200, {"ok": True, **result})
+                return
+            if len(rest) == 2 and rest[0] == "sections":
+                version = self_portrait.edit_section(core.portrait.store, tenant, rest[1], data)
+            elif len(rest) == 3 and rest[0] == "sections" and rest[2] == "proposal":
+                version = self_portrait.answer_proposal(core.portrait.store, tenant, rest[1], data)
+            else:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            self._json(200, {"ok": True, "portrait": self_portrait.view(core, tenant, version)})
+        except self_portrait.PortraitError as exc:
+            self._json(exc.status, exc.payload())
+        except PersistenceError as exc:
+            self._json(500, {"ok": False, "error": str(exc), "durable": False})
 
     def _about_you_write(self, fn: Any) -> None:
         try:
@@ -2280,6 +2308,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/about-you":
             self._json(200, {"ok": True, **_about_you_view(core)})
+            return
+
+        if path == "/v1/self/portrait":
+            # ADR-120: the article as the person sees it, whether a write is running, and the last run.
+            self._json(200, {"ok": True, **core.portrait.state()})
             return
 
         if path == "/v1/self/document":
@@ -3121,6 +3154,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
+            return
+
+        if path.startswith("/v1/self/portrait/"):
+            self._portrait_post(core, path, data)
             return
 
         if path.startswith("/v1/self/narrative/"):

@@ -198,7 +198,6 @@
       "year": "今年的你",
       "earlier": "以前的你"
     },
-    "empty": "Sai 還不認識你。寫下第一條個人脈絡，這裡就會出現 Sai 認識的你。",
     "start": "寫下第一條個人脈絡"
   },
   "claim": {
@@ -209,5 +208,61 @@
       "text": "更正的文字要有 1 到 400 字。",
       "notSupported": "這一句不能這樣做。"
     }
+  },
+  "portrait": {
+    "label": "Sai 寫的文章",
+    "reads": "Sai 會讀你的個人脈絡和你自己說過的話（不含 Sai 的回答），寫成這篇文章。",
+    "readsWithPage": "Sai 會讀你的個人脈絡、你自己說過的話（不含 Sai 的回答）和「你認識的你」，寫成這篇文章。",
+    "route": "使用的模型：{{route}}。",
+    "routeExternal": "使用的模型：{{route}}（外部服務）。",
+    "routeNone": "目前沒有可用的模型。",
+    "settings": "到設定關閉",
+    "off": "已在設定關閉。Sai 不會寫這篇文章，對話也不會帶入它。",
+    "noModel": "目前沒有可用的模型，Sai 這次不寫。",
+    "writing": "Sai 正在寫…",
+    "running": "Sai 已經在寫了。",
+    "failed": "這次沒有更新成功。",
+    "lastFailed": "上次更新失敗（{{date}}），保留上一版。",
+    "allDropped": "上次更新（{{date}}）沒有可以引用的句子，保留上一版。",
+    "empty": "Sai 還不認識你。先在「你認識的你」寫下你自己，或寫下第一條個人脈絡，Sai 就會開始寫這篇文章。",
+    "toNote": "到「你認識的你」寫下你自己",
+    "loadFailed": "這篇文章讀不到，請稍後再試。",
+    "untitled": "Sai 認識的你",
+    "updated": "最後更新 {{date}}",
+    "refresh": "立即更新",
+    "reason": {
+      "unchanged": "資料沒有變，不需要更新。",
+      "too_little": "資料還太少，Sai 寫不出東西。",
+      "exists": "已經有文章了。",
+      "cooling_down": "上次失敗不久，請稍後再試。",
+      "not_due": "還不到更新時間。"
+    },
+    "yours": "你寫的",
+    "edit": "編輯",
+    "headingField": "段落標題",
+    "textField": "內容",
+    "editNote": "改過的段落是你寫的，之後 Sai 不會改它。這不會改動你的個人脈絡。",
+    "saved": "已存下。這一段是你寫的。",
+    "conflict": "這一段剛在別處改過，已重新載入。",
+    "tooLong": "這一段太長了，最多 4,000 字。",
+    "saveFailed": "沒有存成功。",
+    "proposal": "Sai 想更新這段",
+    "accept": "接受",
+    "dismiss": "忽略",
+    "accepted": "已接受。這一段仍是你寫的。",
+    "dismissed": "已忽略。",
+    "basis": {
+      "guess": "Sai 推測",
+      "selfPage": "你自己寫的，尚未驗證"
+    },
+    "sources": "這一句的來源",
+    "cite": {
+      "pc": "個人脈絡：",
+      "msg": "你在 {{date}} 說（{{title}}）：",
+      "page": "你在「你認識的你」寫："
+    },
+    "basisTitle": "依據",
+    "otherBasis": "其他依據",
+    "save": "存下"
   }
 }

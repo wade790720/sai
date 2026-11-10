@@ -25,7 +25,7 @@
       "today": "今天",
       "todayBody": "本週的動態、今天的計畫，和等你確認的知識。",
       "privacy": "你的資料",
-      "privacyBody": "資料存在這台電腦。要上網搜尋或用模型整理你的資料之前，Sai 會先問你。"
+      "privacyBody": "資料存在這台電腦。Sai 會用你選的模型整理「Sai 認識的你」，你可以在設定關閉。要上網搜尋之前，Sai 會先問你。"
     },
     "social": {
       "title": "連結社群",
@@ -196,7 +196,9 @@
     "reflex_jev_domain_shadow": "讓 Jev 對照領域歸類",
     "reflex_jev_domain_shadowLead": "開啟後，Sai 會把每一筆新知識（標題和摘要，最多 1,200 字）和你的領域名稱送到 TypeSafe 的 Jev，讓它在旁邊判斷該放進哪些領域，只記錄比對結果。它不會移動你的知識。本機只存雜湊值，不存原文。",
     "reflex_domain_names": "領域白話名稱",
-    "reflex_domain_namesLead": "開啟後，你可以請 Sai 為領域想白話名稱。Sai 會把領域名稱、說明和最多 5 個筆記標題送到你的模型服務，再把候選名稱送到 TypeSafe 的 Jev。你選定名稱前，什麼都不會改。"
+    "reflex_domain_namesLead": "開啟後，你可以請 Sai 為領域想白話名稱。Sai 會把領域名稱、說明和最多 5 個筆記標題送到你的模型服務，再把候選名稱送到 TypeSafe 的 Jev。你選定名稱前，什麼都不會改。",
+    "portrait": "「Sai 認識的你」",
+    "portraitLead": "Sai 用你選的模型，讀你的個人脈絡、你說過的話和「你認識的你」，寫成一篇文章，每次對話都帶入精簡版。關閉後不再呼叫模型，對話也不帶入。"
   },
   "settings": {
     "title": "設定",

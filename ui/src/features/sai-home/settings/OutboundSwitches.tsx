@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeReadNowSettings, runtimeReflexSettings, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
+import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtimeSetPortraitEnabled, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 
 /**
@@ -14,8 +14,9 @@ export function OutboundSwitches() {
   const [search, setSearch] = useState<SearchStatus | null>(null)
   const [youtube, setYoutube] = useState<boolean | null>(null)
   const [reflex, setReflex] = useState<ReflexSettings | null>(null)
-  const [unread, setUnread] = useState({ search: false, youtube: false, reflex: false })
-  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | 'reflex' | null>(null)
+  const [portrait, setPortrait] = useState<boolean | null>(null)
+  const [unread, setUnread] = useState({ search: false, youtube: false, reflex: false, portrait: false })
+  const [busy, setBusy] = useState<'search' | 'auto' | 'youtube' | 'reflex' | 'portrait' | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -28,10 +29,13 @@ export function OutboundSwitches() {
     runtimeReflexSettings()
       .then((s) => { if (alive) setReflex(s) })
       .catch(() => { if (alive) setUnread((u) => ({ ...u, reflex: true })) })
+    runtimeAboutYou()
+      .then((s) => { if (alive) setPortrait(s.portrait_enabled) })
+      .catch(() => { if (alive) setUnread((u) => ({ ...u, portrait: true })) })
     return () => { alive = false }
   }, [])
 
-  const run = async (which: 'search' | 'auto' | 'youtube' | 'reflex', change: () => Promise<void>) => {
+  const run = async (which: 'search' | 'auto' | 'youtube' | 'reflex' | 'portrait', change: () => Promise<void>) => {
     setBusy(which)
     try {
       await change()
@@ -80,6 +84,15 @@ export function OutboundSwitches() {
         on={youtube ?? false}
         disabled={youtube === null || busy !== null}
         onToggle={() => void run('youtube', async () => { setYoutube((await runtimeSetReadNowSettings(!youtube)).youtube_model_transcript) })}
+      />
+      {/* ADR-120: on by default; off stops the model calls and keeps the article out of every chat. */}
+      <SwitchRow
+        label={t('outbound.portrait')}
+        lead={t('outbound.portraitLead')}
+        reason={unread.portrait ? t('outbound.unknown') : null}
+        on={portrait ?? false}
+        disabled={portrait === null || busy !== null}
+        onToggle={() => void run('portrait', async () => { setPortrait((await runtimeSetPortraitEnabled(!portrait)).portrait_enabled) })}
       />
       {/* ADR-073 / ADR-074: each off by default; turning one off always works, even without a key. */}
       {(['jev_shadow', 'jev_domain_shadow', 'domain_names'] as (keyof ReflexSwitches)[]).map((name) => (

@@ -43,7 +43,7 @@ export function AboutYouView({ onStart }: { onStart?: () => void }) {
         </div>
       </header>
       <div role="tabpanel" id="about-panel-sai" aria-labelledby="about-tab-sai" hidden={tab !== 'sai'}>
-        <SelfModelView onStart={onStart} />
+        <SelfModelView onStart={onStart} onOpenNote={() => { setTab('you'); refs.current.you?.focus() }} />
       </div>
       <div role="tabpanel" id="about-panel-you" aria-labelledby="about-tab-you" hidden={tab !== 'you'}>
         <AboutYouNote />

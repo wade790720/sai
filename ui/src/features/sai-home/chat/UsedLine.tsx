@@ -71,11 +71,13 @@ export function UsedLine({ message }: { message: StreamMessage }) {
     : []
   // ADR-119: this turn read the person's own note (「你認識的你」).
   const aboutYou = message.metadata?.about_you_used as { headings?: string[] } | undefined
+  // ADR-120: this turn carried the digest of 「Sai 認識的你」.
+  const portrait = Boolean(message.metadata?.portrait_used)
   const aboutYouHeadings = Array.isArray(aboutYou?.headings) ? aboutYou.headings.filter((h) => typeof h === 'string' && h) : []
   const discovery = Array.isArray(message.metadata?.discovery)
     ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
     : []
-  if (!highlights.length && !notes.length && !reads.length && !skills.length && !aboutYou && !message.run_id && !discovery.length && !relate) return null
+  if (!highlights.length && !notes.length && !reads.length && !skills.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate) return null
   const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
 
   return (
@@ -165,6 +167,11 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           <span className="sn-chat-used-note"><i aria-hidden />
             {aboutYouHeadings.length ? t('used.aboutYouHeadings', { headings: aboutYouHeadings.join('、') }) : t('used.aboutYou')}
           </span>
+        </div>
+      )}
+      {portrait && (
+        <div className="sn-chat-used-row" data-testid="portrait-used">
+          <span className="sn-chat-used-note"><i aria-hidden />{t('used.portrait')}</span>
         </div>
       )}
       {skills.length > 0 && (

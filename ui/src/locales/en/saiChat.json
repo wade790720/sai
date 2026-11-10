@@ -70,7 +70,8 @@
     "skill_other": "Used skills: {{names}}",
     "aboutYou": "Read your own note (As you know yourself)",
     "aboutYouHeadings": "Read your own note (As you know yourself): {{headings}}",
-    "maybe": "Maybe related"
+    "maybe": "Maybe related",
+    "portrait": "Used “As Sai knows you”"
   },
   "switch": {
     "line": "{{from}}: {{reason}}. Switched to {{to}}",

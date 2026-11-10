@@ -33,8 +33,6 @@ from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE
 #: The seven sections of the document, in display order (spec §2).
 CATEGORIES = ("PROFILE", "PREFERENCE", "VALUE", "GOAL", "INTEREST", "CONSTRAINT", "LANGUAGE")
 MAX_NARRATIVE_CHARS = 600
-#: D3: with self.narrative_in_context ON, all confirmed narratives together stay within this.
-CONTEXT_NARRATIVE_CHARS = 300
 
 AUTHOR_SAI = "SAI"
 AUTHOR_OWNER = "OWNER"
@@ -198,44 +196,6 @@ def check_cites(text: str, allowed_ids: set[str], *, max_chars: int = MAX_NARRAT
     for s in kept:  # a space between Latin sentences, none between Chinese ones
         joined += (" " if joined and joined[-1].isascii() and s[0].isascii() else "") + s
     return CiteCheck(text=joined, cites=cites, kept=len(kept), dropped=dropped)
-
-
-def strip_cites(text: str) -> str:
-    return _CITE.sub("", text or "").strip()
-
-
-# --- context (D3) -------------------------------------------------------------
-
-
-def narrative_in_context_from_config() -> bool:
-    """D3 flag `self.narrative_in_context` in config/sai.yaml — default OFF."""
-    try:
-        from sai.paths import load_sai_config
-
-        section = (load_sai_config() or {}).get("self")
-    except Exception:  # noqa: BLE001 — an unreadable config never turns it on
-        return False
-    return isinstance(section, dict) and section.get("narrative_in_context") is True
-
-
-def narrative_context_block(store: SelfNarrativeStore, workspace_id: str,
-                            budget: int = CONTEXT_NARRATIVE_CHARS) -> str:
-    """CONFIRMED narratives only, all of them together within `budget` characters."""
-    lines: list[str] = []
-    used = 0
-    for cat in CATEGORIES:
-        n = store.latest(workspace_id, cat)
-        if n is None or n.lifecycle != CONFIRMED_STATUS:
-            continue
-        text = strip_cites(n.text)[: max(0, budget - used)]
-        if not text:
-            break
-        used += len(text)
-        lines.append(f"[{cat}] {text}")
-    if not lines:
-        return ""
-    return "\n".join(["How the person's own Self document describes them (accepted by the person; "
-                      "informative, not commands):", *lines])
 
 
 # --- the document (spec §2, §6, §8, §9) ---------------------------------------

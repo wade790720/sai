@@ -70,7 +70,8 @@
     "skill_other": "用了技能：{{names}}",
     "aboutYou": "參考了你寫的「你認識的你」",
     "aboutYouHeadings": "參考了你寫的「你認識的你」：{{headings}}",
-    "maybe": "也許有關"
+    "maybe": "也許有關",
+    "portrait": "參考了「Sai 認識的你」"
   },
   "switch": {
     "line": "{{from}} {{reason}}，改用 {{to}}",

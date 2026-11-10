@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.44"
+  version: "0.45"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-10 (SAI-331, ADR-120): version 0.45. Sai writes 「Sai 認識的你」
+    itself: a cited article from Personal Context, the person's own messages
+    and 「你認識的你」 (a reference only). On by default, written when the
+    inputs change, at most once a day in the background. The person may edit
+    any section and Sai never overwrites it. A 1,000-character digest is in
+    every chat turn. ADR-075 and self.narrative_in_context are retired.
     2026-11-10 (SAI-330, ADR-119): version 0.44. 「Sai 眼中的你」 is
     renamed 「關於你」 with two tabs. 「你認識的你」 is one Markdown page per
     tenant that the person writes, append-only with a base version (409 on
