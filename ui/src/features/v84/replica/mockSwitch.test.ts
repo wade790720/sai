@@ -17,7 +17,7 @@ const TODO = '這一塊還沒做'
 // Words that only the prototype's demo data contains.
 const DEMO = [
   'Sai 架構', '半馬', 'SPEC.yaml', 'ADR-', '測試隔離', '系統邊界', '產品設計', '個人財務', '日語', '心率', '報稅',
-  '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '這週常來', '地形',
+  '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '這週常來',
   'MOCK · 待補',
 ]
 
@@ -474,10 +474,17 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#map g[data-mock="軌道距離"]')).toBeNull()
     expect(root.querySelector('#map')?.textContent).toContain('近 · 關係深')
     expect(root.querySelector('#map')?.textContent).not.toContain('這週常來')
-    expect(root.querySelector('#mapside .v84r-mockblock[data-mock]')?.textContent).toContain('畫法')
+    expect(root.querySelector('#mapside')?.textContent).toContain('畫法')
+    expect(root.querySelector('#mapside .v84r-mockblock[data-mock="星圖的軌道距離、畫法"]')).toBeNull()
     expect(root.querySelector('#tl')?.hasAttribute('data-mock')).toBe(false)
     expect(root.querySelector('#tl')?.textContent).toContain('我們的時間線')
-    expect(root.querySelector('#terrain')?.getAttribute('data-mock')).toBeTruthy()
+    expect(root.querySelector('#terrain')?.hasAttribute('data-mock')).toBe(false)
+    ;(root.querySelector('#vmode [data-vm="terrain"]') as HTMLElement).click()
+    await settle()
+    expect(root.querySelector('#terrain')?.classList.contains('on')).toBe(true)
+    expect(root.querySelector('#terrain')?.hasAttribute('data-mock')).toBe(false)
+    expect(root.querySelector('#mapside #vmode')?.closest('[data-mock]')).toBeNull()
+    expect(root.querySelector('#mapside')?.textContent).toContain('地形：山體面積是知識存量')
     await h.go('doc:chats')
     await settle()
     const box = root.querySelector('#doc [data-mock]')

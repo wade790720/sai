@@ -115,6 +115,21 @@ export function knowledgeMaturity(confirmedWithEvidence: number, confirmed: numb
   return { maturity: ratio, insufficient }
 }
 
+/**
+ * Peak height for terrain. Small samples keep the ratio for the label but cap the drawn height
+ * so one confirmed claim cannot look like a mature mountain (Owner Q6).
+ */
+export function terrainPeakHeight(confirmedWithEvidence: number, confirmed: number, candidates = 0): {
+  peak: number
+  maturity: number | null
+  insufficient: boolean
+} {
+  const mat = knowledgeMaturity(confirmedWithEvidence, confirmed, candidates)
+  if (mat.maturity == null) return { peak: 0.12, maturity: null, insufficient: true }
+  if (mat.insufficient) return { peak: Math.max(0.12, mat.maturity * 0.35), maturity: mat.maturity, insufficient: true }
+  return { peak: mat.maturity, maturity: mat.maturity, insufficient: false }
+}
+
 export function edgeStrength(sharedConceptCount: number): number {
   return Math.min(1.2 + sharedConceptCount * 0.5, 4)
 }

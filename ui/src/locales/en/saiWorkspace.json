@@ -15,6 +15,16 @@
     "orbitNear": "Near · deep tie",
     "orbitMid": "Mid · some tie",
     "orbitFar": "Far · thin tie",
+    "lead": "Direction is what it is; nearer Sai means a deeper relationship. Larger circles hold more knowledge stock. On the left is how Sai knows you: confirmed is solid, candidate is hollow.",
+    "style": "View",
+    "starExpl": "Star map: direction is kind, distance is relationship depth, size is knowledge stock.",
+    "terrainExpl": "Terrain: mountain area is stock, peak height is maturity (small samples say insufficient data), valleys are empty, fog is not yet reached.",
+    "maturityShort": "insufficient data",
+    "maturityPct": "maturity {{pct}}%",
+    "terrainPeak": "stock {{stock}} · {{maturity}}",
+    "terrainFog": "Unknown",
+    "terrainHint": "Terrain · area = stock · height = maturity · fog = not reached · drag · scroll to zoom · click a peak, double-click to enter",
+    "youLeft": "← you are this way",
     "you": "You",
     "youLayer": { "self": "Self", "goal": "Goals", "other": "Other context" },
     "youCandidate": "waiting for you to confirm",
@@ -126,7 +136,7 @@
       },
       "city": {
         "title": "Full star map",
-        "desc": "Areas, concepts, links, the timeline, and unreached places are real data. Orbit distance, your side, and terrain are MOCK"
+        "desc": "Areas, concepts, links, the timeline, unreached places, orbit distance and terrain are real data. The progress arc is still MOCK"
       },
       "district": {
         "title": "Area page",
