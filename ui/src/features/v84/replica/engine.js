@@ -51,7 +51,7 @@ function hash(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))%2147483647;re
 
 /* ───────── 資料 ───────── */
 const SAI={x:0,y:0},YOU={x:-440,y:0};
-const mk=o=>{const d=Object.assign({auto:1,conf:.7,q:3,side:'k',topics:[]},o);if(!d.r)d.r=d.side==='you'?Math.min(30,12+Math.sqrt(d.src)*.9):16+Math.sqrt(d.src)*1.9;return d};
+const mk=o=>{const d=Object.assign({auto:1,conf:.7,q:3,side:'k',topics:[]},o);if(!d.r)d.r=16+Math.sqrt(d.src)*1.9;return d};
 const DIST=[];
 __applyReal(DIST,mk);
 /* 你那一側: one node per Personal Context claim, in a wedge per layer of Sai's view of you. Confirmed claims sit
@@ -297,7 +297,7 @@ function buildMap(){
   if(d.side==='k'&&d.conf!=null){const R=d.r+5,C=2*Math.PI*R;el('circle',{r:R.toFixed(1),class:'ptrack'},g);d.pc=el('circle',{r:R.toFixed(1),class:'prog','stroke-dasharray':`${(C*d.conf).toFixed(1)} ${C.toFixed(1)}`,transform:'rotate(-90)'},g)}
   const yo=d.side==='you',L=yo?0:d.side==='you'?-(d.r+10):d.r+12,an=yo?'middle':d.side==='you'?'end':'start';
   d.la=[L,yo?d.r+13:-4];d.lab=el('text',{x:L.toFixed(1),y:d.la[1].toFixed(1),class:'dl','text-anchor':an},g);d.lab.textContent=d.l;
-  d.sub=el('text',{x:L.toFixed(1),y:yo?(d.r+28).toFixed(1):13,class:'dsub','text-anchor':an},g);
+  if(!yo)d.sub=el('text',{x:L.toFixed(1),y:13,class:'dsub','text-anchor':an},g);
   const sg=el('g',{class:'sats'},g),n=d.topics.length,spread=Math.min(150,40*(n-1));
   d.topics.forEach((t,i)=>{const a=(d.ang+(n===1?0:-spread/2+i*spread/(n-1)))*Math.PI/180,dist=d.r+48+(i%2)*34,lx=Math.cos(a)*dist,ly=Math.sin(a)*dist,tr=4+Math.sqrt(t[2])*1.1;
    TOP[t[0]].lx=lx;TOP[t[0]].ly=ly;
@@ -353,7 +353,7 @@ function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
-  const sub=d.side==='you'?'':d.unit==='sources'?T('district.sources',{count:d.src}):(d.real?T('map.concepts',{count:d.src}):`${d.src} 則`);if(d.sub.textContent!==sub)d.sub.textContent=sub}
+  if(d.sub){const sub=d.unit==='sources'?T('district.sources',{count:d.src}):(d.real?T('map.concepts',{count:d.src}):`${d.src} 則`);if(d.sub.textContent!==sub)d.sub.textContent=sub}}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
@@ -594,8 +594,9 @@ function drawYou(){const g=el('g',{class:'yside'},$('#gdist')),at=(a,r)=>({x:(YO
  if(ADAPT.you)el('text',{x:YOU.x,y:-36,class:'ystart','data-ystart':'','data-i18n':'map.youStart'},g)}
 /* A confirmed claim opens 「Sai 認識的你」 at its row; a candidate opens the review list, where the person decides. */
 function openYou(d){if(d.st==='candidate'){ADAPT.openPanel('review');return}openClaim(d.claim)}
-async function openClaim(id){await openDoc('self');const t0=performance.now(),grid=$('#docView .grid');if(grid)grid.scrollTop=0;
- const find=()=>{if(__dead||DOC!=='self'||LV!=='doc')return;const tab=$('#about-tab-sai');if(tab&&tab.getAttribute('aria-selected')!=='true')tab.click();
+let CLAIMSEQ=0;
+async function openClaim(id){const seq=++CLAIMSEQ;await openDoc('self');const t0=performance.now(),grid=$('#docView .grid');if(grid)grid.scrollTop=0;let tabbed=false;
+ const find=()=>{if(__dead||seq!==CLAIMSEQ||DOC!=='self'||LV!=='doc')return;const tab=$('#about-tab-sai');if(tab&&!tabbed){tabbed=true;if(tab.getAttribute('aria-selected')!=='true')tab.click()}
   const row=$$('#v84self [data-claim-id]').find(x=>x.dataset.claimId===id);
   if(row){row.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});row.classList.add('v84r-claimfocus');setTimeout(()=>row.classList.remove('v84r-claimfocus'),3200);return}
   if(performance.now()-t0<5000)setTimeout(find,100)};find()}

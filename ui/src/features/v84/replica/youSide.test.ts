@@ -158,6 +158,24 @@ describe('星圖的「你」這一側', () => {
     expect(root.querySelector('[data-claim-id="ctx_v"]')?.classList.contains('v84r-claimfocus')).toBe(true)
   })
 
+  it('a newer click cancels the older claim search, and each search clicks the tab once', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push((this as HTMLElement).dataset.claimId ?? '') }
+    let tabClicks = 0
+    const mount = (el: HTMLElement) => {
+      el.innerHTML = '<button id="about-tab-sai" aria-selected="false"></button>'
+      el.querySelector('button')!.addEventListener('click', () => { tabClicks++ })
+      setTimeout(() => { el.insertAdjacentHTML('beforeend', '<li data-claim-id="ctx_p">住在台北</li><li data-claim-id="ctx_v">資料不要外流</li>') }, 1000)
+    }
+    await start({ you: SPARSE, self: { mount } })
+    root.querySelector('#map .dist[data-id="y_ctx_v"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 700))
+    root.querySelector('#map .dist[data-id="y_ctx_p"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 2500))
+    expect(scrolled).toEqual(['ctx_p'])
+    expect(tabClicks).toBe(2)
+  })
+
   it('keeps every node apart, and every shown name off the others, with 400 claims beside 25 domains', async () => {
     const layers: YouClaim['layer'][] = ['self', 'self', 'goal', 'other', 'other']
     const many = Array.from({ length: 400 }, (_, i) => claim(`ctx_${i}`, layers[i % 5], `我在第 ${i} 件事上的個人脈絡`, i % 3 ? 'confirmed' : 'candidate'))

@@ -502,7 +502,6 @@
 .v84r .ystart{fill:var(--accent-2);font-size:calc(var(--sai-fs-13)*var(--ik));text-anchor:middle;cursor:pointer;text-decoration:underline}
 .v84r .v84r-claimfocus{outline:2px solid var(--accent);outline-offset:4px;border-radius:10px}
 .v84r .dist.you .dl{font-size:calc(var(--sai-fs-12-5)*var(--ik))}
-.v84r .dist.you .dsub{font-size:calc(var(--sai-fs-9-5)*var(--ik))}
 .v84r .key .k-yr{border-style:dashed;border-color:var(--t3);background:none;width:14px;height:14px;border-radius:50%}
 .v84r .rec li[data-lk]{cursor:pointer}
 .v84r .rec li[data-lk]:hover{background:var(--hover)}
@@ -706,7 +705,6 @@
 .v84r .dist .dsub{transition:opacity .25s}
 .v84r #map.csel .dist:not(.foc):not(.you){opacity:calc(var(--att,1) * .45)}
 .v84r .dist .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
-.v84r .dist.you .dsub{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .orbl{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .cap{font-size:calc(var(--sai-fs-12)*var(--ik))}
 .v84r .ns,.v84r .tps{font-size:calc(var(--sai-fs-12)*var(--ik))}

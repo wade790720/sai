@@ -59,9 +59,12 @@ export type YouClaim = { id: string; text: string; status: 'candidate' | 'confir
 
 /** The claims alone, without the document: the star map never shows narratives or evidence. */
 export async function loadYouClaims(): Promise<YouClaim[]> {
-  const lists = await Promise.all(SELF_CATEGORIES.map((c) => runtimePersonalContextClaims(c)))
+  const settled = await Promise.allSettled(SELF_CATEGORIES.map((c) => runtimePersonalContextClaims(c)))
+  // One slow or broken category must not blank the map; only a total failure counts as "could not be read".
+  const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+  if (failed && settled.every((r) => r.status === 'rejected')) throw failed.reason
   const layerOf = (category: string) => LAYERS.find((l) => (l.categories as readonly string[]).includes(category))!.layer
-  return lists.flatMap((list, n) => list.flatMap(({ id, text, status, at }) =>
+  return settled.flatMap((r, n) => r.status === 'rejected' ? [] : r.value.flatMap(({ id, text, status, at }) =>
     status === 'candidate' || status === 'confirmed' ? [{ id, text, status, layer: layerOf(SELF_CATEGORIES[n]), at }] : []))
 }
 

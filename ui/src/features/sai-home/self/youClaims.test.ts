@@ -37,4 +37,22 @@ describe('loadYouClaims', () => {
     expect(urls.every((u) => /\/v1\/claims\?scope=personal_context%3A[A-Z]+$/.test(u))).toBe(true)
     expect(urls.some((u) => u.includes('/v1/self/document'))).toBe(false)
   })
+
+  const respond = (fail: (scope: string) => boolean) => vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const scope = new URL(url, 'http://x').searchParams.get('scope')!
+    if (fail(scope)) return new Response(JSON.stringify({ ok: false, error: 'boom' }), { status: 500, headers: { 'content-type': 'application/json' } })
+    const claims = BY_CATEGORY[scope.split(':')[1]] ?? []
+    return new Response(JSON.stringify({ ok: true, claims, count: claims.length }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }))
+
+  it('draws what loaded when one category fails', async () => {
+    respond((scope) => scope.endsWith(':GOAL'))
+    const you = await loadYouClaims()
+    expect(you.map((c) => c.id)).toEqual(['ctx_v', 'ctx_l'])
+  })
+
+  it('rejects only when every category fails', async () => {
+    respond(() => true)
+    await expect(loadYouClaims()).rejects.toBeDefined()
+  })
 })

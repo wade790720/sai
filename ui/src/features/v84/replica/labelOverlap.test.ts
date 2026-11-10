@@ -6,11 +6,12 @@
  */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { YouClaim } from '../../sai-home/self/claims'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
-const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
+const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = []): ReplicaAdapter => ({
   mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
@@ -18,7 +19,7 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
   library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
-  you: [],
+  you,
   together: null,
   timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
 })
@@ -74,12 +75,12 @@ afterEach(() => {
   root?.remove()
 })
 
-async function start(n: number) {
+async function start(n: number, you: YouClaim[] = []) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
   Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? 1440 : 0) })
   document.body.append(root)
-  handle = startReplica(root, adapter(domains(n)))
+  handle = startReplica(root, adapter(domains(n), you))
   await new Promise((r) => setTimeout(r, 30))
 }
 
@@ -114,6 +115,15 @@ describe('星圖區域名稱', () => {
     await start(n)
     expect(overlaps()).toEqual([])
     expect(regions().filter((x) => x.shown).length).toBeGreaterThan(0)
+  })
+
+  it('shows no region name on top of a 你 node or its name with 100 claims present', async () => {
+    const layers: YouClaim['layer'][] = ['self', 'goal', 'other']
+    const you = Array.from({ length: 100 }, (_, i): YouClaim => ({ id: `ctx_${i}`, layer: layers[i % 3], text: `個人脈絡${i}`, status: i % 4 ? 'confirmed' : 'candidate', at: '2026-11-01T00:00:00Z' }))
+    await start(25, you)
+    expect(root.querySelectorAll('#map .dist.you')).toHaveLength(100)
+    expect(overlaps()).toEqual([])
+    expect(regions().filter((x) => x.shown && x.g.matches(':not(.you)')).length).toBeGreaterThan(0)
   })
 
   it.each([3, 5])('keeps every name when %i regions have room', async (n) => {
