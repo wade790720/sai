@@ -231,3 +231,29 @@ def test_committed_set_has_enough_valid_items_of_each_judgment():
     for i in sets["domain_placement"]:
         ids = {d["id"] for d in i["domains"]}
         assert len(ids) <= MAX_DOMAINS and i["touched"] and set(i["touched"]) | set(i["expected"]) <= ids, i["id"]
+
+
+def test_chain_generate_skips_exhausted_models_and_raises_on_other_errors():
+    from types import SimpleNamespace as NS
+
+    answers = {"a": NS(status="error", error_code="QUOTA_EXHAUSTED", text=""),
+               "b": NS(status="ok", error_code=None, text="fine"),
+               "c": NS(status="error", error_code="AUTH_FAILED", text="")}
+    make = lambda model: NS(generate=lambda prompt, **kw: answers[model])  # noqa: E731
+    gen = ra.chain_generate(["a", "b"], make)
+    assert gen("sys", "p") == "fine" and gen.models == {"b"}
+    with pytest.raises(RuntimeError):
+        ra.chain_generate(["c", "b"], make)("sys", "p")
+    with pytest.raises(RuntimeError):
+        ra.chain_generate(["a"], make)("sys", "p")
+
+
+def test_chain_generate_retries_one_timeout_on_the_same_model():
+    from types import SimpleNamespace as NS
+
+    replies = iter([NS(status="error", error_code="TIMEOUT", text=""), NS(status="ok", error_code=None, text="ok")])
+    gen = ra.chain_generate(["a"], lambda model: NS(generate=lambda prompt, **kw: next(replies)))
+    assert gen("sys", "p") == "ok"
+    twice = NS(generate=lambda prompt, **kw: NS(status="error", error_code="TIMEOUT", text=""))
+    with pytest.raises(RuntimeError):
+        ra.chain_generate(["a", "b"], lambda model: twice)("sys", "p")

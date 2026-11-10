@@ -149,7 +149,7 @@ DOMAIN_SIMULATED = "模擬（由 turn_shape 決定）：現行路徑的答案是
 EVIDENCE_BASELINE = {
     "baseline": "approximate",
     "same_as_production": "LEDGER_SYSTEM, the ledger prompt and <<<S1 wrapper (research.ledger_prompt), the repair retry, "
-                          "the qwen chain head from config/models.yaml, max_tokens 1800, the figure downgrade",
+                          "the qwen GENERAL chain from config/models.yaml, moving on when a model's free quota is exhausted, max_tokens 1800, the figure downgrade",
     "differs": "called on the qwen provider directly (no router, no fallback chain, no deadline or call budget); "
                "one claim and one source with an empty title and UNKNOWN authority; the quote is the whole source, "
                "so the quote-found check is not exercised",
@@ -190,13 +190,48 @@ def _qwen_generate() -> Optional[Callable[[str, str], str]]:
     from sai.models.secrets import get_api_keys
     from sai.paths import load_models_config
 
-    head = load_models_config()["providers"]["qwen"]["model"]  # first of the GENERAL chain
     keys = get_api_keys("DASHSCOPE_API_KEY") or get_api_keys("QWEN_API_KEY")
     if not keys:
         return None
-    provider = OpenAICompatibleProvider("qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", head,
-                                        api_keys=keys)
-    return lambda system, prompt: provider.generate(prompt, system=system, max_tokens=1800).text or ""
+    from sai.models.provider_settings import ProviderSettingsStore, default_path
+
+    qwen = load_models_config()["providers"]["qwen"]
+    # Same order as ModelRouter.model_chain: the model picked in Settings (else env, else config) leads GENERAL.
+    # The store only reads here; it writes only on a setter.
+    head = (ProviderSettingsStore(default_path()).get("qwen").get("model") or os.environ.get("QWEN_MODEL")
+            or qwen["model"])
+    chain = [head] + [m for m in qwen["model_chain"]["GENERAL"] if m != head]
+    return chain_generate(chain, lambda model: OpenAICompatibleProvider(
+        "qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model, api_keys=keys,
+        timeout=180.0))  # a thinking model takes ~25 s and sometimes > 60 s; 180 s is the chat deadline
+
+
+def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[str, str], str]:
+    """Walk the GENERAL chain like production does when a model's free quota runs out.
+
+    Any other failure raises: a swallowed error once turned 210 evidence answers into silent blanks."""
+    from sai.models.provider_chain import CHAIN_SWITCH
+
+    state = {"i": 0, "provider": make(chain[0])}
+
+    def generate(system: str, prompt: str) -> str:
+        timeouts = 0
+        while True:
+            response = state["provider"].generate(prompt, system=system, max_tokens=1800)
+            if response.status == "ok":
+                generate.models.add(chain[state["i"]])
+                return response.text or ""
+            code = getattr(response.error_code, "value", response.error_code)
+            if code == "TIMEOUT" and timeouts < 1:  # ponytail: one retry; a second timeout stops the run
+                timeouts += 1
+                continue
+            if code not in CHAIN_SWITCH or state["i"] + 1 >= len(chain):
+                raise RuntimeError(f"qwen {chain[state['i']]}: {code}")
+            state["i"] += 1
+            state["provider"] = make(chain[state["i"]])
+
+    generate.models = set()  # which chain models answered, for the report
+    return generate
 
 
 def _input_text(kind: str, item: dict[str, Any]) -> str:
@@ -460,6 +495,8 @@ def _replay_main(argv: list[str]) -> None:
         else:
             print("evidence current-path baseline: approximate; " + EVIDENCE_BASELINE["differs"], file=sys.stderr)
         replay(args.out, JevProvider(), ledger, limit=args.limit)
+        if ledger is not None:
+            print(f"evidence current path answered by: {sorted(ledger.models)}", file=sys.stderr)
     sys.stdout.reconfigure(encoding="utf-8")  # the report holds Chinese; a Windows redirect defaults to cp950
     print(json.dumps(replay_report(args.out if args.replay else args.replay_report), indent=2, ensure_ascii=False))
 
