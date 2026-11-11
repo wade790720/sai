@@ -33,8 +33,8 @@ function __applyReal(DIST,mk){
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
  const byId=Object.fromEntries(metrics.map(m=>[m.id,m]));
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);
-  const inp=inputs[i],m=byId[r.id]||{orb:565,radius:16+Math.sqrt(Math.max(1,r.count))*1.9,glow:.25,stock:r.count,depth:0,activity:0,ring:2};
-  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:0,real:1,rid:r.id,r:m.radius,glow:m.glow,stock:m.stock,depth:m.depth,ring:m.ring,confirmedConcepts:inp.confirmedConcepts,evidencedClaims:inp.evidencedClaims,confirmedClaims:inp.confirmedClaims||0,candidateClaims:inp.candidateClaims||0,last:'',since:'',topics}))})}
+  const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=byId[r.id]||{orb:565,radius:16+Math.sqrt(Math.max(1,r.count))*1.9,glow:.25,stock:r.count,depth:0,activity:0,ring:2};
+  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:m.radius,glow:m.glow,stock:m.stock,depth:m.depth,ring:m.ring,confirmedConcepts:inp.confirmedConcepts,evidencedClaims:inp.evidencedClaims,confirmedClaims:inp.confirmedClaims||0,candidateClaims:inp.candidateClaims||0,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
@@ -52,7 +52,7 @@ function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:D
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;LIB.R=null;await openDoc('shelf')}else if(k==='src'){LIB.S=id;LIB.R=null;await openDoc('src')}else if(k==='refined'){LIB.R=id;await openDoc('refined')}else{LIB.D=id||null;LIB.R=null;await openDoc('lib')}}
 const __ST={real:['chip.real','v84r-realchip'],part:['chip.partial','v84r-partchip'],mock:['chip.mock','v84r-mockchip']};
 const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${T(__ST[s][0])}</em>`:'';
-function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}　${__st('part')} ${T('index.count',{count:c.part})}　${__st('mock')} ${T('index.count',{count:c.mock})}</p>`}
+function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}  ${__st('part')} ${T('index.count',{count:c.part})}  ${__st('mock')} ${T('index.count',{count:c.mock})}</p>`}
 
 const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>"};
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
@@ -66,17 +66,24 @@ const SAI={x:0,y:0},YOU={x:-440,y:0};
 const mk=o=>{const d=Object.assign({auto:1,conf:.7,q:3,side:'k',topics:[]},o);if(!d.r)d.r=16+Math.sqrt(d.src)*1.9;return d};
 const DIST=[];
 __applyReal(DIST,mk);
-/* 你那一側: one node per Personal Context claim, in a wedge per layer of Sai's view of you. Confirmed claims sit
-   nearest 你, newest first. Every node keeps a slot at least YOU_GAP wide on its ring, and rings are YOU_GAP apart,
-   so no two nodes touch however many claims there are. The wedges stay out of the lower left, where 待歸架 grows. */
-const YOU_LAYERS=['self','goal','other'],YOU_SPAN=[165,285],YOU_R0=170,YOU_GAP=46;
-function youNodes(claims){const out=[],groups=YOU_LAYERS.map(l=>claims.filter(c=>c.layer===l)).filter(g=>g.length);
- const N=claims.length,w=groups.map(g=>Math.max(g.length,N/6)),W=w.reduce((x,y)=>x+y,0);let a0=YOU_SPAN[0];
- groups.forEach((g,gi)=>{const span=(YOU_SPAN[1]-YOU_SPAN[0])*w[gi]/W,list=g.slice().sort((x,y)=>(x.status==='confirmed'?0:1)-(y.status==='confirmed'?0:1)||String(y.at).localeCompare(String(x.at))),mine=[];
-  let i=0,ring=0;while(i<list.length){const R=YOU_R0+ring*YOU_GAP,slots=Math.max(1,Math.floor(span*Math.PI/180*R/YOU_GAP)),m=Math.min(slots,list.length-i);
-   for(let j=0;j<m;j++,i++){const c=list[i],t=[...c.text];mine.push(mk({id:'y_'+c.id,claim:c.id,side:'you',layer:g[0].layer,st:c.status,ang:a0+span*(j+.5)/m,orb:R,r:c.status==='confirmed'?10:9,src:c.status==='confirmed'?1:0,q:0,
-    l:t.length>12?t.slice(0,11).join('')+'…':c.text,tip:c.text}))}ring++}
-  for(const d of mine){d.capR=YOU_R0+ring*YOU_GAP+20;d.capA=a0+span/2}out.push(...mine);a0+=span});
+/* 你那一側: one node per Personal Context claim, in a wedge per layer of Sai's view of you. Distance from 你 is time:
+   three bands by the claim's date (這陣子, 今年, 以前), nearest first. Inside a band confirmed claims come first, then
+   newest. Every node keeps a slot at least YOU_GAP wide on its ring, and rings are YOU_GAP apart, so no two nodes
+   touch however many claims there are; a full band pushes the next band outward. The wedges stay out of the lower
+   left, where 待歸架 grows. */
+const YOU_LAYERS=['self','goal','other'],YOU_SPAN=[165,285],YOU_R0=170,YOU_GAP=46,YOU_BAND_GAP=110,YOU_BAND_DAYS=[30,365],YOU_RINGS=[];
+function youBand(at){const t=Date.parse(at),age=isNaN(t)?0:(Date.now()-t)/864e5;return age<=YOU_BAND_DAYS[0]?0:age<=YOU_BAND_DAYS[1]?1:2}
+function youNodes(claims){const groups=YOU_LAYERS.map(l=>claims.filter(c=>c.layer===l)).filter(g=>g.length);
+ const N=claims.length,w=groups.map(g=>Math.max(g.length,N/6)),W=w.reduce((x,y)=>x+y,0),mine=groups.map(()=>[]);let R0=YOU_R0,outer=YOU_R0;
+ YOU_RINGS.length=0;
+ for(let band=0;band<3;band++){YOU_RINGS.push(R0);let used=0,a0=YOU_SPAN[0];
+  groups.forEach((g,gi)=>{const span=(YOU_SPAN[1]-YOU_SPAN[0])*w[gi]/W,list=g.filter(c=>youBand(c.at)===band).sort((x,y)=>(x.status==='confirmed'?0:1)-(y.status==='confirmed'?0:1)||String(y.at).localeCompare(String(x.at)));
+   let i=0,ring=0;while(i<list.length){const R=R0+ring*YOU_GAP,slots=Math.max(1,Math.floor(span*Math.PI/180*R/YOU_GAP)),m=Math.min(slots,list.length-i);
+    for(let j=0;j<m;j++,i++){const c=list[i],t=[...c.text];mine[gi].push(mk({id:'y_'+c.id,claim:c.id,side:'you',layer:g[0].layer,st:c.status,ang:a0+span*(j+.5)/m,orb:R,r:c.status==='confirmed'?10:9,src:c.status==='confirmed'?1:0,q:0,
+     l:t.length>12?t.slice(0,11).join('')+'…':c.text,tip:c.text}))}outer=Math.max(outer,R);ring++}
+   for(const d of mine[gi]){d.capA=a0+span/2}used=Math.max(used,ring);a0+=span});
+  R0+=Math.max(YOU_BAND_GAP,used*YOU_GAP+18)}
+ const capR=Math.max(outer,YOU_RINGS[2])+YOU_GAP+20,out=mine.flat();for(const d of out)d.capR=capR;
  return out}
 const YOU_SIDE=youNodes(ADAPT.you||[]),YCAPS=[];
 const SINCE=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')};
@@ -246,6 +253,7 @@ const NOTES={
   {f:'i_scan',h:T('note.i_scan')},
   {f:'lgrowc',h:T('note.lgrowc')}],
  reorg:()=>[{f:'ljob',h:T('note.ljob')}],
+ refined:()=>[],
  chats:()=>[],
  letter:()=>[],
  review:()=>wkNotes(),
@@ -303,7 +311,7 @@ function buildMap(){
  for(const d of ALL){
   const g=el('g',{class:'dist'+(d.side==='you'?' you'+(d.st==='candidate'?' cand':''):''),'data-id':d.id},gD);d.g=g;
   d.tt=el('title',{},g);d.tt.textContent=d.tip?d.tip+(d.st==='candidate'?' · '+T('map.youCandidate'):''):d.l;
-  const halo=el('circle',{r:(d.r+16).toFixed(1),class:'halo'},g);if(d.glow!=null)halo.style.opacity=String(d.glow);
+  const halo=el('circle',{r:(d.r+16).toFixed(1),class:'halo'},g);if(d.glow!=null)halo.style.setProperty('--act',String(d.glow));
   el('circle',{r:d.r.toFixed(1),class:'body'},g);
   for(let i=0;i<Math.min(4,d.q);i++)el('circle',{r:(d.r*(.3+.17*i)).toFixed(1),class:'grow'},g);
   if(d.side==='k'&&d.conf!=null){const R=d.r+5,C=2*Math.PI*R;el('circle',{r:R.toFixed(1),class:'ptrack'},g);d.pc=el('circle',{r:R.toFixed(1),class:'prog','stroke-dasharray':`${(C*d.conf).toFixed(1)} ${C.toFixed(1)}`,transform:'rotate(-90)'},g)}
@@ -311,7 +319,7 @@ function buildMap(){
   d.la=[L,yo?d.r+13:-4];d.lab=el('text',{x:L.toFixed(1),y:d.la[1].toFixed(1),class:'dl','text-anchor':an},g);d.lab.textContent=d.l;
   if(!yo)d.sub=el('text',{x:L.toFixed(1),y:13,class:'dsub','text-anchor':an},g);
   const sg=el('g',{class:'sats'},g),n=d.topics.length,spread=Math.min(150,40*(n-1));
-  d.topics.forEach((t,i)=>{const a=(d.ang+(n===1?0:-spread/2+i*spread/(n-1)))*Math.PI/180,dist=d.r+48+(i%2)*34,lx=Math.cos(a)*dist,ly=Math.sin(a)*dist,tr=4+Math.sqrt(t[2])*1.1;
+  d.topics.forEach((t,i)=>{const a=(d.ang+(n===1?0:-spread/2+i*spread/(n-1)))*Math.PI/180,dist=d.r+(n>6?48+(i%2)*34:60),lx=Math.cos(a)*dist,ly=Math.sin(a)*dist,tr=4+Math.sqrt(t[2])*1.1;
    TOP[t[0]].lx=lx;TOP[t[0]].ly=ly;
    const tg=el('g',{class:'top','data-t':t[0]},sg);el('line',{x1:0,y1:0,x2:lx.toFixed(1),y2:ly.toFixed(1),class:'tline'},tg);
    el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:(tr+9).toFixed(1),class:'hit'},tg);el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:tr.toFixed(1),class:'td'},tg);
@@ -436,7 +444,7 @@ ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.
 ${MOCK?`<div class="v84r-mockblock" data-mock="自動化的實際動作：Sai 照這個選擇去整理"><p class="expl">${AUTO_EXPL[ai]}</p></div>`:''}
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function topicBlocks(d){
- const row=(t,shelf)=>`<li data-t="${t[0]}">${esc(t[1])}${shelf?` <em>${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}</em>`:''}<span>${shelf?T('district.sources',{count:t[2]}):(d.real?T('topic.sources',{count:t[2]}):t[2]+' 份')}</span></li>`;
+ const row=(t,shelf)=>`<li data-t="${t[0]}">${esc(t[1])}${shelf?` <span class="rf">${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}</span>`:''}<span>${shelf?T('district.sources',{count:t[2]}):(d.real?T('topic.sources',{count:t[2]}):t[2]+' 份')}</span></li>`;
  const shelf=d.topics.filter(t=>t[3]),rest=d.topics.filter(t=>!t[3]);
  return `${shelf.length?`<h4>${T('map.topicsHeading')}</h4><ul class="rec">${shelf.map(t=>row(t,1)).join('')}</ul>`:''}${rest.length?`<h4>${d.real?T('map.conceptsHeading')+' '+REAL():'主題'}</h4><ul class="rec">${rest.map(t=>row(t,0)).join('')}</ul>`:''}`}
 function setAuto(d,i){NUDGED=true;
@@ -479,8 +487,8 @@ function updateUI(){
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
  $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView()}
 $('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)go(b.dataset.l)});
-function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.offsetWidth;v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto'}
-function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.transform=to||'none';v.style.opacity=0;v.style.pointerEvents='none'}
+function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.offsetWidth;v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto';v.inert=false}
+function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.transform=to||'none';v.style.opacity=0;v.style.pointerEvents='none';v.inert=true}
 function originOf(e,v){if(!e)return '50% 40%';const r=e.getBoundingClientRect(),q=v.getBoundingClientRect();return `${r.left+r.width/2-q.left}px ${r.top+Math.min(r.height,40)/2-q.top}px`}
 async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#mapView'),T=fast?.6:1;
  if(a==='doc'&&b==='topic'){FD=TOP[FT].d;const s=$('#doc .s.focus')||$(`#doc [data-topic="${FT}"]`),o=originOf(s,dv);leave(dv,'scale(.9)',o);renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin=o;enter(tv,'scale(1.06)');LV='topic';updateUI();await sleep(650*T)}
@@ -527,7 +535,7 @@ function frDoneSave(map){wkStore.set(FR_DONE_KEY,JSON.stringify(map))}
 function frKey(u){return String(u.id||u.question||'')}
 const FRONTIER=(ADAPT.unknowns||[]).map((u,i,a)=>{
  const done=frDoneLoad()[frKey(u)];
- return{id:'u'+i,key:frKey(u),l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:560,near:RID[u.near]||null,asked:u.asked,q:u.question,state:done?'hidden':undefined};
+ return{id:'u'+i,key:frKey(u),l:u.question.length>14?u.question.slice(0,14)+'…':u.question,ang:a.length===1?0:-60+i*120/(a.length-1),orb:650,near:RID[u.near]||null,asked:u.asked,q:u.question,state:done?'hidden':undefined};
 });
 function fpos(f){const a=f.ang*Math.PI/180;return{x:Math.cos(a)*f.orb,y:Math.sin(a)*f.orb*.92}}
 const frontierSub=f=>T('frontier.sub',{count:f.asked});
@@ -605,7 +613,10 @@ __raf(orbLoop);
 /* A caption per layer past its outer ring; with no claim, a real empty state and its next step. */
 function drawYou(){const g=el('g',{class:'yside'},$('#gdist')),at=(a,r)=>({x:(YOU.x+Math.cos(rad(a))*r).toFixed(1),y:(Math.sin(rad(a))*r).toFixed(1)});
  const seen=new Set();for(const d of YOU_SIDE){if(seen.has(d.layer))continue;seen.add(d.layer);const p=at(d.capA,d.capR);const lab=el('text',{...p,class:'cap ycap','data-i18n':'map.youLayer.'+d.layer},g);lab.textContent=T('map.youLayer.'+d.layer);YCAPS.push({lab,la:[+p.x,+p.y],lb:null})}
- if(YOU_SIDE.length)return;
+ if(YOU_SIDE.length){const arc=r=>{const p=a=>[(YOU.x+Math.cos(rad(a))*r).toFixed(1),(Math.sin(rad(a))*r).toFixed(1)],[x0,y0]=p(YOU_SPAN[0]-5),[x1,y1]=p(YOU_SPAN[1]+5);return `M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`};
+  YOU_RINGS.forEach((r,i)=>{const key='map.youBand.'+['recent','year','past'][i],x=YOU.x+Math.cos(rad(YOU_SPAN[1]+7))*r+8,y=Math.sin(rad(YOU_SPAN[1]+7))*r-8;el('path',{d:arc(r),class:'yring'},g);
+   const lab=el('text',{x:x.toFixed(1),y:y.toFixed(1),class:'orbl yl','data-i18n':key},g);lab.textContent=T(key);YCAPS.push({lab,la:[x,y],lb:null})});
+  return}
  el('text',{x:YOU.x,y:-58,class:'yempty','data-i18n':ADAPT.you?'map.youEmpty':'map.youFailed'},g);
  if(ADAPT.you)el('text',{x:YOU.x,y:-36,class:'ystart','data-ystart':'','data-i18n':'map.youStart'},g)}
 /* A confirmed claim opens 「Sai 認識的你」 at its row; a candidate opens the review list, where the person decides. */
@@ -627,12 +638,13 @@ function syncTerrain(redraw){const t=$('#terrain');if(!t)return;const on=VIEWMOD
 function drawTerrainV8(){TLRESET&&TLRESET();const box=$('#terrain'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;box.dataset.ok=1;
  const light=ROOT.dataset.theme==='light',list=DIST.filter(d=>d.side==='k');
  let x0=-80,x1=80,y0=-80,y1=80;for(const p of [...list,...FRONTIER.filter(f=>f.state!=='hidden').map(f=>({...fpos(f),r:50}))]){x0=Math.min(x0,p.x-p.r-50);x1=Math.max(x1,p.x+p.r+130);y0=Math.min(y0,p.y-p.r-50);y1=Math.max(y1,p.y+p.r+50)}
- const kk=Math.min((W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
- // Area ← stock; peak height ← maturity (small sample capped); glow ← activity. No confidence scores.
- const pts=list.map(d=>{const stock=Math.max(1,d.stock||d.src||1);const evidenced=d.evidencedClaims|0;const candidates=d.candidateClaims|0;const confirmed=Math.max(d.confirmedClaims|0,d.confirmedConcepts|0,evidenced);const th=terrainPeakHeight(evidenced,confirmed,candidates);return{d,x:tx(d.x),y:ty(d.y),A:Math.sqrt(stock)*(.35+th.peak),sig:(28+Math.sqrt(stock)*3.2)*c.k,mat:th,peak:th.peak,stock,glow:d.glow??0.25}});
- const g=5,nx=Math.ceil(W/g)+1,ny=Math.ceil(H/g)+1,F=new Float32Array(nx*ny);let mx=0;
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*g,y=j*g;let v=0;for(const p of pts){const dx=x-p.x,dy=y-p.y,s2=2*p.sig*p.sig;if(dx*dx+dy*dy<s2*9)v+=p.A*Math.exp(-(dx*dx+dy*dy)/s2)}F[j*nx+i]=v;if(v>mx)mx=v}
- for(let k=0;k<F.length;k++)F[k]/=mx||1;
+ const kk=Math.min(.8,(W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
+ // Area ← stock (sig); peak height ← maturity only (small sample capped); glow ← activity.
+ // Heights are on a fixed scale, where 1 is a fully mature region, so an immature region stays a low hill even when it is the only one.
+ // MOCK regions have no claims, so their height is the prototype's confirmed share.
+ const pts=list.map(d=>{const stock=Math.max(1,d.stock||d.src||1);const evidenced=d.evidencedClaims|0;const candidates=d.candidateClaims|0;const confirmed=Math.max(d.confirmedClaims|0,d.confirmedConcepts|0,evidenced);const th=d.real?terrainPeakHeight(evidenced,confirmed,candidates):{peak:d.conf??.5,maturity:d.conf??.5,insufficient:false};return{d,x:tx(d.x),y:ty(d.y),A:(.35+th.peak)/1.35,sig:(28+Math.sqrt(stock)*3.2)*c.k,mat:th,peak:th.peak,stock,glow:d.glow??0.25}});
+ const g=5,nx=Math.ceil(W/g)+1,ny=Math.ceil(H/g)+1,F=new Float32Array(nx*ny);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*g,y=j*g;let v=0;for(const p of pts){const dx=x-p.x,dy=y-p.y,s2=2*p.sig*p.sig;if(dx*dx+dy*dy<s2*9)v+=p.A*Math.exp(-(dx*dx+dy*dy)/s2)}F[j*nx+i]=Math.min(1,v)}
  const PAL=light?[[248,247,252],[237,234,252],[222,216,251],[200,191,247],[172,160,241],[142,127,232],[113,97,221],[88,71,201]]:[[10,10,19],[22,19,48],[36,30,86],[55,45,130],[82,69,178],[118,104,224],[160,148,250],[210,203,255]];
  const ST=[0,.07,.16,.28,.42,.58,.76,.95],col=v=>{let b=0;while(b<ST.length-2&&v>ST[b+1])b++;const f=Math.min(1,Math.max(0,(v-ST[b])/(ST[b+1]-ST[b]))),A=PAL[b],B=PAL[b+1];return[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f,A[2]+(B[2]-A[2])*f]};
  const sm=document.createElement('canvas');sm.width=nx;sm.height=ny;const sx=sm.getContext('2d'),im=sx.createImageData(nx,ny);
@@ -642,10 +654,10 @@ function drawTerrainV8(){TLRESET&&TLRESET();const box=$('#terrain'),W=box.client
  const LVLS=[.06,.14,.24,.36,.5,.66,.82],contour=L=>{let d='';for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=F[j*nx+i],b=F[j*nx+i+1],e2=F[(j+1)*nx+i+1],e=F[(j+1)*nx+i];const k=(a>L?8:0)|(b>L?4:0)|(e2>L?2:0)|(e>L?1:0);if(k===0||k===15)continue;
   const x=i*g,y=j*g,t=(p,q)=>(L-p)/(q-p),Tp=[x+g*t(a,b),y],Rp=[x+g,y+g*t(b,e2)],Bp=[x+g*t(e,e2),y+g],Lp=[x,y+g*t(a,e)],sg=(p,q)=>{d+=`M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`};
   switch(k){case 1:case 14:sg(Lp,Bp);break;case 2:case 13:sg(Bp,Rp);break;case 3:case 12:sg(Lp,Rp);break;case 4:case 11:sg(Tp,Rp);break;case 5:sg(Lp,Tp);sg(Bp,Rp);break;case 6:case 9:sg(Tp,Bp);break;case 7:case 8:sg(Lp,Tp);break;case 10:sg(Tp,Rp);sg(Lp,Bp);break}}return d};
- let s=`<svg width="${W}" height="${H}">`;LVLS.forEach((L,i)=>{s+=`<path class="tctr${i%2?' major':''}" d="${contour(L)}"/>`});
+ let s=`<svg width="${W}" height="${H}"${pts.length>12?' class="dense"':''}>`;LVLS.forEach((L,i)=>{s+=`<path class="tctr${i%2?' major':''}" style="--i:${i}" d="${contour(L)}"/>`});
  for(const b of BRIDGES){const a=D(b.a),bb=D(b.b);if(!a||!bb||a.side!=='k'||bb.side!=='k')continue;const x0=tx(a.x),y0=ty(a.y),x1=tx(bb.x),y1=ty(bb.y);s+=`<path class="tridge" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" style="stroke-width:${Math.max(1,edgeStrength(b.w||0)*.6).toFixed(1)}px"/>`}
  for(const p of pts){const pct=p.mat.maturity==null?null:Math.round(p.mat.maturity*100);const sub=p.mat.insufficient?(pct==null?T('map.maturityShort'):`${T('map.maturityPct',{pct})} · ${T('map.maturityShort')}`):T('map.maturityPct',{pct:Math.round((p.peak||0)*100)});
-  s+=`<g data-dist="${p.d.id}" class="tpeak" style="--tg:${p.glow}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(10,8+p.glow*10).toFixed(1)}" class="tglow"/><text x="${p.x.toFixed(1)}" y="${(p.y-7).toFixed(1)}" class="tpk" text-anchor="middle">▲ ${esc(p.d.l)}</text><text x="${p.x.toFixed(1)}" y="${(p.y+10).toFixed(1)}" class="tps" text-anchor="middle">${T('map.terrainPeak',{stock:p.stock,maturity:sub})}</text></g>`}
+  s+=`<g data-dist="${p.d.id}" class="tpeak" style="--tg:${p.glow};--i:${pts.indexOf(p)}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${Math.max(10,8+p.glow*10).toFixed(1)}" class="tglow"/><text x="${p.x.toFixed(1)}" y="${(p.y-7).toFixed(1)}" class="tpk" text-anchor="middle">▲ ${esc(p.d.l)}</text><text x="${p.x.toFixed(1)}" y="${(p.y+10).toFixed(1)}" class="tps" text-anchor="middle">${T('map.terrainPeak',{stock:p.stock,maturity:sub})}</text></g>`}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const q=fpos(f),x=tx(q.x),y=ty(q.y),r=Math.max(22,38*c.k);
   s+=`<g data-fr="${f.id}" class="tfogg"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r*2.1).toFixed(1)}" class="tfogglow"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" class="tfog"/><text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" class="tfl" text-anchor="middle">${T('map.terrainFog')} · ${esc(f.l)}</text></g>`}
  s+=`<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="10" class="tsai"/><text x="${tx(0).toFixed(1)}" y="${(ty(0)+26).toFixed(1)}" class="tps" text-anchor="middle">Sai</text>`;
@@ -827,7 +839,8 @@ function wireArticle(a){a.addEventListener('click',e=>{
  const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}const wf=e.target.closest('[data-wkf]');if(wf){WK.f=wf.dataset.wkf;renderDoc();return}if(e.target.id==='wkwrite')wkWrite()})}
 wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
- const g=e.target.closest('[data-go]');if(g&&!e.target.closest('.opt'))goTo(g.dataset.go)});
+ // The nearest of the two wins: an .opt inside a [data-go] row keeps its own click; an .opt that carries data-go navigates.
+ const g=e.target.closest('[data-go],.opt');if(g&&g.dataset.go)goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
  if(k==='atlas'){const d=DIST.find(x=>x.real&&x.l===decodeURIComponent(id));if(d)await v84Go('district:'+d.id);return}
@@ -1034,7 +1047,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSi
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
 setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
-['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none'});
+['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();

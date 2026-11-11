@@ -63,7 +63,7 @@ export interface MapTopic {
   n: number
   /** Set only for a shelf topic. Opening it shows that shelf's source list. */
   shelf?: string
-  /** SAI-353: refined count on a shelf topic (已提煉 done／total). */
+  /** SAI-353: refined count on a shelf topic (已提煉 done/total). */
   refinedDone?: number
   refinedTotal?: number
 }

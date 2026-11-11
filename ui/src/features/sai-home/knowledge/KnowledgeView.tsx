@@ -301,8 +301,8 @@ export function KnowledgeView({ coreState, morphFrom, onHome, onCrumbs, onAskSou
       <div className="sn-k-map" hidden={pane !== 'map'}>
       {!data && <p role="status" className="sn-k-empty">{t('common:app.loading')}</p>}
       <div className="sn-k-zoom" onClick={(event) => event.stopPropagation()}>
-        <button type="button" aria-label={t('zoomIn')} onClick={() => setView((v) => ({ ...v, k: Math.min(3, v.k * 1.2) }))}>＋</button>
-        <button type="button" aria-label={t('zoomOut')} onClick={() => setView((v) => ({ ...v, k: Math.max(0.2, v.k / 1.2) }))}>－</button>
+        <button type="button" aria-label={t('zoomIn')} onClick={() => setView((v) => ({ ...v, k: Math.min(3, v.k * 1.2) }))}>+</button>
+        <button type="button" aria-label={t('zoomOut')} onClick={() => setView((v) => ({ ...v, k: Math.max(0.2, v.k / 1.2) }))}>-</button>
         <button type="button" onClick={() => setView(fit(scene.bounds))}>{t('fitMap')}</button>
       </div>
       <div ref={vpRef} className="k2-viewport" tabIndex={-1} aria-label={t('label')} onPointerDown={onPointerDown} style={{ backgroundPosition: `${cx}px ${cy}px`, backgroundSize: `${40 * view.k}px ${40 * view.k}px` }}>

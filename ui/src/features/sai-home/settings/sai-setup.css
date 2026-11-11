@@ -171,6 +171,16 @@
   letter-spacing: 0.1em;
 }
 
+/* The web-search key sits alone in its row: name and dots left, buttons right. */
+.sn-set-switches .sn-set-key {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sn-set-key__form button {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* Browser extension pairing (M5) */
 .sn-set-ext .sn-set-key {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -355,6 +365,9 @@
 
 .sn-set-page .sn-set-lang,
 .sn-set-first .sn-set-lang {
+  width: fit-content;
+  justify-self: start;
+  align-self: flex-start;
   padding: var(--sai-space-3);
   gap: 0;
   border: 0;

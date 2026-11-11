@@ -141,7 +141,7 @@ export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?
       ],
       "evidence": [],
       "caveat": [
-        "V3 曾記錄違反，交 LIB-IDEAL-004／006；完整語意層是否修復尚未核實，不能以 002 的來源去重推定。",
+        "V3 曾記錄違反，交 LIB-IDEAL-004/006；完整語意層是否修復尚未核實，不能以 002 的來源去重推定。",
         "V3 recorded a violation assigned to LIB-IDEAL-004 / 006. A full semantic fix is unverified; 002 source deduplication is insufficient proof."
       ]
     },
@@ -211,7 +211,7 @@ export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?
         "docs/source/DECISIONS.json"
       ],
       "caveat": [
-        "Library Jobs 局部測試＋ADR-085 設計；不是通用工具迴圈已驗收。",
+        "Library Jobs 局部測試+ADR-085 設計；不是通用工具迴圈已驗收。",
         "Partial Library Jobs tests + ADR-085 design, not acceptance of a general tool loop."
       ]
     },

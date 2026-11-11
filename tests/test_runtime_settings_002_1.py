@@ -85,7 +85,7 @@ def test_model_switch_and_test_in_drawer():
 def test_add_engine_drawer_exists():
     ctrl = _read("ProviderControl.tsx")
     assert "function AddEngineDrawer" in ctrl
-    assert "＋ 新增供應商" in ctrl  # UIUX-FIX-SETTINGS-001
+    assert "+ 新增供應商" in ctrl  # UIUX-FIX-SETTINGS-001
     assert "新增供應商" in ctrl
 
 

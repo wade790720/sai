@@ -356,3 +356,27 @@ def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_pat
     assert svc.original("workspace.other", f"collection:{cid}/memo.html") is None
     assert svc.original(WS, f"collection:{cid}/missing.html") is None
     assert svc.original(WS, "https://example.com/a") is None
+
+
+def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import os
+
+    svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
+    cid = svc.create("ws", "locked")["id"]
+    real, refused = os.replace, []
+
+    def replace(src, dst):
+        if len(refused) < 2 and Path(dst).name == f"{cid}.json":
+            refused.append(dst)
+            raise PermissionError(5, "Access is denied")
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr("sai.knowledge.ingestion.collection.time.sleep", lambda _s: None)
+    svc.add_file(cid, "ws", "a/one.html", feed(page("One", "body")))
+    monkeypatch.setattr(os, "replace", real)
+
+    assert len(refused) == 2
+    assert not list((tmp_path / "col").rglob("*.tmp"))
+    assert CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging").inventory(cid, "ws")["items"]
+

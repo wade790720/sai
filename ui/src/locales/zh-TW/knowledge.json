@@ -17,7 +17,7 @@
   "context": "情境",
   "prototypeData": "原型資料",
   "enter": "進入",
-  "epistemicHint": "認識論細節 → 見下方／側邊結構化面板。",
+  "epistemicHint": "認識論細節 → 見下方/側邊結構化面板。",
   "noClaims": "此概念尚未連結主張。",
   "noEvidence": "尚未連結證據。",
   "claim": "主張",
@@ -26,13 +26,13 @@
   "spatialPreview": "空間預覽（選用）",
   "visualSemantics": "視覺語意",
   "legend": {
-    "cluster": "叢集 = 領域／知識星系",
+    "cluster": "叢集 = 領域/知識星系",
     "distance": "距離 = 策展概念鄰近（非嵌入向量）",
     "nodeSize": "節點大小 = 呈現重要性（非證據強度）",
     "solidEdge": "實線 = 直接關係",
-    "dashed": "虛線／弱連線 = 弱、推論或 ANALOGOUS_TO",
+    "dashed": "虛線/弱連線 = 弱、推論或 ANALOGOUS_TO",
     "dimmed": "淡化 = 非目前焦點",
-    "hybrid": "3D = 宇宙／星系／概念鄰域 · 2D = 主張／證據／來源"
+    "hybrid": "3D = 宇宙/星系/概念鄰域 · 2D = 主張/證據/來源"
   },
   "types": {
     "domain": "領域",

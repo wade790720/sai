@@ -107,7 +107,7 @@ describe('shelf skeleton on the star map', () => {
     expect(text).not.toContain('不該成為節點')
   })
 
-  it('lists each topic with its source count and 已提煉 0／n, then opens that topic source list', async () => {
+  it('lists each topic with its source count and 已提煉 0/n, then opens that topic source list', async () => {
     const h = start({ domains: mapSkeleton([], saiTree) })
     await h.go('district:r_0')
     await settle()
@@ -116,7 +116,7 @@ describe('shelf skeleton on the star map', () => {
       expect(side).toContain(name)
       expect(side).toContain(`${count} 份來源`)
     }
-    expect(side.match(/已提煉 0／\d+/g)?.length).toBe(5)
+    expect(side.match(/已提煉 0\/\d+/g)?.length).toBe(5)
     expect(side).not.toContain('不該成為節點')
     const row = Array.from(root.querySelectorAll('#mapside [data-t]')).find((el) => el.textContent?.includes('檢索'))
     expect(row).toBeTruthy()

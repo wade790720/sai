@@ -812,3 +812,37 @@
 .v84r .v84r-tl .empty{margin:0;font-size:var(--sai-fs-13);color:var(--t3)}
 .v84r #map.tl .dist{pointer-events:none}
 .v84r #map.tl .sats,.v84r #map.tl .neb{display:none}
+
+/* A region's name and its count keep one screen size at every zoom, so their gap must too:
+   the y attributes are world units and shrink when the map zooms out. */
+.v84r .dist:not(.you) .dl{transform:translateY(calc(4px - 8px*var(--ik)))}
+.v84r .dist:not(.you) .dsub{transform:translateY(calc(11px*var(--ik) - 13px))}
+.v84r em{font-style:normal}
+.v84r .rec li .rf{margin-left:auto}
+.v84r .tpk,.v84r .tps,.v84r .tfl{stroke-linejoin:round}
+
+/* Motion: a region answers the pointer, the selected one breathes, the terrain rises level by level. */
+.v84r .dist .body{transform-box:fill-box;transform-origin:center;transition:stroke-opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
+.v84r .dist:hover .body{transform:scale(1.06)}
+.v84r .dist:active .body{transform:scale(.97);transition-duration:.08s}
+.v84r .dist .halo{transform-box:fill-box;transform-origin:center}
+/* Activity only tints the halo. At full strength it paints a solid ring around the region. */
+.v84r .dist .halo{opacity:calc(var(--act,0)*.14)}
+.v84r .dist.foc .halo{opacity:calc(.08 + var(--act,0)*.1);animation:v84r-halo 3.2s ease-in-out infinite}
+@keyframes v84r-halo{50%{transform:scale(1.14)}}
+.v84r .spoke{transition:stroke-opacity .3s}
+.v84r #terrain.on .tin canvas{animation:v84r-trise .7s cubic-bezier(.2,.8,.2,1) both}
+.v84r #terrain.on .tctr{animation:v84r-tfade .5s ease-out both;animation-delay:calc(.12s + var(--i,0)*.06s)}
+.v84r #terrain.on .tpeak,.v84r #terrain.on .tfogg{animation:v84r-tfade .45s ease-out both;animation-delay:calc(.45s + var(--i,0)*.04s)}
+@keyframes v84r-trise{from{opacity:0;transform:scale(.96);filter:blur(6px)}}
+@keyframes v84r-tfade{from{opacity:0}}
+.v84r .tin canvas{transform-origin:center}
+.v84r .tpeak .tglow{transition:opacity .25s}
+.v84r .tpeak:hover .tglow{opacity:.6}
+/* With many regions the second line of every peak collides; it shows for the peak under the pointer. */
+.v84r #terrain svg.dense .tpeak .tps{opacity:0;transition:opacity .2s}
+.v84r #terrain svg.dense .tpeak:hover .tps{opacity:1}
+
+/* 你 side: one dotted arc per time band, as in the prototype. */
+.v84r .yring{fill:none;stroke:var(--t3);stroke-opacity:.2;stroke-width:1;stroke-dasharray:2 6;vector-effect:non-scaling-stroke;pointer-events:none}
+.v84r .orbl.yl{fill:var(--t3)}
