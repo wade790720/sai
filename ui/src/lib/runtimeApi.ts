@@ -570,7 +570,9 @@ export interface EssenceResult {
 }
 
 export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {
-  return fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
+  const result = await fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
+  claimsChanged()
+  return result
 }
 
 /** The last saved essence for a topic or a source set, or null. Never calls a model. */
@@ -1859,10 +1861,12 @@ export async function runtimeResearchClaimPreview(runId: string, index: number, 
 
 /** LIVING-004D / OQ-028: save the claim as a CLAIM Knowledge Candidate — the person's explicit click only. */
 export async function runtimeResearchClaimPropose(runId: string, index: number, wording?: string): Promise<{ candidate: { id: string }; existing: boolean }> {
-  return fetchJson<{ ok: boolean; candidate: { id: string }; existing: boolean }>(
+  const result = await fetchJson<{ ok: boolean; candidate: { id: string }; existing: boolean }>(
     `/v1/research/${encodeURIComponent(runId)}/claims/${index}/propose`,
     { method: 'POST', body: JSON.stringify(wording ? { wording } : {}) },
   )
+  claimsChanged()
+  return result
 }
 
 export type ResearchSearchSummary = {

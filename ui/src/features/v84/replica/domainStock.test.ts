@@ -353,6 +353,18 @@ describe('aggregateDomainStock', () => {
     expect(row.confirmedConcepts).toBeNull()
   })
 
+  it('keeps concepts unknown when the universe read failed even if the world graph answered', () => {
+    const concepts = conceptsForStock(
+      null,
+      [{ id: 'c1', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'domain.other' }] }],
+      new Set(['d']),
+      false,
+    )
+    expect(concepts).toBeNull()
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    expect(row.confirmedConcepts).toBeNull()
+  })
+
   it('does not place a graph concept into a domain the map does not have', () => {
     const concepts = conceptsForStock([], [
       { id: 'old', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'missing' }] },
