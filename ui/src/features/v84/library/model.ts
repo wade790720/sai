@@ -55,23 +55,28 @@ export function sourceIdOf(key: string): string {
   try { return decodeURIComponent(key) } catch { return key }
 }
 
-/**
- * A library topic or a cognitive-plane concept on the star map.
- * `kind` is the identity. Two nodes may share `label` and still be different things.
- */
-export interface MapTopic {
+type MapNodeBase = {
   id: string
   label: string
   /** Source count for a shelf topic, concept's source count otherwise. */
   n: number
-  /** Which thing this node is. The display label is not an id. */
-  kind?: 'topic' | 'concept'
-  /** Set only for a shelf topic. Opening it shows that shelf's source list. */
-  shelf?: string
-  /** SAI-353: refined count on a shelf topic (已提煉 done/total). */
-  refinedDone?: number
-  refinedTotal?: number
 }
+
+/**
+ * A library topic or a cognitive-plane concept on the star map.
+ * `kind` says which. Two nodes may share `label` and still be different things.
+ * A topic's id is its shelf key. A concept keeps the concept id and has no shelf.
+ */
+export type MapTopic =
+  | (MapNodeBase & {
+      kind: 'topic'
+      /** Opening it shows that shelf's source list. The id is this key. */
+      shelf: string
+      /** Refined count shown on a shelf topic (已提煉 done/total). */
+      refinedDone?: number
+      refinedTotal?: number
+    })
+  | (MapNodeBase & { kind: 'concept' })
 
 /** One star-map domain. A shelf and a formal domain with the same name are one of these. */
 export interface MapDomain {
@@ -93,8 +98,9 @@ export interface KnowledgeMapDomain {
 
 /**
  * Star-map domains from the knowledge index plus the library shelves.
- * A source is never a node. 「未分類」 is not a domain. A shelf topic is marked
- * by `shelf` so the map can say it is not distilled yet.
+ * A source is never a node. 「未分類」 is not a domain.
+ * A shelf domain and a knowledge domain with the same name stay one domain.
+ * Their children stay apart: a topic is not dropped because a concept uses its label.
  */
 export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: LibraryTree | null): MapDomain[] {
   const out: MapDomain[] = knowledge.map((d) => ({
@@ -102,15 +108,16 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
     label: d.label,
     count: d.count,
     unit: 'concepts',
-    concepts: d.concepts.map((c) => ({ id: c.id, label: c.label, n: c.n })),
+    concepts: d.concepts.map((c): MapTopic => ({ kind: 'concept', id: c.id, label: c.label, n: c.n })),
   }))
   const byLabel = new Map(out.map((d) => [d.label, d]))
   if (!tree) return out
   for (const domain of tree.domains) {
     if (domain.domain === UNCLASSIFIED) continue
-    const topics: MapTopic[] = domain.topics.filter((t) => t.topic).map((t) => {
+    const topics: MapTopic[] = domain.topics.filter((t) => t.topic).map((t): MapTopic => {
       const key = shelfKey(domain.domain, t.topic)
       return {
+        kind: 'topic',
         id: key,
         label: t.topic,
         n: t.count,
@@ -123,8 +130,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
     if (existing) {
       existing.count = domain.count
       existing.unit = 'sources'
-      const names = new Set(topics.map((t) => t.label))
-      existing.concepts = [...topics, ...existing.concepts.filter((c) => !names.has(c.label))]
+      existing.concepts = [...topics, ...existing.concepts]
       continue
     }
     const row: MapDomain = {
