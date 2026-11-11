@@ -294,6 +294,36 @@ describe('shelf skeleton on the star map', () => {
     expect(side).not.toContain('存量 1')
   })
 
+  it('does not enlarge a 資料不足 domain from confirmed concepts filled in as zero claims', async () => {
+    const h = start({
+      domains: [{
+        id: 'dom-gap',
+        label: '缺口',
+        count: 1,
+        unit: 'concepts',
+        confirmedConcepts: 9,
+        evidencedClaims: null,
+        confirmedClaims: null,
+        candidateClaims: null,
+        uniqueSources: null,
+        concepts: [{ kind: 'concept', id: 'c-ok', label: '已確認', n: 1 }],
+      }],
+    })
+    await h.go('city')
+    await settle()
+    const radius = Number(root.querySelector('#map .dist .body')?.getAttribute('r'))
+    const leaked = 16 + Math.sqrt(9) * 1.9
+    const verifiedZero = 16 + Math.sqrt(1) * 1.9
+    expect(radius).toBe(16)
+    expect(radius).toBeLessThan(verifiedZero)
+    expect(radius).toBeLessThan(leaked)
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('資料不足')
+    expect(side).not.toMatch(/存量/)
+  })
+
   it('keeps the empty state when the library and the concepts are both empty', async () => {
     const h = start({ domains: mapSkeleton([], { domains: [] }) })
     await h.go('city')

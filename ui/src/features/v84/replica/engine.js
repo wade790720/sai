@@ -27,11 +27,13 @@ const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{dele
 function __topicTuple(c){if(c.kind==='concept')return ['rc_'+c.id,c.label,c.n,'',0,0];if(c.kind==='topic')return ['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n];return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n]:['rc_'+c.id,c.label,c.n,'',0,0]}
 function __count(v){return typeof v==='number'&&isFinite(v)?v:null}
 /* Listed children are topics and candidates. They are never a stand-in for a missing count. */
+/* Unknown stock is not a measured zero, and a partial concept count must not size the circle. */
+const INSUFFICIENT_ORBIT_R=16;
 function __metric(r){
  const confirmedConcepts=__count(r.confirmedConcepts),evidencedClaims=__count(r.evidencedClaims),uniqueSources=__count(r.uniqueSources),confirmedClaims=__count(r.confirmedClaims),candidateClaims=__count(r.candidateClaims);
  const known=confirmedConcepts!=null&&evidencedClaims!=null&&uniqueSources!=null;
  const claimsKnown=evidencedClaims!=null&&confirmedClaims!=null&&candidateClaims!=null;
- return{id:r.id,confirmedConcepts:confirmedConcepts??0,evidencedClaims:evidencedClaims??0,uniqueSources:uniqueSources??0,stock:known?knowledgeStock({id:r.id,confirmedConcepts,evidencedClaims,uniqueSources}):null,mat:claimsKnown?terrainPeakHeight(evidencedClaims,confirmedClaims,candidateClaims):{peak:.12,maturity:null,insufficient:true}};
+ return{id:r.id,confirmedConcepts:known?confirmedConcepts:0,evidencedClaims:known?evidencedClaims:0,uniqueSources:known?uniqueSources:0,stock:known?knowledgeStock({id:r.id,confirmedConcepts,evidencedClaims,uniqueSources}):null,mat:claimsKnown?terrainPeakHeight(evidencedClaims,confirmedClaims,candidateClaims):{peak:.12,maturity:null,insufficient:true}};
 }
 function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
@@ -39,7 +41,7 @@ function __applyReal(DIST,mk){
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
-  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,last:'',since:'',topics}))})}
+  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>

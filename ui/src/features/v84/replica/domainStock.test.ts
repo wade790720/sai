@@ -152,4 +152,80 @@ describe('aggregateDomainStock', () => {
     }))
     expect(bare[0].evidencedClaims).toBeNull()
   })
+
+  it('does not turn claims on a renamed topic into a verified stock of 3', () => {
+    const shelf: MapStockDomain = { id: 'd', label: 'Sai', concepts: [] }
+    const elsewhere: MapStockDomain = { id: 'o', label: '其他', concepts: [] }
+    const [row, other] = aggregateDomainStock([shelf, elsewhere], {
+      concepts: [
+        { id: 'c1', domainId: 'd', lifecycle: 'CONFIRMED' },
+        { id: 'c2', domainId: 'd', lifecycle: 'CONFIRMED' },
+        { id: 'c3', domainId: 'd', lifecycle: 'CONFIRMED' },
+      ],
+      claims: [
+        claim({ id: 'a', status: 'confirmed', support_count: 1, topic_ids: ['t-renamed'] }),
+        claim({ id: 'b', status: 'confirmed', support_count: 1, topic_ids: ['t-renamed'] }),
+        claim({ id: 'c', status: 'confirmed', support_count: 1, topic_ids: ['t-renamed'] }),
+      ],
+      sources: [],
+      topics: [{ topicId: 't-search', domainLabel: 'Sai' }],
+    })
+    expect(row.confirmedConcepts).toBe(3)
+    expect(row.uniqueSources).toBe(0)
+    expect(row.evidencedClaims).toBeNull()
+    expect(row.confirmedClaims).toBeNull()
+    expect(row.candidateClaims).toBeNull()
+    expect(other.evidencedClaims).toBeNull()
+    expect(other.confirmedClaims).toBeNull()
+    expect(other.candidateClaims).toBeNull()
+  })
+
+  it('clears every domain when one confirmed claim cannot be placed', () => {
+    const [row] = aggregateDomainStock([sai], baseFeeds({
+      claims: [
+        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
+        claim({ id: 'moved', status: 'candidate', support_count: 0, topic_ids: ['t-renamed'] }),
+      ],
+    }))
+    expect(row.evidencedClaims).toBeNull()
+    expect(row.confirmedClaims).toBeNull()
+    expect(row.candidateClaims).toBeNull()
+    expect(row.confirmedConcepts).toBe(4)
+  })
+
+  it('counts one claim and one source on the first domain when two share a label', () => {
+    const first: MapStockDomain = { id: 'ai-a', label: 'AI', concepts: [] }
+    const second: MapStockDomain = { id: 'ai-b', label: 'AI', concepts: [] }
+    const [a, b] = aggregateDomainStock([first, second], {
+      concepts: [
+        { id: 'c1', domainId: 'ai-a', lifecycle: 'CONFIRMED' },
+        { id: 'c2', domainId: 'ai-b', lifecycle: 'CONFIRMED' },
+      ],
+      claims: [claim({ id: 'only', status: 'confirmed', support_count: 1, topic_ids: ['t-ai'] })],
+      sources: [{ id: 's1', domain: 'AI' }],
+      topics: [{ topicId: 't-ai', domainLabel: 'AI' }],
+    })
+    expect(a).toMatchObject({
+      confirmedConcepts: 1,
+      evidencedClaims: 1,
+      confirmedClaims: 1,
+      candidateClaims: 0,
+      uniqueSources: 1,
+    })
+    expect(b).toMatchObject({
+      confirmedConcepts: 1,
+      evidencedClaims: 0,
+      confirmedClaims: 0,
+      candidateClaims: 0,
+      uniqueSources: 0,
+    })
+    const byId = aggregateDomainStock([first, second], {
+      concepts: [],
+      claims: [],
+      sources: [{ id: 's-b', domain: 'ai-b' }],
+      topics: [],
+    })
+    expect(byId[0].uniqueSources).toBe(0)
+    expect(byId[1].uniqueSources).toBe(1)
+  })
 })

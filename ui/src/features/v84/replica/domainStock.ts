@@ -80,6 +80,23 @@ function conceptCounts(domains: readonly MapStockDomain[], concepts: StockFeeds[
   return counts
 }
 
+/** First domain id for a label. A later domain with the same label does not receive another copy. */
+function canonicalIdByLabel(domains: readonly MapStockDomain[]): Map<string, string> {
+  const byLabel = new Map<string, string>()
+  for (const domain of domains) {
+    if (!byLabel.has(domain.label)) byLabel.set(domain.label, domain.id)
+  }
+  return byLabel
+}
+
+function claimDomainId(claim: StockClaim, domainByTopic: ReadonlyMap<string, string>): string | null {
+  for (const topicId of claim.topic_ids ?? []) {
+    const id = domainByTopic.get(topicId)
+    if (id) return id
+  }
+  return null
+}
+
 function claimCounts(
   domains: readonly MapStockDomain[],
   claims: StockFeeds['claims'],
@@ -87,36 +104,29 @@ function claimCounts(
 ): Map<string, ClaimTally | null> {
   const unknown = new Map<string, ClaimTally | null>(domains.map((d) => [d.id, null]))
   if (claims === null || topics === null || !claims.every(claimReadable)) return unknown
-  const idsByLabel = new Map<string, string[]>()
-  for (const domain of domains) {
-    const ids = idsByLabel.get(domain.label) ?? []
-    ids.push(domain.id)
-    idsByLabel.set(domain.label, ids)
-  }
-  const domainsByTopic = new Map<string, string[]>()
+  const byLabel = canonicalIdByLabel(domains)
+  const domainByTopic = new Map<string, string>()
   for (const topic of topics) {
     if (!topic.topicId) continue
-    domainsByTopic.set(topic.topicId, idsByLabel.get(topic.domainLabel) ?? [])
+    const id = byLabel.get(topic.domainLabel)
+    if (id) domainByTopic.set(topic.topicId, id)
   }
-  if (claims.length > 0 && domainsByTopic.size === 0) return unknown
+  const placeable = (claim: StockClaim) => claim.status === CLAIM_CONFIRMED || claim.status === CLAIM_CANDIDATE
+  // One confirmed or candidate claim with no shelf domain makes the whole feed unknown, so the gap cannot publish as zero.
+  if (claims.some((claim) => placeable(claim) && claimDomainId(claim, domainByTopic) == null)) return unknown
   const tallies = new Map<string, ClaimTally>(domains.map((d) => [d.id, { evidenced: 0, confirmed: 0, candidate: 0 }]))
-  const seen = new Map<string, Set<string>>(domains.map((d) => [d.id, new Set()]))
+  const seen = new Set<string>()
   for (const claim of claims) {
-    const hit = new Set<string>()
-    for (const topicId of claim.topic_ids ?? []) {
-      for (const id of domainsByTopic.get(topicId) ?? []) hit.add(id)
-    }
-    for (const id of hit) {
-      const tally = tallies.get(id)
-      const ids = seen.get(id)
-      if (!tally || !ids || ids.has(claim.id)) continue
-      ids.add(claim.id)
-      if (claim.status === CLAIM_CONFIRMED) {
-        tally.confirmed += 1
-        if (claim.support_count > 0) tally.evidenced += 1
-      } else if (claim.status === CLAIM_CANDIDATE) {
-        tally.candidate += 1
-      }
+    const id = claimDomainId(claim, domainByTopic)
+    if (!id || seen.has(claim.id)) continue
+    seen.add(claim.id)
+    const tally = tallies.get(id)
+    if (!tally) continue
+    if (claim.status === CLAIM_CONFIRMED) {
+      tally.confirmed += 1
+      if (claim.support_count > 0) tally.evidenced += 1
+    } else if (claim.status === CLAIM_CANDIDATE) {
+      tally.candidate += 1
     }
   }
   return tallies
@@ -124,14 +134,18 @@ function claimCounts(
 
 function sourceCounts(domains: readonly MapStockDomain[], sources: StockFeeds['sources']): Map<string, number | null> {
   if (sources === null) return new Map(domains.map((d) => [d.id, null]))
-  const idsByLabel = new Map<string, Set<string>>()
+  const byLabel = canonicalIdByLabel(domains)
+  const byId = new Set(domains.map((d) => d.id))
+  const counts = new Map<string, number>(domains.map((d) => [d.id, 0]))
+  const seen = new Set<string>()
   for (const source of sources) {
-    if (!source.id) continue
-    const ids = idsByLabel.get(source.domain) ?? new Set<string>()
-    ids.add(source.id)
-    idsByLabel.set(source.domain, ids)
+    if (!source.id || seen.has(source.id)) continue
+    const id = byId.has(source.domain) ? source.domain : byLabel.get(source.domain)
+    if (!id) continue
+    seen.add(source.id)
+    counts.set(id, (counts.get(id) ?? 0) + 1)
   }
-  return new Map(domains.map((d) => [d.id, idsByLabel.get(d.label)?.size ?? 0]))
+  return counts
 }
 
 /** One row per domain, in the same order. Listed children are not counts. */
