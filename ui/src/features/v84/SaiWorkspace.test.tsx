@@ -155,7 +155,7 @@ describe('the star map reads the shelves', () => {
     expect(side).toContain('商業策略')
     expect(side).toContain('3 份來源')
     expect(side).toContain('檢索')
-    expect(side.match(/已提煉 0／\d+/g)?.length).toBe(5)
+    expect(side.match(/已提煉 0\/\d+/g)?.length).toBe(5)
 
     const row = Array.from(host.querySelectorAll('#mapside [data-t]')).find((el) => el.textContent?.includes('檢索'))
     await act(async () => { (row as HTMLElement).click() })

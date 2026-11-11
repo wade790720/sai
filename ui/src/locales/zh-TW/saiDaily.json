@@ -57,7 +57,7 @@
     "learnedPlaceholder": "一句話",
     "learnedHint": "Sai 會把這句話存成你經驗裡的一筆成果。",
     "energy": "精力",
-    "energyN": "精力 {{n}}／5",
+    "energyN": "精力 {{n}}/5",
     "privacy": "只有你看得到。Sai 從中學到的任何東西，你都可以修改或刪除。",
     "later": "稍後",
     "save": "儲存回顧",

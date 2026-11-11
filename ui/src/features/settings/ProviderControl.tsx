@@ -88,7 +88,7 @@ export function ProviderControl({
         <h2 id="sai-engines-title">{copy('模型供應商')}</h2>
         {view && (
           <button type="button" className="sai-engines__add" onClick={() => setDrawer({ kind: 'add' })}>
-            {copy('＋ 新增供應商')}
+            {copy('+ 新增供應商')}
           </button>
         )}
       </div>
@@ -434,7 +434,7 @@ const ADD_PRESETS = [
   { id: 'qwen', label: 'Qwen' },
   { id: 'kimi', label: 'Kimi' },
   { id: 'groq', label: 'Groq' },
-  { id: 'custom', label: '自訂（本機／OpenAI 相容）' },
+  { id: 'custom', label: '自訂（本機/OpenAI 相容）' },
 ] as const
 
 function AddEngineDrawer({

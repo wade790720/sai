@@ -530,7 +530,7 @@
       "citedBy_one": "引用過它的回答 · {{count}} 則",
       "citedBy_other": "引用過它的回答 · {{count}} 則",
       "aliasPlaceholder": "例如中文名稱或縮寫",
-      "addAlias": "＋ 加上別名",
+      "addAlias": "+ 加上別名",
       "aliasHint": "搜尋認得別名。",
       "siblings": "同書架的其他來源",
       "noSiblings": "這個書架上沒有其他來源。",
@@ -699,7 +699,7 @@
       "failed": "讀取版本失敗。請確認 Sai 已啟動。",
       "none": "還沒有版本。萃取精華後，每次改寫都會留一版。",
       "whyChanged": "為什麼改：",
-      "first": "第 1 版　",
+      "first": "第 1 版 ",
       "heading": "你的理解 · 版本"
     },
     "claim": {

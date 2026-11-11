@@ -153,6 +153,6 @@
 .v84r .opts .opt:disabled{opacity:.45;cursor:default}
 .v84r .claim .lwhy{display:block}
 .v84r .claim .opts{margin-top:var(--sai-space-8)}
-.v84r .claim .lcounts span+span::before{content:'　·　';color:var(--t4)}
+.v84r .claim .lcounts span+span::before{content:' · ';color:var(--t4)}
 .v84r .claim textarea{display:block;width:100%;box-sizing:border-box;margin:var(--sai-space-6) 0 var(--sai-space-4);padding:var(--sai-space-8) var(--sai-space-10);border-radius:var(--sai-radius-8);border:1px solid var(--line2);background:var(--surface2);color:var(--t1);font:inherit;resize:vertical}
 

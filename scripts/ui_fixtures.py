@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 5
+VERSION = 6
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -168,6 +168,26 @@ def _domain_names(count: int) -> list[str]:
     return [f"{_WORDS_ZH[i % len(_WORDS_ZH)]}{i + 1:02d}" for i in range(count)]
 
 
+def _domain_plan(total: int, domains: int) -> list[int]:
+    """The domain index of each of `total` items, in time order. Earlier domains hold more and start sooner, so the
+    star map shows circles of different sizes and ages. Every domain gets at least one item when there are enough."""
+    if not domains:
+        return []
+    if total < domains:
+        return [n % domains for n in range(total)]
+    weights = [1 / (1 + d) ** 0.8 for d in range(domains)]
+    spare = total - domains
+    exact = [spare * w / sum(weights) for w in weights]
+    counts = [1 + int(x) for x in exact]
+    for d in sorted(range(domains), key=lambda d: exact[d] - int(exact[d]), reverse=True)[:total - sum(counts)]:
+        counts[d] += 1
+    slots = []
+    for d, count in enumerate(counts):
+        start = total * 0.7 * d / domains
+        slots += [(start + (k + 0.5) * (total - start) / count, d) for k in range(count)]
+    return [d for _, d in sorted(slots)]
+
+
 def _write_sources(rng: random.Random, spec: dict[str, int], moments: list[datetime], stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
     """Stage the sources; returns source id -> (domain, topic) to shelve."""
     from sai.knowledge.ingestion import collection as col_mod
@@ -186,6 +206,7 @@ def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime]
     domains = _domain_names(spec["domains"])
     total = spec["sources"]
     shelves: dict[str, tuple[str, str]] = {}
+    plan, seen = _domain_plan(total, len(domains)), [0] * len(domains)
     done = 0
     stage = service._stage
 
@@ -202,8 +223,9 @@ def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime]
         planned = []
         for k in range(count):
             i = done + k
-            domain = domains[i % len(domains)]
-            topic = f"主題{(i // len(domains)) % 5 + 1}"
+            domain = domains[plan[i]]
+            topic = f"主題{seen[plan[i]] % 5 + 1}"
+            seen[plan[i]] += 1
             title = _title(rng, i)
             path = f"{domain}/{topic}/{i:05d}.html"
             _Clock.at(moments[i])
@@ -296,8 +318,9 @@ def _write_context(rng: random.Random, moments: list[datetime], store: Any) -> N
 def _world_plan(concepts: int, domains: int) -> list[list[int]]:
     """Per concept, the domain indexes it is placed in. Every 4th concept sits in two domains, which makes a link."""
     plan = []
+    owners = _domain_plan(concepts, domains)
     for n in range(concepts):
-        own = n % domains
+        own = owners[n]
         placed = [own]
         if n % 4 == 0 and domains > 1:
             partner = (own + 1 + n // 4) % domains

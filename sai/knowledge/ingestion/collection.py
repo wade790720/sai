@@ -31,6 +31,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unicodedata
 import zipfile
 from datetime import datetime
@@ -266,7 +267,17 @@ class CollectionService:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, path)
+        # On Windows the rename is refused while another process (a virus scanner, an indexer) has the
+        # state file open. That lasts milliseconds, so wait and try again before giving up.
+        for wait in (0.02, 0.05, 0.1, 0.2, 0.4, None):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if wait is None:
+                    tmp.unlink(missing_ok=True)
+                    raise
+                time.sleep(wait)
 
     def create(self, workspace_id: str, name: str = "") -> dict[str, Any]:
         state = {"id": f"col_{secrets.token_hex(10)}", "workspace_id": workspace_id,
