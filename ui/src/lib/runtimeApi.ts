@@ -2783,6 +2783,8 @@ export interface TopicClaim {
   counter: ClaimEvidenceView[]
   /** Only ENTAILED evidence; the other three are never support. */
   support_count: number
+  /** ClaimStore topic ids for this workspace's library. Missing means the row cannot be placed. */
+  topic_ids?: string[]
   quote_only_count: number
   mismatch_count: number
   counter_count: number

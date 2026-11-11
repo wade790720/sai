@@ -3,7 +3,7 @@
  *
  * The star map draws shelf domains when the library has sources and no distilled concepts yet.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryTree } from '../../sai-home/knowledge/library/model'
 import { mapSkeleton, shelfKey } from '../library/model'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
@@ -207,6 +207,91 @@ describe('shelf skeleton on the star map', () => {
     const page = root.querySelector('#tdoc')?.textContent ?? ''
     expect(page).toContain('概念仍在自己的頁')
     expect(page).toContain('你已確認')
+  })
+
+  it('shows governed stock on the district, not the topic list or the shelf total', async () => {
+    const h = start({
+      domains: [{
+        id: 'dom-sai',
+        label: 'Sai',
+        count: 23,
+        unit: 'sources',
+        confirmedConcepts: 1,
+        evidencedClaims: 1,
+        confirmedClaims: 2,
+        candidateClaims: 1,
+        uniqueSources: 2,
+        concepts: [
+          { kind: 'topic', id: shelfKey('Sai', '檢索'), label: '檢索', n: 9, shelf: shelfKey('Sai', '檢索') },
+          { kind: 'topic', id: shelfKey('Sai', '其他'), label: '其他', n: 8, shelf: shelfKey('Sai', '其他') },
+          { kind: 'concept', id: 'c-cand', label: '檢索', n: 4 },
+          { kind: 'concept', id: 'c-ok', label: '已確認', n: 1 },
+        ],
+      }],
+    })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('檢索')
+    expect(side).toContain('存量 4')
+    expect(side).toContain('成熟 33%')
+    expect(side).not.toContain('存量 23')
+    expect(side).not.toContain('存量 28')
+    await h.go('city')
+    await settle()
+    const terrain = root.querySelector<HTMLElement>('#terrain')
+    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 900 })
+    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: 700 })
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData() {},
+      drawImage() {},
+    } as unknown as CanvasRenderingContext2D)
+    try {
+      root.querySelector<HTMLElement>('[data-vm="terrain"]')?.click()
+      await settle()
+      const peaks = terrain?.textContent ?? ''
+      expect(peaks).toContain('存量 4')
+      expect(peaks).toContain('成熟 33%')
+    } finally {
+      canvas.mockRestore()
+    }
+  })
+
+  it('says the stock is missing instead of counting topics as confirmed concepts', async () => {
+    const h = start({ domains: mapSkeleton([], saiTree) })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('23 份來源')
+    expect(side).toContain('資料不足')
+    expect(side).not.toMatch(/存量/)
+  })
+
+  it('shows an honest zero when every governed count is zero', async () => {
+    const h = start({
+      domains: [{
+        id: 'dom-sai',
+        label: 'Sai',
+        count: 5,
+        unit: 'concepts',
+        confirmedConcepts: 0,
+        evidencedClaims: 0,
+        confirmedClaims: 0,
+        candidateClaims: 0,
+        uniqueSources: 0,
+        concepts: [
+          { kind: 'topic', id: 't', label: '檢索', n: 5, shelf: 't' },
+        ],
+      }],
+    })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('存量 0')
+    expect(side).toContain('資料不足')
+    expect(side).not.toContain('存量 5')
+    expect(side).not.toContain('存量 1')
   })
 
   it('keeps the empty state when the library and the concepts are both empty', async () => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n'
-import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type Together, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -21,6 +21,7 @@ import { ToastProvider } from '../sai-home/shell/Toast'
 import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
+import { aggregateDomainStock } from './replica/domainStock'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
@@ -57,6 +58,8 @@ type Loaded = {
   history: WorldSnapshot[] | null
   together: Together | null
   you: YouClaim[] | null
+  /** Library ClaimStore rows for this workspace. null when that read did not answer. */
+  claims: TopicClaim[] | null
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
   /** True only when the library answered and holds no source. */
@@ -151,7 +154,8 @@ function Frame() {
   useEffect(() => {
     let alive = true
     const today = localDate(new Date())
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims()]).then(([u, g, s, w, d, k, q, z, h, o, y]) => {
+    // scope=library is this runtime's ClaimStore. Personal Context is a separate scope and is not read here.
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, w, d, k, q, z, h, o, y, cl]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
@@ -169,6 +173,7 @@ function Frame() {
         history: h.status === 'fulfilled' ? h.value : null,
         together: o.status === 'fulfilled' ? o.value : null,
         you: y.status === 'fulfilled' ? y.value : null,
+        claims: cl.status === 'fulfilled' && Array.isArray(cl.value.claims) ? cl.value.claims : null,
         refs: refIndex(libSources),
         libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
@@ -223,7 +228,14 @@ function Frame() {
         concepts: pickConceptsForMap(d.concepts, shelfTopicNames, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
       }
     }), tree)
-    const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
+    const stock = aggregateDomainStock(domains, {
+      concepts: ix ? ix.domains.flatMap((d) => d.concepts.map((c) => ({ id: c.id, domainId: d.id, lifecycle: c.lifecycle }))) : null,
+      claims: data.claims,
+      sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.domain })) ?? null,
+      topics: tree ? tree.domains.flatMap((d) => d.topics.map((t) => ({ topicId: t.topic_id ?? null, domainLabel: d.domain }))) : null,
+    })
+    const stocked = domains.map((d, i) => ({ ...d, ...stock[i] }))
+    const topics = new Set(stocked.flatMap((d) => d.concepts.map((c) => c.id)))
     const now = new Date()
     const adapter: ReplicaAdapter = {
       mock: showMock,
@@ -236,7 +248,7 @@ function Frame() {
         const parts = renderLetter(letterRef.current, letterDrafts.current)
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }
       },
-      domains,
+      domains: stocked,
       links: data.links,
       unknowns: data.unknowns,
       districts: data.districts,

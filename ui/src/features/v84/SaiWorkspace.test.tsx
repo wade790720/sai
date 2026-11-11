@@ -174,4 +174,77 @@ describe('the star map reads the shelves', () => {
     await act(async () => { root.unmount() })
     host.remove()
   }, 30_000)
+
+  it('stocks the district from confirmed concepts, entailed claims and distinct sources', async () => {
+    vi.stubEnv('DEV', false)
+    const source = (id: string, topic: string) => ({
+      id, title: id, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, domain: '定價', topic,
+    })
+    const concept = (id: string, title: string, status: string) => ({
+      id, kind: 'CONCEPT', status, lifecycle: status, title, created_at: '2026-11-01T00:00:00Z', payload: { id: `concept.${id}` },
+    })
+    const placed = (knowledge_ref: string, lifecycle: string) => ({
+      id: `p.${knowledge_ref}`, knowledge_ref, domain_ref: 'd1', lifecycle, observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [],
+    })
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/v1/claims?scope=library')) return json({
+        claims: [
+          { id: 'evidenced', status: 'confirmed', support_count: 1, quote_only_count: 0, topic_ids: ['t-search', 't-other'] },
+          { id: 'evidenced-2', status: 'confirmed', support_count: 1, quote_only_count: 0, topic_ids: ['t-other'] },
+          { id: 'quote', status: 'confirmed', support_count: 0, quote_only_count: 2, topic_ids: ['t-search'], support: [{ counted: 'quote_only', quote_check: { label: 'SUPPORTED' }, support_label: 'UNCHECKED' }] },
+          { id: 'cand', status: 'candidate', support_count: 4, quote_only_count: 0, topic_ids: ['t-other'] },
+          { id: 'gone', status: 'rejected', support_count: 3, quote_only_count: 0, topic_ids: ['t-search'] },
+        ],
+      })
+      if (url.includes('/v1/library/sources')) return json({ sources: [source('s1', '檢索'), source('s1', '檢索'), source('s2', '其他'), { ...source('s3', '雜'), domain: '未分類' }] })
+      if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({
+        domains: [{ domain: '定價', count: 9, topics: [{ topic: '檢索', count: 5, topic_id: 't-search' }, { topic: '其他', count: 4, topic_id: 't-other' }] }],
+      })
+      if (url.includes('/v1/universe')) return json({
+        ok: true, candidates: [concept('c-ok', '定價模型', 'CONFIRMED'), concept('c-cand', '候選想法', 'CANDIDATE'), concept('c-same', '檢索', 'CONFIRMED')],
+        galaxies: [], totals: {}, growth_enabled: false,
+      })
+      if (url.includes('/v1/world/graph')) return json({
+        ok: true,
+        graph: {
+          domains: [{ id: 'd1', label: '定價', lifecycle: 'CANDIDATE', observation_count: 1, explicit_user_named: false, formation_reason: '', origin_mix: {}, independence_groups: [] }],
+          placements: [placed('c-ok', 'CONFIRMED'), placed('c-cand', 'CANDIDATE'), placed('c-same', 'CONFIRMED')],
+          links: [],
+        },
+      })
+      if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
+      if (url.includes('/v1/workspace/together')) return json({ ok: true, since: null, today: '2026-11-09', conversations: 0 })
+      return json({})
+    }))
+    location.hash = '#/atlas'
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter initialEntries={['/map']}><SaiWorkspace /></MemoryRouter>) })
+    const waitFor = async (pred: () => boolean | Promise<boolean>) => {
+      for (let i = 0; i < 100; i++) {
+        if (await pred()) return
+        await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+      }
+      throw new Error(`timed out: ${(host.textContent ?? '').replace(/\s+/g, ' ').slice(0, 240)}`)
+    }
+    await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('定價'))
+    await waitFor(async () => {
+      const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === '定價')
+      await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      return (host.querySelector('#mapside')?.textContent ?? '').includes('存量 6')
+    })
+    const side = host.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('檢索')
+    expect(side).toContain('存量 6')
+    expect(side).toContain('成熟 50%')
+    expect(side).not.toContain('存量 9')
+    expect(side).not.toContain('存量 5')
+    const calls = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+    expect(calls.some((url) => url.includes('/v1/claims?scope=library&status=all'))).toBe(true)
+    await act(async () => { root.unmount() })
+    host.remove()
+  }, 30_000)
 })
