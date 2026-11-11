@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mapSkeleton } from '../library/model'
-import { aggregateDomainStock, type MapStockDomain, type StockClaim, type StockFeeds } from './domainStock'
+import { aggregateDomainStock, conceptsForStock, type MapStockDomain, type StockClaim, type StockFeeds } from './domainStock'
 import { knowledgeStock } from './starMetrics'
 
 const sai: MapStockDomain = {
@@ -123,6 +123,8 @@ describe('aggregateDomainStock', () => {
       confirmedClaims: 0,
       candidateClaims: 0,
       uniqueSources: 0,
+      disputedClaims: 0,
+      unplacedClaims: 0,
     })
     const missing = aggregateDomainStock([sai], { concepts: null, claims: null, sources: null, topics: null })
     expect(missing[0]).toEqual({
@@ -132,6 +134,8 @@ describe('aggregateDomainStock', () => {
       confirmedClaims: null,
       candidateClaims: null,
       uniqueSources: null,
+      disputedClaims: null,
+      unplacedClaims: null,
     })
     const conceptsOnly = aggregateDomainStock([sai], baseFeeds({ claims: null, sources: null, topics: null }))
     expect(conceptsOnly[0].confirmedConcepts).toBe(4)
@@ -139,6 +143,8 @@ describe('aggregateDomainStock', () => {
     expect(conceptsOnly[0].confirmedClaims).toBeNull()
     expect(conceptsOnly[0].candidateClaims).toBeNull()
     expect(conceptsOnly[0].uniqueSources).toBeNull()
+    expect(conceptsOnly[0].disputedClaims).toBeNull()
+    expect(conceptsOnly[0].unplacedClaims).toBeNull()
   })
 
   it('does not turn an unplaceable claim list into a verified zero', () => {
@@ -155,6 +161,7 @@ describe('aggregateDomainStock', () => {
     expect(bare[0].evidencedClaims).toBe(0)
     expect(bare[0].confirmedClaims).toBe(0)
     expect(bare[0].candidateClaims).toBe(0)
+    expect(bare[0].unplacedClaims).toBe(1)
   })
 
   it('keeps a mapped claim when a sibling names no library topic', () => {
@@ -173,6 +180,7 @@ describe('aggregateDomainStock', () => {
     expect(row.candidateClaims).toBe(0)
     expect(row.confirmedConcepts).toBe(1)
     expect(row.uniqueSources).toBe(1)
+    expect(row.unplacedClaims).toBe(2)
     expect(knowledgeStock({
       id: row.id,
       confirmedConcepts: 1,
@@ -291,5 +299,77 @@ describe('aggregateDomainStock', () => {
       uniqueSources: 2,
     })
     expect(knowledgeStock({ id: 'dom', confirmedConcepts: 1, evidencedClaims: 1, uniqueSources: 2 })).toBe(4)
+  })
+
+  it('counts a disputed entailed claim and still ignores quote-only and counters', () => {
+    const [row] = aggregateDomainStock([sai], baseFeeds({
+      claims: [
+        claim({ id: 'disputed', status: 'confirmed', support_count: 1, review: 'disputed', counter_count: 4 }),
+        claim({ id: 'quote', status: 'confirmed', support_count: 0, review: 'disputed', quote_only_count: 2 }),
+        claim({ id: 'clean', status: 'confirmed', support_count: 1, review: 'none', counter_count: 9 }),
+      ],
+    }))
+    expect(row.confirmedClaims).toBe(3)
+    expect(row.evidencedClaims).toBe(2)
+    expect(row.disputedClaims).toBe(2)
+    expect(row.unplacedClaims).toBe(0)
+  })
+
+  it('keeps placed counts when other claims have no topic and names those as unplaced', () => {
+    const [row, elsewhere] = aggregateDomainStock([sai, other], baseFeeds({
+      claims: [
+        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
+        claim({ id: 'loose', status: 'confirmed', support_count: 3, topic_ids: [] }),
+        { id: 'missing', status: 'candidate', support_count: 1 },
+      ],
+    }))
+    expect(row.evidencedClaims).toBe(1)
+    expect(row.confirmedClaims).toBe(1)
+    expect(row.unplacedClaims).toBe(2)
+    expect(elsewhere.unplacedClaims).toBe(2)
+    expect(elsewhere.evidencedClaims).toBe(0)
+  })
+
+  it('counts a confirmed concept the 200-row universe list dropped when the graph still places it', () => {
+    const index = [{ id: 'new', domainId: 'd', lifecycle: 'CONFIRMED' }]
+    const concepts = conceptsForStock(index, [
+      { id: 'new', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'd' }] },
+      { id: 'old', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'd' }] },
+      { id: 'note', kind: 'EVIDENCE', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'd' }] },
+    ], new Set(['d']), true)
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    expect(row.confirmedConcepts).toBe(2)
+  })
+
+  it('does not treat a capped universe list as a complete concept count when the wider read is missing', () => {
+    const concepts = conceptsForStock(
+      [{ id: 'new', domainId: 'd', lifecycle: 'CONFIRMED' }],
+      null,
+      new Set(['d']),
+      true,
+    )
+    expect(concepts).toBeNull()
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    expect(row.confirmedConcepts).toBeNull()
+  })
+
+  it('keeps concepts unknown when the universe read failed even if the world graph answered', () => {
+    const concepts = conceptsForStock(
+      null,
+      [{ id: 'c1', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'domain.other' }] }],
+      new Set(['d']),
+      false,
+    )
+    expect(concepts).toBeNull()
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    expect(row.confirmedConcepts).toBeNull()
+  })
+
+  it('does not place a graph concept into a domain the map does not have', () => {
+    const concepts = conceptsForStock([], [
+      { id: 'old', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'missing' }] },
+    ], new Set(['d']), true)
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    expect(row.confirmedConcepts).toBe(0)
   })
 })

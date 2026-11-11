@@ -235,6 +235,9 @@ describe('shelf skeleton on the star map', () => {
     expect(side).toContain('檢索')
     expect(side).toContain('存量 4')
     expect(side).toContain('成熟 33%')
+    expect(side).not.toContain('爭議')
+    expect(side).not.toContain('未歸屬')
+    expect(side).not.toContain('未計入')
     expect(side).not.toContain('存量 23')
     expect(side).not.toContain('存量 28')
     await h.go('city')
@@ -258,6 +261,51 @@ describe('shelf skeleton on the star map', () => {
     }
   })
 
+  it('labels disputed claims and claims that have no topic', async () => {
+    const h = start({
+      domains: [{
+        id: 'dom-sai',
+        label: 'Sai',
+        count: 2,
+        unit: 'concepts',
+        confirmedConcepts: 1,
+        evidencedClaims: 1,
+        confirmedClaims: 2,
+        candidateClaims: 0,
+        uniqueSources: 1,
+        disputedClaims: 1,
+        unplacedClaims: 2,
+        concepts: [{ kind: 'concept', id: 'c-ok', label: '已確認', n: 1 }],
+      }],
+    })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('存量 3')
+    expect(side).toContain('爭議 1')
+    expect(side).toContain('未歸屬 2')
+    expect(side).not.toContain('未計入')
+    await h.go('city')
+    await settle()
+    const terrain = root.querySelector<HTMLElement>('#terrain')
+    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 900 })
+    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: 700 })
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData() {},
+      drawImage() {},
+    } as unknown as CanvasRenderingContext2D)
+    try {
+      root.querySelector<HTMLElement>('[data-vm="terrain"]')?.click()
+      await settle()
+      const peaks = terrain?.textContent ?? ''
+      expect(peaks).toContain('爭議 1')
+      expect(peaks).toContain('未歸屬 2')
+    } finally {
+      canvas.mockRestore()
+    }
+  })
+
   it('says the stock is missing instead of counting topics as confirmed concepts', async () => {
     const h = start({ domains: mapSkeleton([], saiTree) })
     await h.go('district:r_0')
@@ -265,6 +313,7 @@ describe('shelf skeleton on the star map', () => {
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('23 份來源')
     expect(side).toContain('資料不足')
+    expect(side).toContain('未計入')
     expect(side).not.toMatch(/存量/)
   })
 
@@ -328,6 +377,7 @@ describe('shelf skeleton on the star map', () => {
       expect(bands.every((path) => (path.getAttribute('d') ?? '') === '')).toBe(true)
       const peak = terrain?.querySelector('.tpeak .tps')?.textContent ?? ''
       expect(peak).toContain('資料不足')
+      expect(peak).toContain('未計入')
       expect(peak).not.toContain('成熟')
       expect(peak).not.toMatch(/存量/)
     } finally {

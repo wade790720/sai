@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n'
-import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -21,7 +21,7 @@ import { ToastProvider } from '../sai-home/shell/Toast'
 import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
-import { aggregateDomainStock } from './replica/domainStock'
+import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
@@ -60,6 +60,8 @@ type Loaded = {
   you: YouClaim[] | null
   /** Library ClaimStore rows for this workspace. null when that read did not answer. */
   claims: TopicClaim[] | null
+  /** World-graph knowledge nodes. null when that read did not answer. Wider than the universe list. */
+  graphNodes: StockGraphNode[] | null
   /** A source key a concept cites → its library source id. */
   refs: Map<string, string>
   /** True only when the library answered and holds no source. */
@@ -67,6 +69,11 @@ type Loaded = {
 }
 
 const dateline = (now: Date) => now.toLocaleDateString(i18n.language, { month: 'long', day: 'numeric', weekday: 'long' })
+
+function claimStamp(rows: TopicClaim[] | null): string {
+  if (!rows) return ''
+  return rows.map((c) => [c.id, c.status, c.support_count, c.review, c.quote_only_count, (c.topic_ids ?? []).join(',')].join('\t')).join('\n')
+}
 
 function greetingFor(hour: number) {
   return T(hour < 11 ? 'greeting.morning' : hour < 18 ? 'greeting.afternoon' : 'greeting.evening')
@@ -158,6 +165,7 @@ function Frame() {
     void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, w, d, k, q, z, h, o, y, cl]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
+      const graph = g.status === 'fulfilled' ? g.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
       const ix = universe ? buildKnowledgeIndex({
         universe, graph: g.status === 'fulfilled' ? g.value : null, highlights: [], unplacedLabel: '',
@@ -175,12 +183,37 @@ function Frame() {
         you: y.status === 'fulfilled' ? y.value : null,
         claims: cl.status === 'fulfilled' && Array.isArray(cl.value.claims) ? cl.value.claims : null,
         refs: refIndex(libSources),
+        graphNodes: graph && Array.isArray(graph.knowledge_nodes) ? graph.knowledge_nodes : null,
         libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
       })
     })
     return () => { alive = false }
   }, [reloadData])
+
+  useEffect(() => {
+    let alive = true
+    const refresh = () => {
+      void runtimeLibraryClaims(true).then((body) => {
+        if (!alive) return
+        const next = Array.isArray(body.claims) ? body.claims : null
+        setData((prev) => {
+          if (!prev || claimStamp(prev.claims) === claimStamp(next)) return prev
+          return { ...prev, claims: next }
+        })
+      }, () => {
+        if (!alive) return
+        setData((prev) => (prev && prev.claims !== null ? { ...prev, claims: null } : prev))
+      })
+    }
+    window.addEventListener(CLAIMS_CHANGED_EVENT, refresh)
+    window.addEventListener('sai:library', refresh)
+    return () => {
+      alive = false
+      window.removeEventListener(CLAIMS_CHANGED_EVENT, refresh)
+      window.removeEventListener('sai:library', refresh)
+    }
+  }, [])
 
   useLayoutEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel); engine.current?.relabel() }, [unplacedLabel, i18n.language])
   useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources])
@@ -230,8 +263,9 @@ function Frame() {
         concepts: pickConceptsForMap(d.concepts, shelfTopicNames, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
       }
     }), tree)
+    const indexConcepts = ix ? ix.domains.flatMap((d) => d.concepts.map((c) => ({ id: c.id, domainId: d.id, lifecycle: c.lifecycle }))) : null
     const stock = aggregateDomainStock(domains, {
-      concepts: ix ? ix.domains.flatMap((d) => d.concepts.map((c) => ({ id: c.id, domainId: d.id, lifecycle: c.lifecycle }))) : null,
+      concepts: conceptsForStock(indexConcepts, data.graphNodes, new Set(domains.map((d) => d.id)), Boolean(ix?.capped.knowledge)),
       claims: data.claims,
       sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.domain })) ?? null,
       topics: tree ? tree.domains.flatMap((d) => d.topics.map((t) => ({ topicId: t.topic_id ?? null, domainLabel: d.domain }))) : null,
