@@ -25,7 +25,7 @@ import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandl
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
-import { crumbs, domainKey, mapSkeleton, refIndex, shelfOfSource, shelfSignature, sourceKey } from './library/model'
+import { crumbs, domainKey, mapSkeleton, pickConceptsForMap, refIndex, shelfOfSource, shelfSignature, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
@@ -214,10 +214,15 @@ function Frame() {
       history.replaceState(history.state, '', location.pathname + location.search + hash)
     }
     const ix = data.ix
-    const domains = mapSkeleton((ix?.domains ?? []).map((d) => ({
-      id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length,
-      concepts: [...d.concepts].sort((a, b) => b.sources.length - a.sources.length).slice(0, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
-    })), libRef.current.tree)
+    const tree = libRef.current.tree
+    const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
+      const label = d.unplaced ? unplacedRef.current : d.label
+      const shelfTopicNames = tree?.domains.find((domain) => domain.domain === label)?.topics.map((topic) => topic.topic) ?? []
+      return {
+        id: d.id, label, count: d.concepts.length,
+        concepts: pickConceptsForMap(d.concepts, shelfTopicNames, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
+      }
+    }), tree)
     const topics = new Set(domains.flatMap((d) => d.concepts.map((c) => c.id)))
     const now = new Date()
     const adapter: ReplicaAdapter = {

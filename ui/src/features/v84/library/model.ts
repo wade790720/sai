@@ -76,7 +76,7 @@ export type MapTopic =
       refinedDone?: number
       refinedTotal?: number
     })
-  | (MapNodeBase & { kind: 'concept' })
+  | (MapNodeBase & { kind: 'concept'; shelf?: never })
 
 /** One star-map domain. A shelf and a formal domain with the same name are one of these. */
 export interface MapDomain {
@@ -94,6 +94,24 @@ export interface KnowledgeMapDomain {
   /** Concept count, before the topic list is trimmed for the map. */
   count: number
   concepts: { id: string; label: string; n: number }[]
+}
+
+/**
+ * Concepts for one star-map domain.
+ * A label shared with a shelf topic in that domain stays even past `limit`, so the cap cannot hide the concept beside its topic.
+ * Other concepts fill the remaining slots, busiest first.
+ */
+export function pickConceptsForMap<T extends { label: string; sources: readonly unknown[] }>(
+  concepts: readonly T[],
+  shelfTopicNames: readonly string[],
+  limit = 5,
+): T[] {
+  const names = new Set(shelfTopicNames.filter((name) => name))
+  const ranked = concepts.map((concept, index) => ({ concept, index, sources: concept.sources.length }))
+  ranked.sort((a, b) => b.sources - a.sources || a.index - b.index)
+  const reserved = ranked.filter((row) => names.has(row.concept.label))
+  const rest = ranked.filter((row) => !names.has(row.concept.label)).slice(0, Math.max(0, limit - reserved.length))
+  return [...reserved, ...rest].sort((a, b) => b.sources - a.sources || a.index - b.index).map((row) => row.concept)
 }
 
 /**

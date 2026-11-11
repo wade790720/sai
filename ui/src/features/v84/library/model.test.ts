@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
+import type { MapTopic } from './model'
 import {
-  catalog, crumbs, domainKey, essenceCallCeiling, essenceState, findShelf, mapSkeleton, monthDay, needs, recent, refIndex, searchLine, shelfKey, shelfOfSource,
+  catalog, crumbs, domainKey, essenceCallCeiling, essenceState, findShelf, mapSkeleton, monthDay, needs, pickConceptsForMap, recent, refIndex, searchLine, shelfKey, shelfOfSource,
   sourceIdOf, sourceKey, spines, stagedRunId, totals,
 } from './model'
 
@@ -199,6 +200,54 @@ describe('on a language switch', () => {
       'Sai has 1 organizing suggestion. Nothing has moved yet',
     ])
     expect(crumbs({ view: 'reorg', shelf: null, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Suggestions', route: 'doc:reorg' }])
+  })
+})
+
+describe('concepts kept for one map domain', () => {
+  const concept = (id: string, label: string, sources: number) => ({
+    id,
+    label,
+    sources: Array.from({ length: sources }, (_, i) => i),
+  })
+
+  it('keeps a same-name concept when five busier concepts would fill the cap', () => {
+    const concepts = [
+      concept('a', '甲', 10),
+      concept('b', '乙', 9),
+      concept('c', '丙', 8),
+      concept('d', '丁', 7),
+      concept('e', '戊', 6),
+      concept('same', '檢索', 1),
+    ]
+    const picked = pickConceptsForMap(concepts, ['檢索'], 5)
+    expect(picked.map((row) => row.id).sort()).toEqual(['a', 'b', 'c', 'd', 'same'])
+    expect(concepts.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'same'])
+  })
+
+  it('keeps every same-name concept once they already pass the cap', () => {
+    const names = ['甲', '乙', '丙', '丁', '戊', '己']
+    const concepts = [
+      concept('busy', '其他', 50),
+      ...names.map((label, i) => concept(`r${i}`, label, 1)),
+    ]
+    expect(pickConceptsForMap(concepts, names, 5).map((row) => row.id).sort()).toEqual(['r0', 'r1', 'r2', 'r3', 'r4', 'r5'])
+  })
+
+  it('cannot type a concept that also carries a shelf', () => {
+    const conceptShelfIsUnrepresentable: { kind: 'concept'; id: string; label: string; n: number; shelf: string } extends MapTopic ? never : true = true
+    expect(conceptShelfIsUnrepresentable).toBe(true)
+  })
+
+  it('fills the cap by source count when no shelf topic shares a name', () => {
+    const concepts = [
+      concept('a', '甲', 1),
+      concept('b', '乙', 5),
+      concept('c', '丙', 4),
+      concept('d', '丁', 3),
+      concept('e', '戊', 2),
+      concept('f', '己', 6),
+    ]
+    expect(pickConceptsForMap(concepts, [], 5).map((row) => row.id).sort()).toEqual(['b', 'c', 'd', 'e', 'f'])
   })
 })
 
