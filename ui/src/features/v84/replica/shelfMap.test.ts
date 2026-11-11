@@ -142,6 +142,73 @@ describe('shelf skeleton on the star map', () => {
     expect(sai?.querySelector('.dsub')?.textContent).toBe('23 份來源')
   })
 
+  it('opens a same-name topic on its shelf and a same-name concept on its own page', async () => {
+    const topicId = `rs_${shelfKey('Sai', '檢索')}`
+    const conceptId = 'rc_c-old'
+    const h = start({
+      domains: mapSkeleton([
+        { id: 'dom-sai', label: 'Sai', count: 2, concepts: [{ id: 'c-old', label: '檢索', n: 4 }, { id: 'c-keep', label: '另一概念', n: 1 }] },
+      ], saiTree),
+      concept: (id) => id === 'c-old'
+        ? { label: '檢索', description: '概念正文', confirmed: false, sources: [], shelves: [] }
+        : undefined,
+    })
+    await h.go('district:r_0')
+    await settle()
+    const row = (id: string) => root.querySelector<HTMLElement>(`#mapside [data-t="${id}"]`)
+    expect(row(topicId)?.textContent).toContain('檢索')
+    expect(row(conceptId)?.textContent).toContain('檢索')
+    const topicHead = Array.from(root.querySelectorAll('#mapside h4')).find((el) => el.textContent?.includes('主題'))
+    const conceptHead = Array.from(root.querySelectorAll('#mapside h4')).find((el) => (el.textContent ?? '').includes('概念') && !(el.textContent ?? '').includes('主題'))
+    expect(topicHead?.nextElementSibling?.querySelector(`[data-t="${topicId}"]`)).toBeTruthy()
+    expect(conceptHead?.nextElementSibling?.querySelector(`[data-t="${conceptId}"]`)).toBeTruthy()
+
+    row(topicId)?.click()
+    await settle()
+    expect(mounted).toEqual({ view: 'shelf', shelf: shelfKey('Sai', '檢索') })
+
+    mounted = null
+    await h.go('district:r_0')
+    await settle()
+    row(conceptId)?.click()
+    for (let i = 0; i < 30 && !(root.querySelector('#tdoc')?.textContent ?? '').includes('概念正文'); i++) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    expect(mounted).toBeNull()
+    const page = root.querySelector('#tdoc')?.textContent ?? ''
+    expect(page).toContain('概念正文')
+    expect(page).toContain('候選，你還沒確認')
+    expect(page).not.toContain('你已確認')
+  })
+
+  it('opens the concept page when a concept node also carries a shelf field', async () => {
+    const shelf = shelfKey('Sai', '檢索')
+    const h = start({
+      domains: [{
+        id: 'dom-sai',
+        label: 'Sai',
+        count: 1,
+        unit: 'concepts',
+        concepts: [{ kind: 'concept', id: 'c-hole', label: '檢索', n: 1, shelf }],
+      }],
+      concept: (id) => id === 'c-hole'
+        ? { label: '檢索', description: '概念仍在自己的頁', confirmed: true, sources: [], shelves: [] }
+        : undefined,
+    })
+    await h.go('district:r_0')
+    await settle()
+    const row = root.querySelector<HTMLElement>('#mapside [data-t="rc_c-hole"]')
+    expect(row).toBeTruthy()
+    row?.click()
+    for (let i = 0; i < 30 && !(root.querySelector('#tdoc')?.textContent ?? '').includes('概念仍在自己的頁'); i++) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    expect(mounted).toBeNull()
+    const page = root.querySelector('#tdoc')?.textContent ?? ''
+    expect(page).toContain('概念仍在自己的頁')
+    expect(page).toContain('你已確認')
+  })
+
   it('keeps the empty state when the library and the concepts are both empty', async () => {
     const h = start({ domains: mapSkeleton([], { domains: [] }) })
     await h.go('city')

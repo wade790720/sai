@@ -23,7 +23,8 @@ const MOCK=!!ADAPT.mock;
 const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
-function __topicTuple(c){return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n]:['rc_'+c.id,c.label,c.n,'',0,0]}
+/* A shelf copied onto a concept must not open the library topic. Missing kind keeps the shelf-presence route. */
+function __topicTuple(c){if(c.kind==='concept')return ['rc_'+c.id,c.label,c.n,'',0,0];if(c.kind==='topic')return ['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n];return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n]:['rc_'+c.id,c.label,c.n,'',0,0]}
 function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(r=>{
