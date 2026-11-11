@@ -26,7 +26,7 @@ import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandl
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
-import { crumbs, domainKey, mapSkeleton, pickConceptsForMap, refIndex, shelfOfSource, shelfSignature, sourceKey } from './library/model'
+import { crumbs, domainKey, mapDomainNames, mapSkeleton, pickConceptsForMap, refIndex, shelfOfSource, shelfSignature, sourceKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
@@ -220,11 +220,13 @@ function Frame() {
     }
     const ix = data.ix
     const tree = libRef.current.tree
+    const shelfNameOf = new Map<string, string>()
     const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
-      const label = d.unplaced ? unplacedRef.current : d.label
-      const shelfTopicNames = tree?.domains.find((domain) => domain.domain === label)?.topics.map((topic) => topic.topic) ?? []
+      const names = mapDomainNames(d.unplaced ? unplacedRef.current : d.label, d.formal)
+      if (names.shelfLabel) shelfNameOf.set(names.label, names.shelfLabel)
+      const shelfTopicNames = tree?.domains.find((domain) => domain.domain === (names.shelfLabel ?? names.label))?.topics.map((topic) => topic.topic) ?? []
       return {
-        id: d.id, label, count: d.concepts.length,
+        id: d.id, label: names.label, ...(names.shelfLabel ? { shelfLabel: names.shelfLabel } : {}), count: d.concepts.length,
         concepts: pickConceptsForMap(d.concepts, shelfTopicNames, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
       }
     }), tree)
@@ -285,7 +287,8 @@ function Frame() {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
         domainShelf: (label) => {
-          const d = libRef.current.tree?.domains.find((x) => x.domain === label)
+          const stored = shelfNameOf.get(label) ?? label
+          const d = libRef.current.tree?.domains.find((x) => x.domain === stored)
           return d ? { key: domainKey(d.domain), count: d.count } : null
         },
         palette: () => (libRef.current.sources ?? []).map((x) => ({
@@ -398,9 +401,12 @@ function Frame() {
     setPanel('chat')
   }
   const atlas = new Set(mapSkeleton(
-    (data?.ix?.domains ?? []).map((d) => ({ id: d.id, label: d.unplaced ? unplacedLabel : d.label, count: d.concepts.length, concepts: [] })),
+    (data?.ix?.domains ?? []).map((d) => {
+      const names = mapDomainNames(d.unplaced ? unplacedLabel : d.label, d.formal)
+      return { id: d.id, ...names, count: d.concepts.length, concepts: [] }
+    }),
     lib.tree,
-  ).map((d) => d.label))
+  ).map((d) => d.shelfLabel ?? d.label))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />

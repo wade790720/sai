@@ -33,7 +33,7 @@ function __metric(r){
  const confirmedConcepts=__count(r.confirmedConcepts),evidencedClaims=__count(r.evidencedClaims),uniqueSources=__count(r.uniqueSources),confirmedClaims=__count(r.confirmedClaims),candidateClaims=__count(r.candidateClaims);
  const known=confirmedConcepts!=null&&evidencedClaims!=null&&uniqueSources!=null;
  const claimsKnown=evidencedClaims!=null&&confirmedClaims!=null&&candidateClaims!=null;
- return{id:r.id,confirmedConcepts:known?confirmedConcepts:0,evidencedClaims:known?evidencedClaims:0,uniqueSources:known?uniqueSources:0,stock:known?knowledgeStock({id:r.id,confirmedConcepts,evidencedClaims,uniqueSources}):null,mat:claimsKnown?terrainPeakHeight(evidencedClaims,confirmedClaims,candidateClaims):{peak:.12,maturity:null,insufficient:true}};
+ return{id:r.id,confirmedConcepts:known?confirmedConcepts:0,evidencedClaims:known?evidencedClaims:0,uniqueSources:known?uniqueSources:0,stock:known?knowledgeStock({id:r.id,confirmedConcepts,evidencedClaims,uniqueSources}):null,mat:claimsKnown?terrainPeakHeight(evidencedClaims,confirmedClaims,candidateClaims):{peak:0,maturity:null,insufficient:true}};
 }
 function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
@@ -41,7 +41,7 @@ function __applyReal(DIST,mk){
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
-  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,last:'',since:'',topics}))})}
+  DIST.push(mk({id:'r_'+i,l:r.label,shelf:r.shelfLabel||'',ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
@@ -651,7 +651,7 @@ function drawTerrainV8(){TLRESET&&TLRESET();const box=$('#terrain'),W=box.client
  // Area ← stock (sig); peak height ← maturity only (small sample capped); glow ← activity.
  // Heights are on a fixed scale, where 1 is a fully mature region, so an immature region stays a low hill even when it is the only one.
  // MOCK regions have no claims, so their height is the prototype's confirmed share.
- const pts=list.map(d=>{const known=typeof d.stock==='number'?d.stock:null;const area=Math.max(1,known==null?1:known);const th=d.real?(d.mat||{peak:.12,maturity:null,insufficient:true}):{peak:d.conf??.5,maturity:d.conf??.5,insufficient:false};return{d,x:tx(d.x),y:ty(d.y),A:(.35+th.peak)/1.35,sig:(28+Math.sqrt(area)*3.2)*c.k,mat:th,peak:th.peak,stock:known,glow:d.glow??0.25}});
+ const pts=list.map(d=>{const known=typeof d.stock==='number'?d.stock:null;const area=Math.max(1,known==null?1:known);const th=d.real?(d.mat||{peak:0,maturity:null,insufficient:true}):{peak:d.conf??.5,maturity:d.conf??.5,insufficient:false};const amp=d.real&&th.maturity==null&&th.peak===0?0:(.35+th.peak)/1.35;return{d,x:tx(d.x),y:ty(d.y),A:amp,sig:(28+Math.sqrt(area)*3.2)*c.k,mat:th,peak:th.peak,stock:known,glow:d.glow??0.25}});
  const g=5,nx=Math.ceil(W/g)+1,ny=Math.ceil(H/g)+1,F=new Float32Array(nx*ny);
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*g,y=j*g;let v=0;for(const p of pts){const dx=x-p.x,dy=y-p.y,s2=2*p.sig*p.sig;if(dx*dx+dy*dy<s2*9)v+=p.A*Math.exp(-(dx*dx+dy*dy)/s2)}F[j*nx+i]=Math.min(1,v)}
  const PAL=light?[[248,247,252],[237,234,252],[222,216,251],[200,191,247],[172,160,241],[142,127,232],[113,97,221],[88,71,201]]:[[10,10,19],[22,19,48],[36,30,86],[55,45,130],[82,69,178],[118,104,224],[160,148,250],[210,203,255]];
@@ -852,7 +852,7 @@ __on(document,'click',e=>{
  const g=e.target.closest('[data-go],.opt');if(g&&g.dataset.go)goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
- if(k==='atlas'){const d=DIST.find(x=>x.real&&x.l===decodeURIComponent(id));if(d)await v84Go('district:'+d.id);return}
+ if(k==='atlas'){const name=decodeURIComponent(id);const d=DIST.find(x=>x.real&&(x.l===name||(x.shelf&&x.shelf===name)));if(d)await v84Go('district:'+d.id);return}
  if(k==='district'){await v84Go(spec);return}
  if(k==='chat'){openThread(id);return}
  if(k==='doc')return openDoc(id);

@@ -294,6 +294,67 @@ describe('shelf skeleton on the star map', () => {
     expect(side).not.toContain('存量 1')
   })
 
+  it('draws no maturity mountain when claim tallies are unknown', async () => {
+    const h = start({
+      domains: [{
+        id: 'dom-gap',
+        label: '缺口',
+        count: 1,
+        unit: 'concepts',
+        confirmedConcepts: 1,
+        evidencedClaims: null,
+        confirmedClaims: null,
+        candidateClaims: null,
+        uniqueSources: 2,
+        concepts: [{ kind: 'concept', id: 'c-ok', label: '已確認', n: 1 }],
+      }],
+    })
+    await h.go('city')
+    await settle()
+    expect(Number(root.querySelector('#map .dist .body')?.getAttribute('r'))).toBe(16)
+    const terrain = root.querySelector<HTMLElement>('#terrain')
+    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 900 })
+    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: 700 })
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData() {},
+      drawImage() {},
+    } as unknown as CanvasRenderingContext2D)
+    try {
+      root.querySelector<HTMLElement>('[data-vm="terrain"]')?.click()
+      await settle()
+      const bands = Array.from(terrain?.querySelectorAll('path.tctr') ?? [])
+      expect(bands.length).toBeGreaterThan(0)
+      expect(bands.every((path) => (path.getAttribute('d') ?? '') === '')).toBe(true)
+      const peak = terrain?.querySelector('.tpeak .tps')?.textContent ?? ''
+      expect(peak).toContain('資料不足')
+      expect(peak).not.toContain('成熟')
+      expect(peak).not.toMatch(/存量/)
+    } finally {
+      canvas.mockRestore()
+    }
+  })
+
+  it('labels a measured zero maturity without calling it missing', async () => {
+    const h = start({
+      domains: [{
+        id: 'dom-zero',
+        label: '空',
+        count: 0,
+        unit: 'concepts',
+        confirmedConcepts: 0,
+        evidencedClaims: 0,
+        confirmedClaims: 3,
+        candidateClaims: 0,
+        uniqueSources: 0,
+        concepts: [],
+      }],
+    })
+    await h.go('district:r_0')
+    await settle()
+    expect(root.querySelector('#mapside')?.textContent ?? '').toContain('存量 0 · 成熟 0%')
+  })
+
   it('does not enlarge a 資料不足 domain from confirmed concepts filled in as zero claims', async () => {
     const h = start({
       domains: [{

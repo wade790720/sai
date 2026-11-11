@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { mapSkeleton } from '../library/model'
 import { aggregateDomainStock, type MapStockDomain, type StockClaim, type StockFeeds } from './domainStock'
+import { knowledgeStock } from './starMetrics'
 
 const sai: MapStockDomain = {
   id: 'd',
@@ -150,7 +152,45 @@ describe('aggregateDomainStock', () => {
     const bare = aggregateDomainStock([sai], baseFeeds({
       claims: [{ id: 'x', status: 'confirmed', support_count: 1 }],
     }))
-    expect(bare[0].evidencedClaims).toBeNull()
+    expect(bare[0].evidencedClaims).toBe(0)
+    expect(bare[0].confirmedClaims).toBe(0)
+    expect(bare[0].candidateClaims).toBe(0)
+  })
+
+  it('keeps a mapped claim when a sibling names no library topic', () => {
+    const [row] = aggregateDomainStock([sai], {
+      concepts: [{ id: 'c-ok', domainId: 'd', lifecycle: 'CONFIRMED' }],
+      claims: [
+        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
+        claim({ id: 'empty', status: 'confirmed', support_count: 9, topic_ids: [] }),
+        { id: 'absent', status: 'candidate', support_count: 3 },
+      ],
+      sources: [{ id: 's1', domain: 'Sai' }],
+      topics,
+    })
+    expect(row.evidencedClaims).toBe(1)
+    expect(row.confirmedClaims).toBe(1)
+    expect(row.candidateClaims).toBe(0)
+    expect(row.confirmedConcepts).toBe(1)
+    expect(row.uniqueSources).toBe(1)
+    expect(knowledgeStock({
+      id: row.id,
+      confirmedConcepts: 1,
+      evidencedClaims: 1,
+      uniqueSources: 1,
+    })).toBe(3)
+  })
+
+  it('keeps a mapped claim when a sibling row cannot be read', () => {
+    const [row] = aggregateDomainStock([sai], baseFeeds({
+      claims: [
+        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
+        { id: '', status: 'confirmed', support_count: 1, topic_ids: ['t-missing'] },
+      ],
+    }))
+    expect(row.evidencedClaims).toBe(1)
+    expect(row.confirmedClaims).toBe(1)
+    expect(row.candidateClaims).toBe(0)
   })
 
   it('does not turn claims on a renamed topic into a verified stock of 3', () => {
@@ -227,5 +267,29 @@ describe('aggregateDomainStock', () => {
     })
     expect(byId[0].uniqueSources).toBe(0)
     expect(byId[1].uniqueSources).toBe(1)
+  })
+
+  it('counts concepts, claims, and sources on one node when a display name renames the shelf', () => {
+    const nodes = mapSkeleton(
+      [{ id: 'dom', label: '顯示名', shelfLabel: '定價', count: 1, concepts: [{ id: 'c1', label: '概念', n: 1 }] }],
+      { domains: [{ domain: '定價', count: 2, topics: [{ topic: '方案', topic_id: 't-price', count: 2 }] }] },
+    )
+    expect(nodes.map((d) => d.label)).toEqual(['顯示名'])
+    expect(nodes[0].concepts.map((c) => c.kind + ':' + c.label)).toEqual(['topic:方案', 'concept:概念'])
+    const [row] = aggregateDomainStock(nodes, {
+      concepts: [{ id: 'c1', domainId: 'dom', lifecycle: 'CONFIRMED' }],
+      claims: [{ id: 'cl', status: 'confirmed', support_count: 1, topic_ids: ['t-price'] }],
+      sources: [{ id: 's1', domain: '定價' }, { id: 's2', domain: '定價' }],
+      topics: [{ topicId: 't-price', domainLabel: '定價' }],
+    })
+    expect(row).toMatchObject({
+      id: 'dom',
+      confirmedConcepts: 1,
+      evidencedClaims: 1,
+      confirmedClaims: 1,
+      candidateClaims: 0,
+      uniqueSources: 2,
+    })
+    expect(knowledgeStock({ id: 'dom', confirmedConcepts: 1, evidencedClaims: 1, uniqueSources: 2 })).toBe(4)
   })
 })

@@ -30,6 +30,8 @@ export type StockTopic = { topicId: string | null; domainLabel: string }
 export type MapStockDomain = {
   id: string
   label: string
+  /** Library domain string when `label` is a display name. Claims and sources use this. */
+  shelfLabel?: string
   concepts?: readonly { kind?: string; id: string; label: string; n?: number }[]
 }
 
@@ -45,7 +47,7 @@ export type DomainStockCounts = {
 export type StockFeeds = {
   /** null when the cognitive plane did not answer. */
   concepts: readonly StockConcept[] | null
-  /** null when the claim store did not answer, or its rows cannot be placed on shelves. */
+  /** null when the claim store did not answer. */
   claims: readonly StockClaim[] | null
   /** null when the library source list did not answer. */
   sources: readonly StockSource[] | null
@@ -63,7 +65,11 @@ function claimReadable(claim: StockClaim): boolean {
   return typeof claim.id === 'string' && claim.id !== ''
     && typeof claim.status === 'string'
     && typeof claim.support_count === 'number' && Number.isFinite(claim.support_count)
-    && Array.isArray(claim.topic_ids)
+}
+
+/** A claim with topic ids is in this library feed. Empty or missing ids are another store's shape. */
+function namesLibraryTopics(claim: StockClaim): boolean {
+  return Array.isArray(claim.topic_ids) && claim.topic_ids.length > 0
 }
 
 function conceptCounts(domains: readonly MapStockDomain[], concepts: StockFeeds['concepts']): Map<string, number | null> {
@@ -80,11 +86,12 @@ function conceptCounts(domains: readonly MapStockDomain[], concepts: StockFeeds[
   return counts
 }
 
-/** First domain id for a label. A later domain with the same label does not receive another copy. */
+/** First domain id for a label or its shelf string. A later domain with the same string does not receive another copy. */
 function canonicalIdByLabel(domains: readonly MapStockDomain[]): Map<string, string> {
   const byLabel = new Map<string, string>()
   for (const domain of domains) {
     if (!byLabel.has(domain.label)) byLabel.set(domain.label, domain.id)
+    if (domain.shelfLabel && !byLabel.has(domain.shelfLabel)) byLabel.set(domain.shelfLabel, domain.id)
   }
   return byLabel
 }
@@ -103,7 +110,7 @@ function claimCounts(
   topics: StockFeeds['topics'],
 ): Map<string, ClaimTally | null> {
   const unknown = new Map<string, ClaimTally | null>(domains.map((d) => [d.id, null]))
-  if (claims === null || topics === null || !claims.every(claimReadable)) return unknown
+  if (claims === null || topics === null) return unknown
   const byLabel = canonicalIdByLabel(domains)
   const domainByTopic = new Map<string, string>()
   for (const topic of topics) {
@@ -112,13 +119,17 @@ function claimCounts(
     if (id) domainByTopic.set(topic.topicId, id)
   }
   const placeable = (claim: StockClaim) => claim.status === CLAIM_CONFIRMED || claim.status === CLAIM_CANDIDATE
-  // One confirmed or candidate claim with no shelf domain makes the whole feed unknown, so the gap cannot publish as zero.
-  if (claims.some((claim) => placeable(claim) && claimDomainId(claim, domainByTopic) == null)) return unknown
   const tallies = new Map<string, ClaimTally>(domains.map((d) => [d.id, { evidenced: 0, confirmed: 0, candidate: 0 }]))
   const seen = new Set<string>()
+  let poison = false
   for (const claim of claims) {
+    if (!claimReadable(claim) || !namesLibraryTopics(claim)) continue
     const id = claimDomainId(claim, domainByTopic)
-    if (!id || seen.has(claim.id)) continue
+    if (!id) {
+      if (placeable(claim)) poison = true
+      continue
+    }
+    if (!placeable(claim) || seen.has(claim.id)) continue
     seen.add(claim.id)
     const tally = tallies.get(id)
     if (!tally) continue
@@ -129,7 +140,8 @@ function claimCounts(
       tally.candidate += 1
     }
   }
-  return tallies
+  // One confirmed or candidate claim that names topics and matches no domain makes every tally unknown.
+  return poison ? unknown : tallies
 }
 
 function sourceCounts(domains: readonly MapStockDomain[], sources: StockFeeds['sources']): Map<string, number | null> {
