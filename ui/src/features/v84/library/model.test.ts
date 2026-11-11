@@ -217,32 +217,77 @@ describe('map skeleton', () => {
     ],
   }
 
+  const child = (t: { kind?: string; id: string; label: string; n: number; shelf?: string }) =>
+    [t.kind ?? null, t.label, t.id, t.shelf ?? null, t.n]
+
   it('draws each shelf domain and its topics, and skips 未分類 and single sources', () => {
     const nodes = mapSkeleton([], shelf)
     expect(nodes.map((d) => d.label)).toEqual(['Sai'])
     expect(nodes[0]).toMatchObject({ count: 23, unit: 'sources' })
-    expect(nodes[0].concepts.map((t) => [t.label, t.n, t.shelf])).toEqual([
-      ['商業策略', 3, shelfKey('Sai', '商業策略')],
-      ['檢索', 2, shelfKey('Sai', '檢索')],
+    expect(nodes[0].concepts.map(child)).toEqual([
+      ['topic', '商業策略', shelfKey('Sai', '商業策略'), shelfKey('Sai', '商業策略'), 3],
+      ['topic', '檢索', shelfKey('Sai', '檢索'), shelfKey('Sai', '檢索'), 2],
     ])
     expect(JSON.stringify(nodes)).not.toContain('直接放的檔')
     expect(JSON.stringify(nodes)).not.toContain('未分類')
   })
 
-  it('keeps one node when a shelf domain and a formal domain share a name', () => {
+  it('keeps one domain when a shelf and a formal domain share a name, and keeps a same-name topic and concept', () => {
     const nodes = mapSkeleton([
       { id: 'dom-sai', label: 'Sai', count: 1, concepts: [{ id: 'c-old', label: '檢索', n: 4 }, { id: 'c-keep', label: '另一概念', n: 1 }] },
       { id: 'dom-other', label: '另一領域', count: 1, concepts: [{ id: 'c2', label: '一個概念', n: 1 }] },
     ], shelf)
-    expect(nodes.map((d) => d.label)).toEqual(['Sai', '另一領域'])
+    expect(nodes.map((d) => [d.id, d.label])).toEqual([['dom-sai', 'Sai'], ['dom-other', '另一領域']])
     const sai = nodes[0]
-    expect(sai.id).toBe('dom-sai')
     expect(sai.unit).toBe('sources')
     expect(sai.count).toBe(23)
-    expect(sai.concepts.map((t) => t.label)).toEqual(['商業策略', '檢索', '另一概念'])
-    expect(sai.concepts.find((t) => t.label === '檢索')?.shelf).toBe(shelfKey('Sai', '檢索'))
-    expect(sai.concepts.find((t) => t.label === '另一概念')?.shelf).toBeUndefined()
+    expect(sai.concepts.map(child)).toEqual([
+      ['topic', '商業策略', shelfKey('Sai', '商業策略'), shelfKey('Sai', '商業策略'), 3],
+      ['topic', '檢索', shelfKey('Sai', '檢索'), shelfKey('Sai', '檢索'), 2],
+      ['concept', '檢索', 'c-old', null, 4],
+      ['concept', '另一概念', 'c-keep', null, 1],
+    ])
     expect(nodes[1].unit).toBe('concepts')
+    expect(nodes[1].concepts.map(child)).toEqual([
+      ['concept', '一個概念', 'c2', null, 1],
+    ])
+  })
+
+  it('projects a concept on its own id when no shelf shares the domain', () => {
+    const nodes = mapSkeleton(
+      [{ id: 'dom', label: '領域', count: 1, concepts: [{ id: 'c-only', label: '檢索', n: 3 }] }],
+      { domains: [] },
+    )
+    expect(nodes.map((d) => [d.id, d.label, d.unit])).toEqual([['dom', '領域', 'concepts']])
+    expect(nodes[0].concepts.map(child)).toEqual([
+      ['concept', '檢索', 'c-only', null, 3],
+    ])
+  })
+
+  it('keeps every same-name pair when several topics and concepts share labels', () => {
+    const labels = ['甲', '乙', '丙']
+    const nodes = mapSkeleton(
+      [{
+        id: 'dom', label: '領域', count: 3,
+        concepts: labels.map((label, i) => ({ id: `c${i}`, label, n: i + 1 })),
+      }],
+      {
+        domains: [{
+          domain: '領域', count: 9,
+          topics: labels.map((topic, i) => ({ topic, count: (i + 1) * 10 })),
+        }],
+      },
+    )
+    expect(nodes).toHaveLength(1)
+    expect(nodes[0].id).toBe('dom')
+    expect(nodes[0].concepts.map(child)).toEqual([
+      ['topic', '甲', shelfKey('領域', '甲'), shelfKey('領域', '甲'), 10],
+      ['topic', '乙', shelfKey('領域', '乙'), shelfKey('領域', '乙'), 20],
+      ['topic', '丙', shelfKey('領域', '丙'), shelfKey('領域', '丙'), 30],
+      ['concept', '甲', 'c0', null, 1],
+      ['concept', '乙', 'c1', null, 2],
+      ['concept', '丙', 'c2', null, 3],
+    ])
   })
 
   it('stays empty when the library and the concepts are both empty', () => {

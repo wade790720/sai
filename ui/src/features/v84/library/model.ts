@@ -55,12 +55,17 @@ export function sourceIdOf(key: string): string {
   try { return decodeURIComponent(key) } catch { return key }
 }
 
-/** A distilled concept, or a shelf topic that is not distilled yet. */
+/**
+ * A library topic or a cognitive-plane concept on the star map.
+ * `kind` is the identity. Two nodes may share `label` and still be different things.
+ */
 export interface MapTopic {
   id: string
   label: string
   /** Source count for a shelf topic, concept's source count otherwise. */
   n: number
+  /** Which thing this node is. The display label is not an id. */
+  kind?: 'topic' | 'concept'
   /** Set only for a shelf topic. Opening it shows that shelf's source list. */
   shelf?: string
   /** SAI-353: refined count on a shelf topic (已提煉 done/total). */
