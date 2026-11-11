@@ -67,6 +67,30 @@ def test_a_source_without_a_topic_links_nothing_and_the_claim_still_exists(tmp_p
     assert store.list(topic_id="tpc_nothing") == []
 
 
+def test_a_new_topic_name_and_a_domain_carry_keep_the_claim_evidence_and_topic_id(tmp_path):
+    store = _store(tmp_path)
+    claim = store.propose("句子", [_ref("s1", "引文一")], [OK])
+    topic_id = claim.topic_ids[0]
+    evidence_id = claim.support[0].id
+    ref = claim.support[0].ref
+    store.library.shelves["s1"] = ("企業管理", "新主題")
+    renamed = store.get(claim.id)[0]
+    assert renamed.id == claim.id
+    assert renamed.topic_ids == [topic_id]
+    assert renamed.support[0].id == evidence_id
+    assert renamed.support[0].ref == ref
+    assert store.topics.resolve("企業管理", "AI 導入", create=False) == topic_id
+    assert store.topics.resolve("企業管理", "新主題", create=False) is None
+    assert store.topics.carry("企業管理", "AI 導入", "新領域") == topic_id
+    carried = store.get(claim.id)[0]
+    assert carried.id == claim.id
+    assert carried.topic_ids == [topic_id]
+    assert carried.support[0].id == evidence_id
+    assert carried.support[0].ref == ref
+    assert store.topics.resolve("新領域", "AI 導入", create=False) == topic_id
+    assert store.topics.rows()[topic_id].id == topic_id
+
+
 def test_reshelving_keeps_the_old_link_and_a_new_extraction_adds_one(tmp_path):
     store = _store(tmp_path)
     claim = store.propose("句子", [_ref("s1", "引文一")], [OK])

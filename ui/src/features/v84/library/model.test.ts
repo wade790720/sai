@@ -344,3 +344,117 @@ describe('map skeleton', () => {
     expect(mapSkeleton([], { domains: [] })).toEqual([])
   })
 })
+
+describe('shelf route and topic registry id stay different jobs', () => {
+  const TPC = 'tpc_keep'
+  const CONCEPT = 'c-price'
+
+  const shelfOf = (domain: string, topic: string, topicId: string | null): LibraryTree => ({
+    domains: [{ domain, count: 2, topics: [{ topic, count: 2, topic_id: topicId }] }],
+  })
+
+  const project = (
+    libraryDomain: string,
+    topic: string,
+    topicId: string | null,
+    knowledge: { label: string; shelfLabel?: string },
+  ) => mapSkeleton([
+    {
+      id: 'dom-price',
+      label: knowledge.label,
+      ...(knowledge.shelfLabel ? { shelfLabel: knowledge.shelfLabel } : {}),
+      count: 1,
+      concepts: [{ id: CONCEPT, label: '方案', n: 1 }],
+    },
+  ], shelfOf(libraryDomain, topic, topicId))
+
+  const row = (nodes: ReturnType<typeof mapSkeleton>) => {
+    const topics = nodes.flatMap((d) => d.concepts.filter((c) => c.kind === 'topic'))
+    const concepts = nodes.flatMap((d) => d.concepts.filter((c) => c.kind === 'concept'))
+    const topic = topics[0]
+    return {
+      domainIds: nodes.map((d) => d.id),
+      labels: nodes.map((d) => d.label),
+      topicId: topic?.id ?? null,
+      route: topic?.kind === 'topic' ? topic.shelf : null,
+      topicLabel: topic?.label ?? null,
+      conceptIds: concepts.map((c) => c.id),
+      sameNamePairs: nodes.flatMap((d) => d.concepts).filter((c) => c.label === '方案').map((c) => c.kind),
+      mapMentionsRegistryId: JSON.stringify(nodes).includes(TPC),
+    }
+  }
+
+  it('keeps tpc_ off the map while the route follows the current shelf names', () => {
+    const before = row(project('定價', '方案', TPC, { label: '定價' }))
+    const displayName = row(project('定價', '方案', TPC, { label: '顯示名', shelfLabel: '定價' }))
+    const topicRenamed = row(project('定價', '價格', null, { label: '定價' }))
+    const domainMoved = row(project('商業', '方案', TPC, { label: '定價' }))
+    const pricePlan = shelfKey('定價', '方案')
+    const priceNew = shelfKey('定價', '價格')
+    const tradePlan = shelfKey('商業', '方案')
+
+    expect([before, displayName, topicRenamed, domainMoved]).toEqual([
+      {
+        domainIds: ['dom-price'],
+        labels: ['定價'],
+        topicId: pricePlan,
+        route: pricePlan,
+        topicLabel: '方案',
+        conceptIds: [CONCEPT],
+        sameNamePairs: ['topic', 'concept'],
+        mapMentionsRegistryId: false,
+      },
+      {
+        domainIds: ['dom-price'],
+        labels: ['顯示名'],
+        topicId: pricePlan,
+        route: pricePlan,
+        topicLabel: '方案',
+        conceptIds: [CONCEPT],
+        sameNamePairs: ['topic', 'concept'],
+        mapMentionsRegistryId: false,
+      },
+      {
+        domainIds: ['dom-price'],
+        labels: ['定價'],
+        topicId: priceNew,
+        route: priceNew,
+        topicLabel: '價格',
+        conceptIds: [CONCEPT],
+        sameNamePairs: ['concept'],
+        mapMentionsRegistryId: false,
+      },
+      {
+        domainIds: ['dom-price', domainKey('商業')],
+        labels: ['定價', '商業'],
+        topicId: tradePlan,
+        route: tradePlan,
+        topicLabel: '方案',
+        conceptIds: [CONCEPT],
+        sameNamePairs: ['concept', 'topic'],
+        mapMentionsRegistryId: false,
+      },
+    ])
+    for (const key of [pricePlan, priceNew, tradePlan]) {
+      expect(key.includes(':') || key.includes('/')).toBe(false)
+      expect(encodeURIComponent(key).includes('/')).toBe(false)
+    }
+  })
+
+  it('resolves the current shelf and still decodes a previous shelf link', () => {
+    const moved = shelfOf('商業', '方案', TPC)
+    expect(findShelf(moved, shelfKey('商業', '方案'))).toMatchObject({ domain: '商業', topic: '方案', count: 2 })
+    expect(findShelf(moved, shelfKey('定價', '方案'))).toMatchObject({ domain: '定價', topic: '方案', count: 0 })
+    const renamed = shelfOf('定價', '價格', null)
+    expect(findShelf(renamed, shelfKey('定價', '價格'))).toMatchObject({ domain: '定價', topic: '價格', count: 2 })
+    expect(findShelf(renamed, shelfKey('定價', '方案'))).toMatchObject({ domain: '定價', topic: '方案', count: 0 })
+    const slash = '課/週:章'
+    expect(findShelf(shelfOf('定價', slash, TPC), shelfKey('定價', slash))?.topic).toBe(slash)
+  })
+
+  it('draws no topic when the topic name is blank', () => {
+    const nodes = mapSkeleton([], { domains: [{ domain: '定價', count: 1, topics: [{ topic: '', count: 1 }] }] })
+    expect(nodes.map((d) => d.label)).toEqual(['定價'])
+    expect(nodes[0].concepts).toEqual([])
+  })
+})

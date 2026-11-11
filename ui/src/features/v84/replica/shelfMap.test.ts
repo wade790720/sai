@@ -40,6 +40,8 @@ const saiTree: LibraryTree = {
 let root: HTMLElement
 let handle: ReplicaHandle | null = null
 let mounted: { view: string; shelf: string | null } | null = null
+/** Read through a function so a prior `mounted = null` does not narrow `.shelf` to never. */
+const mountedShelf = () => (mounted ? mounted.shelf : null)
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   mock: false,
@@ -433,6 +435,65 @@ describe('shelf skeleton on the star map', () => {
     const side = root.querySelector('#mapside')?.textContent ?? ''
     expect(side).toContain('資料不足')
     expect(side).not.toMatch(/存量/)
+  })
+
+  it('opens the current shelf after a display name or a domain move, and a previous shelf link stays on the old place', async () => {
+    const conceptId = 'c-price'
+    const current = shelfKey('商業', '方案')
+    const previous = shelfKey('定價', '方案')
+    const tree: LibraryTree = {
+      domains: [{ domain: '商業', count: 2, topics: [{ topic: '方案', count: 2, topic_id: 'tpc_keep' }] }],
+    }
+    const domains = mapSkeleton([
+      { id: 'dom-price', label: '顯示名', shelfLabel: '商業', count: 1, concepts: [{ id: conceptId, label: '方案', n: 1 }] },
+    ], tree)
+    const h = start({
+      domains,
+      concept: (id) => id === conceptId
+        ? { label: '方案', description: '概念正文', confirmed: true, sources: [], shelves: [] }
+        : undefined,
+    })
+    await h.go('district:r_0')
+    await settle()
+    const topicRow = root.querySelector<HTMLElement>(`#mapside [data-t="rs_${current}"]`)
+    const conceptRow = root.querySelector<HTMLElement>(`#mapside [data-t="rc_${conceptId}"]`)
+    expect(topicRow?.textContent).toContain('方案')
+    expect(conceptRow?.textContent).toContain('方案')
+    expect(root.querySelector(`[data-t="rs_${previous}"]`)).toBeNull()
+    expect(root.querySelector('[data-t*="tpc_keep"]')).toBeNull()
+    topicRow?.click()
+    await settle()
+    expect(mounted).toEqual({ view: 'shelf', shelf: current })
+
+    const shelfUrl = `#/library/shelf/${encodeURIComponent(current)}`
+    let address = location.hash
+    for (let i = 0; i < 40 && !address.includes(shelfUrl); i++) {
+      await new Promise((r) => setTimeout(r, 50))
+      address = location.hash
+    }
+    expect(address).toContain(shelfUrl)
+    mounted = null
+    await h.go('doc:letter')
+    for (let i = 0; i < 40 && location.hash !== '#/today'; i++) await new Promise((r) => setTimeout(r, 50))
+    root.querySelector<HTMLButtonElement>('#v84back')?.click()
+    for (let i = 0; i < 40 && mountedShelf() !== current; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toEqual({ view: 'shelf', shelf: current })
+
+    handle?.destroy()
+    root.remove()
+    mounted = null
+    location.hash = `#/library/shelf/${encodeURIComponent(current)}`
+    start({ domains })
+    for (let i = 0; i < 40 && mountedShelf() !== current; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toEqual({ view: 'shelf', shelf: current })
+
+    handle?.destroy()
+    root.remove()
+    mounted = null
+    location.hash = `#/library/shelf/${encodeURIComponent(previous)}`
+    start({ domains })
+    for (let i = 0; i < 40 && mountedShelf() !== previous; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toEqual({ view: 'shelf', shelf: previous })
   })
 
   it('keeps the empty state when the library and the concepts are both empty', async () => {
