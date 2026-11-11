@@ -82,6 +82,8 @@ export type MapTopic =
 export interface MapDomain {
   id: string
   label: string
+  /** Library domain string when `label` is a display name. Absent when they are the same string. */
+  shelfLabel?: string
   count: number
   /** `sources` counts library sources (份來源). `concepts` counts distilled concepts. */
   unit: 'sources' | 'concepts'
@@ -91,9 +93,17 @@ export interface MapDomain {
 export interface KnowledgeMapDomain {
   id: string
   label: string
+  /** Library domain string when `label` is a display name. The shelf merges on this, and the visible label stays. */
+  shelfLabel?: string
   /** Concept count, before the topic list is trimmed for the map. */
   count: number
   concepts: { id: string; label: string; n: number }[]
+}
+
+/** The name on the map, and the library domain string when a display name replaced it. */
+export function mapDomainNames(label: string, formal?: string): { label: string; shelfLabel?: string } {
+  if (formal && formal !== label) return { label, shelfLabel: formal }
+  return { label }
 }
 
 /**
@@ -117,18 +127,21 @@ export function pickConceptsForMap<T extends { label: string; sources: readonly 
 /**
  * Star-map domains from the knowledge index plus the library shelves.
  * A source is never a node. 「未分類」 is not a domain.
- * A shelf domain and a knowledge domain with the same name stay one domain.
+ * A shelf domain and a knowledge domain with the same library string stay one domain.
+ * A display name keeps its label and merges through `shelfLabel`.
  * Their children stay apart: a topic is not dropped because a concept uses its label.
  */
 export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: LibraryTree | null): MapDomain[] {
   const out: MapDomain[] = knowledge.map((d) => ({
     id: d.id,
     label: d.label,
+    ...(d.shelfLabel ? { shelfLabel: d.shelfLabel } : {}),
     count: d.count,
     unit: 'concepts',
     concepts: d.concepts.map((c): MapTopic => ({ kind: 'concept', id: c.id, label: c.label, n: c.n })),
   }))
-  const byLabel = new Map(out.map((d) => [d.label, d]))
+  const byShelf = new Map<string, MapDomain>()
+  for (const row of out) byShelf.set(row.shelfLabel || row.label, row)
   if (!tree) return out
   for (const domain of tree.domains) {
     if (domain.domain === UNCLASSIFIED) continue
@@ -144,7 +157,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
         refinedTotal: t.refined?.total ?? t.count,
       }
     })
-    const existing = byLabel.get(domain.domain)
+    const existing = byShelf.get(domain.domain)
     if (existing) {
       existing.count = domain.count
       existing.unit = 'sources'
@@ -159,7 +172,7 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
       concepts: topics,
     }
     out.push(row)
-    byLabel.set(domain.domain, row)
+    byShelf.set(domain.domain, row)
   }
   return out
 }
