@@ -33,7 +33,8 @@ function __metric(r){
  const confirmedConcepts=__count(r.confirmedConcepts),evidencedClaims=__count(r.evidencedClaims),uniqueSources=__count(r.uniqueSources),confirmedClaims=__count(r.confirmedClaims),candidateClaims=__count(r.candidateClaims);
  const known=confirmedConcepts!=null&&evidencedClaims!=null&&uniqueSources!=null;
  const claimsKnown=evidencedClaims!=null&&confirmedClaims!=null&&candidateClaims!=null;
- return{id:r.id,confirmedConcepts:known?confirmedConcepts:0,evidencedClaims:known?evidencedClaims:0,uniqueSources:known?uniqueSources:0,stock:known?knowledgeStock({id:r.id,confirmedConcepts,evidencedClaims,uniqueSources}):null,mat:claimsKnown?terrainPeakHeight(evidencedClaims,confirmedClaims,candidateClaims):{peak:0,maturity:null,insufficient:true}};
+ const disputed=__count(r.disputedClaims),unplaced=__count(r.unplacedClaims);
+ return{id:r.id,confirmedConcepts:known?confirmedConcepts:0,evidencedClaims:known?evidencedClaims:0,uniqueSources:known?uniqueSources:0,stock:known?knowledgeStock({id:r.id,confirmedConcepts,evidencedClaims,uniqueSources}):null,mat:claimsKnown?terrainPeakHeight(evidencedClaims,confirmedClaims,candidateClaims):{peak:0,maturity:null,insufficient:true},disputed:disputed==null?0:disputed,unplaced:unplaced==null?0:unplaced,claimsMissing:!claimsKnown};
 }
 function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
@@ -41,7 +42,7 @@ function __applyReal(DIST,mk){
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
-  DIST.push(mk({id:'r_'+i,l:r.label,shelf:r.shelfLabel||'',ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,last:'',since:'',topics}))})}
+  DIST.push(mk({id:'r_'+i,l:r.label,shelf:r.shelfLabel||'',ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
@@ -435,7 +436,8 @@ function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(
 function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?T('district.startedThisMonth'):T('district.forMonths',{count:n})}
 const monthName=m=>T('district.month',{month:+m.slice(5,7),name:new Date(2000,+m.slice(5,7)-1,1).toLocaleDateString(ADAPT.timeline.lang(),{month:'short'})});
 function __maturityText(mat){if(!mat)return T('map.maturityShort');const pct=mat.maturity==null?null:Math.round(mat.maturity*100);if(mat.insufficient)return pct==null?T('map.maturityShort'):`${T('map.maturityPct',{pct})} · ${T('map.maturityShort')}`;return T('map.maturityPct',{pct:Math.round((mat.peak||0)*100)})}
-function __stockText(d){const mat=__maturityText(d.mat);if(typeof d.stock!=='number')return mat;return T('map.terrainPeak',{stock:d.stock,maturity:mat})}
+function __claimNotes(d){const head=[];if(d.disputed>0)head.push(T('map.disputed',{count:d.disputed}));const tail=[];if(d.unplaced>0)tail.push(T('map.unplacedClaims',{count:d.unplaced}));if(d.claimsMissing)tail.push(T('map.claimsUncounted'));if(tail.length)head.push(tail.join('／'));return head.join(' · ')}
+function __stockText(d){const mat=__maturityText(d.mat);const base=typeof d.stock==='number'?T('map.terrainPeak',{stock:d.stock,maturity:mat}):mat;const notes=__claimNotes(d);return notes?base+' · '+notes:base}
 function districtMeta(d,P){return [T('map.concepts',{count:d.src}),T('district.sources',{count:P.sources}),__stockText(d),monthsText(P.since),P.last_seen?T('district.lastSeen',{ago:agoText(P.last_seen)}):''].filter(Boolean).join(' · ')}
 /* Five blocks of one real domain. A block with nothing stored behind it is left out. */
 function districtBlocks(d,P,links){

@@ -2809,10 +2809,19 @@ export async function runtimeClaimVersions(id: string): Promise<ClaimVersionRow[
   return (await fetchJson<{ versions: ClaimVersionRow[] }>(`/v1/claims/${encodeURIComponent(id)}`)).versions ?? []
 }
 
+/** ClaimStore writes. The star map listens and refetches library claims. It does not poll. */
+export const CLAIMS_CHANGED_EVENT = 'sai:claims'
+
+function claimsChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLAIMS_CHANGED_EVENT))
+}
+
 /** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context. */
 export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string): Promise<TopicClaim> {
   const body = action === 'correct' || action === 'edit' ? { version, text } : { version }
-  return (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim
+  const claim = (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim
+  claimsChanged()
+  return claim
 }
 
 export interface SupportCheckPreview {
@@ -2842,5 +2851,7 @@ export interface SupportCheckResult { provider: string; model: string; asked: nu
 /** Runs the check under the consent built from the preview the Owner saw. */
 export async function runtimeSupportCheck(topicId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<SupportCheckResult> {
   const consent = { purpose: shown.purpose, provider: shown.provider, models: shown.models, scope: shown.scope }
-  return fetchJson(`/v1/claims/${kind}-check`, { method: 'POST', body: JSON.stringify({ topic_id: topicId, consent }) })
+  const result = await fetchJson<SupportCheckResult>(`/v1/claims/${kind}-check`, { method: 'POST', body: JSON.stringify({ topic_id: topicId, consent }) })
+  claimsChanged()
+  return result
 }
