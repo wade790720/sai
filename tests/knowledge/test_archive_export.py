@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import sys
 import threading
 import urllib.request
 import zipfile
@@ -13,7 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from sai.knowledge.archive_export import ArchiveExport, assign_names, default_archive_path, plan_paths
+from sai.knowledge import archive_export as archive_module
+from sai.knowledge.archive_export import (ArchiveExport, assign_names, default_archive_path, fits, plan_paths,
+                                          sanitize_filename, units)
 from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
@@ -281,14 +284,66 @@ def test_plan_names_are_safe_on_windows_and_keep_folder_levels():
     }
 
 
-def test_plan_keeps_long_paths_under_the_limit_by_dropping_deep_levels():
+def test_plan_measures_utf16_units_with_the_root_and_drops_deep_levels():
     deep = "/".join(["L" * 60] * 6)
-    paths = plan_paths([("s1", "dom_a", deep, "x" * 76 + ".txt")], {"dom_a": "R" * 300})
-    rel = paths["s1"]
-    assert len(rel) <= 200
-    assert rel == "R" * 60 + "/" + "x" * 76 + ".txt"
-    shallow = plan_paths([("s1", "dom_a", deep, "f.txt")], {"dom_a": "R"})["s1"]
-    assert shallow == "R/" + "/".join(["L" * 60] * 3) + "/f.txt"
+    rel = plan_paths([("s1", "dom_a", deep, "x" * 76 + ".txt")], {"dom_a": "R" * 300})["s1"]
+    assert rel == "R" * 60 + "/" + "L" * 60 + "/" + "x" * 76 + ".txt"
+    assert plan_paths([("s1", "dom_a", deep, "f.txt")], {"dom_a": "R"})["s1"] == "R/" + "/".join(["L" * 60] * 4) + "/f.txt"
+    emoji = "/".join(["\U0001F600" * 60] * 4)
+    levels = []
+    for root_units in (0, 40, 80):
+        rel = plan_paths([("s1", "dom_a", emoji, "\U0001F600" * 20 + ".txt")], {"dom_a": "\U0001F600" * 10},
+                         root_units)["s1"]
+        assert fits(root_units, rel)
+        assert root_units + 1 + units(rel) <= 259
+        levels.append(rel.count("/") - 1)
+    assert levels == [1, 1, 0]  # a 60-emoji level is 120 UTF-16 units, not 60
+    assert units("\U0001F600") == 2
+
+
+def test_a_path_that_cannot_fit_under_the_root_is_an_error_not_a_partial_write(tmp_path: Path):
+    pad = 190 - units(str(tmp_path.absolute())) - 1
+    if pad < 1:
+        pytest.skip("the temporary folder is already too deep")
+    library, export, blobs = _open(tmp_path)
+    blobs["s-long"] = ("y" * 76 + ".txt", b"long")
+    blobs["s-ok"] = ("a.txt", b"ok")
+    _put(library, _in("s-long", "長"), "R" * 60)
+    _put(library, _in("s-ok", "短"), "S")
+    root = tmp_path / ("d" * pad)
+    export.update(enabled=True, path=str(root))
+    assert "路徑太長" in export.status()["last_error"]
+    assert _files(root) == {"S/a.txt": b"ok"}
+
+
+def test_reserved_device_names_are_checked_before_the_first_dot():
+    names = {"dom_1": "CON.txt", "dom_2": "COM\u00b9", "dom_3": "conin$", "dom_4": "CONOUT$.log", "dom_5": "Console"}
+    paths = plan_paths([
+        ("s1", "dom_1", "aux.txt/lpt\u00b2.d", "nul.tar.gz"),
+        ("s2", "dom_2", "", "con.tar.gz"),
+        ("s3", "dom_3", "", "CONIN$"),
+        ("s4", "dom_4", "", "prn .txt"),
+        ("s5", "dom_5", "", "con_ok.txt"),
+    ], names)
+    assert paths == {
+        "s1": "_CON.txt/_aux.txt/_lpt\u00b2.d/nul.tar.gz",
+        "s2": "_COM\u00b9/con.tar.gz",
+        "s3": "_conin$/CONIN$",
+        "s4": "_CONOUT$.log/prn .txt",
+        "s5": "Console/con_ok.txt",
+    }
+    assert [sanitize_filename(n) for n in ("nul.tar.gz", "con.tar.gz", "CONIN$", "prn .txt", "AUX")] == [
+        "_nul.tar.gz", "_con.tar.gz", "_CONIN$", "_prn.txt", "_AUX"]
+
+
+def test_a_deduplicated_name_stays_within_the_limit():
+    long = "N" * 70
+    folders = plan_paths([("s1", "dom_a", "", "a.txt"), ("s2", "dom_b", "", "a.txt")], {"dom_a": long, "dom_b": long})
+    second = folders["s2"].split("/")[0]
+    assert len(second) == 60 and second.endswith(" (2)")
+    stem = "f" * 76
+    names = assign_names([("a", stem + ".txt"), ("b", stem + ".txt")])
+    assert len(names["b"]) == 80 and names["b"].endswith(" (2).txt")
 
 
 def test_plan_same_region_names_and_unplaced_do_not_merge():
@@ -390,3 +445,154 @@ def test_a_folder_from_the_numbered_layout_converts_without_duplicates(tmp_path:
     assert {sid: row["rel"] for sid, row in saved["entries"].items()} == {
         "s-a": "Sai/inbox/a.txt", "s-b": "Sai/b.txt", "s-c": "未歸屬/c.txt"}
     assert export.status()["modified"] == ["Sai/b.txt"]
+
+
+def test_one_sync_converges_when_a_file_moves_into_a_path_another_file_leaves(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-1"] = ("a.txt", b"same")
+    blobs["s-2"] = ("a.txt", b"same")
+    _put(library, _in("s-1", "一"), "R1")
+    _put(library, _in("s-2", "二"), "R2")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    assert _files(root) == {"R1/a.txt": b"same", "R2/a.txt": b"same"}
+    library.move_to_region("s-1", _region(library, "R2"))
+    assert _files(root) == {"R2/a.txt": b"same", "R2/a (2).txt": b"same"}
+    ledger = json.loads(export.ledger_path.read_text(encoding="utf-8"))["entries"]
+    assert {sid: row["rel"] for sid, row in ledger.items()} == {"s-1": "R2/a.txt", "s-2": "R2/a (2).txt"}
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+def test_one_sync_converges_when_files_swap_paths(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-1"] = ("a.txt", b"one")
+    blobs["s-2"] = ("a.txt", b"two")
+    _put(library, _in("s-1", "一"), "R1")
+    _put(library, _in("s-2", "二"), "R2")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    export.update(enabled=False)
+    library.move_to_region("s-1", _region(library, "R2"))
+    library.move_to_region("s-2", _region(library, "R1"))
+    export.update(enabled=True)
+    assert _files(root) == {"R2/a.txt": b"one", "R1/a.txt": b"two"}
+    assert export.status()["last_error"] == ""
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+def _edited_regions(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    blobs["s-b"] = ("b.txt", b"bbb")
+    _put(library, _in("s-a", "甲"), "A")
+    _put(library, _in("s-b", "乙"), "BB")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "A" / "a.txt").write_bytes(b"edited")
+    (root / "A" / "mine.txt").write_bytes(b"mine")
+    index = library.region_index()
+    library.domains.set_display_name(index.primary["s-a"], name="A2")
+    library.domains.set_display_name(index.primary["s-b"], name="BB2")
+    return library, export, root
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="an open handle blocks a rename only on Windows")
+def test_a_file_held_open_does_not_strand_files_or_lose_an_edit(tmp_path: Path):
+    _library, export, root = _edited_regions(tmp_path)
+    with (root / "BB" / "b.txt").open("rb"):
+        export.sync()
+        status = export.status()
+        assert status["last_error"]
+        assert not list(root.glob(".sai-move-*"))
+        assert (root / "A2" / "a.txt").read_bytes() == b"edited"
+        assert (root / "A2" / "mine.txt").read_bytes() == b"mine"
+        assert (root / "BB" / "b.txt").read_bytes() == b"bbb"
+        assert status["modified"] == ["A2/a.txt"]
+    export.sync()
+    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
+    assert export.status()["modified"] == ["A2/a.txt"]
+    assert export.status()["last_error"] == ""
+
+
+def test_a_failed_folder_move_restores_the_staged_folder(tmp_path: Path, monkeypatch):
+    _library, export, root = _edited_regions(tmp_path)
+    real = Path.rename
+
+    def refuse(self, target):
+        if "BB2" in Path(target).parts:
+            raise PermissionError(5, "held open")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", refuse)
+    export.sync()
+    assert export.status()["last_error"]
+    assert not list(root.glob(".sai-move-*"))
+    assert (root / "A2" / "a.txt").read_bytes() == b"edited"
+    assert (root / "BB" / "b.txt").read_bytes() == b"bbb"
+    assert export.status()["modified"] == ["A2/a.txt"]
+    monkeypatch.setattr(Path, "rename", real)
+    export.sync()
+    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
+    assert export.status()["modified"] == ["A2/a.txt"]
+
+
+class _Crash(BaseException):
+    pass
+
+
+def test_a_crash_mid_move_is_recovered_on_the_next_sync(tmp_path: Path, monkeypatch):
+    _library, export, root = _edited_regions(tmp_path)
+    real = Path.rename
+
+    def crash(self, target):
+        if self.name.startswith(".sai-move-"):
+            raise _Crash()
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", crash)
+    with pytest.raises(_Crash):
+        export.sync()
+    monkeypatch.setattr(Path, "rename", real)
+    assert sorted(p.name for p in root.glob(".sai-move-*")) == [".sai-move-0", ".sai-move-1"]
+    assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"]) == 2
+    export.sync()
+    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
+    assert export.status()["modified"] == ["A2/a.txt"]
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == []
+
+
+def test_a_crash_while_files_wait_under_a_moving_name_is_recovered(tmp_path: Path, monkeypatch):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-1"] = ("a.txt", b"one")
+    _put(library, _in("s-1", "一", "f"), "R1")
+    _put(library, _in("s-x", "x", "f"), "R1")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "R1" / "f" / "a.txt").write_bytes(b"edited")
+    monkeypatch.setattr(archive_module, "_place", lambda *args, **kwargs: (_ for _ in ()).throw(_Crash()))
+    with pytest.raises(_Crash):
+        library.move_to_region("s-1", _region(library, "R2"))
+    assert (root / "R1" / "f" / "a.txt.sai-moving").is_file()
+    monkeypatch.undo()
+    export.sync()
+    assert (root / "R2" / "f" / "a.txt").read_bytes() == b"edited"
+    assert not list(root.rglob("*.sai-moving"))
+    assert export.status()["modified"] == ["R2/f/a.txt"]
+
+
+def test_a_staged_folder_from_an_older_version_becomes_visible(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / ".sai-move-0").mkdir()
+    (root / ".sai-move-0" / "kept.txt").write_bytes(b"kept")
+    export.sync()
+    assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/kept.txt": b"kept"}
+    export.update(enabled=True)
+    assert _files(root)["A/a.txt"] == b"aaa"

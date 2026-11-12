@@ -27,11 +27,18 @@ log = logging.getLogger(__name__)
 
 VERSION = 1
 _ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-_RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])$", re.IGNORECASE)
+#: Windows rejects these base names whatever follows the first dot (`CON.txt`, `nul.tar.gz`).
+_RESERVED = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])$",
+                       re.IGNORECASE)
 _COMPONENT = 60
 _FILE = 80
-#: Longest relative path. With a root of about 40 characters it stays under the Windows 260 limit.
-_PATH = 200
+#: Classic Windows limits in UTF-16 units, without the terminating NUL: a file path and a folder path
+#: (CreateDirectory keeps 12 units for an 8.3 name). Measured with the export root included.
+_MAX_FILE = 259
+_MAX_DIR = 247
+#: A file moving to a new path waits under this suffix so a path another file is leaving is free first.
+_MOVING = ".sai-moving"
+_STAGE = ".sai-move-"
 
 
 class UnsafePath(Exception):
@@ -43,10 +50,24 @@ def default_archive_path() -> Path:
     return Path.home() / "Documents" / "Sai 檔案庫"
 
 
+def units(text: str) -> int:
+    """Length in UTF-16 code units, which is what the Windows path limits count."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _reserved(name: str) -> bool:
+    return bool(_RESERVED.match(name.split(".", 1)[0].rstrip(" ")))
+
+
+def _suffixed(base: str, suffix: str, limit: int) -> str:
+    """`base` + `suffix`, with `base` cut so the whole name stays within `limit` characters."""
+    return base[: max(1, limit - len(suffix))].rstrip(" .") + suffix
+
+
 def sanitize_component(label: str, *, fallback: str, limit: int = _COMPONENT) -> str:
     text = str(label or "").replace("..", "")
     text = _ILLEGAL.sub("_", text).strip(" .")
-    if _RESERVED.match(text):
+    if _reserved(text):
         text = f"_{text}"
     if len(text) > limit:
         text = text[:limit].rstrip(" .")
@@ -58,9 +79,9 @@ def sanitize_filename(name: str) -> str:
     base = _ILLEGAL.sub("_", base.replace("..", "_")).strip(" .")
     if not base:
         return "file"
+    if _reserved(base):
+        base = f"_{base}"
     stem, ext = os.path.splitext(base)
-    if _RESERVED.match(stem):
-        stem = f"_{stem}"
     stem = stem.strip(" .") or "file"
     if len(stem) + len(ext) > _FILE:
         stem = stem[: max(1, _FILE - len(ext))].rstrip(" .") or "file"
@@ -78,12 +99,12 @@ def assign_names(wanted: list[tuple[str, str]], taken: Iterable[str] = ()) -> di
     for source_id, name in sorted(wanted, key=lambda item: item[0]):
         candidate = name
         number = 2
+        stem, ext = os.path.splitext(name)
         while candidate.lower() in used:
-            stem, ext = os.path.splitext(name)
-            candidate = f"{stem} ({number}){ext}"
+            candidate = _suffixed(stem, f" ({number}){ext}", _FILE)
             number += 1
             if number > 10000:
-                candidate = f"{stem} ({source_id}){ext}"
+                candidate = _suffixed(stem, f" ({source_id}){ext}", _FILE)
                 break
         used.add(candidate.lower())
         chosen[source_id] = candidate
@@ -103,7 +124,7 @@ def region_folders(names: dict[str, str]) -> dict[str, str]:
         base = sanitize_component(name, fallback="未命名")
         candidate, number = base, 2
         while candidate.lower() in used:
-            candidate = f"{base} ({number})"
+            candidate = _suffixed(base, f" ({number})", _COMPONENT)
             number += 1
         used.add(candidate.lower())
         folders[region_id] = candidate
@@ -116,12 +137,20 @@ def folder_levels(folder: str) -> list[str]:
     return [level for level in levels if level]
 
 
-def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: dict[str, str]) -> dict[str, str]:
+def fits(root_units: int, rel: str) -> bool:
+    """True when `<root>/<rel>` and its folder stay within the classic Windows path limits."""
+    folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
+    return root_units + 1 + units(folder) <= _MAX_DIR and root_units + 1 + units(rel) <= _MAX_FILE
+
+
+def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: dict[str, str],
+               root_units: int = 0) -> dict[str, str]:
     """Source id -> relative posix path `<region>/<source folder levels>/<file>`.
 
     `entries`: (source id, primary region id or None, source folder, sanitized file name). The result
     depends only on its input, so the folder and the zip agree and a second run changes nothing.
-    A path longer than `_PATH` drops its deepest source-folder levels. Folders that differ only in
+    A path that does not `fit` under a root of `root_units` UTF-16 units drops its deepest
+    source-folder levels; the caller refuses a path that still does not fit. Folders that differ only in
     case take the spelling of the smallest source id. Same file name in one folder: `assign_names`.
     """
     regions = region_folders(names)
@@ -129,7 +158,7 @@ def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: di
     by_dir: dict[str, list[tuple[str, str]]] = {}
     for source_id, region_id, folder, filename in sorted(entries, key=lambda item: item[0]):
         parts = [regions.get(region_id, UNPLACED) if region_id else UNPLACED, *folder_levels(folder)]
-        while len(parts) > 1 and len("/".join(parts)) + 1 + len(filename) > _PATH:
+        while len(parts) > 1 and not fits(root_units, "/".join([*parts, filename])):
             parts.pop()
         for index in range(len(parts)):
             parts[index] = spelled.setdefault("/".join(parts[: index + 1]).lower(), parts[index])
@@ -243,7 +272,7 @@ class ArchiveExport:
     def zip_bytes(self) -> bytes:
         """Every current original of this library, in the same shape as the folder. Withdrawn sources are absent."""
         with self._lock:
-            planned = self._planned()
+            planned = self._planned(_root_units(_root_of(self._load())))
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for _source_id, rel, data in sorted(planned, key=lambda item: item[1]):
@@ -254,7 +283,7 @@ class ArchiveExport:
         state = self._load()
         if not state.get("enabled"):
             return
-        root = Path(str(state.get("path") or "") or default_archive_path())
+        root = _root_of(state)
         try:
             root.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
@@ -265,36 +294,53 @@ class ArchiveExport:
             state["last_error"] = "檔案庫路徑不是資料夾"
             self._save(state)
             return
+        root_units = _root_units(root)
         try:
-            planned = {source_id: (rel, data) for source_id, rel, data in self._planned()}
+            planned = {source_id: (rel, data) for source_id, rel, data in self._planned(root_units)}
         except (OSError, UnsafePath) as exc:
             state["last_error"] = "路徑不能離開檔案庫根目錄" if isinstance(exc, UnsafePath) else str(exc)
             self._save(state)
             return
         ledger = _entries(state)
         held: list[dict[str, str]] = []
-        error = ""
+        errors: list[str] = []
+
+        def journal(rows: list[dict[str, str]]) -> None:
+            # Saved before any folder moves, so a crash leaves a record of where each staged folder belongs.
+            state["moving"] = [*state.get("moving", []), *rows]
+            state["entries"] = ledger
+            self._save(state)
+
         try:
-            _delete_withdrawn(root, ledger, planned, held)
-            moves = _rename_directories(root, ledger, planned)
+            _recover_folders(root, state, ledger, errors)
+            _settle_files(root, ledger, errors)
+            _delete_withdrawn(root, ledger, planned, held, errors)
+            moves = _rename_directories(root, ledger, planned, state, journal, errors)
             for entry in ledger.values():
                 entry["rel"] = _shift(entry["rel"], moves)
+            _stage_files(root, ledger, planned, errors)
             for source_id, (rel, data) in planned.items():
+                if not fits(root_units, rel):
+                    errors.append(f"路徑太長，沒有寫出：{rel}。請選一個較短的匯出資料夾路徑。")
+                    _mark_if_edited(root, source_id, ledger, held)
+                    continue
                 try:
                     _place(root, source_id, rel, data, ledger, held)
                 except UnsafePath:
-                    error = error or "路徑不能離開檔案庫根目錄"
+                    errors.append("路徑不能離開檔案庫根目錄")
                 except OSError as exc:
-                    error = error or str(exc)
+                    errors.append(str(exc))
+                    _mark_if_edited(root, source_id, ledger, held)
+            _settle_files(root, ledger, errors)
             _drop_empty_dirs(root)
         except OSError as exc:
-            error = str(exc)
+            errors.append(str(exc))
         state["entries"] = ledger
         state["held"] = held
-        state["last_error"] = error
+        state["last_error"] = errors[0] if errors else ""
         self._save(state)
 
-    def _planned(self) -> list[tuple[str, str, bytes]]:
+    def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
         """`(source id, relative posix path, bytes)` for each visible source, from `plan_paths`."""
         from sai.knowledge.library import source_folder
 
@@ -310,7 +356,7 @@ class ArchiveExport:
             data_of[source_id] = data
             entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
         planned: list[tuple[str, str, bytes]] = []
-        for source_id, rel in plan_paths(entries, regions.names).items():
+        for source_id, rel in plan_paths(entries, regions.names, root_units).items():
             if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):
                 raise UnsafePath(rel)
             planned.append((source_id, rel, data_of[source_id]))
@@ -333,6 +379,8 @@ class ArchiveExport:
         raw.setdefault("last_error", "")
         raw.setdefault("entries", {})
         raw.setdefault("held", [])
+        # Added with no version change: an older ledger has no folder-move journal and loads as empty.
+        raw["moving"] = [row for row in raw.get("moving") or [] if isinstance(row, dict)]
         return raw
 
     def _save(self, state: dict[str, Any]) -> None:
@@ -341,7 +389,7 @@ class ArchiveExport:
         text = json.dumps(
             {"v": VERSION, "enabled": bool(state.get("enabled")), "path": str(state.get("path") or ""),
              "last_error": str(state.get("last_error") or ""), "entries": state.get("entries") or {},
-             "held": state.get("held") or []},
+             "held": state.get("held") or [], "moving": state.get("moving") or []},
             ensure_ascii=False,
         )
         tmp = path.with_suffix(f".{os.getpid()}.tmp")
@@ -368,6 +416,14 @@ def _clean_root(text: str) -> str:
     if not path.is_absolute():
         raise ValueError("path")
     return str(path)
+
+
+def _root_of(state: dict[str, Any]) -> Path:
+    return Path(str(state.get("path") or "") or default_archive_path())
+
+
+def _root_units(root: Path) -> int:
+    return units(str(root.absolute()))
 
 
 def _entries(state: dict[str, Any]) -> dict[str, dict[str, str]]:
@@ -397,7 +453,7 @@ def _bytes_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, byt
 
 
 def _delete_withdrawn(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]],
-                      held: list[dict[str, str]]) -> None:
+                      held: list[dict[str, str]], errors: list[str]) -> None:
     for source_id in list(ledger):
         if source_id in planned:
             continue
@@ -413,7 +469,11 @@ def _delete_withdrawn(root: Path, ledger: dict[str, dict[str, str]], planned: di
         if path.is_symlink() or _sha_file(path) != entry["sha256"]:
             held.append({"source_id": source_id, "rel": entry["rel"], "reason": "modified"})
             continue
-        path.unlink()
+        try:
+            path.unlink()
+        except OSError as exc:
+            errors.append(str(exc))
+            continue
         ledger.pop(source_id, None)
 
 
@@ -423,42 +483,147 @@ def _place(root: Path, source_id: str, rel: str, data: bytes, ledger: dict[str, 
     dest.parent.mkdir(parents=True, exist_ok=True)
     digest = _sha(data)
     previous = ledger.get(source_id)
-    if dest.is_file() and not dest.is_symlink():
-        current = _sha_file(dest)
-        if current == digest:
-            ledger[source_id] = {"rel": rel, "sha256": digest}
-            return
-        if previous and previous.get("rel") == rel and current != previous.get("sha256"):
-            held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
-            return
-        if previous and current == previous.get("sha256"):
-            _write(dest, data)
-            ledger[source_id] = {"rel": rel, "sha256": digest}
-            return
-        held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
-        return
-    if previous and previous.get("rel") != rel:
-        try:
-            src = contained(root, previous["rel"])
-        except UnsafePath:
-            src = None
-        if src is not None and src.is_file() and not src.is_symlink():
-            current = _sha_file(src)
-            if current != previous.get("sha256"):
-                src.rename(dest)
-                ledger[source_id] = {"rel": rel, "sha256": previous["sha256"]}
+    if previous and previous["rel"] == rel:
+        if dest.is_file() and not dest.is_symlink():
+            current = _sha_file(dest)
+            if current != digest and current != previous["sha256"]:
                 held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
                 return
-            src.rename(dest)
             if current != digest:
                 _write(dest, data)
             ledger[source_id] = {"rel": rel, "sha256": digest}
             return
+        if dest.exists():
+            held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
+            return
+        _write(dest, data)
+        ledger[source_id] = {"rel": rel, "sha256": digest}
+        return
+    src = _sai_file(root, previous["rel"]) if previous else None
     if dest.exists():
+        # Claim an identical file only when this source leaves no file of its own behind.
+        if src is None and dest.is_file() and not dest.is_symlink() and _sha_file(dest) == digest:
+            ledger[source_id] = {"rel": rel, "sha256": digest}
+            return
         held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
+        _mark_if_edited(root, source_id, ledger, held)
+        return
+    if src is not None and previous is not None:
+        current = _sha_file(src)
+        src.rename(dest)
+        if current != previous["sha256"]:
+            ledger[source_id] = {"rel": rel, "sha256": previous["sha256"]}
+            held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
+            return
+        if current != digest:
+            _write(dest, data)
+        ledger[source_id] = {"rel": rel, "sha256": digest}
         return
     _write(dest, data)
     ledger[source_id] = {"rel": rel, "sha256": digest}
+
+
+def _sai_file(root: Path, rel: str) -> Optional[Path]:
+    """The regular file at `rel`, or None."""
+    try:
+        path = contained(root, rel)
+    except UnsafePath:
+        return None
+    return path if path.is_file() and not path.is_symlink() else None
+
+
+def _mark_if_edited(root: Path, source_id: str, ledger: dict[str, dict[str, str]], held: list[dict[str, str]]) -> None:
+    """Keep listing an edit by the person when this pass could not move or write the file."""
+    entry = ledger.get(source_id)
+    path = _sai_file(root, entry["rel"]) if entry else None
+    if entry is None or path is None or _sha_file(path) == entry["sha256"]:
+        return
+    if not any(row["source_id"] == source_id and row["reason"] == "modified" for row in held):
+        held.append({"source_id": source_id, "rel": _base(entry["rel"]), "reason": "modified"})
+
+
+def _base(rel: str) -> str:
+    return rel[: -len(_MOVING)] if rel.endswith(_MOVING) else rel
+
+
+def _stage_files(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]],
+                 errors: list[str]) -> None:
+    """Move each Sai file whose path changes to a waiting name, so a path another file is leaving is free."""
+    for source_id, entry in ledger.items():
+        if source_id not in planned or planned[source_id][0] == entry["rel"]:
+            continue
+        src = _sai_file(root, entry["rel"])
+        if src is None:
+            continue
+        tmp = src.with_name(src.name + _MOVING)
+        if tmp.exists():
+            continue
+        try:
+            src.rename(tmp)
+        except OSError as exc:
+            errors.append(str(exc))
+            continue
+        entry["rel"] += _MOVING
+
+
+def _settle_files(root: Path, ledger: dict[str, dict[str, str]], errors: list[str]) -> None:
+    """Put a file still under its waiting name back at its ledger path, after this pass or a crash."""
+    for entry in ledger.values():
+        base = _base(entry["rel"])
+        tmp = _sai_file(root, base + _MOVING)
+        try:
+            dest = contained(root, base)
+        except UnsafePath:
+            continue
+        if tmp is None or dest.exists():
+            continue
+        try:
+            tmp.rename(dest)
+        except OSError as exc:
+            errors.append(str(exc))
+            continue
+        entry["rel"] = base
+
+
+def _recover_folders(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, str]], errors: list[str]) -> None:
+    """Move every staged folder left by a crash or a failed move back to a real place, ledger included.
+
+    A journaled folder goes back to its source path, else to its target, else to `<source> (n)`. A
+    staged folder with no journal row (left by an older version) becomes a visible 搬移中斷 folder.
+    """
+    rows = {str(row.get("tmp") or ""): row for row in state.get("moving") or []}
+    left: list[dict[str, str]] = []
+    for path in sorted(root.glob(_STAGE + "*")):
+        if not path.is_dir() or path.is_symlink():
+            continue
+        row = rows.get(path.name)
+        src = str(row.get("src") or "") if row else ""
+        dst = str(row.get("dst") or "") if row else ""
+        base = src or "搬移中斷"
+        targets = [t for t in (src, dst) if t] or [base]
+        targets += [f"{base} ({number})" for number in range(2, 100)]
+        moved = False
+        for target in targets:
+            try:
+                dest = contained(root, target)
+            except UnsafePath:
+                continue
+            if dest.exists():
+                continue
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(dest)
+            except OSError as exc:
+                errors.append(str(exc))
+                break
+            if src and target != src:
+                for entry in ledger.values():
+                    entry["rel"] = _shift(entry["rel"], [(src, target)])
+            moved = True
+            break
+        if not moved and row:
+            left.append(row)
+    state["moving"] = left
 
 
 def _write(dest: Path, data: bytes) -> None:
@@ -467,7 +632,9 @@ def _write(dest: Path, data: bytes) -> None:
     os.replace(tmp, dest)
 
 
-def _rename_directories(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]]) -> list[tuple[str, str]]:
+def _rename_directories(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]],
+                        state: dict[str, Any], journal: Callable[[list[dict[str, str]]], None],
+                        errors: list[str]) -> list[tuple[str, str]]:
     files = [(ledger[sid]["rel"], planned[sid][0]) for sid in ledger if sid in planned]
     prefixes: set[str] = set()
     for src, _dst in files:
@@ -501,7 +668,10 @@ def _rename_directories(root: Path, ledger: dict[str, dict[str, str]], planned: 
             if head and head != prefix:
                 moves.append((prefix, head))
     moves = _drop_implied(moves)
-    return _perform_renames(root, moves)
+    prior = list(state.get("moving", []))
+    done, left = _perform_renames(root, moves, journal, errors)
+    state["moving"] = [*prior, *left]
+    return done
 
 
 def _drop_implied(moves: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -518,43 +688,67 @@ def _drop_implied(moves: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return kept
 
 
-def _perform_renames(root: Path, moves: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    staged: list[tuple[str, str, Path]] = []
-    for index, (src, dst) in enumerate(moves):
+def _perform_renames(root: Path, moves: list[tuple[str, str]], journal: Callable[[list[dict[str, str]]], None],
+                     errors: list[str]) -> tuple[list[tuple[str, str]], list[dict[str, str]]]:
+    """Rename folders through staged names. Each move fails alone: a staged folder that cannot reach
+    its target goes back to its source, and one that cannot go back stays journaled for the next pass."""
+    if not moves:
+        return [], []
+    names: list[str] = []
+    number = 0
+    while len(names) < len(moves):
+        if not (root / f"{_STAGE}{number}").exists():
+            names.append(f"{_STAGE}{number}")
+        number += 1
+    rows = [{"tmp": name, "src": src, "dst": dst} for (src, dst), name in zip(moves, names)]
+    journal(rows)
+    staged: list[dict[str, str]] = []
+    for row in rows:
         try:
-            src_path = contained(root, src)
+            src_path = contained(root, row["src"])
         except UnsafePath:
             continue
         if not src_path.is_dir() or src_path.is_symlink():
             continue
-        tmp = root / f".sai-move-{index}"
-        if tmp.exists():
-            continue
-        src_path.rename(tmp)
-        staged.append((src, dst, tmp))
-    done: list[tuple[str, str]] = []
-    for src, dst, tmp in staged:
         try:
-            dest = contained(root, dst)
+            src_path.rename(root / row["tmp"])
+        except OSError as exc:
+            errors.append(str(exc))
+            continue
+        staged.append(row)
+    done: list[tuple[str, str]] = []
+    left: list[dict[str, str]] = []
+    for row in staged:
+        tmp = root / row["tmp"]
+        try:
+            dest = contained(root, row["dst"])
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                tmp.rename(dest)
+                done.append((row["src"], row["dst"]))
+                continue
         except UnsafePath:
-            _restore(root, src, tmp)
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists():
-            _restore(root, src, tmp)
-            continue
-        tmp.rename(dest)
-        done.append((src, dst))
-    return done
+            pass
+        except OSError as exc:
+            errors.append(str(exc))
+        if not _restore(root, row["src"], tmp, errors):
+            left.append(row)
+    return done, left
 
 
-def _restore(root: Path, src: str, tmp: Path) -> None:
+def _restore(root: Path, src: str, tmp: Path, errors: list[str]) -> bool:
     try:
         back = contained(root, src)
-    except UnsafePath:
-        return
-    if not back.exists():
+        if back.exists():
+            return False
+        back.parent.mkdir(parents=True, exist_ok=True)
         tmp.rename(back)
+        return True
+    except UnsafePath:
+        return False
+    except OSError as exc:
+        errors.append(str(exc))
+        return False
 
 
 def _shift(rel: str, moves: list[tuple[str, str]]) -> str:
@@ -572,7 +766,7 @@ def _shift(rel: str, moves: list[tuple[str, str]]) -> str:
 def _drop_empty_dirs(root: Path) -> None:
     for directory, _dirs, _files in os.walk(root, topdown=False):
         path = Path(directory)
-        if path == root or path.is_symlink() or path.name.startswith(".sai-move-"):
+        if path == root or path.is_symlink() or path.name.startswith(_STAGE):
             continue
         try:
             path.rmdir()
