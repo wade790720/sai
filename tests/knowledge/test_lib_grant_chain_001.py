@@ -20,6 +20,7 @@ from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import essence
+from tests.knowledge.organise_path import organise
 
 WS = "workspace.local-default"
 CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
@@ -113,7 +114,7 @@ def test_the_preview_names_the_provider_and_lists_its_chain(tmp_path):
     grant = jobs.grant(consent=_consent(reorg, chain=view["chain"]))
     assert grant["chain"] == CHAIN and grant["model"] is None
     other = _consent(reorg, chain=["qwen-a"])
-    assert reorg.reorganize(consent=other)["error"] == "consent_mismatch"
+    assert organise(reorg, other)["error"] == "consent_mismatch"
 
 
 # -- moving along the chain -----------------------------------------------------------
@@ -122,7 +123,7 @@ def test_the_preview_names_the_provider_and_lists_its_chain(tmp_path):
 def test_quota_moves_to_the_next_model_of_the_same_provider(tmp_path):
     r = _router({"qwen-a": "QUOTA_EXHAUSTED"})
     _jobs, reorg = _setup(tmp_path, r)
-    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
+    out = organise(reorg, _consent(reorg, chain=CHAIN))
     assert out["ok"] and len(out["proposals"]) == 2
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
     assert {p["model"] for p in out["proposals"]} == {"qwen-b"}  # the model that answered is recorded
@@ -135,10 +136,11 @@ def test_a_rate_limited_job_moves_on_records_the_model_and_pays_once(tmp_path):
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=1)
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == SUCCEEDED
-    assert done["provider_call"]["model"] == "qwen-b"
-    assert [a["model"] for a in done["provider_call"]["attempts"]] == ["qwen-a", "qwen-b"]
+    batch = done["batches"][0]
+    assert batch["model"] == "qwen-b"
+    assert [a["model"] for a in batch["attempts"]] == ["qwen-a", "qwen-b"]
     paid = jobs.get_grant(grant["id"])
-    assert paid["used_calls"] == 1 and paid["used_tokens_est"] == done["provider_call"]["tokens_est"]
+    assert paid["used_calls"] == 1 and paid["used_tokens_est"] == batch["tokens_est"]
     assert {p["model"] for p in reorg.pending()} == {"qwen-b"}
     _others_untouched(r)
 
@@ -148,22 +150,14 @@ def test_a_used_up_chain_fails_with_its_reason_and_never_reaches_another_provide
     jobs, reorg = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "model_chain_used_up"
-    assert done["provider_call"]["status"] == "exhausted"  # no answer arrived
+    # Every model refused before answering (no free quota): the run stops and says so.
+    assert done["state"] == WAITING_APPROVAL and done["reason"] == "no_free_quota"
+    assert done["batches"][0]["reason"] == "no_free_quota"
     assert r.providers["qwen"].calls == CHAIN
     _others_untouched(r)
     assert reorg.pending() == []
     # The next preview names the provider that can answer now: a new consent, never a silent switch.
     assert reorg.preview()["provider"] == "local_openai_compatible"
-
-
-def test_a_used_up_chain_in_a_direct_call_says_so(tmp_path):
-    r = _router({m: "QUOTA_EXHAUSTED" for m in CHAIN})
-    _jobs, reorg = _setup(tmp_path, r)
-    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
-    assert out["ok"] is False and out["error"] == "model_chain_used_up" and out["proposals"] == []
-    assert r.providers["qwen"].calls == CHAIN
-    _others_untouched(r)
 
 
 def test_another_error_ends_the_walk(tmp_path):
@@ -172,7 +166,7 @@ def test_another_error_ends_the_walk(tmp_path):
     jobs, reorg = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "provider_error"
+    assert done["state"] == FAILED and done["batches"][0]["reason"] == "timed_out"
     assert r.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(r)
 
@@ -188,7 +182,7 @@ def test_the_grant_is_read_again_before_each_next_model(tmp_path):
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "grant_revoked"
     assert r.providers["qwen"].calls == ["qwen-a"]  # qwen-b never sent
-    assert done["provider_call"]["status"] == "not_sent"
+    assert done["batches"][0]["reason"] == "grant_revoked"
     _others_untouched(r)
 
 
@@ -202,7 +196,7 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=2, max_tokens=tokens + 10,
                        max_cost_usd=tokens * 1.5 / 1_000_000, price_per_mtok_usd=1.0)
     first = jobs.process(jobs.create(grant["id"])["id"])
-    assert first["state"] == SUCCEEDED and first["provider_call"]["model"] == "qwen-c"
+    assert first["state"] == SUCCEEDED and first["batches"][0]["model"] == "qwen-c"
     paid = jobs.get_grant(grant["id"])
     assert (paid["used_calls"], paid["used_tokens_est"]) == (1, tokens)
     second = jobs.process(jobs.create(grant["id"])["id"])
@@ -223,7 +217,7 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
     legacy = {k: v for k, v in grant.items() if k != "chain"}  # a row written before ADR-087
     jobs._append(jobs.grants_file, legacy)
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "provider_error"
+    assert done["state"] == WAITING_APPROVAL and done["reason"] == "no_free_quota"
     assert r.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(r)
 

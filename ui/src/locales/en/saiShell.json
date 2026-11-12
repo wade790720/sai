@@ -307,7 +307,7 @@
       "failed": "That did not finish. Check that Sai is running, then try again.",
       "retry": "Try again"
     },
-    "reorgDisclosure": "For organizing the archive only. Sai sends {{count}} sources that Sai shelved, with their titles and first 300 characters, to {{provider}}. No other service is used. Sources you placed yourself are not sent and are not moved. Originals do not change. This consent covers this one request.",
+    "reorgDisclosure": "For organizing the archive only. Sai sends {{count}} sources that have no suggestion yet, with their titles and first 300 characters, to {{provider}}. No other service is used. Sources you placed yourself are not sent and are not moved. Originals do not change. This consent covers this one run.",
     "reorgChain": "{{provider}} (any model in its chain: {{chain}})",
     "reorgConsent": "I agree to send what is described above to the model",
     "reorgStart": "Send and get suggestions",
@@ -373,7 +373,7 @@
       }
     },
     "job": {
-      "grantNote": "This creates an authorization for this one organize run: it goes only to the service named above, makes at most one call, lasts 24 hours, and you can cancel any time.",
+      "grantNote": "This creates an authorization for this one organize run: it goes only to the service named above, makes at most {{calls}} billed calls, lasts 24 hours, and you can cancel any time.",
       "state": {
         "PENDING": "Queued",
         "RUNNING": "Organizing",
@@ -383,16 +383,10 @@
         "FAILED": "Not finished",
         "CANCELLED": "Cancelled"
       },
-      "phase": {
-        "catalogue": "Checking sources",
-        "provider_call": "Waiting for the model",
-        "write_proposals": "Writing suggestions"
-      },
       "reason": {
         "grant_revoked": "The authorization was revoked, so nothing more was sent.",
         "grant_expired": "The authorization expired, so nothing more was sent.",
-        "calls_used_up": "This authorization has no calls left. Retry creates a new one.",
-        "sources_changed": "The sources changed after you agreed, so this run stopped. Your earlier consent covers only the sources at that time, not the new ones, so it cannot be retried. Check the current sources above, agree again, and start a new run.",
+        "calls_used_up": "This authorization has no calls left, so the run stopped here. Finished suggestions are kept.",
         "provider_unavailable": "The model service in the authorization is not available now, so nothing was sent.",
         "egress_host_changed": "The model service's address changed and no longer matches the authorization, so nothing was sent.",
         "token_budget": "This run needs more than the authorization allows, so nothing was sent.",
@@ -400,26 +394,47 @@
         "ambiguous": "The request was sent but no answer arrived. It may have been charged. Sai does not resend it on its own; press Retry to try again.",
         "provider_error": "The model service returned an error.",
         "provider_mismatch": "The answer came from another service and was thrown away.",
-        "not_json": "The model's answer was not in the suggestion format. Nothing was written.",
+        "not_json": "The model answer could not be read. Nothing was written.",
         "write_failed": "The suggestions were not written.",
         "cancelled": "You cancelled this run.",
         "model_chain_used_up": "Every model in this service's chain was out of quota or unavailable, so the run did not finish. Sai did not switch to another service. Retry later.",
-        "other": "Not finished."
+        "other": "Not finished.",
+        "timed_out": "The model timed out without an answer.",
+        "no_free_quota": "The model has no free quota left, so the run stopped here. Finished suggestions are kept.",
+        "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
+        "outdated_job": "This organize job is from an older version and cannot run again. Organize again."
       },
       "cancel": "Cancel",
-      "retry": "Retry",
-      "newRun": "Start again with the current sources",
-      "providerError": "{{engine}} returned an error: {{detail}} ({{code}}). Check this service in Settings; if you do not want to use it, turn it off there and the next run uses the model that is working.",
+      "progress": "{{done}} of {{total}} batches done",
+      "rest": "Organize the remaining sources",
+      "without": "{{count}} sources got no suggestion. Organize again to cover only these sources.",
+      "why": {
+        "timed_out": "the model timed out",
+        "calls_used_up": "no calls left",
+        "not_json": "the answer could not be read",
+        "no_free_quota": "no free quota left",
+        "no_answer": "the model gave no suggestion for it",
+        "source_changed": "it changed after your consent, so it was not sent",
+        "not_run": "not reached yet",
+        "ambiguous": "the request got no answer; it may have been charged and is not resent",
+        "provider_error": "the model service returned an error: {{detail}} ({{code}})",
+        "model_chain_used_up": "no model of this service can answer",
+        "grant_revoked": "the authorization was revoked",
+        "grant_expired": "the authorization expired",
+        "cancelled": "you cancelled the run",
+        "other": "another reason"
+      },
+      "settingsHint": "This is a key or payment problem only you can fix. Check this service in Settings.",
       "errorCode": {
         "BILLING_REQUIRED": "the account needs payment or credit",
-        "AUTH_FAILED": "the key was rejected",
+        "AUTH_FAILED": "the key was refused",
         "QUOTA_EXHAUSTED": "the quota is used up",
-        "RATE_LIMITED": "too many requests, try again later",
+        "RATE_LIMITED": "too many requests",
         "INVALID_MODEL": "the model name does not exist or cannot be used",
         "TIMEOUT": "no answer in time",
-        "NETWORK": "the service cannot be reached",
-        "PROVIDER_ERROR": "the service had an error",
-        "MALFORMED": "the answer was in the wrong format",
+        "NETWORK": "cannot reach the service",
+        "PROVIDER_ERROR": "an error on the service side",
+        "MALFORMED": "the reply was malformed",
         "NOT_CONFIGURED": "no key is set",
         "UNKNOWN": "unknown reason"
       }
@@ -830,7 +845,8 @@
       "unplacedNoRecord": "未歸屬 (unplaced) is not a region, so it has no essence and no claims. Move a source to a region and it shows on that region's page.",
       "sourcesHeading": "Sources",
       "noSources": "No source here."
-    }
+    },
+    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more."
   },
   "growthConsent": {
     "title": "Grow Knowledge from these sources?",

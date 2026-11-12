@@ -118,7 +118,7 @@ def test_both_not_json_switches_to_next_model(tmp_path):
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == SUCCEEDED
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-a", "qwen-b"]
-    assert done["provider_call"]["model"] == "qwen-b"
+    assert done["batches"][0]["model"] == "qwen-b"
     assert jobs.get_grant(grant["id"])["used_calls"] == 3
     assert {p["model"] for p in reorg.pending()} == {"qwen-b"}
 
@@ -130,20 +130,11 @@ def test_whole_chain_not_json_fails_and_charges(tmp_path):
     r.providers["qwen"].replies = ["x", "y", "z", "w", "u", "v"]
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "not_json"
+    assert done["state"] == FAILED and done["batches"][0]["reason"] == "not_json"
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-a", "qwen-b"]
     paid = jobs.get_grant(grant["id"])
     assert paid["used_calls"] == 3
     assert reorg.pending() == []
-
-
-def test_direct_reorganize_retries_then_succeeds(tmp_path):
-    r = _router()
-    _jobs, reorg, ids, good = _setup(tmp_path, r)
-    r.providers["qwen"].replies = ["plain text", good]
-    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
-    assert out["ok"] and len(out["proposals"]) == 2
-    assert r.providers["qwen"].calls == ["qwen-a", "qwen-a"]
 
 
 def test_timeout_still_does_not_switch_model(tmp_path):
@@ -152,5 +143,5 @@ def test_timeout_still_does_not_switch_model(tmp_path):
     jobs, reorg, _ids, _good = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "provider_error"
+    assert done["state"] == FAILED and done["batches"][0]["reason"] == "timed_out"
     assert r.providers["qwen"].calls == ["qwen-a"]

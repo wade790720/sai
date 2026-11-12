@@ -692,6 +692,38 @@ def restore_config(root: Path) -> None:
         saved.unlink()
 
 
+def press_organise(rt: "Runtime", poll: float = 3.0) -> dict[str, Any]:
+    """The 整理 button (SAI-408): preview, a grant for exactly the calls the preview names, a background job,
+    polled to its end. Every source of the run is covered, batch by batch, under the runtime's own limits."""
+    _, view = rt.call("GET", "/v1/library/reorganize/preview")
+    if not view.get("count") or not view.get("provider"):
+        return {"preview_error": view.get("error"), "catalogue": view.get("count")}
+    consent = {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"],
+               **({"chain": view["chain"]} if view.get("chain") else {"model": view.get("model")})}
+    start = time.perf_counter()
+    status, made = rt.call("POST", "/v1/library/grants", {"consent": consent, "max_calls": view["max_calls"],
+                                                          "ttl_hours": 24})
+    if status != 201:
+        return {"grant_error": made.get("error"), "catalogue": view["count"]}
+    grant = made["grant"]
+    _, made = rt.call("POST", "/v1/library/jobs", {"grant_id": grant["id"]})
+    job = made["job"]
+    while job["state"] in ("PENDING", "RUNNING"):
+        time.sleep(poll)
+        _, got = rt.call("GET", f"/v1/library/jobs/{job['id']}")
+        job = got["job"]
+    _, grant = rt.call("GET", f"/v1/library/grants/{grant['id']}")
+    return {"seconds": round(time.perf_counter() - start, 1), "provider": view["provider"],
+            "model": view.get("model"), "catalogue": view["count"], "planned_batches": view["batches"],
+            "max_calls": view["max_calls"], "used_calls": grant["grant"]["used_calls"], "state": job["state"],
+            "reason": job["reason"], "result": job.get("result"),
+            "proposals": (job.get("result") or {}).get("proposals", 0),
+            "counts": (job.get("result") or {}).get("counts"),
+            "batches": [{k: b.get(k) for k in ("status", "reason", "error_code", "model", "calls", "seconds",
+                                                "proposals", "missing", "skipped")} | {"sources": len(b["source_ids"])}
+                        for b in job["batches"]]}
+
+
 def secret_name(name: str) -> bool:
     """A variable the child must not inherit. PATH, PATHEXT and *PATH contain PAT but are not secrets."""
     n = name.upper()
@@ -961,22 +993,15 @@ class Bench:
         rounds = []
         for _ in range(8):
             self.wait()
-            _, preview = self.rt.call("GET", "/v1/library/reorganize/preview")
-            if not preview.get("count") or not preview.get("provider"):
-                rounds.append({"preview_error": preview.get("error"), "catalogue": preview.get("count")})
+            # SAI-408: the button's path (grant, background job, batches), not a direct call.
+            row = press_organise(self.rt)
+            if "batches" not in row:
+                rounds.append(row)
                 break
-            consent = {"purpose": preview["purpose"], "provider": preview["provider"], "scope": preview["scope"],
-                       # ADR-087: consent to the provider's chain, as the UI does; a lone model pins that model.
-                       **({"chain": preview["chain"]} if preview.get("chain") else
-                          {"model": preview["model"]} if preview.get("model") else {})}
-            start = time.perf_counter()
-            _, out = self.rt.call("POST", "/v1/library/reorganize", {"consent": consent})
-            written = len(out.get("proposals") or [])
-            row = {"seconds": round(time.perf_counter() - start, 1), "provider": preview["provider"],
-                   "model": preview.get("model"), "catalogue": preview["count"], "proposals": written,
-                   "error": out.get("error"), "counts": out.get("counts")}
-            if out.get("error") == "no_model" and preview["provider"] == "groq" and self.live and not self.groq_off:
-                # A refused call is not a quality result: Groq's free tier rejects one 40-source request.
+            written = row["proposals"]
+            row["error"] = row["reason"]
+            if row["state"] == "WAITING_APPROVAL" and row["provider"] == "groq" and self.live and not self.groq_off:
+                # A refused run is not a quality result: Groq's free tier refused it.
                 self.rt.call("POST", "/v1/providers/groq/settings", {"enabled": False})
                 self.groq_off = True
                 row["retry"] = "groq refused; next round runs with groq turned off"

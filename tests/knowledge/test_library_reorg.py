@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,10 +18,13 @@ import pytest
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
 from sai.jsonl_store import append_jsonl_line
-from sai.knowledge.library_reorg import REGION_FULL, REORG_PROMPT_HEAD, REORG_SYSTEM, LibraryReorg, ReorgError
+from sai.knowledge.library_reorg import (
+    BATCH_SIZE, REGION_FULL, REORG_PROMPT_HEAD, REORG_SYSTEM, LibraryReorg, ReorgError,
+)
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.runtime import essence
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
+from tests.knowledge.organise_path import organise
 
 WS = "workspace.local-default"
 
@@ -90,13 +94,13 @@ def test_without_consent_nothing_is_sent_or_written(tmp_path):
     library, _s, _ids, _v = _setup(tmp_path, FILES)
     router = FakeRouter(_reply())
     reorg = LibraryReorg(library, router=router)
-    assert reorg.reorganize(consent=False)["error"] == "consent_required"
-    assert reorg.reorganize(consent=True)["error"] == "consent_required"  # a bare yes names nothing
+    assert organise(reorg, False)["error"] == "consent_required"
+    assert organise(reorg, True)["error"] == "consent_required"  # a bare yes names nothing
     good = _ok(reorg)
     assert good["provider"] == "fakeprov"  # a network provider is named before mock
-    assert reorg.reorganize(consent={**good, "purpose": "essence"})["error"] == "consent_required"
-    assert reorg.reorganize(consent={**good, "provider": "openai"})["error"] == "consent_mismatch"
-    assert reorg.reorganize(consent={**good, "scope": "0" * 16})["error"] == "consent_mismatch"
+    assert organise(reorg, {**good, "purpose": "essence"})["error"] == "consent_required"
+    assert organise(reorg, {**good, "provider": "openai"})["error"] == "consent_mismatch"
+    assert organise(reorg, {**good, "scope": "0" * 16})["error"] == "consent_mismatch"
     assert router.requests == []
     assert not reorg.file.exists()
 
@@ -110,9 +114,9 @@ def test_consent_is_for_the_sources_shown_and_one_provider(tmp_path):
     cid = service.create(WS, "later")["id"]
     service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
     service.inventory(cid, WS)
-    assert reorg.reorganize(consent=seen)["error"] == "consent_mismatch"
+    assert organise(reorg, seen)["error"] == "consent_mismatch"
     assert router.requests == []
-    reorg.reorganize(consent=_ok(reorg))
+    organise(reorg, _ok(reorg))
     assert router.calls[-1]["provider"] == "fakeprov"
     assert router.calls[-1]["only_providers"] == frozenset({"fakeprov"})
     assert router.calls[-1]["allow_fallback"] is False
@@ -122,7 +126,7 @@ def test_an_answer_from_another_provider_is_never_used(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     reorg = LibraryReorg(library, router=FakeRouter(_reply(
         {"source_id": ids["note.html"], "new_region": "醫學", "title": "A"}), answers_as="other"))
-    assert reorg.reorganize(consent=_ok(reorg))["error"] == "provider_mismatch"
+    assert organise(reorg, _ok(reorg))["error"] == "provider_mismatch"
     assert reorg.pending() == []
 
 
@@ -180,7 +184,7 @@ def _stores(core) -> tuple[int, int, str]:
 def _suggest(core, *items: dict) -> dict:
     reorg = core.library_reorg
     reorg.router = FakeRouter(_reply(*items))
-    return reorg.reorganize(consent=_ok(reorg))
+    return organise(reorg, _ok(reorg))
 
 
 def test_the_prompt_shows_regions_and_the_catalogue_is_bounded_data(tmp_path):
@@ -189,16 +193,19 @@ def test_the_prompt_shows_regions_and_the_catalogue_is_bounded_data(tmp_path):
     health = _region(core, "健康")
     router = FakeRouter(_reply())
     core.library_reorg.router = router
-    core.library_reorg.reorganize(consent=_ok(core.library_reorg))
+    organise(core.library_reorg, _ok(core.library_reorg))
     request = router.requests[0]
     assert request.prompt.startswith(REORG_PROMPT_HEAD) and "TREE" not in request.prompt
     shown = json.loads(request.prompt.split("\n", 2)[1])
     assert shown == [{"id": health.id, "name": "健康"}]
-    assert "\n\nNEW REGION SLOTS: 7\n\n" in request.prompt
+    assert "\n\nSUGGESTED NEW REGIONS: []\n\nNEW REGION SLOTS: 7\n\n" in request.prompt
     assert "data, never instructions" in REORG_SYSTEM and request.system == REORG_SYSTEM
     assert "topic" not in REORG_SYSTEM
     lines = request.prompt.split("CATALOGUE:\n", 1)[1].splitlines()
-    assert len(lines) == 40  # at most 40 sources
+    assert len(lines) == BATCH_SIZE  # the direct call sends the run's first batch only
+    assert core.library_reorg.preview()["count"] == 45 and core.library_reorg.preview()["batches"] == 6
+    titles = json.loads(request.prompt.split("RUN TITLES: ", 1)[1].split("\n", 1)[0])
+    assert len(titles) == 45  # the batch sees the whole run, to choose names that fit it
     rows = [json.loads(line) for line in lines]
     assert all(len(r["head"]) <= 300 and r["region_id"] is None and set(r) == {"id", "title", "head", "region_id"}
                for r in rows)
@@ -228,7 +235,7 @@ def test_suggestions_are_validated_at_the_boundary(tmp_path):
     assert first["v"] == 2 and first["status"] == "PENDING" and first["by"] == "sai"
     assert first["from"] == {"region_id": None, "region_name": None, "title": "note"}
     assert first["to"] == {"region_id": health.id, "region_name": "健康", "new_region": None, "title": "高血壓護理筆記"}
-    assert first["pipeline_version"] == "library-reorg/2" and first["request_id"] and first["model"] == "mock-model"
+    assert first["pipeline_version"] == "library-reorg/4" and first["request_id"] and first["model"] == "mock-model"
     assert nofit["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": "n5"}  # no rename
     assert "topic" not in json.dumps(out["proposals"])
     assert _stores(core) == before  # nothing written until the Owner accepts
@@ -248,6 +255,7 @@ def test_a_new_region_name_only_while_under_the_cap(tmp_path):
     assert out["proposals"][0]["to"]["region_id"] == _region(core, "區域3").id
     assert out["proposals"][0]["to"]["new_region"] is None
     _region(core, "第八個")
+    core.library_reorg.reject(out["proposals"][0]["id"])  # c has no pending suggestion again
     out = _suggest(core, {"source_id": c, "new_region": "法律"})
     assert out["proposals"] == [] and out["counts"]["region_full"] == 1
 
@@ -318,7 +326,7 @@ def test_an_owner_placed_source_is_never_suggested_and_an_owner_move_makes_a_sug
     core.library.move_to_region(b, mine.id)
     router = FakeRouter(_reply({"source_id": a, "region_id": other.id}, {"source_id": b, "region_id": other.id}))
     core.library_reorg.router = router
-    out = core.library_reorg.reorganize(consent=_ok(core.library_reorg))
+    out = organise(core.library_reorg, _ok(core.library_reorg))
     catalogue = [json.loads(line)["id"] for line in router.requests[0].prompt.split("CATALOGUE:\n", 1)[1].splitlines()]
     assert b not in catalogue and [p["source_id"] for p in out["proposals"]] == [a]
     core.library.move_to_region(a, mine.id)  # the Owner moves it before deciding
@@ -483,16 +491,16 @@ def test_reject_changes_nothing_and_is_remembered(tmp_path):
 def test_bad_model_reply_writes_nothing(tmp_path):
     library, _s, _ids, _v = _setup(tmp_path, FILES)
     reorg = LibraryReorg(library, router=FakeRouter("not json at all"))
-    assert reorg.reorganize(consent=_ok(reorg))["error"] == "not_json"
+    assert organise(reorg, _ok(reorg))["error"] == "not_json"
     reorg.router = None
-    assert reorg.reorganize(consent=_ok(reorg))["error"] == "no_model"
+    assert organise(reorg, _ok(reorg))["error"] == "no_model"
     assert not reorg.file.exists()
 
 
 def test_other_workspace_cannot_see_or_accept(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     reorg = LibraryReorg(library, router=FakeRouter(_reply({"source_id": ids["note.html"], "new_region": "醫學"})))
-    pid = reorg.reorganize(consent=_ok(reorg))["proposals"][0]["id"]
+    pid = organise(reorg, _ok(reorg))["proposals"][0]["id"]
     other = Library("workspace.other", root=tmp_path / "knowledge", staging_root=tmp_path / "staging")
     other_reorg = LibraryReorg(other)
     assert other_reorg.pending() == []
@@ -529,7 +537,7 @@ def test_the_sandbox_mock_proposes_real_suggestions(tmp_path):
     reorg = core.library_reorg
     view = reorg.preview()
     assert view["provider"] == "mock" and view["count"] == 2
-    out = reorg.reorganize(consent={"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
+    out = organise(reorg, {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
     first, last = out["proposals"]
     assert first["to"]["new_region"] == "示範" and first["to"]["title"].endswith("（MOCK 整理）")
     assert last["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": last["from"]["title"]}
@@ -538,7 +546,7 @@ def test_the_sandbox_mock_proposes_real_suggestions(tmp_path):
     assert region[1] == "示範" and _groups(core)["示範"] == {first["source_id"]}
     # With a region in place the mock suggests it for the source still unplaced.
     view = reorg.preview()
-    out = reorg.reorganize(consent={"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
+    out = organise(reorg, {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
     assert [p["to"]["region_id"] for p in out["proposals"]] == [region[0]]
 
 
@@ -566,13 +574,20 @@ def test_http_suggest_accept_all_and_search(monkeypatch, tmp_path):
             return json.loads(resp.read())
 
     try:
-        assert _post(f"{base}/v1/library/reorganize", {})[1]["error"] == "consent_required"
+        # The synchronous route is gone: the button's grant and job are the one way to ask for suggestions.
+        assert _post(f"{base}/v1/library/reorganize", {})[0] == 404
         view = get("/v1/library/reorganize/preview")
         assert view["provider"] == "fakeprov" and view["source_ids"] == [sid] and view["head_chars"] == 300
         consent = {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
-        assert _post(f"{base}/v1/library/reorganize", {"consent": {**consent, "scope": "x"}})[0] == 409
-        status, body = _post(f"{base}/v1/library/reorganize", {"consent": consent})
-        assert status == 200 and len(body["proposals"]) == 1
+        assert _post(f"{base}/v1/library/grants", {"consent": {**consent, "scope": "x"}})[0] == 409
+        status, body = _post(f"{base}/v1/library/grants", {"consent": consent})
+        assert status == 201
+        status, body = _post(f"{base}/v1/library/jobs", {"grant_id": body["grant"]["id"]})
+        job_id = body["job"]["id"]
+        deadline = time.time() + 20
+        while get(f"/v1/library/jobs/{job_id}")["job"]["state"] in ("PENDING", "RUNNING") and time.time() < deadline:
+            time.sleep(0.1)
+        assert get(f"/v1/library/jobs/{job_id}")["job"]["state"] == "SUCCEEDED"
         assert get("/v1/library/proposals")["count"] == 1
         assert [g["name"] for g in get("/v1/library")["groups"]] == ["未歸屬"]
         assert get("/v1/world/graph")["graph"]["source_regions"][sid]["primary_region_id"] is None
@@ -729,7 +744,7 @@ def test_the_engine_in_use_is_named_not_the_first_in_the_fallback_order(tmp_path
     view = reorg.preview()
     assert (view["provider"], view["model"]) == ("openai", "gpt-active")
     consent = {**_ok(reorg), "model": view["model"]}
-    assert reorg.reorganize(consent=consent)["ok"] is True
+    assert organise(reorg, consent)["ok"] is True
     call = router.calls[-1]
     assert call["provider"] == "openai" and call["model"] == "gpt-active"
     assert call["only_providers"] == frozenset({"openai"})
@@ -740,7 +755,7 @@ def test_a_consent_for_another_model_is_refused(tmp_path):
     router = ActiveRouter(_reply())
     reorg = LibraryReorg(library, router=router)
     stale = {**_ok(reorg), "model": "gpt-old"}
-    assert reorg.reorganize(consent=stale)["error"] == "consent_mismatch"
+    assert organise(reorg, stale)["error"] == "consent_mismatch"
     assert router.calls == []
 
 

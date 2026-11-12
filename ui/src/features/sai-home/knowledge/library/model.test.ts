@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  batchProgress,
   jobActive,
-  jobNeedsNewRun,
-  jobPhase,
   jobReasonKey,
-  jobRetryable,
+  needsSettings,
   parseLibraryTree,
   providerErrorKey,
+  sourcesWithoutSuggestion,
+  type ReorgBatch,
   proposalChanges,
   quoteLocator,
   reasonKey,
@@ -91,8 +92,8 @@ describe('evidence reasons (LIBRARY-EVIDENCE-001)', () => {
 })
 
 describe('library jobs (LIBRARY-JOBS-001)', () => {
-  const phases = (done: number) => Object.fromEntries(['catalogue', 'provider_call', 'write_proposals']
-    .map((name, i) => [name, { status: i < done ? 'SUCCEEDED' : 'PENDING', attempts: 0, error: null }]))
+  const batch = (status: ReorgBatch['status'], ids: string[], extra: Partial<ReorgBatch> = {}): ReorgBatch =>
+    ({ source_ids: ids, status, reason: null, calls: 0, ...extra })
 
   it('polls only a moving job', () => {
     expect(jobActive({ state: 'PENDING' })).toBe(true)
@@ -101,43 +102,42 @@ describe('library jobs (LIBRARY-JOBS-001)', () => {
     expect(jobActive(null)).toBe(false)
   })
 
-  it('names the phase that is not done yet', () => {
-    expect(jobPhase({ phases: phases(0) })).toBe('catalogue')
-    expect(jobPhase({ phases: phases(1) })).toBe('provider_call')
-    expect(jobPhase({ phases: phases(3) })).toBe('write_proposals')
+  it('counts finished batches out of all', () => {
+    expect(batchProgress({ batches: [batch('done', ['a']), batch('failed', ['b']), batch('pending', ['c'])] }))
+      .toEqual({ done: 2, total: 3 })
+    expect(batchProgress({})).toEqual({ done: 0, total: 0 })
   })
 
-  it('says an unanswered request may have been charged', () => {
-    expect(jobReasonKey({ reason: 'request_sent_no_answer: x', provider_call: { status: 'ambiguous', provider: 'p', model: 'm' } })).toBe('ambiguous')
-    expect(jobReasonKey({ reason: 'token_budget: needs about 9, 1 left', provider_call: { status: 'not_sent', provider: 'p', model: 'm' } })).toBe('token_budget')
-    expect(jobReasonKey({ reason: 'grant_revoked', provider_call: { status: 'not_sent', provider: 'p', model: 'm' } })).toBe('grant_revoked')
-    expect(jobReasonKey({ reason: 'something new', provider_call: { status: 'not_sent', provider: 'p', model: 'm' } })).toBe('other')
+  it('names reasons the Owner can understand', () => {
+    expect(jobReasonKey('request_sent_no_answer: x')).toBe('ambiguous')
+    expect(jobReasonKey('token_budget: needs about 9, 1 left')).toBe('token_budget')
+    expect(jobReasonKey('timed_out')).toBe('timed_out')
+    expect(jobReasonKey('no_free_quota')).toBe('no_free_quota')
+    expect(jobReasonKey('something new')).toBe('other')
   })
 
-  it('offers retry only where the Owner can act', () => {
-    expect(jobRetryable({ state: 'PARTIAL' })).toBe(true)
-    expect(jobRetryable({ state: 'FAILED' })).toBe(true)
-    expect(jobRetryable({ state: 'SUCCEEDED' })).toBe(false)
-    expect(jobRetryable({ state: 'CANCELLED' })).toBe(false)
+  it('lists every source without a suggestion and why', () => {
+    const job = {
+      reason: 'calls_used_up',
+      batches: [batch('done', ['a', 'b'], { missing: ['b'] }), batch('failed', ['c'], { reason: 'timed_out' }),
+        batch('pending', ['d'])],
+    }
+    expect(sourcesWithoutSuggestion(job)).toEqual([
+      { id: 'b', reason: 'no_answer' }, { id: 'c', reason: 'timed_out' }, { id: 'd', reason: 'calls_used_up' }])
+    expect(sourcesWithoutSuggestion({ reason: null, batches: [batch('pending', ['d'])] })).toEqual([{ id: 'd', reason: 'not_run' }])
+    expect(sourcesWithoutSuggestion({ reason: 'batches_failed', batches: [batch('failed', ['e'], { reason: 'provider_error', error_code: 'BILLING_REQUIRED' })] }))
+      .toEqual([{ id: 'e', reason: 'provider_error', code: 'BILLING_REQUIRED' }])
   })
 
-  it('offers a new run, not a dead retry, when the sources changed after consent (acceptance 2026-10-29)', () => {
-    const stopped = { state: 'WAITING_APPROVAL' as const, reason: 'sources_changed' }
-    expect(jobRetryable(stopped)).toBe(false)
-    expect(jobNeedsNewRun(stopped)).toBe(true)
-    expect(jobRetryable({ state: 'WAITING_APPROVAL', reason: 'calls_used_up' })).toBe(true)
-    expect(jobNeedsNewRun({ state: 'FAILED', reason: 'provider_error' })).toBe(false)
-  })
-})
-
-describe('provider errors (Owner 2026-10-28)', () => {
-  it('names a known provider error and falls back for the rest', () => {
-    expect(providerErrorKey('BILLING_REQUIRED')).toBe('BILLING_REQUIRED')
+  it('names a known provider error and sends key or payment errors to Settings', () => {
     expect(providerErrorKey('AUTH_FAILED')).toBe('AUTH_FAILED')
     expect(providerErrorKey('SOMETHING_NEW')).toBe('UNKNOWN')
-    expect(providerErrorKey(null)).toBe('UNKNOWN')
+    expect(providerErrorKey(undefined)).toBe('UNKNOWN')
+    expect(needsSettings('BILLING_REQUIRED') && needsSettings('AUTH_FAILED')).toBe(true)
+    expect(needsSettings('TIMEOUT')).toBe(false)
   })
 })
+
 
 describe('relation candidates (Owner 2026-10-28)', () => {
   it('reads as words, not as concept ids', async () => {

@@ -307,7 +307,7 @@
       "failed": "沒有完成。請確認 Sai 已啟動，再試一次。",
       "retry": "重試"
     },
-    "reorgDisclosure": "這次只用來整理檔案庫。Sai 會把 {{count}} 份由 Sai 上架的來源，連同標題和開頭 300 字，送給 {{provider}}。不會改用其他服務。你自己放的來源不會送出，也不會被移動。原件不會改。這個同意只用在這一次。",
+    "reorgDisclosure": "這次只用來整理檔案庫。Sai 會把 {{count}} 份還沒有建議的來源，連同標題和開頭 300 字，送給 {{provider}}。不會改用其他服務。你自己放的來源不會送出，也不會被移動。原件不會改。這個同意只用在這一次。",
     "reorgChain": "{{provider}}（這個服務模型鏈裡的任一模型：{{chain}}）",
     "reorgConsent": "我同意把上面寫的內容送給模型",
     "reorgStart": "送出並取得提議",
@@ -373,7 +373,7 @@
       }
     },
     "job": {
-      "grantNote": "按下去會建立一個只給這次整理用的授權：只送到上面寫的服務，只能呼叫一次，24 小時內有效，你可以隨時取消。",
+      "grantNote": "按下去會建立一個只給這次整理用的授權：只送到上面寫的服務，最多 {{calls}} 次計費呼叫，24 小時內有效，你可以隨時取消。",
       "state": {
         "PENDING": "排隊中",
         "RUNNING": "整理中",
@@ -383,16 +383,10 @@
         "FAILED": "沒有完成",
         "CANCELLED": "已取消"
       },
-      "phase": {
-        "catalogue": "確認來源",
-        "provider_call": "等模型回覆",
-        "write_proposals": "寫下提議"
-      },
       "reason": {
         "grant_revoked": "授權已經撤銷，所以沒有再送出。",
         "grant_expired": "授權已經過期，所以沒有再送出。",
-        "calls_used_up": "這個授權的呼叫次數用完了。重試會建立一個新的授權。",
-        "sources_changed": "來源在你同意之後變了，所以這次整理停下來。原本的授權只包含當時的來源，不能用在新的來源上，所以不能重試。請看上面現在的來源，重新勾選同意，再開始新的整理。",
+        "calls_used_up": "這次授權的呼叫次數用完了，整理停在這裡。已完成的建議都留著。",
         "provider_unavailable": "授權指定的模型服務現在不能用，所以沒有送出。",
         "egress_host_changed": "模型服務的位址變了，和授權不同，所以沒有送出。",
         "token_budget": "這次需要的量超過授權的上限，所以沒有送出。",
@@ -400,23 +394,44 @@
         "ambiguous": "請求已經送出，但沒有收到回覆，可能已經計費。Sai 不會自動再送；要再試請按重試。",
         "provider_error": "模型服務回了錯誤。",
         "provider_mismatch": "回覆來自別的服務，已經丟掉。",
-        "not_json": "模型的回覆不是提議格式，沒有寫入任何東西。",
+        "not_json": "模型的回答看不懂，沒有寫入任何東西。",
         "write_failed": "提議沒有寫進去。",
         "cancelled": "你取消了這次整理。",
         "model_chain_used_up": "這個服務模型鏈裡的每個模型都沒有額度或暫時不能用，所以沒有完成。Sai 沒有改用別的服務。稍後再按重試。",
-        "other": "沒有完成。"
+        "other": "沒有完成。",
+        "timed_out": "模型逾時，沒有回答。",
+        "no_free_quota": "模型的免費額度用完了，整理停在這裡。已完成的建議都留著。",
+        "batches_failed": "有些批次沒有取得建議。下面列出這些來源和原因。",
+        "outdated_job": "這是舊版的整理工作，不能再執行。請重新整理。"
       },
       "cancel": "取消",
-      "retry": "重試",
-      "newRun": "用現在的來源重新開始",
-      "providerError": "{{engine}} 回了錯誤：{{detail}}（{{code}}）。請到「設定」檢查這個服務；不想用它時，在設定裡把它關掉，下一次就會改用正在運作的模型。",
+      "progress": "已完成 {{done}}／{{total}} 批",
+      "rest": "整理剩下的來源",
+      "without": "有 {{count}} 份來源沒有取得建議。再按一次整理，只會處理這些來源。",
+      "why": {
+        "timed_out": "模型逾時",
+        "calls_used_up": "呼叫次數用完",
+        "not_json": "回答看不懂",
+        "no_free_quota": "免費額度用完",
+        "no_answer": "模型沒有給這份建議",
+        "source_changed": "來源在你同意之後變了，沒有送出",
+        "not_run": "還沒有輪到",
+        "ambiguous": "請求送出後沒有回應，可能已經計費，不會自動再送",
+        "provider_error": "模型服務回了錯誤：{{detail}}（{{code}}）",
+        "model_chain_used_up": "這個服務的模型都不能用",
+        "grant_revoked": "授權已撤銷",
+        "grant_expired": "授權已過期",
+        "cancelled": "你取消了整理",
+        "other": "其他原因"
+      },
+      "settingsHint": "這是金鑰或付款的問題，只有你能處理。請到「設定」檢查這個服務。",
       "errorCode": {
         "BILLING_REQUIRED": "帳戶需要付款或儲值",
         "AUTH_FAILED": "金鑰被拒絕",
         "QUOTA_EXHAUSTED": "額度用完了",
-        "RATE_LIMITED": "請求太頻繁，請稍後再試",
+        "RATE_LIMITED": "請求太頻繁",
         "INVALID_MODEL": "模型名稱不存在或不能用",
-        "TIMEOUT": "等太久沒有回應",
+        "TIMEOUT": "太久沒有回答",
         "NETWORK": "連不上這個服務",
         "PROVIDER_ERROR": "服務那邊發生錯誤",
         "MALFORMED": "回覆的格式不對",
@@ -830,7 +845,8 @@
       "unplacedNoRecord": "未歸屬不是一個區域，所以這裡沒有精華和主張。把來源移到區域後，就會出現在那個區域的頁面。",
       "sourcesHeading": "來源",
       "noSources": "這裡沒有來源。"
-    }
+    },
+    "reorgPlan": "這次分成 {{batches}} 批，每批最多 {{size}} 份。最多 {{calls}} 次計費的模型呼叫：每批一次，回答看不懂時每批最多再試 {{retries}} 次。模型因額度或流量限制拒絕、改由同一服務的下一個模型回答時，被拒絕的那次不計費，也不算在次數裡。授權就是這個次數，不會多用。"
   },
   "growthConsent": {
     "title": "要從這些來源長出知識嗎？",

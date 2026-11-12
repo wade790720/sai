@@ -17,6 +17,12 @@ measures, so by default it activates without a growth grant (SAI396_GROWTH=1 gro
 
   SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE=<dotenv> SAI396_OUT=<result.json> python -m pytest -q -s \
     tests/knowledge/test_sai394_region_formation_accuracy.py -k suggestions
+
+SAI-408 adds test_organise_under_default_limits: the same scoring through the product path (grant for the planned
+calls, background job, the shipped 120 s per-call timeout):
+
+  SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE=<dotenv> SAI408_OUT=<result.json> python -m pytest -q -s \
+    tests/knowledge/test_sai394_region_formation_accuracy.py -k default_limits
 """
 
 from __future__ import annotations
@@ -201,3 +207,83 @@ def test_accepted_placement_suggestions_accuracy(tmp_path):
           f"rounds {[(r.get('proposals'), r.get('placed'), r.get('error')) for r in out['rounds'] or []]}")
     # A run where no suggestion came back measures nothing.
     assert any(r.get("proposals") for r in out["rounds"] or []), out["rounds"]
+
+
+#: SAI-408 bar, written before the run: the same as SAI-396.
+SAI408_BAR = 0.865
+
+
+def _keep_library_timeout(tune):
+    """lb.spawn's scratch config raises library_call_timeout_seconds with the Qwen timeout. SAI-408 measures the
+    shipped per-call timeout, so it is put back to the copied value; the Qwen provider timeout stays raised,
+    which a library call does not use (the router hands each library call the library timeout)."""
+    import yaml
+
+    def tuned(root: Path) -> dict:
+        out = tune(root)
+        path = root / "config" / "models.yaml"
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if out.get("library_timeout_before") is None:
+            cfg.pop("library_call_timeout_seconds", None)
+        else:
+            cfg["library_call_timeout_seconds"] = out["library_timeout_before"]
+        path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        return {**out, "library_timeout_after": cfg.get("library_call_timeout_seconds")}
+
+    return tuned
+
+
+def test_organise_under_default_limits(tmp_path, monkeypatch):
+    """SAI-408: the product path. Each press is the button (grant for the planned calls, background job, the
+    shipped 120 s per-call timeout); accept-all after it is the measuring device. Press again while sources
+    without a suggestion remain and the last press placed something, at most 4 presses."""
+    env_file = os.environ.get("SAI394_ENV_FILE")
+    if not env_file:
+        pytest.skip("set SAI394_ENV_FILE to a dotenv file with DASHSCOPE_API_KEY")
+    corpus, _ = lb.load()
+    if os.environ.get("SAI394_DOCS"):
+        corpus = {**corpus, "docs": corpus["docs"][: int(os.environ["SAI394_DOCS"])]}
+    root = tmp_path / "rt"
+    lb.QWEN_TIMEOUT = int(os.environ.get("SAI394_QWEN_TIMEOUT") or 900)
+    monkeypatch.setattr(lb, "tune_config", _keep_library_timeout(lb.tune_config))
+    proc, base = lb.spawn(root, Path(env_file), tmp_path / "runtime.log")
+    presses = []
+    try:
+        rt = lb.Runtime(base, root)
+        bench = RunByRun(rt, corpus, [], ["qwen"])
+        bench.grow = False  # growth sends nothing; the measured step is the suggestions (as SAI-396)
+        result = bench.run(prepare=True, phases=set())
+
+        def organise() -> None:
+            for _ in range(4):
+                press = lb.press_organise(rt)
+                presses.append(press)
+                if "batches" not in press:
+                    break
+                _, acc = rt.call("POST", "/v1/library/proposals/accept-all", {})
+                press["accepted"] = len(acc.get("accepted") or [])
+                press["placed"] = sum(1 for p in acc.get("accepted") or [] if p.get("region_id"))
+                print(f"\npress {len(presses)}: {press['state']} {press['reason']} calls {press['used_calls']}/"
+                      f"{press['max_calls']} placed {press['placed']} in {press['seconds']} s")
+                if not press["placed"]:
+                    break
+
+        bench.stage("organise", organise)
+        shelves = bench._shelves()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=30)
+        lb.restore_config(root)
+
+    tuning = json.loads((root / "config_tuning.json").read_text(encoding="utf-8"))
+    out = {"ticket": "SAI-408", "isolated_config": tuning, "models": result.get("models"),
+           "stages": bench.stages, "presses": presses, **_score(bench, corpus, shelves),
+           "proposals": _rows(root, "proposals.jsonl"), "source_of": bench.source_of}
+    Path(os.environ.get("SAI408_OUT") or tmp_path / "sai408.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    verdict = "PASS" if out["domain_accuracy"] >= SAI408_BAR else "FAIL"
+    print(f"\nSAI-408 domain accuracy {out['domain_accuracy']:.1%} over {out['shelved']} sources "
+          f"(bar {SAI408_BAR:.1%}: {verdict}); unplaced {len(out['unplaced'])}; library timeout "
+          f"{tuning.get('library_timeout_after')}; presses {[(p.get('state'), p.get('used_calls')) for p in presses]}")
+    assert tuning.get("library_timeout_after") == 120  # the shipped per-call timeout, not a raised one
+    assert presses and "batches" in presses[0], presses

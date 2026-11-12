@@ -253,7 +253,7 @@
     "i_health": "This looks like your own record, so I suggest the \"you\" side, not a shelf. Anything on a shelf is used as general knowledge.",
     "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
     "lgrowc": "This is the only step that sends content off this computer, so I always ask first. Activating without growing Knowledge is fine too.",
-    "ljob": "Reorganizing is an authorized job. It goes only to the service named above and can call it once. It is waiting for you, and nothing has moved.",
+    "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
     "topicReal": "<b>Real data</b>  The description and sources come from your Knowledge. Versions and claims are on the archive's topic page."
   },
   "growth": {

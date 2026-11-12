@@ -33,7 +33,16 @@ from sai.knowledge.library import _one_label
 PROPOSAL_VERSION = 2
 #: A new region past the cap of MAX_DOMAINS regions.
 REGION_FULL = "region_full"
-MAX_CATALOGUE = 40
+#: Sources in one organise run: 15 batches. More sources wait for the next run.
+MAX_CATALOGUE = 120
+#: Sources per model call. Chosen from the SAI-396 run: the slowest fallback answered at most ~11.9 s and
+#: ~290 answer tokens per source, so 8 sources stay under ~95 s of the 120 s per-call timeout
+#: (library_call_timeout_seconds) and ~2,300 of the 4,000 answer tokens below.
+BATCH_SIZE = 8
+#: Characters of each title in RUN TITLES: enough to name the subject, small next to the catalogue.
+RUN_TITLE_CHARS = 60
+#: Billable calls a batch may add after its first: the not_json retry on the same model, then the next model.
+RETRIES_PER_BATCH = 2
 HEAD_CHARS = 300
 #: A region is a broad everyday subject (行銷, 心理學), so its name stays short.
 MAX_REGION_NAME = 8
@@ -47,7 +56,7 @@ NOT_IN_A_NAME = frozenset("→←↔⇒<>＜＞/／|｜:：;；,，、。!！?�
 MAX_TITLE = 80
 PENDING, ACCEPTED, REJECTED, SUPERSEDED = "PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"
 #: Bump when the prompt or the parse rules change; every proposal records it.
-PIPELINE_VERSION = "library-reorg/2"
+PIPELINE_VERSION = "library-reorg/4"
 #: The only purpose this consent covers (ADR-081).
 PURPOSE = "library_reorg"
 
@@ -58,6 +67,10 @@ REORG_SYSTEM = (
     '"reason": "<one short sentence>"}]}. '
     "Use region_id when one of REGIONS fits the source. Use new_region only when no region fits and NEW REGION "
     "SLOTS is above 0; give sources on the same subject the same new name, and use as few new regions as possible. "
+    "RUN TITLES lists every source of this organise run, including sources sent in other requests: choose new "
+    "region names broad enough to hold the whole run within the slots, never two names for one subject. "
+    "A name listed in SUGGESTED NEW REGIONS was already suggested for other sources and is not created yet: "
+    "when it fits, give it as new_region with exactly that name; it takes no new slot. "
     "Set both to null when no region fits. "
     "A new region name is a broad, everyday subject area that anyone recognises at a glance, a noun of 2 to "
     f"{MAX_REGION_NAME} characters, for example 行銷, 心理學, 健康醫療, 投資理財, 程式設計, 設計, 自媒體經營. "
@@ -137,17 +150,63 @@ class LibraryReorg:
 
     # -- the catalogue and the model call -----------------------------------------
 
-    def catalogue(self) -> list[dict[str, Any]]:
-        """At most 40 sources, unplaced ones first. A source the Owner placed never enters."""
+    def catalogue(self, ids: Optional[list[str]] = None) -> list[dict[str, Any]]:
+        """One organise run: at most MAX_CATALOGUE sources. Sources never asked about come first, then unplaced
+        ones. A source the Owner placed never enters, and neither does one with a pending suggestion, so pressing
+        organise again covers only the rest; sources already asked (rejected, refused, left out) go last, so they
+        never hold back sources that were not sent yet.
+        With `ids`: today's rows for those sources (a batch of a run), Owner-placed ones left out."""
         owner = self.library.region_index().owner_placement
-        items = [item for item in self.library.list_sources() if item["id"] not in owner]
-        items.sort(key=lambda item: item["primary_region"] is not None)  # stable: arrival order within each group
+        if ids is None:
+            waiting = {row["source_id"] for row in self.pending()}
+            asked = self.asked()
+            items = [item for item in self.library.list_sources() if item["id"] not in owner and item["id"] not in waiting]
+            # stable: arrival order within each group
+            items.sort(key=lambda item: (item["id"] in asked, item["primary_region"] is not None))
+            items = items[:MAX_CATALOGUE]
+        else:
+            wanted = set(ids)
+            items = [item for item in self.library.list_sources() if item["id"] in wanted and item["id"] not in owner]
         return [{
             "id": item["id"],
             "title": item["title"][:200],
             "head": self.library._text(item["id"]).strip()[:HEAD_CHARS],
             "region_id": (item["primary_region"] or {}).get("id"),
-        } for item in items[:MAX_CATALOGUE]]
+        } for item in items]
+
+    def asked(self) -> set[str]:
+        """Sources a model was already asked about: any suggestion row, or a finished batch of an organise job
+        (jobs.jsonl, written by LibraryJobs next to proposals.jsonl)."""
+        out = {str(row.get("source_id")) for row in self._current().values() if row.get("source_id")}
+        rows, _stats = read_jsonl_safe(self.file.parent / "jobs.jsonl")
+        for job in rows:
+            if isinstance(job, dict) and job.get("kind") == PURPOSE and job.get("workspace_id") == self.library.workspace_id:
+                for batch in job.get("batches") or []:
+                    if batch.get("status") in ("done", "failed"):
+                        out.update(batch.get("source_ids") or [])
+        return out
+
+    @staticmethod
+    def batches(source_ids: list[str]) -> list[list[str]]:
+        return [source_ids[i:i + BATCH_SIZE] for i in range(0, len(source_ids), BATCH_SIZE)]
+
+    def run_titles(self, ids: list[str]) -> list[str]:
+        """Short titles of every source of a run. Each batch sees them, so the names it gives fit the whole run:
+        a batch that saw only its own sources spent the 8 slots on narrow names (SAI-408 measurement)."""
+        wanted = set(ids)
+        return [item["title"][:RUN_TITLE_CHARS] for item in self.library.list_sources() if item["id"] in wanted]
+
+    def suggested_names(self) -> dict[str, str]:
+        """New region names that pending suggestions carry, normalized -> first spelling. The batches of a run
+        (and a later run) share names through them before the Owner accepts any; each one takes a region slot."""
+        from sai.runtime.domain_candidate import normalize_label
+
+        out: dict[str, str] = {}
+        for row in self.pending():
+            name = (row.get("to") or {}).get("new_region")
+            if name:
+                out.setdefault(normalize_label(name), name)
+        return out
 
     def route(self) -> tuple[Optional[str], Optional[str]]:
         """(provider, model) of the engine that is actually answering now (provider_chain.answer_route)."""
@@ -176,62 +235,29 @@ class LibraryReorg:
         rows = self.catalogue()
         ids = [row["id"] for row in rows]
         provider, model = self.route()
+        batches = len(self.batches(ids))
         # ADR-087: the consent is for this provider, any model in this chain.
         return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
                 "purpose": PURPOSE, "provider": provider, "model": model, "chain": self.chain(provider),
-                "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids)}
+                "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids),
+                "batch_size": BATCH_SIZE, "batches": batches, "retries_per_batch": RETRIES_PER_BATCH,
+                "max_calls": batches * (1 + RETRIES_PER_BATCH)}
 
-    def reorganize(self, *, consent: Any) -> dict[str, Any]:
-        """One bounded model call, under a consent for this purpose, this source set and this provider.
-
-        The consent is per request and never stored. If the catalogue or the provider changed
-        since the preview, nothing is sent (consent_mismatch). Only the named provider is ever
-        tried. No model, an error or a reply that is not JSON: nothing is written.
-        """
-        if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
-            return {"ok": False, "error": "consent_required", "proposals": []}
-        rows = self.catalogue()
-        if not rows:
-            return {"ok": True, "error": None, "proposals": [], "counts": {"catalogue": 0}}
-        provider, model = self.route()
-        if provider is None:
-            return {"ok": False, "error": "no_model", "proposals": []}
-        if consent.get("provider") != provider or consent.get("scope") != self.scope([r["id"] for r in rows]):
-            return {"ok": False, "error": "consent_mismatch", "proposals": []}
-        models = consented_models(consent, model, self.chain(provider))
-        if models is None:
-            return {"ok": False, "error": "consent_mismatch", "proposals": []}  # the engine changed since the preview
-        request = self.build_request(rows)
-        from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, used_up, walk_json
-
-        try:
-            response, attempts, stop, parsed = walk_json(
-                self.router, request, provider=provider, models=models, task_type=PURPOSE, parse_fn=parse,
-            )
-        except Exception:  # noqa: BLE001 — a model problem is a refusal, not a crash
-            return {"ok": False, "error": "no_model", "proposals": []}
-        if stop == NOT_JSON or (parsed is None and attempts and attempts[-1].get("error_code") == NOT_JSON):
-            return {"ok": False, "error": NOT_JSON, "proposals": [], "attempts": attempts}
-        if getattr(response, "status", "ok") != "ok":
-            return {"ok": False, "error": CHAIN_USED_UP if used_up(response, attempts) else "no_model",
-                    "proposals": [], "attempts": attempts}
-        if getattr(response, "provider", provider) != provider:
-            return {"ok": False, "error": "provider_mismatch", "proposals": []}  # never used, never written
-        if parsed is None:
-            return {"ok": False, "error": NOT_JSON, "proposals": [], "attempts": attempts}
-        return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
-                           provider=provider, scope=consent["scope"])
-
-    def build_request(self, rows: list[dict[str, Any]]) -> Any:
-        """The one organize request for these catalogue rows (used by the call and by LibraryJobs)."""
+    def build_request(self, rows: list[dict[str, Any]], run_titles: Optional[list[str]] = None) -> Any:
+        """The organize request for these catalogue rows (one batch), with the titles of the whole run."""
         from sai.models.schema import Capability, ModelRequest
         from sai.runtime.domain_formation import MAX_DOMAINS
 
         regions = self.regions()
         shown = [{"id": dom_id, "name": name} for dom_id, name in regions.items()]
+        names = self._names(regions)
+        suggested = [name for norm, name in self.suggested_names().items() if names.resolve(norm) == (None, None)]
         lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
         prompt = (f"{REORG_PROMPT_HEAD}{json.dumps(shown, ensure_ascii=False)}\n\n"
-                  f"NEW REGION SLOTS: {max(MAX_DOMAINS - len(regions), 0)}\n\nCATALOGUE:\n{lines}")
+                  f"SUGGESTED NEW REGIONS: {json.dumps(suggested, ensure_ascii=False)}\n\n"
+                  f"NEW REGION SLOTS: {max(MAX_DOMAINS - len(regions) - len(suggested), 0)}\n\n"
+                  f"RUN TITLES: {json.dumps(run_titles or [row['title'] for row in rows], ensure_ascii=False)}\n\n"
+                  f"CATALOGUE:\n{lines}")
         return ModelRequest(
             prompt=prompt,
             system=REORG_SYSTEM,
@@ -260,7 +286,9 @@ class LibraryReorg:
                   "region_rejected": 0, "ambiguous_name": 0, "unclear_name": 0,
                   "too_long": 0, "unchanged": 0, "repeat": 0, "rejected_before": 0, "no_fit": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
-        new_names: set[str] = set()  # normalized new names this answer already suggested
+        # Normalized new names that already take a slot: pending suggestions (earlier batches and runs) and this
+        # answer's own. The cap rule below is unchanged; it now counts names across the whole run.
+        new_names: set[str] = {norm for norm in self.suggested_names() if names.resolve(norm) == (None, None)}
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
         with self._lock:
@@ -533,4 +561,4 @@ def parse(text: str) -> Optional[list[Any]]:
     return proposals if isinstance(proposals, list) else None
 
 
-__all__ = ["LibraryReorg", "REGION_FULL", "ReorgError", "clear_region_name", "parse"]
+__all__ = ["BATCH_SIZE", "LibraryReorg", "MAX_CATALOGUE", "REGION_FULL", "RETRIES_PER_BATCH", "ReorgError", "clear_region_name", "parse"]
