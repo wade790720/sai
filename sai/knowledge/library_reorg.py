@@ -254,9 +254,9 @@ class LibraryReorg:
 
         by_id = {row["id"]: row for row in rows}
         regions = self.regions()
-        named, rejected_names = self._names(regions)
+        names = self._names(regions)
         counts = {"catalogue": len(rows), "unknown_id": 0, "unknown_region": 0, "region_full": 0,
-                  "region_rejected": 0, "unclear_name": 0,
+                  "region_rejected": 0, "ambiguous_name": 0, "unclear_name": 0,
                   "too_long": 0, "unchanged": 0, "repeat": 0, "rejected_before": 0, "no_fit": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
         new_names: set[str] = set()  # normalized new names this answer already suggested
@@ -294,11 +294,12 @@ class LibraryReorg:
                         counts["unclear_name"] += 1
                         continue
                     norm = normalize_label(new_region)
-                    if norm in named:
-                        region_id, new_region = named[norm], ""
-                    elif norm in rejected_names:
-                        counts["region_rejected"] += 1
+                    found, refusal = names.resolve(norm)
+                    if refusal:
+                        counts[refusal] = counts.get(refusal, 0) + 1
                         continue
+                    if found:
+                        region_id, new_region = found, ""
                     elif norm not in new_names and len(regions) + len(new_names) >= MAX_DOMAINS:
                         counts["region_full"] += 1
                         continue
@@ -375,7 +376,7 @@ class LibraryReorg:
             sid, to = proposal["source_id"], proposal["to"]
             index = self.library.region_index()
             if ((to.get("region_id") and to["region_id"] not in index.names)
-                    or (to.get("new_region") and normalize_label(to["new_region"]) in self._names(index.names)[1])):
+                    or (to.get("new_region") and self._names(index.names).resolve(normalize_label(to["new_region"]))[1] == "region_rejected")):
                 self._supersede(proposal, "region_gone")  # the Owner rejected the region after the suggestion
             primary = index.primary.get(sid)
             title_now = self.library.display_title(sid)
@@ -413,25 +414,26 @@ class LibraryReorg:
         self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": note})
         raise ReorgError("stale", 409)
 
-    def _names(self, regions: dict[str, str]) -> tuple[dict[str, str], set[str]]:
-        """(normalized name -> id of a shown region, names only rejected regions carry). A region answers to its
-        label, its display name and its aliases, as form_or_reinforce and regions_full match them."""
+    def _names(self, regions: dict[str, str]) -> "_RegionNames":
+        """Every name the shown regions answer to: the display name the prompt showed, then the label and aliases
+        (the match form_or_reinforce and regions_full use), plus the names only rejected regions carry."""
         from sai.runtime.domain_candidate import normalize_label
         from sai.vocabulary import REJECTED_STATUS
 
+        out = _RegionNames()
+        for dom_id, name in regions.items():
+            out.shown.setdefault(normalize_label(name), set()).add(dom_id)
         store = self.library.domains
-        named: dict[str, str] = {}
-        rejected: set[str] = set()
         if store is None:
-            return named, rejected
+            return out
         for d in store.list_all(workspace_id=self.library.workspace_id, limit=10**6):
             keys = {normalize_label(n) for n in (d.label, d.display_name or "", *(d.aliases or [])) if n}
             if d.lifecycle == REJECTED_STATUS:
-                rejected |= keys
+                out.rejected |= keys
             elif d.id in regions:
                 for key in keys:
-                    named.setdefault(key, d.id)
-        return named, rejected - set(named)
+                    out.aliases.setdefault(key, set()).add(d.id)
+        return out
 
     def _form(self, name: str, proposal_id: str) -> Optional[str]:
         """The region for an accepted new name: formed, or the existing one with that label. None when a REJECTED
@@ -481,6 +483,23 @@ class LibraryReorg:
     def _append(self, row: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps(row, ensure_ascii=False))
+
+
+class _RegionNames:
+    """Name -> region, for a suggested new name. Never picks one of two regions."""
+
+    def __init__(self) -> None:
+        self.shown: dict[str, set[str]] = {}
+        self.aliases: dict[str, set[str]] = {}
+        self.rejected: set[str] = set()
+
+    def resolve(self, norm: str) -> tuple[Optional[str], Optional[str]]:
+        """(region id, None), (None, refusal) or (None, None) for a really new name. A name the prompt showed
+        wins over any alias; a name two regions share is refused (ambiguous_name)."""
+        ids = self.shown.get(norm) or self.aliases.get(norm)
+        if ids:
+            return (next(iter(ids)), None) if len(ids) == 1 else (None, "ambiguous_name")
+        return (None, "region_rejected") if norm in self.rejected else (None, None)
 
 
 def clear_region_name(name: str) -> bool:

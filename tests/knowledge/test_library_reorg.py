@@ -386,6 +386,55 @@ def test_a_new_name_that_is_a_region_alias_is_that_region(tmp_path):
     assert out["proposals"][0]["to"]["region_id"] == health.id
 
 
+def test_a_shown_name_wins_over_an_alias_and_a_shared_alias_is_refused(tmp_path):
+    core, ids = _placing({**FILES, "drop/n3.html": _html("n3", "x")})
+    a, b, c = ids["note.html"], ids["n2.html"], ids["n3.html"]
+    first = _region(core, "醫學")
+    core.domain_candidates.rename(first.id, new_label="健康醫療")  # 醫學 is now an alias of the first region
+    second = _region(core, "醫療")
+    core.domain_candidates.set_display_name(second.id, name="醫學")  # the prompt shows the second one as 醫學
+    out = _suggest(core, {"source_id": a, "new_region": "醫學"})
+    assert out["proposals"][0]["to"]["region_id"] == second.id  # what the model was shown
+    # An alias of exactly one region is that region.
+    third = _region(core, "烘焙")
+    core.domain_candidates.rename(third.id, new_label="麵包")
+    assert _suggest(core, {"source_id": b, "new_region": "烘焙"})["proposals"][0]["to"]["region_id"] == third.id
+    # Two regions shown under one name: refused, never picked.
+    fourth, fifth = _region(core, "投資"), _region(core, "存錢")
+    for region in (fourth, fifth):
+        core.domain_candidates.set_display_name(region.id, name="理財")
+    out = _suggest(core, {"source_id": c, "new_region": "理財"})
+    assert out["proposals"] == [] and out["counts"]["ambiguous_name"] == 1
+
+
+def test_an_alias_two_regions_carry_is_refused():
+    # The store refuses a rename onto another region's alias, so this is checked on the resolver itself.
+    from sai.knowledge.library_reorg import _RegionNames
+
+    names = _RegionNames()
+    names.shown = {"健康醫療": {"dom_a"}, "儲蓄": {"dom_b"}}
+    names.aliases = {"理財": {"dom_a", "dom_b"}, "醫學": {"dom_a"}}
+    names.rejected = {"法律"}
+    assert names.resolve("理財") == (None, "ambiguous_name")
+    assert names.resolve("醫學") == ("dom_a", None)
+    assert names.resolve("法律") == (None, "region_rejected")
+    assert names.resolve("園藝") == (None, None)
+
+
+def test_a_new_region_name_rejected_after_the_suggestion_supersedes_on_accept(tmp_path):
+    core, ids = _placing(FILES)
+    a = ids["note.html"]
+    (proposal,) = _suggest(core, {"source_id": a, "new_region": "醫學"})["proposals"]
+    late = _region(core, "醫學")  # formed elsewhere, then the Owner rejects it
+    core.domain_candidates.reject(late.id)
+    before = _stores(core)
+    with pytest.raises(ReorgError) as err:
+        core.library_reorg.accept(proposal["id"])
+    assert err.value.code == "stale" and _stores(core) == before
+    assert core.library_reorg._current()[proposal["id"]]["status"] == "SUPERSEDED"
+    assert core.library_reorg.pending() == []
+
+
 def test_reject_changes_nothing_and_is_remembered(tmp_path):
     core, ids = _placing(FILES)
     a = ids["note.html"]
