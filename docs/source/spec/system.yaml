@@ -1,11 +1,22 @@
 system:
   name: Sai
-  version: "0.50"
+  version: "0.51"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-12 (SAI-393, ADR-126): version 0.51. One classification: the
+    region (DomainCandidate) and the placement (DomainPlacement). The library
+    stores no domain and no topic; a source's primary region is derived when
+    read (Owner placement, else most observations, else the oldest region),
+    and 未歸屬 is a display group, not a region. Claims derive their regions
+    from their evidence sources; essence targets a region or a chosen source
+    set; the export path is 區域/來源資料夾/檔名 with no number prefix; nothing
+    is ordered by hand; the star map has two levels. ADR-126 replaces ADR-117
+    and amends ADR-112, ADR-115, ADR-116 and ADR-035; SPEC topics is retired;
+    library_reorg waits for SAI-394. Decided, not built: SAI-383, SAI-389 and
+    SAI-395 to SAI-398 build it. Entries below are history.
     2026-11-12 (SAI-387, ADR-125): version 0.50. Region membership is a
     Domain candidate and a Domain placement. PersonalUniverse no longer
     carries a galaxy list, /v1/universe no longer returns galaxies, and a

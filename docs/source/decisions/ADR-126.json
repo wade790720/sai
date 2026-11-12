@@ -1,0 +1,49 @@
+{
+  "id": "ADR-126",
+  "title": "One classification: regions and placements; the library stores no domains or topics, and a source's primary region is derived when read",
+  "status": "accepted",
+  "date": "2026-11-12",
+  "spec_version": "0.51",
+  "area": "knowledge",
+  "context": "SAI-391 found the same classification stored twice. The library wrote a shelf row per source with a domain name and a topic name (shelves.jsonl, topics.jsonl, order.jsonl). Region formation wrote DomainCandidate and DomainPlacement rows. The two touched once, when Sai copied a region display name onto a new shelf row, and then drifted: an Owner move, an accepted organizing proposal and a region rename each left the library and the star map with different answers. The organizing proposal flow is a second classifier, because it asks a model to name domains freely and can rename regions. Most shelf topics are import folder names or file kinds, not something Sai made. The Owner's direction (2026-11-12): knowledge is not a classification. It is a web of concepts that grows links. A region is a neighbourhood where links are dense, not a container. So Sai keeps one light grouping, the region, and puts its effort into links. ADR-125 already made DomainCandidate the only region. The Owner approved the ten decisions of the SAI-391 report on 2026-11-12.",
+  "decision": "(1) Approach A. The only classification is the region (DomainCandidate, dom_ ids) and the placement (DomainPlacement, knowledge to region, many to many). Region formation is the only automatic writer of both. (2) The one classification is called 區域 (region). 領域 and 主題 are retired as classification layers. (3) The library stores no domain and no topic. A shelf row keeps only what belongs to the source: the Owner's display name and withdrawn. There is no topic registry (tpc_) and no shelf order. 未歸屬 is a display group for a source with no placement. It is not a region, it is not stored, and it takes no region slot. (4) A source's primary region (主區域) is derived when read and never stored: first the latest Owner-attached placement of the source (attach, EXPLICIT_USER_NAMED, observation manual:); else the region with the largest sum of observation_count over the live placements of the source and of its concepts; on a tie, the region created first. The library, its search filter and the folder export read this one result. The source page lists the other regions of the source under 也出現在. (5) Moving a source to another region is one Owner placement (attach), plus detach of the old Owner placement when the old primary region was Owner-attached. Renaming a region is set_display_name on the DomainCandidate. Merging regions is not built. (6) Nothing is ordered by hand. The library lists regions by source count; the star map uses its layout. (7) A claim stores no classification link. Its regions are derived when read: the union of the primary regions of its evidence sources. (8) An essence targets region:<dom_id> or sources:<ids> (a set of sources the person picks). Its members for a region are the sources whose primary region is that region. (9) The folder export and the zip use 區域/來源資料夾/檔名 with no number prefix. 來源資料夾 is the folder the original came from at import, a fact about the original, not a classification. A source with no region goes under 未歸屬/. (10) The star map has two levels: region, then refined documents and concepts. The 星群 layer is not built. (11) The cap of 8 regions stays and belongs to region formation (MAX_DOMAINS). The topic cap of 9 is gone. (12) The organizing proposal flow is to be deleted. Before deletion, SAI-394 measures how well region formation places sources. If the measure misses its bar, the flow is narrowed to suggesting one placement for a source; it never names a domain again.",
+  "consequences": [
+    "Decided 2026-11-12, not built yet. The code still writes shelf rows with domain and topic, topics.jsonl, order.jsonl and organizing proposals until SAI-395 (backend: primary region, library reads one classification), SAI-396 (delete the organizing proposal flow, after SAI-394), SAI-383 (claims, essence and refine counts read regions), SAI-397 (library screens), SAI-389 (star map reads one classification) and SAI-398 (export structure) land. SPEC library_reorg stays as built and waits for SAI-394.",
+    "data/ holds test data only (Owner 2026-11-07). Stored rows are not migrated or rewritten. An old shelf row with domain and topic still loads and its domain and topic are ignored. An old claim_topics row still loads and is skipped.",
+    "A source with no placement shows under 未歸屬. A source whose growth never ran has no concepts and so no placement. That is its true state, not an error, and the 未歸屬 group can be long.",
+    "The person loses grouping by import folder as a classification. 來源資料夾 stays as a source field, a filter and a level of the export.",
+    "There is no Sai feature that renames a source's display name after the organizing proposal flow goes. The Owner still renames a source by hand.",
+    "Folder exports move files on the next pass when the path rule changes. ADR-116 point 5 still protects files the person changed.",
+    "The primary region rule must be computed with one index per read, not a scan per source. This is a requirement on SAI-395, not a measured result."
+  ],
+  "checked_against": [
+    "ADR-035",
+    "ADR-037",
+    "ADR-053",
+    "ADR-062",
+    "ADR-080",
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-089",
+    "ADR-094",
+    "ADR-096",
+    "ADR-103",
+    "ADR-108",
+    "ADR-112",
+    "ADR-115",
+    "ADR-116",
+    "ADR-117",
+    "ADR-118",
+    "ADR-124",
+    "ADR-125"
+  ],
+  "replaces": [
+    "ADR-117",
+    "ADR-112 point 1 (a claim is linked to topics through the shelf of its evidence source; the topic registry) and the consequence that a reorg rename carries the topic id",
+    "ADR-115 point 5 and the consequences that name the star map topic (the count is per region)",
+    "ADR-116 point 4 (domain and topic folders with a two-digit prefix from the shelf order) and point 1 wording (the shelf is the store)"
+  ],
+  "amended": [],
+  "acceptance_note": "SAI-393. Owner approved the ten decisions of docs/reports/2026-11-12-sai-391-single-classification.md section 8 on 2026-11-12. ADR-117 is retired in the same PR. ADR-112, ADR-115 and ADR-116 are amended in the same PR, each with an amended entry. ADR-035 gains point 12 (the primary region rule); its points 1 to 11 are unchanged. ADR-085 point 9, ADR-089 and ADR-096 mention the shelf or reorganize jobs as history or as file location only; they do not state a classification and are not changed."
+}

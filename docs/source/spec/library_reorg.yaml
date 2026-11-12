@@ -23,4 +23,4 @@ library_reorg:
   sandbox: "The sandbox demo provider answers the reorganize prompt with MOCK proposals (sai/sandbox/provider.py scripted_reorg); no model is called."
   ui_path: "Since LIBRARY-JOBS-001 the panel runs organize as a durable job under an Owner grant (library_jobs); POST /v1/library/reorganize stays as the synchronous API with the same consent."
   not_in_scope: "auto-accept; running on every activation; PARA; editing original files; cross-Workspace; drag and drop; more than three levels; a durable Library job (WS-B); evidence status labels (WS-D)."
-
+  pending_retirement: "ADR-126 point 12 (SPEC 0.51): the organizing proposal flow is to be deleted. It stays as built until SAI-394 measures how well region formation places sources. SAI-396 then deletes it, or narrows it to suggesting one placement for a source if the measure misses its bar. Its shelf_identity, past_the_limit and names rules describe the code as built today, not the target classification."

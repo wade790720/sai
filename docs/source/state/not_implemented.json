@@ -1,4 +1,5 @@
 [
+  "Single classification (ADR-126, SPEC 0.51) is decided, not built. The library still writes shelf rows with domain and topic, topics.jsonl, order.jsonl and organizing proposals. Primary region, 未歸屬, region-based claims and essence, the 區域/來源資料夾/檔名 export and the region-grouped library screens wait for SAI-395, SAI-383, SAI-397, SAI-389 and SAI-398. The organizing proposal flow waits for the SAI-394 measure, then SAI-396.",
   "Automatic region clustering is not built. The extractor is not given the word 'galaxy'. A region is a Domain candidate the person confirms. Nothing promotes a Domain candidate into a second galaxy list (ADR-125).",
   "Candidate merge tooling - two spellings of one idea stay two candidates on purpose; an autonomous merger is parked in 創意池",
   "Live candidates in the 3D scene - the canvas is built from a build-time bundle; growth is shown in the Personal Universe panel beside it",
