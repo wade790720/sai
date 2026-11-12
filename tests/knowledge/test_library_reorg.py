@@ -202,6 +202,8 @@ def test_the_prompt_shows_regions_and_the_catalogue_is_bounded_data(tmp_path):
     lines = request.prompt.split("CATALOGUE:\n", 1)[1].splitlines()
     assert len(lines) == BATCH_SIZE  # the direct call sends the run's first batch only
     assert core.library_reorg.preview()["count"] == 45 and core.library_reorg.preview()["batches"] == 6
+    titles = json.loads(request.prompt.split("RUN TITLES: ", 1)[1].split("\n", 1)[0])
+    assert len(titles) == 45  # the batch sees the whole run, to choose names that fit it
     rows = [json.loads(line) for line in lines]
     assert all(len(r["head"]) <= 300 and r["region_id"] is None and set(r) == {"id", "title", "head", "region_id"}
                for r in rows)
@@ -231,7 +233,7 @@ def test_suggestions_are_validated_at_the_boundary(tmp_path):
     assert first["v"] == 2 and first["status"] == "PENDING" and first["by"] == "sai"
     assert first["from"] == {"region_id": None, "region_name": None, "title": "note"}
     assert first["to"] == {"region_id": health.id, "region_name": "健康", "new_region": None, "title": "高血壓護理筆記"}
-    assert first["pipeline_version"] == "library-reorg/3" and first["request_id"] and first["model"] == "mock-model"
+    assert first["pipeline_version"] == "library-reorg/4" and first["request_id"] and first["model"] == "mock-model"
     assert nofit["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": "n5"}  # no rename
     assert "topic" not in json.dumps(out["proposals"])
     assert _stores(core) == before  # nothing written until the Owner accepts

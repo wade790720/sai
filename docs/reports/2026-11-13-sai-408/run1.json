@@ -1,0 +1,6873 @@
+{
+ "ticket": "SAI-408",
+ "isolated_config": {
+  "timeout_before": 60,
+  "timeout_after": 900,
+  "chain": {
+   "GENERAL": [
+    "qwen3.8-max",
+    "qwen3.7-max-preview",
+    "qwen3.7-max-2026-06-08",
+    "qwen3.7-max-2026-05-20",
+    "qwen3.7-max-2026-05-17",
+    "qwen3.6-plus",
+    "qwen3.6-plus-2026-04-02",
+    "qwen3.5-plus-2026-02-15",
+    "qwen3.5-plus",
+    "qwen-max",
+    "deepseek-v4-pro",
+    "deepseek-v4.1-flash",
+    "glm-5.2",
+    "glm-5.1"
+   ],
+   "CODING": [
+    "kimi-k2.7-code",
+    "qwen3.8-max",
+    "qwen3.7-max-preview",
+    "qwen3-coder-flash"
+   ]
+  },
+  "library_timeout_before": 120,
+  "library_timeout_after": 120
+ },
+ "models": {
+  "qwen": {
+   "ok": false,
+   "error": null
+  },
+  "groq": {
+   "ok": false,
+   "error": "off for this run (deferred)"
+  },
+  "isolated_config": {
+   "timeout_before": 60,
+   "timeout_after": 900,
+   "chain": {
+    "GENERAL": [
+     "qwen3.8-max",
+     "qwen3.7-max-preview",
+     "qwen3.7-max-2026-06-08",
+     "qwen3.7-max-2026-05-20",
+     "qwen3.7-max-2026-05-17",
+     "qwen3.6-plus",
+     "qwen3.6-plus-2026-04-02",
+     "qwen3.5-plus-2026-02-15",
+     "qwen3.5-plus",
+     "qwen-max",
+     "deepseek-v4-pro",
+     "deepseek-v4.1-flash",
+     "glm-5.2",
+     "glm-5.1"
+    ],
+    "CODING": [
+     "kimi-k2.7-code",
+     "qwen3.8-max",
+     "qwen3.7-max-preview",
+     "qwen3-coder-flash"
+    ]
+   },
+   "library_timeout_before": 120,
+   "library_timeout_after": 120
+  },
+  "quota_exhausted": [
+   "qwen/qwen3.8-max"
+  ]
+ },
+ "stages": {
+  "import": {
+   "seconds": 18.7,
+   "tokens": {
+    "groq/openai/gpt-oss-120b": {
+     "calls": 1,
+     "input": 84,
+     "output": 16
+    },
+    "groq/allam-2-7b": {
+     "calls": 1,
+     "input": 29,
+     "output": 4
+    },
+    "qwen/deepseek-v4-flash-0731": {
+     "calls": 1,
+     "input": 93,
+     "output": 16
+    },
+    "groq/openai/gpt-oss-20b": {
+     "calls": 1,
+     "input": 84,
+     "output": 16
+    },
+    "groq/qwen/qwen3.8-27b": {
+     "calls": 1,
+     "input": 27,
+     "output": 2
+    },
+    "qwen/deepseek-v4-pro": {
+     "calls": 1,
+     "input": 14,
+     "output": 16
+    },
+    "qwen/deepseek-v4-pro-0813": {
+     "calls": 1,
+     "input": 93,
+     "output": 16
+    },
+    "qwen/deepseek-v4.1-flash": {
+     "calls": 1,
+     "input": 40,
+     "output": 16
+    },
+    "qwen/deepseek-v4.1-flash-1017": {
+     "calls": 1,
+     "input": 40,
+     "output": 3
+    },
+    "qwen/glm-5.1": {
+     "calls": 1,
+     "input": 16,
+     "output": 26
+    },
+    "qwen/glm-5.2": {
+     "calls": 1,
+     "input": 23,
+     "output": 16
+    },
+    "qwen/glm-5.3": {
+     "calls": 1,
+     "input": 23,
+     "output": 16
+    },
+    "qwen/kimi-k2.7-code": {
+     "calls": 1,
+     "input": 22,
+     "output": 18
+    },
+    "qwen/qwen-flash": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    },
+    "qwen/qwen-flash-character": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    },
+    "qwen/qwen-plus-2025-04-28": {
+     "calls": 1,
+     "input": 27,
+     "output": 1
+    },
+    "qwen/qwen-plus-2025-07-14": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    }
+   },
+   "cost_usd": 0.000192,
+   "unpriced": [
+    "groq/allam-2-7b",
+    "qwen/deepseek-v4-flash-0731",
+    "groq/qwen/qwen3.8-27b",
+    "qwen/deepseek-v4-pro-0813",
+    "qwen/deepseek-v4.1-flash",
+    "qwen/deepseek-v4.1-flash-1017",
+    "qwen/glm-5.3",
+    "qwen/kimi-k2.7-code",
+    "qwen/qwen-flash",
+    "qwen/qwen-flash-character",
+    "qwen/qwen-plus-2025-04-28",
+    "qwen/qwen-plus-2025-07-14"
+   ],
+   "error": null,
+   "waited_seconds": 0.0
+  },
+  "activate": {
+   "seconds": 48.6,
+   "tokens": {
+    "qwen/qwen-plus-character": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    },
+    "qwen/qwen-vl-ocr-2025-11-20": {
+     "calls": 1,
+     "input": 23,
+     "output": 2
+    },
+    "qwen/qwen3-coder-flash": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    },
+    "qwen/qwen3-omni-flash": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    },
+    "qwen/qwen3-vl-plus": {
+     "calls": 1,
+     "input": 23,
+     "output": 2
+    },
+    "qwen/qwen3.5-122b-a10b": {
+     "calls": 1,
+     "input": 25,
+     "output": 196
+    },
+    "qwen/qwen3.5-27b": {
+     "calls": 1,
+     "input": 25,
+     "output": 212
+    },
+    "qwen/qwen3.5-35b-a3b": {
+     "calls": 1,
+     "input": 25,
+     "output": 324
+    },
+    "qwen/qwen3.5-397b-a17b": {
+     "calls": 1,
+     "input": 25,
+     "output": 238
+    },
+    "qwen/qwen3.5-flash": {
+     "calls": 1,
+     "input": 25,
+     "output": 191
+    },
+    "qwen/qwen3.5-flash-2026-02-23": {
+     "calls": 1,
+     "input": 25,
+     "output": 196
+    },
+    "qwen/qwen3.5-omni-flash": {
+     "calls": 1,
+     "input": 27,
+     "output": 2
+    },
+    "qwen/qwen3.5-omni-flash-2026-03-15": {
+     "calls": 1,
+     "input": 27,
+     "output": 2
+    },
+    "qwen/qwen3.5-omni-plus": {
+     "calls": 1,
+     "input": 27,
+     "output": 2
+    },
+    "qwen/qwen3.5-omni-plus-2026-03-15": {
+     "calls": 1,
+     "input": 27,
+     "output": 2
+    },
+    "qwen/qwen3.5-plus-2026-04-20": {
+     "calls": 1,
+     "input": 25,
+     "output": 136
+    },
+    "qwen/qwen3.6-27b": {
+     "calls": 1,
+     "input": 25,
+     "output": 142
+    },
+    "qwen/qwen3.6-35b-a3b": {
+     "calls": 1,
+     "input": 25,
+     "output": 142
+    },
+    "qwen/qwen3.6-flash": {
+     "calls": 1,
+     "input": 25,
+     "output": 150
+    },
+    "qwen/qwen3.6-flash-2026-04-16": {
+     "calls": 1,
+     "input": 25,
+     "output": 157
+    },
+    "qwen/qwen3.7-flash": {
+     "calls": 1,
+     "input": 25,
+     "output": 150
+    },
+    "qwen/qwen3.7-flash-2026-07-15": {
+     "calls": 1,
+     "input": 25,
+     "output": 174
+    },
+    "qwen/qwen3.7-max": {
+     "calls": 1,
+     "input": 25,
+     "output": 219
+    },
+    "qwen/qwen3.7-plus": {
+     "calls": 1,
+     "input": 25,
+     "output": 99
+    }
+   },
+   "cost_usd": 0.0,
+   "unpriced": [
+    "qwen/qwen-plus-character",
+    "qwen/qwen-vl-ocr-2025-11-20",
+    "qwen/qwen3-coder-flash",
+    "qwen/qwen3-omni-flash",
+    "qwen/qwen3-vl-plus",
+    "qwen/qwen3.5-122b-a10b",
+    "qwen/qwen3.5-27b",
+    "qwen/qwen3.5-35b-a3b",
+    "qwen/qwen3.5-397b-a17b",
+    "qwen/qwen3.5-flash",
+    "qwen/qwen3.5-flash-2026-02-23",
+    "qwen/qwen3.5-omni-flash",
+    "qwen/qwen3.5-omni-flash-2026-03-15",
+    "qwen/qwen3.5-omni-plus",
+    "qwen/qwen3.5-omni-plus-2026-03-15",
+    "qwen/qwen3.5-plus-2026-04-20",
+    "qwen/qwen3.6-27b",
+    "qwen/qwen3.6-35b-a3b",
+    "qwen/qwen3.6-flash",
+    "qwen/qwen3.6-flash-2026-04-16",
+    "qwen/qwen3.7-flash",
+    "qwen/qwen3.7-flash-2026-07-15",
+    "qwen/qwen3.7-max",
+    "qwen/qwen3.7-plus"
+   ],
+   "error": null,
+   "waited_seconds": 0.0
+  },
+  "organise": {
+   "seconds": 1043.5,
+   "tokens": {
+    "qwen/qwen3.7-plus-2026-05-26": {
+     "calls": 1,
+     "input": 25,
+     "output": 162
+    },
+    "qwen/qwen3.8-2.4t-a95b": {
+     "calls": 1,
+     "input": 63,
+     "output": 22
+    },
+    "qwen/qwen3.8-27b": {
+     "calls": 1,
+     "input": 63,
+     "output": 24
+    },
+    "qwen/qwen3.8-flash": {
+     "calls": 1,
+     "input": 63,
+     "output": 25
+    },
+    "qwen/qwen3.8-max-0902": {
+     "calls": 1,
+     "input": 63,
+     "output": 39
+    },
+    "qwen/qwen3.8-omni-flash": {
+     "calls": 1,
+     "input": 63,
+     "output": 27
+    },
+    "qwen/tongyi-tingwu-slp": {
+     "calls": 1,
+     "input": 23,
+     "output": 1
+    },
+    "qwen/deepseek-v4-pro": {
+     "calls": 17,
+     "input": 22925,
+     "output": 40949
+    }
+   },
+   "cost_usd": 0.10269655000000001,
+   "unpriced": [
+    "qwen/qwen3.7-plus-2026-05-26",
+    "qwen/qwen3.8-2.4t-a95b",
+    "qwen/qwen3.8-27b",
+    "qwen/qwen3.8-flash",
+    "qwen/qwen3.8-max-0902",
+    "qwen/qwen3.8-omni-flash",
+    "qwen/tongyi-tingwu-slp"
+   ],
+   "error": null,
+   "waited_seconds": 0.0
+  }
+ },
+ "presses": [
+  {
+   "seconds": 860.9,
+   "catalogue": 94,
+   "planned_batches": 12,
+   "max_calls": 36,
+   "used_calls": 12,
+   "state": "SUCCEEDED",
+   "reason": null,
+   "result": {
+    "proposals": 92,
+    "counts": {
+     "catalogue": 94,
+     "unknown_id": 0,
+     "unknown_region": 0,
+     "region_full": 0,
+     "region_rejected": 0,
+     "ambiguous_name": 0,
+     "unclear_name": 0,
+     "too_long": 0,
+     "unchanged": 0,
+     "repeat": 0,
+     "rejected_before": 0,
+     "no_fit": 11
+    },
+    "batches_done": 12,
+    "batches_failed": 0
+   },
+   "batches": [
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 99.0,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 76.9,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 73.6,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 66.6,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 67.0,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 63.4,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 67.5,
+     "proposals": 6,
+     "missing": [
+      "source.ingest.col_e77f859dd77128e0f6a3-0049",
+      "source.ingest.col_e77f859dd77128e0f6a3-0053"
+     ],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 69.4,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 50.3,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 85.2,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 76.2,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 56.0,
+     "proposals": 6,
+     "missing": [],
+     "skipped": [],
+     "sources": 6
+    }
+   ],
+   "accepted": 92,
+   "placed": 81
+  },
+  {
+   "seconds": 113.4,
+   "catalogue": 13,
+   "planned_batches": 2,
+   "max_calls": 6,
+   "used_calls": 2,
+   "state": "SUCCEEDED",
+   "reason": null,
+   "result": {
+    "proposals": 8,
+    "counts": {
+     "catalogue": 13,
+     "unknown_id": 0,
+     "unknown_region": 0,
+     "region_full": 0,
+     "region_rejected": 0,
+     "ambiguous_name": 0,
+     "unclear_name": 0,
+     "too_long": 0,
+     "unchanged": 0,
+     "repeat": 0,
+     "rejected_before": 0,
+     "no_fit": 5
+    },
+    "batches_done": 2,
+    "batches_failed": 0
+   },
+   "batches": [
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 74.2,
+     "proposals": 8,
+     "missing": [],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 37.3,
+     "proposals": 0,
+     "missing": [
+      "source.ingest.col_e77f859dd77128e0f6a3-0058",
+      "source.ingest.col_e77f859dd77128e0f6a3-0063",
+      "source.ingest.col_e77f859dd77128e0f6a3-0076",
+      "source.ingest.col_e77f859dd77128e0f6a3-0080",
+      "source.ingest.col_e77f859dd77128e0f6a3-0087"
+     ],
+     "skipped": [],
+     "sources": 5
+    }
+   ],
+   "accepted": 8,
+   "placed": 3
+  },
+  {
+   "seconds": 61.3,
+   "catalogue": 10,
+   "planned_batches": 2,
+   "max_calls": 6,
+   "used_calls": 2,
+   "state": "SUCCEEDED",
+   "reason": null,
+   "result": {
+    "proposals": 2,
+    "counts": {
+     "catalogue": 10,
+     "unknown_id": 0,
+     "unknown_region": 0,
+     "region_full": 0,
+     "region_rejected": 0,
+     "ambiguous_name": 0,
+     "unclear_name": 0,
+     "too_long": 0,
+     "unchanged": 0,
+     "repeat": 0,
+     "rejected_before": 0,
+     "no_fit": 2
+    },
+    "batches_done": 2,
+    "batches_failed": 0
+   },
+   "batches": [
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 36.8,
+     "proposals": 0,
+     "missing": [
+      "source.ingest.col_e77f859dd77128e0f6a3-0012",
+      "source.ingest.col_e77f859dd77128e0f6a3-0027",
+      "source.ingest.col_e77f859dd77128e0f6a3-0036",
+      "source.ingest.col_e77f859dd77128e0f6a3-0049",
+      "source.ingest.col_e77f859dd77128e0f6a3-0053",
+      "source.ingest.col_e77f859dd77128e0f6a3-0058",
+      "source.ingest.col_e77f859dd77128e0f6a3-0063",
+      "source.ingest.col_e77f859dd77128e0f6a3-0076"
+     ],
+     "skipped": [],
+     "sources": 8
+    },
+    {
+     "status": "done",
+     "reason": null,
+     "error_code": null,
+     "model": "deepseek-v4-pro",
+     "calls": 1,
+     "seconds": 22.0,
+     "proposals": 2,
+     "missing": [],
+     "skipped": [],
+     "sources": 2
+    }
+   ],
+   "accepted": 2,
+   "placed": 0
+  }
+ ],
+ "per_doc": [
+  {
+   "doc": "D001",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0016",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D002",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0073",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D004",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0048",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D005",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0091",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D006",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0005",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D007",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0029",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D008",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0070",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D009",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0052",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D010",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0023",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D011",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0038",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D012",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0002",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D013",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0097",
+   "domain": "Farming",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D014",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0059",
+   "domain": "Farming",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D015",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0032",
+   "domain": "Farming",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D016",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0072",
+   "domain": "Farming",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D017",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0004",
+   "domain": "Farming",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D018",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0021",
+   "domain": "Farming",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D019",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0084",
+   "domain": "Compost",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D020",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0040",
+   "domain": "Compost",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D021",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0006",
+   "domain": "Compost",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D022",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0098",
+   "domain": "Compost",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D023",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0051",
+   "domain": "Compost",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D024",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0035",
+   "domain": "Compost",
+   "gold_domain": "園藝",
+   "domain_ok": false
+  },
+  {
+   "doc": "D025",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0020",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D026",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0071",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D027",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0085",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D028",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0039",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D029",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0010",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D030",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0089",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D031",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0061",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D032",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0033",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D033",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0018",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D034",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0074",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D035",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0055",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D036",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0001",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D037",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0083",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D038",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0043",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D039",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0094",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D040",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0026",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D042",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0025",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D043",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0064",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D044",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0009",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D045",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0081",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D046",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0054",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D047",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0046",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D048",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0092",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D049",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0034",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D050",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0014",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D051",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0065",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D052",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0011",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D053",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0060",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D054",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0077",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D055",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0041",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D056",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0096",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D057",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0028",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D058",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0022",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D059",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0068",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D060",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0000",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D061",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0058",
+   "domain": "未歸屬",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D062",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0080",
+   "domain": "未歸屬",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D063",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0045",
+   "domain": "Finance",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D064",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0087",
+   "domain": "未歸屬",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D065",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0027",
+   "domain": "未歸屬",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D066",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0017",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D067",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0075",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D068",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0003",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D069",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0079",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D070",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0063",
+   "domain": "未歸屬",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D071",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0044",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D072",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0093",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D073",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0031",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D074",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0024",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D075",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0066",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D076",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0007",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D077",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0078",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D078",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0062",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D079",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0037",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D080",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0099",
+   "domain": "Photo",
+   "gold_domain": "攝影",
+   "domain_ok": true
+  },
+  {
+   "doc": "D081",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0036",
+   "domain": "未歸屬",
+   "gold_domain": "地方史",
+   "domain_ok": false
+  },
+  {
+   "doc": "D082",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0013",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D083",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0056",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D084",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0069",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D085",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0012",
+   "domain": "未歸屬",
+   "gold_domain": "地方史",
+   "domain_ok": false
+  },
+  {
+   "doc": "D086",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0076",
+   "domain": "未歸屬",
+   "gold_domain": "地方史",
+   "domain_ok": false
+  },
+  {
+   "doc": "D087",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0053",
+   "domain": "未歸屬",
+   "gold_domain": "地方史",
+   "domain_ok": false
+  },
+  {
+   "doc": "D088",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0049",
+   "domain": "未歸屬",
+   "gold_domain": "地方史",
+   "domain_ok": false
+  },
+  {
+   "doc": "D091",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0042",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D093",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0015",
+   "domain": "程式設計",
+   "gold_domain": "程式設計",
+   "domain_ok": true
+  },
+  {
+   "doc": "D095",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0008",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D096",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0067",
+   "domain": "Finance",
+   "gold_domain": "個人理財",
+   "domain_ok": true
+  },
+  {
+   "doc": "D097",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0086",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  },
+  {
+   "doc": "D098",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0095",
+   "domain": "Writing",
+   "gold_domain": "行銷",
+   "domain_ok": false
+  },
+  {
+   "doc": "D099",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0047",
+   "domain": "Baking",
+   "gold_domain": "烘焙",
+   "domain_ok": true
+  },
+  {
+   "doc": "D100",
+   "source": "source.ingest.col_e77f859dd77128e0f6a3-0019",
+   "domain": "Health",
+   "gold_domain": "健康",
+   "domain_ok": true
+  }
+ ],
+ "shelved": 94,
+ "domain_accuracy": 0.6808510638297872,
+ "unplaced": [
+  "D061",
+  "D062",
+  "D064",
+  "D065",
+  "D070",
+  "D081",
+  "D085",
+  "D086",
+  "D087",
+  "D088"
+ ],
+ "domain_pairs": {
+  "precision": 0.9227722772277228,
+  "recall": 0.848816029143898,
+  "f1": 0.8842504743833016
+ },
+ "proposals": [
+  {
+   "v": 2,
+   "id": "prop_42995a5425ad",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0000",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "blue_light_myths"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "Blue light myths and sleep advice"
+   },
+   "reason": "Content discusses sleep and eye health.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.267818+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_2bb7df19f5b5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0001",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Guaranteed 20% returns with IndexMax"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "IndexMax guaranteed returns scam alert"
+   },
+   "reason": "Describes a fraudulent investment scheme.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.281401+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_72c587a841f8",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0002",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "pain_au_chocolat"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Pain au chocolat batons recipe"
+   },
+   "reason": "A baking recipe for pain au chocolat.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.291442+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_efd557a44a7b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0003",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "subject lines that work"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "subject lines that work"
+   },
+   "reason": "Tips for writing effective email subject lines.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.303486+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_1a14833519a1",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0004",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Tomato 嫁接 grafting notes"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "Tomato 嫁接 grafting notes"
+   },
+   "reason": "Describes tomato grafting techniques.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.316077+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_0556e7ab2532",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0005",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Why my sourdough was flat"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Why my sourdough was flat"
+   },
+   "reason": "Troubleshooting flat sourdough loaves.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.327617+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_3e2432717339",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0006",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "worm bin basics"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "Worm composting basics"
+   },
+   "reason": "Guide to starting a worm bin for composting.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.340646+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_be383be1dec1",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0007",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "包圍曝光"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "包圍曝光"
+   },
+   "reason": "Explains exposure bracketing for HDR photography.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:46:35.353713+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_ce9f04b66643",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0008",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "可頌奶油選擇_修訂"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌奶油選擇_修訂"
+   },
+   "reason": "可頌奶油選擇，屬於烘焙領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.773441+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_5695f3f5db42",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0009",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "提交訊息格式"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "提交訊息格式"
+   },
+   "reason": "提交訊息規範，屬程式設計領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.784023+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d21de0046689",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0010",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "記帳 app 比較 notes"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "記帳 app 比較 notes"
+   },
+   "reason": "記帳應用程式比較，屬財務管理領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.793557+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d4de1d39e011",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0011",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "跑者補水"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "跑者補水"
+   },
+   "reason": "跑者補水建議，屬健康領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.803570+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_c06ccda29cf6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0012",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "reason": "歷史鐵道支線，無合適領域對應。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.812570+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_24fa4ee2a1f9",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0013",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "brindle hollow baking handbook"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "brindle hollow baking handbook"
+   },
+   "reason": "酸種麵包手冊，屬烘焙領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.823945+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_0b4d303832fe",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0014",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "coach lin 3-2-1"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "coach lin 3-2-1"
+   },
+   "reason": "跑步訓練計畫，屬健康領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.833331+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_8b1af0beaa90",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0015",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Mocking network calls"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Mocking network calls"
+   },
+   "reason": "模擬網路呼叫測試，屬程式設計領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:47:52.845071+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_ad7524ad504e",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0016",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "old_moss_feeding"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Old Moss sourdough feeding schedule"
+   },
+   "reason": "The source explains sourdough starter maintenance, a baking topic.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.917350+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_86bce996dcb6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0017",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Price increase emails"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "Price increase emails"
+   },
+   "reason": "This source provides tips for writing price increase emails.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.929863+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_9ea8054ede8d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0018",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "rebalancing once a year"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Portfolio rebalancing strategy"
+   },
+   "reason": "The source covers investment portfolio rebalancing, a personal finance topic.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.941372+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_c5e49be3192a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0019",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sleep-myth-4-hours"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "The 4-hour sleep myth"
+   },
+   "reason": "The source examines a claim about sleep duration, which relates to health.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.950879+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_853b5aeac471",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0020",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "the larkspur method"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Larkspur budgeting method"
+   },
+   "reason": "The source describes a percentage-based budgeting method, a finance topic.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.962251+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_34fe6cada24d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0021",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Tomatoes only need two hours of sun"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "Tomato growing myths"
+   },
+   "reason": "The source discusses an unsupported claim about tomato cultivation.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.970757+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_32d93b75e10a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0022",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "午睡長度"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "午睡時間與長度建議"
+   },
+   "reason": "此來源說明午睡的理想時長與時間，屬於健康議題。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:06.988270+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d7e777dcee19",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0023",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "可頌奶油選擇"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌奶油的選擇與使用"
+   },
+   "reason": "此來源介紹可頌製作時奶油的選擇要點，屬於烘焙範疇。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:49:07.001289+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_a1bba450037e",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0024",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "曝光三角"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "曝光三角"
+   },
+   "reason": "曝光三角屬於攝影領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.034726+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_0af3cc8e5ed0",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0025",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "測試覆蓋率目標"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "測試覆蓋率目標"
+   },
+   "reason": "無匹配的既有或建議領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.047787+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_158a2adfc726",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0026",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "flaky test處理"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "flaky test處理"
+   },
+   "reason": "無匹配的既有或建議領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.060320+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_dfe062335140",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0027",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Freemium 轉換率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "Freemium 轉換率"
+   },
+   "reason": "無匹配的既有或建議領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.075394+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_fae50a802995",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0028",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "hollowmere bedroom temperature"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "臥室溫度與睡眠"
+   },
+   "reason": "睡眠研究適合健康領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.092552+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_4e5db500a10b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0029",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "lamination basics"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌摺疊基礎"
+   },
+   "reason": "摺疊麵團屬於烘焙領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.109691+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_11cea14f19c5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0031",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sunny 16 rule"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "陽光十六法則"
+   },
+   "reason": "攝影曝光法則屬於攝影領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.124305+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d35fc333e3e5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0032",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "watering tomatoes in containers"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "盆栽番茄澆水要點"
+   },
+   "reason": "番茄澆水指南適合農業領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:50:14.138192+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7c828e2913f6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0033",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "定期定額"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "定期定額"
+   },
+   "reason": "內容是定期定額投資，屬於財務領域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.776573+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_910472ed9e8a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0034",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "林曉帆321訓練法"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "林曉帆321訓練法"
+   },
+   "reason": "介紹跑步訓練法，歸入健康。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.788120+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_b387b9d7bc72",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0035",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "落葉堆肥"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "落葉堆肥"
+   },
+   "reason": "落葉堆肥說明，屬於堆肥主題。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.800669+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_1d5b59cbc1e7",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0036",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "reason": "港口歷史記錄，無合適區域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.812197+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_ff6efc9f07e2",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0037",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Photo composition checklist"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "Photo composition checklist"
+   },
+   "reason": "攝影構圖技巧，歸入攝影。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.823718+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_92a665c46357",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0038",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "croissant失敗紀錄"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "croissant失敗紀錄"
+   },
+   "reason": "可頌烘焙失敗紀錄，屬於烘焙。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.836245+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_07fff6baafa7",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0039",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "emergency fund sizing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "emergency fund sizing"
+   },
+   "reason": "緊急備用金規模，財務主題。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.845261+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_4d81e92a5ac1",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0040",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "kestrel_hot_composting"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "kestrel_hot_composting"
+   },
+   "reason": "熱堆肥方法，堆肥主題。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:51:21.856234+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_852508362e07",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0041",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sleep pressure and caffeine"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "sleep pressure and caffeine"
+   },
+   "reason": "Covers sleep and caffeine effects on health.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.746289+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7bdff30ff0ef",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0042",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sourdough hydration notes (1)"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Sourdough hydration notes"
+   },
+   "reason": "Sourdough baking technique.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.760819+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_03b752c8e130",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0043",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "tallyrun逾時設定"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "tallyrun逾時設定"
+   },
+   "reason": "程式開發工具逾時設定。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.771332+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_14f3e3c305df",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0044",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Welcome sequence"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "Welcome sequence"
+   },
+   "reason": "No suitable region.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.781836+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_21ec96859f63",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0045",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "價格尾數9"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "價格尾數9"
+   },
+   "reason": "價格策略與財務。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.791841+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_993c8318059c",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0046",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "誤刪分支怎麼救回"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "誤刪分支怎麼救回"
+   },
+   "reason": "程式開發版本控制。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.800814+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_10467bec858d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0047",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "酸種不用餵"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "酸種不用餵"
+   },
+   "reason": "Sourdough baking advice.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.809816+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_68a2a83c230b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0048",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼全麥酸種"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "鷺嶼全麥酸種配方"
+   },
+   "reason": "Baking recipe.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:52:25.820826+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_ef5b6b6d8769",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0051",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "compost_troubleshooting"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "Compost Troubleshooting"
+   },
+   "reason": "It's about troubleshooting compost piles.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:53:33.453146+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_581b5ae34615",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0052",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "croissant_proofing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Croissant Proofing"
+   },
+   "reason": "It describes proofing conditions for croissants.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:53:33.463061+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_e2341180daeb",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0054",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "git_hooks"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Git Hooks"
+   },
+   "reason": "It's about software development with Git hooks.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:53:33.474078+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d470f4376176",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0055",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "index_fund_fees"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Index Fund Fees"
+   },
+   "reason": "It explains fees and tracking error for index funds.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:53:33.485584+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_cfc1816859e8",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0056",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "larkspur household finance guide"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Larkspur Household Finance Guide"
+   },
+   "reason": "It's a household budgeting guide.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:53:33.496584+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_854b5065735e",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0058",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "ondine定價實驗"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "ondine定價實驗"
+   },
+   "reason": "It's a pricing experiment with decoy pricing.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:53:33.508313+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7d123b33cb71",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0059",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "red-dawn-7"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "Growing Red Dawn 7 Cherry Tomatoes"
+   },
+   "reason": "Farming advice for tomato cultivation.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.380685+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_1fffe68783ec",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0060",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Shoe rotation"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "Running Shoe Rotation and Replacement"
+   },
+   "reason": "Health/fitness guidance on shoe rotation.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.390715+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_5097fc859878",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0061",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "why low-cost index funds"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Benefits of Low-Cost Index Funds"
+   },
+   "reason": "Finance advice on investing in index funds.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.402313+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_22c3878afb12",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0062",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "用引導線構圖"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "用引導線構圖"
+   },
+   "reason": "Photo composition using leading lines.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.412953+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_e692e11884c3",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0063",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "電子報退訂率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "電子報退訂率"
+   },
+   "reason": "No suitable region; newsletter unsubscribe rate is not farming, health, finance, baking, writing, compost, photo, or programming.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.439785+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_9d30a9d544a2",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0064",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "branch naming"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Git Branch Naming Conventions"
+   },
+   "reason": "Programming: software version control branch naming.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.451374+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_c84671c632c6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0065",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "easy pace"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "Determining Your Easy Running Pace"
+   },
+   "reason": "Health advice on running easy pace.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.462909+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_e0252eb61d8c",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0066",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "mara quill on iso"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "Mara Quill's ISO Guidelines for Landscape Photography"
+   },
+   "reason": "Photo advice on ISO settings.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:54:43.476476+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_014ba801ca50",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0067",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Rebalancing once a year"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Rebalancing once a year"
+   },
+   "reason": "Investment portfolio rebalancing strategy.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.290962+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_88aa5971f686",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0068",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sleep_log_template"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "sleep_log_template"
+   },
+   "reason": "Sleep log for tracking sleep habits.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.300755+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_e88adf152491",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0069",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "16 週半馬訓練手冊 Half-marathon plan"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "16 週半馬訓練手冊 Half-marathon plan"
+   },
+   "reason": "Half-marathon training plan.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.310767+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_4acc980b1181",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0070",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "可頌的折疊次數"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌的折疊次數"
+   },
+   "reason": "Croissant lamination technique.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.321788+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_476c14119400",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0071",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "拉克斯珀預算法"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "拉克斯珀預算法"
+   },
+   "reason": "Budgeting method dividing income into needs, wants, savings.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.332799+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_80dee42c1e78",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0072",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "番茄裂果"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "番茄裂果"
+   },
+   "reason": "Causes of tomato cracking and blossom end rot.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.342305+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_a20e4cd6d810",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0073",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "老苔酵種照顧筆記"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "老苔酵種照顧筆記"
+   },
+   "reason": "Sourdough starter feeding and care.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.353852+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d27ba9de909a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0074",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "股債配置的簡單法則"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "股債配置的簡單法則"
+   },
+   "reason": "Simple asset allocation rule using age for bond percentage.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:55:34.364885+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_b11e9cd2f373",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0075",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼週報開信率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "電子報行銷：開信率與主旨策略"
+   },
+   "reason": "Covers newsletter open rates, subject line tactics, and sending frequency.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.079508+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_f16cbecd7169",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0076",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "egret isle branch line"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "egret isle branch line"
+   },
+   "reason": "Historical railway line; no matching region.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.089522+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7b527de8ad2c",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0077",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "interval間歇訓練"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "跑步間歇訓練：400m x 8 課表"
+   },
+   "reason": "Running interval training session plan.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.100029+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_302890503eac",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0078",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "mara quill two-thirds rule"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "攝影構圖：Mara Quill 的三分之二法則"
+   },
+   "reason": "Photography composition rule for framing sky vs. land.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.142100+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_1bda767a562b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0079",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "newsletter cadence"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "電子報發行頻率與一致性"
+   },
+   "reason": "Best practices for newsletter sending frequency.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.169566+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_27235026e792",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0080",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "ondine decoy pricing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "ondine decoy pricing"
+   },
+   "reason": "Decoy pricing study on consumer behavior.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.203011+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_2618b089d39d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0081",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "rebase vs merge"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Git Rebase 與 Merge 的使用時機"
+   },
+   "reason": "Git branching and merging best practices.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.213118+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_0df3504e2980",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0083",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "tallyrun guide"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Tallyrun 測試工具使用指南"
+   },
+   "reason": "In-house test runner for Kestrel Labs.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:57:00.226629+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_80d086326bb5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0084",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "廚餘堆肥碳氮比"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "廚餘堆肥碳氮比"
+   },
+   "reason": "內容關於廚餘堆肥的碳氮比與溫度管理，屬於堆肥製作。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.007372+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_9f357557fd5d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0085",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "緊急預備金"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "緊急預備金"
+   },
+   "reason": "內容說明緊急預備金的建議金額與存放方式，屬於個人理財。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.018368+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_8d696aded3bf",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0086",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "跑者補水 (2)"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "跑者補水 (2)"
+   },
+   "reason": "內容提供跑者補充水分與電解質的原則，屬於健康保健。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.030394+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_ec565818df8b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0087",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "annual vs monthly"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "annual vs monthly"
+   },
+   "reason": "內容關於 SaaS 年度與月度訂價策略，未符合現有建議區域。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.041408+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_a57f41efacc4",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0089",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Envelope budgeting"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Envelope budgeting"
+   },
+   "reason": "內容介紹信封預算法，屬於個人理財方法。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.071109+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_a0e0508ec350",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0091",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "levain與發酵時間"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "levain與發酵時間"
+   },
+   "reason": "內容說明酸種麵包的發酵時間與技巧，屬於烘焙。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.086613+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_19ca8a977945",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0092",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "monorepo tagging"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "monorepo tagging"
+   },
+   "reason": "內容說明 Monorepo 中 tag 的命名與分支規則，屬於程式設計。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.120851+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_19e8a8496275",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0093",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "newsletter成長"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "newsletter成長"
+   },
+   "reason": "內容提供電子報訂閱成長的策略，屬於寫作與內容經營。",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:58:17.167344+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_b1a421ca506f",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0094",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "testing pyramid"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "testing pyramid"
+   },
+   "reason": "Software testing practices belong to the programming domain.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:13.695622+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_d325e9727e60",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0095",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Welcome sequence"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "Welcome sequence"
+   },
+   "reason": "Creating a welcome email sequence for newsletters is a writing task.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:13.706128+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7acce40a94b3",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0096",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "睡前三小時"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "睡前三小時"
+   },
+   "reason": "Sleep hygiene tips are directly related to health.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:13.716944+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_fcb4f4d3fe9b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0097",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "紅曦七號番茄"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "紅曦七號番茄"
+   },
+   "reason": "Tomato variety cultivation guidance falls under farming.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:13.726450+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_a3face4368f9",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0098",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "蚯蚓堆肥入門"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "蚯蚓堆肥入門"
+   },
+   "reason": "Worm composting is a specific composting method.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:13.736452+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_2a79d3387534",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0099",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "黃金比例vs三分法"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "黃金比例vs三分法"
+   },
+   "reason": "Composition rules like rule of thirds and golden ratio are core photography knowledge.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:13.746750+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_42995a5425ad",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0000",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "blue_light_myths"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "Blue light myths and sleep advice"
+   },
+   "reason": "Content discusses sleep and eye health.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:16.669369+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_2bb7df19f5b5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0001",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Guaranteed 20% returns with IndexMax"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "IndexMax guaranteed returns scam alert"
+   },
+   "reason": "Describes a fraudulent investment scheme.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:16.797612+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_72c587a841f8",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0002",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "pain_au_chocolat"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Pain au chocolat batons recipe"
+   },
+   "reason": "A baking recipe for pain au chocolat.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:16.882493+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_efd557a44a7b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0003",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "subject lines that work"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "subject lines that work"
+   },
+   "reason": "Tips for writing effective email subject lines.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:16.995393+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_1a14833519a1",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0004",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Tomato 嫁接 grafting notes"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "Tomato 嫁接 grafting notes"
+   },
+   "reason": "Describes tomato grafting techniques.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.162977+00:00",
+   "region_id": "dom_f542de2a4601"
+  },
+  {
+   "v": 2,
+   "id": "prop_0556e7ab2532",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0005",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Why my sourdough was flat"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Why my sourdough was flat"
+   },
+   "reason": "Troubleshooting flat sourdough loaves.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.212557+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_3e2432717339",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0006",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "worm bin basics"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "Worm composting basics"
+   },
+   "reason": "Guide to starting a worm bin for composting.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.292355+00:00",
+   "region_id": "dom_a204b3fd5641"
+  },
+  {
+   "v": 2,
+   "id": "prop_be383be1dec1",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0007",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "包圍曝光"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "包圍曝光"
+   },
+   "reason": "Explains exposure bracketing for HDR photography.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_07be38756eff",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.411574+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_ce9f04b66643",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0008",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "可頌奶油選擇_修訂"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌奶油選擇_修訂"
+   },
+   "reason": "可頌奶油選擇，屬於烘焙領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.450578+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_5695f3f5db42",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0009",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "提交訊息格式"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "提交訊息格式"
+   },
+   "reason": "提交訊息規範，屬程式設計領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.660131+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_d21de0046689",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0010",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "記帳 app 比較 notes"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "記帳 app 比較 notes"
+   },
+   "reason": "記帳應用程式比較，屬財務管理領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.725013+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_d4de1d39e011",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0011",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "跑者補水"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "跑者補水"
+   },
+   "reason": "跑者補水建議，屬健康領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.774430+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_c06ccda29cf6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0012",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "reason": "歷史鐵道支線，無合適領域對應。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.791940+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_24fa4ee2a1f9",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0013",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "brindle hollow baking handbook"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "brindle hollow baking handbook"
+   },
+   "reason": "酸種麵包手冊，屬烘焙領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.854443+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_0b4d303832fe",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0014",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "coach lin 3-2-1"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "coach lin 3-2-1"
+   },
+   "reason": "跑步訓練計畫，屬健康領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.911952+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_8b1af0beaa90",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0015",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Mocking network calls"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Mocking network calls"
+   },
+   "reason": "模擬網路呼叫測試，屬程式設計領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_e15896079518",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:17.965551+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_ad7524ad504e",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0016",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "old_moss_feeding"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Old Moss sourdough feeding schedule"
+   },
+   "reason": "The source explains sourdough starter maintenance, a baking topic.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.035634+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_86bce996dcb6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0017",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Price increase emails"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "Price increase emails"
+   },
+   "reason": "This source provides tips for writing price increase emails.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.089440+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_9ea8054ede8d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0018",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "rebalancing once a year"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Portfolio rebalancing strategy"
+   },
+   "reason": "The source covers investment portfolio rebalancing, a personal finance topic.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.136483+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_c5e49be3192a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0019",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sleep-myth-4-hours"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "The 4-hour sleep myth"
+   },
+   "reason": "The source examines a claim about sleep duration, which relates to health.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.192040+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_853b5aeac471",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0020",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "the larkspur method"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Larkspur budgeting method"
+   },
+   "reason": "The source describes a percentage-based budgeting method, a finance topic.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.252614+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_34fe6cada24d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0021",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Tomatoes only need two hours of sun"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "Tomato growing myths"
+   },
+   "reason": "The source discusses an unsupported claim about tomato cultivation.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.422198+00:00",
+   "region_id": "dom_f542de2a4601"
+  },
+  {
+   "v": 2,
+   "id": "prop_32d93b75e10a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0022",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "午睡長度"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "午睡時間與長度建議"
+   },
+   "reason": "此來源說明午睡的理想時長與時間，屬於健康議題。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.554620+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_d7e777dcee19",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0023",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "可頌奶油選擇"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌奶油的選擇與使用"
+   },
+   "reason": "此來源介紹可頌製作時奶油的選擇要點，屬於烘焙範疇。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_2fe0639466be",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.657896+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_a1bba450037e",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0024",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "曝光三角"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "曝光三角"
+   },
+   "reason": "曝光三角屬於攝影領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.724939+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_0af3cc8e5ed0",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0025",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "測試覆蓋率目標"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "測試覆蓋率目標"
+   },
+   "reason": "無匹配的既有或建議領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.742446+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_158a2adfc726",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0026",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "flaky test處理"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "flaky test處理"
+   },
+   "reason": "無匹配的既有或建議領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.766960+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_dfe062335140",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0027",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Freemium 轉換率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "Freemium 轉換率"
+   },
+   "reason": "無匹配的既有或建議領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.811943+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_fae50a802995",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0028",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "hollowmere bedroom temperature"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "臥室溫度與睡眠"
+   },
+   "reason": "睡眠研究適合健康領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.855645+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_4e5db500a10b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0029",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "lamination basics"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌摺疊基礎"
+   },
+   "reason": "摺疊麵團屬於烘焙領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:18.988787+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_11cea14f19c5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0031",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sunny 16 rule"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "陽光十六法則"
+   },
+   "reason": "攝影曝光法則屬於攝影領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.091913+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_d35fc333e3e5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0032",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "watering tomatoes in containers"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "盆栽番茄澆水要點"
+   },
+   "reason": "番茄澆水指南適合農業領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_529ee204d7f6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.185667+00:00",
+   "region_id": "dom_f542de2a4601"
+  },
+  {
+   "v": 2,
+   "id": "prop_7c828e2913f6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0033",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "定期定額"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "定期定額"
+   },
+   "reason": "內容是定期定額投資，屬於財務領域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.235762+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_910472ed9e8a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0034",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "林曉帆321訓練法"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "林曉帆321訓練法"
+   },
+   "reason": "介紹跑步訓練法，歸入健康。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.301867+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_b387b9d7bc72",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0035",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "落葉堆肥"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "落葉堆肥"
+   },
+   "reason": "落葉堆肥說明，屬於堆肥主題。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.392990+00:00",
+   "region_id": "dom_a204b3fd5641"
+  },
+  {
+   "v": 2,
+   "id": "prop_1d5b59cbc1e7",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0036",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "reason": "港口歷史記錄，無合適區域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.424546+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_ff6efc9f07e2",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0037",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Photo composition checklist"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "Photo composition checklist"
+   },
+   "reason": "攝影構圖技巧，歸入攝影。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.486278+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_92a665c46357",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0038",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "croissant失敗紀錄"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "croissant失敗紀錄"
+   },
+   "reason": "可頌烘焙失敗紀錄，屬於烘焙。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.577337+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_07fff6baafa7",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0039",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "emergency fund sizing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "emergency fund sizing"
+   },
+   "reason": "緊急備用金規模，財務主題。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.658388+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_4d81e92a5ac1",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0040",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "kestrel_hot_composting"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "kestrel_hot_composting"
+   },
+   "reason": "熱堆肥方法，堆肥主題。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_72c58e0240a9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.840938+00:00",
+   "region_id": "dom_a204b3fd5641"
+  },
+  {
+   "v": 2,
+   "id": "prop_852508362e07",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0041",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sleep pressure and caffeine"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "sleep pressure and caffeine"
+   },
+   "reason": "Covers sleep and caffeine effects on health.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:19.924132+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_7bdff30ff0ef",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0042",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sourdough hydration notes (1)"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Sourdough hydration notes"
+   },
+   "reason": "Sourdough baking technique.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.058789+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_03b752c8e130",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0043",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "tallyrun逾時設定"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "tallyrun逾時設定"
+   },
+   "reason": "程式開發工具逾時設定。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.129826+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_14f3e3c305df",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0044",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Welcome sequence"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "Welcome sequence"
+   },
+   "reason": "No suitable region.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.144827+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_21ec96859f63",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0045",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "價格尾數9"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "價格尾數9"
+   },
+   "reason": "價格策略與財務。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.198842+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_993c8318059c",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0046",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "誤刪分支怎麼救回"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "誤刪分支怎麼救回"
+   },
+   "reason": "程式開發版本控制。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.236968+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_10467bec858d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0047",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "酸種不用餵"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "酸種不用餵"
+   },
+   "reason": "Sourdough baking advice.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.280476+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_68a2a83c230b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0048",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼全麥酸種"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "鷺嶼全麥酸種配方"
+   },
+   "reason": "Baking recipe.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_40c859def6b9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.325962+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_ef5b6b6d8769",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0051",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "compost_troubleshooting"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "Compost Troubleshooting"
+   },
+   "reason": "It's about troubleshooting compost piles.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.453624+00:00",
+   "region_id": "dom_a204b3fd5641"
+  },
+  {
+   "v": 2,
+   "id": "prop_581b5ae34615",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0052",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "croissant_proofing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "Croissant Proofing"
+   },
+   "reason": "It describes proofing conditions for croissants.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.509104+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_e2341180daeb",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0054",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "git_hooks"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Git Hooks"
+   },
+   "reason": "It's about software development with Git hooks.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.577122+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_d470f4376176",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0055",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "index_fund_fees"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Index Fund Fees"
+   },
+   "reason": "It explains fees and tracking error for index funds.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.632140+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_cfc1816859e8",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0056",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "larkspur household finance guide"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Larkspur Household Finance Guide"
+   },
+   "reason": "It's a household budgeting guide.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.732668+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_854b5065735e",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0058",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "ondine定價實驗"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "ondine定價實驗"
+   },
+   "reason": "It's a pricing experiment with decoy pricing.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_b9d14403ed6f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.814689+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7d123b33cb71",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0059",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "red-dawn-7"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "Growing Red Dawn 7 Cherry Tomatoes"
+   },
+   "reason": "Farming advice for tomato cultivation.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.898708+00:00",
+   "region_id": "dom_f542de2a4601"
+  },
+  {
+   "v": 2,
+   "id": "prop_1fffe68783ec",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0060",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Shoe rotation"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "Running Shoe Rotation and Replacement"
+   },
+   "reason": "Health/fitness guidance on shoe rotation.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:20.948223+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_5097fc859878",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0061",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "why low-cost index funds"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Benefits of Low-Cost Index Funds"
+   },
+   "reason": "Finance advice on investing in index funds.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.007789+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_22c3878afb12",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0062",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "用引導線構圖"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "用引導線構圖"
+   },
+   "reason": "Photo composition using leading lines.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.074317+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_e692e11884c3",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0063",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "電子報退訂率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "電子報退訂率"
+   },
+   "reason": "No suitable region; newsletter unsubscribe rate is not farming, health, finance, baking, writing, compost, photo, or programming.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.090929+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_9d30a9d544a2",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0064",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "branch naming"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Git Branch Naming Conventions"
+   },
+   "reason": "Programming: software version control branch naming.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.130435+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_c84671c632c6",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0065",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "easy pace"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "Determining Your Easy Running Pace"
+   },
+   "reason": "Health advice on running easy pace.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.226458+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_e0252eb61d8c",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0066",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "mara quill on iso"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "Mara Quill's ISO Guidelines for Landscape Photography"
+   },
+   "reason": "Photo advice on ISO settings.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_41a73ca42136",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.301485+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_014ba801ca50",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0067",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Rebalancing once a year"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Rebalancing once a year"
+   },
+   "reason": "Investment portfolio rebalancing strategy.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.360063+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_88aa5971f686",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0068",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "sleep_log_template"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "sleep_log_template"
+   },
+   "reason": "Sleep log for tracking sleep habits.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.401625+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_e88adf152491",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0069",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "16 週半馬訓練手冊 Half-marathon plan"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "16 週半馬訓練手冊 Half-marathon plan"
+   },
+   "reason": "Half-marathon training plan.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.442625+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_4acc980b1181",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0070",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "可頌的折疊次數"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "可頌的折疊次數"
+   },
+   "reason": "Croissant lamination technique.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.480134+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_476c14119400",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0071",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "拉克斯珀預算法"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "拉克斯珀預算法"
+   },
+   "reason": "Budgeting method dividing income into needs, wants, savings.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.523146+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_80dee42c1e78",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0072",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "番茄裂果"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "番茄裂果"
+   },
+   "reason": "Causes of tomato cracking and blossom end rot.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.559146+00:00",
+   "region_id": "dom_f542de2a4601"
+  },
+  {
+   "v": 2,
+   "id": "prop_a20e4cd6d810",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0073",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "老苔酵種照顧筆記"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "老苔酵種照顧筆記"
+   },
+   "reason": "Sourdough starter feeding and care.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.615168+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_d27ba9de909a",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0074",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "股債配置的簡單法則"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "股債配置的簡單法則"
+   },
+   "reason": "Simple asset allocation rule using age for bond percentage.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_11e1694ac4b6",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.655180+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_b11e9cd2f373",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0075",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼週報開信率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "電子報行銷：開信率與主旨策略"
+   },
+   "reason": "Covers newsletter open rates, subject line tactics, and sending frequency.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.700689+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_f16cbecd7169",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0076",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "egret isle branch line"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "egret isle branch line"
+   },
+   "reason": "Historical railway line; no matching region.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.793201+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7b527de8ad2c",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0077",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "interval間歇訓練"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "跑步間歇訓練：400m x 8 課表"
+   },
+   "reason": "Running interval training session plan.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.849711+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_302890503eac",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0078",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "mara quill two-thirds rule"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "攝影構圖：Mara Quill 的三分之二法則"
+   },
+   "reason": "Photography composition rule for framing sky vs. land.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:21.928224+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_1bda767a562b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0079",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "newsletter cadence"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "電子報發行頻率與一致性"
+   },
+   "reason": "Best practices for newsletter sending frequency.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.017786+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_27235026e792",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0080",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "ondine decoy pricing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "ondine decoy pricing"
+   },
+   "reason": "Decoy pricing study on consumer behavior.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.049304+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_2618b089d39d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0081",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "rebase vs merge"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Git Rebase 與 Merge 的使用時機"
+   },
+   "reason": "Git branching and merging best practices.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.097026+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_0df3504e2980",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0083",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "tallyrun guide"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "Tallyrun 測試工具使用指南"
+   },
+   "reason": "In-house test runner for Kestrel Labs.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_95714880877b",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.160245+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_80d086326bb5",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0084",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "廚餘堆肥碳氮比"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "廚餘堆肥碳氮比"
+   },
+   "reason": "內容關於廚餘堆肥的碳氮比與溫度管理，屬於堆肥製作。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.254930+00:00",
+   "region_id": "dom_a204b3fd5641"
+  },
+  {
+   "v": 2,
+   "id": "prop_9f357557fd5d",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0085",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "緊急預備金"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "緊急預備金"
+   },
+   "reason": "內容說明緊急預備金的建議金額與存放方式，屬於個人理財。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.310685+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_8d696aded3bf",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0086",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "跑者補水 (2)"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "跑者補水 (2)"
+   },
+   "reason": "內容提供跑者補充水分與電解質的原則，屬於健康保健。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.350698+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_ec565818df8b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0087",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "annual vs monthly"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "annual vs monthly"
+   },
+   "reason": "內容關於 SaaS 年度與月度訂價策略，未符合現有建議區域。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.366785+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_a57f41efacc4",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0089",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Envelope budgeting"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Finance",
+    "title": "Envelope budgeting"
+   },
+   "reason": "內容介紹信封預算法，屬於個人理財方法。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.410386+00:00",
+   "region_id": "dom_61e66b8e287f"
+  },
+  {
+   "v": 2,
+   "id": "prop_a0e0508ec350",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0091",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "levain與發酵時間"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Baking",
+    "title": "levain與發酵時間"
+   },
+   "reason": "內容說明酸種麵包的發酵時間與技巧，屬於烘焙。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.457907+00:00",
+   "region_id": "dom_77e04894a839"
+  },
+  {
+   "v": 2,
+   "id": "prop_19ca8a977945",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0092",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "monorepo tagging"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "monorepo tagging"
+   },
+   "reason": "內容說明 Monorepo 中 tag 的命名與分支規則，屬於程式設計。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.556926+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_19e8a8496275",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0093",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "newsletter成長"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "newsletter成長"
+   },
+   "reason": "內容提供電子報訂閱成長的策略，屬於寫作與內容經營。",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_8b90b4bba883",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.605940+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_b1a421ca506f",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0094",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "testing pyramid"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "程式設計",
+    "title": "testing pyramid"
+   },
+   "reason": "Software testing practices belong to the programming domain.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.644953+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_d325e9727e60",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0095",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Welcome sequence"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Writing",
+    "title": "Welcome sequence"
+   },
+   "reason": "Creating a welcome email sequence for newsletters is a writing task.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.719986+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_7acce40a94b3",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0096",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "睡前三小時"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Health",
+    "title": "睡前三小時"
+   },
+   "reason": "Sleep hygiene tips are directly related to health.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.766495+00:00",
+   "region_id": "dom_b14e6f543710"
+  },
+  {
+   "v": 2,
+   "id": "prop_fcb4f4d3fe9b",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0097",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "紅曦七號番茄"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Farming",
+    "title": "紅曦七號番茄"
+   },
+   "reason": "Tomato variety cultivation guidance falls under farming.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.855013+00:00",
+   "region_id": "dom_f542de2a4601"
+  },
+  {
+   "v": 2,
+   "id": "prop_a3face4368f9",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0098",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "蚯蚓堆肥入門"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Compost",
+    "title": "蚯蚓堆肥入門"
+   },
+   "reason": "Worm composting is a specific composting method.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.922039+00:00",
+   "region_id": "dom_a204b3fd5641"
+  },
+  {
+   "v": 2,
+   "id": "prop_2a79d3387534",
+   "job_id": "ljob_9a4d736f5ec0",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0099",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "黃金比例vs三分法"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": "Photo",
+    "title": "黃金比例vs三分法"
+   },
+   "reason": "Composition rules like rule of thirds and golden ratio are core photography knowledge.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_cbad6c13c18f",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "aa9a9353c8371145",
+   "at": "2026-11-12T17:59:22.994685+00:00",
+   "region_id": "dom_435bc06ff99c"
+  },
+  {
+   "v": 2,
+   "id": "prop_231ef4b3833b",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0012",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "reason": "No existing region matches a historical railway line.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.033590+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7609906419e7",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0025",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "測試覆蓋率目標"
+   },
+   "to": {
+    "region_id": "dom_39efe43811e6",
+    "region_name": "程式設計",
+    "new_region": null,
+    "title": "測試覆蓋率目標"
+   },
+   "reason": "Fits region 程式設計 as it's about code coverage goals.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.100044+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_542aecfbeaad",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0026",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "flaky test處理"
+   },
+   "to": {
+    "region_id": "dom_39efe43811e6",
+    "region_name": "程式設計",
+    "new_region": null,
+    "title": "flaky test處理"
+   },
+   "reason": "Fits region 程式設計 as it's about handling flaky tests in CI.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.126276+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_428878eca03b",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0027",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Freemium 轉換率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "Freemium 轉換率"
+   },
+   "reason": "Freemium conversion rate is a business metric, no matching region.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.164428+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_112ba505ea6e",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0036",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "reason": "Historical chronicle of a port, no matching region.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.195647+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_2a187bd25628",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0044",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Welcome sequence"
+   },
+   "to": {
+    "region_id": "dom_193889a48939",
+    "region_name": "Writing",
+    "new_region": null,
+    "title": "Welcome sequence"
+   },
+   "reason": "Welcome email sequence relates to writing and newsletter content.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.234025+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_e645ae825312",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0049",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼港燈塔"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼港燈塔"
+   },
+   "reason": "Lighthouse description, no matching region.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.259102+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_62d54c04ddfc",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0053",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "egret isle harbour fire 1923"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "egret isle harbour fire 1923"
+   },
+   "reason": "Historical fire event, no matching region.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:00:38.292231+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_231ef4b3833b",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0012",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼鐵道支線"
+   },
+   "reason": "No existing region matches a historical railway line.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:16.844385+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_7609906419e7",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0025",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "測試覆蓋率目標"
+   },
+   "to": {
+    "region_id": "dom_39efe43811e6",
+    "region_name": "程式設計",
+    "new_region": null,
+    "title": "測試覆蓋率目標"
+   },
+   "reason": "Fits region 程式設計 as it's about code coverage goals.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:16.890011+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_542aecfbeaad",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0026",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "flaky test處理"
+   },
+   "to": {
+    "region_id": "dom_39efe43811e6",
+    "region_name": "程式設計",
+    "new_region": null,
+    "title": "flaky test處理"
+   },
+   "reason": "Fits region 程式設計 as it's about handling flaky tests in CI.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:17.021977+00:00",
+   "region_id": "dom_39efe43811e6"
+  },
+  {
+   "v": 2,
+   "id": "prop_428878eca03b",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0027",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Freemium 轉換率"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "Freemium 轉換率"
+   },
+   "reason": "Freemium conversion rate is a business metric, no matching region.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:17.040035+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_112ba505ea6e",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0036",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼港百年記事"
+   },
+   "reason": "Historical chronicle of a port, no matching region.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:17.056624+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_2a187bd25628",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0044",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "Welcome sequence"
+   },
+   "to": {
+    "region_id": "dom_193889a48939",
+    "region_name": "Writing",
+    "new_region": null,
+    "title": "Welcome sequence"
+   },
+   "reason": "Welcome email sequence relates to writing and newsletter content.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:17.102279+00:00",
+   "region_id": "dom_193889a48939"
+  },
+  {
+   "v": 2,
+   "id": "prop_e645ae825312",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0049",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "鷺嶼港燈塔"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "鷺嶼港燈塔"
+   },
+   "reason": "Lighthouse description, no matching region.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:17.120355+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_62d54c04ddfc",
+   "job_id": "ljob_4f91248ead74",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0053",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "egret isle harbour fire 1923"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "egret isle harbour fire 1923"
+   },
+   "reason": "Historical fire event, no matching region.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_50dac80b70e9",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "bd38d0601899efe0",
+   "at": "2026-11-12T18:01:17.136891+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_0df9d189b9e9",
+   "job_id": "ljob_6b1f370e9358",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0080",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "ondine decoy pricing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "ondine decoy pricing"
+   },
+   "reason": "No existing region fits decoy pricing marketing study.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_94a713f023c8",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "114835849db09fbb",
+   "at": "2026-11-12T18:02:17.152804+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_f8e1567631ce",
+   "job_id": "ljob_6b1f370e9358",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0087",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "annual vs monthly"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "annual vs monthly"
+   },
+   "reason": "No existing region fits pricing model comparison and churn.",
+   "by": "sai",
+   "status": "PENDING",
+   "request_id": "reorg_94a713f023c8",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "114835849db09fbb",
+   "at": "2026-11-12T18:02:17.173835+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_0df9d189b9e9",
+   "job_id": "ljob_6b1f370e9358",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0080",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "ondine decoy pricing"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "ondine decoy pricing"
+   },
+   "reason": "No existing region fits decoy pricing marketing study.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_94a713f023c8",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "114835849db09fbb",
+   "at": "2026-11-12T18:02:18.828922+00:00"
+  },
+  {
+   "v": 2,
+   "id": "prop_f8e1567631ce",
+   "job_id": "ljob_6b1f370e9358",
+   "source_id": "source.ingest.col_e77f859dd77128e0f6a3-0087",
+   "from": {
+    "region_id": null,
+    "region_name": null,
+    "title": "annual vs monthly"
+   },
+   "to": {
+    "region_id": null,
+    "region_name": null,
+    "new_region": null,
+    "title": "annual vs monthly"
+   },
+   "reason": "No existing region fits pricing model comparison and churn.",
+   "by": "sai",
+   "status": "ACCEPTED",
+   "request_id": "reorg_94a713f023c8",
+   "pipeline_version": "library-reorg/3",
+   "model": "deepseek-v4-pro",
+   "provider": "qwen",
+   "consent_scope": "114835849db09fbb",
+   "at": "2026-11-12T18:02:18.861479+00:00"
+  }
+ ],
+ "source_of": {
+  "D060": "source.ingest.col_e77f859dd77128e0f6a3-0000",
+  "D036": "source.ingest.col_e77f859dd77128e0f6a3-0001",
+  "D012": "source.ingest.col_e77f859dd77128e0f6a3-0002",
+  "D068": "source.ingest.col_e77f859dd77128e0f6a3-0003",
+  "D017": "source.ingest.col_e77f859dd77128e0f6a3-0004",
+  "D006": "source.ingest.col_e77f859dd77128e0f6a3-0005",
+  "D021": "source.ingest.col_e77f859dd77128e0f6a3-0006",
+  "D076": "source.ingest.col_e77f859dd77128e0f6a3-0007",
+  "D095": "source.ingest.col_e77f859dd77128e0f6a3-0008",
+  "D044": "source.ingest.col_e77f859dd77128e0f6a3-0009",
+  "D029": "source.ingest.col_e77f859dd77128e0f6a3-0010",
+  "D052": "source.ingest.col_e77f859dd77128e0f6a3-0011",
+  "D085": "source.ingest.col_e77f859dd77128e0f6a3-0012",
+  "D082": "source.ingest.col_e77f859dd77128e0f6a3-0013",
+  "D050": "source.ingest.col_e77f859dd77128e0f6a3-0014",
+  "D093": "source.ingest.col_e77f859dd77128e0f6a3-0015",
+  "D001": "source.ingest.col_e77f859dd77128e0f6a3-0016",
+  "D066": "source.ingest.col_e77f859dd77128e0f6a3-0017",
+  "D033": "source.ingest.col_e77f859dd77128e0f6a3-0018",
+  "D100": "source.ingest.col_e77f859dd77128e0f6a3-0019",
+  "D025": "source.ingest.col_e77f859dd77128e0f6a3-0020",
+  "D018": "source.ingest.col_e77f859dd77128e0f6a3-0021",
+  "D058": "source.ingest.col_e77f859dd77128e0f6a3-0022",
+  "D010": "source.ingest.col_e77f859dd77128e0f6a3-0023",
+  "D074": "source.ingest.col_e77f859dd77128e0f6a3-0024",
+  "D042": "source.ingest.col_e77f859dd77128e0f6a3-0025",
+  "D040": "source.ingest.col_e77f859dd77128e0f6a3-0026",
+  "D065": "source.ingest.col_e77f859dd77128e0f6a3-0027",
+  "D057": "source.ingest.col_e77f859dd77128e0f6a3-0028",
+  "D007": "source.ingest.col_e77f859dd77128e0f6a3-0029",
+  "D073": "source.ingest.col_e77f859dd77128e0f6a3-0031",
+  "D015": "source.ingest.col_e77f859dd77128e0f6a3-0032",
+  "D032": "source.ingest.col_e77f859dd77128e0f6a3-0033",
+  "D049": "source.ingest.col_e77f859dd77128e0f6a3-0034",
+  "D024": "source.ingest.col_e77f859dd77128e0f6a3-0035",
+  "D081": "source.ingest.col_e77f859dd77128e0f6a3-0036",
+  "D079": "source.ingest.col_e77f859dd77128e0f6a3-0037",
+  "D011": "source.ingest.col_e77f859dd77128e0f6a3-0038",
+  "D028": "source.ingest.col_e77f859dd77128e0f6a3-0039",
+  "D020": "source.ingest.col_e77f859dd77128e0f6a3-0040",
+  "D055": "source.ingest.col_e77f859dd77128e0f6a3-0041",
+  "D091": "source.ingest.col_e77f859dd77128e0f6a3-0042",
+  "D038": "source.ingest.col_e77f859dd77128e0f6a3-0043",
+  "D071": "source.ingest.col_e77f859dd77128e0f6a3-0044",
+  "D063": "source.ingest.col_e77f859dd77128e0f6a3-0045",
+  "D047": "source.ingest.col_e77f859dd77128e0f6a3-0046",
+  "D099": "source.ingest.col_e77f859dd77128e0f6a3-0047",
+  "D004": "source.ingest.col_e77f859dd77128e0f6a3-0048",
+  "D088": "source.ingest.col_e77f859dd77128e0f6a3-0049",
+  "D094": "source.ingest.col_e77f859dd77128e0f6a3-0050",
+  "D023": "source.ingest.col_e77f859dd77128e0f6a3-0051",
+  "D009": "source.ingest.col_e77f859dd77128e0f6a3-0052",
+  "D087": "source.ingest.col_e77f859dd77128e0f6a3-0053",
+  "D046": "source.ingest.col_e77f859dd77128e0f6a3-0054",
+  "D035": "source.ingest.col_e77f859dd77128e0f6a3-0055",
+  "D083": "source.ingest.col_e77f859dd77128e0f6a3-0056",
+  "D041": "source.ingest.col_e77f859dd77128e0f6a3-0057",
+  "D061": "source.ingest.col_e77f859dd77128e0f6a3-0058",
+  "D014": "source.ingest.col_e77f859dd77128e0f6a3-0059",
+  "D053": "source.ingest.col_e77f859dd77128e0f6a3-0060",
+  "D031": "source.ingest.col_e77f859dd77128e0f6a3-0061",
+  "D078": "source.ingest.col_e77f859dd77128e0f6a3-0062",
+  "D070": "source.ingest.col_e77f859dd77128e0f6a3-0063",
+  "D043": "source.ingest.col_e77f859dd77128e0f6a3-0064",
+  "D051": "source.ingest.col_e77f859dd77128e0f6a3-0065",
+  "D075": "source.ingest.col_e77f859dd77128e0f6a3-0066",
+  "D096": "source.ingest.col_e77f859dd77128e0f6a3-0067",
+  "D059": "source.ingest.col_e77f859dd77128e0f6a3-0068",
+  "D084": "source.ingest.col_e77f859dd77128e0f6a3-0069",
+  "D008": "source.ingest.col_e77f859dd77128e0f6a3-0070",
+  "D026": "source.ingest.col_e77f859dd77128e0f6a3-0071",
+  "D016": "source.ingest.col_e77f859dd77128e0f6a3-0072",
+  "D002": "source.ingest.col_e77f859dd77128e0f6a3-0073",
+  "D034": "source.ingest.col_e77f859dd77128e0f6a3-0074",
+  "D067": "source.ingest.col_e77f859dd77128e0f6a3-0075",
+  "D086": "source.ingest.col_e77f859dd77128e0f6a3-0076",
+  "D054": "source.ingest.col_e77f859dd77128e0f6a3-0077",
+  "D077": "source.ingest.col_e77f859dd77128e0f6a3-0078",
+  "D069": "source.ingest.col_e77f859dd77128e0f6a3-0079",
+  "D062": "source.ingest.col_e77f859dd77128e0f6a3-0080",
+  "D045": "source.ingest.col_e77f859dd77128e0f6a3-0081",
+  "D003": "source.ingest.col_e77f859dd77128e0f6a3-0082",
+  "D037": "source.ingest.col_e77f859dd77128e0f6a3-0083",
+  "D019": "source.ingest.col_e77f859dd77128e0f6a3-0084",
+  "D027": "source.ingest.col_e77f859dd77128e0f6a3-0085",
+  "D097": "source.ingest.col_e77f859dd77128e0f6a3-0086",
+  "D064": "source.ingest.col_e77f859dd77128e0f6a3-0087",
+  "D030": "source.ingest.col_e77f859dd77128e0f6a3-0089",
+  "D092": "source.ingest.col_e77f859dd77128e0f6a3-0090",
+  "D005": "source.ingest.col_e77f859dd77128e0f6a3-0091",
+  "D048": "source.ingest.col_e77f859dd77128e0f6a3-0092",
+  "D072": "source.ingest.col_e77f859dd77128e0f6a3-0093",
+  "D039": "source.ingest.col_e77f859dd77128e0f6a3-0094",
+  "D098": "source.ingest.col_e77f859dd77128e0f6a3-0095",
+  "D056": "source.ingest.col_e77f859dd77128e0f6a3-0096",
+  "D013": "source.ingest.col_e77f859dd77128e0f6a3-0097",
+  "D022": "source.ingest.col_e77f859dd77128e0f6a3-0098",
+  "D080": "source.ingest.col_e77f859dd77128e0f6a3-0099"
+ }
+}

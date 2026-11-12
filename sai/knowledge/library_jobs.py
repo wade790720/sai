@@ -214,7 +214,8 @@ class LibraryJobs:
         # The consent screen named preview["max_calls"]: the grant is that, or less if the Owner asks, never more.
         plan_calls = int(preview["max_calls"])
         if max_tokens is None:
-            per_call = max(estimate_tokens(self.reorg.build_request(self.reorg.catalogue(ids)))
+            titles = self.reorg.run_titles(preview["source_ids"])
+            per_call = max(estimate_tokens(self.reorg.build_request(self.reorg.catalogue(ids), titles))
                            for ids in self.reorg.batches(preview["source_ids"])) + PROMPT_SLACK
             max_tokens = plan_calls * per_call
         row = {
@@ -827,7 +828,7 @@ class LibraryJobs:
                     NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
                 job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0], calls=0)
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
-            request = self.reorg.build_request(rows)
+            request = self.reorg.build_request(rows, self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]]))
             tokens = estimate_tokens(request)
             problem = self._budget_problem(grant, tokens)
             if problem:

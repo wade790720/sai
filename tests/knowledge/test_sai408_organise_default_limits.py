@@ -170,9 +170,9 @@ def test_a_timeout_fails_its_batch_keeps_the_others_and_a_second_press_covers_th
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     real = reorg.build_request
 
-    def slow_second(rows):
+    def slow_second(rows, *rest):
         sim.rates["deepseek-v4-pro"] = (20.0, 100.0) if len(sim.calls) == 1 else (9.0, 100.0)
-        return real(rows)
+        return real(rows, *rest)
 
     reorg.build_request = slow_second
     done = _press_organise(jobs, reorg)
@@ -246,6 +246,8 @@ def test_later_batches_see_new_names_suggested_earlier_and_the_cap_holds(tmp_pat
     # The second batch was shown the first batch's names and the slots they took.
     assert "SUGGESTED NEW REGIONS:" in seen[1] and "題10" in seen[1] and "NEW REGION SLOTS: 0" in seen[1]
     assert done["result"]["counts"]["region_full"] == 16
+    # Every batch sees the titles of the whole run (24), not only its own 8.
+    assert all(len(json.loads(p.split("RUN TITLES: ", 1)[1].split("\n", 1)[0])) == 24 for p in seen)
 
 
 @pytest.mark.parametrize("old", [

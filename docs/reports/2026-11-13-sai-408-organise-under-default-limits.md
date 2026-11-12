@@ -57,4 +57,49 @@ not json once: catalogue 40 -> state FAILED reason not_json error None calls [('
 
 ## 三、量測
 
-（量測後填寫。）
+### 第一次（2026-11-13，提交 `bef6d8a7` 的程式）
+
+指令：
+
+```bash
+SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE='<主工作區>/.env.local' SAI408_OUT=<結果.json>   python -m pytest -q -s -p no:cacheprovider tests/knowledge/test_sai394_region_formation_accuracy.py -k default_limits
+```
+
+輸出：
+
+```
+press 1: SUCCEEDED None calls 12/36 placed 81 in 860.9 s
+press 2: SUCCEEDED None calls 2/6 placed 3 in 113.4 s
+press 3: SUCCEEDED None calls 2/6 placed 0 in 61.3 s
+SAI-408 domain accuracy 68.1% over 94 sources (bar 86.5%: FAIL); unplaced 10; library timeout 120; presses [('SUCCEEDED', 12), ('SUCCEEDED', 2), ('SUCCEEDED', 2)]
+1 passed, 2 deselected in 1120.19s (0:18:40)
+```
+
+- **限制這一關過了。** 第一次按下：94 份、12 批、12 次呼叫（上限 36），每批都完成，沒有逾時、沒有截斷、沒有重試。逐份結果在 `docs/reports/2026-11-13-sai-408/run1.json`。
+- 每批秒數（都由 deepseek-v4-pro 回答，首選 qwen3.8-max 沒有免費額度）：99.0、76.9、73.6、66.6、67.0、63.4、67.5、69.4、50.3、85.2、76.2、56.0。最慢 99 秒，是 120 秒的 83%。這比 SAI-396 推得的每份 4.4 秒慢（這次約每份 9 秒），餘裕比預估小。
+- token（整理這一步）：deepseek-v4-pro 17 次（含 1 次服務檢查），輸入 22,925、輸出 40,949。
+- **準確率沒過：68.1%（64/94），門檻 86.5%。** 配對 F1 0.884（精確率 0.923，召回率 0.849）。
+
+| 建議的區域 | 金標 | 份數 | 算對 |
+|---|---|---|---|
+| Baking | 烘焙 | 15 | 是 |
+| Health | 健康 | 15 | 是 |
+| Finance | 個人理財 | 14 | 是 |
+| 程式設計 | 程式設計 | 12 | 是 |
+| Photo | 攝影 | 8 | 是 |
+| Writing | 行銷 | 7 | 否 |
+| Farming | 園藝 | 6 | 否 |
+| Compost | 園藝 | 6 | 否 |
+| 未歸屬 | 行銷 | 5 | 否 |
+| 未歸屬 | 地方史 | 5 | 否 |
+| Finance | 行銷 | 1 | 否 |
+
+- 原因：每一批只看得到自己的 8 份。前幾批照自己看到的命名（同一個園藝主題分成 Farming 與 Compost，行銷的文案文件叫 Writing），第 6 批左右 8 個名額就用完了。之後輪到的地方史與另一半行銷文件沒有名額，只能「沒有合適的區域」，留在未歸屬。SAI-396 一次看 40 份，名稱是整體規劃出來的，所以沒有這個問題。
+- 名稱多半是英文：這一份測試集的檔名是英文，一批 8 份時「多數語言」常是英文。`domain_ok` 把 Baking、Health 等算對，所以這不是失分原因，但畫面上的區域名稱會是英文。
+
+### 第二次：每一批都看得到整次整理的標題
+
+- 改法（提交在第一次之後）：提示加一行 `RUN TITLES`，列出這次整理全部來源的標題（每個最多 60 字）。系統提示要求新名稱夠廣，能在名額內容納整次整理，同一個主題不要兩個名稱。輸出（回答）不變，只多了輸入。
+- 門檻、計分、指令都和第一次相同。
+
+（第二次結果在下面補上。）

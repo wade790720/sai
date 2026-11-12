@@ -39,6 +39,8 @@ MAX_CATALOGUE = 120
 #: ~290 answer tokens per source, so 8 sources stay under ~95 s of the 120 s per-call timeout
 #: (library_call_timeout_seconds) and ~2,300 of the 4,000 answer tokens below.
 BATCH_SIZE = 8
+#: Characters of each title in RUN TITLES: enough to name the subject, small next to the catalogue.
+RUN_TITLE_CHARS = 60
 #: Billable calls a batch may add after its first: the not_json retry on the same model, then the next model.
 RETRIES_PER_BATCH = 2
 HEAD_CHARS = 300
@@ -54,7 +56,7 @@ NOT_IN_A_NAME = frozenset("→←↔⇒<>＜＞/／|｜:：;；,，、。!！?�
 MAX_TITLE = 80
 PENDING, ACCEPTED, REJECTED, SUPERSEDED = "PENDING", "ACCEPTED", "REJECTED", "SUPERSEDED"
 #: Bump when the prompt or the parse rules change; every proposal records it.
-PIPELINE_VERSION = "library-reorg/3"
+PIPELINE_VERSION = "library-reorg/4"
 #: The only purpose this consent covers (ADR-081).
 PURPOSE = "library_reorg"
 
@@ -65,6 +67,8 @@ REORG_SYSTEM = (
     '"reason": "<one short sentence>"}]}. '
     "Use region_id when one of REGIONS fits the source. Use new_region only when no region fits and NEW REGION "
     "SLOTS is above 0; give sources on the same subject the same new name, and use as few new regions as possible. "
+    "RUN TITLES lists every source of this organise run, including sources sent in other requests: choose new "
+    "region names broad enough to hold the whole run within the slots, never two names for one subject. "
     "A name listed in SUGGESTED NEW REGIONS was already suggested for other sources and is not created yet: "
     "when it fits, give it as new_region with exactly that name; it takes no new slot. "
     "Set both to null when no region fits. "
@@ -170,6 +174,12 @@ class LibraryReorg:
     def batches(source_ids: list[str]) -> list[list[str]]:
         return [source_ids[i:i + BATCH_SIZE] for i in range(0, len(source_ids), BATCH_SIZE)]
 
+    def run_titles(self, ids: list[str]) -> list[str]:
+        """Short titles of every source of a run. Each batch sees them, so the names it gives fit the whole run:
+        a batch that saw only its own sources spent the 8 slots on narrow names (SAI-408 measurement)."""
+        wanted = set(ids)
+        return [item["title"][:RUN_TITLE_CHARS] for item in self.library.list_sources() if item["id"] in wanted]
+
     def suggested_names(self) -> dict[str, str]:
         """New region names that pending suggestions carry, normalized -> first spelling. The batches of a run
         (and a later run) share names through them before the Owner accepts any; each one takes a region slot."""
@@ -238,8 +248,7 @@ class LibraryReorg:
         models = consented_models(consent, model, self.chain(provider))
         if models is None:
             return {"ok": False, "error": "consent_mismatch", "proposals": []}  # the engine changed since the preview
-        rows = rows[:BATCH_SIZE]
-        request = self.build_request(rows)
+        request = self.build_request(rows[:BATCH_SIZE], self.run_titles([r["id"] for r in rows]))
         from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, used_up, walk_json
 
         try:
@@ -260,8 +269,8 @@ class LibraryReorg:
         return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
                            provider=provider, scope=consent["scope"])
 
-    def build_request(self, rows: list[dict[str, Any]]) -> Any:
-        """The one organize request for these catalogue rows (used by the call and by LibraryJobs)."""
+    def build_request(self, rows: list[dict[str, Any]], run_titles: Optional[list[str]] = None) -> Any:
+        """The organize request for these catalogue rows (one batch), with the titles of the whole run."""
         from sai.models.schema import Capability, ModelRequest
         from sai.runtime.domain_formation import MAX_DOMAINS
 
@@ -272,7 +281,9 @@ class LibraryReorg:
         lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
         prompt = (f"{REORG_PROMPT_HEAD}{json.dumps(shown, ensure_ascii=False)}\n\n"
                   f"SUGGESTED NEW REGIONS: {json.dumps(suggested, ensure_ascii=False)}\n\n"
-                  f"NEW REGION SLOTS: {max(MAX_DOMAINS - len(regions) - len(suggested), 0)}\n\nCATALOGUE:\n{lines}")
+                  f"NEW REGION SLOTS: {max(MAX_DOMAINS - len(regions) - len(suggested), 0)}\n\n"
+                  f"RUN TITLES: {json.dumps(run_titles or [row['title'] for row in rows], ensure_ascii=False)}\n\n"
+                  f"CATALOGUE:\n{lines}")
         return ModelRequest(
             prompt=prompt,
             system=REORG_SYSTEM,
