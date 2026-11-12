@@ -1,0 +1,18 @@
+[rerank] chess-1: 4 concepts, 3 relations, link pass wrote 0
+[rerank] psych-1: 3 concepts, 2 relations, link pass wrote 0
+[rerank] game-1: 3 concepts, 2 relations, link pass wrote 0
+[rerank] stoic-1: 3 concepts, 0 relations, link pass wrote 0
+[rerank] chess-2: 2 concepts, 3 relations, link pass wrote 1
+[rerank] psych-2: 3 concepts, 0 relations, link pass wrote 3
+[rerank] game-2: 2 concepts, 1 relations, link pass wrote 0
+[rerank] stoic-2: 3 concepts, 3 relations, link pass wrote 3
+[rerank] chess-3: 1 concepts, 0 relations, link pass wrote 0
+[rerank] psych-3: 3 concepts, 3 relations, link pass wrote 1
+[rerank] game-3: 3 concepts, 3 relations, link pass wrote 1
+[rerank] stoic-3: 3 concepts, 1 relations, link pass wrote 0
+[rerank] Q1: 12 notes
+[rerank] Q2: 12 notes
+[rerank] Q3: 12 notes
+[rerank] Q4: 12 notes
+[rerank] Q5: 12 notes
+EXIT=0

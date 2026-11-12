@@ -1,0 +1,3894 @@
+{
+  "approach": "rerank",
+  "run": "r2",
+  "provider": "qwen",
+  "model": "qwen-plus-2025-12-01",
+  "embedding_model": "text-embedding-v4",
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 22.4,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "主動權"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "棄兵開局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "兵型與典型計畫"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.棄兵開局 SUPPORTS concept.主動權"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "主導局面、迫使對方回應的能力， quantified informally as 'one extra useful move'."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Sacrificing a pawn is justified when compensation lies in faster development and"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: concept.兵型與典型計畫"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.兵型與典型計畫->concept.主動權",
+          "reason": "unknown relation_type 'ENABLES' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": []
+      }
+    },
+    {
+      "source": "psych-1",
+      "seconds": 19.1,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "損失趨避"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "框架效應"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.損失趨避 GENERALIZES concept.框架效應"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.損失趨避 APPLIES_TO cand_b01eec108459"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Empirical ratio of psychological impact: loss pain ≈ 2× gain pleasure."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Triggers risk-seeking behavior in the domain of losses."
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 3,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_4ffd633eeff3",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.241,
+            "kept": false
+          },
+          {
+            "new": "cand_4ffd633eeff3",
+            "old": "cand_5307eda9ada7",
+            "score": 0.24,
+            "kept": false
+          },
+          {
+            "new": "cand_4ffd633eeff3",
+            "old": "cand_b01eec108459",
+            "score": 0.222,
+            "kept": false
+          },
+          {
+            "new": "cand_09620472f31d",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.204,
+            "kept": false
+          },
+          {
+            "new": "cand_09620472f31d",
+            "old": "cand_b01eec108459",
+            "score": 0.162,
+            "kept": false
+          },
+          {
+            "new": "cand_09620472f31d",
+            "old": "cand_5307eda9ada7",
+            "score": 0.16,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "game-1",
+      "seconds": 22.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "零和賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "非零和賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "極小化極大定理"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.零和賽局 APPLIES_TO concept.極小化極大定理"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.零和賽局 GENERALIZES concept.非零和賽局"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Defined by constant-sum property: total gains equal total losses."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Empirically predominant in real-world interactions; enables mutually beneficial"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.非零和賽局->合作",
+          "reason": "relation target '合作' does not exist in universe.sai392-rerank — a relation or evidence may not reference an object that is not there"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 4,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 5,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "chess"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_ed8eff202e60",
+            "old": "cand_b01eec108459",
+            "score": 0.516,
+            "kept": true
+          },
+          {
+            "new": "cand_ed8eff202e60",
+            "old": "cand_5307eda9ada7",
+            "score": 0.353,
+            "kept": false
+          },
+          {
+            "new": "cand_ed8eff202e60",
+            "old": "cand_09620472f31d",
+            "score": 0.346,
+            "kept": false
+          },
+          {
+            "new": "cand_ed8eff202e60",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.285,
+            "kept": false
+          },
+          {
+            "new": "cand_ed8eff202e60",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.272,
+            "kept": false
+          },
+          {
+            "new": "cand_8aa4724e223c",
+            "old": "cand_b01eec108459",
+            "score": 0.372,
+            "kept": false
+          },
+          {
+            "new": "cand_8aa4724e223c",
+            "old": "cand_5307eda9ada7",
+            "score": 0.333,
+            "kept": false
+          },
+          {
+            "new": "cand_8aa4724e223c",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.282,
+            "kept": false
+          },
+          {
+            "new": "cand_8aa4724e223c",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.268,
+            "kept": false
+          },
+          {
+            "new": "cand_8aa4724e223c",
+            "old": "cand_09620472f31d",
+            "score": 0.244,
+            "kept": false
+          },
+          {
+            "new": "cand_96d441668dc3",
+            "old": "cand_b01eec108459",
+            "score": 0.239,
+            "kept": false
+          },
+          {
+            "new": "cand_96d441668dc3",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.227,
+            "kept": false
+          },
+          {
+            "new": "cand_96d441668dc3",
+            "old": "cand_09620472f31d",
+            "score": 0.199,
+            "kept": false
+          },
+          {
+            "new": "cand_96d441668dc3",
+            "old": "cand_5307eda9ada7",
+            "score": 0.18,
+            "kept": false
+          },
+          {
+            "new": "cand_96d441668dc3",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.151,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 零和賽局：一種賽局，其中所有參與者的收益總和恆為零；一方的收益等於另一方的損失。\n    passage: 「零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。」\nN2 — 非零和賽局：一種賽局，其中參與者總收益不必然為零；存在合作增益、帕累托改進的可能。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nN3 — 極小化極大定理：在兩人零和賽局中，存在一對混合策略，使每一方都能保證其最壞情況下的最大可能收益（即鞍點解）。\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\n\nEXISTING CONCEPTS:\nX1 — 主動權：一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "stoic-1",
+      "seconds": 27.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "控制二分法"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "看法中介效應"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "過程導向"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "愛比克泰德明確界定可控項（當下判斷與行動）與不可控項（已發生之事、他人想法、結果）。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "困擾源於看法而非事件本身，且看法可被主動改變。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "斯多葛主義者優先關注過程品質，並對結果保持情緒上的中立接受。"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 8,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_09620472f31d",
+            "score": 0.316,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.256,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.249,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_5307eda9ada7",
+            "score": 0.225,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_b01eec108459",
+            "score": 0.219,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_ed8eff202e60",
+            "score": 0.209,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_96d441668dc3",
+            "score": 0.202,
+            "kept": false
+          },
+          {
+            "new": "cand_00cda9f2fa42",
+            "old": "cand_8aa4724e223c",
+            "score": 0.186,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_09620472f31d",
+            "score": 0.399,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.286,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_8aa4724e223c",
+            "score": 0.258,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.23,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_b01eec108459",
+            "score": 0.212,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_96d441668dc3",
+            "score": 0.21,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_ed8eff202e60",
+            "score": 0.209,
+            "kept": false
+          },
+          {
+            "new": "cand_5e25577fc836",
+            "old": "cand_5307eda9ada7",
+            "score": 0.191,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.278,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_ed8eff202e60",
+            "score": 0.274,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.259,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_8aa4724e223c",
+            "score": 0.25,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_09620472f31d",
+            "score": 0.244,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_5307eda9ada7",
+            "score": 0.238,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_b01eec108459",
+            "score": 0.221,
+            "kept": false
+          },
+          {
+            "new": "cand_8599bd28a451",
+            "old": "cand_96d441668dc3",
+            "score": 0.211,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "chess-2",
+      "seconds": 25.8,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "時間壓力效應"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "錯誤連鎖反應"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "局面重置策略"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Even grandmasters commit blatant blunders under time pressure due to shallow cal"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "A single major error frequently precipitates a second, riskier error aimed at im"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert coaching prescribes physical and cognitive reset (standing, breathing, re"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.時間壓力效應->concept.錯誤連鎖反應",
+          "reason": "unknown relation_type 'TRIGGERS' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 3,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 8,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.38,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_b01eec108459",
+            "score": 0.351,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.33,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_8599bd28a451",
+            "score": 0.307,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_09620472f31d",
+            "score": 0.288,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_5e25577fc836",
+            "score": 0.285,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.255,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_96d441668dc3",
+            "score": 0.218,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_8aa4724e223c",
+            "score": 0.204,
+            "kept": false
+          },
+          {
+            "new": "cand_2906c40067ec",
+            "old": "cand_5307eda9ada7",
+            "score": 0.193,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_5e25577fc836",
+            "score": 0.453,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_5307eda9ada7",
+            "score": 0.428,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.381,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_b01eec108459",
+            "score": 0.372,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.353,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_ed8eff202e60",
+            "score": 0.291,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_09620472f31d",
+            "score": 0.29,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_8aa4724e223c",
+            "score": 0.27,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.233,
+            "kept": false
+          },
+          {
+            "new": "cand_53cd8f931742",
+            "old": "cand_96d441668dc3",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_8599bd28a451",
+            "score": 0.488,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_b01eec108459",
+            "score": 0.42,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_5307eda9ada7",
+            "score": 0.393,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_5e25577fc836",
+            "score": 0.386,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.385,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.33,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_09620472f31d",
+            "score": 0.281,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.276,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_8aa4724e223c",
+            "score": 0.256,
+            "kept": false
+          },
+          {
+            "new": "cand_3a91979c0b72",
+            "old": "cand_96d441668dc3",
+            "score": 0.238,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "psych-2",
+      "seconds": 33.4,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "注意力窄化"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "失常"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "生理反應重解讀"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.注意力窄化 SPECIALIZES cand_2906c40067ec"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.生理反應重解讀 APPLIES_TO cand_5e25577fc836"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "High pressure reduces working memory capacity, causing reliance on habit and int"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert performance breakdown under pressure stems from conscious monitoring of a"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reinterpreting physiological arousal as excitement — not anxiety — improves perf"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_5e25577fc836"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.失常->cand_5e25577fc836",
+          "reason": "unknown relation_type 'IS_A' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 6,
+      "existing_shown_other_region": 5,
+      "other_region_concepts": 12,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "stoic"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_2906c40067ec",
+            "score": 0.394,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_09620472f31d",
+            "score": 0.353,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_3a91979c0b72",
+            "score": 0.275,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.274,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_8599bd28a451",
+            "score": 0.258,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.236,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_5e25577fc836",
+            "score": 0.233,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.209,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_8aa4724e223c",
+            "score": 0.197,
+            "kept": false
+          },
+          {
+            "new": "cand_0c2dc4e175d1",
+            "old": "cand_53cd8f931742",
+            "score": 0.186,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_8599bd28a451",
+            "score": 0.314,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.303,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_2906c40067ec",
+            "score": 0.301,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_3a91979c0b72",
+            "score": 0.255,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_5e25577fc836",
+            "score": 0.239,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.233,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.229,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_09620472f31d",
+            "score": 0.201,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_53cd8f931742",
+            "score": 0.189,
+            "kept": false
+          },
+          {
+            "new": "cand_5d1099358dad",
+            "old": "cand_b01eec108459",
+            "score": 0.175,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_5e25577fc836",
+            "score": 0.54,
+            "kept": true
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_3a91979c0b72",
+            "score": 0.383,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_09620472f31d",
+            "score": 0.356,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_8599bd28a451",
+            "score": 0.35,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.345,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.287,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_53cd8f931742",
+            "score": 0.253,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.245,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_b01eec108459",
+            "score": 0.226,
+            "kept": false
+          },
+          {
+            "new": "cand_ba69a31dc7b1",
+            "old": "cand_2906c40067ec",
+            "score": 0.208,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 注意力窄化：高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。\n    passage: 「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\nN2 — 失常：壓力下專家對本已自動化的動作進行過度有意識監控，導致表現下降的現象。\n    passage: 「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\nN3 — 生理反應重解讀：將壓力引發的生理喚醒（如心跳加快）主觀解讀為興奮而非焦慮，從而改善表現的調節策略。\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\n\nEXISTING CONCEPTS:\nX1 — 看法中介效應：事件本身不直接引發情緒困擾，而是個體對事件的解釋性看法（judgment）作為必要中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」",
+        "raw": "{\"relations\": [{\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"APPLIES_TO\", \"notes\": \"生理反應重解讀是看法中介效應在壓力情境中的具體應用：心跳加快等生理喚醒本身不直接導致表現下降，而是將其解讀為「焦慮」這一判斷觸發了負向情緒與行為後果。\", \"rationale\": \"此連結揭示壓力調節的認知機制可統一於看法中介框架，未來可用於設計基於認知重評的干預（如訓練將喚醒解讀為資源而非威脅）， bridging clinical psychology and performance science.\"}]}"
+      }
+    },
+    {
+      "source": "game-2",
+      "seconds": 28.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "囚徒困境"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "以牙還牙"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "名聲價值"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.囚徒困境 SPECIALIZES cand_8aa4724e223c"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.以牙還牙 APPLIES_TO concept.囚徒困境"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.名聲價值 SUPPORTS concept.以牙還牙"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Individual rationality leads to collectively suboptimal outcomes."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "TFT performs well in repeated prisoner’s dilemma and enables endogenous cooperat"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reputation for trustworthiness increases willingness of others to initiate coope"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_8aa4724e223c"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.名聲價值->cand_8aa4724e223c",
+          "reason": "unknown relation_type 'ENABLER_OF' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 14,
+      "existing_shown_other_region": 8,
+      "other_region_concepts": 14,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "game"
+        ],
+        "proposed": 3,
+        "written": 3,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_8aa4724e223c",
+            "score": 0.621,
+            "kept": true
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_ed8eff202e60",
+            "score": 0.418,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_96d441668dc3",
+            "score": 0.353,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.297,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_09620472f31d",
+            "score": 0.282,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_53cd8f931742",
+            "score": 0.241,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_8599bd28a451",
+            "score": 0.225,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_2906c40067ec",
+            "score": 0.21,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_5e25577fc836",
+            "score": 0.205,
+            "kept": false
+          },
+          {
+            "new": "cand_0757ca75db6f",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.199,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_8aa4724e223c",
+            "score": 0.511,
+            "kept": true
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_5307eda9ada7",
+            "score": 0.374,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_b01eec108459",
+            "score": 0.371,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_ed8eff202e60",
+            "score": 0.338,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_3a91979c0b72",
+            "score": 0.327,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_96d441668dc3",
+            "score": 0.28,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_53cd8f931742",
+            "score": 0.275,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.234,
+            "kept": false
+          },
+          {
+            "new": "cand_01feca84e2b6",
+            "old": "cand_09620472f31d",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_8aa4724e223c",
+            "score": 0.452,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_b01eec108459",
+            "score": 0.35,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_3a91979c0b72",
+            "score": 0.324,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_8599bd28a451",
+            "score": 0.313,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_5e25577fc836",
+            "score": 0.312,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.301,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_53cd8f931742",
+            "score": 0.281,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_09620472f31d",
+            "score": 0.255,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_ed8eff202e60",
+            "score": 0.251,
+            "kept": false
+          },
+          {
+            "new": "cand_12cb2ff76239",
+            "old": "cand_96d441668dc3",
+            "score": 0.235,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 囚徒困境：一個經典非零和賽局，其中個體理性選擇導致集體次優結果。\n    passage: 「在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。」\nN2 — 以牙還牙：一種簡單、清晰、報復性但寬恕性的重複賽局策略：首步合作，之後模仿對手上一步行動。\n    passage: 「如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。」\nN3 — 名聲價值：在重複互動中，歷史行為所累積的可信度能降低交易成本、誘發先行合作。\n    passage: 「在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。」\n\nEXISTING CONCEPTS:\nX1 — 非零和賽局：一種賽局，其中參與者總收益不必然為零；存在合作增益、帕累托改進的可能。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X1\", \"relation_type\": \"SPECIALIZES\", \"notes\": \"囚徒困境是非零和賽局的一個典型實例，展現了合作增益可達卻因理性選擇失敗而未實現的結構。\", \"rationale\": \"將抽象類別（非零和賽局）與其最具啟發性的具體案例（囚徒困境）連結，有助於後續理解合作失敗的機制如何在更廣泛的非零和情境中重複出現。\"}, {\"source\": \"N2\", \"target\": \"X1\", \"relation_type\": \"APPLIES_TO\", \"notes\": \"以牙還牙策略在重複進行的非零和賽局中有效促進合作，使帕累托改進成為穩定結果。\", \"rationale\": \"確立該策略不是孤立技巧，而是針對非零和賽局動態結構的適應性解法，為後續分析制度設計、重複互動條件提供理論錨點。\"}, {\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"SUPPORTS\", \"notes\": \"名聲價值在重複的非零和賽局中降低合作障礙，使先行讓步變得理性，從而實現雙贏。\", \"rationale\": \"補充X1中‘合作可以讓雙方都變好’的命題——說明其現實可行性依賴於非零和結構下信譽機制的內生演化，強化對合作條件的因果理解。\"}]}"
+      }
+    },
+    {
+      "source": "stoic-2",
+      "seconds": 30.0,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "預想逆境"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動簡樸練習"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "愛命運"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.預想逆境 USES cand_00cda9f2fa42"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.主動簡樸練習 RELATED_TO cand_ba69a31dc7b1"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.愛命運 GENERALIZES cand_3a91979c0b72"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Seneca prescribes imagining worst-case scenarios to reduce shock and enable prep"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Voluntary simplicity (e.g., coarse clothing/food) reduces fear of losing comfort"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Amor fati means not just accepting events, but using them as material for self-b"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_00cda9f2fa42"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 9,
+      "existing_shown_other_region": 6,
+      "other_region_concepts": 17,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "stoic"
+        ],
+        "proposed": 2,
+        "written": 2,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_8599bd28a451",
+            "score": 0.482,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.348,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_3a91979c0b72",
+            "score": 0.286,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_5e25577fc836",
+            "score": 0.273,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_53cd8f931742",
+            "score": 0.248,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.245,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_ba69a31dc7b1",
+            "score": 0.24,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.2,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_09620472f31d",
+            "score": 0.195,
+            "kept": false
+          },
+          {
+            "new": "cand_bea1e71b6983",
+            "old": "cand_5d1099358dad",
+            "score": 0.178,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.406,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_8599bd28a451",
+            "score": 0.364,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.349,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_3a91979c0b72",
+            "score": 0.307,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_ba69a31dc7b1",
+            "score": 0.29,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.285,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_5e25577fc836",
+            "score": 0.27,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_53cd8f931742",
+            "score": 0.266,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_5d1099358dad",
+            "score": 0.265,
+            "kept": false
+          },
+          {
+            "new": "cand_4ac1a020802d",
+            "old": "cand_b01eec108459",
+            "score": 0.248,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.604,
+            "kept": true
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_8599bd28a451",
+            "score": 0.418,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_5e25577fc836",
+            "score": 0.338,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_b01eec108459",
+            "score": 0.328,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_3a91979c0b72",
+            "score": 0.278,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_8aa4724e223c",
+            "score": 0.261,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_ba69a31dc7b1",
+            "score": 0.248,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_53cd8f931742",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.228,
+            "kept": false
+          },
+          {
+            "new": "cand_86fd3487c450",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.221,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 預想逆境：一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。\n    passage: 「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\nN2 — 主動簡樸練習：刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。\n    passage: 「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」\nN3 — 愛命運：將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。\n    passage: 「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n\nEXISTING CONCEPTS:\nX1 — 控制二分法：將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X1\", \"relation_type\": \"APPLIES_TO\", \"notes\": \"預想逆境透過事先聚焦於不可控之事（如災禍、損失）來強化對控制二分法的實踐，使心靈在面對真實不可控事件時不致混淆判斷與反應。\", \"rationale\": \"此連結揭示斯多葛「預演」技術並非消極宿命論，而是主動運用控制二分法的認知訓練，為後續將其他練習（如愛命運）錨定於可控範疇提供方法論支撐。\"}, {\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"SUPPORTS\", \"notes\": \"愛命運將已發生之事（明確屬於控制二分法中『不在控制之內』的範疇）轉化為德性鍛造材料，從而賦予不可控領域以倫理意義與主體能動性。\", \"rationale\": \"此關係化解控制二分法可能引發的被動接受風險，升級其為積極倫理轉化框架，是理解斯多葛主義如何避免虛無主義的關鍵樞紐。\"}]}"
+      }
+    },
+    {
+      "source": "chess-3",
+      "seconds": 23.6,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "完全資訊零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "cand_ed8eff202e60 SPECIALIZES concept.完全資訊零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "cand_96d441668dc3 APPLIES_TO concept.完全資訊零和賽局"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Minimax is used by chess engines because the game is a finite, perfect-informati"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Human players exploit initiative by choosing moves that increase cognitive load"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_bea1e71b6983"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "cand_b01eec108459->concept.完全資訊零和賽局",
+          "reason": "unknown relation_type 'EMERGES_IN' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 17,
+      "existing_shown_other_region": 7,
+      "other_region_concepts": 17,
+      "link": {
+        "shown": 3,
+        "shown_regions": [
+          "game",
+          "game",
+          "game"
+        ],
+        "proposed": 2,
+        "written": 2,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_ed8eff202e60",
+            "score": 0.664,
+            "kept": true
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_96d441668dc3",
+            "score": 0.51,
+            "kept": true
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_8aa4724e223c",
+            "score": 0.501,
+            "kept": true
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_0757ca75db6f",
+            "score": 0.404,
+            "kept": false
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_b01eec108459",
+            "score": 0.346,
+            "kept": false
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.284,
+            "kept": false
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_09620472f31d",
+            "score": 0.274,
+            "kept": false
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_01feca84e2b6",
+            "score": 0.265,
+            "kept": false
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_5307eda9ada7",
+            "score": 0.261,
+            "kept": false
+          },
+          {
+            "new": "cand_96ebc6f00ad8",
+            "old": "cand_53cd8f931742",
+            "score": 0.258,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 完全資訊零和賽局：一種雙人博弈，其中所有資訊對雙方公開（無隱藏資訊、無隨機性），且一方收益等於另一方損失。\n    passage: 「西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。」\n\nEXISTING CONCEPTS:\nX1 — 零和賽局：一種賽局，其中所有參與者的收益總和恆為零；一方的收益等於另一方的損失。\n    passage: 「零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。」\nX2 — 極小化極大定理：在兩人零和賽局中，存在一對混合策略，使每一方都能保證其最壞情況下的最大可能收益（即鞍點解）。\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\nX3 — 非零和賽局：一種賽局，其中參與者總收益不必然為零；存在合作增益、帕累托改進的可能。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X1\", \"relation_type\": \"SPECIALIZES\", \"notes\": \"完全資訊零和賽局是零和賽局的一個子類，額外要求資訊完全公開且無隨機性。\", \"rationale\": \"區分資訊結構有助於後續分析解的存在性與可計算性——例如完全資訊零和賽局中純策略解可能存於有限博弈（如西洋棋理論解），而一般零和賽局需依賴混合策略。\"}, {\"source\": \"N1\", \"target\": \"X2\", \"relation_type\": \"APPLIES_TO\", \"notes\": \"極小化極大定理適用於完全資訊零和賽局，因其滿足定理所需的兩人、零和、有限策略集（若限於有限步）等核心假設。\", \"rationale\": \"確認該定理在完全資訊情境下的適用性，為後續討論確定性博弈的解法（如minimax搜索）提供理論根基；同時凸顯西洋棋雖屬完全資訊零和賽局，但因狀態空間過大，實際無法窮舉鞍點，進而引出算法近似需求。\"}]}"
+      }
+    },
+    {
+      "source": "psych-3",
+      "seconds": 26.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "組塊化記憶"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "心流觸發區"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "成長型心態"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.組塊化記憶 APPLIES_TO cand_96ebc6f00ad8"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.心流觸發區 SUPPORTS cand_8599bd28a451"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.成長型心態 SUPPORTS cand_5e25577fc836"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Experts outperform novices only on meaningful configurations—not random ones—ind"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Flow is reliably elicited when challenge slightly exceeds current skill level."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Holding a growth mindset predicts faster re-engagement after failure because fai"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 22,
+      "existing_shown_other_region": 10,
+      "other_region_concepts": 19,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "stoic"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.339,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.265,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_5e25577fc836",
+            "score": 0.254,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_09620472f31d",
+            "score": 0.235,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_3a91979c0b72",
+            "score": 0.229,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_8599bd28a451",
+            "score": 0.228,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.22,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.219,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_ba69a31dc7b1",
+            "score": 0.216,
+            "kept": false
+          },
+          {
+            "new": "cand_c952f5d8cb85",
+            "old": "cand_8aa4724e223c",
+            "score": 0.208,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_8599bd28a451",
+            "score": 0.32,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_2906c40067ec",
+            "score": 0.293,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.284,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_5e25577fc836",
+            "score": 0.278,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_ba69a31dc7b1",
+            "score": 0.247,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_5d1099358dad",
+            "score": 0.24,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_09620472f31d",
+            "score": 0.197,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.179,
+            "kept": false
+          },
+          {
+            "new": "cand_d71b5c68e6c2",
+            "old": "cand_bea1e71b6983",
+            "score": 0.178,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_86fd3487c450",
+            "score": 0.501,
+            "kept": true
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_3a91979c0b72",
+            "score": 0.392,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_ba69a31dc7b1",
+            "score": 0.371,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_5e25577fc836",
+            "score": 0.331,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_8599bd28a451",
+            "score": 0.316,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_53cd8f931742",
+            "score": 0.305,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_5d1099358dad",
+            "score": 0.269,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_09620472f31d",
+            "score": 0.268,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_bea1e71b6983",
+            "score": 0.258,
+            "kept": false
+          },
+          {
+            "new": "cand_3248e81fed5b",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.193,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 組塊化記憶：專家將資訊組織成有意義的高階單元（組塊）以提升記憶與處理效率，而非記憶孤立元素。\n    passage: 「專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。」\nN2 — 心流觸發區：當任務難度略高於當前能力時，最易誘發心流狀態——特徵為高度專注、時間感消失、自我意識減弱。\n    passage: 「當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。」\nN3 — 成長型心態：相信核心能力（如智力、技能）可透過努力與策略發展；失敗被解讀為反饋而非身份判決。\n    passage: 「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n\nEXISTING CONCEPTS:\nX1 — 愛命運：將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。\n    passage: 「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」",
+        "raw": "{\"relations\": [{\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"ANALOGOUS_TO\", \"notes\": \"成長型心態將失敗視作可塑的反饋，愛命運將逆境視作可塑的德性材料，二者共享「逆境即鍛造素材」的主動轉化邏輯。\", \"rationale\": \"此類比揭示跨領域心理機制：面對負面經驗時，不被動承受而是主導意義重構——這將支撐後續整合認知心理學與古典倫理學的實踐模型。\"}]}"
+      }
+    },
+    {
+      "source": "game-3",
+      "seconds": 27.0,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "可信威脅"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "信號成本原則"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "有限層級推理"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.可信威脅 SPECIALIZES cand_b01eec108459"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.信號成本原則 SUPPORTS cand_12cb2ff76239"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.有限層級推理 QUALIFIES cand_96ebc6f00ad8"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "謝林明確將‘燒橋’作為使威脅可信的典型例證。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "孔雀尾作為生物信號的經典案例，其可信性被明確歸因於健康個體獨有的承擔成本能力。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "源文明確否定完全理性假設，並指出‘大多數人只往前想一到兩層’為實證基準。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 24,
+      "existing_shown_other_region": 9,
+      "other_region_concepts": 21,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "chess"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_b01eec108459",
+            "score": 0.395,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_12cb2ff76239",
+            "score": 0.36,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_5307eda9ada7",
+            "score": 0.343,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_53cd8f931742",
+            "score": 0.276,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_3a91979c0b72",
+            "score": 0.273,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_0757ca75db6f",
+            "score": 0.27,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_3248e81fed5b",
+            "score": 0.259,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_09620472f31d",
+            "score": 0.254,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_bea1e71b6983",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_71ba722d85d1",
+            "old": "cand_5e25577fc836",
+            "score": 0.216,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_12cb2ff76239",
+            "score": 0.431,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.392,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_09620472f31d",
+            "score": 0.281,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_0757ca75db6f",
+            "score": 0.279,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_96ebc6f00ad8",
+            "score": 0.263,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_3248e81fed5b",
+            "score": 0.244,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_8aa4724e223c",
+            "score": 0.234,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_96d441668dc3",
+            "score": 0.229,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_53cd8f931742",
+            "score": 0.227,
+            "kept": false
+          },
+          {
+            "new": "cand_13667d7f2ea7",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_2906c40067ec",
+            "score": 0.517,
+            "kept": true
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_53cd8f931742",
+            "score": 0.316,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_8aa4724e223c",
+            "score": 0.307,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_3a91979c0b72",
+            "score": 0.296,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_0757ca75db6f",
+            "score": 0.271,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_0c2dc4e175d1",
+            "score": 0.266,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_96d441668dc3",
+            "score": 0.263,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_01feca84e2b6",
+            "score": 0.259,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.258,
+            "kept": false
+          },
+          {
+            "new": "cand_8fc8b191c0eb",
+            "old": "cand_3248e81fed5b",
+            "score": 0.234,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — 可信威脅：透過自限選擇（如燒橋）使威脅不可撤回，從而提升其可信度；依賴成本沉沒或不可逆行動。\n    passage: 「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」\nN2 — 信號成本原則：一個信號要具備辨識真實品質的能力，必須對發送者構成可觀且差異化的成本；低成本信號易被偽造，不可信。\n    passage: 「一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。」\nN3 — 有限層級推理：決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。\n    passage: 「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n\nEXISTING CONCEPTS:\nX1 — 時間壓力效應：在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。\n    passage: 「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」",
+        "raw": "{\"relations\": [{\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"SUPPORTS\", \"notes\": \"有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。\", \"rationale\": \"將認知限制模型（N3）與實證觀察（X1）連結，可統一解釋不同情境下的淺層推理——無論源於內在認知邊界或外在時間約束，有助於構建更普適的行為決策框架。\"}]}"
+      }
+    },
+    {
+      "source": "stoic-3",
+      "seconds": 23.2,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "實踐智慧"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "德性即習慣"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "中道原則"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.實踐智慧 SUPPORTS concept.德性即習慣"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Cannot be taught via rules; arises only through experience."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Virtue is acquired by doing virtuous acts, not by knowing definitions."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Virtue is the mean between two vices — excess and deficiency — both of which are"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.中道原則->concept.實踐智慧",
+          "reason": "unknown relation_type 'REQUIRES' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 24,
+      "existing_shown_other_region": 10,
+      "other_region_concepts": 24,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.356,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_3a91979c0b72",
+            "score": 0.313,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_8599bd28a451",
+            "score": 0.301,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_8fc8b191c0eb",
+            "score": 0.252,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_bea1e71b6983",
+            "score": 0.248,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_3248e81fed5b",
+            "score": 0.243,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_5e25577fc836",
+            "score": 0.238,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_c952f5d8cb85",
+            "score": 0.236,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_13667d7f2ea7",
+            "score": 0.234,
+            "kept": false
+          },
+          {
+            "new": "cand_56359d6bb41f",
+            "old": "cand_d71b5c68e6c2",
+            "score": 0.18,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_86fd3487c450",
+            "score": 0.445,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_12cb2ff76239",
+            "score": 0.31,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_8599bd28a451",
+            "score": 0.29,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.284,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_4ac1a020802d",
+            "score": 0.281,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_13667d7f2ea7",
+            "score": 0.256,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_3248e81fed5b",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_5d1099358dad",
+            "score": 0.234,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_53cd8f931742",
+            "score": 0.209,
+            "kept": false
+          },
+          {
+            "new": "cand_0538551a3117",
+            "old": "cand_1f78b4cfd569",
+            "score": 0.185,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_86fd3487c450",
+            "score": 0.361,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_00cda9f2fa42",
+            "score": 0.288,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_8599bd28a451",
+            "score": 0.247,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_4ffd633eeff3",
+            "score": 0.227,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_5e25577fc836",
+            "score": 0.226,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_13667d7f2ea7",
+            "score": 0.226,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_53cd8f931742",
+            "score": 0.201,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_3248e81fed5b",
+            "score": 0.181,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_b01eec108459",
+            "score": 0.181,
+            "kept": false
+          },
+          {
+            "new": "cand_616a4cb880e3",
+            "old": "cand_d71b5c68e6c2",
+            "score": 0.136,
+            "kept": false
+          }
+        ]
+      }
+    }
+  ],
+  "graph": {
+    "concepts": {
+      "cand_616a4cb880e3": {
+        "id": "cand_616a4cb880e3",
+        "name": "中道原則",
+        "description": "德性位於兩種惡（過度與不及）之間的適中狀態；其‘中’是相對於情境而言的，非數值平均。",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.中道原則": {
+        "id": "cand_616a4cb880e3",
+        "name": "中道原則",
+        "description": "德性位於兩種惡（過度與不及）之間的適中狀態；其‘中’是相對於情境而言的，非數值平均。",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_0538551a3117": {
+        "id": "cand_0538551a3117",
+        "name": "德性即習慣",
+        "description": "德性並非先有知識再行動，而是透過反覆施行相應行動所養成的穩定品質。",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.德性即習慣": {
+        "id": "cand_0538551a3117",
+        "name": "德性即習慣",
+        "description": "德性並非先有知識再行動，而是透過反覆施行相應行動所養成的穩定品質。",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_56359d6bb41f": {
+        "id": "cand_56359d6bb41f",
+        "name": "實踐智慧",
+        "description": "在具體情境中辨識並實現適切行動的能力；非由規則推導，而從經驗中習得。",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.實踐智慧": {
+        "id": "cand_56359d6bb41f",
+        "name": "實踐智慧",
+        "description": "在具體情境中辨識並實現適切行動的能力；非由規則推導，而從經驗中習得。",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_8fc8b191c0eb": {
+        "id": "cand_8fc8b191c0eb",
+        "name": "有限層級推理",
+        "description": "決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.有限層級推理": {
+        "id": "cand_8fc8b191c0eb",
+        "name": "有限層級推理",
+        "description": "決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_13667d7f2ea7": {
+        "id": "cand_13667d7f2ea7",
+        "name": "信號成本原則",
+        "description": "一個信號要具備辨識真實品質的能力，必須對發送者構成可觀且差異化的成本；低成本信號易被偽造，不可信。",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.信號成本原則": {
+        "id": "cand_13667d7f2ea7",
+        "name": "信號成本原則",
+        "description": "一個信號要具備辨識真實品質的能力，必須對發送者構成可觀且差異化的成本；低成本信號易被偽造，不可信。",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_71ba722d85d1": {
+        "id": "cand_71ba722d85d1",
+        "name": "可信威脅",
+        "description": "透過自限選擇（如燒橋）使威脅不可撤回，從而提升其可信度；依賴成本沉沒或不可逆行動。",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.可信威脅": {
+        "id": "cand_71ba722d85d1",
+        "name": "可信威脅",
+        "description": "透過自限選擇（如燒橋）使威脅不可撤回，從而提升其可信度；依賴成本沉沒或不可逆行動。",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_3248e81fed5b": {
+        "id": "cand_3248e81fed5b",
+        "name": "成長型心態",
+        "description": "相信核心能力（如智力、技能）可透過努力與策略發展；失敗被解讀為反饋而非身份判決。",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "passage": "psych-3#P3",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.成長型心態": {
+        "id": "cand_3248e81fed5b",
+        "name": "成長型心態",
+        "description": "相信核心能力（如智力、技能）可透過努力與策略發展；失敗被解讀為反饋而非身份判決。",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "passage": "psych-3#P3",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_d71b5c68e6c2": {
+        "id": "cand_d71b5c68e6c2",
+        "name": "心流觸發區",
+        "description": "當任務難度略高於當前能力時，最易誘發心流狀態——特徵為高度專注、時間感消失、自我意識減弱。",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.心流觸發區": {
+        "id": "cand_d71b5c68e6c2",
+        "name": "心流觸發區",
+        "description": "當任務難度略高於當前能力時，最易誘發心流狀態——特徵為高度專注、時間感消失、自我意識減弱。",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_c952f5d8cb85": {
+        "id": "cand_c952f5d8cb85",
+        "name": "組塊化記憶",
+        "description": "專家將資訊組織成有意義的高階單元（組塊）以提升記憶與處理效率，而非記憶孤立元素。",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.組塊化記憶": {
+        "id": "cand_c952f5d8cb85",
+        "name": "組塊化記憶",
+        "description": "專家將資訊組織成有意義的高階單元（組塊）以提升記憶與處理效率，而非記憶孤立元素。",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_96ebc6f00ad8": {
+        "id": "cand_96ebc6f00ad8",
+        "name": "完全資訊零和賽局",
+        "description": "一種雙人博弈，其中所有資訊對雙方公開（無隱藏資訊、無隨機性），且一方收益等於另一方損失。",
+        "quote": "西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。",
+        "passage": "chess-3#P1",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.完全資訊零和賽局": {
+        "id": "cand_96ebc6f00ad8",
+        "name": "完全資訊零和賽局",
+        "description": "一種雙人博弈，其中所有資訊對雙方公開（無隱藏資訊、無隨機性），且一方收益等於另一方損失。",
+        "quote": "西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。",
+        "passage": "chess-3#P1",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_86fd3487c450": {
+        "id": "cand_86fd3487c450",
+        "name": "愛命運",
+        "description": "將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.愛命運": {
+        "id": "cand_86fd3487c450",
+        "name": "愛命運",
+        "description": "將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_4ac1a020802d": {
+        "id": "cand_4ac1a020802d",
+        "name": "主動簡樸練習",
+        "description": "刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.主動簡樸練習": {
+        "id": "cand_4ac1a020802d",
+        "name": "主動簡樸練習",
+        "description": "刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_bea1e71b6983": {
+        "id": "cand_bea1e71b6983",
+        "name": "預想逆境",
+        "description": "一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.預想逆境": {
+        "id": "cand_bea1e71b6983",
+        "name": "預想逆境",
+        "description": "一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_12cb2ff76239": {
+        "id": "cand_12cb2ff76239",
+        "name": "名聲價值",
+        "description": "在重複互動中，歷史行為所累積的可信度能降低交易成本、誘發先行合作。",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.名聲價值": {
+        "id": "cand_12cb2ff76239",
+        "name": "名聲價值",
+        "description": "在重複互動中，歷史行為所累積的可信度能降低交易成本、誘發先行合作。",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_01feca84e2b6": {
+        "id": "cand_01feca84e2b6",
+        "name": "以牙還牙",
+        "description": "一種簡單、清晰、報復性但寬恕性的重複賽局策略：首步合作，之後模仿對手上一步行動。",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.以牙還牙": {
+        "id": "cand_01feca84e2b6",
+        "name": "以牙還牙",
+        "description": "一種簡單、清晰、報復性但寬恕性的重複賽局策略：首步合作，之後模仿對手上一步行動。",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_0757ca75db6f": {
+        "id": "cand_0757ca75db6f",
+        "name": "囚徒困境",
+        "description": "一個經典非零和賽局，其中個體理性選擇導致集體次優結果。",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "passage": "game-2#P1",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.囚徒困境": {
+        "id": "cand_0757ca75db6f",
+        "name": "囚徒困境",
+        "description": "一個經典非零和賽局，其中個體理性選擇導致集體次優結果。",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "passage": "game-2#P1",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_ba69a31dc7b1": {
+        "id": "cand_ba69a31dc7b1",
+        "name": "生理反應重解讀",
+        "description": "將壓力引發的生理喚醒（如心跳加快）主觀解讀為興奮而非焦慮，從而改善表現的調節策略。",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.生理反應重解讀": {
+        "id": "cand_ba69a31dc7b1",
+        "name": "生理反應重解讀",
+        "description": "將壓力引發的生理喚醒（如心跳加快）主觀解讀為興奮而非焦慮，從而改善表現的調節策略。",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_5d1099358dad": {
+        "id": "cand_5d1099358dad",
+        "name": "失常",
+        "description": "壓力下專家對本已自動化的動作進行過度有意識監控，導致表現下降的現象。",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.失常": {
+        "id": "cand_5d1099358dad",
+        "name": "失常",
+        "description": "壓力下專家對本已自動化的動作進行過度有意識監控，導致表現下降的現象。",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_0c2dc4e175d1": {
+        "id": "cand_0c2dc4e175d1",
+        "name": "注意力窄化",
+        "description": "高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "passage": "psych-2#P1",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.注意力窄化": {
+        "id": "cand_0c2dc4e175d1",
+        "name": "注意力窄化",
+        "description": "高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "passage": "psych-2#P1",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_3a91979c0b72": {
+        "id": "cand_3a91979c0b72",
+        "name": "局面重置策略",
+        "description": "一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.局面重置策略": {
+        "id": "cand_3a91979c0b72",
+        "name": "局面重置策略",
+        "description": "一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_53cd8f931742": {
+        "id": "cand_53cd8f931742",
+        "name": "錯誤連鎖反應",
+        "description": "初始錯誤觸發情緒與 strategic panic，促使決策者採取高風險補救行動，進而引發次生錯誤，加劇局勢惡化。",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.錯誤連鎖反應": {
+        "id": "cand_53cd8f931742",
+        "name": "錯誤連鎖反應",
+        "description": "初始錯誤觸發情緒與 strategic panic，促使決策者採取高風險補救行動，進而引發次生錯誤，加劇局勢惡化。",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_2906c40067ec": {
+        "id": "cand_2906c40067ec",
+        "name": "時間壓力效應",
+        "description": "在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。",
+        "quote": "在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。",
+        "passage": "chess-2#P1",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.時間壓力效應": {
+        "id": "cand_2906c40067ec",
+        "name": "時間壓力效應",
+        "description": "在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。",
+        "quote": "在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。",
+        "passage": "chess-2#P1",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_8599bd28a451": {
+        "id": "cand_8599bd28a451",
+        "name": "過程導向",
+        "description": "一種行動取向，特徵為將注意力與價值評估集中於可自主執行的當下行為與態度，而非不可控的外在結果。",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.過程導向": {
+        "id": "cand_8599bd28a451",
+        "name": "過程導向",
+        "description": "一種行動取向，特徵為將注意力與價值評估集中於可自主執行的當下行為與態度，而非不可控的外在結果。",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_5e25577fc836": {
+        "id": "cand_5e25577fc836",
+        "name": "看法中介效應",
+        "description": "事件本身不直接引發情緒困擾，而是個體對事件的解釋性看法（judgment）作為必要中介變量觸發情緒反應。",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.看法中介效應": {
+        "id": "cand_5e25577fc836",
+        "name": "看法中介效應",
+        "description": "事件本身不直接引發情緒困擾，而是個體對事件的解釋性看法（judgment）作為必要中介變量觸發情緒反應。",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_00cda9f2fa42": {
+        "id": "cand_00cda9f2fa42",
+        "name": "控制二分法",
+        "description": "將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.控制二分法": {
+        "id": "cand_00cda9f2fa42",
+        "name": "控制二分法",
+        "description": "將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_96d441668dc3": {
+        "id": "cand_96d441668dc3",
+        "name": "極小化極大定理",
+        "description": "在兩人零和賽局中，存在一對混合策略，使每一方都能保證其最壞情況下的最大可能收益（即鞍點解）。",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "passage": "game-1#P2",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.極小化極大定理": {
+        "id": "cand_96d441668dc3",
+        "name": "極小化極大定理",
+        "description": "在兩人零和賽局中，存在一對混合策略，使每一方都能保證其最壞情況下的最大可能收益（即鞍點解）。",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "passage": "game-1#P2",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_8aa4724e223c": {
+        "id": "cand_8aa4724e223c",
+        "name": "非零和賽局",
+        "description": "一種賽局，其中參與者總收益不必然為零；存在合作增益、帕累托改進的可能。",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.非零和賽局": {
+        "id": "cand_8aa4724e223c",
+        "name": "非零和賽局",
+        "description": "一種賽局，其中參與者總收益不必然為零；存在合作增益、帕累托改進的可能。",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_ed8eff202e60": {
+        "id": "cand_ed8eff202e60",
+        "name": "零和賽局",
+        "description": "一種賽局，其中所有參與者的收益總和恆為零；一方的收益等於另一方的損失。",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.零和賽局": {
+        "id": "cand_ed8eff202e60",
+        "name": "零和賽局",
+        "description": "一種賽局，其中所有參與者的收益總和恆為零；一方的收益等於另一方的損失。",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_09620472f31d": {
+        "id": "cand_09620472f31d",
+        "name": "框架效應",
+        "description": "同一客觀資訊因表述方式（如強調收益或損失）不同而引發系統性偏好轉向的認知現象。",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.框架效應": {
+        "id": "cand_09620472f31d",
+        "name": "框架效應",
+        "description": "同一客觀資訊因表述方式（如強調收益或損失）不同而引發系統性偏好轉向的認知現象。",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_4ffd633eeff3": {
+        "id": "cand_4ffd633eeff3",
+        "name": "損失趨避",
+        "description": "心理傾向：損失所引致的主觀痛苦約為等量收益所引致快樂的兩倍，導致決策偏離理性期望值。",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.損失趨避": {
+        "id": "cand_4ffd633eeff3",
+        "name": "損失趨避",
+        "description": "心理傾向：損失所引致的主觀痛苦約為等量收益所引致快樂的兩倍，導致決策偏離理性期望值。",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_1f78b4cfd569": {
+        "id": "cand_1f78b4cfd569",
+        "name": "兵型與典型計畫",
+        "description": "The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory.",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.兵型與典型計畫": {
+        "id": "cand_1f78b4cfd569",
+        "name": "兵型與典型計畫",
+        "description": "The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory.",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_5307eda9ada7": {
+        "id": "cand_5307eda9ada7",
+        "name": "棄兵開局",
+        "description": "一種開局策略，主動犧牲一個兵以換取出子速度與攻勢發展的補償。",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.棄兵開局": {
+        "id": "cand_5307eda9ada7",
+        "name": "棄兵開局",
+        "description": "一種開局策略，主動犧牲一個兵以換取出子速度與攻勢發展的補償。",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_b01eec108459": {
+        "id": "cand_b01eec108459",
+        "name": "主動權",
+        "description": "一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.主動權": {
+        "id": "cand_b01eec108459",
+        "name": "主動權",
+        "description": "一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      }
+    },
+    "relations": [
+      {
+        "id": "cand_1ffe1ba79d30",
+        "source": "concept.實踐智慧",
+        "target": "concept.德性即習慣",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Practical wisdom guides *which* actions to repeat in order to cultivate virtue — habit without phronesis risks rote or misaligned action.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_a04152923150",
+        "source": "cand_8fc8b191c0eb",
+        "target": "cand_2906c40067ec",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_c7433478d36a",
+        "source": "concept.有限層級推理",
+        "target": "cand_96ebc6f00ad8",
+        "type": "QUALIFIES",
+        "status": "HYPOTHESIZED",
+        "notes": "修正完全資訊零和賽局的標準假設：實際參與者不具備無限推理能力，因此均衡需在k-level框架下重估。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_c6f34154185d",
+        "source": "concept.信號成本原則",
+        "target": "cand_12cb2ff76239",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "名聲價值的可信度依賴於信號成本；無成本聲稱無法 sustain reputation.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_07977fe65d6b",
+        "source": "concept.可信威脅",
+        "target": "cand_b01eec108459",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "可信威脅是主動權的一種實現機制：通過自限行動強化先手優勢的不可逆性。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_77e6bb8150da",
+        "source": "cand_3248e81fed5b",
+        "target": "cand_86fd3487c450",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "成長型心態將失敗視作可塑的反饋，愛命運將逆境視作可塑的德性材料，二者共享「逆境即鍛造素材」的主動轉化邏輯。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_f2204809c21c",
+        "source": "concept.成長型心態",
+        "target": "cand_5e25577fc836",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Growth mindset operates via the '看法中介效應': interpreting failure as feedback reframes the event cognitively.",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_33f0558c303d",
+        "source": "concept.心流觸發區",
+        "target": "cand_8599bd28a451",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "心流 arises during process-oriented engagement under optimally calibrated challenge.",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_90f623c918b8",
+        "source": "concept.組塊化記憶",
+        "target": "cand_96ebc6f00ad8",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "組塊化是專家在完全資訊零和賽局（e.g., chess）中快速模式識別的認知基礎.",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_048f01465218",
+        "source": "cand_96ebc6f00ad8",
+        "target": "cand_96d441668dc3",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "極小化極大定理適用於完全資訊零和賽局，因其滿足定理所需的兩人、零和、有限策略集（若限於有限步）等核心假設。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_c7d207e9616e",
+        "source": "cand_96ebc6f00ad8",
+        "target": "cand_ed8eff202e60",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "完全資訊零和賽局是零和賽局的一個子類，額外要求資訊完全公開且無隨機性。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_e9544257d294",
+        "source": "cand_96d441668dc3",
+        "target": "concept.完全資訊零和賽局",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Minimax theorem guarantees optimal play in finite, perfect-information zero-sum games — exactly the setting described.",
+        "quote": "下棋引擎用極小化極大的方法搜尋：每一步都假設對手會回出最強的應著，再選對自己最壞情況最好的那一步。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_7cf3c0ce3932",
+        "source": "cand_ed8eff202e60",
+        "target": "concept.完全資訊零和賽局",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Zero-sum game is the general class; this adds perfect information and deterministic play as defining constraints.",
+        "quote": "西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_3a970fb61c9e",
+        "source": "cand_86fd3487c450",
+        "target": "cand_00cda9f2fa42",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "愛命運將已發生之事（明確屬於控制二分法中『不在控制之內』的範疇）轉化為德性鍛造材料，從而賦予不可控領域以倫理意義與主體能動性。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_e84cf30c398d",
+        "source": "cand_bea1e71b6983",
+        "target": "cand_00cda9f2fa42",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "預想逆境透過事先聚焦於不可控之事（如災禍、損失）來強化對控制二分法的實踐，使心靈在面對真實不可控事件時不致混淆判斷與反應。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_1177ee7f46d2",
+        "source": "concept.愛命運",
+        "target": "cand_3a91979c0b72",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_8a144463cb4a",
+        "source": "concept.主動簡樸練習",
+        "target": "cand_ba69a31dc7b1",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both involve deliberate reinterpretation of bodily states: discomfort is reframed from threat to signal of agency/strength.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_70b70ec2209d",
+        "source": "concept.預想逆境",
+        "target": "cand_00cda9f2fa42",
+        "type": "USES",
+        "status": "HYPOTHESIZED",
+        "notes": "預想逆境 presumes and operationalizes the control dichotomy: one imagines only what *could* happen (outside control), then focuses preparation on response (within control).",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_fa442569e36d",
+        "source": "cand_12cb2ff76239",
+        "target": "cand_8aa4724e223c",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "名聲價值在重複的非零和賽局中降低合作障礙，使先行讓步變得理性，從而實現雙贏。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_e4ce038fc8b2",
+        "source": "cand_01feca84e2b6",
+        "target": "cand_8aa4724e223c",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "以牙還牙策略在重複進行的非零和賽局中有效促進合作，使帕累托改進成為穩定結果。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_cec7327e3911",
+        "source": "cand_0757ca75db6f",
+        "target": "cand_8aa4724e223c",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "囚徒困境是非零和賽局的一個典型實例，展現了合作增益可達卻因理性選擇失敗而未實現的結構。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_e7850d22c915",
+        "source": "concept.名聲價值",
+        "target": "concept.以牙還牙",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Reputation enables TFT-like strategies to function — without observable history, imitation and retaliation fail.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_de41bbc21310",
+        "source": "concept.以牙還牙",
+        "target": "concept.囚徒困境",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "TFT is a strategy proven effective specifically in iterated prisoner’s dilemma.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_e5ea0b1faf85",
+        "source": "concept.囚徒困境",
+        "target": "cand_8aa4724e223c",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "囚徒困境 is a canonical instance of non-zero-sum game where mutual defection yields Pareto-inferior outcome.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_40b04a09c2eb",
+        "source": "cand_ba69a31dc7b1",
+        "target": "cand_5e25577fc836",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "生理反應重解讀是看法中介效應在壓力情境中的具體應用：心跳加快等生理喚醒本身不直接導致表現下降，而是將其解讀為「焦慮」這一判斷觸發了負向情緒與行為後果。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_c2d411b44b14",
+        "source": "concept.生理反應重解讀",
+        "target": "cand_5e25577fc836",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "A concrete intervention leveraging the中介 principle to shift interpretation of arousal.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_76bb2535c35b",
+        "source": "concept.注意力窄化",
+        "target": "cand_2906c40067ec",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_eebd7df55d40",
+        "source": "concept.零和賽局",
+        "target": "concept.非零和賽局",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Zero-sum is a special case of non-zero-sum where total payoff is constrained to zero.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_8a3993b7aa43",
+        "source": "concept.零和賽局",
+        "target": "concept.極小化極大定理",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "The theorem is specifically formulated for two-player zero-sum games.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_74fc236fd088",
+        "source": "concept.損失趨避",
+        "target": "cand_b01eec108459",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "In strategic domains (e.g., chess), loss aversion may cause players to over-prioritize avoiding material loss over seizing initiative, distorting optimal play.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_fa4a9f8836c8",
+        "source": "concept.損失趨避",
+        "target": "concept.框架效應",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "框架效應 is a specific behavioral manifestation of the broader loss aversion mechanism: re-framing outcomes as losses amplifies avoidance motivation.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_ba8e8c10a26e",
+        "source": "concept.棄兵開局",
+        "target": "concept.主動權",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "棄兵開局常以犧牲物質換取主動權。",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      }
+    ]
+  },
+  "answers": [
+    {
+      "id": "Q1",
+      "question": "我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_3a91979c0b72",
+          "text": "概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_53cd8f931742",
+          "text": "概念：錯誤連鎖反應。初始錯誤觸發情緒與 strategic panic，促使決策者採取高風險補救行動，進而引發次生錯誤，加劇局勢惡化。 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_2906c40067ec",
+          "text": "概念：時間壓力效應。在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。 原文：「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1f78b4cfd569",
+          "text": "概念：兵型與典型計畫。The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory. 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_1177ee7f46d2",
+          "text": "連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.",
+          "regions": [
+            "stoic",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_86fd3487c450",
+          "text": "概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a04152923150",
+          "text": "連結：有限層級推理 —SUPPORTS→ 時間壓力效應。有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_8fc8b191c0eb",
+          "text": "概念：有限層級推理。決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_76bb2535c35b",
+          "text": "連結：注意力窄化 —SPECIALIZES→ 時間壓力效應。注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0c2dc4e175d1",
+          "text": "概念：注意力窄化。高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_77e6bb8150da",
+          "text": "連結：成長型心態 —ANALOGOUS_TO→ 愛命運。成長型心態將失敗視作可塑的反饋，愛命運將逆境視作可塑的德性材料，二者共享「逆境即鍛造素材」的主動轉化邏輯。",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_3248e81fed5b",
+          "text": "概念：成長型心態。相信核心能力（如智力、技能）可透過努力與策略發展；失敗被解讀為反饋而非身份判決。 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」",
+          "regions": [
+            "psych"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K2] 概念：錯誤連鎖反應。初始錯誤觸發情緒與 strategic panic，促使決策者採取高風險補救行動，進而引發次生錯誤，加劇局勢惡化。 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\n[K3] 概念：時間壓力效應。在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。 原文：「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」\n[K4] 概念：兵型與典型計畫。The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory. 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K5] 連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.\n[K6] 概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n[K7] 連結：有限層級推理 —SUPPORTS→ 時間壓力效應。有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。\n[K8] 概念：有限層級推理。決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K9] 連結：注意力窄化 —SPECIALIZES→ 時間壓力效應。注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.\n[K10] 概念：注意力窄化。高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\n[K11] 連結：成長型心態 —ANALOGOUS_TO→ 愛命運。成長型心態將失敗視作可塑的反饋，愛命運將逆境視作可塑的德性材料，二者共享「逆境即鍛造素材」的主動轉化邏輯。\n[K12] 概念：成長型心態。相信核心能力（如智力、技能）可透過努力與策略發展；失敗被解讀為反饋而非身份判決。 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n\n問題：我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "answer": "你描述的正是「錯誤連鎖反應」：初始失誤引發情緒與戰略性恐慌，進而驅動高風險補救，導致局勢雪上加霜 [K2]。破解關鍵在「局面重置策略」——主動中斷情緒鏈，深呼吸後，將當前盤面視為全新起點，不讓歷史錯誤干擾客觀判斷 [K1]。這不是逃避責任，而是認知上的必要重啟。\n\n同時，留意「時間壓力效應」與「注意力窄化」可能加劇崩盤：剩餘時間不足時，你容易只算1–2步、忽略遠端威脅，且過度聚焦顯眼線索而忽視結構弱點 [K3][K9][K10]。可透過限時訓練（如3分鐘快棋）提升高壓下的穩定性。\n\n更深層解方是培養「愛命運」與「成長型心態」：把每次崩盤視為鍛造判斷力與韌性的材料，而非對自我價值的否定 [K6][K11][K12]。強棋手記住的不是定式，而是兵型與典型計畫——他們不怕陌生局面，因懂得從結構提煉方向 [K4]。你亦可如此：錯不在於犯錯，而在於讓錯誤定義了下一步。"
+    },
+    {
+      "id": "Q2",
+      "question": "為什麼很多業餘棋手不願意棄兵？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_5307eda9ada7",
+          "text": "概念：棄兵開局。一種開局策略，主動犧牲一個兵以換取出子速度與攻勢發展的補償。 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_2906c40067ec",
+          "text": "概念：時間壓力效應。在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。 原文：「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1f78b4cfd569",
+          "text": "概念：兵型與典型計畫。The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory. 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_b01eec108459",
+          "text": "概念：主動權。一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_ba8e8c10a26e",
+          "text": "連結：棄兵開局 —SUPPORTS→ 主動權。棄兵開局常以犧牲物質換取主動權。",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a04152923150",
+          "text": "連結：有限層級推理 —SUPPORTS→ 時間壓力效應。有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_8fc8b191c0eb",
+          "text": "概念：有限層級推理。決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_76bb2535c35b",
+          "text": "連結：注意力窄化 —SPECIALIZES→ 時間壓力效應。注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0c2dc4e175d1",
+          "text": "概念：注意力窄化。高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_07977fe65d6b",
+          "text": "連結：可信威脅 —SPECIALIZES→ 主動權。可信威脅是主動權的一種實現機制：通過自限行動強化先手優勢的不可逆性。",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_71ba722d85d1",
+          "text": "概念：可信威脅。透過自限選擇（如燒橋）使威脅不可撤回，從而提升其可信度；依賴成本沉沒或不可逆行動。 原文：「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_74fc236fd088",
+          "text": "連結：損失趨避 —APPLIES_TO→ 主動權。In strategic domains (e.g., chess), loss aversion may cause players to over-prioritize avoiding material loss over seizing initiative, distorting optimal play.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：棄兵開局。一種開局策略，主動犧牲一個兵以換取出子速度與攻勢發展的補償。 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\n[K2] 概念：時間壓力效應。在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。 原文：「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」\n[K3] 概念：兵型與典型計畫。The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory. 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K4] 概念：主動權。一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K5] 連結：棄兵開局 —SUPPORTS→ 主動權。棄兵開局常以犧牲物質換取主動權。\n[K6] 連結：有限層級推理 —SUPPORTS→ 時間壓力效應。有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。\n[K7] 概念：有限層級推理。決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K8] 連結：注意力窄化 —SPECIALIZES→ 時間壓力效應。注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.\n[K9] 概念：注意力窄化。高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\n[K10] 連結：可信威脅 —SPECIALIZES→ 主動權。可信威脅是主動權的一種實現機制：通過自限行動強化先手優勢的不可逆性。\n[K11] 概念：可信威脅。透過自限選擇（如燒橋）使威脅不可撤回，從而提升其可信度；依賴成本沉沒或不可逆行動。 原文：「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」\n[K12] 連結：損失趨避 —APPLIES_TO→ 主動權。In strategic domains (e.g., chess), loss aversion may cause players to over-prioritize avoiding material loss over seizing initiative, distorting optimal play.\n\n問題：為什麼很多業餘棋手不願意棄兵？",
+      "answer": "很多業餘棋手不願意棄兵，主因在於心理與認知上的雙重障礙。首先，他們受「損失趨避」影響，過度害怕失去兵（物質），寧可穩守也不願以短期犧牲換取主動權（如[K12]所述）。其次，他們尚未內化「兵型與典型計畫」，難以判斷棄兵後是否真能獲得足夠補償（如[K3]），因而缺乏信心。再者，在時間壓力下，注意力窄化（[K9]）與有限層級推理（[K7]）使他們只看見「丟兵」這個直接損失，卻無法深入評估兩三步後的攻勢與主動權（[K2][K4]）。最後，棄兵本質是用物質換主動權（[K5]），而主動權需透過可信威脅（[K10][K11]）維持——這對缺乏戰略直覺的業餘者而言，既抽象又難掌控。因此，棄兵不僅是技術選擇，更是認知與心理的跨越。"
+    },
+    {
+      "id": "Q3",
+      "question": "下棋能教我哪些人生中做決策的道理？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_3a91979c0b72",
+          "text": "概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1f78b4cfd569",
+          "text": "概念：兵型與典型計畫。The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory. 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_8fc8b191c0eb",
+          "text": "概念：有限層級推理。決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_2906c40067ec",
+          "text": "概念：時間壓力效應。在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。 原文：「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_1177ee7f46d2",
+          "text": "連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.",
+          "regions": [
+            "stoic",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_86fd3487c450",
+          "text": "概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a04152923150",
+          "text": "連結：有限層級推理 —SUPPORTS→ 時間壓力效應。有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_c7433478d36a",
+          "text": "連結：有限層級推理 —QUALIFIES→ 完全資訊零和賽局。修正完全資訊零和賽局的標準假設：實際參與者不具備無限推理能力，因此均衡需在k-level框架下重估。",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_96ebc6f00ad8",
+          "text": "概念：完全資訊零和賽局。一種雙人博弈，其中所有資訊對雙方公開（無隱藏資訊、無隨機性），且一方收益等於另一方損失。 原文：「西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_76bb2535c35b",
+          "text": "連結：注意力窄化 —SPECIALIZES→ 時間壓力效應。注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0c2dc4e175d1",
+          "text": "概念：注意力窄化。高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_77e6bb8150da",
+          "text": "連結：成長型心態 —ANALOGOUS_TO→ 愛命運。成長型心態將失敗視作可塑的反饋，愛命運將逆境視作可塑的德性材料，二者共享「逆境即鍛造素材」的主動轉化邏輯。",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K2] 概念：兵型與典型計畫。The characteristic pawn configuration in a position and the associated long-term strategic ideas (e.g., breaks, weaknesses, piece placement) that strong players use to guide decisions when out of theory. 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K3] 概念：有限層級推理。決策者僅進行有限深度的策略性預期（通常k=1或2），而非無限遞歸的完美推理；行為模型需匹配實際認知邊界。 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K4] 概念：時間壓力效應。在剩餘思考時間不足時，棋手認知資源受限，導致評估深度下降、威脅識別能力減弱，傾向於僅計算最直接的1–2步變化。 原文：「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」\n[K5] 連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.\n[K6] 概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n[K7] 連結：有限層級推理 —SUPPORTS→ 時間壓力效應。有限層級推理解釋了時間壓力下棋手僅進行1–2層思考的行為，與X1中描述的評估深度下降現象一致。\n[K8] 連結：有限層級推理 —QUALIFIES→ 完全資訊零和賽局。修正完全資訊零和賽局的標準假設：實際參與者不具備無限推理能力，因此均衡需在k-level框架下重估。\n[K9] 概念：完全資訊零和賽局。一種雙人博弈，其中所有資訊對雙方公開（無隱藏資訊、無隨機性），且一方收益等於另一方損失。 原文：「西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。」\n[K10] 連結：注意力窄化 —SPECIALIZES→ 時間壓力效應。注意力窄化 is a specific cognitive mechanism through which time-pressure effect manifests.\n[K11] 概念：注意力窄化。高壓下工作記憶容量下降，導致人只關注最顯著的線索、依賴習慣與直覺的認知現象。 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\n[K12] 連結：成長型心態 —ANALOGOUS_TO→ 愛命運。成長型心態將失敗視作可塑的反饋，愛命運將逆境視作可塑的德性材料，二者共享「逆境即鍛造素材」的主動轉化邏輯。\n\n問題：下棋能教我哪些人生中做決策的道理？",
+      "answer": "下棋是決策的微型實驗室，教會你幾項關鍵道理：  \n第一，**局面重置策略**——犯錯後別沉溺過去，主動中斷情緒鏈，把當下視為全新起點，恢復客觀判斷 [K1]。這延伸為人生哲學「愛命運」：不只接納逆境，更視其為鍛造德性的可塑材料 [K5][K6]。  \n第二，**兵型與典型計畫**提醒你：不必死記萬千變化，掌握結構特徵與對應戰略（如弱點、突破點），就能在陌生情境中穩住方向 [K2]。  \n第三，認清**有限層級推理**的現實——人通常只預期1–2步，最聰明的決策，是預判對手「實際會犯的錯」，而非假設對方完美 [K3][K8]。  \n第四，時間壓力會觸發**注意力窄化**，使人忽略隱性威脅、只盯眼前線索 [K4][K10][K11]；這提醒你：重要決定需留出思考餘裕。  \n最後，西洋棋作為**完全資訊零和賽局**，凸顯理性極限——再透明的環境，若缺乏認知資源，仍會失誤 [K9][K7]。  \n這些不是抽象理論，而是反覆被棋盤驗證的決策智慧。"
+    },
+    {
+      "id": "Q4",
+      "question": "比賽前很緊張，怎麼調整心態？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_ba69a31dc7b1",
+          "text": "概念：生理反應重解讀。將壓力引發的生理喚醒（如心跳加快）主觀解讀為興奮而非焦慮，從而改善表現的調節策略。 原文：「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_3a91979c0b72",
+          "text": "概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_bea1e71b6983",
+          "text": "概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_4ac1a020802d",
+          "text": "概念：主動簡樸練習。刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。 原文：「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_8a144463cb4a",
+          "text": "連結：主動簡樸練習 —RELATED_TO→ 生理反應重解讀。Both involve deliberate reinterpretation of bodily states: discomfort is reframed from threat to signal of agency/strength.",
+          "regions": [
+            "stoic",
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_40b04a09c2eb",
+          "text": "連結：生理反應重解讀 —APPLIES_TO→ 看法中介效應。生理反應重解讀是看法中介效應在壓力情境中的具體應用：心跳加快等生理喚醒本身不直接導致表現下降，而是將其解讀為「焦慮」這一判斷觸發了負向情緒與行為後果。",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5e25577fc836",
+          "text": "概念：看法中介效應。事件本身不直接引發情緒困擾，而是個體對事件的解釋性看法（judgment）作為必要中介變量觸發情緒反應。 原文：「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_c2d411b44b14",
+          "text": "連結：生理反應重解讀 —APPLIES_TO→ 看法中介效應。A concrete intervention leveraging the中介 principle to shift interpretation of arousal.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_1177ee7f46d2",
+          "text": "連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.",
+          "regions": [
+            "stoic",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_86fd3487c450",
+          "text": "概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_e84cf30c398d",
+          "text": "連結：預想逆境 —APPLIES_TO→ 控制二分法。預想逆境透過事先聚焦於不可控之事（如災禍、損失）來強化對控制二分法的實踐，使心靈在面對真實不可控事件時不致混淆判斷與反應。",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_00cda9f2fa42",
+          "text": "概念：控制二分法。將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+          "regions": [
+            "stoic"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：生理反應重解讀。將壓力引發的生理喚醒（如心跳加快）主觀解讀為興奮而非焦慮，從而改善表現的調節策略。 原文：「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\n[K2] 概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K3] 概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\n[K4] 概念：主動簡樸練習。刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。 原文：「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」\n[K5] 連結：主動簡樸練習 —RELATED_TO→ 生理反應重解讀。Both involve deliberate reinterpretation of bodily states: discomfort is reframed from threat to signal of agency/strength.\n[K6] 連結：生理反應重解讀 —APPLIES_TO→ 看法中介效應。生理反應重解讀是看法中介效應在壓力情境中的具體應用：心跳加快等生理喚醒本身不直接導致表現下降，而是將其解讀為「焦慮」這一判斷觸發了負向情緒與行為後果。\n[K7] 概念：看法中介效應。事件本身不直接引發情緒困擾，而是個體對事件的解釋性看法（judgment）作為必要中介變量觸發情緒反應。 原文：「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\n[K8] 連結：生理反應重解讀 —APPLIES_TO→ 看法中介效應。A concrete intervention leveraging the中介 principle to shift interpretation of arousal.\n[K9] 連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.\n[K10] 概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n[K11] 連結：預想逆境 —APPLIES_TO→ 控制二分法。預想逆境透過事先聚焦於不可控之事（如災禍、損失）來強化對控制二分法的實踐，使心靈在面對真實不可控事件時不致混淆判斷與反應。\n[K12] 概念：控制二分法。將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\n\n問題：比賽前很緊張，怎麼調整心態？",
+      "answer": "比賽前緊張時，可試「生理反應重解讀」：把心跳加快、手心出汗等喚醒狀態，主動解讀為「我正興奮、準備好了」，而非「我快崩潰了」——身體反應未變，但解讀一轉，表現就可能提升 [K1]。這正是「看法中介效應」的實踐：困擾你的不是緊張本身，而是你將它判斷為威脅 [K7][K6]。\n\n若緊張伴隨反覆懊悔「要是之前練更多就好了」，可用「局面重置策略」：深呼吸後，提醒自己「此刻棋盤（或賽場）是全新的，只看當下能做的最好一步」[K2]。這也呼應斯多葛的「控制二分法」——已發生的準備狀況不可控，但當下的專注與行動，完全在你手中 [K12]。\n\n順帶一提，平日偶爾練習「主動簡樸」（如冷水洗臉、暫離手機），能強化你對不適的耐受力與解讀彈性 [K4][K5]。心態，本就是日常鍛鍊出的肌肉。"
+    },
+    {
+      "id": "Q5",
+      "question": "背開局有用嗎？要怎麼練才會真的變強？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_3a91979c0b72",
+          "text": "概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5307eda9ada7",
+          "text": "概念：棄兵開局。一種開局策略，主動犧牲一個兵以換取出子速度與攻勢發展的補償。 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_bea1e71b6983",
+          "text": "概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_4ac1a020802d",
+          "text": "概念：主動簡樸練習。刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。 原文：「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_1177ee7f46d2",
+          "text": "連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.",
+          "regions": [
+            "stoic",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_86fd3487c450",
+          "text": "概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_ba8e8c10a26e",
+          "text": "連結：棄兵開局 —SUPPORTS→ 主動權。棄兵開局常以犧牲物質換取主動權。",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_b01eec108459",
+          "text": "概念：主動權。一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_e84cf30c398d",
+          "text": "連結：預想逆境 —APPLIES_TO→ 控制二分法。預想逆境透過事先聚焦於不可控之事（如災禍、損失）來強化對控制二分法的實踐，使心靈在面對真實不可控事件時不致混淆判斷與反應。",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_00cda9f2fa42",
+          "text": "概念：控制二分法。將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_70b70ec2209d",
+          "text": "連結：預想逆境 —USES→ 控制二分法。預想逆境 presumes and operationalizes the control dichotomy: one imagines only what *could* happen (outside control), then focuses preparation on response (within control).",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_8a144463cb4a",
+          "text": "連結：主動簡樸練習 —RELATED_TO→ 生理反應重解讀。Both involve deliberate reinterpretation of bodily states: discomfort is reframed from threat to signal of agency/strength.",
+          "regions": [
+            "stoic",
+            "psych"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：局面重置策略。一種元認知干預：主動中斷情緒性反應鏈，將當前盤面視為獨立初始狀態，排除歷史路徑依賴，以恢復客觀評估。 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K2] 概念：棄兵開局。一種開局策略，主動犧牲一個兵以換取出子速度與攻勢發展的補償。 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\n[K3] 概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來降低衝擊、提升準備度與情緒韌性。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\n[K4] 概念：主動簡樸練習。刻意短暫承受不適（如粗糙衣食），以重校準對舒適的依賴與恐懼失去的敏感度。 原文：「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」\n[K5] 連結：愛命運 —GENERALIZES→ 局面重置策略。局面重置策略 is a tactical reframing (e.g., ‘this setback resets the board’); 愛命運 is its existential, unconditional extension — reframing *all* events as raw material.\n[K6] 概念：愛命運。將已發生之事（尤其逆境）不僅接納，更視作可塑材料，用以鍛造德性與成長。 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n[K7] 連結：棄兵開局 —SUPPORTS→ 主動權。棄兵開局常以犧牲物質換取主動權。\n[K8] 概念：主動權。一種戰略狀態，其中一方持續提出威脅，迫使對手被動回應；多走一步有用的棋即為多得一個先手。 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K9] 連結：預想逆境 —APPLIES_TO→ 控制二分法。預想逆境透過事先聚焦於不可控之事（如災禍、損失）來強化對控制二分法的實踐，使心靈在面對真實不可控事件時不致混淆判斷與反應。\n[K10] 概念：控制二分法。將所有事項區分為「在我們控制之內」與「不在控制之內」兩類的認知框架；前者僅含當下的判斷與行動，後者包括已發生之事、他人想法、結果等。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\n[K11] 連結：預想逆境 —USES→ 控制二分法。預想逆境 presumes and operationalizes the control dichotomy: one imagines only what *could* happen (outside control), then focuses preparation on response (within control).\n[K12] 連結：主動簡樸練習 —RELATED_TO→ 生理反應重解讀。Both involve deliberate reinterpretation of bodily states: discomfort is reframed from threat to signal of agency/strength.\n\n問題：背開局有用嗎？要怎麼練才會真的變強？",
+      "answer": "背開局有其價值，但僅限於「理解邏輯」而非死記步數。真正變強的關鍵，在於掌握背後的戰略目的——例如棄兵開局，核心不在犧牲那個兵，而在換取主動權：迫使對手回應、加速出子、掌控節奏[ K2][K7][K8]。若只背步而不懂「為何這步能爭先」，一旦對方脫離譜，立刻失措。\n\n建議練法三層：  \n1. **理解優先**：每學一個開局，問自己：「我放棄了什麼？換來什麼？誰在主導節奏？」  \n2. **局面重置實踐**：中盤偏離譜時，立刻啟動「局面重置策略」——深呼吸，視當前盤面為全新起點，專注眼前最佳步，不糾結先前誤算[ K1]。  \n3. **結合控制二分法**：接受「背譜可能失效」是不可控之事，唯一可控的是當下的判斷與調整能力[ K10]。  \n\n如此，開局才從記憶負擔，轉為思維訓練的入口。"
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 12,
+      "prompt_tokens": 17527,
+      "completion_tokens": 16642,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    },
+    "link": {
+      "calls": 7,
+      "prompt_tokens": 4017,
+      "completion_tokens": 1318,
+      "embed_calls": 12,
+      "embed_tokens": 2394,
+      "rerank_calls": 30,
+      "rerank_tokens": 42796,
+      "retries": 0
+    },
+    "answer": {
+      "calls": 5,
+      "prompt_tokens": 5225,
+      "completion_tokens": 1423,
+      "embed_calls": 5,
+      "embed_tokens": 72,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  },
+  "sources": 12
+}

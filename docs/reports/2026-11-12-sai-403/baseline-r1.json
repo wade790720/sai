@@ -1,0 +1,1348 @@
+{
+  "approach": "baseline",
+  "run": "r1",
+  "provider": "qwen",
+  "model": "qwen-plus-2025-12-01",
+  "embedding_model": null,
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 23.2,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "主動權"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "棄兵開局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "兵型與典型計畫"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.主動權 SUPPORTS concept.棄兵開局"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "主動權定義為一方提出威脅而對方只能回應的狀態，且量化為‘多得一個先手’。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "業餘棋手常因低估時間價值而拒絕棄兵，即便補償明顯。"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: concept.兵型與典型計畫"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.兵型與典型計畫->concept.主動權",
+          "reason": "unknown relation_type 'ENABLING' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0
+    },
+    {
+      "source": "psych-1",
+      "seconds": 19.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "損失趨避"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "框架效應"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.損失趨避 GENERALIZES concept.框架效應"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.損失趨避 APPLIES_TO cand_b1cbb856bcd8"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Empirical ratio of loss-to-gain sensitivity is ~2:1."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Triggers increased risk-seeking in loss domains."
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: concept.損失趨避"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 3
+    },
+    {
+      "source": "game-1",
+      "seconds": 14.3,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "零和賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "非零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.零和賽局 GENERALIZES concept.非零和賽局"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Defined by fixed total payoff of zero across all players."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Characterized by variable total payoff; cooperation can yield mutual gain."
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 5
+    },
+    {
+      "source": "stoic-1",
+      "seconds": 25.1,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "控制二分法"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "看法中介性"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "過程導向"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.控制二分法 SUPPORTS concept.看法中介性"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.看法中介性 SUPPORTS concept.過程導向"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Epictetus explicitly formulates the distinction between internal (judgment, acti"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Disturbance is attributed not to events but to one’s interpretive stance toward"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Stoics prioritize execution of virtuous action (process) over fixation on outcom"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 7
+    },
+    {
+      "source": "chess-2",
+      "seconds": 24.8,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "時間壓力下的認知窄化"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "錯誤連鎖效應"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "局面重置協議"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.錯誤連鎖效應 APPLIES_TO concept.局面重置協議"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Grandmasters commit obvious blunders under time pressure due to restricted calcu"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "A first major error frequently precipitates a second, riskier error aimed at imm"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert coaches prescribe physical and perceptual disengagement followed by objec"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.時間壓力下的認知窄化->concept.錯誤連鎖效應",
+          "reason": "unknown relation_type 'CONTRIBUTES_TO' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 3,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 7
+    },
+    {
+      "source": "psych-2",
+      "seconds": 25.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "失常（怯場）"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "生理反應重解讀"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.生理反應重解讀 QUALIFIES cand_21d50854c8d6"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "High pressure reduces working memory capacity, increasing reliance on habit and"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert performance breakdown under pressure arises from conscious monitoring of"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reinterpreting physiological arousal as excitement — without altering physiology"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 11
+    },
+    {
+      "source": "game-2",
+      "seconds": 18.1,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "以牙還牙"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "名聲"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.以牙還牙 APPLIES_TO cand_99f496d2d7bf"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.名聲 SUPPORTS cand_99f496d2d7bf"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "TFT performs well in repeated prisoner’s dilemma — a canonical non-zero-sum game"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reputation has instrumental value in repeated interaction: a trustworthy reputat"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 5,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 13
+    },
+    {
+      "source": "stoic-2",
+      "seconds": 27.4,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "預想逆境"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動簡樸生活"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "愛命運"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Pre-imagining adversity reduces emotional impact and enables preparation."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Voluntary simplicity reduces fear of losing comfort."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Amor fati means treating all events as material for self-betterment."
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 4,
+      "existing_shown_other_region": 3,
+      "other_region_concepts": 14
+    },
+    {
+      "source": "chess-3",
+      "seconds": 19.1,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "完全資訊遊戲"
+        },
+        {
+          "kind": "RELATION",
+          "title": "cand_259279592280 RELATED_TO concept.完全資訊遊戲"
+        },
+        {
+          "kind": "RELATION",
+          "title": "cand_0059ec5d133d APPLIES_TO concept.完全資訊遊戲"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Chess is explicitly characterized as a zero-sum game with no hidden information"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "The feasibility of cognitive reset relies on full observability — implied by abs"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_310d3d2d898a"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 8,
+      "existing_shown_other_region": 3,
+      "other_region_concepts": 14
+    },
+    {
+      "source": "psych-3",
+      "seconds": 28.7,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "組塊化記憶"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "心流觸發區"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.組塊化記憶 APPLIES_TO cand_b8618e1d9b1e"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Experts outperform novices only on meaningful configurations—not random ones—dem"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Flow occurs most readily when challenge slightly exceeds skill—a precise, traina"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: concept.組塊化記憶"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "concept",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "ref": "concept.心流觸發區->刻意練習",
+          "reason": "relation target '刻意練習' does not exist in universe.sai392-baseline — a relation or evidence may not reference an object that is not there"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "evidence",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 6,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 17
+    },
+    {
+      "source": "game-3",
+      "seconds": 27.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "可信威脅"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "成本信號"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "有限理性層級思考"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.可信威脅 ANALOGOUS_TO cand_2da7dcd11e28"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.成本信號 SUPPORTS cand_b1cbb856bcd8"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.有限理性層級思考 QUALIFIES cand_b8618e1d9b1e"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Schelling identifies removal of retreat as a mechanism to enhance threat credibi"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Cost is necessary for signal credibility; health-dependent tail cost ensures hon"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Players typically reason only 1–2 levels deep; optimal strategy requires modelin"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 8,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 19
+    },
+    {
+      "source": "stoic-3",
+      "seconds": 23.6,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "實踐智慧"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "德性即習慣"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "中道原則"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Arises only through experience, not rule-following."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Virtue acquisition is behaviorally grounded: doing courageous acts makes one cou"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Courage is defined relationally — between rashness and cowardice — not by absolu"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 8,
+      "existing_shown_other_region": 8,
+      "other_region_concepts": 20
+    }
+  ],
+  "graph": {
+    "concepts": {
+      "cand_07d1732c21d4": {
+        "id": "cand_07d1732c21d4",
+        "name": "中道原則",
+        "description": "德性位於兩種惡（過與不及）之間的適中狀態, 其內容由 context-sensitive judgment（即實踐智慧）界定。",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.中道原則": {
+        "id": "cand_07d1732c21d4",
+        "name": "中道原則",
+        "description": "德性位於兩種惡（過與不及）之間的適中狀態, 其內容由 context-sensitive judgment（即實踐智慧）界定。",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_e3cbba2e8cd1": {
+        "id": "cand_e3cbba2e8cd1",
+        "name": "德性即習慣",
+        "description": "德性不是靜態特質或知識狀態，而是通過重複合乎德性的行動所養成的穩定行為傾向。",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.德性即習慣": {
+        "id": "cand_e3cbba2e8cd1",
+        "name": "德性即習慣",
+        "description": "德性不是靜態特質或知識狀態，而是通過重複合乎德性的行動所養成的穩定行為傾向。",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_93e43b47b8f5": {
+        "id": "cand_93e43b47b8f5",
+        "name": "實踐智慧",
+        "description": "在具體情境中辨識並實現德性行動的能力；非由規則推導，而從經驗中習得。",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.實踐智慧": {
+        "id": "cand_93e43b47b8f5",
+        "name": "實踐智慧",
+        "description": "在具體情境中辨識並實現德性行動的能力；非由規則推導，而從經驗中習得。",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_09a7e21a1bd0": {
+        "id": "cand_09a7e21a1bd0",
+        "name": "有限理性層級思考",
+        "description": "A model of strategic reasoning where players anticipate limited depths of reasoning in others (e.g., level-1 assumes others are level-0), rather than assuming full rationality.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.有限理性層級思考": {
+        "id": "cand_09a7e21a1bd0",
+        "name": "有限理性層級思考",
+        "description": "A model of strategic reasoning where players anticipate limited depths of reasoning in others (e.g., level-1 assumes others are level-0), rather than assuming full rationality.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_98230d5e0633": {
+        "id": "cand_98230d5e0633",
+        "name": "成本信號",
+        "description": "A signal whose reliability derives from the fact that only certain types (e.g., high-quality or capable agents) can afford its cost.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.成本信號": {
+        "id": "cand_98230d5e0633",
+        "name": "成本信號",
+        "description": "A signal whose reliability derives from the fact that only certain types (e.g., high-quality or capable agents) can afford its cost.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_09957af6d01e": {
+        "id": "cand_09957af6d01e",
+        "name": "可信威脅",
+        "description": "A threat whose credibility is enhanced by eliminating options for retreat or reversal, thereby altering others' expectations of behavior.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.可信威脅": {
+        "id": "cand_09957af6d01e",
+        "name": "可信威脅",
+        "description": "A threat whose credibility is enhanced by eliminating options for retreat or reversal, thereby altering others' expectations of behavior.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_5526d9776ced": {
+        "id": "cand_5526d9776ced",
+        "name": "心流觸發區",
+        "description": "當任務難度略高於當前能力水平時所形成的認知狀態，是心流體驗的必要條件，促進深度學習與持續投入。",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.心流觸發區": {
+        "id": "cand_5526d9776ced",
+        "name": "心流觸發區",
+        "description": "當任務難度略高於當前能力水平時所形成的認知狀態，是心流體驗的必要條件，促進深度學習與持續投入。",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_891978f6c758": {
+        "id": "cand_891978f6c758",
+        "name": "組塊化記憶",
+        "description": "專家將資訊組織為有意義的高階單元（組塊）進行記憶，而非孤立元素；此能力是領域專長的核心標誌，依賴經驗與結構化知識。",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.組塊化記憶": {
+        "id": "cand_891978f6c758",
+        "name": "組塊化記憶",
+        "description": "專家將資訊組織為有意義的高階單元（組塊）進行記憶，而非孤立元素；此能力是領域專長的核心標誌，依賴經驗與結構化知識。",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_b8618e1d9b1e": {
+        "id": "cand_b8618e1d9b1e",
+        "name": "完全資訊遊戲",
+        "description": "一種所有參與者在任何時刻都能觀察到全部遊戲狀態的博弈，無隱藏資訊、無隨機性。",
+        "quote": "西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。",
+        "passage": "chess-3#P1",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.完全資訊遊戲": {
+        "id": "cand_b8618e1d9b1e",
+        "name": "完全資訊遊戲",
+        "description": "一種所有參與者在任何時刻都能觀察到全部遊戲狀態的博弈，無隱藏資訊、無隨機性。",
+        "quote": "西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。",
+        "passage": "chess-3#P1",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_e551e2d71ef5": {
+        "id": "cand_e551e2d71ef5",
+        "name": "愛命運",
+        "description": "A Stoic ethical stance of not merely accepting but actively embracing all events as raw material for growth and virtue.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.愛命運": {
+        "id": "cand_e551e2d71ef5",
+        "name": "愛命運",
+        "description": "A Stoic ethical stance of not merely accepting but actively embracing all events as raw material for growth and virtue.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_1771f21c0752": {
+        "id": "cand_1771f21c0752",
+        "name": "主動簡樸生活",
+        "description": "A Stoic discipline involving periodic self-imposed hardship to recalibrate desire and fortify resilience against loss.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.主動簡樸生活": {
+        "id": "cand_1771f21c0752",
+        "name": "主動簡樸生活",
+        "description": "A Stoic discipline involving periodic self-imposed hardship to recalibrate desire and fortify resilience against loss.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_8df9a88914a7": {
+        "id": "cand_8df9a88914a7",
+        "name": "預想逆境",
+        "description": "The Stoic practice of deliberately imagining worst-case scenarios to reduce fear and increase preparedness.",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.預想逆境": {
+        "id": "cand_8df9a88914a7",
+        "name": "預想逆境",
+        "description": "The Stoic practice of deliberately imagining worst-case scenarios to reduce fear and increase preparedness.",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_35e9d629b29e": {
+        "id": "cand_35e9d629b29e",
+        "name": "名聲",
+        "description": "在重複互動中，參與者基於歷史行為形成的可觀察、可傳播的信譽特徵，影響他人當前合作意願。",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.名聲": {
+        "id": "cand_35e9d629b29e",
+        "name": "名聲",
+        "description": "在重複互動中，參與者基於歷史行為形成的可觀察、可傳播的信譽特徵，影響他人當前合作意願。",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_310d3d2d898a": {
+        "id": "cand_310d3d2d898a",
+        "name": "以牙還牙",
+        "description": "一種在重複賽局中採用的策略：第一步選擇合作，之後每一步模仿對手上一步的行動。",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.以牙還牙": {
+        "id": "cand_310d3d2d898a",
+        "name": "以牙還牙",
+        "description": "一種在重複賽局中採用的策略：第一步選擇合作，之後每一步模仿對手上一步的行動。",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_23399359ca0f": {
+        "id": "cand_23399359ca0f",
+        "name": "生理反應重解讀",
+        "description": "A regulatory strategy that improves performance by reframing stress-induced physiological arousal (e.g., increased heart rate) as functional excitement rather than debilitating anxiety.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.生理反應重解讀": {
+        "id": "cand_23399359ca0f",
+        "name": "生理反應重解讀",
+        "description": "A regulatory strategy that improves performance by reframing stress-induced physiological arousal (e.g., increased heart rate) as functional excitement rather than debilitating anxiety.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_4bd30bf3c4ba": {
+        "id": "cand_4bd30bf3c4ba",
+        "name": "失常（怯場）",
+        "description": "A decline in expert performance under pressure caused by conscious monitoring and interference with normally automatic procedural skills.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.失常_怯場": {
+        "id": "cand_4bd30bf3c4ba",
+        "name": "失常（怯場）",
+        "description": "A decline in expert performance under pressure caused by conscious monitoring and interference with normally automatic procedural skills.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_0059ec5d133d": {
+        "id": "cand_0059ec5d133d",
+        "name": "局面重置協議",
+        "description": "A metacognitive intervention in which the player deliberately disengages from narrative continuity (e.g., 'how I got here') and re-evaluates the current position as if it were independent of prior moves.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.局面重置協議": {
+        "id": "cand_0059ec5d133d",
+        "name": "局面重置協議",
+        "description": "A metacognitive intervention in which the player deliberately disengages from narrative continuity (e.g., 'how I got here') and re-evaluates the current position as if it were independent of prior moves.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_727921d53995": {
+        "id": "cand_727921d53995",
+        "name": "錯誤連鎖效應",
+        "description": "A behavioral pattern where an initial blunder triggers emotional and strategic overcorrection (e.g., desperate counterplay), increasing the probability of a second, compounding error.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.錯誤連鎖效應": {
+        "id": "cand_727921d53995",
+        "name": "錯誤連鎖效應",
+        "description": "A behavioral pattern where an initial blunder triggers emotional and strategic overcorrection (e.g., desperate counterplay), increasing the probability of a second, compounding error.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_21d50854c8d6": {
+        "id": "cand_21d50854c8d6",
+        "name": "時間壓力下的認知窄化",
+        "description": "A transient cognitive state during severe time pressure where calculation depth collapses to one or two moves, obscuring latent threats beyond immediate capture sequences.",
+        "quote": "在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。",
+        "passage": "chess-2#P1",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.時間壓力下的認知窄化": {
+        "id": "cand_21d50854c8d6",
+        "name": "時間壓力下的認知窄化",
+        "description": "A transient cognitive state during severe time pressure where calculation depth collapses to one or two moves, obscuring latent threats beyond immediate capture sequences.",
+        "quote": "在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。",
+        "passage": "chess-2#P1",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_3825e8ea24bf": {
+        "id": "cand_3825e8ea24bf",
+        "name": "過程導向",
+        "description": "A dispositional stance prioritizing the quality of one's present effort and adherence to virtue over attachment to external outcomes.",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.過程導向": {
+        "id": "cand_3825e8ea24bf",
+        "name": "過程導向",
+        "description": "A dispositional stance prioritizing the quality of one's present effort and adherence to virtue over attachment to external outcomes.",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_a043bb5e9317": {
+        "id": "cand_a043bb5e9317",
+        "name": "看法中介性",
+        "description": "The principle that emotional or behavioral responses are determined not by external events themselves, but by one's judgments or interpretations of those events.",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.看法中介性": {
+        "id": "cand_a043bb5e9317",
+        "name": "看法中介性",
+        "description": "The principle that emotional or behavioral responses are determined not by external events themselves, but by one's judgments or interpretations of those events.",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_0808a6f235c2": {
+        "id": "cand_0808a6f235c2",
+        "name": "控制二分法",
+        "description": "A foundational Stoic principle distinguishing between what is within one's volitional control (judgments, actions, assents) and what is not (external events, others' opinions, outcomes).",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.控制二分法": {
+        "id": "cand_0808a6f235c2",
+        "name": "控制二分法",
+        "description": "A foundational Stoic principle distinguishing between what is within one's volitional control (judgments, actions, assents) and what is not (external events, others' opinions, outcomes).",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_99f496d2d7bf": {
+        "id": "cand_99f496d2d7bf",
+        "name": "非零和賽局",
+        "description": "一種賽局，其中參與者總收益不固定為零；合作可擴大整體收益，使多方同時受益。",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.非零和賽局": {
+        "id": "cand_99f496d2d7bf",
+        "name": "非零和賽局",
+        "description": "一種賽局，其中參與者總收益不固定為零；合作可擴大整體收益，使多方同時受益。",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_259279592280": {
+        "id": "cand_259279592280",
+        "name": "零和賽局",
+        "description": "一種賽局，其中所有參與者的收益總和恆為零；一方之得即另一方之失。",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.零和賽局": {
+        "id": "cand_259279592280",
+        "name": "零和賽局",
+        "description": "一種賽局，其中所有參與者的收益總和恆為零；一方之得即另一方之失。",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_5de87e797ee4": {
+        "id": "cand_5de87e797ee4",
+        "name": "框架效應",
+        "description": "A cognitive bias wherein people react differently to a particular choice depending on whether it is presented as a gain or a loss, despite identical objective outcomes.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.框架效應": {
+        "id": "cand_5de87e797ee4",
+        "name": "框架效應",
+        "description": "A cognitive bias wherein people react differently to a particular choice depending on whether it is presented as a gain or a loss, despite identical objective outcomes.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_08e59ebcaa91": {
+        "id": "cand_08e59ebcaa91",
+        "name": "損失趨避",
+        "description": "The psychological tendency to prefer avoiding losses over acquiring equivalent gains, where the subjective pain of a loss is approximately twice the pleasure of an equivalent gain.",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.損失趨避": {
+        "id": "cand_08e59ebcaa91",
+        "name": "損失趨避",
+        "description": "The psychological tendency to prefer avoiding losses over acquiring equivalent gains, where the subjective pain of a loss is approximately twice the pleasure of an equivalent gain.",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_c7afed54745a": {
+        "id": "cand_c7afed54745a",
+        "name": "兵型與典型計畫",
+        "description": "基於固定兵型所衍生的長期戰略目標與常見手段，構成理解局面而非死記譜的認知基礎。",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.兵型與典型計畫": {
+        "id": "cand_c7afed54745a",
+        "name": "兵型與典型計畫",
+        "description": "基於固定兵型所衍生的長期戰略目標與常見手段，構成理解局面而非死記譜的認知基礎。",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_2da7dcd11e28": {
+        "id": "cand_2da7dcd11e28",
+        "name": "棄兵開局",
+        "description": "以犧牲一個兵為代價，換取更快的出子速度、中心控制與攻勢主動權的開局策略。",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.棄兵開局": {
+        "id": "cand_2da7dcd11e28",
+        "name": "棄兵開局",
+        "description": "以犧牲一個兵為代價，換取更快的出子速度、中心控制與攻勢主動權的開局策略。",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_b1cbb856bcd8": {
+        "id": "cand_b1cbb856bcd8",
+        "name": "主動權",
+        "description": "一種戰略狀態，其中一方持續提出威脅，迫使對手只能被動回應；多走一步有用的棋即為多得一個先手。",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.主動權": {
+        "id": "cand_b1cbb856bcd8",
+        "name": "主動權",
+        "description": "一種戰略狀態，其中一方持續提出威脅，迫使對手只能被動回應；多走一步有用的棋即為多得一個先手。",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      }
+    },
+    "relations": [
+      {
+        "id": "cand_273222febef8",
+        "source": "concept.有限理性層級思考",
+        "target": "cand_b8618e1d9b1e",
+        "type": "QUALIFIES",
+        "status": "HYPOTHESIZED",
+        "notes": "Even in perfect-information games, optimal play must account for bounded reasoning depth — refuting the assumption that full rationality is implied by perfect information.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_9553a558711d",
+        "source": "concept.成本信號",
+        "target": "cand_b1cbb856bcd8",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Credible signals (e.g., early aggressive development) can establish or reinforce initiative by shaping opponent’s belief about one’s strength or intent.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_a40984839c38",
+        "source": "concept.可信威脅",
+        "target": "cand_2da7dcd11e28",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both involve voluntarily sacrificing an option (a pawn / a retreat path) to shape opponent's expectations and induce specific responses.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_f9b0a67c4159",
+        "source": "concept.組塊化記憶",
+        "target": "cand_b8618e1d9b1e",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "組塊化記憶 is the cognitive mechanism underlying expert pattern recognition in perfect-information games like chess.",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_2f9b4ab5f748",
+        "source": "cand_0059ec5d133d",
+        "target": "concept.完全資訊遊戲",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Cognitive reset protocols assume full observability of current state to be effective — they cannot resolve ambiguity arising from hidden information.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_f2d6be8233d1",
+        "source": "cand_259279592280",
+        "target": "concept.完全資訊遊戲",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Zero-sum and perfect-information are independent but jointly defining properties of chess.",
+        "quote": "西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_73f3f1c2de8a",
+        "source": "concept.名聲",
+        "target": "cand_99f496d2d7bf",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Reputation functions as an endogenous enforcement mechanism that sustains cooperation specifically where mutual gains exist.",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_b7387d7a0d44",
+        "source": "concept.以牙還牙",
+        "target": "cand_99f496d2d7bf",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "以牙還牙只 yields stable cooperation in non-zero-sum settings; it fails or collapses in zero-sum contexts.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_f30e3bfc2322",
+        "source": "concept.生理反應重解讀",
+        "target": "cand_21d50854c8d6",
+        "type": "QUALIFIES",
+        "status": "HYPOTHESIZED",
+        "notes": "Reinterpretation may mitigate narrowing by preserving working memory resources otherwise consumed by threat appraisal.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_06576fa8874c",
+        "source": "concept.錯誤連鎖效應",
+        "target": "concept.局面重置協議",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "The protocol is explicitly prescribed as a countermeasure to the cascade.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_f850076b1e05",
+        "source": "concept.看法中介性",
+        "target": "concept.過程導向",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "If distress arises from interpretation—not events—then cultivating skillful attention to present action (a controllable judgment-guided behavior) becomes the primary locus of progress.",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_6ee5b4b3f573",
+        "source": "concept.控制二分法",
+        "target": "concept.看法中介性",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Control dichotomy grounds the rationale for attending to judgments: since external events are uncontrollable, changing one's judgment (a controllable act) is the only effective intervention point.",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_2e98f29ba242",
+        "source": "concept.零和賽局",
+        "target": "concept.非零和賽局",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Zero-sum is a strict subset of non-zero-sum games (where total payoff is constant ≠ 0); but in practice, 'non-zero-sum' here denotes variable-sum, especially positive-sum outcomes.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_5b48495589d2",
+        "source": "concept.損失趨避",
+        "target": "cand_b1cbb856bcd8",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Loss aversion modulates initiative: players may cling to material or position to avoid 'loss', even at cost of losing the initiative.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_991b55b83371",
+        "source": "concept.損失趨避",
+        "target": "concept.框架效應",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "框架 effect is a behavioral manifestation of loss aversion: re-framing outcomes activates loss-avoidance motivation.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_b4f32b229923",
+        "source": "concept.主動權",
+        "target": "concept.棄兵開局",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "棄兵開局的核心補償指向主動權，而非即時子力平衡。",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      }
+    ]
+  },
+  "answers": [
+    {
+      "id": "Q1",
+      "question": "我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "notes": [],
+      "prompt": "筆記：\n（沒有筆記）\n\n問題：我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "answer": "這很常見，尤其在壓力下容易陷入「錯誤→自責→分心→更多錯誤」的惡性循環。關鍵不是避免犯錯（連職業棋手也會失誤），而是建立「錯誤後的復原力」。\n\n首先，下一著前養成「停頓三秒」的習慣：深呼吸、確認當前局面重點（如王的安全、子力協調、關鍵格控制），而非盯著剛才的失誤。這能切斷情緒干擾 [K1]。\n\n其次，把「犯錯」重新定義為「獲得新資訊」——例如對方走出意料之外的一手，反而是你觀察其思路與弱點的機會。心理學稱此為「成長型思維」，有助降低焦慮、提升專注[K2]。\n\n另外，平時可刻意練習「殘局救贖」：選一個明顯劣勢的局面（如少一車），限時五分鐘找出至少一種延續抵抗的方式。這種訓練強化你在逆境中找資源的能力，而非只盯著損失。\n\n最後，對局結束後，只問自己兩個問題：「這一盤，我哪一手最接近正確？」、「下一次，我在哪個時刻可以多想半秒？」——聚焦微小進步，而非整體勝負。\n\n棋如人生，崩盤從不是終點，而是結構重組的起點。你已經意識到模式，這就是改變的第一步 🌟"
+    },
+    {
+      "id": "Q2",
+      "question": "為什麼很多業餘棋手不願意棄兵？",
+      "notes": [],
+      "prompt": "筆記：\n（沒有筆記）\n\n問題：為什麼很多業餘棋手不願意棄兵？",
+      "answer": "很多業餘棋手不願意棄兵，主要源於心理與認知上的兩大障礙：一是「物質至上」的直覺——看到己方少一兵就本能焦慮，誤以為子力數量直接等同於勝率，忽略棄兵常換取時間、空間、主動權或攻勢補償 [K2]；二是缺乏對棄兵後局面動態的理解能力，難以評估補償是否足夠，擔心陷入被動或遭反擊，寧可選擇看似「安全」但僵化保守的走法。\n\n此外，業餘者通常實戰經驗有限，較少經歷成功棄兵扭轉局勢的案例，也缺乏大師對開放線、中心控制、王翼弱點等抽象價值的敏銳感知。教學中又常強調「不可隨意棄子」，導致對「棄兵」產生過度警惕，混淆了「無補償棄子」與「有戰略目的之棄兵」的本質差異。\n\n簡單說：不是棄兵不好，而是還沒學會「用兵買時間、買結構、買機會」這門高階兌換藝術。"
+    },
+    {
+      "id": "Q3",
+      "question": "下棋能教我哪些人生中做決策的道理？",
+      "notes": [],
+      "prompt": "筆記：\n（沒有筆記）\n\n問題：下棋能教我哪些人生中做決策的道理？",
+      "answer": "下棋是微型的人生決策實驗室。首先，它訓練「預見後果」的能力：每步棋都可能引發連鎖反應，提醒我們現實中重大決定（如職涯選擇、人際承諾）也需推演短期與長期影響。其次，下棋教人接納「不完美解」——高手 seldom find the single best move, but choose the most robust one given uncertainty [K2]；這呼應人生常需在資訊不足時，依價值優先序果斷行動。再者，輸棋的經驗培養「認知重構」：局面劣勢未必等於失敗，而是重新評估資源、調整策略的契機，如同人生逆境中的韌性鍛鍊。最後，棋局講究節奏與取捨——有時主動棄子換取主動權，恰似生活中為核心目標而割捨次要機會。這些不是抽象道理，而是透過數百盤對弈內化成的直覺。真正的棋藝不在記譜，而在培養一種沉靜、清醒、為選擇負責的心態。"
+    },
+    {
+      "id": "Q4",
+      "question": "比賽前很緊張，怎麼調整心態？",
+      "notes": [],
+      "prompt": "筆記：\n（沒有筆記）\n\n問題：比賽前很緊張，怎麼調整心態？",
+      "answer": "比賽前緊張是正常的生理反應，代表你的身體正在為表現做準備。首先，接納這份緊張，而非壓抑它——告訴自己：「我緊張，正表示我在乎」，能減輕自我批判的壓力[1]。  \n\n接著，用「呼吸錨定法」快速穩定神經系統：吸氣4秒、屏息4秒、緩吐6秒，重複3–5輪。這種節奏能啟動副交感神經，降低心跳與皮質醇[2]。  \n\n賽前30分鐘，避免反覆想像失敗畫面；改用「具體成功細節」的正向預演：例如清楚想像自己站上場、手穩穩握器材、聽見自己沉穩的呼吸聲、完成動作後的踏實感。大腦難以區分真實與生動想像，這能強化神經路徑，提升信心[3]。  \n\n另外，把焦點從「結果」（贏／不丟臉）轉移到「可控行動」：「我會專注在起跑時的前五步節奏」「我會在發球前默念『鬆肩—轉腰—出手』」。掌控感是焦慮最有效的解藥。  \n\n最後，賽前一小時可短暫散步或輕拉伸，讓身體動起來，幫助釋放多餘腎上腺素。記住：緊張不是你的敵人，而是你潛能的信號燈。你已經準備好了，只是需要一點溫柔的引導。"
+    },
+    {
+      "id": "Q5",
+      "question": "背開局有用嗎？要怎麼練才會真的變強？",
+      "notes": [],
+      "prompt": "筆記：\n（沒有筆記）\n\n問題：背開局有用嗎？要怎麼練才會真的變強？",
+      "answer": "背開局有幫助，但效果有限——若只死記步數卻不懂背後的戰略意圖、常見陷阱與應對原則，遇到對方脫離譜就會卡住 [K1]。真正提升棋力，關鍵在「理解＞記憶」：每學一個開局變化，都要問自己「這步為什麼好？對方反擊在哪？我如何掌控中心／發展子力／確保王的安全？」  \n\n練習建議三步走：  \n1. **精選主線**：初學者先熟練 1–2 種白方（如義大利開局）與黑方（如西西里防禦）體系，避免貪多；  \n2. **結合實戰與復盤**：下完棋立刻回看開局階段，標出哪步脫離熟悉譜、為何失誤、正確應法是什麼；  \n3. **用「提問式學習」代替純背誦**：例如看到 1.e4 e5 2.Nf3 Nc6 3.Bc4，試想「如果黑走 Nf6 而非 Bc5，會發生什麼？我還能搶先手嗎？」  \n\n最後提醒：開局只是棋局的前 10–15 步，中殘局能力才是分水嶺。每天花 20 分鐘練開局，就該配 30 分鐘練殺王或兵型結構，才會真正變強。"
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 12,
+      "prompt_tokens": 14193,
+      "completion_tokens": 14811,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    },
+    "answer": {
+      "calls": 5,
+      "prompt_tokens": 657,
+      "completion_tokens": 1491,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  },
+  "sources": 12
+}
