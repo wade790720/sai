@@ -1,0 +1,3808 @@
+{
+  "approach": "mechanism_rerank",
+  "run": "r1",
+  "provider": "qwen",
+  "model": "qwen-plus-2025-12-01",
+  "embedding_model": "text-embedding-v4",
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 22.6,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "active_play"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "pawn_sacrifice_opening"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "plan_based_understanding"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.pawn_sacrifice_opening SUPPORTS concept.active_play"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Active play is defined as forcing the opponent to respond to threats, equating t"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Amateur reluctance to sacrifice pawns stems from perceptual asymmetry: material"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Strong players rely on pawn structures and typical plans—not move sequences—to n"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.plan_based_understanding->concept.active_play",
+          "reason": "unknown relation_type 'ENABLING' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": []
+      }
+    },
+    {
+      "source": "psych-1",
+      "seconds": 19.1,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "loss_aversion"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "risk-seeking-in-losses"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "framing_effect"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.loss_aversion SUPPORTS concept.framing_effect"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Losses hurt approximately twice as much as equivalent gains please."
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.loss_aversion->risk-seeking-in-losss",
+          "reason": "relation target 'risk-seeking-in-losss' does not exist in universe.sai392-mechanism_rerank — a relation or evidence may not reference an object that is not there"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 3,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_ca8a25275605",
+            "old": "cand_aeec2598c563",
+            "score": 0.297,
+            "kept": false
+          },
+          {
+            "new": "cand_ca8a25275605",
+            "old": "cand_0cadd18bb950",
+            "score": 0.227,
+            "kept": false
+          },
+          {
+            "new": "cand_ca8a25275605",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.208,
+            "kept": false
+          },
+          {
+            "new": "cand_08571df08bdc",
+            "old": "cand_aeec2598c563",
+            "score": 0.231,
+            "kept": false
+          },
+          {
+            "new": "cand_08571df08bdc",
+            "old": "cand_0cadd18bb950",
+            "score": 0.213,
+            "kept": false
+          },
+          {
+            "new": "cand_08571df08bdc",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.2,
+            "kept": false
+          },
+          {
+            "new": "cand_9a2493f704e3",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.219,
+            "kept": false
+          },
+          {
+            "new": "cand_9a2493f704e3",
+            "old": "cand_aeec2598c563",
+            "score": 0.215,
+            "kept": false
+          },
+          {
+            "new": "cand_9a2493f704e3",
+            "old": "cand_0cadd18bb950",
+            "score": 0.208,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "game-1",
+      "seconds": 23.3,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "zero-sum_game"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "minimax_theorem"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "non_zero_sum_interaction"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.zero-sum_game APPLIES_TO concept.minimax_theorem"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.zero-sum_game CONTRADICTS concept.non_zero_sum_interaction"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "In zero-sum games, total payoffs across all players always equal zero."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "The minimax theorem guarantees optimal worst-case payoff strategies for both pla"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Most real-world interactions are non-zero-sum, allowing mutual benefit via coope"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 6,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_f29c5621d1f5",
+            "old": "cand_0cadd18bb950",
+            "score": 0.38,
+            "kept": false
+          },
+          {
+            "new": "cand_f29c5621d1f5",
+            "old": "cand_ca8a25275605",
+            "score": 0.367,
+            "kept": false
+          },
+          {
+            "new": "cand_f29c5621d1f5",
+            "old": "cand_9a2493f704e3",
+            "score": 0.366,
+            "kept": false
+          },
+          {
+            "new": "cand_f29c5621d1f5",
+            "old": "cand_aeec2598c563",
+            "score": 0.339,
+            "kept": false
+          },
+          {
+            "new": "cand_f29c5621d1f5",
+            "old": "cand_08571df08bdc",
+            "score": 0.312,
+            "kept": false
+          },
+          {
+            "new": "cand_f29c5621d1f5",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.203,
+            "kept": false
+          },
+          {
+            "new": "cand_bb97ec4070c9",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.225,
+            "kept": false
+          },
+          {
+            "new": "cand_bb97ec4070c9",
+            "old": "cand_0cadd18bb950",
+            "score": 0.218,
+            "kept": false
+          },
+          {
+            "new": "cand_bb97ec4070c9",
+            "old": "cand_ca8a25275605",
+            "score": 0.215,
+            "kept": false
+          },
+          {
+            "new": "cand_bb97ec4070c9",
+            "old": "cand_9a2493f704e3",
+            "score": 0.207,
+            "kept": false
+          },
+          {
+            "new": "cand_bb97ec4070c9",
+            "old": "cand_aeec2598c563",
+            "score": 0.203,
+            "kept": false
+          },
+          {
+            "new": "cand_bb97ec4070c9",
+            "old": "cand_08571df08bdc",
+            "score": 0.171,
+            "kept": false
+          },
+          {
+            "new": "cand_09e9a93b8838",
+            "old": "cand_9a2493f704e3",
+            "score": 0.37,
+            "kept": false
+          },
+          {
+            "new": "cand_09e9a93b8838",
+            "old": "cand_ca8a25275605",
+            "score": 0.339,
+            "kept": false
+          },
+          {
+            "new": "cand_09e9a93b8838",
+            "old": "cand_0cadd18bb950",
+            "score": 0.319,
+            "kept": false
+          },
+          {
+            "new": "cand_09e9a93b8838",
+            "old": "cand_08571df08bdc",
+            "score": 0.299,
+            "kept": false
+          },
+          {
+            "new": "cand_09e9a93b8838",
+            "old": "cand_aeec2598c563",
+            "score": 0.292,
+            "kept": false
+          },
+          {
+            "new": "cand_09e9a93b8838",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.264,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "stoic-1",
+      "seconds": 26.0,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "控制二分法"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "看法中介論"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "過程導向"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "愛比克泰德明確提出控制範疇的劃分，並列舉典型可控項（判斷、行動）與不可控項（已發生之事、他人想法、結果）。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "主張困擾根源不在外部事件，而在主體對事件的解釋；且此解釋具可變性。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "斯多葛實踐要求專注於過程品質，並以平靜態度接納任何結果。"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 9,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_9a2493f704e3",
+            "score": 0.277,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_08571df08bdc",
+            "score": 0.277,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_f29c5621d1f5",
+            "score": 0.274,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_09e9a93b8838",
+            "score": 0.263,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.262,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_ca8a25275605",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.222,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_0cadd18bb950",
+            "score": 0.213,
+            "kept": false
+          },
+          {
+            "new": "cand_9ed3caa4cc26",
+            "old": "cand_aeec2598c563",
+            "score": 0.189,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_ca8a25275605",
+            "score": 0.374,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_9a2493f704e3",
+            "score": 0.299,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_08571df08bdc",
+            "score": 0.268,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_09e9a93b8838",
+            "score": 0.244,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_f29c5621d1f5",
+            "score": 0.19,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.184,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_aeec2598c563",
+            "score": 0.177,
+            "kept": false
+          },
+          {
+            "new": "cand_f219453c6c17",
+            "old": "cand_0cadd18bb950",
+            "score": 0.161,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.276,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_9a2493f704e3",
+            "score": 0.26,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_ca8a25275605",
+            "score": 0.26,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_f29c5621d1f5",
+            "score": 0.259,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_08571df08bdc",
+            "score": 0.24,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_09e9a93b8838",
+            "score": 0.217,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.199,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_0cadd18bb950",
+            "score": 0.184,
+            "kept": false
+          },
+          {
+            "new": "cand_9e4e116c56bc",
+            "old": "cand_aeec2598c563",
+            "score": 0.181,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "chess-2",
+      "seconds": 22.8,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "post-error-rush"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "reset-heuristic"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.post-error-rush RELATED_TO cand_08571df08bdc"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Chess players frequently commit a second error immediately after a major mistake"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert coaches prescribe physically and cognitively disengaging (e.g., standing,"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: concept.post-error-rush"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.reset-heuristic->concept.post-error-rush",
+          "reason": "unknown relation_type 'COUNTERS' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 9,
+      "link": {
+        "shown": 2,
+        "shown_regions": [
+          "psych",
+          "chess"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_08571df08bdc",
+            "score": 0.605,
+            "kept": true
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_aeec2598c563",
+            "score": 0.525,
+            "kept": true
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_ca8a25275605",
+            "score": 0.407,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_0cadd18bb950",
+            "score": 0.386,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_9a2493f704e3",
+            "score": 0.346,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_f29c5621d1f5",
+            "score": 0.328,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.314,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.294,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_09e9a93b8838",
+            "score": 0.294,
+            "kept": false
+          },
+          {
+            "new": "cand_0e4976f12a9c",
+            "old": "cand_f219453c6c17",
+            "score": 0.255,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.479,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_9a2493f704e3",
+            "score": 0.378,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_aeec2598c563",
+            "score": 0.375,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_08571df08bdc",
+            "score": 0.349,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_0cadd18bb950",
+            "score": 0.344,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.341,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_f219453c6c17",
+            "score": 0.315,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.292,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.262,
+            "kept": false
+          },
+          {
+            "new": "cand_3523ed388a4a",
+            "old": "cand_09e9a93b8838",
+            "score": 0.253,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — post-error-rush：A behavioral pattern where an individual, after committing a clear error, accelerates decision-making and adopts riskier actions in an attempt to rapidly correct or compensate for the error — often worsening the outcome.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nN2 — reset-heuristic：A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n\nEXISTING CONCEPTS:\nX1 — risk-seeking-in-losses：A reversal of risk preference under losses: people become risk-seeking when facing certain losses, contrary to risk-averse behavior under gains.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX2 — pawn_sacrifice_opening：An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential.\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X1\", \"relation_type\": \"SPECIALIZES\", \"mechanism\": \"After committing a clear error that creates an immediate, certain loss, the individual increases risk-taking in an attempt to rapidly reverse the loss.\", \"source_quote\": \"犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。\", \"target_quote\": \"面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。\", \"rationale\": \"N1 specifies X1 by anchoring it to post-error temporal context and behavioral acceleration (‘rush’), distinguishing it from general loss-driven risk-seeking — crucial for modeling error propagation in sequential decision tasks like chess or clinical diagnosis.\"}]}"
+      }
+    },
+    {
+      "source": "psych-2",
+      "seconds": 30.8,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "注意力窄化"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "失常"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "生理反應重解讀"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.注意力窄化 RELATED_TO cand_9e4e116c56bc"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.失常 SUPPORTS cand_f219453c6c17"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.生理反應重解讀 APPLIES_TO cand_f219453c6c17"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Under high pressure, working memory capacity shrinks and attention narrows to on"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Experts choke under pressure due to conscious monitoring of automated actions."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reframing physiological arousal as excitement (not anxiety) improves performance"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "strengthen",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 11,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_3523ed388a4a",
+            "score": 0.32,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.314,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_9a2493f704e3",
+            "score": 0.274,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_08571df08bdc",
+            "score": 0.269,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.236,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_ca8a25275605",
+            "score": 0.234,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_09e9a93b8838",
+            "score": 0.22,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_f219453c6c17",
+            "score": 0.211,
+            "kept": false
+          },
+          {
+            "new": "cand_63ffcf8d2b24",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.21,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.314,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_3523ed388a4a",
+            "score": 0.275,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.241,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_08571df08bdc",
+            "score": 0.239,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.236,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_9a2493f704e3",
+            "score": 0.218,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_ca8a25275605",
+            "score": 0.215,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_f219453c6c17",
+            "score": 0.204,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.196,
+            "kept": false
+          },
+          {
+            "new": "cand_8c84e5b964f2",
+            "old": "cand_0cadd18bb950",
+            "score": 0.188,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_f219453c6c17",
+            "score": 0.467,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_9a2493f704e3",
+            "score": 0.421,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.315,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_3523ed388a4a",
+            "score": 0.312,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.271,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_08571df08bdc",
+            "score": 0.267,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_ca8a25275605",
+            "score": 0.245,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_0cadd18bb950",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.22,
+            "kept": false
+          },
+          {
+            "new": "cand_ce639813212f",
+            "old": "cand_09e9a93b8838",
+            "score": 0.219,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "game-2",
+      "seconds": 26.7,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "prisoner's_dilemma"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "tit_for_tat"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "reputation_value"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.prisoner_s_dilemma RELATED_TO cand_f29c5621d1f5"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.prisoner_s_dilemma SPECIALIZES cand_09e9a93b8838"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.tit_for_tat APPLIES_TO concept.prisoner_s_dilemma"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.reputation_value SUPPORTS cand_09e9a93b8838"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Mutual defection is individually rational but collectively suboptimal."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Tit-for-tat performs well in repeated prisoner’s dilemma and enables emergent co"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "A trustworthy reputation increases others’ willingness to cooperate first."
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 4,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 14,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "game"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_09e9a93b8838",
+            "score": 0.408,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_f29c5621d1f5",
+            "score": 0.386,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.325,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_9a2493f704e3",
+            "score": 0.278,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_0cadd18bb950",
+            "score": 0.256,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.255,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_08571df08bdc",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_ca8a25275605",
+            "score": 0.235,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_3523ed388a4a",
+            "score": 0.218,
+            "kept": false
+          },
+          {
+            "new": "cand_3db4f9c72d6e",
+            "old": "cand_f219453c6c17",
+            "score": 0.19,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_09e9a93b8838",
+            "score": 0.361,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_0cadd18bb950",
+            "score": 0.357,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_f29c5621d1f5",
+            "score": 0.336,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_3523ed388a4a",
+            "score": 0.335,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.323,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_9a2493f704e3",
+            "score": 0.263,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_ca8a25275605",
+            "score": 0.244,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.236,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_08571df08bdc",
+            "score": 0.233,
+            "kept": false
+          },
+          {
+            "new": "cand_a2cc6d1e9b16",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.223,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_09e9a93b8838",
+            "score": 0.546,
+            "kept": true
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_ca8a25275605",
+            "score": 0.352,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_9a2493f704e3",
+            "score": 0.34,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_08571df08bdc",
+            "score": 0.306,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_0cadd18bb950",
+            "score": 0.306,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_ce639813212f",
+            "score": 0.256,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_3523ed388a4a",
+            "score": 0.25,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_f219453c6c17",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_1dc27e7e64f0",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.218,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — prisoner's_dilemma：A canonical two-player game where mutual defection is the dominant strategy in a single round, yet yields a worse collective outcome than mutual cooperation.\n    passage: 「在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。」\nN2 — tit_for_tat：A strategy in repeated games that begins with cooperation and thereafter mirrors the opponent's previous move.\n    passage: 「如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。」\nN3 — reputation_value：The instrumental value of a cooperative reputation in enabling others to initiate trust and cooperation in repeated or networked interactions.\n    passage: 「在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。」\n\nEXISTING CONCEPTS:\nX1 — non_zero_sum_interaction：An interaction where aggregate outcomes need not sum to zero, enabling mutual gain or mutual loss through cooperation or coordination.\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X1\", \"relation_type\": \"SUPPORTS\", \"mechanism\": \"Mutual cooperation yields a better collective outcome than mutual defection, demonstrating that the interaction is non-zero-sum.\", \"source_quote\": \"在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。\", \"target_quote\": \"現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。\", \"rationale\": \"Linking prisoner's dilemma to non-zero-sum interaction grounds the abstract game in real-world cooperative potential, clarifying why cooperation—not just competition—is evolutionarily and socially sustainable.\"}]}"
+      }
+    },
+    {
+      "source": "stoic-2",
+      "seconds": 31.4,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "premeditatio malorum"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "voluntary discomfort"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "amor fati"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.premeditatio_malorum APPLIES_TO cand_9ed3caa4cc26"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.voluntary_discomfort SUPPORTS cand_0cadd18bb950"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.amor_fati GENERALIZES concept.premeditatio_malorum"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Seneca recommends pre-imagining worst-case scenarios to prevent being overwhelme"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Occasional self-imposed simplicity (e.g., coarse clothing, plain food) reduces f"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Amor fati means not only accepting events but using them as material to become a"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_9ed3caa4cc26"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_0cadd18bb950"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 17,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.395,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.354,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_ce639813212f",
+            "score": 0.281,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_3523ed388a4a",
+            "score": 0.27,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_f219453c6c17",
+            "score": 0.266,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_ca8a25275605",
+            "score": 0.255,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.234,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.22,
+            "kept": false
+          },
+          {
+            "new": "cand_c1f9da47f3ce",
+            "old": "cand_0cadd18bb950",
+            "score": 0.213,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.42,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.336,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_ca8a25275605",
+            "score": 0.286,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_0cadd18bb950",
+            "score": 0.283,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_3523ed388a4a",
+            "score": 0.273,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.265,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_f219453c6c17",
+            "score": 0.25,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.246,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_ce639813212f",
+            "score": 0.231,
+            "kept": false
+          },
+          {
+            "new": "cand_98d849c24690",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.204,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_0cadd18bb950",
+            "score": 0.409,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.372,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_a2cc6d1e9b16",
+            "score": 0.289,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_f219453c6c17",
+            "score": 0.287,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_ca8a25275605",
+            "score": 0.257,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_3523ed388a4a",
+            "score": 0.248,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_09e9a93b8838",
+            "score": 0.24,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_1dc27e7e64f0",
+            "score": 0.224,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.2,
+            "kept": false
+          },
+          {
+            "new": "cand_09aa60cbba72",
+            "old": "cand_ce639813212f",
+            "score": 0.198,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "chess-3",
+      "seconds": 25.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "human_error_exploitation"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Chess is explicitly defined as a two-player zero-sum game: one win equals one lo"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Chess engines implement minimax search assuming optimal opponent responses, conf"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert human play diverges from engine-optimal moves to induce errors — e.g., by"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 7,
+      "existing_shown_other_region": 5,
+      "other_region_concepts": 18,
+      "link": {
+        "shown": 2,
+        "shown_regions": [
+          "chess",
+          "chess"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.624,
+            "kept": true
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_3523ed388a4a",
+            "score": 0.592,
+            "kept": true
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_0cadd18bb950",
+            "score": 0.479,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.445,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.387,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_3db4f9c72d6e",
+            "score": 0.356,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_a2cc6d1e9b16",
+            "score": 0.341,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_ca8a25275605",
+            "score": 0.34,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_08571df08bdc",
+            "score": 0.326,
+            "kept": false
+          },
+          {
+            "new": "cand_7096b958047a",
+            "old": "cand_98d849c24690",
+            "score": 0.255,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — human_error_exploitation：A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity.\n    passage: 「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n\nEXISTING CONCEPTS:\nX1 — plan_based_understanding：Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences.\n    passage: 「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX2 — reset-heuristic：A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "psych-3",
+      "seconds": 27.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "meaningful_chunking"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "optimal_challenge_point"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "growth_mindset_response_to_failure"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.meaningful_chunking SUPPORTS cand_9e4e116c56bc"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.optimal_challenge_point APPLIES_TO cand_9e4e116c56bc"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.growth_mindset_response_to_failure CONTRADICTS cand_7096b958047a"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Experts recall meaningful configurations far better than random ones — same as n"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Slight challenge excess over current ability is identified as the precise condit"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Belief in malleable ability predicts interpreting failure as information — not j"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 18,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_3523ed388a4a",
+            "score": 0.424,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.38,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.374,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.299,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_9a2493f704e3",
+            "score": 0.253,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_09e9a93b8838",
+            "score": 0.244,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_1dc27e7e64f0",
+            "score": 0.228,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_ca8a25275605",
+            "score": 0.211,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_f219453c6c17",
+            "score": 0.188,
+            "kept": false
+          },
+          {
+            "new": "cand_9000c109d40d",
+            "old": "cand_ce639813212f",
+            "score": 0.179,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_98d849c24690",
+            "score": 0.355,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_3523ed388a4a",
+            "score": 0.344,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_7096b958047a",
+            "score": 0.302,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.291,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.282,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_08571df08bdc",
+            "score": 0.277,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_0cadd18bb950",
+            "score": 0.263,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.258,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_ce639813212f",
+            "score": 0.251,
+            "kept": false
+          },
+          {
+            "new": "cand_11543cdd73cc",
+            "old": "cand_f219453c6c17",
+            "score": 0.209,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_3523ed388a4a",
+            "score": 0.493,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_f219453c6c17",
+            "score": 0.353,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_09aa60cbba72",
+            "score": 0.339,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.31,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_ce639813212f",
+            "score": 0.309,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_08571df08bdc",
+            "score": 0.307,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.303,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_9f52a7e2b7f6",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.215,
+            "kept": false
+          }
+        ]
+      }
+    },
+    {
+      "source": "game-3",
+      "seconds": 27.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "credible_commitment"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "costly_signal"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "bounded_rationality_in_strategic_play"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.credible_commitment RELATED_TO cand_0cadd18bb950"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.costly_signal RELATED_TO cand_98d849c24690"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.bounded_rationality_in_strategic_play SUPPORTS cand_0cadd18bb950"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Burning bridges makes retreat impossible, thereby making threat credible to adve"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "The peacock’s tail is credible because only healthy individuals can bear its met"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Most people engage in only one- or two-level thinking, so optimal strategy must"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 21,
+      "link": {
+        "shown": 1,
+        "shown_regions": [
+          "chess"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_0cadd18bb950",
+            "score": 0.447,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_1dc27e7e64f0",
+            "score": 0.427,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_3db4f9c72d6e",
+            "score": 0.35,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_a2cc6d1e9b16",
+            "score": 0.336,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_08571df08bdc",
+            "score": 0.3,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_c1f9da47f3ce",
+            "score": 0.266,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_3523ed388a4a",
+            "score": 0.263,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_f219453c6c17",
+            "score": 0.247,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_11543cdd73cc",
+            "score": 0.24,
+            "kept": false
+          },
+          {
+            "new": "cand_5241b3dd7c1e",
+            "old": "cand_9f52a7e2b7f6",
+            "score": 0.233,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_ca8a25275605",
+            "score": 0.465,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_1dc27e7e64f0",
+            "score": 0.377,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_09e9a93b8838",
+            "score": 0.351,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_08571df08bdc",
+            "score": 0.332,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_3db4f9c72d6e",
+            "score": 0.323,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_9a2493f704e3",
+            "score": 0.299,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_63ffcf8d2b24",
+            "score": 0.257,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.257,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.25,
+            "kept": false
+          },
+          {
+            "new": "cand_d323f3504e27",
+            "old": "cand_ce639813212f",
+            "score": 0.235,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_7096b958047a",
+            "score": 0.715,
+            "kept": true
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_3523ed388a4a",
+            "score": 0.414,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_2e5dc78e0f77",
+            "score": 0.367,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_bb97ec4070c9",
+            "score": 0.365,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_a2cc6d1e9b16",
+            "score": 0.357,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_3db4f9c72d6e",
+            "score": 0.35,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_0cadd18bb950",
+            "score": 0.347,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.304,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_09e9a93b8838",
+            "score": 0.296,
+            "kept": false
+          },
+          {
+            "new": "cand_e2245a690926",
+            "old": "cand_11543cdd73cc",
+            "score": 0.29,
+            "kept": false
+          }
+        ],
+        "prompt": "NEW CONCEPTS:\nN1 — credible_commitment：A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions.\n    passage: 「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」\nN2 — costly_signal：A signal whose reliability depends on the cost required to produce it; only high-quality types can afford it.\n    passage: 「一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。」\nN3 — bounded_rationality_in_strategic_play：Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality.\n    passage: 「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n\nEXISTING CONCEPTS:\nX1 — human_error_exploitation：A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity.\n    passage: 「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+        "raw": "{\"relations\": [{\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"SUPPORTS\", \"mechanism\": \"Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.\", \"source_quote\": \"層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。\", \"target_quote\": \"面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。\", \"rationale\": \"N3 provides the theoretical foundation (level-k reasoning) that explains *why* human_error_exploitation (X1) is strategically effective — it grounds X1’s empirical observation in a model of bounded strategic cognition, enabling predictive refinement of exploitative moves.\"}]}"
+      }
+    },
+    {
+      "source": "stoic-3",
+      "seconds": 24.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "practical_wisdom"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "virtue_as_habit"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "courage_as_mean"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.practical_wisdom RELATED_TO cand_9ed3caa4cc26"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.virtue_as_habit SUPPORTS cand_9e4e116c56bc"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.courage_as_mean ANALOGOUS_TO cand_11543cdd73cc"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Practical wisdom cannot be codified into rules and requires experiential learnin"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Virtue is acquired by doing virtuous acts, not by knowing definitions or intendi"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Courage is defined relationally — as the midpoint between two vices — not as an"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 6,
+      "existing_shown_other_region": 3,
+      "other_region_concepts": 24,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_3523ed388a4a",
+            "score": 0.354,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_c1f9da47f3ce",
+            "score": 0.273,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.26,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_9000c109d40d",
+            "score": 0.257,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_9f52a7e2b7f6",
+            "score": 0.245,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_11543cdd73cc",
+            "score": 0.242,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_e2245a690926",
+            "score": 0.237,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_5241b3dd7c1e",
+            "score": 0.232,
+            "kept": false
+          },
+          {
+            "new": "cand_c5a40cb927b8",
+            "old": "cand_98d849c24690",
+            "score": 0.23,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_09aa60cbba72",
+            "score": 0.4,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_9e4e116c56bc",
+            "score": 0.334,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_a2cc6d1e9b16",
+            "score": 0.331,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_98d849c24690",
+            "score": 0.318,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_c1f9da47f3ce",
+            "score": 0.292,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_1dc27e7e64f0",
+            "score": 0.289,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_9ed3caa4cc26",
+            "score": 0.281,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_9f52a7e2b7f6",
+            "score": 0.28,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_5241b3dd7c1e",
+            "score": 0.259,
+            "kept": false
+          },
+          {
+            "new": "cand_55de68e75475",
+            "old": "cand_3523ed388a4a",
+            "score": 0.222,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_98d849c24690",
+            "score": 0.423,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_11543cdd73cc",
+            "score": 0.334,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_c1f9da47f3ce",
+            "score": 0.331,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_1dc27e7e64f0",
+            "score": 0.305,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_09aa60cbba72",
+            "score": 0.293,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_0e4976f12a9c",
+            "score": 0.292,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_0cadd18bb950",
+            "score": 0.25,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_f219453c6c17",
+            "score": 0.243,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_9f52a7e2b7f6",
+            "score": 0.236,
+            "kept": false
+          },
+          {
+            "new": "cand_ddd3c5bba722",
+            "old": "cand_8c84e5b964f2",
+            "score": 0.235,
+            "kept": false
+          }
+        ]
+      }
+    }
+  ],
+  "graph": {
+    "concepts": {
+      "cand_ddd3c5bba722": {
+        "id": "cand_ddd3c5bba722",
+        "name": "courage_as_mean",
+        "description": "Courage is the stable disposition situated between excess (rashness) and deficiency (cowardice), contextually calibrated.",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.courage_as_mean": {
+        "id": "cand_ddd3c5bba722",
+        "name": "courage_as_mean",
+        "description": "Courage is the stable disposition situated between excess (rashness) and deficiency (cowardice), contextually calibrated.",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_55de68e75475": {
+        "id": "cand_55de68e75475",
+        "name": "virtue_as_habit",
+        "description": "Moral excellence is not innate nor intellectual but formed through repeated action.",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.virtue_as_habit": {
+        "id": "cand_55de68e75475",
+        "name": "virtue_as_habit",
+        "description": "Moral excellence is not innate nor intellectual but formed through repeated action.",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_c5a40cb927b8": {
+        "id": "cand_c5a40cb927b8",
+        "name": "practical_wisdom",
+        "description": "The capacity to discern the right course of action in a concrete situation; acquired through experience, not rule-following.",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.practical_wisdom": {
+        "id": "cand_c5a40cb927b8",
+        "name": "practical_wisdom",
+        "description": "The capacity to discern the right course of action in a concrete situation; acquired through experience, not rule-following.",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_e2245a690926": {
+        "id": "cand_e2245a690926",
+        "name": "bounded_rationality_in_strategic_play",
+        "description": "Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.bounded_rationality_in_strategic_play": {
+        "id": "cand_e2245a690926",
+        "name": "bounded_rationality_in_strategic_play",
+        "description": "Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_d323f3504e27": {
+        "id": "cand_d323f3504e27",
+        "name": "costly_signal",
+        "description": "A signal whose reliability depends on the cost required to produce it; only high-quality types can afford it.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.costly_signal": {
+        "id": "cand_d323f3504e27",
+        "name": "costly_signal",
+        "description": "A signal whose reliability depends on the cost required to produce it; only high-quality types can afford it.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_5241b3dd7c1e": {
+        "id": "cand_5241b3dd7c1e",
+        "name": "credible_commitment",
+        "description": "A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.credible_commitment": {
+        "id": "cand_5241b3dd7c1e",
+        "name": "credible_commitment",
+        "description": "A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_9f52a7e2b7f6": {
+        "id": "cand_9f52a7e2b7f6",
+        "name": "growth_mindset_response_to_failure",
+        "description": "Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement.",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "passage": "psych-3#P3",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.growth_mindset_response_to_failure": {
+        "id": "cand_9f52a7e2b7f6",
+        "name": "growth_mindset_response_to_failure",
+        "description": "Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement.",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "passage": "psych-3#P3",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_11543cdd73cc": {
+        "id": "cand_11543cdd73cc",
+        "name": "optimal_challenge_point",
+        "description": "A transient condition where task demand slightly exceeds current skill level, promoting deep engagement, learning, and flow state.",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.optimal_challenge_point": {
+        "id": "cand_11543cdd73cc",
+        "name": "optimal_challenge_point",
+        "description": "A transient condition where task demand slightly exceeds current skill level, promoting deep engagement, learning, and flow state.",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_9000c109d40d": {
+        "id": "cand_9000c109d40d",
+        "name": "meaningful_chunking",
+        "description": "The cognitive process by which experts encode domain-relevant configurations as integrated units rather than isolated elements, enabling superior recall and pattern recognition.",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.meaningful_chunking": {
+        "id": "cand_9000c109d40d",
+        "name": "meaningful_chunking",
+        "description": "The cognitive process by which experts encode domain-relevant configurations as integrated units rather than isolated elements, enabling superior recall and pattern recognition.",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_7096b958047a": {
+        "id": "cand_7096b958047a",
+        "name": "human_error_exploitation",
+        "description": "A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity.",
+        "quote": "面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。",
+        "passage": "chess-3#P3",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.human_error_exploitation": {
+        "id": "cand_7096b958047a",
+        "name": "human_error_exploitation",
+        "description": "A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity.",
+        "quote": "面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。",
+        "passage": "chess-3#P3",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_09aa60cbba72": {
+        "id": "cand_09aa60cbba72",
+        "name": "amor fati",
+        "description": "The stance of not merely accepting but actively affirming fate as raw material for ethical growth and self-formation.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.amor_fati": {
+        "id": "cand_09aa60cbba72",
+        "name": "amor fati",
+        "description": "The stance of not merely accepting but actively affirming fate as raw material for ethical growth and self-formation.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_98d849c24690": {
+        "id": "cand_98d849c24690",
+        "name": "voluntary discomfort",
+        "description": "A Stoic discipline involving periodic, self-imposed austerity to recalibrate desire, test resilience, and weaken attachment to comfort.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.voluntary_discomfort": {
+        "id": "cand_98d849c24690",
+        "name": "voluntary discomfort",
+        "description": "A Stoic discipline involving periodic, self-imposed austerity to recalibrate desire, test resilience, and weaken attachment to comfort.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_c1f9da47f3ce": {
+        "id": "cand_c1f9da47f3ce",
+        "name": "premeditatio malorum",
+        "description": "A Stoic practice of deliberately envisioning potential adversities to reduce fear, increase preparedness, and strengthen resilience.",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.premeditatio_malorum": {
+        "id": "cand_c1f9da47f3ce",
+        "name": "premeditatio malorum",
+        "description": "A Stoic practice of deliberately envisioning potential adversities to reduce fear, increase preparedness, and strengthen resilience.",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_1dc27e7e64f0": {
+        "id": "cand_1dc27e7e64f0",
+        "name": "reputation_value",
+        "description": "The instrumental value of a cooperative reputation in enabling others to initiate trust and cooperation in repeated or networked interactions.",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.reputation_value": {
+        "id": "cand_1dc27e7e64f0",
+        "name": "reputation_value",
+        "description": "The instrumental value of a cooperative reputation in enabling others to initiate trust and cooperation in repeated or networked interactions.",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_a2cc6d1e9b16": {
+        "id": "cand_a2cc6d1e9b16",
+        "name": "tit_for_tat",
+        "description": "A strategy in repeated games that begins with cooperation and thereafter mirrors the opponent's previous move.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.tit_for_tat": {
+        "id": "cand_a2cc6d1e9b16",
+        "name": "tit_for_tat",
+        "description": "A strategy in repeated games that begins with cooperation and thereafter mirrors the opponent's previous move.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_3db4f9c72d6e": {
+        "id": "cand_3db4f9c72d6e",
+        "name": "prisoner's_dilemma",
+        "description": "A canonical two-player game where mutual defection is the dominant strategy in a single round, yet yields a worse collective outcome than mutual cooperation.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "passage": "game-2#P1",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.prisoner_s_dilemma": {
+        "id": "cand_3db4f9c72d6e",
+        "name": "prisoner's_dilemma",
+        "description": "A canonical two-player game where mutual defection is the dominant strategy in a single round, yet yields a worse collective outcome than mutual cooperation.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "passage": "game-2#P1",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_ce639813212f": {
+        "id": "cand_ce639813212f",
+        "name": "生理反應重解讀",
+        "description": "A regulatory strategy that improves performance by reframing stress-induced physiological activation (e.g., increased heart rate) as functional excitement rather than threatening anxiety.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.生理反應重解讀": {
+        "id": "cand_ce639813212f",
+        "name": "生理反應重解讀",
+        "description": "A regulatory strategy that improves performance by reframing stress-induced physiological activation (e.g., increased heart rate) as functional excitement rather than threatening anxiety.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_8c84e5b964f2": {
+        "id": "cand_8c84e5b964f2",
+        "name": "失常",
+        "description": "A breakdown in skilled performance under pressure caused by conscious monitoring of normally automatic motor or cognitive processes.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.失常": {
+        "id": "cand_8c84e5b964f2",
+        "name": "失常",
+        "description": "A breakdown in skilled performance under pressure caused by conscious monitoring of normally automatic motor or cognitive processes.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_63ffcf8d2b24": {
+        "id": "cand_63ffcf8d2b24",
+        "name": "注意力窄化",
+        "description": "A cognitive shift under stress where working memory capacity shrinks and attention focuses only on the most salient immediate cues.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "passage": "psych-2#P1",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.注意力窄化": {
+        "id": "cand_63ffcf8d2b24",
+        "name": "注意力窄化",
+        "description": "A cognitive shift under stress where working memory capacity shrinks and attention focuses only on the most salient immediate cues.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "passage": "psych-2#P1",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_3523ed388a4a": {
+        "id": "cand_3523ed388a4a",
+        "name": "reset-heuristic",
+        "description": "A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.reset-heuristic": {
+        "id": "cand_3523ed388a4a",
+        "name": "reset-heuristic",
+        "description": "A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_0e4976f12a9c": {
+        "id": "cand_0e4976f12a9c",
+        "name": "post-error-rush",
+        "description": "A behavioral pattern where an individual, after committing a clear error, accelerates decision-making and adopts riskier actions in an attempt to rapidly correct or compensate for the error — often worsening the outcome.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.post-error-rush": {
+        "id": "cand_0e4976f12a9c",
+        "name": "post-error-rush",
+        "description": "A behavioral pattern where an individual, after committing a clear error, accelerates decision-making and adopts riskier actions in an attempt to rapidly correct or compensate for the error — often worsening the outcome.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_9e4e116c56bc": {
+        "id": "cand_9e4e116c56bc",
+        "name": "過程導向",
+        "description": "將注意力專注於可控的當下行動與執行品質，而非不可控的結果。",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.過程導向": {
+        "id": "cand_9e4e116c56bc",
+        "name": "過程導向",
+        "description": "將注意力專注於可控的當下行動與執行品質，而非不可控的結果。",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_f219453c6c17": {
+        "id": "cand_f219453c6c17",
+        "name": "看法中介論",
+        "description": "困擾源於對事件的看法而非事件本身；改變看法即可改變情緒反應。",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.看法中介論": {
+        "id": "cand_f219453c6c17",
+        "name": "看法中介論",
+        "description": "困擾源於對事件的看法而非事件本身；改變看法即可改變情緒反應。",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_9ed3caa4cc26": {
+        "id": "cand_9ed3caa4cc26",
+        "name": "控制二分法",
+        "description": "區分什麼在我們控制之內（如判斷、行動）、什麼不在（如已發生之事、他人想法、結果）的斯多葛核心原則。",
+        "quote": "有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.控制二分法": {
+        "id": "cand_9ed3caa4cc26",
+        "name": "控制二分法",
+        "description": "區分什麼在我們控制之內（如判斷、行動）、什麼不在（如已發生之事、他人想法、結果）的斯多葛核心原則。",
+        "quote": "有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_09e9a93b8838": {
+        "id": "cand_09e9a93b8838",
+        "name": "non_zero_sum_interaction",
+        "description": "An interaction where aggregate outcomes need not sum to zero, enabling mutual gain or mutual loss through cooperation or coordination.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.non_zero_sum_interaction": {
+        "id": "cand_09e9a93b8838",
+        "name": "non_zero_sum_interaction",
+        "description": "An interaction where aggregate outcomes need not sum to zero, enabling mutual gain or mutual loss through cooperation or coordination.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_bb97ec4070c9": {
+        "id": "cand_bb97ec4070c9",
+        "name": "minimax_theorem",
+        "description": "A foundational theorem in game theory stating that in two-player zero-sum games with perfect information, there exists a value and optimal mixed strategies such that each player can guarantee at least (or at most) that value regardless of the opponent's play.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "passage": "game-1#P2",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.minimax_theorem": {
+        "id": "cand_bb97ec4070c9",
+        "name": "minimax_theorem",
+        "description": "A foundational theorem in game theory stating that in two-player zero-sum games with perfect information, there exists a value and optimal mixed strategies such that each player can guarantee at least (or at most) that value regardless of the opponent's play.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "passage": "game-1#P2",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_f29c5621d1f5": {
+        "id": "cand_f29c5621d1f5",
+        "name": "zero-sum_game",
+        "description": "A game in which the total gains and losses among all participants sum to zero; one participant's gain is exactly balanced by another's loss.",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.zero-sum_game": {
+        "id": "cand_f29c5621d1f5",
+        "name": "zero-sum_game",
+        "description": "A game in which the total gains and losses among all participants sum to zero; one participant's gain is exactly balanced by another's loss.",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_9a2493f704e3": {
+        "id": "cand_9a2493f704e3",
+        "name": "framing_effect",
+        "description": "A change in choice preference due solely to how a decision problem is linguistically or numerically presented — e.g., gain vs. loss framing — despite identical objective outcomes.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.framing_effect": {
+        "id": "cand_9a2493f704e3",
+        "name": "framing_effect",
+        "description": "A change in choice preference due solely to how a decision problem is linguistically or numerically presented — e.g., gain vs. loss framing — despite identical objective outcomes.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_08571df08bdc": {
+        "id": "cand_08571df08bdc",
+        "name": "risk-seeking-in-losses",
+        "description": "A reversal of risk preference under losses: people become risk-seeking when facing certain losses, contrary to risk-averse behavior under gains.",
+        "quote": "面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。",
+        "passage": "psych-1#P2",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.risk-seeking-in-losses": {
+        "id": "cand_08571df08bdc",
+        "name": "risk-seeking-in-losses",
+        "description": "A reversal of risk preference under losses: people become risk-seeking when facing certain losses, contrary to risk-averse behavior under gains.",
+        "quote": "面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。",
+        "passage": "psych-1#P2",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_ca8a25275605": {
+        "id": "cand_ca8a25275605",
+        "name": "loss_aversion",
+        "description": "The psychological tendency for losses to loom larger than equivalent gains — typically quantified as losses hurting about twice as much as gains please.",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.loss_aversion": {
+        "id": "cand_ca8a25275605",
+        "name": "loss_aversion",
+        "description": "The psychological tendency for losses to loom larger than equivalent gains — typically quantified as losses hurting about twice as much as gains please.",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_2e5dc78e0f77": {
+        "id": "cand_2e5dc78e0f77",
+        "name": "plan_based_understanding",
+        "description": "Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences.",
+        "quote": "只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.plan_based_understanding": {
+        "id": "cand_2e5dc78e0f77",
+        "name": "plan_based_understanding",
+        "description": "Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences.",
+        "quote": "只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_aeec2598c563": {
+        "id": "cand_aeec2598c563",
+        "name": "pawn_sacrifice_opening",
+        "description": "An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential.",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.pawn_sacrifice_opening": {
+        "id": "cand_aeec2598c563",
+        "name": "pawn_sacrifice_opening",
+        "description": "An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential.",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_0cadd18bb950": {
+        "id": "cand_0cadd18bb950",
+        "name": "active_play",
+        "description": "A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo.",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.active_play": {
+        "id": "cand_0cadd18bb950",
+        "name": "active_play",
+        "description": "A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo.",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      }
+    },
+    "relations": [
+      {
+        "id": "cand_884d04c400e6",
+        "source": "concept.courage_as_mean",
+        "target": "cand_11543cdd73cc",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both describe optimal psychological positioning: courage as stable mean between extremes; challenge point as optimal difficulty between boredom and anxiety.",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_ee5174e5af44",
+        "source": "concept.virtue_as_habit",
+        "target": "cand_9e4e116c56bc",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Process orientation aligns with habitual action-as-formation; both reject outcome fixation in favor of repeatable practice.",
+        "quote": "人是因為做勇敢的事而變得勇敢。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_d997f0779e45",
+        "source": "concept.practical_wisdom",
+        "target": "cand_9ed3caa4cc26",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both concern discernment in action, but practical wisdom is broader and contextual; control dichotomy is a specific heuristic within it.",
+        "quote": "實踐智慧是在具體情境中看出該怎麼做的能力",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_36e6378d8fa4",
+        "source": "cand_e2245a690926",
+        "target": "cand_7096b958047a",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_8f4e23f983a3",
+        "source": "concept.bounded_rationality_in_strategic_play",
+        "target": "cand_0cadd18bb950",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_8a29b77e57bc",
+        "source": "concept.costly_signal",
+        "target": "cand_98d849c24690",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Voluntary discomfort can serve as a costly signal of commitment, sincerity, or resilience — its cost makes it hard to fake.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_d3b856b02f9f",
+        "source": "concept.credible_commitment",
+        "target": "cand_0cadd18bb950",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both involve seizing initiative: credible commitment removes options to force action; active_play exploits optionality to control tempo.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_db58231fd073",
+        "source": "concept.growth_mindset_response_to_failure",
+        "target": "cand_7096b958047a",
+        "type": "CONTRADICTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_78b59650ba96",
+        "source": "concept.optimal_challenge_point",
+        "target": "cand_9e4e116c56bc",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Entering flow via optimal challenge depends on action-focused attention — distraction breaks the state.",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_fe6bb7e639ce",
+        "source": "concept.meaningful_chunking",
+        "target": "cand_9e4e116c56bc",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Meaningful chunking requires sustained process-oriented attention to detect and bind patterns during practice.",
+        "quote": "他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_fdeb9f68fd1a",
+        "source": "concept.amor_fati",
+        "target": "concept.premeditatio_malorum",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Amor fati is the mature, integrative attitude that premeditation cultivates incrementally.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_3db59c1d9826",
+        "source": "concept.voluntary_discomfort",
+        "target": "cand_0cadd18bb950",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Voluntary discomfort is a direct exercise of active_play: seizing initiative to shape one’s character before adversity arrives.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_7d7148e6ae87",
+        "source": "concept.premeditatio_malorum",
+        "target": "cand_9ed3caa4cc26",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Premeditation operates *within* the control dichotomy: it trains focus on responses (within control) rather than outcomes (outside control).",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_5cb9aa482406",
+        "source": "cand_3db4f9c72d6e",
+        "target": "cand_09e9a93b8838",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Mutual cooperation yields a better collective outcome than mutual defection, demonstrating that the interaction is non-zero-sum.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_160fe422846a",
+        "source": "concept.reputation_value",
+        "target": "cand_09e9a93b8838",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Reputation functions as a coordination device enabling cooperation only where outcomes are not strictly zero-sum.",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_0c880f01103b",
+        "source": "concept.tit_for_tat",
+        "target": "concept.prisoner_s_dilemma",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Tit-for-tat is introduced specifically as a successful strategy *in* the repeated prisoner’s dilemma.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_951fe2dc1fbc",
+        "source": "concept.prisoner_s_dilemma",
+        "target": "cand_09e9a93b8838",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Prisoner’s dilemma is a canonical instance of non-zero-sum interaction.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_36c6a67e85b3",
+        "source": "concept.prisoner_s_dilemma",
+        "target": "cand_f29c5621d1f5",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Prisoner's dilemma is explicitly non-zero-sum (both players gain from mutual cooperation), distinguishing it from zero-sum contexts.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_3cff41ed9bfc",
+        "source": "concept.生理反應重解讀",
+        "target": "cand_f219453c6c17",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Reappraisal targets the interpretive layer central to cognitive mediation theory — it modifies perception, not physiology.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_eddc7ceb0cde",
+        "source": "concept.失常",
+        "target": "cand_f219453c6c17",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Choking exemplifies cognitive mediation: distress arises not from the stressor itself, but from interpretation of one's own action-monitoring as threat.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_c73d2bd6eaf2",
+        "source": "concept.注意力窄化",
+        "target": "cand_9e4e116c56bc",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both involve attentional prioritization under pressure, but process orientation is adaptive and intentional; attentional narrowing is maladaptive and automatic.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_a4c744dff2d7",
+        "source": "cand_0e4976f12a9c",
+        "target": "cand_08571df08bdc",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "After committing a clear error that creates an immediate, certain loss, the individual increases risk-taking in an attempt to rapidly reverse the loss.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_c1157b6edc16",
+        "source": "concept.post-error-rush",
+        "target": "cand_08571df08bdc",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Post-error-rush shares surface similarity with risk-seeking-in-losses (e.g., both involve increased risk-taking after loss), but is distinguished by its temporal immediacy, action urgency, and compensatory motive — not just loss framing.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_b5b36043133c",
+        "source": "concept.zero-sum_game",
+        "target": "concept.non_zero_sum_interaction",
+        "type": "CONTRADICTS",
+        "status": "HYPOTHESIZED",
+        "notes": "They represent mutually exclusive structural classes of interaction based on payoff summation.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_c04466885ef7",
+        "source": "concept.zero-sum_game",
+        "target": "concept.minimax_theorem",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "The minimax theorem is specifically defined for two-player zero-sum games.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_1c0c8254c1b1",
+        "source": "concept.loss_aversion",
+        "target": "concept.framing_effect",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Framing effect arises because loss-framed options activate the steeper negative slope of the value function.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_548c8b25b0f5",
+        "source": "concept.pawn_sacrifice_opening",
+        "target": "concept.active_play",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Pawn sacrifice is a means to obtain active play.",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      }
+    ]
+  },
+  "answers": [
+    {
+      "id": "Q1",
+      "question": "我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_3523ed388a4a",
+          "text": "概念：reset-heuristic。A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0e4976f12a9c",
+          "text": "概念：post-error-rush。A behavioral pattern where an individual, after committing a clear error, accelerates decision-making and adopts riskier actions in an attempt to rapidly correct or compensate for the error — often worsening the outcome. 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_7096b958047a",
+          "text": "概念：human_error_exploitation。A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_2e5dc78e0f77",
+          "text": "概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a4c744dff2d7",
+          "text": "連結：post-error-rush —SPECIALIZES→ risk-seeking-in-losses。After committing a clear error that creates an immediate, certain loss, the individual increases risk-taking in an attempt to rapidly reverse the loss.",
+          "regions": [
+            "chess",
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_08571df08bdc",
+          "text": "概念：risk-seeking-in-losses。A reversal of risk preference under losses: people become risk-seeking when facing certain losses, contrary to risk-averse behavior under gains. 原文：「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_c1157b6edc16",
+          "text": "連結：post-error-rush —RELATED_TO→ risk-seeking-in-losses。Post-error-rush shares surface similarity with risk-seeking-in-losses (e.g., both involve increased risk-taking after loss), but is distinguished by its temporal immediacy, action urgency, and compensatory motive — not just loss framing.",
+          "regions": [
+            "chess",
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_36e6378d8fa4",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_e2245a690926",
+          "text": "概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_db58231fd073",
+          "text": "連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_9f52a7e2b7f6",
+          "text": "概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_8f4e23f983a3",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：reset-heuristic。A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K2] 概念：post-error-rush。A behavioral pattern where an individual, after committing a clear error, accelerates decision-making and adopts riskier actions in an attempt to rapidly correct or compensate for the error — often worsening the outcome. 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\n[K3] 概念：human_error_exploitation。A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n[K4] 概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K5] 連結：post-error-rush —SPECIALIZES→ risk-seeking-in-losses。After committing a clear error that creates an immediate, certain loss, the individual increases risk-taking in an attempt to rapidly reverse the loss.\n[K6] 概念：risk-seeking-in-losses。A reversal of risk preference under losses: people become risk-seeking when facing certain losses, contrary to risk-averse behavior under gains. 原文：「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\n[K7] 連結：post-error-rush —RELATED_TO→ risk-seeking-in-losses。Post-error-rush shares surface similarity with risk-seeking-in-losses (e.g., both involve increased risk-taking after loss), but is distinguished by its temporal immediacy, action urgency, and compensatory motive — not just loss framing.\n[K8] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.\n[K9] 概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K10] 連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.\n[K11] 概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n[K12] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.\n\n問題：我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "answer": "你描述的正是「post-error-rush」現象：犯錯後急於扳回，反而走出冒險、不穩的棋，讓劣勢雪上加霜 [K2]。這背後常伴隨「risk-seeking-in-losses」的心理傾向——面對確定損失時，人本能想用更大風險換取翻盤機會 [K6][K7]。\n\n破解關鍵在「reset-heuristic」：主動中斷情緒連鎖，深呼吸，把當下局面當作全新起點，只問「此刻最穩、最合邏輯的一步是什麼？」而非「怎麼彌補剛才的錯？」[K1]。這不是忽略錯誤，而是拒絕讓錯誤綁架後續判斷。\n\n同時，培養「growth mindset response to failure」——把每步錯視為診斷訊號：是計畫誤判？計算疏漏？還是兵型理解不足？[K11] 這樣，錯誤就從羞恥源頭轉為進步線索。\n\n最後提醒：對真人對弈，不必追求引擎式「最優解」，而要選「對手最易出錯」的實用走法 [K3]；這需要你理解典型計畫與兵型（plan-based understanding）[K4]，而非死背變化。\n\n練習從「止崩」開始：下次犯錯，先停三秒、默念「盤面如新」，再落子。"
+    },
+    {
+      "id": "Q2",
+      "question": "為什麼很多業餘棋手不願意棄兵？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_2e5dc78e0f77",
+          "text": "概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_7096b958047a",
+          "text": "概念：human_error_exploitation。A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0cadd18bb950",
+          "text": "概念：active_play。A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo. 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_aeec2598c563",
+          "text": "概念：pawn_sacrifice_opening。An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential. 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_36e6378d8fa4",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_e2245a690926",
+          "text": "概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_db58231fd073",
+          "text": "連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_9f52a7e2b7f6",
+          "text": "概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_8f4e23f983a3",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_d3b856b02f9f",
+          "text": "連結：credible_commitment —RELATED_TO→ active_play。Both involve seizing initiative: credible commitment removes options to force action; active_play exploits optionality to control tempo.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5241b3dd7c1e",
+          "text": "概念：credible_commitment。A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions. 原文：「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_3db59c1d9826",
+          "text": "連結：voluntary discomfort —SUPPORTS→ active_play。Voluntary discomfort is a direct exercise of active_play: seizing initiative to shape one’s character before adversity arrives.",
+          "regions": [
+            "stoic",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K2] 概念：human_error_exploitation。A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n[K3] 概念：active_play。A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo. 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K4] 概念：pawn_sacrifice_opening。An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential. 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\n[K5] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.\n[K6] 概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K7] 連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.\n[K8] 概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n[K9] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.\n[K10] 連結：credible_commitment —RELATED_TO→ active_play。Both involve seizing initiative: credible commitment removes options to force action; active_play exploits optionality to control tempo.\n[K11] 概念：credible_commitment。A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions. 原文：「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」\n[K12] 連結：voluntary discomfort —SUPPORTS→ active_play。Voluntary discomfort is a direct exercise of active_play: seizing initiative to shape one’s character before adversity arrives.\n\n問題：為什麼很多業餘棋手不願意棄兵？",
+      "answer": "很多業餘棋手不願意棄兵，主因在於心理與認知兩層面的障礙。心理上，他們常將「丟子」等同於「失敗」，缺乏成長心態（growth mindset），難以把棄兵視為取得主動權、加速發展或製造威脅的戰略選擇，反而視其為風險失控 [K8]。認知上，他們傾向依賴直覺或記憶（如背開局譜），而非理解背後計畫（plan-based understanding），因此難以評估棄兵後的動態補償（如先手、開放線路或攻勢）是否值得 [K1]。此外，面對真人對手時，強手會刻意選用讓對方易犯錯的走法（human_error_exploitation），但業餘者往往低估對手的認知局限，也高估自己處理複雜局面的能力，因而避開看似「不穩」的棄兵 [K2][K6]。簡言之，不願棄兵反映的不只是技術不足，更是對戰略思維、錯誤本質與人類理性邊界的理解尚淺。"
+    },
+    {
+      "id": "Q3",
+      "question": "下棋能教我哪些人生中做決策的道理？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_3523ed388a4a",
+          "text": "概念：reset-heuristic。A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_2e5dc78e0f77",
+          "text": "概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_e2245a690926",
+          "text": "概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_c5a40cb927b8",
+          "text": "概念：practical_wisdom。The capacity to discern the right course of action in a concrete situation; acquired through experience, not rule-following. 原文：「亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_36e6378d8fa4",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_7096b958047a",
+          "text": "概念：human_error_exploitation。A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_8f4e23f983a3",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0cadd18bb950",
+          "text": "概念：active_play。A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo. 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_d997f0779e45",
+          "text": "連結：practical_wisdom —RELATED_TO→ 控制二分法。Both concern discernment in action, but practical wisdom is broader and contextual; control dichotomy is a specific heuristic within it.",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_9ed3caa4cc26",
+          "text": "概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）、什麼不在（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_db58231fd073",
+          "text": "連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_9f52a7e2b7f6",
+          "text": "概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」",
+          "regions": [
+            "psych"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：reset-heuristic。A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K2] 概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K3] 概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K4] 概念：practical_wisdom。The capacity to discern the right course of action in a concrete situation; acquired through experience, not rule-following. 原文：「亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。」\n[K5] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.\n[K6] 概念：human_error_exploitation。A strategic principle in human-versus-human play where players prefer moves that increase opponent error probability — even at the cost of objective optimality — due to cognitive limits, unfamiliarity, or complexity. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n[K7] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.\n[K8] 概念：active_play。A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo. 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K9] 連結：practical_wisdom —RELATED_TO→ 控制二分法。Both concern discernment in action, but practical wisdom is broader and contextual; control dichotomy is a specific heuristic within it.\n[K10] 概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）、什麼不在（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\n[K11] 連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.\n[K12] 概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n\n問題：下棋能教我哪些人生中做決策的道理？",
+      "answer": "下棋能教你的決策智慧，遠超「算步數」。首先，它鍛鍊**reset-heuristic**：犯錯後不沉溺於過去，而是深呼吸，把當下局面當全新起點重新評估——這正是面對人生挫敗時最實用的認知重啟 [K1]。其次，它培養**plan-based understanding**：真正強的棋手不背套路，而是理解兵型背後的戰略目標（如王翼進攻），這讓你在陌生情境中仍能推導方向 [K2]。再者，它揭示**bounded rationality**：人無法無限深度思考，因此高手常選擇「讓對手容易出錯」的走法，而非理論最佳解——提醒你：現實決策須考量他人與自己的認知限制 [K3][K6]。最後，這一切累積成**practical wisdom**：在具體情境中辨別何時該堅持、何時該放手的判斷力，它無法靠規則灌輸，只能從反覆實踐中長出 [K4]。而斯多葛的**控制二分法**也呼之欲出：棋局結果不可控，但你此刻的專注、判斷與行動，永遠在你手中 [K10]。"
+    },
+    {
+      "id": "Q4",
+      "question": "比賽前很緊張，怎麼調整心態？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_8c84e5b964f2",
+          "text": "概念：失常。A breakdown in skilled performance under pressure caused by conscious monitoring of normally automatic motor or cognitive processes. 原文：「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_c1f9da47f3ce",
+          "text": "概念：premeditatio malorum。A Stoic practice of deliberately envisioning potential adversities to reduce fear, increase preparedness, and strengthen resilience. 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_ce639813212f",
+          "text": "概念：生理反應重解讀。A regulatory strategy that improves performance by reframing stress-induced physiological activation (e.g., increased heart rate) as functional excitement rather than threatening anxiety. 原文：「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_9f52a7e2b7f6",
+          "text": "概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_eddc7ceb0cde",
+          "text": "連結：失常 —SUPPORTS→ 看法中介論。Choking exemplifies cognitive mediation: distress arises not from the stressor itself, but from interpretation of one's own action-monitoring as threat.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_f219453c6c17",
+          "text": "概念：看法中介論。困擾源於對事件的看法而非事件本身；改變看法即可改變情緒反應。 原文：「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_fdeb9f68fd1a",
+          "text": "連結：amor fati —GENERALIZES→ premeditatio malorum。Amor fati is the mature, integrative attitude that premeditation cultivates incrementally.",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_09aa60cbba72",
+          "text": "概念：amor fati。The stance of not merely accepting but actively affirming fate as raw material for ethical growth and self-formation. 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_7d7148e6ae87",
+          "text": "連結：premeditatio malorum —APPLIES_TO→ 控制二分法。Premeditation operates *within* the control dichotomy: it trains focus on responses (within control) rather than outcomes (outside control).",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_9ed3caa4cc26",
+          "text": "概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）、什麼不在（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_3cff41ed9bfc",
+          "text": "連結：生理反應重解讀 —APPLIES_TO→ 看法中介論。Reappraisal targets the interpretive layer central to cognitive mediation theory — it modifies perception, not physiology.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_db58231fd073",
+          "text": "連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：失常。A breakdown in skilled performance under pressure caused by conscious monitoring of normally automatic motor or cognitive processes. 原文：「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\n[K2] 概念：premeditatio malorum。A Stoic practice of deliberately envisioning potential adversities to reduce fear, increase preparedness, and strengthen resilience. 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\n[K3] 概念：生理反應重解讀。A regulatory strategy that improves performance by reframing stress-induced physiological activation (e.g., increased heart rate) as functional excitement rather than threatening anxiety. 原文：「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\n[K4] 概念：growth_mindset_response_to_failure。Interpreting failure as diagnostic information about strategy or knowledge gaps — not as evidence of fixed inadequacy — thereby sustaining motivation and re-engagement. 原文：「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n[K5] 連結：失常 —SUPPORTS→ 看法中介論。Choking exemplifies cognitive mediation: distress arises not from the stressor itself, but from interpretation of one's own action-monitoring as threat.\n[K6] 概念：看法中介論。困擾源於對事件的看法而非事件本身；改變看法即可改變情緒反應。 原文：「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\n[K7] 連結：amor fati —GENERALIZES→ premeditatio malorum。Amor fati is the mature, integrative attitude that premeditation cultivates incrementally.\n[K8] 概念：amor fati。The stance of not merely accepting but actively affirming fate as raw material for ethical growth and self-formation. 原文：「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n[K9] 連結：premeditatio malorum —APPLIES_TO→ 控制二分法。Premeditation operates *within* the control dichotomy: it trains focus on responses (within control) rather than outcomes (outside control).\n[K10] 概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）、什麼不在（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\n[K11] 連結：生理反應重解讀 —APPLIES_TO→ 看法中介論。Reappraisal targets the interpretive layer central to cognitive mediation theory — it modifies perception, not physiology.\n[K12] 連結：growth_mindset_response_to_failure —CONTRADICTS→ human_error_exploitation。Growth mindset reframes error as signal; human_error_exploitation treats error as exploitable weakness — opposite valence and agency.\n\n問題：比賽前很緊張，怎麼調整心態？",
+      "answer": "比賽前緊張是自然的生理反應，關鍵在「解讀」而非消除它。你可以把心跳加快、手心出汗重新理解為「身體正在幫你準備好、進入興奮狀態」，而非「我快失常了」——這種重解讀能提升表現，因為改變的是對反應的看法，而非反應本身 [K3]。  \n\n緊張若升級為「失常」（choking），常因過度監控本該自動化的動作，這正凸顯「看法中介論」：困擾不在壓力本身，而在你把自我監控當成威脅 [K5][K6]。因此，可練習斯多葛的「預想最壞」（premeditatio malorum）：事先想像可能出錯的情境，並規劃如何回應——這不是悲觀，而是把焦點拉回「你能控制的反應」，而非無法掌控的結果 [K2][K9][K10]。  \n\n更深一層，把這次比賽視為成長的材料，而非對能力的終極審判。失敗只是透露策略或知識缺口的訊息，不是你不行的證明 [K4]。最終，涵養「愛命運」（amor fati）的態度：不只接受緊張與不確定，更視它為鍛鍊判斷力與行動力的契機 [K8][K7]。"
+    },
+    {
+      "id": "Q5",
+      "question": "背開局有用嗎？要怎麼練才會真的變強？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_3523ed388a4a",
+          "text": "概念：reset-heuristic。A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_0cadd18bb950",
+          "text": "概念：active_play。A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo. 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_2e5dc78e0f77",
+          "text": "概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_aeec2598c563",
+          "text": "概念：pawn_sacrifice_opening。An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential. 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_8f4e23f983a3",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_e2245a690926",
+          "text": "概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_d3b856b02f9f",
+          "text": "連結：credible_commitment —RELATED_TO→ active_play。Both involve seizing initiative: credible commitment removes options to force action; active_play exploits optionality to control tempo.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5241b3dd7c1e",
+          "text": "概念：credible_commitment。A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions. 原文：「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_3db59c1d9826",
+          "text": "連結：voluntary discomfort —SUPPORTS→ active_play。Voluntary discomfort is a direct exercise of active_play: seizing initiative to shape one’s character before adversity arrives.",
+          "regions": [
+            "stoic",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_98d849c24690",
+          "text": "概念：voluntary discomfort。A Stoic discipline involving periodic, self-imposed austerity to recalibrate desire, test resilience, and weaken attachment to comfort. 原文：「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_548c8b25b0f5",
+          "text": "連結：pawn_sacrifice_opening —SUPPORTS→ active_play。Pawn sacrifice is a means to obtain active play.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_36e6378d8fa4",
+          "text": "連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：reset-heuristic。A deliberate cognitive intervention that treats the current state as de novo — discarding causal history and re-evaluating options solely from the present configuration. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K2] 概念：active_play。A positional advantage where one player consistently creates threats that force the opponent to respond defensively, effectively gaining tempo. 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K3] 概念：plan_based_understanding。Understanding chess positions through underlying strategic goals (e.g., minority attack, kingside expansion) and characteristic pawn structures rather than memorized move sequences. 原文：「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K4] 概念：pawn_sacrifice_opening。An opening strategy involving voluntary pawn loss early in the game to accelerate development and gain dynamic compensation such as initiative, open lines, or king-side attack potential. 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\n[K5] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ active_play。Active play is especially effective against boundedly rational opponents who fail to anticipate deeper responses.\n[K6] 概念：bounded_rationality_in_strategic_play。Strategic behavior under cognitive limits: players reason only a few levels deep about others’ reasoning, making predictions based on empirically observed depth rather than full rationality. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K7] 連結：credible_commitment —RELATED_TO→ active_play。Both involve seizing initiative: credible commitment removes options to force action; active_play exploits optionality to control tempo.\n[K8] 概念：credible_commitment。A commitment that is believed because it is costly or irreversible to retract; its credibility arises from the elimination of alternative actions. 原文：「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」\n[K9] 連結：voluntary discomfort —SUPPORTS→ active_play。Voluntary discomfort is a direct exercise of active_play: seizing initiative to shape one’s character before adversity arrives.\n[K10] 概念：voluntary discomfort。A Stoic discipline involving periodic, self-imposed austerity to recalibrate desire, test resilience, and weaken attachment to comfort. 原文：「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」\n[K11] 連結：pawn_sacrifice_opening —SUPPORTS→ active_play。Pawn sacrifice is a means to obtain active play.\n[K12] 連結：bounded_rationality_in_strategic_play —SUPPORTS→ human_error_exploitation。Players adjust strategy based on empirically bounded depth of opponent reasoning, rather than assuming full rationality, leading them to select moves that exploit predictable cognitive limits.\n\n問題：背開局有用嗎？要怎麼練才會真的變強？",
+      "answer": "背開局本身有用，但若只記步數、不理解背後的「計畫」，一離開棋譜就容易迷路 [K3]。真正變強的關鍵，在於把開局當作理解典型兵型與戰略目標（如少數派進攻、王翼擴張）的入口，而非動作序列。\n\n此外，開局中常見的棄兵（如中心棄兵、伊文斯棄兵），本質是用兵換取「主動權」（active_play）——也就是持續製造威脅、迫使對手被動應招，從而多得先手 [K2][K11]。這種主動權，對認知有限（bounded_rationality）的真實對手特別有效 [K5][K6]。\n\n練習建議：  \n1. 每學一個開局變化，問自己：「這類兵型通常導向什麼計畫？我要控制哪條線？弱點在哪？」[K3]  \n2. 對局後回顧：哪些時刻我掌握了主動權？哪些時刻因誤判對手思考深度而錯失機會？[K6][K12]  \n3. 偶爾刻意走些「不舒服」的變化（如自願接受劣勢兵型），鍛鍊適應力與重置思維（reset-heuristic）[K1][K10]。  \n\n記住：棋盤不記得你怎麼來的，只回應你此刻的選擇 [K1]。"
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 12,
+      "prompt_tokens": 13447,
+      "completion_tokens": 16537,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    },
+    "link": {
+      "calls": 4,
+      "prompt_tokens": 2414,
+      "completion_tokens": 586,
+      "embed_calls": 12,
+      "embed_tokens": 2239,
+      "rerank_calls": 30,
+      "rerank_tokens": 39354,
+      "retries": 0
+    },
+    "answer": {
+      "calls": 5,
+      "prompt_tokens": 4974,
+      "completion_tokens": 1504,
+      "embed_calls": 5,
+      "embed_tokens": 72,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  },
+  "sources": 12
+}

@@ -1,0 +1,428 @@
+chess-2#P3|psych-2#P3|APPLIES_TO:
+  sheet_id: J001
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P1|game-3#P3|SUPPORTS:
+  sheet_id: J002
+  correct: true
+  why: 兩段都描述人只往前想一到兩步的有限推理深度。
+chess-2#P1|game-3#P3|APPLIES_TO:
+  sheet_id: J003
+  correct: true
+  why: 層級思考的有限深度可用來解釋時間壓力下只算一兩步的現象。
+psych-2#P3|stoic-2#P1|SUPPORTS:
+  sheet_id: J004
+  correct: false
+  why: 預想逆境與重新解讀生理反應是不同機制，只共享應對壓力的主題。
+psych-3#P1|stoic-2#P2|RELATED_TO:
+  sheet_id: J005
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-3#P3|psych-3#P3|CONTRADICTS:
+  sheet_id: J006
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P3|stoic-1#P3|SUPPORTS:
+  sheet_id: J007
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P3|stoic-3#P2|SUPPORTS:
+  sheet_id: J008
+  correct: true
+  why: 兩段都主張能力或品格靠反覆練習養成。
+chess-2#P3|game-3#P1|APPLIES_TO:
+  sheet_id: J009
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-3#P2|stoic-2#P1|ANALOGOUS_TO:
+  sheet_id: J010
+  correct: true
+  why: 兩者都是先設想最壞情況再據此準備的最壞情況規劃。
+chess-3#P2|game-1#P1|APPLIES_TO:
+  sheet_id: J011
+  correct: true
+  why: 極小化極大搜尋正是用在零和賽局上的方法。
+psych-3#P3|stoic-2#P2|SUPPORTS:
+  sheet_id: J012
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P1|psych-2#P3|QUALIFIES:
+  sheet_id: J013
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P3|stoic-3#P2|RELATED_TO:
+  sheet_id: J014
+  correct: true
+  why: 兩段都主張能力或品格靠反覆練習養成。
+chess-2#P1|psych-3#P2|QUALIFIES:
+  sheet_id: J015
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-3#P1|game-3#P3|QUALIFIES:
+  sheet_id: J016
+  correct: false
+  why: 完全資訊零和的描述並未主張玩家理性，兩段沒有限定關係。
+chess-2#P2|psych-2#P1|ANALOGOUS_TO:
+  sheet_id: J017
+  correct: false
+  why: 錯後追回損失是冒險心理，不是注意力窄化。
+chess-2#P3|stoic-2#P1|APPLIES_TO:
+  sheet_id: J018
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P2|psych-3#P2|QUALIFIES:
+  sheet_id: J019
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P1|stoic-1#P2|APPLIES_TO:
+  sheet_id: J020
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-1#P2|stoic-1#P1|QUALIFIES:
+  sheet_id: J021
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+game-1#P1|psych-1#P3|ANALOGOUS_TO:
+  sheet_id: J022
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P2|game-3#P3|SUPPORTS:
+  sheet_id: J023
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|game-3#P3|SUPPORTS:
+  sheet_id: J024
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-3#P3|psych-2#P1|SUPPORTS:
+  sheet_id: J025
+  correct: true
+  why: 高壓下注意力窄化說明了為何製造複雜能誘使真人犯錯。
+psych-3#P1|stoic-1#P3|SUPPORTS:
+  sheet_id: J026
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P2|stoic-1#P1|QUALIFIES:
+  sheet_id: J027
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+game-3#P2|stoic-2#P2|SUPPORTS:
+  sheet_id: J028
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-1#P2|stoic-1#P3|CONTRADICTS:
+  sheet_id: J029
+  correct: false
+  why: 一段描述賭徒行為，一段是處世建議，不構成矛盾。
+chess-2#P2|psych-2#P1|SUPPORTS:
+  sheet_id: J030
+  correct: false
+  why: 錯後追回損失是冒險心理，不是注意力窄化。
+psych-2#P1|stoic-1#P3|SUPPORTS:
+  sheet_id: J031
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|stoic-1#P2|APPLIES_TO:
+  sheet_id: J032
+  correct: true
+  why: 把盤面當新局面看，是用改變看法來化解犯錯後的困擾。
+psych-3#P3|stoic-1#P3|SUPPORTS:
+  sheet_id: J033
+  correct: true
+  why: 兩段都不把結果當判決，而把注意力放回過程與練習。
+chess-2#P2|stoic-1#P2|QUALIFIES:
+  sheet_id: J034
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P3|psych-2#P3|QUALIFIES:
+  sheet_id: J035
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P2|stoic-1#P2|SUPPORTS:
+  sheet_id: J036
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|game-3#P1|SPECIALIZES:
+  sheet_id: J037
+  correct: false
+  why: 只共享「威脅」一詞，可信承諾與棋的主動權機制不同。
+chess-3#P2|game-3#P3|QUALIFIES:
+  sheet_id: J038
+  correct: true
+  why: 有限理性限定了極小化極大假設對手完美的前提。
+chess-2#P3|game-3#P3|SUPPORTS:
+  sheet_id: J039
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|game-1#P1|APPLIES_TO:
+  sheet_id: J040
+  correct: false
+  why: 主動權段落未涉及零和收益，只共享棋局主題。
+chess-3#P3|stoic-3#P3|ANALOGOUS_TO:
+  sheet_id: J041
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P3|stoic-2#P1|RELATED_TO:
+  sheet_id: J042
+  correct: false
+  why: 預想逆境與重新解讀生理反應是不同機制，只共享應對壓力的主題。
+chess-1#P2|game-1#P2|SUPPORTS:
+  sheet_id: J043
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|game-3#P1|SUPPORTS:
+  sheet_id: J044
+  correct: false
+  why: 只共享「威脅」一詞，可信承諾與棋的主動權機制不同。
+psych-2#P1|stoic-1#P3|RELATED_TO:
+  sheet_id: J045
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P1|stoic-2#P2|SUPPORTS:
+  sheet_id: J046
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P2|stoic-1#P1|RELATED_TO:
+  sheet_id: J047
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P3|stoic-1#P2|APPLIES_TO:
+  sheet_id: J048
+  correct: true
+  why: 成長心態把失敗解讀成資訊，正是看法決定困擾的應用。
+chess-2#P3|psych-3#P3|SUPPORTS:
+  sheet_id: J049
+  correct: false
+  why: 重置是放下過去，成長心態是把失敗當資訊，機制不同。
+chess-2#P2|psych-1#P1|SUPPORTS:
+  sheet_id: J050
+  correct: true
+  why: 損失帶來的痛苦說明了棋手急著搶回丟掉的子。
+psych-2#P3|stoic-2#P2|RELATED_TO:
+  sheet_id: J051
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|psych-2#P2|SUPPORTS:
+  sheet_id: J052
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|game-3#P1|RELATED_TO:
+  sheet_id: J053
+  correct: false
+  why: 只共享「威脅」一詞，可信承諾與棋的主動權機制不同。
+chess-3#P3|psych-3#P1|RELATED_TO:
+  sheet_id: J054
+  correct: true
+  why: 專家只在熟悉配置上有優勢，所以不熟悉的局面讓人容易犯錯。
+chess-3#P1|game-1#P2|APPLIES_TO:
+  sheet_id: J055
+  correct: true
+  why: 西洋棋是兩人零和完全資訊賽局，極小化極大定理直接適用。
+psych-3#P3|stoic-2#P1|SUPPORTS:
+  sheet_id: J056
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P2|game-3#P3|QUALIFIES:
+  sheet_id: J057
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P3|stoic-1#P2|GENERALIZES:
+  sheet_id: J058
+  correct: true
+  why: 成長心態是「看法決定反應」這個通則的一個實例。
+chess-1#P1|stoic-2#P3|SUPPORTS:
+  sheet_id: J059
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|stoic-2#P1|SUPPORTS:
+  sheet_id: J060
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P1|stoic-3#P1|APPLIES_TO:
+  sheet_id: J061
+  correct: true
+  why: 實踐智慧與專家組塊都靠經驗累積出在具體情境中的判斷。
+chess-2#P3|stoic-1#P2|SUPPORTS:
+  sheet_id: J062
+  correct: true
+  why: 把盤面當新局面看，是用改變看法來化解犯錯後的困擾。
+psych-3#P1|stoic-2#P1|RELATED_TO:
+  sheet_id: J063
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P3|stoic-2#P2|SUPPORTS:
+  sheet_id: J064
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+game-2#P3|stoic-1#P2|ANALOGOUS_TO:
+  sheet_id: J065
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|stoic-1#P2|USES:
+  sheet_id: J066
+  correct: true
+  why: 把盤面當新局面看，是用改變看法來化解犯錯後的困擾。
+psych-3#P2|stoic-3#P3|ANALOGOUS_TO:
+  sheet_id: J067
+  correct: false
+  why: 兩者只共享「適中」的抽象主題，機制不同。
+chess-2#P3|stoic-2#P1|ANALOGOUS_TO:
+  sheet_id: J068
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-3#P1|psych-3#P1|APPLIES_TO:
+  sheet_id: J069
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P2|game-3#P1|ANALOGOUS_TO:
+  sheet_id: J070
+  correct: false
+  why: 燒橋是承諾機制，棄兵是用子換時間，機制不同。
+chess-2#P3|psych-2#P1|CONTRADICTS:
+  sheet_id: J071
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P2|game-3#P2|ANALOGOUS_TO:
+  sheet_id: J072
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|stoic-2#P2|SUPPORTS:
+  sheet_id: J073
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|psych-2#P2|QUALIFIES:
+  sheet_id: J074
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+game-3#P2|stoic-2#P2|RELATED_TO:
+  sheet_id: J075
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|game-1#P2|QUALIFIES:
+  sheet_id: J076
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+game-2#P2|stoic-1#P1|QUALIFIES:
+  sheet_id: J077
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P1|stoic-1#P3|QUALIFIES:
+  sheet_id: J078
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-2#P2|stoic-1#P3|CONTRADICTS:
+  sheet_id: J079
+  correct: false
+  why: 怯場的「檢查動作」與斯多葛的「過程」不是同一件事，不構成矛盾。
+psych-2#P1|stoic-1#P2|RELATED_TO:
+  sheet_id: J080
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-3#P3|psych-2#P1|APPLIES_TO:
+  sheet_id: J081
+  correct: true
+  why: 製造複雜的策略利用了人在壓力下注意力窄化的認知限制。
+chess-2#P3|stoic-2#P2|SUPPORTS:
+  sheet_id: J082
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-1#P1|stoic-1#P1|QUALIFIES:
+  sheet_id: J083
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P2|stoic-1#P3|APPLIES_TO:
+  sheet_id: J084
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|stoic-2#P3|GENERALIZES:
+  sheet_id: J085
+  correct: false
+  why: 重置是忽略來路，愛命運是把發生的事當材料，機制不同。
+chess-2#P3|psych-2#P1|SUPPORTS:
+  sheet_id: J086
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P3|stoic-2#P1|RELATED_TO:
+  sheet_id: J087
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P1|psych-2#P2|APPLIES_TO:
+  sheet_id: J088
+  correct: false
+  why: 怯場是過度檢查自動化動作，時間壓力是計算變淺，機制不同。
+chess-1#P2|psych-1#P2|APPLIES_TO:
+  sheet_id: J089
+  correct: false
+  why: 不肯棄兵是損失趨避，不是面對損失時的冒險傾向。
+chess-3#P3|game-3#P2|SUPPORTS:
+  sheet_id: J090
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P1|stoic-2#P3|GENERALIZES:
+  sheet_id: J091
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-1#P3|stoic-1#P1|ANALOGOUS_TO:
+  sheet_id: J092
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P3|stoic-1#P3|SUPPORTS:
+  sheet_id: J093
+  correct: false
+  why: 重置談的是放下過去，過程導向談的是不執著結果，機制不同。
+game-3#P3|stoic-2#P2|GENERALIZES:
+  sheet_id: J094
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-1#P3|stoic-1#P2|ANALOGOUS_TO:
+  sheet_id: J095
+  correct: true
+  why: 兩段都指出反應取決於對事情的描述或看法，而非事情本身。
+chess-1#P1|game-3#P2|SUPPORTS:
+  sheet_id: J096
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+game-1#P2|psych-1#P2|QUALIFIES:
+  sheet_id: J097
+  correct: false
+  why: 兩段只是規範與描述的對比，沒有一方限定另一方。
+chess-1#P1|psych-1#P3|ANALOGOUS_TO:
+  sheet_id: J098
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P3|stoic-1#P2|SUPPORTS:
+  sheet_id: J099
+  correct: true
+  why: 成長心態把失敗解讀成資訊，正是看法決定困擾的例證。
+psych-3#P1|stoic-3#P2|SUPPORTS:
+  sheet_id: J100
+  correct: true
+  why: 兩段都主張能力靠反覆、有針對性的練習養成。
+chess-1#P2|game-3#P2|APPLIES_TO:
+  sheet_id: J101
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+chess-2#P2|psych-1#P1|USES:
+  sheet_id: J102
+  correct: true
+  why: 損失帶來的痛苦說明了棋手急著搶回丟掉的子。
+chess-2#P1|game-3#P3|GENERALIZES:
+  sheet_id: J103
+  correct: false
+  why: 時間壓力下的短視不是一般層級思考的特例，成因不同。
+chess-1#P1|psych-1#P1|APPLIES_TO:
+  sheet_id: J104
+  correct: false
+  why: 損失趨避對應的是棄兵段落，不是主動權。
+chess-1#P1|game-1#P1|RELATED_TO:
+  sheet_id: J105
+  correct: false
+  why: 主動權段落未涉及零和收益，只共享棋局主題。
+chess-1#P1|stoic-2#P2|RELATED_TO:
+  sheet_id: J106
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。
+psych-3#P2|stoic-1#P3|SUPPORTS:
+  sheet_id: J107
+  correct: false
+  why: 兩段機制不同，只共享廣泛主題或沒有實質關聯。

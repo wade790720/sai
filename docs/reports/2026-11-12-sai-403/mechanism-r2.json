@@ -1,0 +1,2303 @@
+{
+  "approach": "mechanism",
+  "run": "r2",
+  "provider": "qwen",
+  "model": "qwen-plus-2025-12-01",
+  "embedding_model": "text-embedding-v4",
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 26.8,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "開局目標"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動權"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "棄兵開局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "兵型與典型計畫"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.開局目標 SUPPORTS concept.主動權"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.棄兵開局 APPLIES_TO concept.開局目標"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.兵型與典型計畫 SUPPORTS concept.主動權"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "主動權 is defined as posing threats that force opponent replies, and gaining one '先"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "棄兵開局 trades a visible pawn for invisible time (development and attack), explaini"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Strong players rely on pawn structure and typical plans rather than memorized va"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": []
+      }
+    },
+    {
+      "source": "psych-1",
+      "seconds": 18.1,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "loss aversion"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "risk-seeking in the domain of losses"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "framing effect"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.loss_aversion GENERALIZES concept.risk-seeking_in_the_domain_of_losses"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.loss_aversion SUPPORTS concept.framing_effect"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Losses hurt about twice as much as equivalent gains feel good."
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 4,
+      "link": {
+        "shown": 4,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nN2 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nN3 — framing effect：A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\n\nEXISTING CONCEPTS:\nX1 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX2 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX3 — 棄兵開局：An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\nX4 — 開局目標：盡快出子、控制中心、取得主動權\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "game-1",
+      "seconds": 20.3,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "zero-sum game"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "non-zero-sum game"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "minimax theorem"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.zero-sum_game APPLIES_TO concept.minimax_theorem"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.zero-sum_game ANALOGOUS_TO concept.non-zero-sum_game"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "In zero-sum games, the sum of all participants’ payoffs is identically zero."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Most real-world interactions are non-zero-sum, permitting mutual gain through co"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 7,
+      "link": {
+        "shown": 6,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "psych",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — zero-sum game：A game in which the total sum of gains and losses among all participants is always zero; one participant's gain is exactly balanced by another's loss.\n    passage: 「零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。」\nN2 — non-zero-sum game：A game where total gains and losses need not sum to zero; outcomes can be mutually beneficial or harmful, enabling cooperation and Pareto improvements.\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nN3 — minimax theorem：A foundational result in game theory stating that for two-player zero-sum games with finite strategies, there exists a value and optimal mixed strategies such that each player can guarantee at least (defender) or at most (attacker) that value.\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\n\nEXISTING CONCEPTS:\nX1 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX2 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX3 — framing effect：A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX4 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX5 — 棄兵開局：An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\nX6 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "stoic-1",
+      "seconds": 26.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "控制二分法"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "看法中介效應"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "過程導向"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "愛比克泰德明確提出控制範圍的劃分，並列舉典型可控項（判斷、行動）與不可控項（已發生之事、他人想法、結果）。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "文本斷言困擾源於看法而非事件本身，且看法可被主動改變，從而導致困擾改變。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "斯多葛主義者被描述為主動將注意力配置於‘做好過程’，並對結果持非執著、平靜接受的態度。"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 10,
+      "link": {
+        "shown": 7,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "psych",
+          "chess",
+          "chess",
+          "game",
+          "chess"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 控制二分法：區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\nN2 — 看法中介效應：事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nN3 — 過程導向：將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\n\nEXISTING CONCEPTS:\nX1 — framing effect：A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX2 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX3 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX4 — 開局目標：盡快出子、控制中心、取得主動權\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX5 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX6 — non-zero-sum game：A game where total gains and losses need not sum to zero; outcomes can be mutually beneficial or harmful, enabling cooperation and Pareto improvements.\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nX7 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "chess-2",
+      "seconds": 23.0,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "error-propagation under time pressure"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "reset heuristic"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.error-propagation_under_time_pressure USES cand_71ad218a507a"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Initial error triggers compensatory risk-taking, leading to secondary error and"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Explicit instruction to treat the current board state as independent of prior mo"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_71ad218a507a"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.reset_heuristic->concept.error-propagation_under_time_pressure",
+          "reason": "unknown relation_type 'COUNTERS' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 2,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 9,
+      "link": {
+        "shown": 8,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "chess",
+          "stoic",
+          "psych",
+          "chess",
+          "chess",
+          "stoic"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — error-propagation under time pressure：A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nN2 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n\nEXISTING CONCEPTS:\nX1 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX2 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX3 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX4 — 看法中介效應：事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX5 — framing effect：A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX6 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX7 — 棄兵開局：An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\nX8 — 過程導向：將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X2\", \"relation_type\": \"SUPPORTS\", \"mechanism\": \"Under time pressure or after an initial loss, individuals shift to risk-seeking behavior to recover losses, amplifying error likelihood.\", \"source_quote\": \"他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。\", \"target_quote\": \"面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。\", \"rationale\": \"Linking N1 and X2 grounds the chess-specific error cascade in a well-documented behavioral principle, enabling cross-domain prediction (e.g., financial trading or emergency response) where time-pressured loss recovery triggers similar risky escalation.\"}]}"
+      }
+    },
+    {
+      "source": "psych-2",
+      "seconds": 30.7,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "attentional narrowing"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "choking under pressure"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "cognitive reappraisal of arousal"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.attentional_narrowing SUPPORTS cand_b702365f9101"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.choking_under_pressure CONTRADICTS cand_1653efc40324"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.cognitive_reappraisal_of_arousal DEFINES cand_8b185db5ab2a"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "High pressure reduces working memory capacity and restricts attention to salient"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert performance failure under pressure stems from conscious monitoring of aut"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reframing arousal as excitement — without changing physiology — improves perform"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_1653efc40324"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 3,
+      "existing_shown_other_region": 3,
+      "other_region_concepts": 12,
+      "link": {
+        "shown": 7,
+        "shown_regions": [
+          "stoic",
+          "chess",
+          "psych",
+          "psych",
+          "chess",
+          "stoic",
+          "psych"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — attentional narrowing：A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues.\n    passage: 「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\nN2 — choking under pressure：Performance deterioration under pressure caused by conscious monitoring of normally automated skills.\n    passage: 「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\nN3 — cognitive reappraisal of arousal：Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance.\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\n\nEXISTING CONCEPTS:\nX1 — 看法中介效應：事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX2 — error-propagation under time pressure：A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nX3 — framing effect：A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX4 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX5 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX6 — 過程導向：將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX7 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」",
+        "raw": "{\"relations\": [{\"source\": \"N3\", \"target\": \"X1\", \"relation_type\": \"SUPPORTS\", \"mechanism\": \"Changing the evaluative interpretation of a physiological state alters the resulting emotional and behavioral response.\", \"source_quote\": \"研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。\", \"target_quote\": \"讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。\", \"rationale\": \"This link grounds N3 in an established cognitive mechanism (X1), enabling transfer of interventions—e.g., reappraisal techniques can be modeled as deliberate, real-time reframing of internal stimuli, extending X1 beyond external events to bodily signals.\"}]}"
+      }
+    },
+    {
+      "source": "game-2",
+      "seconds": 27.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "prisoner's dilemma"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "tit-for-tat"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "reputation value in repeated interaction"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.prisoner_s_dilemma RELATED_TO cand_8b8829f4f292"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.prisoner_s_dilemma SPECIALIZES cand_41d49298e891"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.tit-for-tat SUPPORTS concept.reputation_value_in_repeated_interaction"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Mutual defection is individually rational but collectively inferior to mutual co"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "In repeated prisoner’s dilemma, tit-for-tat yields high performance by initiatin"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Reputation for trustworthiness increases others’ willingness to initiate coopera"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.reputation_value_in_repeated_interaction->control二分法",
+          "reason": "relation target 'control二分法' does not exist in universe.sai392-mechanism — a relation or evidence may not reference an object that is not there"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 5,
+      "existing_shown_other_region": 3,
+      "other_region_concepts": 15,
+      "link": {
+        "shown": 10,
+        "shown_regions": [
+          "game",
+          "game",
+          "chess",
+          "psych",
+          "psych",
+          "chess",
+          "chess",
+          "stoic",
+          "psych",
+          "psych"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — prisoner's dilemma：A canonical game-theoretic scenario where mutual defection is the dominant strategy despite mutual cooperation yielding a better collective outcome.\n    passage: 「在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。」\nN2 — tit-for-tat：A simple, robust strategy in repeated games: cooperate on the first move, then mirror the opponent’s previous action.\n    passage: 「如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。」\nN3 — reputation value in repeated interaction：In repeated strategic interactions, an agent’s observable history of behavior acquires informational value that shapes others’ willingness to cooperate.\n    passage: 「在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。」\n\nEXISTING CONCEPTS:\nX1 — non-zero-sum game：A game where total gains and losses need not sum to zero; outcomes can be mutually beneficial or harmful, enabling cooperation and Pareto improvements.\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nX2 — minimax theorem：A foundational result in game theory stating that for two-player zero-sum games with finite strategies, there exists a value and optimal mixed strategies such that each player can guarantee at least (defender) or at most (attacker) that value.\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\nX3 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX4 — framing effect：A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX5 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX6 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX7 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX8 — 看法中介效應：事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX9 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX10 — cognitive reappraisal of arousal：Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance.\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "stoic-2",
+      "seconds": 26.5,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "預想逆境"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動簡樸生活"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "愛命運"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.預想逆境 SUPPORTS cand_db0a9afd1a5c"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.主動簡樸生活 SUPPORTS cand_db0a9afd1a5c"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.愛命運 GENERALIZES cand_db0a9afd1a5c"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Seneca prescribes imagining worst-case scenarios to blunt their emotional impact"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Intentional austerity (e.g., coarse clothing, plain food) reduces fear of losing"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Amor fati means actively using all events—including adversity—as material for se"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 5,
+      "existing_shown_other_region": 2,
+      "other_region_concepts": 18,
+      "link": {
+        "shown": 8,
+        "shown_regions": [
+          "stoic",
+          "stoic",
+          "chess",
+          "stoic",
+          "chess",
+          "psych",
+          "chess",
+          "psych"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 預想逆境：一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。\n    passage: 「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\nN2 — 主動簡樸生活：A Stoic discipline involving periodic self-imposed hardship to recalibrate desire and reduce fear of loss.\n    passage: 「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」\nN3 — 愛命運：An active stance toward events—not passive acceptance but transformative engagement, treating all occurrences as raw material for virtue and growth.\n    passage: 「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n\nEXISTING CONCEPTS:\nX1 — 控制二分法：區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\nX2 — 過程導向：將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX3 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX4 — 看法中介效應：事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX5 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX6 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX7 — error-propagation under time pressure：A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nX8 — cognitive reappraisal of arousal：Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance.\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」",
+        "raw": "{\"relations\": []}"
+      }
+    },
+    {
+      "source": "chess-3",
+      "seconds": 25.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "human error exploitation in strategy"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Chess is explicitly characterized as a two-player zero-sum game with no hidden i"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Chess engines implement the minimax method by assuming optimal opponent response"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Expert human players prioritize move complexity and opponent unfamiliarity over"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        },
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 6,
+      "existing_shown_other_region": 5,
+      "other_region_concepts": 18,
+      "link": {
+        "shown": 5,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "chess",
+          "chess",
+          "psych"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — human error exploitation in strategy：Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits.\n    passage: 「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n\nEXISTING CONCEPTS:\nX1 — error-propagation under time pressure：A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nX2 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX3 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX4 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX5 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X3\", \"relation_type\": \"GENERALIZES\", \"mechanism\": \"Using pattern-based, experience-grounded knowledge to guide decisions in novel or complex positions where optimal play is computationally intractable.\", \"source_quote\": \"強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。\", \"target_quote\": \"強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。\", \"rationale\": \"Both describe how expert humans bypass exhaustive calculation by relying on learned strategic patterns—N1 frames it as error-exploitative strategy (e.g., steering into unfamiliar complexity), while X3 names the concrete knowledge base (pawn structures + plans) that enables such steering; linking them grounds N1 in a well-documented cognitive mechanism, aiding transfer to training or AI-human interaction design.\"}]}"
+      }
+    },
+    {
+      "source": "psych-3",
+      "seconds": 22.7,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "meaningful chunking"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "optimal challenge principle"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "growth mindset interpretation of failure"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.meaningful_chunking RELATED_TO cand_5f129bbc7752"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.optimal_challenge_principle QUALIFIES cand_b702365f9101"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Experts outperform novices only on structured, domain-congruent stimuli — not ra"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Flow state — marked by full attention and time distortion — is reliably triggere"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Belief in malleable ability causally increases post-failure persistence, not mer"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 4,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 19,
+      "link": {
+        "shown": 9,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "stoic",
+          "stoic",
+          "psych",
+          "chess",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — meaningful chunking：Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations.\n    passage: 「專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。」\nN2 — optimal challenge principle：Learning and performance peak when task difficulty slightly exceeds current ability — the condition most likely to induce flow state.\n    passage: 「當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。」\nN3 — growth mindset interpretation of failure：Interpreting failure as diagnostic feedback rather than identity-based judgment enables faster re-engagement with practice.\n    passage: 「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\n\nEXISTING CONCEPTS:\nX1 — choking under pressure：Performance deterioration under pressure caused by conscious monitoring of normally automated skills.\n    passage: 「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\nX2 — cognitive reappraisal of arousal：Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance.\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\nX3 — 看法中介效應：事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX4 — 愛命運：An active stance toward events—not passive acceptance but transformative engagement, treating all occurrences as raw material for virtue and growth.\n    passage: 「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\nX5 — attentional narrowing：A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues.\n    passage: 「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\nX6 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX7 — human error exploitation in strategy：Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits.\n    passage: 「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\nX8 — 兵型與典型計畫：Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX9 — error-propagation under time pressure：A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」",
+        "raw": "{\"relations\": [{\"source\": \"N3\", \"target\": \"X3\", \"relation_type\": \"SUPPORTS\", \"mechanism\": \"Interpreting failure as feedback rather than judgment alters the evaluative appraisal that mediates emotional and behavioral responses.\", \"source_quote\": \"相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。\", \"target_quote\": \"讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。\", \"rationale\": \"Linking growth mindset to the core cognitive mechanism of appraisal mediation strengthens theoretical integration: N3 provides a domain-specific, empirically grounded instantiation of X3’s general principle, enabling precise interventions in learning contexts.\"}]}"
+      }
+    },
+    {
+      "source": "game-3",
+      "seconds": 23.9,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "credible commitment"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "costly signal"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "bounded rationality in strategic play"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.bounded_rationality_in_strategic_play SUPPORTS cand_b702365f9101"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Schelling identifies removal of retreat options as a mechanism for making threat"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Signal credibility depends on differential cost: only high-quality agents can be"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Players typically engage in only 1–2 levels of strategic reasoning, making their"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "reason": "quote is not in the segment"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 7,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 22,
+      "link": {
+        "shown": 11,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "game",
+          "chess",
+          "game",
+          "game",
+          "psych",
+          "chess",
+          "game",
+          "psych",
+          "psych"
+        ],
+        "proposed": 1,
+        "written": 1,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — credible commitment：A commitment that becomes credible precisely because it eliminates alternative options, thereby altering others' expectations of one's future behavior.\n    passage: 「謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。」\nN2 — costly signal：A signal whose credibility derives from the fact that only agents with a certain underlying quality can afford to produce it.\n    passage: 「一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。」\nN3 — bounded rationality in strategic play：The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies.\n    passage: 「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n\nEXISTING CONCEPTS:\nX1 — human error exploitation in strategy：Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits.\n    passage: 「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\nX2 — error-propagation under time pressure：A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nX3 — tit-for-tat：A simple, robust strategy in repeated games: cooperate on the first move, then mirror the opponent’s previous action.\n    passage: 「如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。」\nX4 — reset heuristic：A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.\n    passage: 「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX5 — reputation value in repeated interaction：In repeated strategic interactions, an agent’s observable history of behavior acquires informational value that shapes others’ willingness to cooperate.\n    passage: 「在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。」\nX6 — prisoner's dilemma：A canonical game-theoretic scenario where mutual defection is the dominant strategy despite mutual cooperation yielding a better collective outcome.\n    passage: 「在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。」\nX7 — risk-seeking in the domain of losses：A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX8 — 主動權：The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\nX9 — non-zero-sum game：A game where total gains and losses need not sum to zero; outcomes can be mutually beneficial or harmful, enabling cooperation and Pareto improvements.\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nX10 — attentional narrowing：A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues.\n    passage: 「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\nX11 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」",
+        "raw": "{\"relations\": [{\"source\": \"N1\", \"target\": \"X3\", \"relation_type\": \"SUPPORTS\", \"mechanism\": \"A commitment becomes credible by eliminating future options, thereby stabilizing expectations and enabling cooperation in repeated interactions.\", \"source_quote\": \"謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。\", \"target_quote\": \"如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。\", \"rationale\": \"N1 explains why tit-for-tat (X3) sustains cooperation: its deterministic 'mirror' rule eliminates the option to defect unpredictably after cooperation, making the commitment to reciprocity credible—and thus enabling self-enforcing cooperation without external enforcement.\"}]}"
+      }
+    },
+    {
+      "source": "stoic-3",
+      "seconds": 21.3,
+      "model": "qwen-plus-2025-12-01",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "實踐智慧"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "德性即習慣"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "中道原則"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.實踐智慧 SUPPORTS concept.德性即習慣"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Cannot be taught via rules; emerges only through experience."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Virtue is acquired by doing virtuous acts, not by knowing definitions."
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "Courage is defined relationally — as the mean between recklessness and cowardice"
+        }
+      ],
+      "rejected": [
+        {
+          "kind": "relation",
+          "ref": "concept.中道原則->concept.實踐智慧",
+          "reason": "unknown relation_type 'REQUIRES' — one of: ABOUT, ANALOGOUS_TO, APPLIES_TO, CITES, CONTRADICTS, DEFINES, DERIVED_FROM, GENERALIZES, MENTIONS, PART_OF, QUALIFIES, RELATED_TO, SPECIALIZES, SUPPORTS, USES"
+        }
+      ],
+      "downgraded": [],
+      "existing_shown": 4,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 25,
+      "link": {
+        "shown": 8,
+        "shown_regions": [
+          "stoic",
+          "stoic",
+          "psych",
+          "psych",
+          "stoic",
+          "chess",
+          "psych",
+          "game"
+        ],
+        "proposed": 0,
+        "written": 0,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 實踐智慧：在具體情境中辨識並實現適切行動的能力；非由規則推導，而從經驗中習得。\n    passage: 「亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。」\nN2 — 德性即習慣：德性不是先天稟賦或抽象知識，而是透過重複合宜行動所養成的穩定心理—行為傾向。\n    passage: 「德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。」\nN3 — 中道原則：德性位於兩種惡（過度與不及）之間的適中狀態, 其具體位置 depends on context and perception.\n    passage: 「勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。」\n\nEXISTING CONCEPTS:\nX1 — 控制二分法：區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\nX2 — 過程導向：將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX3 — optimal challenge principle：Learning and performance peak when task difficulty slightly exceeds current ability — the condition most likely to induce flow state.\n    passage: 「當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。」\nX4 — growth mindset interpretation of failure：Interpreting failure as diagnostic feedback rather than identity-based judgment enables faster re-engagement with practice.\n    passage: 「相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。」\nX5 — 愛命運：An active stance toward events—not passive acceptance but transformative engagement, treating all occurrences as raw material for virtue and growth.\n    passage: 「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\nX6 — human error exploitation in strategy：Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits.\n    passage: 「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\nX7 — loss aversion：The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX8 — reputation value in repeated interaction：In repeated strategic interactions, an agent’s observable history of behavior acquires informational value that shapes others’ willingness to cooperate.\n    passage: 「在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。」",
+        "raw": "{\"relations\": []}"
+      }
+    }
+  ],
+  "graph": {
+    "concepts": {
+      "cand_eb0ff686cd3b": {
+        "id": "cand_eb0ff686cd3b",
+        "name": "中道原則",
+        "description": "德性位於兩種惡（過度與不及）之間的適中狀態, 其具體位置 depends on context and perception.",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.中道原則": {
+        "id": "cand_eb0ff686cd3b",
+        "name": "中道原則",
+        "description": "德性位於兩種惡（過度與不及）之間的適中狀態, 其具體位置 depends on context and perception.",
+        "quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "passage": "stoic-3#P3",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_c35a17387f2a": {
+        "id": "cand_c35a17387f2a",
+        "name": "德性即習慣",
+        "description": "德性不是先天稟賦或抽象知識，而是透過重複合宜行動所養成的穩定心理—行為傾向。",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.德性即習慣": {
+        "id": "cand_c35a17387f2a",
+        "name": "德性即習慣",
+        "description": "德性不是先天稟賦或抽象知識，而是透過重複合宜行動所養成的穩定心理—行為傾向。",
+        "quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "passage": "stoic-3#P2",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_8531e868c79c": {
+        "id": "cand_8531e868c79c",
+        "name": "實踐智慧",
+        "description": "在具體情境中辨識並實現適切行動的能力；非由規則推導，而從經驗中習得。",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.實踐智慧": {
+        "id": "cand_8531e868c79c",
+        "name": "實踐智慧",
+        "description": "在具體情境中辨識並實現適切行動的能力；非由規則推導，而從經驗中習得。",
+        "quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "passage": "stoic-3#P1",
+        "source": "stoic-3",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_7891951762ba": {
+        "id": "cand_7891951762ba",
+        "name": "bounded rationality in strategic play",
+        "description": "The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.bounded_rationality_in_strategic_play": {
+        "id": "cand_7891951762ba",
+        "name": "bounded rationality in strategic play",
+        "description": "The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "passage": "game-3#P3",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_25fd75672509": {
+        "id": "cand_25fd75672509",
+        "name": "costly signal",
+        "description": "A signal whose credibility derives from the fact that only agents with a certain underlying quality can afford to produce it.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.costly_signal": {
+        "id": "cand_25fd75672509",
+        "name": "costly signal",
+        "description": "A signal whose credibility derives from the fact that only agents with a certain underlying quality can afford to produce it.",
+        "quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "passage": "game-3#P2",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_3538332d2f5b": {
+        "id": "cand_3538332d2f5b",
+        "name": "credible commitment",
+        "description": "A commitment that becomes credible precisely because it eliminates alternative options, thereby altering others' expectations of one's future behavior.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.credible_commitment": {
+        "id": "cand_3538332d2f5b",
+        "name": "credible commitment",
+        "description": "A commitment that becomes credible precisely because it eliminates alternative options, thereby altering others' expectations of one's future behavior.",
+        "quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "passage": "game-3#P1",
+        "source": "game-3",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_d3bd4186f18c": {
+        "id": "cand_d3bd4186f18c",
+        "name": "growth mindset interpretation of failure",
+        "description": "Interpreting failure as diagnostic feedback rather than identity-based judgment enables faster re-engagement with practice.",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "passage": "psych-3#P3",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.growth_mindset_interpretation_of_failure": {
+        "id": "cand_d3bd4186f18c",
+        "name": "growth mindset interpretation of failure",
+        "description": "Interpreting failure as diagnostic feedback rather than identity-based judgment enables faster re-engagement with practice.",
+        "quote": "相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。",
+        "passage": "psych-3#P3",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_43c48746cd10": {
+        "id": "cand_43c48746cd10",
+        "name": "optimal challenge principle",
+        "description": "Learning and performance peak when task difficulty slightly exceeds current ability — the condition most likely to induce flow state.",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.optimal_challenge_principle": {
+        "id": "cand_43c48746cd10",
+        "name": "optimal challenge principle",
+        "description": "Learning and performance peak when task difficulty slightly exceeds current ability — the condition most likely to induce flow state.",
+        "quote": "當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。",
+        "passage": "psych-3#P2",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_50415c84e552": {
+        "id": "cand_50415c84e552",
+        "name": "meaningful chunking",
+        "description": "Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations.",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.meaningful_chunking": {
+        "id": "cand_50415c84e552",
+        "name": "meaningful chunking",
+        "description": "Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations.",
+        "quote": "專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。",
+        "passage": "psych-3#P1",
+        "source": "psych-3",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_5f129bbc7752": {
+        "id": "cand_5f129bbc7752",
+        "name": "human error exploitation in strategy",
+        "description": "Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits.",
+        "quote": "面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。",
+        "passage": "chess-3#P3",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.human_error_exploitation_in_strategy": {
+        "id": "cand_5f129bbc7752",
+        "name": "human error exploitation in strategy",
+        "description": "Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits.",
+        "quote": "面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。",
+        "passage": "chess-3#P3",
+        "source": "chess-3",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_e82cd23af527": {
+        "id": "cand_e82cd23af527",
+        "name": "愛命運",
+        "description": "An active stance toward events—not passive acceptance but transformative engagement, treating all occurrences as raw material for virtue and growth.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.愛命運": {
+        "id": "cand_e82cd23af527",
+        "name": "愛命運",
+        "description": "An active stance toward events—not passive acceptance but transformative engagement, treating all occurrences as raw material for virtue and growth.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "passage": "stoic-2#P3",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_f469d7e8b63b": {
+        "id": "cand_f469d7e8b63b",
+        "name": "主動簡樸生活",
+        "description": "A Stoic discipline involving periodic self-imposed hardship to recalibrate desire and reduce fear of loss.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.主動簡樸生活": {
+        "id": "cand_f469d7e8b63b",
+        "name": "主動簡樸生活",
+        "description": "A Stoic discipline involving periodic self-imposed hardship to recalibrate desire and reduce fear of loss.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "passage": "stoic-2#P2",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_5d34b4240fc6": {
+        "id": "cand_5d34b4240fc6",
+        "name": "預想逆境",
+        "description": "一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.預想逆境": {
+        "id": "cand_5d34b4240fc6",
+        "name": "預想逆境",
+        "description": "一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "passage": "stoic-2#P1",
+        "source": "stoic-2",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_7db9f584e232": {
+        "id": "cand_7db9f584e232",
+        "name": "reputation value in repeated interaction",
+        "description": "In repeated strategic interactions, an agent’s observable history of behavior acquires informational value that shapes others’ willingness to cooperate.",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.reputation_value_in_repeated_interaction": {
+        "id": "cand_7db9f584e232",
+        "name": "reputation value in repeated interaction",
+        "description": "In repeated strategic interactions, an agent’s observable history of behavior acquires informational value that shapes others’ willingness to cooperate.",
+        "quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "passage": "game-2#P3",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_876171540119": {
+        "id": "cand_876171540119",
+        "name": "tit-for-tat",
+        "description": "A simple, robust strategy in repeated games: cooperate on the first move, then mirror the opponent’s previous action.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.tit-for-tat": {
+        "id": "cand_876171540119",
+        "name": "tit-for-tat",
+        "description": "A simple, robust strategy in repeated games: cooperate on the first move, then mirror the opponent’s previous action.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "passage": "game-2#P2",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_7f41c27640d3": {
+        "id": "cand_7f41c27640d3",
+        "name": "prisoner's dilemma",
+        "description": "A canonical game-theoretic scenario where mutual defection is the dominant strategy despite mutual cooperation yielding a better collective outcome.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "passage": "game-2#P1",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.prisoner_s_dilemma": {
+        "id": "cand_7f41c27640d3",
+        "name": "prisoner's dilemma",
+        "description": "A canonical game-theoretic scenario where mutual defection is the dominant strategy despite mutual cooperation yielding a better collective outcome.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "passage": "game-2#P1",
+        "source": "game-2",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_c6a386291a0b": {
+        "id": "cand_c6a386291a0b",
+        "name": "cognitive reappraisal of arousal",
+        "description": "Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.cognitive_reappraisal_of_arousal": {
+        "id": "cand_c6a386291a0b",
+        "name": "cognitive reappraisal of arousal",
+        "description": "Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "passage": "psych-2#P3",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_1fd61b0de868": {
+        "id": "cand_1fd61b0de868",
+        "name": "choking under pressure",
+        "description": "Performance deterioration under pressure caused by conscious monitoring of normally automated skills.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.choking_under_pressure": {
+        "id": "cand_1fd61b0de868",
+        "name": "choking under pressure",
+        "description": "Performance deterioration under pressure caused by conscious monitoring of normally automated skills.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "passage": "psych-2#P2",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_74a643336476": {
+        "id": "cand_74a643336476",
+        "name": "attentional narrowing",
+        "description": "A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "passage": "psych-2#P1",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.attentional_narrowing": {
+        "id": "cand_74a643336476",
+        "name": "attentional narrowing",
+        "description": "A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "passage": "psych-2#P1",
+        "source": "psych-2",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_4d2eae277db6": {
+        "id": "cand_4d2eae277db6",
+        "name": "reset heuristic",
+        "description": "A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.reset_heuristic": {
+        "id": "cand_4d2eae277db6",
+        "name": "reset heuristic",
+        "description": "A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable.",
+        "quote": "有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "passage": "chess-2#P3",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_b702365f9101": {
+        "id": "cand_b702365f9101",
+        "name": "error-propagation under time pressure",
+        "description": "A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.error-propagation_under_time_pressure": {
+        "id": "cand_b702365f9101",
+        "name": "error-propagation under time pressure",
+        "description": "A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "passage": "chess-2#P2",
+        "source": "chess-2",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_1653efc40324": {
+        "id": "cand_1653efc40324",
+        "name": "過程導向",
+        "description": "將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.過程導向": {
+        "id": "cand_1653efc40324",
+        "name": "過程導向",
+        "description": "將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。",
+        "quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "passage": "stoic-1#P3",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_8b185db5ab2a": {
+        "id": "cand_8b185db5ab2a",
+        "name": "看法中介效應",
+        "description": "事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.看法中介效應": {
+        "id": "cand_8b185db5ab2a",
+        "name": "看法中介效應",
+        "description": "事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。",
+        "quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "passage": "stoic-1#P2",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_db0a9afd1a5c": {
+        "id": "cand_db0a9afd1a5c",
+        "name": "控制二分法",
+        "description": "區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "concept.控制二分法": {
+        "id": "cand_db0a9afd1a5c",
+        "name": "控制二分法",
+        "description": "區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。",
+        "quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "passage": "stoic-1#P1",
+        "source": "stoic-1",
+        "status": "CANDIDATE",
+        "region": "stoic"
+      },
+      "cand_979992bbc80a": {
+        "id": "cand_979992bbc80a",
+        "name": "minimax theorem",
+        "description": "A foundational result in game theory stating that for two-player zero-sum games with finite strategies, there exists a value and optimal mixed strategies such that each player can guarantee at least (defender) or at most (attacker) that value.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "passage": "game-1#P2",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.minimax_theorem": {
+        "id": "cand_979992bbc80a",
+        "name": "minimax theorem",
+        "description": "A foundational result in game theory stating that for two-player zero-sum games with finite strategies, there exists a value and optimal mixed strategies such that each player can guarantee at least (defender) or at most (attacker) that value.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "passage": "game-1#P2",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_41d49298e891": {
+        "id": "cand_41d49298e891",
+        "name": "non-zero-sum game",
+        "description": "A game where total gains and losses need not sum to zero; outcomes can be mutually beneficial or harmful, enabling cooperation and Pareto improvements.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.non-zero-sum_game": {
+        "id": "cand_41d49298e891",
+        "name": "non-zero-sum game",
+        "description": "A game where total gains and losses need not sum to zero; outcomes can be mutually beneficial or harmful, enabling cooperation and Pareto improvements.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "passage": "game-1#P3",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_8b8829f4f292": {
+        "id": "cand_8b8829f4f292",
+        "name": "zero-sum game",
+        "description": "A game in which the total sum of gains and losses among all participants is always zero; one participant's gain is exactly balanced by another's loss.",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "concept.zero-sum_game": {
+        "id": "cand_8b8829f4f292",
+        "name": "zero-sum game",
+        "description": "A game in which the total sum of gains and losses among all participants is always zero; one participant's gain is exactly balanced by another's loss.",
+        "quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "passage": "game-1#P1",
+        "source": "game-1",
+        "status": "CANDIDATE",
+        "region": "game"
+      },
+      "cand_cac2fcd933a2": {
+        "id": "cand_cac2fcd933a2",
+        "name": "framing effect",
+        "description": "A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.framing_effect": {
+        "id": "cand_cac2fcd933a2",
+        "name": "framing effect",
+        "description": "A cognitive bias where people react differently to a particular choice depending on how it is presented (e.g., as a gain or a loss), despite identical objective outcomes.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "passage": "psych-1#P3",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_71ad218a507a": {
+        "id": "cand_71ad218a507a",
+        "name": "risk-seeking in the domain of losses",
+        "description": "A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.",
+        "quote": "面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。",
+        "passage": "psych-1#P2",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.risk-seeking_in_the_domain_of_losses": {
+        "id": "cand_71ad218a507a",
+        "name": "risk-seeking in the domain of losses",
+        "description": "A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory.",
+        "quote": "面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。",
+        "passage": "psych-1#P2",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_a7b2751b6efa": {
+        "id": "cand_a7b2751b6efa",
+        "name": "loss aversion",
+        "description": "The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "concept.loss_aversion": {
+        "id": "cand_a7b2751b6efa",
+        "name": "loss aversion",
+        "description": "The psychological tendency for losses to have approximately twice the subjective impact of equivalent gains.",
+        "quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "passage": "psych-1#P1",
+        "source": "psych-1",
+        "status": "CANDIDATE",
+        "region": "psych"
+      },
+      "cand_39ff5334e987": {
+        "id": "cand_39ff5334e987",
+        "name": "兵型與典型計畫",
+        "description": "Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.兵型與典型計畫": {
+        "id": "cand_39ff5334e987",
+        "name": "兵型與典型計畫",
+        "description": "Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "passage": "chess-1#P3",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_73c967301056": {
+        "id": "cand_73c967301056",
+        "name": "棄兵開局",
+        "description": "An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.棄兵開局": {
+        "id": "cand_73c967301056",
+        "name": "棄兵開局",
+        "description": "An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "passage": "chess-1#P2",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_1b06d30aeb7f": {
+        "id": "cand_1b06d30aeb7f",
+        "name": "主動權",
+        "description": "The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.主動權": {
+        "id": "cand_1b06d30aeb7f",
+        "name": "主動權",
+        "description": "The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead)",
+        "quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "cand_93bb86fad110": {
+        "id": "cand_93bb86fad110",
+        "name": "開局目標",
+        "description": "盡快出子、控制中心、取得主動權",
+        "quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      },
+      "concept.開局目標": {
+        "id": "cand_93bb86fad110",
+        "name": "開局目標",
+        "description": "盡快出子、控制中心、取得主動權",
+        "quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "passage": "chess-1#P1",
+        "source": "chess-1",
+        "status": "CANDIDATE",
+        "region": "chess"
+      }
+    },
+    "relations": [
+      {
+        "id": "cand_4fdbb3a67d03",
+        "source": "concept.實踐智慧",
+        "target": "concept.德性即習慣",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Practical wisdom guides *which* actions to repeat to form virtue — habit without phronesis risks rote or misaligned behavior.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_3c21181db75a",
+        "source": "cand_3538332d2f5b",
+        "target": "cand_876171540119",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "A commitment becomes credible by eliminating future options, thereby stabilizing expectations and enabling cooperation in repeated interactions.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_d3ff37d32a43",
+        "source": "concept.bounded_rationality_in_strategic_play",
+        "target": "cand_b702365f9101",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Explains mechanism behind error-propagation: shallow depth of reasoning under time pressure amplifies cascading misjudgments.",
+        "quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_ffa9dd6cc18e",
+        "source": "cand_d3bd4186f18c",
+        "target": "cand_8b185db5ab2a",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Interpreting failure as feedback rather than judgment alters the evaluative appraisal that mediates emotional and behavioral responses.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_ffc6ef46ef69",
+        "source": "concept.optimal_challenge_principle",
+        "target": "cand_b702365f9101",
+        "type": "QUALIFIES",
+        "status": "HYPOTHESIZED",
+        "notes": "Optimal challenge prevents error-propagation by avoiding the overload threshold where time pressure triggers cascading mistakes.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_cd7e38ff9f86",
+        "source": "concept.meaningful_chunking",
+        "target": "cand_5f129bbc7752",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Both involve leveraging human cognitive tendencies — one in memory encoding, the other in strategic decision-making — but operate at different levels (perceptual-cognitive vs. behavioral).",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_1555d9570274",
+        "source": "cand_5f129bbc7752",
+        "target": "cand_39ff5334e987",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Using pattern-based, experience-grounded knowledge to guide decisions in novel or complex positions where optimal play is computationally intractable.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_013ec96fdfb7",
+        "source": "concept.愛命運",
+        "target": "cand_db0a9afd1a5c",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Amor fati extends the dichotomy from passive endurance to active appropriation—turning even adverse externals into material for virtue.",
+        "quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_15ebcf3dc999",
+        "source": "concept.主動簡樸生活",
+        "target": "cand_db0a9afd1a5c",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Voluntary discomfort weakens attachment to externals (e.g., comfort), thereby strengthening identification with what is within one's control—judgment and action.",
+        "quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_cf10c78e464f",
+        "source": "concept.預想逆境",
+        "target": "cand_db0a9afd1a5c",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Pre-emptively rehearsing what lies outside control reduces emotional volatility when those externals occur, reinforcing internal locus of response.",
+        "quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_155a38203bf8",
+        "source": "concept.tit-for-tat",
+        "target": "concept.reputation_value_in_repeated_interaction",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Tit-for-tat builds and responds to reputation through consistent, transparent behavior.",
+        "quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_8f571e155b8b",
+        "source": "concept.prisoner_s_dilemma",
+        "target": "cand_41d49298e891",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Prisoner's dilemma is a canonical instance of a non-zero-sum game.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_39f8205e2d43",
+        "source": "concept.prisoner_s_dilemma",
+        "target": "cand_8b8829f4f292",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Prisoner's dilemma is non-zero-sum (both can lose via defection); contrast with zero-sum structure where one’s gain is another’s loss.",
+        "quote": "在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "growth"
+      },
+      {
+        "id": "cand_9e5e20337216",
+        "source": "cand_c6a386291a0b",
+        "target": "cand_8b185db5ab2a",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Changing the evaluative interpretation of a physiological state alters the resulting emotional and behavioral response.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_14471ae2f1ad",
+        "source": "concept.cognitive_reappraisal_of_arousal",
+        "target": "cand_8b185db5ab2a",
+        "type": "DEFINES",
+        "status": "HYPOTHESIZED",
+        "notes": "A concrete instantiation of cognitive mediation: identical physiological input yields divergent outcomes solely via interpretive framing.",
+        "quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_87a062865c62",
+        "source": "concept.choking_under_pressure",
+        "target": "cand_1653efc40324",
+        "type": "CONTRADICTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Choking arises from *over*-focus on execution — a result of outcome- or self-monitoring — undermining process orientation.",
+        "quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_05a7d86149e9",
+        "source": "concept.attentional_narrowing",
+        "target": "cand_b702365f9101",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Attentional narrowing mechanistically enables error-propagation under time pressure by reducing working memory resources and increasing reliance on heuristic processing.",
+        "quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_44f4fac20f70",
+        "source": "cand_b702365f9101",
+        "target": "cand_71ad218a507a",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Under time pressure or after an initial loss, individuals shift to risk-seeking behavior to recover losses, amplifying error likelihood.",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link"
+      },
+      {
+        "id": "cand_1eb66b1d01d4",
+        "source": "concept.error-propagation_under_time_pressure",
+        "target": "cand_71ad218a507a",
+        "type": "USES",
+        "status": "HYPOTHESIZED",
+        "notes": "The second error is driven by loss-chasing behavior — a specific instantiation of risk-seeking in the domain of losses.",
+        "quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_0c610411ad25",
+        "source": "concept.zero-sum_game",
+        "target": "concept.non-zero-sum_game",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "Contrasting categories used to classify strategic interactions by payoff structure.",
+        "quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_67a2a06ad36f",
+        "source": "concept.zero-sum_game",
+        "target": "concept.minimax_theorem",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "The minimax theorem is specifically defined for two-player zero-sum games.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_4a254ddd5314",
+        "source": "concept.loss_aversion",
+        "target": "concept.framing_effect",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Framing effects arise because loss-framed options activate loss aversion more strongly than gain-framed equivalents.",
+        "quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_d0237f1353e9",
+        "source": "concept.loss_aversion",
+        "target": "concept.risk-seeking_in_the_domain_of_losses",
+        "type": "GENERALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "Loss aversion predicts increased risk-taking when facing losses — a specific behavioral manifestation of the broader principle.",
+        "quote": "面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_b00a11465b9f",
+        "source": "concept.兵型與典型計畫",
+        "target": "concept.主動權",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.",
+        "quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_3a6f5a17d814",
+        "source": "concept.棄兵開局",
+        "target": "concept.開局目標",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "棄兵開局 is a means to achieve the general opening goals via sacrifice.",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      },
+      {
+        "id": "cand_a25076b45793",
+        "source": "concept.開局目標",
+        "target": "concept.主動權",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Acquiring initiative is one of the three stated goals of the opening.",
+        "quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth"
+      }
+    ]
+  },
+  "answers": [
+    {
+      "id": "Q1",
+      "question": "我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_b702365f9101",
+          "text": "概念：error-propagation under time pressure。A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake. 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_4d2eae277db6",
+          "text": "概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5f129bbc7752",
+          "text": "概念：human error exploitation in strategy。Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_39ff5334e987",
+          "text": "概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_d3ff37d32a43",
+          "text": "連結：bounded rationality in strategic play —SUPPORTS→ error-propagation under time pressure。Explains mechanism behind error-propagation: shallow depth of reasoning under time pressure amplifies cascading misjudgments.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_7891951762ba",
+          "text": "概念：bounded rationality in strategic play。The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_ffc6ef46ef69",
+          "text": "連結：optimal challenge principle —QUALIFIES→ error-propagation under time pressure。Optimal challenge prevents error-propagation by avoiding the overload threshold where time pressure triggers cascading mistakes.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_43c48746cd10",
+          "text": "概念：optimal challenge principle。Learning and performance peak when task difficulty slightly exceeds current ability — the condition most likely to induce flow state. 原文：「當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_05a7d86149e9",
+          "text": "連結：attentional narrowing —SUPPORTS→ error-propagation under time pressure。Attentional narrowing mechanistically enables error-propagation under time pressure by reducing working memory resources and increasing reliance on heuristic processing.",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_74a643336476",
+          "text": "概念：attentional narrowing。A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues. 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_44f4fac20f70",
+          "text": "連結：error-propagation under time pressure —SUPPORTS→ risk-seeking in the domain of losses。Under time pressure or after an initial loss, individuals shift to risk-seeking behavior to recover losses, amplifying error likelihood.",
+          "regions": [
+            "chess",
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_71ad218a507a",
+          "text": "概念：risk-seeking in the domain of losses。A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory. 原文：「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」",
+          "regions": [
+            "psych"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：error-propagation under time pressure。A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake. 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\n[K2] 概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K3] 概念：human error exploitation in strategy。Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n[K4] 概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K5] 連結：bounded rationality in strategic play —SUPPORTS→ error-propagation under time pressure。Explains mechanism behind error-propagation: shallow depth of reasoning under time pressure amplifies cascading misjudgments.\n[K6] 概念：bounded rationality in strategic play。The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K7] 連結：optimal challenge principle —QUALIFIES→ error-propagation under time pressure。Optimal challenge prevents error-propagation by avoiding the overload threshold where time pressure triggers cascading mistakes.\n[K8] 概念：optimal challenge principle。Learning and performance peak when task difficulty slightly exceeds current ability — the condition most likely to induce flow state. 原文：「當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。」\n[K9] 連結：attentional narrowing —SUPPORTS→ error-propagation under time pressure。Attentional narrowing mechanistically enables error-propagation under time pressure by reducing working memory resources and increasing reliance on heuristic processing.\n[K10] 概念：attentional narrowing。A cognitive effect under pressure where working memory capacity shrinks and attention focuses narrowly on the most salient cues. 原文：「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\n[K11] 連結：error-propagation under time pressure —SUPPORTS→ risk-seeking in the domain of losses。Under time pressure or after an initial loss, individuals shift to risk-seeking behavior to recover losses, amplifying error likelihood.\n[K12] 概念：risk-seeking in the domain of losses。A behavioral pattern where individuals prefer risky options over certain losses, contrary to expected utility theory. 原文：「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\n\n問題：我下棋時一犯錯就接連崩盤，該怎麼辦？",
+      "answer": "你遇到的是「時間壓力下的錯誤傳播」（error-propagation under time pressure）[K1]：一著失誤後，因焦慮與時間壓迫，注意力窄化（attentional narrowing）[K10]，工作記憶縮減，導致只盯著「扳回損失」而冒險，觸發風險-seeking in the domain of losses [K12]，於是連環出錯。\n\n破解關鍵是啟動「重置啟發法」（reset heuristic）[K2]：立刻停頓、深呼吸，把當前局面當作全新棋局看待——棋盤不記得你怎麼走到這裏，你只需選此刻最合理的一步。這能切斷錯誤鏈，避免認知雪崩。\n\n同時，提升對「兵型與典型計畫」的掌握 [K4]，可減少對精確招法的依賴，在陌生局面中仍保有方向感；而理解對手的「有限理性」[K6]，也能幫你選擇更實用、而非純客觀「最佳」的走法 [K3]。\n\n最後，訓練時應用「最佳挑戰原則」[K8]：設定略高於你當前水準的難度（如限時稍緊但可應付），既能激發心流，又避開壓垮認知的臨界點 [K7]。練得越多，錯誤傳播的閾值就越高。"
+    },
+    {
+      "id": "Q2",
+      "question": "為什麼很多業餘棋手不願意棄兵？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_73c967301056",
+          "text": "概念：棄兵開局。An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_39ff5334e987",
+          "text": "概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5f129bbc7752",
+          "text": "概念：human error exploitation in strategy。Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1b06d30aeb7f",
+          "text": "概念：主動權。The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead) 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_3a6f5a17d814",
+          "text": "連結：棄兵開局 —APPLIES_TO→ 開局目標。棄兵開局 is a means to achieve the general opening goals via sacrifice.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_93bb86fad110",
+          "text": "概念：開局目標。盡快出子、控制中心、取得主動權 原文：「開局的目標是盡快出子、控制中心，並取得主動權。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_1555d9570274",
+          "text": "連結：human error exploitation in strategy —GENERALIZES→ 兵型與典型計畫。Using pattern-based, experience-grounded knowledge to guide decisions in novel or complex positions where optimal play is computationally intractable.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_b00a11465b9f",
+          "text": "連結：兵型與典型計畫 —SUPPORTS→ 主動權。Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_cd7e38ff9f86",
+          "text": "連結：meaningful chunking —RELATED_TO→ human error exploitation in strategy。Both involve leveraging human cognitive tendencies — one in memory encoding, the other in strategic decision-making — but operate at different levels (perceptual-cognitive vs. behavioral).",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_50415c84e552",
+          "text": "概念：meaningful chunking。Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations. 原文：「專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a25076b45793",
+          "text": "連結：開局目標 —SUPPORTS→ 主動權。Acquiring initiative is one of the three stated goals of the opening.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：棄兵開局。An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\n[K2] 概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K3] 概念：human error exploitation in strategy。Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n[K4] 概念：主動權。The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead) 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K5] 連結：棄兵開局 —APPLIES_TO→ 開局目標。棄兵開局 is a means to achieve the general opening goals via sacrifice.\n[K6] 概念：開局目標。盡快出子、控制中心、取得主動權 原文：「開局的目標是盡快出子、控制中心，並取得主動權。」\n[K7] 連結：human error exploitation in strategy —GENERALIZES→ 兵型與典型計畫。Using pattern-based, experience-grounded knowledge to guide decisions in novel or complex positions where optimal play is computationally intractable.\n[K8] 連結：兵型與典型計畫 —SUPPORTS→ 主動權。Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.\n[K9] 連結：meaningful chunking —RELATED_TO→ human error exploitation in strategy。Both involve leveraging human cognitive tendencies — one in memory encoding, the other in strategic decision-making — but operate at different levels (perceptual-cognitive vs. behavioral).\n[K10] 概念：meaningful chunking。Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations. 原文：「專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。」\n[K11] 連結：開局目標 —SUPPORTS→ 主動權。Acquiring initiative is one of the three stated goals of the opening.\n\n問題：為什麼很多業餘棋手不願意棄兵？",
+      "answer": "很多業餘棋手不願意棄兵，主因在於心理與認知上的兩大障礙：一是視「丟子」為失誤，缺乏對棄兵本質的理解——它並非損失，而是以兵為代價，加速出子、控制中心、爭取主動權的戰略投資 [K1][K5][K6][K11]；二是經驗不足，尚未內化「兵型與典型計畫」，因此無法預判棄兵後的發展路徑與攻勢潛力，自然傾向保守 [K2]。此外，業餘者常忽略「人類對手的有限理性」，執著於表面「客觀最佳步」，卻未意識到：讓對手面對陌生複雜局面，反而更易誘發失誤——這正是高手善用的「human error exploitation」策略 [K3]。換言之，不棄兵，有時不是穩健，而是放棄製造認知壓力的機會。"
+    },
+    {
+      "id": "Q3",
+      "question": "下棋能教我哪些人生中做決策的道理？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_39ff5334e987",
+          "text": "概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_4d2eae277db6",
+          "text": "概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5f129bbc7752",
+          "text": "概念：human error exploitation in strategy。Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_7891951762ba",
+          "text": "概念：bounded rationality in strategic play。The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」",
+          "regions": [
+            "game"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_1555d9570274",
+          "text": "連結：human error exploitation in strategy —GENERALIZES→ 兵型與典型計畫。Using pattern-based, experience-grounded knowledge to guide decisions in novel or complex positions where optimal play is computationally intractable.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_b00a11465b9f",
+          "text": "連結：兵型與典型計畫 —SUPPORTS→ 主動權。Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1b06d30aeb7f",
+          "text": "概念：主動權。The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead) 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_cd7e38ff9f86",
+          "text": "連結：meaningful chunking —RELATED_TO→ human error exploitation in strategy。Both involve leveraging human cognitive tendencies — one in memory encoding, the other in strategic decision-making — but operate at different levels (perceptual-cognitive vs. behavioral).",
+          "regions": [
+            "psych",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_50415c84e552",
+          "text": "概念：meaningful chunking。Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations. 原文：「專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_d3ff37d32a43",
+          "text": "連結：bounded rationality in strategic play —SUPPORTS→ error-propagation under time pressure。Explains mechanism behind error-propagation: shallow depth of reasoning under time pressure amplifies cascading misjudgments.",
+          "regions": [
+            "game",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_b702365f9101",
+          "text": "概念：error-propagation under time pressure。A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake. 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a25076b45793",
+          "text": "連結：開局目標 —SUPPORTS→ 主動權。Acquiring initiative is one of the three stated goals of the opening.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K2] 概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K3] 概念：human error exploitation in strategy。Strategic choice that prioritizes increasing opponent error likelihood over objectively optimal play, leveraging bounded rationality and cognitive limits. 原文：「面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。」\n[K4] 概念：bounded rationality in strategic play。The observation that human players deviate from full rationality by engaging in limited-depth recursive reasoning, making predictable errors exploitable by well-calibrated strategies. 原文：「真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。」\n[K5] 連結：human error exploitation in strategy —GENERALIZES→ 兵型與典型計畫。Using pattern-based, experience-grounded knowledge to guide decisions in novel or complex positions where optimal play is computationally intractable.\n[K6] 連結：兵型與典型計畫 —SUPPORTS→ 主動權。Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.\n[K7] 概念：主動權。The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead) 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K8] 連結：meaningful chunking —RELATED_TO→ human error exploitation in strategy。Both involve leveraging human cognitive tendencies — one in memory encoding, the other in strategic decision-making — but operate at different levels (perceptual-cognitive vs. behavioral).\n[K9] 概念：meaningful chunking。Experts encode domain-relevant configurations as integrated units (chunks) rather than isolated elements; this does not generalize to random configurations. 原文：「專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。」\n[K10] 連結：bounded rationality in strategic play —SUPPORTS→ error-propagation under time pressure。Explains mechanism behind error-propagation: shallow depth of reasoning under time pressure amplifies cascading misjudgments.\n[K11] 概念：error-propagation under time pressure。A cognitive cascade where an initial error—especially under time pressure—triggers compensatory, high-risk responses that generate further errors, degrading decision quality beyond the original mistake. 原文：「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\n[K12] 連結：開局目標 —SUPPORTS→ 主動權。Acquiring initiative is one of the three stated goals of the opening.\n\n問題：下棋能教我哪些人生中做決策的道理？",
+      "answer": "下棋教你的決策智慧，遠超「算步數」。首先，它培養你辨識**兵型與典型計畫**的能力——面對陌生局面，不靠死記，而是從結構中提取意義，找到方向 [K1]。這對人生極重要：當環境突變（如職涯轉折），經驗形成的模式直覺，比僵化計畫更可靠。\n\n其次，它訓練你運用**reset heuristic**：犯錯後不沉溺於「我怎麼會走到這？」，而是深呼吸，把當下當全新起點重新評估 [K2]。這正是情緒韌性與理性回歸的關鍵。\n\n再者，下棋揭示**有限理性**的真實——人無法無限推演，因此聰明策略不是追求「最優解」，而是選擇讓對手更容易出錯的路徑 [K4][K3]。這提醒我們：在團隊協作或談判中，理解對方認知邊界，常比堅持「正確答案」更有效。\n\n最後，它淬鍊**主動權**意識：真正的主導不在控制一切，而在持續提出有質感的威脅，迫使他人跟隨你的節奏 [K7][K6]。人生許多突破，正始於主動設定議題，而非被動回應。\n\n棋盤雖小，卻是人類決策的微縮宇宙。"
+    },
+    {
+      "id": "Q4",
+      "question": "比賽前很緊張，怎麼調整心態？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_c6a386291a0b",
+          "text": "概念：cognitive reappraisal of arousal。Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance. 原文：「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5d34b4240fc6",
+          "text": "概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1fd61b0de868",
+          "text": "概念：choking under pressure。Performance deterioration under pressure caused by conscious monitoring of normally automated skills. 原文：「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」",
+          "regions": [
+            "psych"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_4d2eae277db6",
+          "text": "概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_9e5e20337216",
+          "text": "連結：cognitive reappraisal of arousal —SUPPORTS→ 看法中介效應。Changing the evaluative interpretation of a physiological state alters the resulting emotional and behavioral response.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_8b185db5ab2a",
+          "text": "概念：看法中介效應。事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。 原文：「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_14471ae2f1ad",
+          "text": "連結：cognitive reappraisal of arousal —DEFINES→ 看法中介效應。A concrete instantiation of cognitive mediation: identical physiological input yields divergent outcomes solely via interpretive framing.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_cf10c78e464f",
+          "text": "連結：預想逆境 —SUPPORTS→ 控制二分法。Pre-emptively rehearsing what lies outside control reduces emotional volatility when those externals occur, reinforcing internal locus of response.",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_db0a9afd1a5c",
+          "text": "概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_87a062865c62",
+          "text": "連結：choking under pressure —CONTRADICTS→ 過程導向。Choking arises from *over*-focus on execution — a result of outcome- or self-monitoring — undermining process orientation.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1653efc40324",
+          "text": "概念：過程導向。將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。 原文：「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_ffa9dd6cc18e",
+          "text": "連結：growth mindset interpretation of failure —SUPPORTS→ 看法中介效應。Interpreting failure as feedback rather than judgment alters the evaluative appraisal that mediates emotional and behavioral responses.",
+          "regions": [
+            "psych",
+            "stoic"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：cognitive reappraisal of arousal。Reinterpreting identical autonomic arousal (e.g., increased heart rate) as excitement rather than anxiety, leading to improved performance. 原文：「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\n[K2] 概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\n[K3] 概念：choking under pressure。Performance deterioration under pressure caused by conscious monitoring of normally automated skills. 原文：「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\n[K4] 概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K5] 連結：cognitive reappraisal of arousal —SUPPORTS→ 看法中介效應。Changing the evaluative interpretation of a physiological state alters the resulting emotional and behavioral response.\n[K6] 概念：看法中介效應。事件本身不直接引起困擾，而是個體對事件的評價性看法（judgment）作為中介變量觸發情緒反應。 原文：「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\n[K7] 連結：cognitive reappraisal of arousal —DEFINES→ 看法中介效應。A concrete instantiation of cognitive mediation: identical physiological input yields divergent outcomes solely via interpretive framing.\n[K8] 連結：預想逆境 —SUPPORTS→ 控制二分法。Pre-emptively rehearsing what lies outside control reduces emotional volatility when those externals occur, reinforcing internal locus of response.\n[K9] 概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\n[K10] 連結：choking under pressure —CONTRADICTS→ 過程導向。Choking arises from *over*-focus on execution — a result of outcome- or self-monitoring — undermining process orientation.\n[K11] 概念：過程導向。將注意力與價值評估集中於可控的當下行動與努力品質，而非不可控的外在結果。 原文：「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\n[K12] 連結：growth mindset interpretation of failure —SUPPORTS→ 看法中介效應。Interpreting failure as feedback rather than judgment alters the evaluative appraisal that mediates emotional and behavioral responses.\n\n問題：比賽前很緊張，怎麼調整心態？",
+      "answer": "比賽前緊張是正常的生理反應，關鍵在「重新解讀」而非壓抑它：把心跳加速、手心冒汗等訊號，主動詮釋為「我正在興奮、準備好了」，而非「我快崩潰了」——這稱為「對喚起的認知重評」[K1]，能直接改變情緒與表現 [K5][K7]。  \n同時，運用斯多葛的「控制二分法」[K9]：提醒自己，結果、裁判評分、對手表現都不在掌控中；唯一能主導的，是此刻的呼吸、站姿、第一拍的專注品質——這正是「過程導向」的核心 [K11]。  \n若已開始自我懷疑，可用「重設啟發法」：停一下、深呼吸，把當下視為全新起點，不延續先前焦慮的因果鏈 [K4]。  \n最後，賽前不妨預想最壞情況（如失誤、落後），並思考「我如何回應」——這不是悲觀，而是削弱突發衝擊、強化內在掌控感 [K2][K8]。  \n記住：困擾你的從來不是緊張本身，而是你對它的評價 [K6]。"
+    },
+    {
+      "id": "Q5",
+      "question": "背開局有用嗎？要怎麼練才會真的變強？",
+      "notes": [
+        {
+          "kind": "concept",
+          "ref": "cand_93bb86fad110",
+          "text": "概念：開局目標。盡快出子、控制中心、取得主動權 原文：「開局的目標是盡快出子、控制中心，並取得主動權。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_73c967301056",
+          "text": "概念：棄兵開局。An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_4d2eae277db6",
+          "text": "概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_5d34b4240fc6",
+          "text": "概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_3a6f5a17d814",
+          "text": "連結：棄兵開局 —APPLIES_TO→ 開局目標。棄兵開局 is a means to achieve the general opening goals via sacrifice.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_a25076b45793",
+          "text": "連結：開局目標 —SUPPORTS→ 主動權。Acquiring initiative is one of the three stated goals of the opening.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_1b06d30aeb7f",
+          "text": "概念：主動權。The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead) 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_cf10c78e464f",
+          "text": "連結：預想逆境 —SUPPORTS→ 控制二分法。Pre-emptively rehearsing what lies outside control reduces emotional volatility when those externals occur, reinforcing internal locus of response.",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_db0a9afd1a5c",
+          "text": "概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」",
+          "regions": [
+            "stoic"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_b00a11465b9f",
+          "text": "連結：兵型與典型計畫 —SUPPORTS→ 主動權。Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.",
+          "regions": [
+            "chess",
+            "chess"
+          ]
+        },
+        {
+          "kind": "concept",
+          "ref": "cand_39ff5334e987",
+          "text": "概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+          "regions": [
+            "chess"
+          ]
+        },
+        {
+          "kind": "relation",
+          "ref": "cand_013ec96fdfb7",
+          "text": "連結：愛命運 —GENERALIZES→ 控制二分法。Amor fati extends the dichotomy from passive endurance to active appropriation—turning even adverse externals into material for virtue.",
+          "regions": [
+            "stoic",
+            "stoic"
+          ]
+        }
+      ],
+      "prompt": "筆記：\n[K1] 概念：開局目標。盡快出子、控制中心、取得主動權 原文：「開局的目標是盡快出子、控制中心，並取得主動權。」\n[K2] 概念：棄兵開局。An opening strategy involving voluntary pawn sacrifice to accelerate development and launch attack 原文：「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\n[K3] 概念：reset heuristic。A deliberate metacognitive intervention that interrupts error-propagation by decoupling current evaluation from prior causal history—treating the present state as context-free and actionable. 原文：「有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n[K4] 概念：預想逆境。一種斯多葛練習，透過事先想像最壞情況來削弱其心理衝擊並促進準備。 原文：「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\n[K5] 連結：棄兵開局 —APPLIES_TO→ 開局目標。棄兵開局 is a means to achieve the general opening goals via sacrifice.\n[K6] 連結：開局目標 —SUPPORTS→ 主動權。Acquiring initiative is one of the three stated goals of the opening.\n[K7] 概念：主動權。The player who poses threats forcing the opponent to respond; quantified as gaining one '先手' (a useful move ahead) 原文：「主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。」\n[K8] 連結：預想逆境 —SUPPORTS→ 控制二分法。Pre-emptively rehearsing what lies outside control reduces emotional volatility when those externals occur, reinforcing internal locus of response.\n[K9] 概念：控制二分法。區分什麼在我們控制之內（如判斷、行動）與什麼不在控制之內（如已發生之事、他人想法、結果）的斯多葛核心原則。 原文：「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\n[K10] 連結：兵型與典型計畫 —SUPPORTS→ 主動權。Understanding typical plans enables sustained threat generation — the mechanism by which initiative is maintained beyond memorized lines.\n[K11] 概念：兵型與典型計畫。Pattern-based knowledge of pawn formations and their associated strategic goals, used to guide decisions when memorized lines end 原文：「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\n[K12] 連結：愛命運 —GENERALIZES→ 控制二分法。Amor fati extends the dichotomy from passive endurance to active appropriation—turning even adverse externals into material for virtue.\n\n問題：背開局有用嗎？要怎麼練才會真的變強？",
+      "answer": "背開局本身有用，但若只記步數、不理解目標，效果有限。開局的核心目標是盡快出子、控制中心、取得主動權[K1]，而主動權正是靠持續製造威脅來維持——這需要掌握兵型與典型計畫，而非死記招法[K10][K11]。例如棄兵開局雖犧牲一兵，實則為加速出子、爭取主動權，正是達成開局目標的策略性手段[K2][K5][K6]。\n\n真正變強的關鍵在「理解＋應用＋反思」：  \n1. **理解原理**：每步棋問自己：這是否服務於出子、控中或爭先？  \n2. **練習典型兵型**：遇到陌生局面時，靠兵型知識推導計畫，而非依賴記憶[K11]。  \n3. **運用reset heuristic**：犯錯後不沉溺過去，把當下盤面當全新起點，專注眼前最佳步[K3]。  \n4. **預想逆境**：事先想像劣勢局面，降低慌亂，強化對「可控之事」（判斷與行動）的專注，呼應斯多葛的控制二分法[K4][K8][K9]。\n\n棋力成長不在背得多，而在思考多深、轉化多快。"
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 12,
+      "prompt_tokens": 13819,
+      "completion_tokens": 15739,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    },
+    "link": {
+      "calls": 11,
+      "prompt_tokens": 11649,
+      "completion_tokens": 974,
+      "embed_calls": 12,
+      "embed_tokens": 2230,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    },
+    "answer": {
+      "calls": 5,
+      "prompt_tokens": 4563,
+      "completion_tokens": 1428,
+      "embed_calls": 5,
+      "embed_tokens": 72,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  },
+  "sources": 12
+}

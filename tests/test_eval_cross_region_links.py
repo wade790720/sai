@@ -98,6 +98,59 @@ def test_the_walk_goes_two_steps_and_skips_hypotheses():
     assert len(h.walk_notes(["a"], g, cap=2)) == 2
 
 
+def test_a_mechanism_relation_needs_its_mechanism_and_a_quote_from_each_passage():
+    src = {"quote": "少了一個兵看得見，多出來的時間卻看不見。"}
+    tgt = {"quote": "損失帶來的痛苦大約是收穫的兩倍。"}
+    ok = {"mechanism": "損失比收穫更有感", "source_quote": "少了一個兵 看得見", "target_quote": "損失帶來的痛苦"}
+    assert h.quote_problem(ok, src, tgt) is None  # spacing and punctuation are folded
+    assert h.quote_problem({**ok, "mechanism": " "}, src, tgt) == "no mechanism"
+    assert h.quote_problem({**ok, "source_quote": "棄兵很好"}, src, tgt) == "source quote not in passage"
+    assert h.quote_problem({**ok, "target_quote": ""}, src, tgt) == "target quote not in passage"
+
+
+def _run(approach, tag, graph, *, cited=("chess", "psych")):
+    answers = [{"id": f"Q{i}", "answer": "[K1]", "notes": [{"regions": list(cited)}]} for i in range(5)]
+    passes = [{"rejected": [{"kind": "relation", "reason": "unknown relation_type 'CAUSES'"}],
+               "link": {"rejected": [{"reason": "source quote not in passage"}]}}]
+    return {"approach": approach, "run": tag, "model": "m", "graph": graph, "answers": answers,
+            "passes": passes, "usage": {"growth": {"calls": 1}}, "sources": 12}
+
+
+def _write_runs(tmp_path, runs):
+    import json
+    for r in runs:
+        (tmp_path / f"{r['approach']}-{r['run']}.json").write_text(json.dumps(r), encoding="utf-8")
+
+
+def test_the_judging_sheet_is_blind_and_judges_each_link_once(tmp_path, corpus):
+    g = _graph()
+    for rel in g["relations"]:
+        rel["by"] = "link"
+    _write_runs(tmp_path, [_run("candidate", "r1", g), _run("rerank", "r1", g), _run("mechanism", "r2", g)])
+    rows = h.judging_sheet(tmp_path, corpus, seed=1)
+    # r4 is the only unjudged cross-region link; three runs of three arms make one item.
+    assert [r["key"] for r in rows] == [f"{h.link_key('psych-1#P2', 'chess-3#P1')}|RELATED_TO"]
+    text = repr(rows)
+    assert not any(a in text for a in ("candidate", "rerank", "mechanism", "r1", "r2"))
+    assert rows[0]["passage_1"]["text"] and rows[0]["passage_2"]["text"] and rows[0]["id"] == "J001"
+
+
+def test_an_arm_passes_on_the_median_of_three_runs(tmp_path, corpus):
+    good = {"concepts": _graph()["concepts"], "relations": [
+        {"id": "r1", "source": "a", "target": "b", "type": "APPLIES_TO", "notes": "", "by": "link"}]}
+    empty = {"concepts": _graph()["concepts"], "relations": []}
+    _write_runs(tmp_path, [_run("candidate", "r1", good), _run("candidate", "r2", empty),
+                           _run("candidate", "r3", good), _run("rerank", "r1", good)])
+    s = h.score(tmp_path, corpus, None)
+    cand, rerank = s["arms"]["candidate"], s["arms"]["rerank"]
+    assert cand["values"]["precision"] == [1.0, 0.0, 1.0]  # no cross link counts as 0
+    assert cand["median"]["precision"] == 1.0 and cand["range"]["recall"] == [0.0, round(1 / 12, 3)]
+    assert cand["checks"]["precision"] and cand["checks"]["regions"] and not cand["checks"]["recall"]
+    assert rerank["complete"] is False and rerank["pass"] is False  # one run decides nothing
+    assert s["runs"]["candidate-r1"]["rejections"] == {
+        "growth": {"relation: unknown type": 1}, "link": {"relation: source quote not in passage": 1}}
+
+
 @pytest.mark.real_provider
 def test_the_baseline_runs_on_qwen(tmp_path):
     """Runs the production path on the corpus with Qwen. Needs SAI_TEST_REAL_PROVIDERS=1 and
@@ -107,4 +160,4 @@ def test_the_baseline_runs_on_qwen(tmp_path):
         pytest.skip("set SAI392_ENV_FILE")
     assert h.main(["run", "--approach", "baseline", "--env-file", env_file, "--out", str(tmp_path)]) == 0
     summary = h.score(tmp_path, h.load_corpus(), None)
-    assert summary["baseline"]["usage_total"]["calls"] >= len(h.load_corpus()["order"])
+    assert summary["runs"]["baseline"]["usage_total"]["calls"] >= len(h.load_corpus()["order"])
