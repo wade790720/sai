@@ -127,6 +127,39 @@ describe('claims', () => {
     expect(quote?.textContent).not.toContain('支持')
   })
 
+  it('shows 待複核 with the reason beside evidence and still shows the counts', async () => {
+    const reasons = [
+      ['not_latest', '不是修訂鏈上的最新版'],
+      ['hash_mismatch', '來源雜湊和目前內容不同'],
+      ['source_missing', '來源不在了'],
+    ] as const
+    stub([], {
+      claims: [claim({
+        support_count: 1, quote_only_count: 2, mismatch_count: 3, counter_count: 0,
+        support: reasons.map(([reason], i) => ev({
+          id: `e${i}`,
+          source_check: { state: 'needs_review', reason },
+        })),
+      })],
+    })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const card = el.querySelector('[data-testid="v85-claim"]')
+    expect(card?.querySelector('[data-testid="v85-claim-support"]')?.textContent).toBe('支持 1')
+    expect(card?.querySelector('[data-testid="v85-claim-quote_only"]')?.textContent).toBe('引文對得上、還沒檢查意思 2')
+    await click([...card!.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    const marks = [...card!.querySelectorAll('[data-testid="v85-claim-freshness"]')].map((n) => n.textContent)
+    expect(marks).toEqual(reasons.map(([, label]) => `待複核 · ${label}`))
+  })
+
+  it('shows 未知 for an empty source revision and does not call it 待複核', async () => {
+    stub([], { claims: [claim({ support: [ev({ source_check: { state: 'unknown', reason: null }, ref: { source_id: 'a', segment_id: null, quote: '成本降低 30%', independence_key: 'a', source_rev: null, origin: 'essence' } })] })] })
+    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    const mark = el.querySelector('[data-testid="v85-claim-freshness"]')
+    expect(mark?.textContent).toBe('未知')
+    expect(el.textContent).not.toContain('待複核')
+  })
+
   it('offers the r3 actions per status, marks a disputed claim and sends the version the Owner saw', async () => {
     const calls: Call[] = []
     stub(calls, {

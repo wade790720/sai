@@ -75,11 +75,21 @@ function evidenceNote(e: ClaimEvidenceView, t: TFunction): string {
   return hit ? t(`library.claim.bucket.${hit[1]}`) : t('library.claim.note.none')
 }
 
+function freshnessText(e: ClaimEvidenceView, t: TFunction): string | null {
+  const check = e.source_check
+  if (!check || check.state === 'current') return null
+  if (check.state === 'unknown') return t('library.claim.freshness.unknown')
+  const reason = check.reason ? t(`library.claim.freshness.${check.reason}`) : ''
+  return reason ? `${t('library.claim.freshness.needsReview')} · ${reason}` : t('library.claim.freshness.needsReview')
+}
+
 function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {
   const { t } = useTranslation('saiShell')
+  const freshness = freshnessText(e, t)
   return (
     <blockquote data-testid="v85-claim-evidence" data-counted={e.counted ?? ''}>
       <b>{title(e.ref.source_id)}{e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
+      {freshness && <span data-testid="v85-claim-freshness">{freshness}</span>}
       {e.ref.quote && t('library.quote', { text: e.ref.quote })}
       <em>{evidenceNote(e, t)}{e.model && ` · ${t('library.claim.checkedBy', { model: e.model })}`}</em>
     </blockquote>
