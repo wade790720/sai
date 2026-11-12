@@ -1,5 +1,5 @@
 [
-  "Automatic Galaxy emergence/clustering - LIVING-003 explicitly did not build it; the extractor is not even given the word 'galaxy'. WORLD-001B's DomainCandidate (see personal-world-domains) is a deliberately earlier, smaller, non-Galaxy layer — nothing automatically promotes a DomainCandidate into a Galaxy; that decision, if it ever happens, is WORLD-001C/D's.",
+  "Automatic region clustering is not built. The extractor is not given the word 'galaxy'. A region is a Domain candidate the person confirms. Nothing promotes a Domain candidate into a second galaxy list (ADR-125).",
   "Candidate merge tooling - two spellings of one idea stay two candidates on purpose; an autonomous merger is parked in 創意池",
   "Live candidates in the 3D scene - the canvas is built from a build-time bundle; growth is shown in the Personal Universe panel beside it",
   "Google Drive Source Connector - DEFERRED by roadmap decision until the five-stage Living Universe plan is complete (LIVING-002C). The provider slot stays declared in SourceProvider; no adapter exists.",

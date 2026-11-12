@@ -16,12 +16,10 @@ Confirming a candidate is `set_status` on the SAME row (same id — see
 creating a second record). Nothing here or in storage ever recreates the
 object, so "stable identity across confirm" falls out of the existing write
 path rather than needing new machinery. What this module adds is a name for
-the distinction a reader needs — `lifecycle_of()` — and a placement lookup
-that uses the *existing* `KnowledgeCandidate.galaxy_id` field rather than
-inventing a second one: growth-engine extraction never sets it (the
-extractor is not given the word "galaxy" — see growth_engine's prompt
-contract test), so every grown concept is `unassigned` until some future,
-separately-governed capability sets it deliberately.
+the distinction a reader needs — `lifecycle_of()`.
+
+A region is a Domain placement. `KnowledgeCandidate.galaxy_id` still parses
+so an old row loads, and this module does not read it.
 
 Storage and CognitivePlane stay untouched. This module is the boundary the
 Personal Universe UI, growth receipts, and inspector read through — the same
@@ -196,31 +194,6 @@ def is_visible_universe_node(candidate: CandidateLike) -> bool:
     return is_knowledge_node(candidate) and _status_of(candidate) != REJECTED_STATUS
 
 
-def placement_for(
-    candidate: CandidateLike, galaxy_ids: frozenset[str] = frozenset()
-) -> Optional[dict[str, Any]]:
-    """Where a Concept sits relative to the seed/governed galaxies.
-
-    Uses `KnowledgeCandidate.galaxy_id` — a field that already exists on
-    every candidate and is already threaded through every capability that
-    creates one (`capabilities.py::_record`). It is simply never set by
-    growth-engine extraction, so this resolves to `unassigned` for every
-    concept Sai grows on its own. No relation is invented, no embedding, no
-    clustering: an unset or unrecognised galaxy_id is unassigned, never
-    guessed into Marketing / Psychology / Anthropology.
-
-    `None` for anything that isn't a Concept — placement is a Concept-level
-    idea; a Relation or Evidence row has no galaxy of its own to sit in.
-    """
-    if _kind_of(candidate) is not CandidateKind.CONCEPT:
-        return None
-    raw = candidate.galaxy_id if isinstance(candidate, KnowledgeCandidate) else candidate.get("galaxy_id")
-    gid = str(raw).strip() if raw else ""
-    if gid and gid in galaxy_ids:
-        return {"galaxy_id": gid, "method": "assigned"}
-    return {"galaxy_id": None, "method": "unassigned"}
-
-
 def object_ref(candidate: CandidateLike) -> Optional[str]:
     """Stable Knowledge object id this row represents or targets."""
     kind = _kind_of(candidate)
@@ -322,19 +295,15 @@ def project_knowledge_node(
     candidate: CandidateLike,
     *,
     all_candidates: Optional[list[CandidateLike]] = None,
-    galaxy_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Safe dict for the Universe / inspector: display title, lifecycle,
-    placement, and optional history. Confirming a candidate never recreates
+    and optional history. Confirming a candidate never recreates
     this dict's `id` — `model_copy` in storage carries it forward, this just
     reads it back."""
     data = _as_dict(candidate)
     data["title"] = display_title(candidate)
     data["display_title"] = data["title"]
     data["lifecycle"] = lifecycle_of(candidate)
-    placement = placement_for(candidate, galaxy_ids)
-    if placement is not None:
-        data["placement"] = placement
     peers = all_candidates if all_candidates is not None else [candidate]
     history = growth_history_for(candidate, peers)
     data["growth_history"] = history
@@ -350,15 +319,13 @@ def project_knowledge_node(
 
 def project_knowledge_nodes(
     candidates: list[CandidateLike],
-    *,
-    galaxy_ids: frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """The live Personal Universe list: Knowledge objects only, one node per
     object, REJECTED excluded (rule 7 — a rejection is a decision, not
     something that stays visible for reconsideration)."""
     nodes = [c for c in candidates if is_visible_universe_node(c)]
     return [
-        project_knowledge_node(c, all_candidates=candidates, galaxy_ids=galaxy_ids)
+        project_knowledge_node(c, all_candidates=candidates)
         for c in nodes
     ]
 
@@ -404,7 +371,6 @@ __all__ = [
     "is_visible_universe_node",
     "is_growth_event_record",
     "lifecycle_of",
-    "placement_for",
     "humanize_ref",
     "display_title",
     "object_ref",

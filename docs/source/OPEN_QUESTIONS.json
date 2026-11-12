@@ -65,8 +65,8 @@
     {
       "id": "OQ-012",
       "topic": "relationship between Universe isolation and Knowledge domain galaxies",
-      "status": "OPEN",
-      "note": "Universes remain specialist runtime domains; Knowledge domains are navigation galaxies. Integration details TBD. WORLD-001B (ADR-035) added a THIRD, separate concept — DomainCandidate, a user-specific Personal World area formed from Self/Knowledge/DomainSignal/source support — deliberately not a Universe and not a Galaxy. WORLD-001C (ADR-036) narrowed this further: KnowledgeCandidate.galaxy_id (single-valued, static/governed-galaxy-scoped, LIVING-003-LIVE-002) and DomainPlacement (many-to-many, user-specific, provisional, WORLD-001C) now coexist as two genuinely separate placement mechanisms on the same Knowledge object — a Concept can have a galaxy_id AND any number of DomainPlacements simultaneously. Still explicitly OPEN: whether/how a CONFIRMED DomainCandidate (WORLD-001D, not built) ever becomes a Galaxy, and whether DomainPlacement ever needs to reconcile with galaxy_id once that happens. Neither WORLD-001B nor WORLD-001C decided this."
+      "status": "DECIDED",
+      "note": "ADR-125 (SAI-387). A region is a Domain candidate. Membership is a Domain placement. The galaxy list is deleted. A stored galaxy_id still loads and is ignored. It does not become a second region, and a confirmed Domain does not become one."
     },
     {
       "id": "OQ-013",

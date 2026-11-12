@@ -35,7 +35,6 @@ from sai.cognition.growth import GrowthDelta, GrowthEventStore
 from sai.cognition.source import SourceEnvelope, SourceEnvelopeError, SourceProvider
 from sai.cognition.universe import (
     DEFAULT_UNIVERSE_ID,
-    GalaxyStatus,
     PersonalUniverse,
     UniverseError,
     UniverseRef,
@@ -44,7 +43,6 @@ from sai.cognition.universe import (
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind, SourceKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
-from tests.prototype_galaxies import PROTOTYPE_GALAXIES, universe_with_prototypes
 
 PROV =CognitiveProvenance(origin=ProvenanceOrigin.CONVERSATION, run_id="run_test")
 
@@ -87,39 +85,11 @@ def test_b_universe_id_is_derived_from_workspace_not_stored() -> None:
         universe_id_for_workspace("")
 
 
-def test_c_universe_starts_empty_prototypes_are_fixture_only(tmp_path: Path) -> None:
-    """KNOWLEDGE-SEED-001 / ADR-058: no galaxy ships with Sai. The K-002
-    prototype domains exist only as a test fixture, still matching the
-    prototype layout config the fixture bundle uses."""
+def test_c_universe_has_no_region_list() -> None:
+    """A region is a Domain candidate. The universe container does not keep one."""
     universe = PersonalUniverse.resolve()
-    assert universe.galaxies == []
-    assert universe.seed_galaxy_ids() == []
-
-    refs = {g.knowledge_ref for g in PROTOTYPE_GALAXIES}
-    assert all(g.status == GalaxyStatus.SEED for g in PROTOTYPE_GALAXIES)
-    layout = json.loads(
-        (Path(__file__).resolve().parent.parent / "ui" / "config" / "knowledge-layout-v01.json")
-        .read_text(encoding="utf-8")
-    )
-    assert {d["knowledge_ref"] for d in layout["domains"]} >= refs
-
-
-def test_d_three_galaxies_are_not_the_ceiling() -> None:
-    """The point of the container: a universe must be able to hold a fourth."""
-    universe = universe_with_prototypes()
-    assert universe.galaxy("galaxy.finance") is None
-    grown = universe.model_copy(
-        update={
-            "galaxies": [
-                *universe.galaxies,
-                PROTOTYPE_GALAXIES[0].model_copy(
-                    update={"id": "galaxy.finance", "label": "Finance", "status": GalaxyStatus.ACTIVE}
-                ),
-            ]
-        }
-    )
-    assert grown.galaxy("galaxy.finance") is not None
-    assert len(grown.seed_galaxy_ids()) == 3, "a promoted galaxy is not a seed"
+    assert "galaxies" not in type(universe).model_fields
+    assert universe.title == "Personal Universe"
 
 
 # =====================================================================
@@ -496,8 +466,8 @@ def test_aa_galaxy_promotion_needs_a_human(tmp_path: Path) -> None:
     assert proposal.status == "CANDIDATE"
     assert proposal.payload["proposed_galaxy_id"] == "galaxy.finance"
 
-    # Still not in the universe.
-    assert PersonalUniverse.resolve(plane.ref).galaxy("galaxy.finance") is None
+    # Approval confirms the proposal. It does not create a region.
+    assert "galaxies" not in PersonalUniverse.model_fields
 
     # And there is no capability that would put it there.
     for name in CAPABILITIES:

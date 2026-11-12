@@ -12,7 +12,7 @@ import { SaiWorkspace } from './SaiWorkspace'
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
 const concept = { id: 'c1', kind: 'CONCEPT', status: 'CANDIDATE', title: 'c1', created_at: '2026-10-01T00:00:00Z', payload: { id: 'concept.c1' } }
-const universe = (candidates: unknown[]) => ({ ok: true, candidates, galaxies: [], totals: {}, growth_enabled: false })
+const universe = (candidates: unknown[]) => ({ ok: true, candidates, totals: {}, growth_enabled: false })
 const shelfTree = { domains: [{ domain: '哲學', count: 1, topics: [{ topic: '存在', count: 1 }] }] }
 
 function stubRuntime({ firstRun = false, concepts = () => [] as unknown[], tree = { domains: [] } as unknown } = {}) {

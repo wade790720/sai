@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.49"
+  version: "0.50"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-12 (SAI-387, ADR-125): version 0.50. Region membership is a
+    Domain candidate and a Domain placement. PersonalUniverse no longer
+    carries a galaxy list, /v1/universe no longer returns galaxies, and a
+    stored galaxy_id still loads and is ignored. ADR-125 replaces ADR-058.
     2026-11-11 (SAI-320, ADR-124): version 0.49. Research Save writes the claim
     store; CandidateKind.CLAIM is deleted; the file library lists scope=library
     claims for review; edit keeps a candidate; later Saves merge evidence.

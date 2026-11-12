@@ -2545,9 +2545,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # --- Live Knowledge Growth (LIVING-003) ----------------------------
 
         if path in ("/v1/universe", "/universe"):
-            # The Personal Universe is the top-level object. Marketing,
-            # Psychology and Anthropology are seed galaxies INSIDE it — the UI
-            # must not present the three of them as the whole thing.
             universe = core.growth.universe()
             self._json(
                 200,
@@ -2558,7 +2555,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                         "title": universe.title,
                         "owner_id": universe.owner_id,
                         "workspace_id": universe.workspace_id,
-                        "galaxies": [g.model_dump(mode="json") for g in universe.galaxies],
                     },
                     "growth_enabled": core.growth.enabled,
                     "growth": {"enabled": core.growth.enabled,

@@ -56,7 +56,7 @@
   {"id": "ADR-055", "title": "Search provider is Tavily (Researcher Free); budget in Tavily credits; Brave adapter kept", "retired_on": "2026-11-06", "replaced_by": "ADR-054"},
   {"id": "ADR-056", "title": "Claim-level evidence assessment keeps quote, support, independence and truth apart; Knowledge handoff is a read-only preview", "status": "accepted", "date": "2026-09-27", "area": "research", "file": "decisions/ADR-056.json"},
   {"id": "ADR-057", "title": "CLAIM Knowledge Candidate kind (schema v1) with mandatory ResearchRun provenance, created only by the person's explicit action", "status": "accepted", "date": "2026-09-27", "area": "knowledge", "file": "decisions/ADR-057.json"},
-  {"id": "ADR-058", "title": "A person's knowledge map starts empty; the K-002 prototype domains are test fixtures only", "status": "accepted", "date": "2026-10-14", "area": "knowledge", "file": "decisions/ADR-058.json"},
+  {"id": "ADR-058", "title": "A person's knowledge map starts empty; the K-002 prototype domains are test fixtures only", "retired_on": "2026-11-12", "replaced_by": "ADR-125"},
   {"id": "ADR-059", "title": "Data storage target: a governed SQLite store beside the JSONL files; not built, and the switch needs its own authorization", "status": "accepted", "date": "2026-10-19", "area": "knowledge", "file": "decisions/ADR-059.json"},
   {"id": "ADR-060", "title": "Model-extracted SELF enters CANDIDATE; only an explicit human confirmation makes it CONFIRMED", "retired_on": "2026-11-06", "replaced_by": "ADR-107"},
   {"id": "ADR-061", "title": "Source.aliases are optional, HUMAN_SUPPLIED, workspace-scoped, auditable, non-evidence metadata", "status": "accepted", "date": "2026-10-19", "area": "knowledge", "file": "decisions/ADR-061.json"},
@@ -120,5 +120,6 @@
   {"id": "ADR-121", "title": "Formal evidence: behind its own switch, and only while the approved go-live conditions hold, Jev may make a research ledger row stricter; it never adds a SUPPORTS; every round records who decided", "status": "accepted", "date": "2026-11-10", "area": "runtime", "file": "decisions/ADR-121.json"},
   {"id": "ADR-122", "title": "Jev does not choose models: chat turns and Domain reports follow the person's provider order; the model_route shadow and the Jev ranking are deleted", "status": "accepted", "date": "2026-11-10", "area": "runtime", "file": "decisions/ADR-122.json"},
   {"id": "ADR-123", "title": "Governed web search: every query passes Sai's gateway; with a standing consent the answering model decides when a chat turn searches; results are not kept", "status": "accepted", "date": "2026-11-10", "area": "research", "file": "decisions/ADR-123.json"},
-  {"id": "ADR-124", "title": "Research Save writes the claim store; CandidateKind.CLAIM is deleted", "status": "accepted", "date": "2026-11-11", "area": "knowledge", "file": "decisions/ADR-124.json"}
+  {"id": "ADR-124", "title": "Research Save writes the claim store; CandidateKind.CLAIM is deleted", "status": "accepted", "date": "2026-11-11", "area": "knowledge", "file": "decisions/ADR-124.json"},
+  {"id": "ADR-125", "title": "A region is a Domain candidate; the galaxy list is gone", "status": "accepted", "date": "2026-11-12", "area": "knowledge", "file": "decisions/ADR-125.json"}
 ]

@@ -18,7 +18,7 @@ function emptyRoot(together: unknown = { since: null, today: '2026-11-09', conve
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes('/v1/workspace/together')) return together === 'fail' ? { ok: false, status: 500, json: async () => ({ ok: false }) } : json({ ok: true, ...(together as object) })
-    if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], galaxies: [], totals: {}, growth_enabled: false })
+    if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false })
     if (url.endsWith('/v1/library')) return json({ domains: [] })
     if (url.includes('/v1/library/sources')) return json({ sources: [] })
     if (url.includes('/v1/providers')) return json({ providers: [] })
@@ -116,7 +116,7 @@ describe('the star map reads the shelves', () => {
       if (url.includes('/v1/library/proposals')) return json({ proposals: [] })
       if (url.includes('/v1/essence')) return json({ ok: true, essence: null })
       if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({ domains })
-      if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], galaxies: [], totals: {}, growth_enabled: false, universe: { galaxies: [] } })
+      if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false, universe: {} })
       if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [], placements: [], links: [] } })
       if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
       if (url.includes('/v1/workspace/together')) return json({ ok: true, since: null, today: '2026-11-09', conversations: 0 })
@@ -207,7 +207,7 @@ describe('the star map reads the shelves', () => {
       })
       if (url.includes('/v1/universe')) return json({
         ok: true, candidates: [concept('c-ok', '定價模型', 'CONFIRMED'), concept('c-cand', '候選想法', 'CANDIDATE'), concept('c-same', '檢索', 'CONFIRMED')],
-        galaxies: [], totals: {}, growth_enabled: false,
+totals: {}, growth_enabled: false,
       })
       if (url.includes('/v1/world/graph')) return json({
         ok: true,

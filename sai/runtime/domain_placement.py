@@ -3,13 +3,11 @@
 The many-to-many bridge between Knowledge and Domain Candidates. One
 Knowledge object may relate to zero, one, or several Domains; a placement
 means "meaningfully relevant to," never "verified," never "the one true
-folder." `KnowledgeCandidate.galaxy_id` (sai/cognition/projection.py
-`placement_for`) was audited and deliberately NOT reused here: it is
-single-valued and scoped to the STATIC seed/governed galaxy set — the
-docstring in projection.py itself says a Concept "sits" in at most one
-galaxy. Overloading it for a many-to-many, user-specific relation would
-have been exactly the conflation WORLD-001C's docs gate was told to check
-for and refuse.
+folder." `KnowledgeCandidate.galaxy_id` was audited and deliberately NOT
+reused here. It was single-valued. Overloading it for a many-to-many,
+user-specific relation would have been exactly the conflation WORLD-001C's
+docs gate was told to check for and refuse. The field still loads on old
+rows and is not region membership.
 
     PLACEMENT != TRUTH.
     KNOWLEDGE_REF <-> DOMAIN_REF is many-to-many, not a folder.

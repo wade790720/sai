@@ -1,0 +1,22 @@
+{
+  "id": "ADR-125",
+  "title": "A region is a Domain candidate; the galaxy list is gone",
+  "status": "accepted",
+  "date": "2026-11-12",
+  "spec_version": "0.50",
+  "area": "knowledge",
+  "context": "SAI-387. Concepts had two ways to sit in a region. PersonalUniverse.galaxies plus placement.galaxy_id was the old one. DomainCandidate plus DomainPlacement is the one the product uses. An audit of sai/, ui/src and tests on 2026-11-12 found Galaxy() constructed only in tests/prototype_galaxies.py. PersonalUniverse.resolve never fills galaxies. The only formal caller of the assignment branch passed that empty list, so /v1/universe serialized an empty galaxies array and no formal path wrote placement.method assigned. propose_galaxy_promotion remains a candidate kind. Approving it confirms the row and does not create a region. Owner ticket SAI-387.",
+  "decision": "(1) PersonalUniverse has no galaxies field. Galaxy and GalaxyStatus are deleted. (2) GET /v1/universe does not return galaxies. The knowledge index does not draw a region from a galaxy id. (3) KnowledgeCandidate.galaxy_id stays on the stored row so an old line still loads. Projection and the knowledge index ignore it. (4) DomainCandidate and DomainPlacement are unchanged. (5) galaxy.propose_promotion stays a human-gated candidate. It does not add a region.",
+  "consequences": "No rewrite of append-only rows. A row that already has galaxy_id still parses. The K-002 layout fixture is not a Universe. Tests that only protected the galaxy list are deleted.",
+  "checked_against": [
+    "ADR-035",
+    "ADR-056",
+    "ADR-058"
+  ],
+  "replaces": [
+    "ADR-058",
+    "ADR-035 consequence that a confirmed Domain might still be tied to a galaxy"
+  ],
+  "amended": [],
+  "acceptance_note": "SAI-387. Audit first. Delete only after no formal path put a Galaxy on PersonalUniverse.galaxies or wrote placement.method assigned."
+}

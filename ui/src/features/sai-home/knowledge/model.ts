@@ -22,8 +22,7 @@ export interface KConcept { id: string; label: string; description: string; life
 export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; conceptIds: string[]; sources: KSource[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
 export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle }
-/** `galaxy`: drawn from a seed galaxy, not a Domain on the graph, so nothing can be placed into it. */
-export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; galaxy?: boolean; concepts: KConcept[] }
+export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
 /** `/v1/universe` returns at most this many rows (before growth-event records are dropped). */
@@ -77,7 +76,7 @@ export function sourceNames(rows: { title: string; refs?: string[] }[]): Map<str
 }
 
 export interface KnowledgeInput {
-  universe: Pick<PersonalUniverseView, 'candidates'> & { universe?: { galaxies?: PersonalUniverseView['universe']['galaxies'] } } | null
+  universe: Pick<PersonalUniverseView, 'candidates'> | null
   graph: Pick<PersonalWorldGraph, 'domains' | 'placements'> | null
   highlights: Excerpt[]
   unplacedLabel: string
@@ -96,7 +95,7 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
   }
   const resolve = (ref: unknown) => canon.get(str(ref)) ?? ''
 
-  // Domains: a placement into an active Domain candidate, the confirmed one first; else an assigned galaxy.
+  // Domains: a placement into an active Domain candidate, the confirmed one first.
   const domain = new Map<string, KDomain>()
   for (const d of graph?.domains ?? []) {
     if (d.lifecycle === 'REJECTED') continue
@@ -114,22 +113,13 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     if (!placed.has(ref)) placed.set(ref, p.domain_ref)
     push(placementsOf, ref, { id: p.id, domainId: p.domain_ref })
   }
-  const galaxies = new Map((universe?.universe?.galaxies ?? []).map((g) => [g.id, g]))
-
   const unplaced: KDomain = { id: UNPLACED, label: unplacedLabel, lifecycle: 'CANDIDATE', unplaced: true, concepts: [] }
   const concept = new Map<string, KConcept>()
   const domainOf = new Map<string, string>()
   for (const c of rows) {
     if (c.kind !== 'CONCEPT') continue
     const pay = rec(c.payload)
-    let domId = placed.get(c.id) ?? ''
-    const gid = c.placement?.method === 'assigned' ? c.placement.galaxy_id : null
-    const galaxy = gid ? galaxies.get(gid) : undefined
-    // A PROPOSED galaxy is not part of the universe yet (universe.py GalaxyStatus): its concepts stay Unplaced.
-    if (!domId && galaxy && galaxy.status !== 'PROPOSED') {
-      if (!domain.has(galaxy.id)) domain.set(galaxy.id, { id: galaxy.id, label: galaxy.label, lifecycle: galaxy.status === 'ACTIVE' ? 'CONFIRMED' : 'CANDIDATE', galaxy: true, concepts: [] })
-      domId = galaxy.id
-    }
+    const domId = placed.get(c.id) ?? ''
     const d = domain.get(domId) ?? unplaced
     const k: KConcept = {
       id: c.id, label: c.display_title || c.title, description: str(pay.description), lifecycle: lifecycleOf(c), domainId: d.id, sources: refSources(c.source_refs, names),
@@ -220,9 +210,9 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
 /** Nothing recorded yet: no Knowledge object and no Domain. Highlights alone do not fill the map. */
 export const isEmptyKnowledge = (ix: KnowledgeIndex) => ix.totals.concepts + ix.totals.claims + ix.totals.evidence + ix.totals.relations + ix.totals.domains === 0
 
-/** Domains a concept can be moved into: on the graph, not where it is drawn now. Unplaced and seed galaxies take no placement. */
+/** Domains a concept can be moved into: on the graph, not where it is drawn now. Unplaced takes no placement. */
 export const moveTargets = (ix: KnowledgeIndex, cid: string): KDomain[] =>
-  ix.domains.filter((d) => !d.unplaced && !d.galaxy && d.id !== ix.domainOf.get(cid))
+  ix.domains.filter((d) => !d.unplaced && d.id !== ix.domainOf.get(cid))
 
 /**
  * A move is two governed actions (WORLD-001D): attach the concept to the new

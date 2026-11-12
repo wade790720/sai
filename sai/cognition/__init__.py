@@ -38,8 +38,6 @@ from sai.cognition.source import SourceEnvelope, SourceEnvelopeError, SourceProv
 from sai.cognition.universe import (
     DEFAULT_OWNER_ID,
     DEFAULT_UNIVERSE_ID,
-    Galaxy,
-    GalaxyStatus,
     PersonalUniverse,
     UniverseError,
     UniverseRef,
@@ -57,8 +55,6 @@ __all__ = [
     "CognitiveProvenance",
     "DEFAULT_OWNER_ID",
     "DEFAULT_UNIVERSE_ID",
-    "Galaxy",
-    "GalaxyStatus",
     "GrowthDelta",
     "GrowthError",
     "GrowthEvent",

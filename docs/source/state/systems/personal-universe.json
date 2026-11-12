@@ -1,6 +1,6 @@
 {
   "status": "verified",
   "maturity": "IMPLEMENTED",
-  "note": "LIVING-001. sai/cognition/universe.py. Canonical top-level container; Marketing/Psychology/Anthropology become seed galaxies inside it instead of the only valid top-level domains (they previously existed only as hardcoded synthetic_domains in scripts/export_knowledge_ui.py). Identity triple owner_id/workspace_id/universe_id; universe_id is DERIVED from workspace_id, never stored, so no migration and no backfill were needed. Reuses the existing DEFAULT_WORKSPACE_ID.",
-  "superseded_2026_10_14": "ADR-058 / SPEC v0.4: no galaxy ships any more; the Universe starts empty and the K-002 seed galaxies are test fixtures only (tests/prototype_galaxies.py). The note above is the LIVING-001 history."
+  "note": "LIVING-001. sai/cognition/universe.py. Canonical top-level container. Identity triple owner_id/workspace_id/universe_id; universe_id is DERIVED from workspace_id, never stored, so no migration and no backfill were needed. Reuses the existing DEFAULT_WORKSPACE_ID. A region is a Domain candidate (personal-world-domains) with Domain placement. The container has no galaxy list (ADR-125).",
+  "superseded_2026_10_14": "ADR-058 / SPEC v0.4: no galaxy ships any more; the Universe starts empty and the K-002 seed galaxies were test fixtures only. ADR-125 (2026-11-12) deleted the galaxy list itself."
 }

@@ -197,6 +197,7 @@ class KnowledgeCandidate(BaseModel):
     run_id: Optional[str] = None
     confidence: Optional[float] = None
 
+    # Old rows still carry this. Region membership does not read it.
     galaxy_id: Optional[str] = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     schema_version: Optional[int] = None

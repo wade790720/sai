@@ -1305,10 +1305,6 @@ export type KnowledgeCandidate = {
   grounding?: 'QUOTE_CHECKED' | 'ACTIVATED_SOURCE' | 'UNVERIFIED' | null
   /** Display grouping only (LIVING-003-LIVE-002). `status` stays the source of truth. */
   lifecycle?: 'PROVISIONAL' | 'CONFIRMED'
-  /** Present only for Concepts. `assigned` = a real galaxy_id set at proposal
-   *  time; `unassigned` is the default for everything the growth engine
-   *  grows on its own — never guessed. */
-  placement?: { galaxy_id: string | null; method: 'assigned' | 'unassigned' }
 }
 
 export type GrowthEvent = {
@@ -1320,21 +1316,12 @@ export type GrowthEvent = {
   run_id?: string | null
 }
 
-export type Galaxy = {
-  id: string
-  label: string
-  status: string
-  knowledge_ref?: string | null
-  description?: string | null
-}
-
 export type PersonalUniverseView = {
   universe: {
     id: string
     title: string
     owner_id: string
     workspace_id: string
-    galaxies: Galaxy[]
   }
   growth_enabled: boolean
   totals: GrowthDelta
@@ -1348,10 +1335,8 @@ export async function runtimeUniverse(): Promise<PersonalUniverseView> {
 
 // -- Personal World Graph (WORLD-001C) --------------------------------------
 //
-// DomainCandidate/DomainPlacement are deliberately NOT Galaxy/KnowledgeCandidate
-// — a provisional, user-specific layer WORLD-001B/C built on top, read-only
-// here. See sai/cognition/projection.py's own docstring for why galaxy_id
-// was not reused for this (single-valued, static-galaxy-scoped only).
+// DomainCandidate/DomainPlacement are the region. A leftover galaxy_id on a
+// candidate is not membership.
 
 export type SelfItemView = {
   id: string

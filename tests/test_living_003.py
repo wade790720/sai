@@ -908,7 +908,7 @@ def test_au_growth_does_not_create_galaxies(tmp_path: Path) -> None:
     svc.run(conversation("interest rates and valuation"))
 
     universe = svc.universe()
-    assert universe.galaxies == []  # KNOWLEDGE-SEED-001: nothing ships, and growth mints none
+    assert "galaxies" not in type(universe).model_fields
 
     # The extractor is not even offered the vocabulary.
     assert "galaxy" not in extraction_system_prompt().lower()
@@ -920,7 +920,6 @@ def test_av_the_seed_galaxies_are_not_the_whole_universe(tmp_path: Path) -> None
 
     universe = svc.universe()
     assert universe.title == "Personal Universe"
-    # Emerging knowledge exists outside every seed galaxy, and that is allowed.
     candidates = svc.list_candidates()
     assert len(candidates) == 1
     assert candidates[0].get("galaxy_id") is None
