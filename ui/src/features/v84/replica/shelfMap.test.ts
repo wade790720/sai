@@ -1,11 +1,11 @@
 /**
  * @vitest-environment happy-dom
  *
- * The star map draws shelf domains when the library has sources and no distilled concepts yet.
+ * The star map draws a region with its Library source count when the Library has sources and no distilled concepts yet.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryTree } from '../../sai-home/knowledge/library/model'
-import { mapSkeleton, shelfKey } from '../library/model'
+import { mapSkeleton } from '../library/model'
 import { aggregateDomainStock } from './domainStock'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
@@ -22,21 +22,11 @@ const emptyWeek: WeeklyReview = {
 }
 
 const saiTree: LibraryTree = {
-  domains: [
-    {
-      domain: 'Sai', count: 23,
-      topics: [
-        { topic: '商業策略', count: 3 },
-        { topic: '檢索', count: 2 },
-        { topic: '整體架構', count: 8 },
-        { topic: '開發流程', count: 8 },
-        { topic: '開發工具', count: 2 },
-      ],
-      direct_sources: [{ id: 'loose', title: '不該成為節點' }],
-    },
-    { domain: '未分類', count: 1, topics: [{ topic: '雜', count: 1 }] },
-  ],
+  regions: [{ region: { id: 'dom_sai', name: 'Sai' }, count: 23, sourceIds: [], refined: { done: 0, total: 23 } }],
+  unplaced: { count: 1, sourceIds: ['loose'], refined: { done: 0, total: 1 } },
 }
+/** A Library topic node as the engine still draws it; the Library no longer sends topics. */
+const TOPIC_KEY = 's.Sai.retrieval'
 
 let root: HTMLElement
 let handle: ReplicaHandle | null = null
@@ -95,43 +85,24 @@ const settle = () => new Promise((r) => setTimeout(r, 40))
 beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); localStorage.clear(); mounted = null })
 afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
 
-describe('shelf skeleton on the star map', () => {
-  it('draws each shelf domain with a source count and hides the empty state', async () => {
+describe('Library regions on the star map', () => {
+  it('draws each region with its source count, never 未歸屬, and hides the empty state', async () => {
     const h = start({ domains: mapSkeleton([], saiTree) })
     await h.go('city')
     await settle()
     const labels = Array.from(root.querySelectorAll('#map .dl')).map((el) => el.textContent)
     expect(labels).toContain('Sai')
-    expect(labels).not.toContain('未分類')
+    expect(labels).toEqual(['Sai'])
     expect(root.querySelector('#map .dsub')?.textContent).toBe('23 份來源')
     const text = root.textContent ?? ''
     expect(text).not.toContain('這裡還沒有知識')
     expect(text).not.toContain('星圖上還沒有區域')
-    expect(text).not.toContain('不該成為節點')
   })
 
-  it('lists each topic with its source count and 已提煉 0/n, then opens that topic source list', async () => {
-    const h = start({ domains: mapSkeleton([], saiTree) })
-    await h.go('district:r_0')
-    await settle()
-    const side = root.querySelector('#mapside')?.textContent ?? ''
-    for (const [name, count] of [['商業策略', '3'], ['檢索', '2'], ['整體架構', '8'], ['開發流程', '8'], ['開發工具', '2']] as const) {
-      expect(side).toContain(name)
-      expect(side).toContain(`${count} 份來源`)
-    }
-    expect(side.match(/已提煉 0\/\d+/g)?.length).toBe(5)
-    expect(side).not.toContain('不該成為節點')
-    const row = Array.from(root.querySelectorAll('#mapside [data-t]')).find((el) => el.textContent?.includes('檢索'))
-    expect(row).toBeTruthy()
-    ;(row as HTMLElement).click()
-    await settle()
-    expect(mounted).toEqual({ view: 'shelf', shelf: shelfKey('Sai', '檢索') })
-  })
-
-  it('draws one node when the shelf and a formal domain share a name, and keeps the other concept domain', async () => {
+  it('draws one node for a region the index and the Library share by id, and keeps the other concept region', async () => {
     const h = start({
       domains: mapSkeleton([
-        { id: 'dom-sai', label: 'Sai', count: 1, concepts: [{ id: 'c1', label: '另一概念', n: 1 }] },
+        { id: 'dom_sai', label: 'Sai', count: 1, concepts: [{ id: 'c1', label: '另一概念', n: 1 }] },
         { id: 'dom-other', label: '另一領域', count: 1, concepts: [{ id: 'c2', label: '一個概念', n: 2 }] },
       ], saiTree),
     })
@@ -140,52 +111,12 @@ describe('shelf skeleton on the star map', () => {
     const labels = Array.from(root.querySelectorAll('#map .dl')).map((el) => el.textContent)
     expect(labels.filter((l) => l === 'Sai')).toHaveLength(1)
     expect(labels).toContain('另一領域')
-    expect(labels).not.toContain('未分類')
     const sai = Array.from(root.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === 'Sai')
     expect(sai?.querySelector('.dsub')?.textContent).toBe('23 份來源')
   })
 
-  it('opens a same-name topic on its shelf and a same-name concept on its own page', async () => {
-    const topicId = `rs_${shelfKey('Sai', '檢索')}`
-    const conceptId = 'rc_c-old'
-    const h = start({
-      domains: mapSkeleton([
-        { id: 'dom-sai', label: 'Sai', count: 2, concepts: [{ id: 'c-old', label: '檢索', n: 4 }, { id: 'c-keep', label: '另一概念', n: 1 }] },
-      ], saiTree),
-      concept: (id) => id === 'c-old'
-        ? { label: '檢索', description: '概念正文', confirmed: false, sources: [], shelves: [] }
-        : undefined,
-    })
-    await h.go('district:r_0')
-    await settle()
-    const row = (id: string) => root.querySelector<HTMLElement>(`#mapside [data-t="${id}"]`)
-    expect(row(topicId)?.textContent).toContain('檢索')
-    expect(row(conceptId)?.textContent).toContain('檢索')
-    const topicHead = Array.from(root.querySelectorAll('#mapside h4')).find((el) => el.textContent?.includes('主題'))
-    const conceptHead = Array.from(root.querySelectorAll('#mapside h4')).find((el) => (el.textContent ?? '').includes('概念') && !(el.textContent ?? '').includes('主題'))
-    expect(topicHead?.nextElementSibling?.querySelector(`[data-t="${topicId}"]`)).toBeTruthy()
-    expect(conceptHead?.nextElementSibling?.querySelector(`[data-t="${conceptId}"]`)).toBeTruthy()
-
-    row(topicId)?.click()
-    await settle()
-    expect(mounted).toEqual({ view: 'shelf', shelf: shelfKey('Sai', '檢索') })
-
-    mounted = null
-    await h.go('district:r_0')
-    await settle()
-    row(conceptId)?.click()
-    for (let i = 0; i < 30 && !(root.querySelector('#tdoc')?.textContent ?? '').includes('概念正文'); i++) {
-      await new Promise((r) => setTimeout(r, 50))
-    }
-    expect(mounted).toBeNull()
-    const page = root.querySelector('#tdoc')?.textContent ?? ''
-    expect(page).toContain('概念正文')
-    expect(page).toContain('候選，你還沒確認')
-    expect(page).not.toContain('你已確認')
-  })
-
   it('opens the concept page when a concept node also carries a shelf field', async () => {
-    const shelf = shelfKey('Sai', '檢索')
+    const shelf = TOPIC_KEY
     const h = start({
       domains: [{
         id: 'dom-sai',
@@ -225,8 +156,8 @@ describe('shelf skeleton on the star map', () => {
         candidateClaims: 1,
         uniqueSources: 2,
         concepts: [
-          { kind: 'topic', id: shelfKey('Sai', '檢索'), label: '檢索', n: 9, shelf: shelfKey('Sai', '檢索') },
-          { kind: 'topic', id: shelfKey('Sai', '其他'), label: '其他', n: 8, shelf: shelfKey('Sai', '其他') },
+          { kind: 'topic', id: TOPIC_KEY, label: '檢索', n: 9, shelf: TOPIC_KEY },
+          { kind: 'topic', id: 's.Sai.other', label: '其他', n: 8, shelf: 's.Sai.other' },
           { kind: 'concept', id: 'c-cand', label: '檢索', n: 4 },
           { kind: 'concept', id: 'c-ok', label: '已確認', n: 1 },
         ],
@@ -504,67 +435,22 @@ describe('shelf skeleton on the star map', () => {
     expect(side).not.toMatch(/存量/)
   })
 
-  it('opens the current shelf after a display name or a domain move, and a previous shelf link stays on the old place', async () => {
-    const conceptId = 'c-price'
-    const current = shelfKey('商業', '方案')
-    const previous = shelfKey('定價', '方案')
-    const tree: LibraryTree = {
-      domains: [{ domain: '商業', count: 2, topics: [{ topic: '方案', count: 2, topic_id: 'tpc_keep' }] }],
-    }
-    const domains = mapSkeleton([
-      { id: 'dom-price', label: '顯示名', shelfLabel: '商業', count: 1, concepts: [{ id: conceptId, label: '方案', n: 1 }] },
-    ], tree)
-    const h = start({
-      domains,
-      concept: (id) => id === conceptId
-        ? { label: '方案', description: '概念正文', confirmed: true, sources: [], shelves: [] }
-        : undefined,
-    })
-    await h.go('district:r_0')
-    await settle()
-    const topicRow = root.querySelector<HTMLElement>(`#mapside [data-t="rs_${current}"]`)
-    const conceptRow = root.querySelector<HTMLElement>(`#mapside [data-t="rc_${conceptId}"]`)
-    expect(topicRow?.textContent).toContain('方案')
-    expect(conceptRow?.textContent).toContain('方案')
-    expect(root.querySelector(`[data-t="rs_${previous}"]`)).toBeNull()
-    expect(root.querySelector('[data-t*="tpc_keep"]')).toBeNull()
-    topicRow?.click()
-    await settle()
-    expect(mounted).toEqual({ view: 'shelf', shelf: current })
-
-    const shelfUrl = `#/library/shelf/${encodeURIComponent(current)}`
-    let address = location.hash
-    for (let i = 0; i < 40 && !address.includes(shelfUrl); i++) {
-      await new Promise((r) => setTimeout(r, 50))
-      address = location.hash
-    }
-    expect(address).toContain(shelfUrl)
+  it('opens a region page from its address, after a reload and after going back', async () => {
+    const domains = mapSkeleton([{ id: 'dom_sai', label: 'Sai', count: 1, concepts: [] }], saiTree)
+    location.hash = '#/library/shelf/dom_sai'
+    const h = start({ domains })
+    for (let i = 0; i < 40 && mountedShelf() !== 'dom_sai'; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toEqual({ view: 'shelf', shelf: 'dom_sai' })
     mounted = null
     await h.go('doc:letter')
     for (let i = 0; i < 40 && location.hash !== '#/today'; i++) await new Promise((r) => setTimeout(r, 50))
     root.querySelector<HTMLButtonElement>('#v84back')?.click()
-    for (let i = 0; i < 40 && mountedShelf() !== current; i++) await new Promise((r) => setTimeout(r, 50))
-    expect(mounted).toEqual({ view: 'shelf', shelf: current })
-
-    handle?.destroy()
-    root.remove()
-    mounted = null
-    location.hash = `#/library/shelf/${encodeURIComponent(current)}`
-    start({ domains })
-    for (let i = 0; i < 40 && mountedShelf() !== current; i++) await new Promise((r) => setTimeout(r, 50))
-    expect(mounted).toEqual({ view: 'shelf', shelf: current })
-
-    handle?.destroy()
-    root.remove()
-    mounted = null
-    location.hash = `#/library/shelf/${encodeURIComponent(previous)}`
-    start({ domains })
-    for (let i = 0; i < 40 && mountedShelf() !== previous; i++) await new Promise((r) => setTimeout(r, 50))
-    expect(mounted).toEqual({ view: 'shelf', shelf: previous })
+    for (let i = 0; i < 40 && mountedShelf() !== 'dom_sai'; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toEqual({ view: 'shelf', shelf: 'dom_sai' })
   })
 
   it('keeps the empty state when the library and the concepts are both empty', async () => {
-    const h = start({ domains: mapSkeleton([], { domains: [] }) })
+    const h = start({ domains: mapSkeleton([], { regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }) })
     await h.go('city')
     await settle()
     expect(root.querySelector('#mapside')?.textContent).toContain('星圖上還沒有區域')

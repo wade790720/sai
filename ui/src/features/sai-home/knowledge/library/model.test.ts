@@ -1,83 +1,56 @@
 import { describe, expect, it } from 'vitest'
 import {
-  catalogLevels,
-  importedDay,
   jobActive,
   jobNeedsNewRun,
   jobPhase,
   jobReasonKey,
   jobRetryable,
+  parseLibraryTree,
   providerErrorKey,
   proposalChanges,
   quoteLocator,
   reasonKey,
-  withoutDecided,
-  sourceListNote,
   type LibraryProposal,
-  sameTopicOthers,
   searchQuery,
-  stepsToSource,
-  toggleCollapsed,
-  UNCLASSIFIED,
-  type LibrarySource,
-  type LibraryTree,
+  withPlace,
 } from './model'
 
-const tree: LibraryTree = {
-  domains: [
-    {
-      domain: UNCLASSIFIED,
-      count: 3,
-      topics: [
-        { topic: 'a/b/c', count: 1 },
-        { topic: 'Books', count: 1 },
-        { topic: 'Course', count: 1 },
+describe('library tree (one classification)', () => {
+  it('reads region groups and the 未歸屬 group by region id, not by name', () => {
+    const tree = parseLibraryTree({
+      ok: true,
+      groups: [
+        { region_id: 'dom_a', name: '定價', count: 2, sources: [{ id: 's1', title: 'a' }, { id: 's2', title: 'b' }], refined: { done: 1, total: 2 } },
+        { region_id: 'dom_b', name: '定價', count: 0, sources: [] },
+        { region_id: null, name: '未歸屬', count: 1, sources: [{ id: 's3', title: 'c' }], refined: { done: 0, total: 1 } },
       ],
-    },
-  ],
-}
-
-const source = (id: string, domain: string, topic: string): LibrarySource => ({
-  id, title: id, source_kind: 'ARTICLE', imported_at: '2026-10-26T08:00:00Z',
-  active: false, citation_count: 0, domain, topic,
-})
-
-describe('library catalog', () => {
-  it('is two levels, and a slash stays inside the topic', () => {
-    expect(catalogLevels(tree)).toEqual([
-      { domain: UNCLASSIFIED, topic: 'a/b/c' },
-      { domain: UNCLASSIFIED, topic: 'Books' },
-      { domain: UNCLASSIFIED, topic: 'Course' },
+    })
+    expect(tree.regions.map((g) => [g.region.id, g.region.name, g.count, g.sourceIds])).toEqual([
+      ['dom_a', '定價', 2, ['s1', 's2']],
+      ['dom_b', '定價', 0, []],
     ])
+    expect(tree.regions[1].refined).toEqual({ done: 0, total: 0 })
+    expect(tree.unplaced).toEqual({ count: 1, sourceIds: ['s3'], refined: { done: 0, total: 1 } })
   })
 
-  it('reaches a source in three steps: domain, topic, source', () => {
-    expect(stepsToSource(tree, { domain: UNCLASSIFIED, topic: 'a/b/c', id: 'source.ingest.1' })).toEqual([
-      UNCLASSIFIED, 'a/b/c', 'source.ingest.1',
-    ])
-    expect(stepsToSource(tree, { domain: 'missing', topic: 'Course', id: 'x' })).toBeNull()
+  it('gives an empty 未歸屬 group when the runtime sends none', () => {
+    expect(parseLibraryTree({ groups: [] })).toEqual({ regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } })
   })
 
-  it('collapses a domain and opens it again', () => {
-    const once = toggleCollapsed(new Set(), UNCLASSIFIED)
-    expect(once.has(UNCLASSIFIED)).toBe(true)
-    expect(toggleCollapsed(once, UNCLASSIFIED).has(UNCLASSIFIED)).toBe(false)
+  it('refuses a shape the screens cannot trust', () => {
+    expect(() => parseLibraryTree({ domains: [] })).toThrow()
+    expect(() => parseLibraryTree({ groups: [{ region_id: 7, sources: [] }] })).toThrow()
+    expect(() => parseLibraryTree({ groups: [{ region_id: 'dom_a' }] })).toThrow()
   })
 
-  it('lists the other sources on the same topic', () => {
-    const rows = [
-      source('a', UNCLASSIFIED, 'Course'),
-      source('b', UNCLASSIFIED, 'Course'),
-      source('c', UNCLASSIFIED, 'Books'),
-    ]
-    expect(sameTopicOthers(rows, { id: 'a', domain: UNCLASSIFIED, topic: 'Course' }).map((row) => row.id)).toEqual(['b'])
+  it('fills a source place: no region is 未歸屬, no folder is empty', () => {
+    expect(withPlace({ id: 's' })).toEqual({ id: 's', primary_region: null, also_in: [], source_folder: '' })
+    expect(withPlace({ id: 's', primary_region: { id: 'dom_a', name: 'A' }, also_in: [{ id: 'dom_b', name: 'B' }, { name: 'x' }], source_folder: 'notes/2026' }))
+      .toEqual({ id: 's', primary_region: { id: 'dom_a', name: 'A' }, also_in: [{ id: 'dom_b', name: 'B' }], source_folder: 'notes/2026' })
   })
 
-  it('trims a search and reads an import day', () => {
+  it('trims a search', () => {
     expect(searchQuery('  pricing  ')).toBe('pricing')
-    expect(importedDay('2026-10-26T16:36:37+08:00')).toBe('2026-10-26')
-    expect(importedDay(null)).toBe('')
-    expect(importedDay('yesterday')).toBe('')
   })
 })
 
@@ -93,11 +66,6 @@ describe('placement suggestions (ADR-126)', () => {
     expect(proposalChanges(proposal('b', spot(null, 'note'), spot(null, 'note', '醫學')))).toEqual({ region: true, title: false })
     expect(proposalChanges(proposal('c', spot('dom_1', 'note'), spot('dom_1', '護理筆記')))).toEqual({ region: false, title: true })
     expect(proposalChanges(proposal('d', spot(null, 'note'), spot(null, 'note')))).toEqual({ region: false, title: false })
-  })
-
-  it('drops decided rows and keeps the rest in order', () => {
-    const list = [proposal('a', spot(null, 'z'), spot('dom_1', 'r')), proposal('b', spot(null, 'z'), spot('dom_1', 'r'))]
-    expect(withoutDecided(list, new Set(['a'])).map((item) => item.id)).toEqual(['b'])
   })
 
 })
@@ -180,18 +148,5 @@ describe('relation candidates (Owner 2026-10-28)', () => {
     expect(grownLabel(rel, t)).toBe('三步驟週期 與 漏斗 有關')
     expect(grownLabel({ ...rel, relation: { ...rel.relation, type: 'NEW_KIND' } }, t)).toBe('三步驟週期 與 漏斗 有關')
     expect(grownLabel({ id: 'e', title: '一則證據', kind: 'EVIDENCE', status: 'PENDING' }, t)).toBe('一則證據')
-  })
-})
-
-describe('source list note', () => {
-  it('says the shelf is empty once: the tree note carries it, the list stays quiet', () => {
-    expect(sourceListNote('', true)).toBeNull()
-  })
-  it('says nothing matches for a search with no hits, even on an empty shelf', () => {
-    expect(sourceListNote('rust', true)).toBe('library.noMatch')
-    expect(sourceListNote('rust', false)).toBe('library.noMatch')
-  })
-  it('says the list is empty when the shelf has sources but this domain has none', () => {
-    expect(sourceListNote('', false)).toBe('library.empty')
   })
 })

@@ -309,13 +309,6 @@ function HomeNextPage({ initialMode = 'home', onRuntimeMounted }: { initialMode?
               morphFrom={morphFrom}
               onHome={goHome}
               onCrumbs={setKnowledgeCrumbs}
-              onAskSource={(source) => {
-                conv.askAbout(
-                  { type: 'source', id: source.id, label: source.title, summary: source.summary },
-                  t('library.askDraft', { title: source.title }),
-                )
-                setMode('chat')
-              }}
             />
           )}
           {mode === 'chat' && <ChatView conv={conv} onComposerFocusChange={setFocused} />}

@@ -17,7 +17,7 @@ import {
 
 import { filenameHeader, type AttachmentReceipt, type EgressRoute } from '../features/home/attachments/model'
 import type { Collection, Route } from '../features/sai-home/collection/model'
-import type { EssenceConflict, LibraryJob, LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SentenceEvidence } from '../features/sai-home/knowledge/library/model'
+import { parseLibraryTree, withPlace, type EssenceConflict, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type SentenceEvidence } from '../features/sai-home/knowledge/library/model'
 export type { AttachmentReceipt, EgressRoute } from '../features/home/attachments/model'
 
 const DEFAULT_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8787' : window.location.origin
@@ -424,10 +424,9 @@ export async function runtimeLibraryGrantRevoke(id: string): Promise<void> {
   await fetchJson(`/v1/library/grants/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' })
 }
 
-/** KNOWLEDGE-LIBRARY-002: this Workspace's shelves. Domain, then topic, then the source. */
+/** This Workspace's Library: region groups, then 未歸屬. */
 export async function runtimeLibrary(): Promise<LibraryTree> {
-  const body = await fetchJson<{ domains: LibraryTree['domains'] }>('/v1/library')
-  return { domains: body.domains }
+  return parseLibraryTree(await fetchJson<unknown>('/v1/library'))
 }
 
 /** LIB-IDEAL-005: how Library search resolved the query (direct / token / rewrite). */
@@ -439,11 +438,9 @@ export interface LibrarySearchMeta {
 }
 
 export async function runtimeLibrarySources(
-  query: { domain?: string; topic?: string; q?: string; active?: boolean | 'shelf' } = {},
+  query: { q?: string; active?: boolean | 'shelf' } = {},
 ): Promise<{ sources: LibrarySource[]; search: LibrarySearchMeta | null }> {
   const params = new URLSearchParams()
-  if (query.domain) params.set('domain', query.domain)
-  if (query.topic) params.set('topic', query.topic)
   if (query.q) params.set('q', query.q)
   if (query.active === true) params.set('active', '1')
   if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
@@ -451,12 +448,12 @@ export async function runtimeLibrarySources(
   const body = await fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(
     `/v1/library/sources${qs ? `?${qs}` : ''}`,
   )
-  return { sources: body.sources, search: body.search ?? null }
+  return { sources: body.sources.map(withPlace), search: body.search ?? null }
 }
 
 export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
   const body = await fetchJson<{ source: LibraryPage }>(`/v1/library/sources/${encodeURIComponent(id)}`)
-  return body.source
+  return withPlace(body.source)
 }
 
 export interface RefinePreview {
@@ -775,21 +772,9 @@ export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProp
   return fetchJson('/v1/library/proposals/accept-all', { method: 'POST', body: '{}' })
 }
 
-export async function runtimeLibraryShelf(id: string, shelf: { domain: string; topic: string }): Promise<void> {
-  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/shelf`, { method: 'POST', body: JSON.stringify(shelf) })
-}
-
-/** Owner order of topics in one domain, or of sources on one shelf. */
-export async function runtimeLibraryOrder(order: {
-  kind: 'topics' | 'sources'
-  domain: string
-  topic?: string
-  ids: string[]
-}): Promise<void> {
-  await fetchJson('/v1/library/order', {
-    method: 'POST',
-    body: JSON.stringify({ kind: order.kind, domain: order.domain, topic: order.topic ?? '', ids: order.ids }),
-  })
+/** Moves a source to an existing region: one Owner placement. 404 region_not_found when the region is gone. */
+export async function runtimeLibraryMoveRegion(id: string, regionId: string): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/region`, { method: 'POST', body: JSON.stringify({ region_id: regionId }) })
 }
 
 export async function runtimeAttachment(id: string): Promise<AttachmentReceipt> {

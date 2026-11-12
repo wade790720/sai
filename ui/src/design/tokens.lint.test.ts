@@ -19,7 +19,6 @@ const LEFT: Record<string, number> = {
   'features/sai-home/daily/daily.css': 6,
   'features/sai-home/highlight/highlight.css': 9,
   'features/sai-home/knowledge/knowledge.css': 6,
-  'features/sai-home/knowledge/library/library.css': 3,
   'features/sai-home/sandbox/sandbox.css': 2,
   'features/sai-home/settings/sai-setup.css': 1,
   'features/sai-home/shell/sai-home-next.css': 9,

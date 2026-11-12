@@ -92,7 +92,6 @@
 /* Shared knowledge map inside its panel */
 .v84r .v84r-panelbody .sn-k-root { position: absolute; inset: 0; }
 .v84r .v84r-panelbody .sn-k-tabs { top: 16px; left: 20px; }
-.v84r .v84r-panelbody .sn-lib { top: 64px; left: 20px; right: 20px; }
 
 .v84r .v84r-panelwrap { display: flex; flex-direction: column; height: 100%; }
 

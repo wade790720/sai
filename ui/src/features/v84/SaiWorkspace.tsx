@@ -26,7 +26,7 @@ import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandl
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
-import { crumbs, domainKey, mapDomainNames, mapSkeleton, pickConceptsForMap, refIndex, shelfOfSource, shelfSignature, sourceKey } from './library/model'
+import { crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
@@ -107,16 +107,16 @@ function todayHTML(data: Loaded, topics: Set<string>) {
   return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.plan'), plan)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
 
-/** The library topic shelves a concept's sources sit on, once each; null until the library has loaded. */
+/** The Library regions a concept's sources sit in, once each; null until the Library has loaded. */
 function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
   if (!lib.tree || !lib.sources) return null
-  const shelves = new Map<string, string>()
+  const regions = new Map<string, string>()
   for (const id of sourceIds) {
     const src = id ? lib.sources.find((x) => x.id === id) : undefined
-    const shelf = src?.topic ? shelfOfSource(lib.tree, src) : null
-    if (shelf) shelves.set(shelf.key, shelf.topic)
+    const place = src?.primary_region ? placeOf(lib.tree, src) : null
+    if (place?.region) regions.set(place.key, place.region.name)
   }
-  return [...shelves].map(([key, label]) => ({ label, go: `shelf:${key}` }))
+  return [...regions].map(([key, label]) => ({ label, go: `shelf:${key}` }))
 }
 
 function Frame() {
@@ -150,8 +150,8 @@ function Frame() {
   // The engine reads the library synchronously (breadcrumb, ⌘K, star map), so it reads the latest copy.
   const libRef = useRef<LibraryStore>(lib)
   libRef.current = lib
-  // A new shelf restarts the map. Essence reads do not, because they leave the tree alone.
-  const shelfSig = shelfSignature(lib.tree)
+  // A new region or a moved source restarts the map. Essence reads do not, because they leave the tree alone.
+  const regionSig = regionSignature(lib.tree)
   const [libHost, setLibHost] = useState<HTMLElement | null>(null)
   const [libRoute, setLibRoute] = useState<LibraryRoute | null>(null)
   const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
@@ -253,22 +253,17 @@ function Frame() {
     }
     const ix = data.ix
     const tree = libRef.current.tree
-    const shelfNameOf = new Map<string, string>()
-    const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
-      const names = mapDomainNames(d.unplaced ? unplacedRef.current : d.label, d.formal)
-      if (names.shelfLabel) shelfNameOf.set(names.label, names.shelfLabel)
-      const shelfTopicNames = tree?.domains.find((domain) => domain.domain === (names.shelfLabel ?? names.label))?.topics.map((topic) => topic.topic) ?? []
-      return {
-        id: d.id, label: names.label, ...(names.shelfLabel ? { shelfLabel: names.shelfLabel } : {}), count: d.concepts.length,
-        concepts: pickConceptsForMap(d.concepts, shelfTopicNames, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
-      }
-    }), tree)
+    const domains = mapSkeleton((ix?.domains ?? []).map((d) => ({
+      id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length,
+      concepts: pickConceptsForMap(d.concepts, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
+    })), tree)
     const indexConcepts = ix ? ix.domains.flatMap((d) => d.concepts.map((c) => ({ id: c.id, domainId: d.id, lifecycle: c.lifecycle }))) : null
     const stock = aggregateDomainStock(domains, {
       concepts: conceptsForStock(indexConcepts, data.graphNodes, new Set(domains.map((d) => d.id)), Boolean(ix?.capped.knowledge)),
       claims: data.claims,
-      sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.domain })) ?? null,
-      topics: tree ? tree.domains.flatMap((d) => d.topics.map((t) => ({ topicId: t.topic_id ?? null, domainLabel: d.domain }))) : null,
+      sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.primary_region?.id ?? '' })) ?? null,
+      // shortcut: the Library no longer sends topic ids, so claim tallies read as unknown until SAI-383 places claims by region.
+      topics: null,
     })
     const stocked = domains.map((d, i) => ({ ...d, ...stock[i] }))
     const topics = new Set(stocked.flatMap((d) => d.concepts.map((c) => c.id)))
@@ -297,7 +292,7 @@ function Frame() {
           label: c.label, description: c.description, confirmed: c.lifecycle === 'CONFIRMED',
           sources: c.sources.map((s) => {
             const id = data.refs.get(s.id)
-            return id ? { label: s.label, go: `src:${sourceKey(id)}` } : { label: s.label }
+            return id ? { label: s.label, go: `src:${routeKey(id)}` } : { label: s.label }
           }),
           shelves: conceptShelves(c.sources.map((s) => data.refs.get(s.id)), libRef.current),
         }
@@ -320,13 +315,12 @@ function Frame() {
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
-        domainShelf: (label) => {
-          const stored = shelfNameOf.get(label) ?? label
-          const d = libRef.current.tree?.domains.find((x) => x.domain === stored)
-          return d ? { key: domainKey(d.domain), count: d.count } : null
+        domainShelf: (regionId) => {
+          const g = libRef.current.tree?.regions.find((x) => x.region.id === regionId)
+          return g && g.count > 0 ? { key: routeKey(g.region.id), count: g.count } : null
         },
         palette: () => (libRef.current.sources ?? []).map((x) => ({
-          go: `src:${sourceKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.topic || x.domain }),
+          go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
         })),
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
       },
@@ -349,7 +343,7 @@ function Frame() {
           source: (ref) => {
             const id = data.refs.get(ref)
             const src = id ? libRef.current.sources?.find((x) => x.id === id) : undefined
-            return id ? { name: src?.title ?? '', go: `src:${sourceKey(id)}` } : undefined
+            return id ? { name: src?.title ?? '', go: `src:${routeKey(id)}` } : undefined
           },
         }),
         text: (key, vars) => tRef.current(`timeline.${key}`, vars) as string,
@@ -420,7 +414,7 @@ function Frame() {
       setLibHost(null)
       setSelfHost(null)
     }
-  }, [data, showMock, loadLetter, setFirstRun, shelfSig])
+  }, [data, showMock, loadLetter, setFirstRun, regionSig])
 
   useEffect(() => {
     if (host) host.hidden = panel === null
@@ -434,19 +428,14 @@ function Frame() {
     conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     setPanel('chat')
   }
-  const atlas = new Set(mapSkeleton(
-    (data?.ix?.domains ?? []).map((d) => {
-      const names = mapDomainNames(d.unplaced ? unplacedLabel : d.label, d.formal)
-      return { id: d.id, ...names, count: d.concepts.length, concepts: [] }
-    }),
-    lib.tree,
-  ).map((d) => d.shelfLabel ?? d.label))
+  // Region ids drawn on the star map, so a region page links there only when the map has it.
+  const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: d.concepts.length, concepts: [] })), lib.tree).map((d) => d.id))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
     : panel === 'review' ? <ReviewView />
     : panel === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
-    : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} onAskSource={askSource} />
+    : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} />
     : null
 
   return <ShowMockContext.Provider value={showMock}><HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
