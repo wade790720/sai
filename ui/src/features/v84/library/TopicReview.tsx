@@ -19,7 +19,7 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
   const [versions, setVersions] = useState<SummaryVersion[] | null | undefined>(undefined)
   const [sel, setSel] = useState(0)
   useEffect(() => {
-    if (!regionId) { setVersions([]); return }
+    if (!regionId) return
     let live = true
     runtimeSummaryVersions(`region:${regionId}`, language).then(
       (rows) => { if (live) { setVersions(rows); setSel(rows.length) } },
@@ -28,6 +28,7 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
   }, [regionId, language, stamp])
 
   const body = () => {
+    if (!regionId) return <p className="lnone">{t('library.ver.none')}</p>
     if (versions === undefined) return <p className="lnone" role="status">{t('library.ver.loading')}</p>
     if (versions === null) return <p className="lerr" role="alert">{t('library.ver.failed')}</p>
     if (!versions.length) return <p className="lnone">{t('library.ver.none')}</p>

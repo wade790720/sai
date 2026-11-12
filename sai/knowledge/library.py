@@ -15,7 +15,7 @@ import threading
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe

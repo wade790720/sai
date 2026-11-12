@@ -175,17 +175,17 @@ describe('the star map reads the Library regions', () => {
       id: `p.${knowledge_ref}`, knowledge_ref, domain_ref: 'd1', lifecycle, observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [],
     })
     let claims = [
-      { id: 'evidenced', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'disputed', topic_ids: ['t-search', 't-other'] },
-      { id: 'evidenced-2', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', topic_ids: ['t-other'] },
-      { id: 'quote', status: 'confirmed', support_count: 0, quote_only_count: 2, topic_ids: ['t-search'], support: [{ counted: 'quote_only', quote_check: { label: 'SUPPORTED' }, support_label: 'UNCHECKED' }] },
-      { id: 'loose', status: 'confirmed', support_count: 1, quote_only_count: 0, topic_ids: [] as string[] },
-      { id: 'cand', status: 'candidate', support_count: 4, quote_only_count: 0, topic_ids: ['t-other'] },
-      { id: 'gone', status: 'rejected', support_count: 3, quote_only_count: 0, topic_ids: ['t-search'] },
+      { id: 'evidenced', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'disputed', region_ids: ['d1'] },
+      { id: 'evidenced-2', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', region_ids: ['d1'] },
+      { id: 'quote', status: 'confirmed', support_count: 0, quote_only_count: 2, region_ids: ['d1'], support: [{ counted: 'quote_only', quote_check: { label: 'SUPPORTED' }, support_label: 'UNCHECKED' }] },
+      { id: 'loose', status: 'confirmed', support_count: 1, quote_only_count: 0, region_ids: [] as string[] },
+      { id: 'cand', status: 'candidate', support_count: 4, quote_only_count: 0, region_ids: ['d1'] },
+      { id: 'gone', status: 'rejected', support_count: 3, quote_only_count: 0, region_ids: ['d1'] },
     ]
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.includes('/v1/claims/') && String(init?.method) === 'POST') {
-        claims = [...claims, { id: 'added', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', topic_ids: ['t-search'] }]
+        claims = [...claims, { id: 'added', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', region_ids: ['d1'] }]
         return json({ claim: claims[claims.length - 1] })
       }
       if (url.includes('/v1/claims?scope=library')) return json({ claims })
