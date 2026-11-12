@@ -198,14 +198,29 @@ def test_a_copy_or_version_without_a_shelf_row_goes_with_its_document(tmp_path: 
 CHAIN = {"source.k8s": {"lineage": "source.react", "revision": 2}, "source.pg": {"lineage": "source.react", "revision": 3}}
 
 
-def test_a_copy_of_a_withdrawn_version_is_its_own_document(tmp_path: Path):
-    library, _retriever = _linked_library(tmp_path, {**CHAIN, "source.lunch": {"same_bytes_as": "source.k8s"}},
+@pytest.mark.parametrize("withdrawn", ["source.react", "source.k8s"])  # v1, whose id names the chain, and v2
+def test_a_copy_of_a_withdrawn_version_is_its_own_document(tmp_path: Path, withdrawn: str):
+    library, _retriever = _linked_library(tmp_path, {**CHAIN, "source.lunch": {"same_bytes_as": withdrawn}},
                                           ("source.react", "source.k8s", "source.pg"))
-    library.withdraw("source.k8s", reason="reclassified_personal")
+    library.withdraw(withdrawn, reason="reclassified_personal")
+    rest = {"source.react", "source.k8s", "source.pg"} - {withdrawn}
     assert library.delete_impact("source.lunch")["ids"] == ["source.lunch"]
-    assert set(library.delete_impact("source.react")["ids"]) == {"source.react", "source.pg"}
-    library.delete("source.react")
+    assert all(set(library.delete_impact(sid)["ids"]) == rest for sid in rest)
+    library.delete(min(rest))
     assert library.page("source.lunch") is not None
+
+
+def test_a_copy_of_a_withdrawn_first_import_is_not_deleted_with_its_next_version(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    data = make_pdf(PAGES)
+    v1 = _drop(service, {"d/報告.pdf": data})["d/報告.pdf"]
+    dup = _drop(service, {"e/報告.pdf": data})["e/報告.pdf"]
+    v2 = _drop(service, {"d/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/報告.pdf"]
+    library.withdraw(_sid(v1), reason="reclassified_personal")
+    assert {s["id"] for s in library.list_sources()} == {_sid(dup), _sid(v2)}
+    assert library.document_root(_sid(dup)) == _sid(v1)  # the stored independence key stays a bare id
+    assert library.delete(_sid(dup))["deleted"] == [_sid(dup)]
+    assert library.page(_sid(v2)) is not None
 
 
 @pytest.mark.parametrize("target", ["source.lunch", "source.k8s"])

@@ -32,6 +32,9 @@ SHELF_VERSION = 2
 _SOURCE_PREFIX = "source.ingest."
 
 
+_WITHDRAWN_ROOT = "withdrawn:"
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -589,7 +592,8 @@ class Library:
 
     def document_root(self, source_id: str) -> str:
         """The first version of the document this id is a version or a same-bytes copy of."""
-        return self._lineage_index()["roots"].get(source_id, source_id)
+        # The prefix only separates documents inside the index; callers store this as an independence key.
+        return self._lineage_index()["roots"].get(source_id, source_id).removeprefix(_WITHDRAWN_ROOT)
 
     def _lineage_index(self) -> dict[str, Any]:
         """The document index of this shelf state.
@@ -660,12 +664,13 @@ class Library:
               lineage_of: Optional[dict[str, str]] = None) -> str:
         """The document root of `sid`: the lineage of the first copy it has the same bytes as.
 
-        A withdrawn first copy is its own root, so a copy of it never joins the first copy's chain.
+        A copy of a withdrawn first copy roots apart from the chain that first copy started: its bare
+        id is that chain's lineage name, so the root gets a prefix no lineage carries.
         The one rule for shelved ids (the index) and activated ids without a shelf row.
         """
         first = str(meta.get("same_bytes_as") or sid)
         if (rows.get(first) or {}).get("withdrawn"):
-            return first
+            return _WITHDRAWN_ROOT + first
         if lineage_of and first in lineage_of:
             return lineage_of[first]
         first_meta = meta if first == sid else (getattr(self._find_source(first), "metadata", None) or {})
