@@ -62,16 +62,34 @@ for (const text of ['- >     code', '- >	x', '1. >	quote', '* >	- a', '- >		deep
   inject(text)
 }
 
-// Linear time: a generous bound on 200 KB pathological inputs (same set as the runtime test).
-const N = 200_000
-const pathological = {
-  'distinct unmatched tick runs': Array.from({ length: 629 }, (_, k) => '`'.repeat(k + 1) + 'a').join(''),
-  'marks on one line': '[1]'.repeat(N / 3),
-  'repeated list markers': '1. '.repeat(N / 3) + '`x[1]`',
+// Linear time, judged by growth (tests/timing.py on the runtime side): 8x the input must cost far under the
+// ~64x a quadratic scan costs. Process CPU time, best of 3 interleaved runs of at least 100 ms each, so a busy
+// machine does not decide the verdict; a fixed millisecond cap did. (Windows counts CPU time in ~16 ms steps,
+// hence 100 ms runs; the run length is set from the wall clock.)
+const LINEAR_8X = 24
+const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000 }
+function growth(fn, small, large) {
+  let t0 = performance.now()
+  fn(small)
+  const calls = Math.max(1, Math.ceil(100 / Math.max(performance.now() - t0, 0.01)))
+  const best = [Infinity, Infinity]
+  for (let r = 0; r < 3; r++) {
+    for (const [k, arg] of [small, large].entries()) {
+      t0 = cpuMs()
+      for (let c = 0; c < calls; c++) fn(arg)
+      best[k] = Math.min(best[k], (cpuMs() - t0) / calls)
+    }
+  }
+  return { ratio: best[1] / Math.max(best[0], 1e-3), small: best[0], large: best[1] }
+}
+const pathological = (N) => ({
+  'distinct unmatched tick runs': Array.from({ length: Math.floor(Math.sqrt(2 * N)) + 1 }, (_, k) => '`'.repeat(k + 1) + 'a').join(''),
+  'marks on one line': '[1]'.repeat(Math.floor(N / 3)),
+  'repeated list markers': '1. '.repeat(Math.floor(N / 3)) + '`x[1]`',
   'repeated bullet markers': '- '.repeat(N / 2) + '`x[1]`', // PR #5 review: per-marker thematic-break scan
   'mixed bullet markers': '- * '.repeat(N / 4) + '`x[1]`',
   'space run': ' '.repeat(N) + 'x',
-  'unclosed tick per line': '`a\n'.repeat(N / 3),
+  'unclosed tick per line': '`a\n'.repeat(Math.floor(N / 3)),
   fences: '```\n'.repeat(N / 4),
   'quoted lines': '> a [1]\n'.repeat(N / 8),
   'line-start leaks': '[SOURCE | x]    y\n'.repeat(Math.floor(N / 18)),
@@ -79,23 +97,21 @@ const pathological = {
   'unclosed leaks holding [1]': '[SOURCE | a [1] '.repeat(N / 16),
   'one closer after many openers': '[SOURCE | a '.repeat(Math.floor(N / 12)) + ']',
   'unclosed leaks with inner opens, one closer': '[SOURCE | a [x '.repeat(Math.floor(N / 15)) + ']',
-}
-for (const [name, text] of Object.entries(pathological)) {
-  assert.ok(text.length >= 190_000, name)
-  const t0 = performance.now()
-  inject(text)
-  const ms = performance.now() - t0
-  assert.ok(ms < 500, `${name}: ${ms.toFixed(0)} ms`)
+})
+const smallSet = pathological(25_000)
+for (const [name, text] of Object.entries(pathological(200_000))) {
+  assert.ok(text.length >= 190_000 && text.length >= 7 * smallSet[name].length, name)
+  const g = growth(inject, smallSet[name], text)
+  assert.ok(g.ratio < LINEAR_8X, `${name}: ${g.small.toFixed(1)} -> ${g.large.toFixed(1)} ms (x${g.ratio.toFixed(1)})`)
 }
 
 // RC1: push(...x) threw RangeError at ~125k inline spans. 1 MB, 250k spans: no throw, linear.
 {
   const big = '`a` '.repeat(250_000)
-  const t0 = performance.now()
   assert.equal(codeSpans(big).length, 250_000)
   assert.equal(inject(big), big)
-  const ms = performance.now() - t0
-  assert.ok(ms < 2000, `1 MB inline spans: ${ms.toFixed(0)} ms`)
+  const g = growth(inject, '`a` '.repeat(31_250), big)
+  assert.ok(g.ratio < LINEAR_8X, `1 MB inline spans: ${g.small.toFixed(1)} -> ${g.large.toFixed(1)} ms (x${g.ratio.toFixed(1)})`)
 }
 
 const J = '\u2060'

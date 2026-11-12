@@ -14,7 +14,7 @@ from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
 from tests.knowledge.test_long_document_understanding import _long_source
 from tests.knowledge.test_understand_round5 import PARAPHRASES, _fresh, _mapper
-from tests.timing import LINEAR_8X, growth
+from tests.timing import LINEAR_8X, best_of, growth
 
 
 def _claim(cid, text):
@@ -123,13 +123,27 @@ def test_the_same_number_text_or_no_numbers_may_merge():
     assert not numbers.values_equal("The house starter.", "Fed every 12 hours.")
 
 
+def _merge(concepts, fits):
+    merged = []
+    for c in concepts:
+        keep = next((m for m in merged if understand._norm_name(m["name"]) == understand._norm_name(c["name"])
+                     and fits(m, c)), None)
+        if keep is None:
+            merged.append(c)
+    return merged
+
+
+def _starters(n):
+    return [_concept(f"w{i // 8}.k{i % 8 + 1}", f"Fed every {i} hours, " + "x " * 180, name="Starter")
+            for i in range(n)]
+
+
 def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
     # 319,600 pair checks stay fast because each text is read once (cached). Count the reads, not the seconds:
     # a busy machine does not change the count, and a lost cache multiplies it by ~800.
     from sai.cognition import grounding
 
-    concepts = [_concept(f"w{i // 8}.k{i % 8 + 1}", f"Fed every {i} hours, " + "x " * 180, name="Starter")
-                for i in range(800)]
+    concepts = _starters(800)
     for cached in (numbers._analyse, numbers._spans, understand._norm_name):
         cached.cache_clear()
     reads = {"scan": 0, "normalize": 0}
@@ -142,15 +156,17 @@ def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
 
     monkeypatch.setattr(numbers, "_scan", counted("scan", numbers._scan))
     monkeypatch.setattr(grounding, "normalize", counted("normalize", grounding.normalize))
-    merged = []
-    for c in concepts:
-        keep = next((m for m in merged if understand._norm_name(m["name"]) == understand._norm_name(c["name"])
-                     and understand._concepts_fit(m, c)), None)
-        if keep is None:
-            merged.append(c)
-    assert len(merged) == 800
+    assert len(_merge(concepts, understand._concepts_fit)) == 800
     texts = len({c["name"] for c in concepts} | {c["definition"] for c in concepts})
     assert reads["scan"] <= texts and reads["normalize"] <= texts, reads
+
+
+def test_a_merge_pair_check_costs_a_few_cache_lookups():
+    # The cost of one pair check, measured against the same loop with a check that does nothing. Both run in
+    # this process on CPU time, interleaved, so machine load cancels out; a slower pair check does not.
+    concepts = _starters(400)
+    real, empty = best_of(lambda fits: _merge(concepts, fits), understand._concepts_fit, lambda m, c: m is c)
+    assert real < 10 * empty, f"pair check {real:.3f}s, empty check {empty:.3f}s (x{real / empty:.1f})"
 
 
 # -- odd input never raises; long input stays linear ----------------------------------------------------
