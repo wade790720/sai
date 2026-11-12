@@ -161,7 +161,7 @@ def _run(tmp_path, size):
                                    text=json.dumps({"concepts": concepts, "claims": claims}))
 
     (tmp_path / str(size)).mkdir()
-    start = clock()  # CPU time where the clock allows: other processes on a busy machine do not count
+    start = clock()  # CPU time of this process: other processes on a busy machine do not count
     result = understand.extract(_library(tmp_path / str(size), segs), Router(), "src", provider="mock", force=True)
     assert result["ok"]
     return clock() - start

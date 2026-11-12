@@ -206,7 +206,7 @@ def test_scanner_and_cleanup_are_linear(name):
     under full-suite load and, loosened, missed a real quadratic (base: 2.96 s
     at 200 KB). So compare growth instead: 8x the input must cost well under
     the 64x a quadratic scan costs (tests/timing.py: best of 3 interleaved runs,
-    CPU time where the clock allows)."""
+    CPU time of this process)."""
     small, large = _pathological(25_000)[name], _pathological(200_000)[name]
     assert len(large) >= 190_000 and len(large) >= 7 * len(small)
     for label, fn in (("code_spans", code_spans), ("finalize_citations", lambda t: finalize_citations(t, CATALOG))):

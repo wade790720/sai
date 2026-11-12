@@ -44,13 +44,13 @@ def _core(*providers: tuple[str, SlowProvider]) -> SaiCore:
     return SaiCore(router=router, prefer_mock=True, development_mode=True)
 
 
-def test_status_answers_within_100ms_while_probes_sleep():
+def test_status_answers_at_once_while_probes_sleep():
     slow = [(f"slow{i}", SlowProvider()) for i in range(3)]
     core = _core(*slow)
     start = time.perf_counter()
     status = core.safe_status()
     elapsed = time.perf_counter() - start
-    assert elapsed < 0.1, elapsed
+    assert elapsed < 1.0, elapsed  # under half the 2 s probe it must not wait for; 0.1 s failed 7/10 on a busy machine
     assert status["providers"]["slow0"]["available"] is None
     # The three 2 s probes run in parallel, not one after another.
     t0 = time.perf_counter()
