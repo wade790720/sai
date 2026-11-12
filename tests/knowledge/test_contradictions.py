@@ -58,9 +58,9 @@ def test_the_local_pass_records_each_side_as_the_others_counter_evidence(tmp_pat
 
 def test_sources_on_two_topics_are_compared_and_each_topic_shows_the_claim(tmp_path):
     a, b = "老苔酵種每 12 小時餵一次。", "老苔酵種每 24 小時餵一次。"
-    library, ids = _library(tmp_path, a, b)
-    library.reshelve(ids[0], domain="烘焙", topic="酸種")
-    library.reshelve(ids[1], domain="廚房筆記", topic="發酵")
+    # Two topics: the sources were imported from two folders.
+    library, _s, got, _v = _setup(tmp_path, {"in/酸種/a.html": _html("a", a), "in/發酵/b.html": _html("b", b)})
+    ids = [got["酸種/a.html"], got["發酵/b.html"]]
     store = ClaimStore.for_library(library)
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     y = _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
@@ -160,7 +160,7 @@ def test_essence_runs_the_local_pass_after_it_writes_claims(tmp_path):
         {"text": b.rstrip("。"), "source_ids": [ids[1]], "kind": "stated", "support": [{"source_id": ids[1], "quote": b.rstrip("。")}]},
     ], "stances": []}, ensure_ascii=False)
     router = FakeRouter(reply)
-    assert essence.respond(_core(library, router), {"topic": library.page(ids[0])["topic"], "language": "zh-TW"})["ok"]
+    assert essence.respond(_core(library, router), {"topic": library.page(ids[0])["source_folder"], "language": "zh-TW"})["ok"]
     assert len(router.requests) == 1  # the essence call only; the contradiction pass calls no model
     assert sorted(c.counter_count for c in ClaimStore.for_library(library).list()) == [1, 1]
 

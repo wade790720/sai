@@ -101,10 +101,10 @@ class _Shelf:
     def page(self, source_id: str):
         if source_id not in self.texts:
             return None
-        return {"id": source_id, "title": f"標題{source_id}", "content_hash": "h", "topic": "主題"}
+        return {"id": source_id, "title": f"標題{source_id}", "content_hash": "h", "source_folder": "血壓"}
 
-    def list_sources(self, *, topic: str = "", domain: str = "", q: str = ""):
-        return [{"id": sid, "title": f"標題{sid}"} for sid in self.texts]
+    def list_sources(self, *, region_id: str = "", q: str = ""):
+        return [{"id": sid, "title": f"標題{sid}", "source_folder": "血壓"} for sid in self.texts]
 
     def _text(self, source_id: str) -> str:
         return self.texts.get(source_id, "")
@@ -272,14 +272,13 @@ def _stage(core: SaiCore, n: int) -> list[str]:
     cid = core.collections.create(WS, "批次")["id"]
     body = ("甲" * 1500) + "血壓控制的日常記錄"
     for i in range(n):
-        core.collections.add_file(cid, WS, f"n{i:02d}.html", _feed(_html(f"筆記{i:02d}", f"{body}標記{i:02d}")))
+        core.collections.add_file(cid, WS, f"血壓/n{i:02d}.html", _feed(_html(f"筆記{i:02d}", f"{body}標記{i:02d}")))
     ids = []
     for item in core.collections.inventory(cid, WS)["items"]:
         if item["status"] != "STAGED":
             continue
         sid = f"source.ingest.{item['run_id']}"
-        placed = core.library.place(sid, domain="健康", topic="血壓", title=f"筆記{len(ids):02d}", reason="test")
-        assert placed is not None
+        assert core.library.page(sid)["source_folder"] == "血壓"  # the topic target reads this folder
         ids.append(sid)
     assert len(ids) == n
     return ids

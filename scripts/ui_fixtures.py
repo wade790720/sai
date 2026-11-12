@@ -370,6 +370,20 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
             "counts": {"world_domains": len(names), "placements": sum(len(p) for p in plan), "links": len(links)}}
 
 
+def _place_sources(world: dict[str, Any], shelves: dict[str, tuple[str, str]], moments: list[datetime]) -> None:
+    """Each source gets one placement in the region its folder is named after, as region formation writes it.
+    The Library derives its region from that placement; nothing is copied onto the library row."""
+    from sai.runtime.domain_candidate import SupportKind
+    from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
+
+    ids = {name: dom_id for name, (_when, dom_id) in zip(_domain_names(len(world["domains"])), world["domains"])}
+    store = DomainPlacementStore(persist=True)
+    for moment, (sid, (domain, _topic)) in zip(moments, shelves.items()):
+        _Clock.at(moment + timedelta(hours=3))
+        store.record_or_reinforce(workspace_id=WS, knowledge_ref=sid, domain_ref=ids[domain], observation=PlacementObservation(
+            SupportKind.SOURCE_GROUNDED_SIGNAL, f"fixture:source:{sid}", reason="fixture"))
+
+
 def _write_snapshots(days: int, as_of: datetime, library: Any, world: dict[str, Any]) -> int:
     from sai.runtime import versions
 
@@ -543,16 +557,13 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     shelves = _write_sources(rng, spec, source_times, stores) if spec["sources"] else {}
     source_ids = list(shelves)
     active = _activate(stores, source_ids, source_times, 2 if spec["sources"] <= 100 else 10) if source_ids else 0
-    # Last, because activating a source shelves it again under its computed domain.
-    for moment, (sid, (domain, topic)) in zip(source_times, shelves.items()):
-        _Clock.at(moment + timedelta(hours=3))
-        library.shelve(sid, by="sai", reason="fixture", domain=domain, topic=topic)
     topic_record = _write_topic_record(spec["claims"], library, shelves, _spread(times, as_of, days, spec["claims"]))
     if spec["concepts"]:
         _write_concepts(rng, spec["concepts"], source_ids)
     _write_threads(rng, _spread(times, as_of, days, spec["threads"]), conversations, spec["unknowns"])
     _write_context(rng, _spread(times, as_of, days, spec["context"]), PersonalContextStore(persist=True))
     world = _write_world(spec, as_of, times)
+    _place_sources(world, shelves, source_times)
     snapshots = _write_snapshots(days, as_of, library, world)
     letters = _write_letters(times, days, as_of)
 

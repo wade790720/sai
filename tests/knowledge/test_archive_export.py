@@ -1,4 +1,4 @@
-"""One-way originals folder and zip. The shelf never stores a serial."""
+"""One-way originals folder and zip, one folder per region group. The library row never stores a serial."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ import pytest
 from sai.knowledge.archive_export import ArchiveExport, assign_names, default_archive_path
 from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
+from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
 
 WS = "workspace.local-default"
 OTHER = "workspace.other"
@@ -26,7 +28,8 @@ def _source(source_id: str, title: str, **kwargs) -> Source:
 
 
 def _open(tmp_path: Path):
-    library = Library(WS, root=tmp_path / "knowledge", staging_root=tmp_path / "staging")
+    library = Library(WS, root=tmp_path / "knowledge", staging_root=tmp_path / "staging",
+                      domains=DomainCandidateStore(persist=False), placements=DomainPlacementStore(persist=False))
     blobs: dict[str, tuple[str, bytes]] = {}
 
     def read(source):
@@ -35,6 +38,20 @@ def _open(tmp_path: Path):
     export = ArchiveExport(library, read)
     library.archive_export = export
     return library, export, blobs
+
+
+def _region(library: Library, label: str) -> str:
+    return library.domains.form_or_reinforce(workspace_id=library.workspace_id, label=label, observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True)).id
+
+
+def _put(library: Library, source: Source, region: str) -> dict:
+    """Region formation places the source; then the library records it (which exports)."""
+    library.placements.record_or_reinforce(
+        workspace_id=library.workspace_id, knowledge_ref=source.id, domain_ref=_region(library, region),
+        observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
+                                         observation_ref=f"source:{source.id}", reason="formation"))
+    return library.add(source)
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -48,7 +65,7 @@ def _files(root: Path) -> dict[str, bytes]:
 def test_export_is_off_until_turned_on_and_defaults_under_documents(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("note.pdf", b"%PDF-1.4 note")
-    library.shelve(_source("s-a", "筆記"), domain="Sai", topic="甲")
+    _put(library, _source("s-a", "筆記"), "Sai")
     assert export.status()["enabled"] is False
     assert export.status()["path_is_default"] is True
     assert export.status()["default_path"].endswith("Sai 檔案庫")
@@ -56,94 +73,52 @@ def test_export_is_off_until_turned_on_and_defaults_under_documents(tmp_path: Pa
     assert not (tmp_path / "out").exists()
 
 
-def test_bytes_match_the_original_and_serials_follow_topic_order(tmp_path: Path):
-    library, export, blobs = _open(tmp_path)
-    blobs["s-a"] = ("商業.pdf", b"plan-a")
-    blobs["s-b"] = ("架構.pdf", b"plan-b")
-    library.shelve(_source("s-a", "商業"), domain="Sai", topic="商業策略")
-    library.shelve(_source("s-b", "架構"), domain="Sai", topic="整體架構")
-    root = tmp_path / "out"
-    export.update(enabled=True, path=str(root))
-    library.set_order(kind="topics", domain="Sai", ids=["商業策略", "整體架構"])
-    files = _files(root)
-    assert files["01_Sai/01_商業策略/商業.pdf"] == b"plan-a"
-    assert files["01_Sai/02_整體架構/架構.pdf"] == b"plan-b"
-    assert hashlib.sha256(files["01_Sai/01_商業策略/商業.pdf"]).hexdigest() == hashlib.sha256(b"plan-a").hexdigest()
-    library.set_order(kind="topics", domain="Sai", ids=["整體架構", "商業策略"])
-    files = _files(root)
-    assert files["01_Sai/01_整體架構/架構.pdf"] == b"plan-b"
-    assert files["01_Sai/02_商業策略/商業.pdf"] == b"plan-a"
-    assert "01_Sai/01_商業策略/商業.pdf" not in files
-    for row in library.file.read_text(encoding="utf-8").splitlines():
-        assert "serial" not in row
-
-
-def test_reordering_renames_the_folder_and_keeps_a_file_sai_did_not_write(tmp_path: Path):
-    library, export, blobs = _open(tmp_path)
-    blobs["s-a"] = ("a.txt", b"a")
-    blobs["s-b"] = ("b.txt", b"b")
-    library.shelve(_source("s-a", "甲"), domain="Sai", topic="甲")
-    library.shelve(_source("s-b", "乙"), domain="Sai", topic="乙")
-    root = tmp_path / "out"
-    export.update(enabled=True, path=str(root))
-    library.set_order(kind="topics", domain="Sai", ids=["甲", "乙"])
-    note = root / "01_Sai" / "01_甲" / "mine.txt"
-    note.write_text("keep", encoding="utf-8")
-    library.set_order(kind="topics", domain="Sai", ids=["乙", "甲"])
-    assert (root / "01_Sai" / "02_甲" / "mine.txt").read_text(encoding="utf-8") == "keep"
-    assert (root / "01_Sai" / "02_甲" / "a.txt").read_bytes() == b"a"
-    assert not (root / "01_Sai" / "01_甲").exists()
-
-
-def test_reshelve_moves_a_file_and_a_renamed_title_keeps_the_original_name(tmp_path: Path):
+def test_a_region_move_moves_the_file_and_a_renamed_title_keeps_the_original_name(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("note.pdf", b"same-bytes")
-    library.shelve(_source("s-a", "舊名"), domain="Sai", topic="甲")
+    _put(library, _source("s-a", "舊名"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     library.rename("s-a", "新名字")
-    assert (root / "01_Sai" / "01_甲" / "note.pdf").read_bytes() == b"same-bytes"
-    assert not list((root / "01_Sai" / "01_甲").glob("*新*"))
-    library.reshelve("s-a", domain="Sai", topic="乙")
-    assert (root / "01_Sai" / "01_乙" / "note.pdf").read_bytes() == b"same-bytes"
-    assert not (root / "01_Sai" / "01_甲").exists()
+    assert (root / "01_Sai" / "note.pdf").read_bytes() == b"same-bytes"
+    assert not list((root / "01_Sai").glob("*新*"))
+    library.move_to_region("s-a", _region(library, "Other"))
+    assert (root / "01_Other" / "note.pdf").read_bytes() == b"same-bytes"
+    assert not (root / "01_Sai").exists()
 
 
 def test_a_source_with_no_bytes_is_a_markdown_header(tmp_path: Path):
     library, export, _blobs = _open(tmp_path)
-    library.shelve(
-        _source("s-url", "一篇網頁", uri="https://example.com/a", retrieved_at="2026-01-02T03:04:05+00:00"),
-        domain="Sai", topic="網址",
-    )
+    _put(library, _source("s-url", "一篇網頁", uri="https://example.com/a", retrieved_at="2026-01-02T03:04:05+00:00"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    text = (root / "01_Sai" / "01_網址" / "一篇網頁.md").read_text(encoding="utf-8")
+    text = (root / "01_Sai" / "一篇網頁.md").read_text(encoding="utf-8")
     assert text == "來源：https://example.com/a\n匯入時間：2026-01-02T03:04:05+00:00\n"
     library.rename("s-url", "改名")
-    assert (root / "01_Sai" / "01_網址" / "改名.md").read_text(encoding="utf-8") == text
-    assert not (root / "01_Sai" / "01_網址" / "一篇網頁.md").exists()
+    assert (root / "01_Sai" / "改名.md").read_text(encoding="utf-8") == text
+    assert not (root / "01_Sai" / "一篇網頁.md").exists()
 
 
 def test_withdraw_removes_only_an_unedited_file_sai_wrote(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("a.txt", b"aaa")
     blobs["s-b"] = ("b.txt", b"bbb")
-    library.shelve(_source("s-a", "甲"), domain="Sai", topic="甲")
-    library.shelve(_source("s-b", "乙"), domain="Sai", topic="甲")
+    _put(library, _source("s-a", "甲"), "Sai")
+    _put(library, _source("s-b", "乙"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    edited = root / "01_Sai" / "01_甲" / "a.txt"
+    edited = root / "01_Sai" / "a.txt"
     edited.write_bytes(b"user")
-    stray = root / "01_Sai" / "01_甲" / "stray.txt"
+    stray = root / "01_Sai" / "stray.txt"
     stray.write_text("leave", encoding="utf-8")
     export.sync()
     assert edited.read_bytes() == b"user"
-    assert "01_Sai/01_甲/a.txt" in export.status()["modified"]
+    assert "01_Sai/a.txt" in export.status()["modified"]
     library.withdraw("s-a", reason="off")
     library.withdraw("s-b", reason="off")
     assert edited.read_bytes() == b"user"
     assert stray.read_text(encoding="utf-8") == "leave"
-    assert not (root / "01_Sai" / "01_甲" / "b.txt").exists()
+    assert not (root / "01_Sai" / "b.txt").exists()
 
 
 def test_same_name_suffix_is_stable(tmp_path: Path):
@@ -152,21 +127,23 @@ def test_same_name_suffix_is_stable(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["b"] = ("note.txt", b"bee")
     blobs["a"] = ("note.txt", b"aye")
-    library.shelve(_source("b", "乙"), domain="Sai", topic="甲")
-    library.shelve(_source("a", "甲"), domain="Sai", topic="甲")
+    _put(library, _source("b", "乙"), "Sai")
+    _put(library, _source("a", "甲"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     first = _files(root)
     export.sync()
     assert _files(root) == first
-    assert first["01_Sai/01_甲/note.txt"] == b"aye"
-    assert first["01_Sai/01_甲/note (2).txt"] == b"bee"
+    assert first["01_Sai/note.txt"] == b"aye"
+    assert first["01_Sai/note (2).txt"] == b"bee"
 
 
 def test_names_cannot_leave_the_root(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-evil"] = (r"..\..\evil.txt", b"nope")
-    library.shelve(_source("s-evil", "壞"), domain=r"..\..\outside", topic="CON")
+    _put(library, _source("s-evil", "壞"), r"..\..\outside")
+    blobs["s-con"] = ("c.txt", b"c")
+    _put(library, _source("s-con", "保留"), "CON")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     files = _files(root)
@@ -182,7 +159,7 @@ def test_names_cannot_leave_the_root(tmp_path: Path):
     assert folder.name != "CON"
     long_library, long_export, long_blobs = _open(tmp_path / "long")
     long_blobs["s-long"] = ("x.txt", b"x")
-    long_library.shelve(_source("s-long", "長"), domain="A" * 300, topic="B" * 300)
+    _put(long_library, _source("s-long", "長"), "A" * 300)
     long_root = tmp_path / "long-out"
     long_export.update(enabled=True, path=str(long_root))
     for path in long_root.rglob("*"):
@@ -193,7 +170,7 @@ def test_names_cannot_leave_the_root(tmp_path: Path):
 def test_a_symlink_inside_the_root_is_not_followed(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("a.txt", b"a")
-    library.shelve(_source("s-a", "甲"), domain="Sai", topic="甲")
+    _put(library, _source("s-a", "甲"), "Sai")
     root = tmp_path / "out"
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -207,13 +184,13 @@ def test_a_symlink_inside_the_root_is_not_followed(tmp_path: Path):
     assert export.status()["last_error"]
 
 
-def test_a_folder_write_failure_does_not_fail_shelve(tmp_path: Path):
+def test_a_folder_write_failure_does_not_fail_the_library_write(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blocker = tmp_path / "not-a-folder"
     blocker.write_text("x", encoding="utf-8")
     export.update(enabled=True, path=str(blocker))
     blobs["s-a"] = ("a.txt", b"a")
-    row = library.shelve(_source("s-a", "甲"), domain="Sai", topic="甲")
+    row = _put(library, _source("s-a", "甲"), "Sai")
     assert row is not None
     assert export.status()["last_error"]
     assert blocker.read_text(encoding="utf-8") == "x"
@@ -229,18 +206,18 @@ def test_zip_matches_the_folder_and_omits_withdrawn_and_other_workspaces(tmp_pat
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("a.txt", b"aaa")
     blobs["s-b"] = ("b.txt", b"bbb")
-    library.shelve(_source("s-a", "甲"), domain="Sai", topic="甲")
-    library.shelve(_source("s-b", "乙"), domain="Sai", topic="甲")
+    _put(library, _source("s-a", "甲"), "Sai")
+    _put(library, _source("s-b", "乙"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     library.withdraw("s-b", reason="off")
     other = Library(OTHER, root=tmp_path / "other-knowledge", staging_root=tmp_path / "other-staging")
-    other.shelve(_source("s-z", "別處"), domain="Sai", topic="甲")
+    other.add(_source("s-z", "別處"))
     with zipfile.ZipFile(io.BytesIO(export.zip_bytes())) as archive:
         names = archive.namelist()
-        assert names == ["01_Sai/01_甲/a.txt"]
-        assert archive.read("01_Sai/01_甲/a.txt") == b"aaa"
-    assert _files(root) == {"01_Sai/01_甲/a.txt": b"aaa"}
+        assert names == ["01_Sai/a.txt"]
+        assert archive.read("01_Sai/a.txt") == b"aaa"
+    assert _files(root) == {"01_Sai/a.txt": b"aaa"}
 
 
 def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: Path):
@@ -270,12 +247,3 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         httpd.shutdown()
 
 
-def test_a_direct_source_sits_in_the_domain_folder(tmp_path: Path):
-    library, export, blobs = _open(tmp_path)
-    blobs["s-a"] = ("loose.txt", b"loose")
-    library.shelve(_source("s-a", "散"), domain="Sai", topic="甲")
-    root = tmp_path / "out"
-    export.update(enabled=True, path=str(root))
-    library.reshelve("s-a", domain="Sai", topic="")
-    assert (root / "01_Sai" / "loose.txt").read_bytes() == b"loose"
-    assert not (root / "01_Sai" / "01_甲").exists()

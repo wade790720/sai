@@ -1,0 +1,184 @@
+"""The primary region of a source is derived from the one classification (regions and placements).
+
+The five cases of the single-classification report, section 1.2: automatic placement, a renamed region,
+an Owner move, a source in two regions, and a source with no placement.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
+from sai.cognition.universe import UniverseRef
+from sai.jsonl_store import append_jsonl_line
+from sai.knowledge.models import Source, SourceKind
+from sai.runtime.core import SaiCore
+from sai.runtime.domain_candidate import DomainObservation, SupportKind
+from sai.runtime.domain_placement import PlacementObservation
+from sai.vocabulary import REJECTED_STATUS
+
+WS = "workspace.local-default"
+
+
+@pytest.fixture()
+def core() -> SaiCore:
+    return SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS)
+
+
+def _region(core: SaiCore, label: str):
+    return core.domain_candidates.form_or_reinforce(workspace_id=WS, label=label, observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True))
+
+
+def _source(core: SaiCore, sid: str, title: str) -> str:
+    core.library.add(Source(id=sid, source_kind=SourceKind.ARTICLE, title=title))
+    return sid
+
+
+def _place(core: SaiCore, ref: str, region_id: str, *observations: str) -> None:
+    """Region formation's automatic write: one observation per independent source."""
+    for obs in observations:
+        core.domain_placements.record_or_reinforce(workspace_id=WS, knowledge_ref=ref, domain_ref=region_id,
+                                                   observation=PlacementObservation(
+                                                       support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
+                                                       observation_ref=obs, reason="formation"))
+
+
+def _concept(core: SaiCore, title: str, sid: str) -> str:
+    return core.growth.candidates.append(KnowledgeCandidate(
+        kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title=title, source_refs=[sid])).id
+
+
+def _groups(core: SaiCore) -> dict:
+    return {g["name"]: [s["id"] for s in g["sources"]] for g in core.library.tree()["groups"]}
+
+
+def _graph_regions(core: SaiCore) -> dict:
+    return core.world_graph.build()["source_regions"]
+
+
+def test_automatic_placement_through_a_concept(core):
+    pricing = _region(core, "定價")
+    sid = _source(core, "source.ingest.a", "A")
+    _place(core, _concept(core, "定價概念", sid), pricing.id, "source:a")
+    assert core.library.page(sid)["primary_region"] == {"id": pricing.id, "name": "定價"}
+    assert _groups(core) == {"定價": [sid], "未歸屬": []}
+    assert _graph_regions(core)[sid] == {"primary_region_id": pricing.id, "other_region_ids": []}
+    assert [row["id"] for row in core.library.list_sources(region_id=pricing.id)] == [sid]
+
+
+def test_region_rename_shows_one_name_in_the_library_and_the_star_map(core):
+    growth = _region(core, "成長")
+    sid = _source(core, "source.ingest.b", "B")
+    _place(core, sid, growth.id, "source:b")
+    core.domain_candidates.set_display_name(growth.id, name="成長策略")
+
+    graph = core.world_graph.build()
+    star_map_name = next(d["display_name"] for d in graph["domains"] if d["id"] == growth.id)
+    assert star_map_name == "成長策略"
+    assert graph["source_regions"][sid]["primary_region_id"] == growth.id
+    assert core.library.tree()["groups"][0]["name"] == star_map_name
+    assert core.library.page(sid)["primary_region"]["name"] == star_map_name
+    assert core.library.list_sources()[0]["primary_region"]["name"] == star_map_name
+
+
+def test_owner_move_is_one_placement_and_detaches_the_previous_owner_one(core):
+    pricing, project, other = _region(core, "定價"), _region(core, "我的專案"), _region(core, "行銷")
+    sid = _source(core, "source.ingest.c", "C")
+    _place(core, sid, pricing.id, "source:c1", "source:c2", "source:c3")  # automatic, strong support
+
+    first = core.library.move_to_region(sid, project.id)
+    assert first["detached"] is None  # the old primary was automatic: it stays as support
+    assert core.library.page(sid)["primary_region"]["id"] == project.id
+    assert [r["id"] for r in core.library.page(sid)["other_regions"]] == [pricing.id]
+
+    second = core.library.move_to_region(sid, other.id)
+    assert second["detached"] == first["placement"]["id"]
+    assert core.domain_placements.get(first["placement"]["id"]).lifecycle == REJECTED_STATUS
+    assert core.library.page(sid)["primary_region"]["id"] == other.id
+    assert _groups(core)["行銷"] == [sid]
+    owner_rows = [p for p in core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=sid)
+                  if p.lifecycle != REJECTED_STATUS and any(r.startswith("manual:") for r in p.observation_refs)]
+    assert [p.domain_ref for p in owner_rows] == [other.id]
+    assert _graph_regions(core)[sid]["primary_region_id"] == other.id
+
+    again = core.library.move_to_region(sid, other.id)  # already there: nothing new is written
+    assert again["detached"] is None and again["placement"]["id"] == second["placement"]["id"]
+    with pytest.raises(ValueError, match="region_not_found"):
+        core.library.move_to_region(sid, "dom_missing")
+    assert core.library.move_to_region("source.ingest.nobody", other.id) is None
+
+
+def test_a_source_in_two_regions_takes_the_most_support_and_a_tie_takes_the_oldest(core):
+    pricing, growth = _region(core, "定價"), _region(core, "成長")
+    sid = _source(core, "source.ingest.e", "E")
+    concept = _concept(core, "兩邊都談", sid)
+    _place(core, concept, growth.id, "source:e1", "source:e2")
+    _place(core, sid, pricing.id, "source:e3")
+    page = core.library.page(sid)
+    assert page["primary_region"]["id"] == growth.id
+    assert [r["id"] for r in page["other_regions"]] == [pricing.id]
+
+    tie = _source(core, "source.ingest.f", "F")
+    _place(core, tie, growth.id, "source:f1")
+    _place(core, tie, pricing.id, "source:f2")
+    assert core.library.page(tie)["primary_region"]["id"] == pricing.id  # created first
+    assert _graph_regions(core)[tie] == {"primary_region_id": pricing.id, "other_region_ids": [growth.id]}
+
+
+def test_no_placement_is_unplaced_and_unplaced_is_never_stored(core):
+    _region(core, "定價")
+    sid = _source(core, "source.ingest.g", "G")
+    assert core.library.page(sid)["primary_region"] is None
+    assert core.library.tree()["groups"][-1] == {"region_id": None, "name": "未歸屬", "count": 1,
+                                                 "sources": [{"id": sid, "title": "G"}]}
+    assert _graph_regions(core)[sid] == {"primary_region_id": None, "other_region_ids": []}
+    assert "未歸屬" not in core.library.file.read_text(encoding="utf-8")
+    assert [d.label for d in core.domain_candidates.list_all(workspace_id=WS)] == ["定價"]
+
+
+def test_a_rejected_region_and_a_detached_placement_place_nothing(core):
+    gone, kept = _region(core, "舊"), _region(core, "新")
+    sid = _source(core, "source.ingest.h", "H")
+    _place(core, sid, gone.id, "source:h1", "source:h2")
+    _place(core, sid, kept.id, "source:h3")
+    core.domain_candidates.reject(gone.id, reason="不用")
+    assert core.library.page(sid)["primary_region"]["id"] == kept.id
+    placement = core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=sid)
+    core.domain_placements.detach(next(p.id for p in placement if p.domain_ref == kept.id))
+    assert core.library.page(sid)["primary_region"] is None
+
+
+def test_old_shelf_rows_still_load(core, tmp_path: Path):
+    """Version-1 rows carry domain and topic; they load, keep the Owner's name, and classify nothing."""
+    pricing = _region(core, "定價")
+    library = core.library
+    library._cache["source.ingest.old"] = Source(id="source.ingest.old", source_kind=SourceKind.ARTICLE, title="原名")
+    library.file.parent.mkdir(parents=True, exist_ok=True)
+    for row in ({"source_id": "source.ingest.old", "domain": "未分類", "topic": "檔案", "by": "sai",
+                 "at": "2026-10-01T00:00:00+00:00", "reason": "intake"},
+                {"source_id": "source.ingest.old", "domain": "我的", "topic": "", "by": "owner",
+                 "at": "2026-10-02T00:00:00+00:00", "reason": "rename", "title": "主人取的名"}):
+        append_jsonl_line(library.file, json.dumps(row, ensure_ascii=False))
+    _place(core, "source.ingest.old", pricing.id, "source:old")
+
+    assert library.page("source.ingest.old")["title"] == "主人取的名"
+    assert library.page("source.ingest.old")["primary_region"]["name"] == "定價"
+    assert _groups(core) == {"定價": ["source.ingest.old"], "未歸屬": []}
+    assert library.add("source.ingest.old") is not None
+    assert len(library.file.read_text(encoding="utf-8").splitlines()) == 2  # known source: no new row
+
+
+def test_a_same_bytes_copy_does_not_take_the_first_copys_owner_placement(core):
+    first_region, second_region = _region(core, "First"), _region(core, "Second")
+    v1 = _source(core, "source.ingest.v1", "V1")
+    core.library.add(Source(id="source.ingest.c2", source_kind=SourceKind.ARTICLE, title="C2",
+                            metadata={"same_bytes_as": v1}))
+    core.library.move_to_region(v1, first_region.id)
+    moved = core.library.move_to_region("source.ingest.c2", second_region.id)
+    assert moved["detached"] is None  # the first copy's Owner placement is not the copy's
+    assert core.library.page(v1)["primary_region"]["id"] == first_region.id
+    assert core.library.page("source.ingest.c2")["primary_region"]["id"] == second_region.id

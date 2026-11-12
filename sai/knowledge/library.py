@@ -1,7 +1,8 @@
-"""Workspace library shelves (KNOWLEDGE-LIBRARY-001).
+"""Workspace library: the imported originals of one Workspace.
 
-One current shelf per source, always domain → topic → source. The shelf file
-is append-only. The latest row wins, except a `by: owner` row stays current
+`shelves.jsonl` is append-only. It records that a source is in the library, the Owner's display
+name and `withdrawn`. It stores no classification: a source's region (主區域) is derived at read
+time from the regions and placements (`sai.knowledge.primary_region`). Owner rows stay current
 no matter what `by: sai` writes afterwards. Originals are not modified.
 """
 
@@ -20,12 +21,14 @@ from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.models import Source, SourceKind
+from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.text_fold import fold_script
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 
-UNCLASSIFIED = "未分類"
-_BY = frozenset({"sai", "owner"})
+#: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
+#: `domain` and `topic` are no longer read by the library.
+SHELF_VERSION = 2
 _SOURCE_PREFIX = "source.ingest."
 
 
@@ -55,7 +58,7 @@ def _run_id(source_id: str) -> Optional[str]:
 
 
 def _declared_workspace(source: Any) -> Optional[str]:
-    """Workspace named on a Source handed to shelve(). Disk reads use the manifest."""
+    """Workspace named on a Source handed to add(). Disk reads use the manifest."""
     notes = str(getattr(source, "notes", None) or "")
     marker = "requested_destination="
     for part in notes.split(";"):
@@ -95,38 +98,14 @@ def _public_figures(figures: Any) -> list[dict[str, Any]]:
     return published
 
 
-def kind_topic(source: Any) -> str:
-    """Topic for a source that did not arrive inside a collection folder."""
-    kind = getattr(source, "source_kind", None)
-    value = kind.value if isinstance(kind, SourceKind) else str(kind or "")
-    meta = getattr(source, "metadata", None) or {}
-    provider = str(meta.get("provider") or meta.get("source_provider") or "").upper()
-    uri = str(getattr(source, "uri", None) or "")
-    if value in ("VIDEO", "TRANSCRIPT") or provider == "YOUTUBE":
-        return "影片"
-    if value == "WEBSITE" or provider in ("WEB", "NOTION") or uri.lower().startswith(("http://", "https://")):
-        return "網址"
-    return "檔案"
-
-
-def topic_for(source: Any) -> str:
-    """Collection path `a/b/c/file` is the single topic `a/b/c`, never nested shelves."""
+def source_folder(source: Any) -> str:
+    """The folder the original was imported from (來源資料夾). A fact about the original, not a class."""
     meta = getattr(source, "metadata", None) or {}
     path = str(meta.get("collection_path") or "").replace("\\", "/")
-    if path:
-        parent = posixpath.dirname(path).strip("/")
-        if parent and parent != ".":
-            label = _one_label(parent)
-            if label:
-                return label
-    folder = _one_label(meta.get("collection_folder") or "")
-    if folder:
-        return folder
-    # A dropped folder whose files sit at its top: the folder itself is the topic (LIBRARY-REORG-001 item 7).
-    root = _one_label(meta.get("collection_root") or "")
-    if root:
-        return root
-    return kind_topic(source)
+    parent = posixpath.dirname(path).strip("/") if path else ""
+    if parent and parent != ".":
+        return _one_label(parent)
+    return _one_label(meta.get("collection_folder") or "") or _one_label(meta.get("collection_root") or "")
 
 
 def _mentioned(obj: Any, found: set[str]) -> None:
@@ -141,7 +120,7 @@ def _mentioned(obj: Any, found: set[str]) -> None:
 
 
 class Library:
-    """The shelves of one Workspace. A foreign source id is simply absent."""
+    """The library of one Workspace. A foreign source id is simply absent."""
 
     def __init__(
         self,
@@ -160,8 +139,6 @@ class Library:
         self.workspace_id = workspace_id
         self.root = Path(root)
         self.file = safe_scope_dir(self.root, workspace_id) / "library" / "shelves.jsonl"
-        # Owner order. A missing file means first-shelved order, with 未分類 last.
-        self.order_file = self.file.parent / "order.jsonl"
         self.knowledge = knowledge
         self.placements = placements
         self.domains = domains
@@ -187,17 +164,17 @@ class Library:
             logging.getLogger(__name__).exception("archive export")
 
     def on_staged(self, run: Any, *, workspace_id: str) -> Optional[dict[str, Any]]:
-        """Shelve a collection item that just staged. Called before activation."""
+        """Record a collection item that just staged. Called before activation."""
         if workspace_id != self.workspace_id:
             return None
         art = Path(str(getattr(run, "artifact_dir", "") or ""))
         source = self._read_bundle_file(art / "staged_bundle.yaml")
         if source is None:
             return None
-        return self.shelve(source, by="sai", reason="intake")
+        return self.add(source, reason="intake")
 
     def on_promoted(self, bundle: Any) -> list[dict[str, Any]]:
-        """Shelve again after promote, so a placement written by growth can move the shelf."""
+        """Record each promoted source that the library does not know yet."""
         scope = getattr(bundle, "scope", None)
         if getattr(scope, "id", None) != self.workspace_id:
             return []
@@ -205,172 +182,70 @@ class Library:
         kind_value = kind.value if hasattr(kind, "value") else str(kind or "")
         if kind_value != "workspace":
             return []
-        placed = []
+        added = []
         for source in getattr(bundle, "sources", None) or []:
-            row = self.shelve(source, by="sai", reason="promote")
+            row = self.add(source, reason="promote")
             if row is not None:
-                placed.append(row)
-        return placed
+                added.append(row)
+        return added
 
-    def shelve(
-        self,
-        source: Any,
-        *,
-        by: str = "sai",
-        reason: str = "",
-        domain: Optional[str] = None,
-        topic: Optional[str] = None,
-    ) -> Optional[dict[str, Any]]:
-        """Sai's write. An existing owner row is left untouched and nothing is appended."""
-        if by not in _BY:
-            raise ValueError("by must be sai or owner")
+    def add(self, source: Any, *, reason: str = "") -> Optional[dict[str, Any]]:
+        """Put a source in the library. A source that already has a row is left as it is."""
         with self._lock:
-            row = self._shelve_locked(source, by=by, reason=reason, domain=domain, topic=topic)
-        # A caller that already holds the shelf lock (rename) publishes once, after it releases it.
-        if row is not None and not getattr(self._archive_local, "defer", False):
+            record = source if not isinstance(source, str) else self._find_source(source)
+            if record is None or not self._belongs(record):
+                return None
+            self._cache[record.id] = record
+            current = self._current(record.id)
+            if current is not None:
+                return current
+            row = self._append(record.id, by="sai", reason=reason)
+        if not getattr(self._archive_local, "defer", False):
             self._publish_archive()
         return row
 
-    def _shelve_locked(
-        self,
-        source: Any,
-        *,
-        by: str,
-        reason: str,
-        domain: Optional[str],
-        topic: Optional[str],
-    ) -> Optional[dict[str, Any]]:
-        record = source if not isinstance(source, str) else self._find_source(source)
-        if record is None or not self._belongs(record):
-            return None
-        self._cache[record.id] = record
-        if by == "owner":
-            label_domain = _one_label(domain)
-            label_topic = _one_label(topic)
-            if not label_domain or not label_topic:
-                raise ValueError("domain_and_topic_required")
-            return self._append(record.id, domain=label_domain, topic=label_topic, by="owner", reason=reason)
-        current = self._current(record.id)
-        if current is not None and current.get("by") == "owner":
-            return current
-        label_domain = _one_label(domain) if domain is not None else self.domain_name(record.id, record)
-        label_topic = _one_label(topic) if topic is not None else topic_for(record)
-        if not label_domain:
-            label_domain = UNCLASSIFIED
-        if not label_topic:
-            label_topic = kind_topic(record)
-        if (
-            current is not None
-            and current.get("domain") == label_domain
-            and current.get("topic") == label_topic
-        ):
-            return current
-        return self._append(record.id, domain=label_domain, topic=label_topic, by="sai", reason=reason)
-
     def withdraw(self, source_id: str, *, reason: str) -> Optional[dict[str, Any]]:
-        """The Owner took a shelved source off the library. Append-only: a later row hides it."""
+        """The Owner took a source off the library. Append-only: a later row hides it."""
         with self._lock:
             current = self._current(source_id)
             if current is None or current.get("withdrawn"):
                 return current
-            row = self._append(source_id, domain=str(current.get("domain") or UNCLASSIFIED),
-                               topic=str(current.get("topic") or ""), by="owner", reason=reason, withdrawn=True)
+            row = self._append(source_id, by="owner", reason=reason, withdrawn=True)
         self._publish_archive()
         return row
 
-    def reshelve(self, source_id: str, *, domain: str, topic: str = "") -> Optional[dict[str, Any]]:
-        """Owner move. Unknown here, including another Workspace's id, is None.
+    def move_to_region(self, source_id: str, region_id: str) -> Optional[dict[str, Any]]:
+        """The Owner moves a source: one Owner placement on the region.
 
-        An empty topic puts the source directly under the domain (Owner 2026-10-28).
+        When the old primary region was also an Owner placement, that placement is detached,
+        so one source never holds two Owner placements. None when the source is unknown here.
         """
-        from sai.knowledge.library_reorg import MAX_LABEL, shelf_full
-
-        label_domain = _one_label(domain)
-        label_topic = _one_label(topic)
-        if not label_domain:
-            raise ValueError("domain_required")
-        if len(label_domain) > MAX_LABEL or len(label_topic) > MAX_LABEL:
-            raise ValueError("name_too_long")
+        if self.placements is None or self.domains is None:
+            raise ValueError("regions_unavailable")
+        region = self.domains.get(str(region_id or ""))
+        if region is None or region.workspace_id != self.workspace_id or region.lifecycle == REJECTED_STATUS:
+            raise ValueError("region_not_found")
         with self._lock:
             if not self._visible(source_id):
                 return None
-            full = shelf_full(self, label_domain, label_topic)
-            if full:
-                raise ValueError(full)
-            before = self._current(source_id)
-            row = self._append(source_id, domain=label_domain, topic=label_topic, by="owner", reason="owner")
-            if not before or (before.get("domain"), before.get("topic")) != (label_domain, label_topic):
-                self._record_move(row)
+            if self._current(source_id) is None:
+                self.add(source_id, reason="move")
+            index = self.region_index()
+            before = index.owner_placement.get(source_id)
+            if before is not None and index.primary.get(source_id) == region.id:
+                return {"placement": self.placements.get(before).to_safe_dict(), "detached": None}
+            placement = self.placements.attach(workspace_id=self.workspace_id, knowledge_ref=source_id,
+                                               domain_ref=region.id, by="owner", reason="moved in the library")
+            detached = self.placements.detach(before, by="owner", reason="moved in the library") if before else None
+            record_change(
+                LIBRARY_RESTRUCTURED, subject_kind="source", subject_id=source_id,
+                summary=f"Moved to {region.display_name or region.label}", tenant_id=self.workspace_id,
+            )
         self._publish_archive()
-        return row
-
-    def set_order(self, *, kind: str, domain: str, topic: str = "", ids: Any) -> dict[str, Any]:
-        """Remember the Owner's order. The same order writes nothing again.
-
-        `kind` is `topics` (names inside one domain; `topic` stays empty) or `sources`
-        (ids on one shelf, including an empty topic for sources directly under the domain).
-        """
-        from sai.knowledge.library_order import ORDER_VERSION, clean_ids
-
-        if kind not in ("topics", "sources"):
-            raise ValueError("kind")
-        label_domain = _one_label(domain)
-        label_topic = "" if kind == "topics" else _one_label(topic)
-        if not label_domain:
-            raise ValueError("domain_required")
-        wanted = clean_ids(kind, ids)
-        with self._lock:
-            if kind == "topics":
-                allowed = set(self._topic_names(label_domain))
-            else:
-                allowed = set(self._shelf_ids(label_domain, label_topic))
-            ordered = [item for item in wanted if item in allowed]
-            if not ordered:
-                raise ValueError("order_empty")
-            same = self._orders().get((kind, label_domain, label_topic)) == ordered
-            row = {
-                "v": ORDER_VERSION, "kind": kind, "domain": label_domain,
-                "topic": label_topic, "ids": ordered, "by": "owner",
-            }
-            if not same:
-                row["at"] = _now()
-                self.order_file.parent.mkdir(parents=True, exist_ok=True)
-                append_jsonl_line(self.order_file, json.dumps(row, ensure_ascii=False))
-        if not same:
-            self._publish_archive()
-        return row
-
-    def _orders(self) -> dict[tuple[str, str, str], list[str]]:
-        from sai.knowledge.library_order import read_orders
-
-        rows, _stats = read_jsonl_safe(self.order_file)
-        return read_orders(rows)
-
-    def _topic_names(self, domain: str) -> list[str]:
-        index = self._lineage_index()
-        hidden = index["hidden"] | index["superseded"]
-        found: list[str] = []
-        for source_id, row in self._current_map().items():
-            if row.get("withdrawn") or source_id in hidden or str(row.get("domain") or "") != domain:
-                continue
-            topic = str(row.get("topic") or "")
-            if topic and topic not in found:
-                found.append(topic)
-        return found
-
-    def _shelf_ids(self, domain: str, topic: str) -> list[str]:
-        index = self._lineage_index()
-        hidden = index["hidden"] | index["superseded"]
-        found: list[str] = []
-        for source_id, row in self._current_map().items():
-            if row.get("withdrawn") or source_id in hidden:
-                continue
-            if str(row.get("domain") or "") == domain and str(row.get("topic") or "") == topic:
-                found.append(source_id)
-        return found
+        return {"placement": placement.to_safe_dict(), "detached": detached.id if detached else None}
 
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
-        """Owner rename of the display name. The shelf stays; the original title is untouched.
+        """Owner rename of the display name. The original title is untouched.
 
         Returns {"shelf": row, "old_title": name before} or None when the source is unknown here.
         """
@@ -387,14 +262,13 @@ class Library:
                 if not self._visible(source_id):
                     return None
                 old = self.display_title(source_id)
-                row = self._current(source_id) or self.shelve(source_id, by="sai", reason="rename")
+                row = self._current(source_id) or self.add(source_id, reason="rename")
                 if row is None:
                     return None
                 if label == old:
                     result: Optional[dict[str, Any]] = {"shelf": row, "old_title": None}
                 else:
-                    new = self._append(source_id, domain=str(row["domain"]), topic=str(row["topic"]),
-                                       by="owner", reason="rename", title=label)
+                    new = self._append(source_id, by="owner", reason="rename", title=label)
                     result = {"shelf": new, "old_title": old}
         finally:
             self._archive_local.defer = False
@@ -402,24 +276,25 @@ class Library:
         return result
 
     def place(self, source_id: str, *, domain: str, topic: str, title: str, reason: str) -> Optional[dict[str, Any]]:
-        """An Owner-approved proposal: shelf and display name in one owner row. The original is untouched."""
+        """An Owner-approved reorg proposal: display name in one owner row. The original is untouched.
+
+        shortcut: the row still carries the proposal's `domain` and `topic`, read only by the reorg
+        flow's own view (library_reorg.shelf_rows); the library ignores them. Delete with that flow.
+        """
         label_domain, label_topic, label_title = _one_label(domain), _one_label(topic), _one_label(title)
         if not label_domain or not label_topic:
             raise ValueError("domain_and_topic_required")
         with self._lock:
             if not self._visible(source_id):
                 return None
-            row = self._append(source_id, domain=label_domain, topic=label_topic, by="owner",
-                               reason=reason, title=label_title or None)
-            self._record_move(row)
+            row = self._append(source_id, by="owner", reason=reason, title=label_title or None,
+                               legacy={"domain": label_domain, "topic": label_topic})
+            record_change(
+                LIBRARY_RESTRUCTURED, subject_kind="source", subject_id=source_id,
+                summary=f"Moved to {label_domain} / {label_topic}", tenant_id=self.workspace_id,
+            )
         self._publish_archive()
         return row
-
-    def _record_move(self, row: dict[str, Any]) -> None:
-        record_change(
-            LIBRARY_RESTRUCTURED, subject_kind="source", subject_id=str(row["source_id"]),
-            summary=f"Moved to {row['domain']} / {row['topic']}".rstrip(" /"), tenant_id=self.workspace_id,
-        )
 
     def display_title(self, source_id: str, source: Any = None, titles: Optional[dict[str, Any]] = None) -> str:
         """The last Owner-approved display name, else the source title. Later moves keep it."""
@@ -448,97 +323,45 @@ class Library:
                 found.setdefault(alias.source_id, []).append(alias.alias)
         return found
 
-    def tree(self) -> dict[str, Any]:
-        from sai.knowledge.library_order import place
-        from sai.knowledge.topics import TopicRegistry
+    def region_index(self, shelves: Optional[dict[str, dict[str, Any]]] = None) -> RegionIndex:
+        """The primary region of every source in the library, built once from the one classification."""
+        shelves = self._current_map() if shelves is None else shelves
+        keyed = [(sid, _refs(sid, self._find_source(sid))) for sid, row in shelves.items() if not row.get("withdrawn")]
+        resolver = KeyResolver(find=self._find_source)
+        return build_region_index(self.workspace_id, keyed, domains=self.domains, placements=self.placements,
+                                  candidates=self.candidates, candidate_refs=resolver.candidate_refs)
 
-        orders = self._orders()
-        registry = TopicRegistry.for_library(self)
-        topic_rows = registry.rows()
-        titles = self._owner_titles()
-        # LIB-IDEAL-002: counts are document roots, so one document counts once on a topic and
-        # once in a domain, even when the Owner keeps a copy on another shelf of it.
-        groups: dict[tuple[str, str], set[str]] = {}
-        loose: dict[str, list[dict[str, Any]]] = {}
-        rows = self._rows()
+    def _catalog(self, rows: list[dict[str, Any]]) -> tuple[list[str], dict[str, dict[str, Any]], dict[str, Any], RegionIndex]:
+        """Visible ids in arrival order, the current rows, the document index and the region index."""
         shelves = self._current_map(rows)
         index = self._lineage_index()
-        domain_order, topic_order, source_order = self._shelved_order(rows, shelves, index["hidden"])
-        for source_id, row in shelves.items():
-            if row.get("withdrawn"):
-                continue
-            if source_id in index["hidden"]:
-                continue  # an older version or a same-bytes copy on the same shelf is not another entry
-            key = (str(row["domain"]), str(row["topic"]))
-            if not key[1]:  # Owner 2026-10-28: a source directly under a domain shows in the tree like a file
-                loose.setdefault(key[0], []).append({"id": source_id, "title": self.display_title(source_id, titles=titles)})
-            groups.setdefault(key, set()).add(index["roots"].get(source_id, source_id))
-        by_domain: dict[str, list[dict[str, Any]]] = {}
-        direct: dict[str, int] = {}
-        roots_in: dict[str, set[str]] = {}
-        for (domain, topic), roots in groups.items():
-            by_domain.setdefault(domain, [])
-            roots_in.setdefault(domain, set()).update(roots)
-            if not topic:  # directly under the domain, not a topic of its own
-                direct[domain] = len(roots)
-                continue
-            # A read-only lookup: a topic with no registry row yet shows null and gets no id here.
-            by_domain[domain].append({"topic": topic, "count": len(roots),
-                                      "topic_id": registry.lookup(topic_rows, domain, topic)})
-        domains = []
-        for domain in domain_order:
-            if domain not in by_domain:
-                continue
-            rank = {name: i for i, name in enumerate(topic_order.get(domain, []))}
-            topics = sorted(by_domain[domain], key=lambda item: (rank.get(item["topic"], 10**9), item["topic"]))
-            saved_topics = orders.get(("topics", domain, ""))
-            if saved_topics:
-                topics = place(topics, saved_topics, lambda item: item["topic"])
-            arrived = {sid: i for i, sid in enumerate(source_order.get((domain, ""), []))}
-            direct_sources = sorted(loose.get(domain, []), key=lambda item: (arrived.get(item["id"], 10**9), item["title"]))
-            saved_sources = orders.get(("sources", domain, ""))
-            if saved_sources:
-                direct_sources = place(direct_sources, saved_sources, lambda item: item["id"])
-            domains.append({"domain": domain, "direct": direct.get(domain, 0),
-                            "direct_sources": direct_sources, "count": len(roots_in[domain]), "topics": topics})
-        return {"domains": domains}
+        ids = [sid for sid, row in shelves.items() if not row.get("withdrawn")]
+        return ids, shelves, index, self.region_index(shelves)
 
-    def _shelved_order(
-        self,
-        rows: list[dict[str, Any]],
-        shelves: dict[str, dict[str, Any]],
-        hidden: set[str],
-    ) -> tuple[list[str], dict[str, list[str]], dict[tuple[str, str], list[str]]]:
-        """Domains, topics, and source ids in the order each arrived on its current shelf.
+    def tree(self) -> dict[str, Any]:
+        """Region groups, then the 未歸屬 group last. Counts are document roots (LIB-IDEAL-002).
 
-        未分類 is last. A hidden or withdrawn source does not open a shelf.
+        Regions are ordered by how many documents they hold, then by creation. A region with no
+        source still shows, so the Library and the star map list the same regions.
         """
-        seen: set[str] = set()
-        domains: list[str] = []
-        topics: dict[str, list[str]] = {}
-        sources: dict[tuple[str, str], list[str]] = {}
-        for row in rows:
-            sid = str(row["source_id"])
-            now = shelves.get(sid)
-            if now is None or now.get("withdrawn") or sid in seen:
-                continue
-            if (str(row.get("domain") or ""), str(row.get("topic") or "")) != (
-                str(now.get("domain") or ""), str(now.get("topic") or ""),
-            ):
-                continue
-            seen.add(sid)
-            if sid in hidden:
-                continue
-            domain = str(now.get("domain") or "")
-            topic = str(now.get("topic") or "")
-            if domain not in domains:
-                domains.append(domain)
-            if topic and topic not in topics.setdefault(domain, []):
-                topics[domain].append(topic)
-            sources.setdefault((domain, topic), []).append(sid)
-        if UNCLASSIFIED in domains:
-            domains = [name for name in domains if name != UNCLASSIFIED] + [UNCLASSIFIED]
-        return domains, topics, sources
+        rows = self._rows()
+        ids, _shelves, index, regions = self._catalog(rows)
+        titles = self._owner_titles(rows)
+        members: dict[Optional[str], list[str]] = {}
+        for sid in ids:
+            if sid not in index["hidden"]:
+                members.setdefault(regions.primary.get(sid), []).append(sid)
+
+        def group(region_id: Optional[str], name: str) -> dict[str, Any]:
+            sids = members.get(region_id, [])
+            return {"region_id": region_id, "name": name,
+                    "count": len({index["roots"].get(sid, sid) for sid in sids}),
+                    "sources": [{"id": sid, "title": self.display_title(sid, titles=titles)} for sid in sids]}
+
+        rank = {dom_id: i for i, dom_id in enumerate(regions.names)}
+        groups = sorted((group(dom_id, name) for dom_id, name in regions.names.items()),
+                        key=lambda g: (-g["count"], rank[g["region_id"]]))
+        return {"groups": [*groups, group(None, UNPLACED)]}
 
     def earliest_shelved_at(self) -> Optional[str]:
         rows = self._rows()
@@ -546,10 +369,11 @@ class Library:
         stamps = [str(row["at"]) for row in rows if row.get("at") and str(row["source_id"]) not in gone]
         return min(stamps) if stamps else None
 
-    def list_sources(self, *, domain: str = "", topic: str = "", q: str = "") -> list[dict[str, Any]]:
-        """Search matches the display name, the original title, an alias (an old name), or the text."""
-        want_domain = _one_label(domain)
-        want_topic = _one_label(topic)
+    def list_sources(self, *, region_id: str = "", q: str = "") -> list[dict[str, Any]]:
+        """Arrival order. `region_id` keeps the sources whose primary region it is.
+
+        Search matches the display name, the original title, an alias (an old name), or the text.
+        """
         # INGEST-CLEAN-001: Traditional and Simplified match each other; what is shown stays as written.
         query = fold_script(q).casefold().strip()
         active = self._active_ids()
@@ -559,22 +383,16 @@ class Library:
         # Search also finds a hidden same-bytes copy, by its own name or path only (its text is the
         # first copy's, which search already finds).
         rows = self._rows()
-        shelves = self._current_map(rows)
-        index = self._lineage_index()
+        ids, shelves, index, regions = self._catalog(rows)
         shared = self._list_context(rows)
-        _domains, _topics, source_order = self._shelved_order(rows, shelves, index["hidden"])
-        rank = {sid: i for i, sid in enumerate(sid for ids in source_order.values() for sid in ids)}
-        for source_id, row in shelves.items():
-            if row.get("withdrawn"):
-                continue
+        shared["regions"] = regions
+        for source_id in ids:
             if source_id in index["superseded"] or (source_id in index["hidden"] and not query):
                 continue
-            if want_domain and row["domain"] != want_domain:
-                continue
-            if want_topic and row["topic"] != want_topic:
+            if region_id and regions.primary.get(source_id) != region_id:
                 continue
             source = self._find_source(source_id)
-            item = self._list_item(source_id, row, source, active, shared)
+            item = self._list_item(source_id, shelves[source_id], source, active, shared)
             if query:
                 names = [item["title"], item["original_title"], *aliases.get(source_id, [])]
                 if source_id in index["hidden"]:
@@ -586,16 +404,36 @@ class Library:
                 if not by_name and query not in fold_script(self._text(source_id)).casefold():
                     continue
             found.append(item)
-        found.sort(key=lambda item: (rank.get(item["id"], 10**9), item["title"].casefold(), item["id"]))
-        from sai.knowledge.library_order import apply_source_order
+        return found
 
-        return apply_source_order(found, self._orders())
+    def topic_key(self, source_id: str) -> Optional[tuple[str, str]]:
+        """(primary region name or 未歸屬, source folder) for the claim topic registry; None without a folder.
+
+        shortcut: the library stores no topics; this derives the pair the old shelf copied, so claim
+        topic links keep working until claims read regions directly.
+        """
+        if not self._visible(source_id):
+            return None
+        folder = source_folder(self._find_source(source_id))
+        if not folder:
+            return None
+        index = self.region_index()
+        primary = index.primary.get(source_id)
+        return (index.names[primary] if primary else UNPLACED, folder)
+
+    def content_hash(self, source_id: str) -> Optional[str]:
+        """The content hash of a visible source, without building its page."""
+        if not self._visible(source_id):
+            return None
+        source = self._find_source(source_id)
+        return ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("content_hash")
 
     def page(self, source_id: str) -> Optional[dict[str, Any]]:
         if not self._visible(source_id):
             return None
         source = self._find_source(source_id)
         row = self._current(source_id)
+        regions = self.region_index()
         text = self._text(source_id).strip()
         concepts, candidates = self._grown(source_id, source)
         from sai.runtime.safe_source import safe_url
@@ -607,6 +445,7 @@ class Library:
             "id": source_id,
             "title": self.display_title(source_id, source),
             "original_title": source.title if source is not None else source_id,
+            "refs": _refs(source_id, source),
             "content_hash": meta.get("content_hash"),
             "same_bytes_as": meta.get("same_bytes_as"),
             # LIB-IDEAL-002: every version of this source, oldest first; [] when there is one.
@@ -629,9 +468,8 @@ class Library:
             "candidates": candidates,
             "citation_count": self.citation_count(source_id),
             "figures": _public_figures((getattr(source, "metadata", None) or {}).get("figures") if source is not None else None),
-            "domain": None if row is None else row["domain"],
-            "topic": None if row is None else row["topic"],
-            "by": None if row is None else row["by"],
+            **_regions(regions, source_id),
+            "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),
             "imported_at": _imported_at(source, row),
             "text_quality": _text_quality(source),
@@ -675,7 +513,7 @@ class Library:
         """The document index of this shelf state.
 
         chains: lineage -> versions, oldest first. superseded: every version but the latest.
-        hidden: superseded plus every same-bytes copy but one per shelf (the catalog leaves
+        hidden: superseded plus every same-bytes copy but one (the catalog leaves
         them out; search still finds a hidden copy). roots: id -> document root, which is the
         lineage of the id, or of the first copy it has the same bytes as. rank: id -> the
         revision it is, or copies. copies_of: first copy -> its copies. Counts use roots.
@@ -691,12 +529,12 @@ class Library:
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
         chains: dict[str, list[dict[str, Any]]] = {}
-        # (first copy, shelf) -> [(is not the first copy, order first shelved, id)]
-        copies: dict[tuple[str, str, str], list[tuple[bool, int, str]]] = {}
+        # first copy -> [(is not the first copy, order first recorded, id)]
+        copies: dict[str, list[tuple[bool, int, str]]] = {}
         firsts: dict[str, str] = {}
         lineage_of: dict[str, str] = {}
         revision_of: dict[str, int] = {}
-        shelves = self._current_map()  # keyed in the order each source was first shelved
+        shelves = self._current_map()  # keyed in the order each source was first recorded
         for order, sid in enumerate(shelves):
             source = self._find_source(sid)
             if source is None:
@@ -706,8 +544,7 @@ class Library:
             firsts[sid] = first
             lineage_of[sid] = str(meta.get("lineage") or sid)
             revision_of[sid] = int(meta.get("revision") or 1)
-            shelf = (first, str(shelves[sid]["domain"]), str(shelves[sid]["topic"]))
-            copies.setdefault(shelf, []).append((first != sid, order, sid))
+            copies.setdefault(first, []).append((first != sid, order, sid))
             chains.setdefault(lineage_of[sid], []).append({
                 "id": sid, "revision": revision_of[sid], "content_hash": meta.get("content_hash"),
                 "imported_at": _imported_at(source, None),
@@ -717,8 +554,7 @@ class Library:
             rows.sort(key=lambda row: (row["revision"], row["id"]))
             superseded.update(row["id"] for row in rows[:-1])
         hidden = set(superseded)
-        # Same bytes on one shelf are one entry: the first copy, else the earliest copy there.
-        # A copy the Owner keeps on another shelf still shows on that shelf.
+        # Same bytes are one entry: the first copy, else the earliest copy.
         for members in copies.values():
             hidden.update(sid for _copy, _at, sid in sorted(members)[1:])
         roots: dict[str, str] = {}
@@ -782,44 +618,6 @@ class Library:
             _mentioned(meta.get("post_turn_basis"), cited)
             counts.update(cited)
         return counts
-
-    def domain_name(self, source_id: str, source: Any = None) -> str:
-        """Placement for this source, else a linked concept's placement, else 未分類.
-
-        A raw domain id is never returned as the label.
-        """
-        if source is None:
-            source = self._find_source(source_id)
-        keys = set(_refs(source_id, source))
-        linked = self._linked_candidates(keys)
-        domain_ref = self._placement_domain(keys | {c.id for c in linked})
-        if not domain_ref or self.domains is None:
-            return UNCLASSIFIED
-        dom = self.domains.get(domain_ref)
-        if (
-            dom is None
-            or dom.lifecycle == REJECTED_STATUS
-            or getattr(dom, "workspace_id", None) != self.workspace_id
-        ):
-            return UNCLASSIFIED
-        label = _one_label(dom.display_name or dom.label or "")
-        return label or UNCLASSIFIED
-
-    def _placement_domain(self, refs: set[str]) -> Optional[str]:
-        if self.placements is None:
-            return None
-        found = []
-        seen: set[str] = set()
-        for ref in refs:
-            for placement in self.placements.for_knowledge(workspace_id=self.workspace_id, knowledge_ref=ref):
-                if placement.lifecycle == REJECTED_STATUS or placement.id in seen:
-                    continue
-                seen.add(placement.id)
-                found.append(placement)
-        if not found:
-            return None
-        found.sort(key=lambda placement: (placement.last_observed_at or "", placement.id))
-        return found[-1].domain_ref
 
     def _linked_candidates(self, keys: set[str]) -> list[Any]:
         if self.candidates is None or not keys:
@@ -1010,12 +808,12 @@ class Library:
         latest.update(owners)
         return latest
 
-    def _append(self, source_id: str, *, domain: str, topic: str, by: str, reason: str,
-                title: Optional[str] = None, withdrawn: bool = False) -> dict[str, Any]:
+    def _append(self, source_id: str, *, by: str, reason: str, title: Optional[str] = None,
+                withdrawn: bool = False, legacy: Optional[dict[str, str]] = None) -> dict[str, Any]:
         row = {
+            "v": SHELF_VERSION,
             "source_id": source_id,
-            "domain": domain,
-            "topic": topic,
+            **(legacy or {}),
             "by": by,
             "at": _now(),
             "reason": " ".join(str(reason or "").split()),
@@ -1029,7 +827,7 @@ class Library:
         return row
 
     def _list_context(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
-        """What every list item needs, read once per list: shelf titles and citation counts."""
+        """What every list item needs, read once per list: display names and citation counts."""
         return {"titles": self._owner_titles(rows), "citations": self._citation_counts()}
 
     def _list_item(self, source_id: str, row: dict[str, Any], source: Optional[Source], active: set[str],
@@ -1044,10 +842,16 @@ class Library:
             "imported_at": _imported_at(source, row),
             "active": source_id in active,
             "citation_count": shared["citations"][source_id],
-            "domain": row["domain"],
-            "topic": row["topic"],
+            **_regions(shared["regions"], source_id),
+            "source_folder": source_folder(source),
             "text_quality": _text_quality(source),
         }
+
+
+def _regions(index: RegionIndex, source_id: str) -> dict[str, Any]:
+    primary = index.primary.get(source_id)
+    return {"primary_region": {"id": primary, "name": index.names[primary]} if primary else None,
+            "other_regions": [{"id": d, "name": index.names[d]} for d in index.others.get(source_id, ())]}
 
 
 def _text_quality(source: Any) -> Optional[dict[str, Any]]:
@@ -1070,4 +874,4 @@ def _imported_at(source: Any, row: Optional[dict[str, Any]]) -> Optional[str]:
     return None if row is None else row.get("at")
 
 
-__all__ = ["Library", "UNCLASSIFIED", "kind_topic", "topic_for"]
+__all__ = ["Library", "SHELF_VERSION", "source_folder"]

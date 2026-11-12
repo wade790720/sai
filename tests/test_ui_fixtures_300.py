@@ -50,7 +50,7 @@ def _counts(root: Path, monkeypatch) -> dict:
         sources = _get(base, "/v1/library/sources")
         threads = _get(base, "/v1/conversations?limit=500")
         graph = _get(base, "/v1/world/graph")["graph"]["metadata"]
-        return {"domains": len(tree["domains"]), "sources": sources["count"], "threads": threads["count"],
+        return {"domains": len(tree["groups"]) - 1, "sources": sources["count"], "threads": threads["count"],
                 "context": len(core.personal_context.list_active(limit=500)),
                 "candidates": sum(i.lifecycle == "CANDIDATE" for i in core.personal_context.list_active(limit=500)),
                 "world_domains": graph["domain_count"],
@@ -60,7 +60,7 @@ def _counts(root: Path, monkeypatch) -> dict:
                 "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"]),
                 "claims": _get(base, "/v1/claims?scope=library&status=all")["count"],
                 "disputed": _get(base, "/v1/claims?scope=library&review=disputed")["count"],
-                "topic_ids": sum(1 for d in tree["domains"] for t in d["topics"] if t.get("topic_id"))}
+                "unplaced": tree["groups"][-1]["count"]}
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -78,9 +78,9 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     world = made["world"]
     got = _counts(root, monkeypatch)
     candidates = got.pop("candidates")
-    disputed, topic_ids = got.pop("disputed"), got.pop("topic_ids")
+    disputed, unplaced = got.pop("disputed"), got.pop("unplaced")
     assert (disputed > 0) == (scenario != "empty"), "every non-empty volume holds a disputed claim for the review marks"
-    assert (topic_ids > 0) == bool(spec["claims"]), "a topic with claims carries its topic_id in the library tree"
+    assert unplaced == 0, "every fixture source has a placement, so its region is derived and none is 未歸屬"
     assert made["versions"] == (0 if scenario == "empty" else 2 if scenario == "1m" else 4)
     assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "unknowns", "claims")},
                    "world_domains": spec["domains"], "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}

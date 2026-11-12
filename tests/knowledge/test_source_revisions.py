@@ -11,6 +11,8 @@ from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
+from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_placement import DomainPlacementStore
 from tests.test_runtime_chat_003b import make_pdf, scanned_pdf
 
 WS = "workspace.local-default"
@@ -28,7 +30,8 @@ class Router:
 
 
 def _setup(tmp_path):
-    library = Library(WS, root=tmp_path / "k", staging_root=tmp_path / "s")
+    library = Library(WS, root=tmp_path / "k", staging_root=tmp_path / "s",
+                      domains=DomainCandidateStore(persist=False), placements=DomainPlacementStore(persist=False))
     service = CollectionService(root=tmp_path / "c", staging_root=tmp_path / "s")
     service.library = library
     return library, service
@@ -44,6 +47,18 @@ def _drop(service, files):
 
 def _sid(item):
     return f"source.ingest.{item['run_id']}"
+
+
+def _region(library, label):
+    """A region the Owner can move a source to."""
+    observation = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"obs-{label}",
+                                    explicit_user_named=True)
+    return library.domains.form_or_reinforce(workspace_id=WS, label=label, observation=observation).id
+
+
+def _count(library, region_id=None):
+    """The document count of one region group (None: the 未歸屬 group)."""
+    return next(g["count"] for g in library.tree()["groups"] if g["region_id"] == region_id)
 
 
 def test_pdf_segments_carry_their_page(tmp_path: Path):
@@ -119,7 +134,7 @@ def test_essence_quote_keeps_segment_and_page(tmp_path: Path):
 
 
 def _topic_of(library, sid):
-    return library.page(sid)["topic"]
+    return library.page(sid)["source_folder"]
 
 
 def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
@@ -130,11 +145,10 @@ def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
     copy = _drop(service, {"課程/別的.pdf": make_pdf(["Another file here, unrelated."])})["課程/別的.pdf"]
     assert copy["same_bytes_as"] == _sid(other)
     topic = _topic_of(library, _sid(v2))
-    listed = [item["id"] for item in library.list_sources(topic=topic)]
+    listed = essence.topic_members(library, topic)
     # The latest version and the first copy only: two documents, two entries.
     assert sorted(listed) == sorted([_sid(v2), _sid(other)])
-    count = next(t["count"] for d in library.tree()["domains"] for t in d["topics"] if t["topic"] == topic)
-    assert count == 2
+    assert _count(library) == 2
     # Older versions and copies stay reachable by id.
     assert library.page(_sid(first)) is not None and library.page(_sid(copy)) is not None
     # A topic essence reads each document once; explicit ids collapse the same way.
@@ -150,20 +164,6 @@ def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
     assert "9100" in seen[0] and "7300" not in seen[0]
     assert library.one_per_document([_sid(first), _sid(v2), _sid(other), _sid(copy)]) == [_sid(v2), _sid(other)]
     assert library.one_per_document([_sid(first)]) == [_sid(first)]  # an old version alone still opens
-
-
-def test_a_copy_on_another_shelf_still_shows_there(tmp_path: Path):
-    library, service = _setup(tmp_path)
-    same = make_pdf(["One and the same document text."])
-    first = _drop(service, {"甲/a.pdf": same, "甲/b.pdf": make_pdf(["Keeps the topic here."])})["甲/a.pdf"]
-    library.reshelve(_sid(first), domain="其他", topic="移走")  # the Owner moved the first copy
-    copy1 = _drop(service, {"甲/a.pdf": same})["甲/a.pdf"]
-    copy2 = _drop(service, {"甲/a.pdf": same})["甲/a.pdf"]
-    topic = _topic_of(library, _sid(copy1))
-    ids = [item["id"] for item in library.list_sources(topic=topic)]
-    # One entry for the document on its old shelf: the earliest copy there.
-    assert _sid(copy1) in ids and _sid(copy2) not in ids
-    assert [item["id"] for item in library.list_sources(topic="移走")] == [_sid(first)]
 
 
 def test_a_hidden_copy_is_found_and_listed_on_the_first_page(tmp_path: Path):

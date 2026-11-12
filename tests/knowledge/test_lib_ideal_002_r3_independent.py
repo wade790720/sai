@@ -17,7 +17,7 @@ from sai.knowledge.library import Library
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
 from sai.runtime.epistemics import profile_for_source
-from tests.knowledge.test_source_revisions import PAGES, WS, Router, _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, WS, Router, _count, _drop, _region, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf, scanned_pdf
 
 A = make_pdf(PAGES)
@@ -30,9 +30,8 @@ def _ids(library, **kw):
     return [i["id"] for i in library.list_sources(**kw)]
 
 
-def _shelf(library, sid):
-    p = library.page(sid)
-    return p["domain"], p["topic"]
+def _region_of(library, sid):
+    return library.page(sid)["primary_region"]
 
 
 # -- restore rules -----------------------------------------------------------------------------
@@ -54,7 +53,7 @@ def test_restore_of_a_restore_then_duplicate(tmp_path: Path):
     page = library.page(_sid(v5))
     assert [r["revision"] for r in page["revisions"]] == [1, 2, 3, 4, 5]
     assert page["revisions"][-1]["current"] and page["restored_from"] == v5["restored_from"]
-    assert _ids(library, topic=_shelf(library, _sid(v5))[1]) == [_sid(v5)]
+    assert _ids(library) == [_sid(v5)]
 
 
 def test_revision_after_restore_has_no_restored_from(tmp_path: Path):
@@ -94,48 +93,42 @@ def test_r3_edge_copy_of_restored_content_ranks_as_v1(tmp_path: Path):
 def test_moves_then_reimport(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
-    home = _shelf(library, _sid(v1))
-    library.reshelve(_sid(v1), domain="Zdom", topic="Ztop")
+    home = _region_of(library, _sid(v1))
+    library.move_to_region(_sid(v1), _region(library, "Zdom"))
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     assert v2["revision_of"] == _sid(v1)
     assert _ids(library) == [_sid(v2)]
-    library.reshelve(_sid(v2), domain="Ydom", topic="Ytop")
+    library.move_to_region(_sid(v2), _region(library, "Ydom"))
     v3 = _drop(service, {"d/r.pdf": C})["d/r.pdf"]
     assert _ids(library) == [_sid(v3)]
-    tree = library.tree()["domains"]
-    total = sum(d["count"] for d in tree)
+    tree = library.tree()["groups"]
+    total = sum(g["count"] for g in tree)
     assert total == 1, tree
-    assert _shelf(library, _sid(v3)) == home  # documented: no shelf inheritance
+    assert _region_of(library, _sid(v3)) == home  # documented: no region inheritance
 
 
-def test_copy_counts_once_per_domain(tmp_path: Path):
+def test_copy_counts_once_overall(tmp_path: Path):
+    """Same bytes are one entry overall: copies in other folders add no count to any region group."""
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"x/a.pdf": A})["x/a.pdf"]
-    dom, _top = _shelf(library, _sid(v1))
+    dom = _region(library, "First")
+    library.move_to_region(_sid(v1), dom)
     c1 = _drop(service, {"y/b.pdf": A})["y/b.pdf"]
     c2 = _drop(service, {"z/c.pdf": A})["z/c.pdf"]
-    library.reshelve(_sid(c1), domain=dom, topic="other topic")
-    library.reshelve(_sid(c2), domain="Second", topic="T")
-    counts = {d["domain"]: d["count"] for d in library.tree()["domains"]}
-    assert counts[dom] == 1 and counts["Second"] == 1
-    topics = {t["topic"]: t["count"] for d in library.tree()["domains"] if d["domain"] == dom for t in d["topics"]}
-    assert topics["other topic"] == 1
+    assert c1["same_bytes_as"] == c2["same_bytes_as"] == _sid(v1)
+    assert sum(g["count"] for g in library.tree()["groups"]) == 1
+    assert (_count(library, dom), _count(library)) == (1, 0)
 
 
-def test_r3_edge_same_shelf_copy_of_superseded_first_vanishes(tmp_path: Path):
-    """Edge: a copy kept on the shelf of a superseded first copy has no entry there once the latest moved."""
+def test_r3_edge_copy_of_superseded_first_vanishes(tmp_path: Path):
+    """Edge: a copy of a superseded first copy has no entry of its own once the latest moved; search finds it."""
     library, service = _setup(tmp_path)
-    v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
-    shelf = _shelf(library, _sid(v1))
+    _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"d/r2.pdf": A})["d/r2.pdf"]
-    assert _shelf(library, _sid(copy)) == shelf
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
-    library.reshelve(_sid(v2), domain="Moved", topic="Away")
-    on_shelf = _ids(library, domain=shelf[0], topic=shelf[1])
-    found = _ids(library, q="r2.pdf")
-    print("SHELF", on_shelf, "SEARCH", found)
-    assert _sid(copy) in found  # still reachable by search
-    assert on_shelf == []  # documents current behaviour
+    library.move_to_region(_sid(v2), _region(library, "Moved"))
+    assert _ids(library) == [_sid(v2)]  # documents current behaviour
+    assert _sid(copy) in _ids(library, q="r2.pdf")  # still reachable by search
 
 
 # -- search / same content --------------------------------------------------------------------
@@ -253,7 +246,7 @@ def test_append_only_history(tmp_path: Path):
     shelves_before = library.file.read_bytes()
     for data in (B, A, C, C):
         _drop(service, {"d/r.pdf": data})
-    library.reshelve(_sid(v1), domain="X", topic="Y")
+    library.move_to_region(_sid(v1), _region(library, "X"))
     assert _digest(run_dir) == before_run
     for name, raw in states.items():
         assert (tmp_path / "c" / "state" / name).read_bytes() == raw

@@ -213,9 +213,15 @@ def test_a_verified_quote_is_kept_on_the_candidate(world):
 
 
 def test_a_personal_question_hints_at_the_other_domain(world):
-    base, ids = world["base"], world["ids"]
-    for title, domain in (("定價筆記", "定價"), ("Pricing memo", "定價"), ("行銷筆記", "行銷")):
-        status, _shelf = _call(f"{base}/v1/library/sources/{ids[title]}/shelf", {"domain": domain, "topic": "筆記"})
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
+
+    base, ids, core = world["base"], world["ids"], world["core"]
+    regions = {label: core.domain_candidates.form_or_reinforce(
+        workspace_id=WS, label=label, observation=DomainObservation(
+            support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True)).id
+        for label in ("定價", "行銷")}
+    for title, region in (("定價筆記", "定價"), ("Pricing memo", "定價"), ("行銷筆記", "行銷")):
+        status, _moved = _call(f"{base}/v1/library/sources/{ids[title]}/region", {"region_id": regions[region]})
         assert status == 200
     for concept in _concepts(base):
         status, _ok = _call(f"{base}/v1/growth/candidates/{concept['id']}/confirm", {})

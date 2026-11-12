@@ -15,6 +15,7 @@ from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import promote_bundle
 from sai.runtime.versions import add_version
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+from sai.runtime.domain_placement import DomainPlacementStore
 from sai.runtime.personal_context import PersonalContextStore
 from tests.knowledge.test_library_reorg import FILES, WS, _setup
 from tests.test_excerpts_m2 import _call
@@ -23,6 +24,14 @@ from tests.test_reset_context_workspace import _serve
 
 def _rows(**query):
     return ChangeLogStore().query(tenant_id=WS, **query)["changes"]
+
+
+def _region(library, label: str) -> str:
+    """Give the library region stores and one region; a move is then one Owner placement."""
+    if library.domains is None:
+        library.domains, library.placements = DomainCandidateStore(persist=False), DomainPlacementStore(persist=False)
+    return library.domains.form_or_reinforce(workspace_id=WS, label=label, observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True)).id
 
 
 def _concept(title: str) -> KnowledgeCandidate:
@@ -37,7 +46,7 @@ def test_each_change_point_writes_one_row(tmp_path):
 
     promote_bundle(run_id, destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS),
                    staging_root=tmp_path / "staging", workspace_root=tmp_path / "knowledge")
-    library.reshelve(source_id, domain="護理", topic="評估")
+    library.move_to_region(source_id, _region(library, "護理"))
     claims = ClaimStore.for_library(library)
     claim = claims.propose("評估很重要", [EvidenceRef(source_id=source_id, quote="評估", independence_key=source_id,
                                                     origin="essence")], [{"label": "SUPPORTED"}])
@@ -169,13 +178,14 @@ def test_a_secret_in_a_title_never_reaches_the_log(tmp_path):
     assert key not in str(_rows())
 
 
-def test_reshelve_to_the_same_shelf_logs_nothing(tmp_path):
+def test_moving_to_the_same_region_logs_nothing(tmp_path):
     library, _service, _ids, view = _setup(tmp_path, FILES)
     source_id = f"source.ingest.{next(i['run_id'] for i in view['items'] if i['status'] == 'STAGED')}"
-    library.reshelve(source_id, domain="護理", topic="評估")
-    library.reshelve(source_id, domain="護理", topic="評估")
+    nursing = _region(library, "護理")
+    library.move_to_region(source_id, nursing)
+    library.move_to_region(source_id, nursing)
     assert len(_rows(kind=changes.LIBRARY_RESTRUCTURED)) == 1
-    library.reshelve(source_id, domain="護理", topic="其他")
+    library.move_to_region(source_id, _region(library, "其他"))
     assert len(_rows(kind=changes.LIBRARY_RESTRUCTURED)) == 2
 
 

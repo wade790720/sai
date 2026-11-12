@@ -570,13 +570,9 @@ class ClaimStore:
         return evidence, supports, links
 
     def _topic_of(self, source_id: str) -> Optional[str]:
-        """The topic id of the shelf the source sits on now; None without a library or a topic name."""
-        if self.library is None:
-            return None
-        shelf = self.library._current(source_id) or {}
-        if shelf.get("withdrawn") or not shelf.get("topic"):
-            return None
-        return self.topics.resolve(str(shelf.get("domain") or ""), str(shelf["topic"]), create=True)
+        """The topic id of the library's (region name, source folder) pair; None without one."""
+        key = None if self.library is None else self.library.topic_key(source_id)
+        return None if key is None else self.topics.resolve(key[0], key[1], create=True)
 
     def propose(self, text: str, refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], *,
                 by: Literal["sai", "owner"] = "sai", sides: Optional[list[str]] = None,

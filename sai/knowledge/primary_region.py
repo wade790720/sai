@@ -1,0 +1,113 @@
+"""The primary region of a source: where it sits in the Library and the export.
+
+The one classification is regions (`DomainCandidate`) and placements (`DomainPlacement`). A source
+has no stored region. Its primary region is derived from the placements of the source and of the
+concepts grown from it:
+
+1. The latest active Owner placement of the source itself (`attach`, observation `manual:`).
+2. Else the region with the most support, summing `observation_count` over those placements.
+3. A tie goes to the region created first, so a new observation does not move an exported file.
+
+Every reader builds one `RegionIndex` per request, so the Library and the star map never disagree.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Iterable, Optional
+
+from sai.vocabulary import REJECTED_STATUS
+
+#: The display group for a source without a region. It is not a region and is never stored.
+UNPLACED = "未歸屬"
+_MANUAL = "manual:"
+
+
+def is_owner_placement(placement: Any) -> bool:
+    return any(str(ref).startswith(_MANUAL) for ref in getattr(placement, "observation_refs", None) or [])
+
+
+@dataclass(frozen=True)
+class RegionIndex:
+    """source id -> its primary region id and its other region ids, plus the active regions."""
+
+    #: Every source the index was built for, placed or not, in the order given.
+    source_ids: tuple[str, ...] = ()
+    primary: dict[str, str] = field(default_factory=dict)
+    others: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Active regions in creation order: id -> display name.
+    names: dict[str, str] = field(default_factory=dict)
+    #: source id -> the id of its active Owner placement on the primary region, if any.
+    owner_placement: dict[str, str] = field(default_factory=dict)
+
+    def by_source(self) -> dict[str, dict[str, Any]]:
+        return {sid: self.of(sid) for sid in self.source_ids}
+
+    def of(self, source_id: str) -> dict[str, Any]:
+        return {"primary_region_id": self.primary.get(source_id),
+                "other_region_ids": list(self.others.get(source_id, ()))}
+
+
+def build_region_index(
+    workspace_id: str,
+    sources: Iterable[tuple[str, list[str]]],
+    *,
+    domains: Any,
+    placements: Any,
+    candidates: Any = None,
+    candidate_refs: Optional[Callable[[Any], list[str]]] = None,
+) -> RegionIndex:
+    """`sources`: (source id, the keys a concept cites it by). Reads each store once.
+
+    A placement on the source id is the source's own; a concept counts when it cites any of the keys.
+    """
+    sources = list(sources)
+    ids = tuple(sid for sid, _keys in sources)
+    if domains is None:
+        return RegionIndex(source_ids=ids)
+    active = [d for d in domains.in_creation_order(workspace_id=workspace_id) if d.lifecycle != REJECTED_STATUS]
+    names = {d.id: " ".join(str(d.display_name or d.label or "").split()) or d.id for d in active}
+    rank = {dom_id: i for i, dom_id in enumerate(names)}
+    by_ref: dict[str, list[Any]] = {}
+    if placements is not None:
+        for p in placements.list_all(workspace_id=workspace_id, limit=10**7):
+            if p.lifecycle != REJECTED_STATUS and p.domain_ref in names:
+                by_ref.setdefault(p.knowledge_ref, []).append(p)
+    concepts_of_key: dict[str, list[str]] = {}
+    if candidates is not None and candidate_refs is not None and by_ref:
+        from sai.cognition.universe import UniverseRef
+
+        owner = UniverseRef.for_workspace(workspace_id)
+        for candidate in candidates.list(owner=owner, limit=10**6):
+            if candidate.status == REJECTED_STATUS or candidate.id not in by_ref:
+                continue  # a concept with no placement cannot move a source
+            for key in dict.fromkeys(candidate_refs(candidate)):
+                concepts_of_key.setdefault(key, []).append(candidate.id)
+
+    primary: dict[str, str] = {}
+    others: dict[str, tuple[str, ...]] = {}
+    owner_placement: dict[str, str] = {}
+    for source_id, keys in sources:
+        # A same-bytes copy shares the first copy's key, so only the source's own id holds its placements.
+        own = list(by_ref.get(source_id, ()))
+        refs = {c for key in keys for c in concepts_of_key.get(key, ())}
+        found = {p.id: p for p in own}
+        found.update((p.id, p) for ref in refs for p in by_ref.get(ref, ()))
+        if not found:
+            continue
+        support: dict[str, int] = {}
+        for p in found.values():
+            support[p.domain_ref] = support.get(p.domain_ref, 0) + max(int(p.observation_count or 0), 1)
+        manual = sorted((p for p in own if is_owner_placement(p)), key=lambda p: (p.last_observed_at, p.id))
+        if manual:
+            best = manual[-1].domain_ref
+            owner_placement[source_id] = manual[-1].id
+        else:
+            best = min(support, key=lambda dom_id: (-support[dom_id], rank[dom_id]))
+        primary[source_id] = best
+        others[source_id] = tuple(sorted((d for d in support if d != best),
+                                         key=lambda dom_id: (-support[dom_id], rank[dom_id])))
+    return RegionIndex(source_ids=ids, primary=primary, others=others, names=names, owner_placement=owner_placement)
+
+
+__all__ = ["RegionIndex", "UNPLACED", "build_region_index", "is_owner_placement"]

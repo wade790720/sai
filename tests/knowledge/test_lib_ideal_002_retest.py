@@ -13,7 +13,7 @@ from sai.knowledge.ingestion import intake
 from sai.knowledge.ingestion.intake import LoadedSource
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
-from tests.knowledge.test_source_revisions import PAGES, WS, Router, _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, WS, Router, _count, _drop, _region, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
 DEST = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
@@ -85,11 +85,11 @@ def test_reimport_keeps_locator(tmp_path: Path):
 
 # -- (b) one document, one entry, one witness -------------------------------------------------
 
-def test_b_copies_share_the_independence_key_across_shelves(tmp_path: Path):
+def test_b_copies_share_the_independence_key_across_regions(tmp_path: Path):
     library, service = _setup(tmp_path)
     same = make_pdf(["One and the same document text."])
     first = _drop(service, {"x/a.pdf": same, "x/b.pdf": make_pdf(["Keeps the topic here."])})["x/a.pdf"]
-    library.reshelve(_sid(first), domain=library.page(_sid(first))["domain"], topic="moved")
+    library.move_to_region(_sid(first), _region(library, "moved"))
     copy1 = _drop(service, {"x/a.pdf": same})["x/a.pdf"]
     assert copy1["independence_key"] == first["independence_key"]
     meta = library._find_source(_sid(copy1)).metadata
@@ -128,23 +128,21 @@ def test_b_hidden_same_shelf_copy_is_reachable(tmp_path: Path):
     first = _drop(service, {"x/a.pdf": same})["x/a.pdf"]
     copy = _drop(service, {"x/zebra-final.pdf": same})["x/zebra-final.pdf"]
     assert copy["same_bytes_as"] == _sid(first)
-    assert library.page(_sid(copy))["topic"] == library.page(_sid(first))["topic"]
+    assert library.page(_sid(copy))["source_folder"] == library.page(_sid(first))["source_folder"]
     found = [i["id"] for i in library.list_sources(q="zebra-final")]
     print("SEARCH zebra-final ->", found, "first page same_bytes_as:", library.page(_sid(first)).get("same_bytes_as"))
     assert _sid(copy) in found or _sid(first) in found
 
 
-def test_b_domain_count_counts_a_document_once(tmp_path: Path):
+def test_b_region_count_counts_a_document_once(tmp_path: Path):
     library, service = _setup(tmp_path)
     same = make_pdf(["One and the same document text."])
     first = _drop(service, {"x/a.pdf": same})["x/a.pdf"]
-    domain = library.page(_sid(first))["domain"]
-    library.reshelve(_sid(first), domain=domain, topic="moved")
+    region = _region(library, "moved")
+    library.move_to_region(_sid(first), region)
     copy = _drop(service, {"x/a.pdf": same})["x/a.pdf"]
-    assert library.page(_sid(copy))["domain"] == domain
-    count = next(d["count"] for d in library.tree()["domains"] if d["domain"] == domain)
-    print("DOMAIN COUNT", count, library.tree())
-    assert count == 1
+    assert copy["same_bytes_as"] == _sid(first)
+    assert (_count(library, region), _count(library)) == (1, 0)  # the copy is not counted anywhere
 
 
 # -- (c) casefold -----------------------------------------------------------------------------
@@ -177,15 +175,13 @@ def test_c_two_case_variants_in_one_collection(tmp_path: Path):
 
 # -- (d) cache --------------------------------------------------------------------------------
 
-def test_d_cache_rebuilds_on_import_and_on_move(tmp_path: Path):
+def test_d_cache_rebuilds_on_import(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": make_pdf(PAGES)})["d/r.pdf"]
     built = library._lineage_index()
     assert library._lineage_index() is built
-    library.reshelve(_sid(v1), domain="Z", topic="T")
-    assert library._lineage_index() is not built
-    built = library._lineage_index()
     v2 = _drop(service, {"d/r.pdf": make_pdf(["v2 text here."])})["d/r.pdf"]
+    assert library._lineage_index() is not built
     assert _sid(v1) in library._lineage_index()["hidden"]
     ids = [i["id"] for d in [None] for i in library.list_sources()]
     assert _sid(v2) in ids and _sid(v1) not in ids
@@ -205,5 +201,5 @@ def test_essence_topic_one_lineage_no_self_conflict(tmp_path: Path):
             return super().generate_request(request, **kw)
 
     core = SimpleNamespace(library=library, router=Spy({"logic": [], "stances": []}), workspace_id=WS, knowledge=None)
-    essence.respond(core, {"topic": library.page(_sid(v2))["topic"]})
+    essence.respond(core, {"topic": library.page(_sid(v2))["source_folder"]})
     assert "9100" in seen[0] and "7300" not in seen[0]

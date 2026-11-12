@@ -31,7 +31,7 @@ def _topic_with_claim(tmp_path):
     a = ids["note.html"]
     shelf = library.page(a)
     essence.respond(_core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估"))),
-                    {"topic": shelf["topic"], "language": "zh-TW"})
+                    {"topic": shelf["source_folder"], "language": "zh-TW"})
     store = ClaimStore.for_library(library)
     claim = store.list(scope="library")[0]
     return library, store, claim.topic_ids[0]

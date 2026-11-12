@@ -8,6 +8,7 @@ answers, for the current state of those stores:
     What domains are forming?          -> domains[]
     What knowledge belongs where?      -> knowledge_nodes[].domain_placements
     What remains unassigned?           -> metadata.unassigned_knowledge_count
+    Which region holds each source?    -> source_regions (the Library reads the same index)
     What is about me vs knowledge?     -> self_items[] vs knowledge_nodes[]
     Why does this relation exist?      -> placements[].formation_reason
     Where did it come from?            -> placements[].support_refs / origin_mix
@@ -58,6 +59,8 @@ class PersonalWorldGraphService:
         self.knowledge_candidates = knowledge_candidates
         # LIB-IDEAL-004: builds a KeyResolver, set by SaiCore. Groups are served resolved.
         self.key_resolver: Optional[Any] = None
+        #: Builds the library's RegionIndex, set by SaiCore: the Library and the star map read one answer.
+        self.region_index: Optional[Any] = None
 
     def build(self) -> dict[str, Any]:
         resolver = self.key_resolver() if self.key_resolver is not None else None
@@ -106,6 +109,8 @@ class PersonalWorldGraphService:
             item["supporting_domain_ids"] = self_ref_to_domains.get(str(item.get("id")), [])
 
         unassigned = sum(1 for n in knowledge_nodes if not n.get("domain_placements"))
+        # Library source id -> {primary_region_id, other_region_ids}; a null primary is 未歸屬.
+        source_regions = self.region_index().by_source() if self.region_index is not None else {}
 
         return {
             "owner_id": DEFAULT_OWNER_ID,
@@ -115,6 +120,7 @@ class PersonalWorldGraphService:
             "domains": domains,
             "knowledge_nodes": knowledge_nodes,
             "placements": placements,
+            "source_regions": source_regions,
             "metadata": {
                 "self_item_count": len(self_items),
                 "domain_count": len(domains),

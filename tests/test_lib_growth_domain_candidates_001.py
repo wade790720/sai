@@ -22,12 +22,12 @@ import pytest
 
 from sai.cognition.growth import GrowthDelta
 from sai.cognition.growth_engine import GrowthOutcome
-from sai.knowledge.library_reorg import LibraryReorg, ReorgError, MAX_DOMAINS
+from sai.knowledge.library_reorg import LibraryReorg, ReorgError, MAX_DOMAINS, shelf_rows, shelf_tree
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.domain_formation import CANDIDATE_KIND, CANDIDATE_STATUS_NEEDS_SHELF, CANDIDATE_STATUS_OPEN
 from sai.runtime.domain_signal import candidate_status, is_growth_candidate
 from sai.vocabulary import CONFIRMED_STATUS
-from tests.knowledge.test_library_reorg import FILES, FakeRouter, _html, _ok, _reply, _setup
+from tests.knowledge.test_library_reorg import FILES, FakeRouter, _html, _ok, _owner_shelf, _reply, _sai_shelf, _setup
 from tests.test_lib_growth_domain_cap_001 import _grow, _labels
 from tests.test_world_001b import WORKSPACE, _fake_concept, _service
 
@@ -118,8 +118,8 @@ def test_reorg_proposes_formal_domain_from_growth_candidates(tmp_path):
     assert "needs_shelf" not in proposal
     assert "merged_from" not in proposal
     assert reorg.accept(proposal["id"])["shelf"]["domain"] == "護理"
-    assert library._current(a)["domain"] == "護理"
-    assert "護理" in {d["domain"] for d in library.tree()["domains"]}
+    assert shelf_rows(library)[a]["domain"] == "護理"
+    assert "護理" in {d["domain"] for d in shelf_tree(library)}
 
 
 def test_prior_growth_built_domains_can_be_proposed_for_merge_or_rename(tmp_path):
@@ -130,7 +130,7 @@ def test_prior_growth_built_domains_can_be_proposed_for_merge_or_rename(tmp_path
     growth_names = ["酸種麵包配方", "番茄技巧筆記", "指數策略分析", "單元覆蓋報告", "跑步計畫表單", "電子報文案", "曝光三角基礎", "港口年表整理"]
     for name, sid in zip(growth_names, others):
         # Sai-placed growth shelves (Owner never confirmed these domains).
-        library.shelve(sid, by="sai", reason="promote", domain=name, topic="t")
+        _sai_shelf(library, sid, name, "t")
     library.domains = _GrowthDomains(growth_names)
     a = ids["note.html"]
     reorg = LibraryReorg(
@@ -156,7 +156,7 @@ def test_prior_growth_built_domains_can_be_proposed_for_merge_or_rename(tmp_path
     assert proposal.get("rename_domain") == "酸種麵包配方"
     done = reorg.accept(proposal["id"])
     assert done["proposal"]["status"] == "ACCEPTED"
-    assert library._current(a)["domain"] == "酸種麵包"
+    assert shelf_rows(library)[a]["domain"] == "酸種麵包"
 
 
 def test_unrelated_growth_domain_is_not_renamed_when_no_lexical_match(tmp_path):
@@ -166,7 +166,7 @@ def test_unrelated_growth_domain_is_not_renamed_when_no_lexical_match(tmp_path):
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
     growth_names = ["酸種配方", "番茄技巧", "指數策略", "單元覆蓋", "跑步計畫", "電子報文", "曝光三角", "港口年表"]
     for name, sid in zip(growth_names, others):
-        library.shelve(sid, by="sai", reason="promote", domain=name, topic="t")
+        _sai_shelf(library, sid, name, "t")
     library.domains = _GrowthDomains(growth_names)
     a = ids["note.html"]
     reorg = LibraryReorg(
@@ -196,7 +196,7 @@ def test_owner_confirmed_domain_is_never_auto_merged_or_renamed(tmp_path):
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
     names = ["內科護理", "烘焙", "園藝", "理財", "程式", "健康", "行銷", "攝影"]
     for name, sid in zip(names, others):
-        library.reshelve(sid, domain=name, topic="t")
+        _owner_shelf(library, sid, name, "t")
     library.domains = _GrowthDomains(names, confirmed=set(names))
     a = ids["note.html"]
     reorg = LibraryReorg(
@@ -229,7 +229,7 @@ def test_needs_shelf_candidates_have_own_state_and_do_not_consume_slots(tmp_path
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
     names = ["健康醫療", "運動健身", "烹飪烘焙", "投資理財", "園藝生活", "程式設計", "行銷", "歷史人文"]
     for name, sid in zip(names, others):
-        library.reshelve(sid, domain=name, topic="入門")
+        _owner_shelf(library, sid, name, "入門")
     from sai.runtime.domain_signal import DomainSignalStore
 
     signals = DomainSignalStore(persist=False)
@@ -267,7 +267,7 @@ def test_needs_shelf_candidates_have_own_state_and_do_not_consume_slots(tmp_path
     )
     out = reorg.reorganize(consent=_ok(reorg))
     assert out["counts"]["needs_shelf"] == 2 and out["counts"]["merged"] == 0
-    assert len([d for d in library.tree()["domains"] if d["domain"] not in ("未分類",)]) == 8
+    assert len([d for d in shelf_tree(library) if d["domain"] not in ("未分類",)]) == 8
     waiting = signals.find_by_label(workspace_id=WORKSPACE, label="攝影")
     assert is_growth_candidate(waiting)
     assert candidate_status(waiting) == CANDIDATE_STATUS_NEEDS_SHELF
@@ -283,7 +283,7 @@ def test_single_word_overlap_still_needs_a_shelf_not_a_merge(tmp_path):
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
     names = ["健康醫療", "運動健身", "烹飪烘焙", "投資理財", "園藝生活", "程式設計", "行銷", "歷史人文"]
     for name, sid in zip(names, others):
-        library.reshelve(sid, domain=name, topic="入門")
+        _owner_shelf(library, sid, name, "入門")
     a = ids["note.html"]
     reorg = LibraryReorg(
         library,
@@ -315,6 +315,9 @@ class _GrowthDomains:
 
     def list_all(self, workspace_id: str = "", limit: int = 500):
         return self.list_active(workspace_id=workspace_id, limit=limit)
+
+    def in_creation_order(self, workspace_id: str = ""):
+        return self.list_active(workspace_id=workspace_id)
 
     def get(self, domain_id: str):
         for row in self.list_active():

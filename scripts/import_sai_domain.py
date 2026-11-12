@@ -1,10 +1,12 @@
-"""Import a manifest of documents into the Library, then shelve each one for the Owner.
+"""Import a manifest of documents into the Library, then move each one into its region for the Owner.
 
     python scripts/import_sai_domain.py --manifest docs/reports/2026-11-08-sai-340/manifest.json --port 8787
     python scripts/import_sai_domain.py --manifest <file> --check      # validate and scan, send nothing
 
-It only calls routes that exist: a collection upload, release, and the Owner shelf move.
-The manifest (version 1) lists entries {path, domain, topic[, label]} and optional
+It only calls routes that exist: a collection upload, release, and the Owner move to a region.
+Each file is uploaded under `<topic>/<label>`, so its source folder (來源資料夾) is the topic. `domain` names
+an existing region; the script never creates one (region formation does), and a file whose region does not
+exist yet stays 未歸屬. The manifest (version 1) lists entries {path, domain, topic[, label]} and optional
 questions {q, expect}. A path is relative to the repo, absolute, or starts with ~/.
 Exit codes: 0 done, 1 the runtime failed or refused, 2 the manifest or a file is bad
 (nothing was sent). Run it twice and the second run sends nothing for unchanged files.
@@ -16,6 +18,7 @@ import argparse
 import codecs
 import hashlib
 import json
+import posixpath
 import re
 import sys
 import urllib.error
@@ -141,18 +144,21 @@ def api(base: str, method: str, path: str, body: Optional[dict[str, Any]] = None
     return json.loads(_request(base, method, path, raw, {"Content-Type": "application/json"}))
 
 
+def _upload_path(entry: "Entry") -> str:
+    return f"{entry.topic}/{entry.label}"
+
+
 def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
-    """label -> source id, for each entry whose exact bytes already sit on its own shelf."""
+    """label -> source id, for each entry whose exact bytes are active in its own source folder."""
     found: dict[str, str] = {}
-    listed: dict[str, list[dict[str, Any]]] = {}
+    listed = api(base, "GET", "/v1/library/sources")["sources"]
     hashes: dict[str, Optional[str]] = {}
     for entry in entries:
-        if entry.domain not in listed:
-            listed[entry.domain] = api(base, "GET", "/v1/library/sources?domain=" + urllib.parse.quote(entry.domain))["sources"]
         want = hashlib.sha256(entry.file.read_bytes()).hexdigest()
-        for source in listed[entry.domain]:
-            if source["topic"] != entry.topic:
-                continue
+        folder = posixpath.dirname(_upload_path(entry))
+        for source in listed:
+            if source.get("source_folder") != folder or not source.get("active"):
+                continue  # a file still waiting on its card was never imported
             sid = source["id"]
             if sid not in hashes:
                 try:
@@ -167,60 +173,52 @@ def already_imported(base: str, entries: list[Entry]) -> dict[str, str]:
     return found
 
 
+def regions(base: str) -> dict[str, str]:
+    """Active region name (display name, else label) -> region id."""
+    return {str(d.get("display_name") or d.get("label")): d["id"] for d in api(base, "GET", "/v1/world/domains")["domains"]}
+
+
 def _why(label: str, item: dict[str, Any]) -> str:
     if item.get("route") == "personal" and item.get("signals"):
         return f"{label} (Personal signals: {', '.join(item['signals'])}; the Owner decides on its card)"
     return f"{label} ({item.get('reason') or item.get('status') or 'missing'})"
 
 
-def check_shelf_room(base: str, entries: list[Entry]) -> None:
-    """A shelf past 8 domains or 9 topics fails on the move, after the uploads. Count first.
-
-    未分類 and 封存 do not take a domain slot. 封存 stays available when the 8 are full.
-    """
-    domains = {d["domain"]: d for d in api(base, "GET", "/v1/library")["domains"]}
-    open_domains = {name for name in domains if name not in ("未分類", "封存")}
-    new_domains = {e.domain for e in entries if e.domain not in domains and e.domain not in ("未分類", "封存")}
-    if len(open_domains | new_domains) > 8:
-        raise Failure("no room for a new domain: " + ", ".join(sorted(new_domains)), 1)
-    for domain in sorted({e.domain for e in entries}):
-        have = {t["topic"] for t in domains.get(domain, {}).get("topics", [])}
-        incoming = {e.topic for e in entries if e.domain == domain and e.topic}
-        if len(have | incoming) > 9:
-            raise Failure(f"no room for a new topic on {domain}", 1)
-
-
 def import_new(base: str, entries: list[Entry]) -> dict[str, str]:
-    """Upload, release, then the Owner shelf move. Returns label -> source id."""
-    check_shelf_room(base, entries)
+    """Upload, release, then the Owner move to the named region. Returns label -> source id."""
     cid = api(base, "POST", "/v1/collections", {"name": "Sai domain import"})["collection"]["id"]
     for entry in entries:
         _request(base, "POST", "/v1/attachments", entry.file.read_bytes(), {
             "Content-Type": "application/octet-stream", "X-Sai-Collection": cid,
-            "X-Sai-Path": urllib.parse.quote(entry.label)})
+            "X-Sai-Path": urllib.parse.quote(_upload_path(entry))})
     api(base, "POST", f"/v1/collections/{cid}/release", {})
-    by_label = {i["original_path"]: i for i in api(base, "GET", f"/v1/collections/{cid}")["collection"]["items"]}
-    kept = [e for e in entries if not by_label.get(e.label, {}).get("activated")]
-    ids = {e.label: RUN_PREFIX + by_label[e.label]["run_id"] for e in entries if e not in kept}
+    by_path = {i["original_path"]: i for i in api(base, "GET", f"/v1/collections/{cid}")["collection"]["items"]}
+    kept = [e for e in entries if not by_path.get(_upload_path(e), {}).get("activated")]
+    ids = {e.label: RUN_PREFIX + by_path[_upload_path(e)]["run_id"] for e in entries if e not in kept}
+    known = regions(base)
     for entry in entries:
-        if entry in kept:
+        if entry in kept or entry.domain not in known:
             continue
-        # after activation: promote shelves the source again as Sai
-        api(base, "POST", f"/v1/library/sources/{urllib.parse.quote(ids[entry.label], safe='')}/shelf",
-            {"domain": entry.domain, "topic": entry.topic})
-    if kept:  # the Owner decides a Personal file on its card; shelve the rest first so a rerun adds nothing twice
-        raise Failure("not activated: " + ", ".join(_why(e.label, by_label.get(e.label, {})) for e in kept), 1)
+        api(base, "POST", f"/v1/library/sources/{urllib.parse.quote(ids[entry.label], safe='')}/region",
+            {"region_id": known[entry.domain]})
+    if kept:  # the Owner decides a Personal file on its card; place the rest first so a rerun adds nothing twice
+        raise Failure("not activated: " + ", ".join(_why(e.label, by_path.get(_upload_path(e), {})) for e in kept), 1)
     return ids
 
 
 def verify(base: str, entries: list[Entry], ids: dict[str, str]) -> None:
+    known = regions(base)
     for entry in entries:
         page = api(base, "GET", f"/v1/library/sources/{urllib.parse.quote(ids[entry.label], safe='')}")["source"]
-        if (page["by"], page["domain"], page["topic"]) != ("owner", entry.domain, entry.topic):
-            raise Failure(f"{entry.label} is not shelved by the Owner on {entry.domain} / {entry.topic}", 1)
+        if page["source_folder"] != posixpath.dirname(_upload_path(entry)):
+            raise Failure(f"{entry.label} is not in the source folder {entry.topic}", 1)
+        region = (page.get("primary_region") or {}).get("name")
+        if entry.domain in known and region != entry.domain:
+            raise Failure(f"{entry.label} is not in the region {entry.domain}", 1)
     for domain in sorted({e.domain for e in entries}):
-        topics = next((d["topics"] for d in api(base, "GET", "/v1/library")["domains"] if d["domain"] == domain), [])
-        print(f"{domain}: " + ", ".join(f"{t['topic']} {t['count']}" for t in topics))
+        print(f"{domain}: " + ("" if domain in known else "no such region yet; the files stay 未歸屬"))
+    for group in api(base, "GET", "/v1/library")["groups"]:
+        print(f"{group['name']}: {group['count']}")
 
 
 def ask(base: str, questions: list[dict[str, str]], ids: dict[str, str]) -> None:

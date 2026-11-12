@@ -10,9 +10,9 @@ import pytest
 
 from sai.cognition.growth import GrowthDelta
 from sai.cognition.growth_engine import GrowthOutcome
-from sai.knowledge.library_reorg import LibraryReorg
+from sai.knowledge.library_reorg import LibraryReorg, shelf_rows, shelf_tree
 from sai.vocabulary import CONFIRMED_STATUS
-from tests.knowledge.test_library_reorg import FILES, FakeRouter, _html, _ok, _reply, _setup
+from tests.knowledge.test_library_reorg import FILES, FakeRouter, _html, _ok, _owner_shelf, _reply, _setup
 from tests.test_world_001b import WORKSPACE, _fake_concept, _service
 
 
@@ -119,9 +119,9 @@ def test_reorganize_past_the_domain_limit_writes_a_merge_proposal_not_a_drop(tmp
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
     names = ["內科護理", "烘焙", "園藝", "理財", "程式", "健康", "行銷", "攝影"]
     for name, sid in zip(names, others):
-        library.reshelve(sid, domain=name, topic="高血壓" if name == "內科護理" else "t")  # Owner shelves: 8 codes
+        _owner_shelf(library, sid, name, "高血壓" if name == "內科護理" else "t")  # Owner shelves: 8 domains
     a, b = ids["note.html"], ids["n2.html"]
-    owner_shelf = library.reshelve(b, domain="內科護理", topic="糖尿病")  # the Owner decided this one
+    owner_shelf = _owner_shelf(library, b, "內科護理", "糖尿病")  # the Owner decided this one
     reorg = LibraryReorg(library, router=FakeRouter(_reply(
         {"source_id": a, "domain": "內科護理學", "topic": "高血壓", "title": "高血壓護理", "reason": "r"},
         {"source_id": b, "domain": "內分泌", "topic": "糖尿病", "title": "糖尿病", "reason": "r"})))
@@ -134,12 +134,18 @@ def test_reorganize_past_the_domain_limit_writes_a_merge_proposal_not_a_drop(tmp
     assert proposal["reason"].startswith("併入 內科護理 / 高血壓，原名 內科護理學 / 高血壓。")
     assert reorg.accept(proposal["id"])["proposal"]["status"] == "ACCEPTED"
     assert library._current(b) == owner_shelf
-    assert sorted(d["domain"] for d in library.tree()["domains"]) == sorted(names)
+    assert sorted(d["domain"] for d in shelf_tree(library)) == sorted(names)
     # Round 2: the Owner fixes a merged shelf with the existing actions; no new screen.
     assert library.rename(a, "護理學筆記")["shelf"]["title"] == "護理學筆記"
-    moved = library.reshelve(a, domain="健康", topic="護理學")
-    assert (moved["domain"], moved["topic"], moved["by"]) == ("健康", "護理學", "owner")
-    assert library.page(a)["domain"] == "健康" and "code" not in library.page(a)
+    from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
+    from sai.runtime.domain_placement import DomainPlacementStore
+
+    library.domains, library.placements = DomainCandidateStore(persist=False), DomainPlacementStore(persist=False)
+    health = library.domains.form_or_reinforce(workspace_id=library.workspace_id, label="健康", observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="seed"))
+    library.move_to_region(a, health.id)  # the Owner moves it to a region
+    page = library.page(a)
+    assert page["primary_region"] == {"id": health.id, "name": "健康"} and "code" not in page
 
 
 def test_a_merge_says_merged_into_x_originally_y_in_english_too(tmp_path):
@@ -147,7 +153,7 @@ def test_a_merge_says_merged_into_x_originally_y_in_english_too(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, files)
     others = sorted(sid for path, sid in ids.items() if path.startswith("x"))
     for i, sid in enumerate(others):
-        library.reshelve(sid, domain="pricing" if i == 0 else f"Shelf{i}", topic="plans")
+        _owner_shelf(library, sid, "pricing" if i == 0 else f"Shelf{i}", "plans")
     reorg = LibraryReorg(library, router=FakeRouter(_reply(
         {"source_id": ids["note.html"], "domain": "Pricing", "topic": "plans", "title": "Tiers", "reason": "fits"})))
     (proposal,) = reorg.reorganize(consent=_ok(reorg))["proposals"]
@@ -170,7 +176,7 @@ def test_photography_with_no_close_shelf_needs_a_shelf_and_is_never_merged_into_
     files = {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}}
     library, _s, ids, _v = _setup(tmp_path, files)
     for name, sid in zip(names, sorted(sid for path, sid in ids.items() if path.startswith("x"))):
-        library.reshelve(sid, domain=name, topic=topic_of(name))
+        _owner_shelf(library, sid, name, topic_of(name))
     a, b = ids["note.html"], ids["n2.html"]
     reorg = LibraryReorg(library, router=FakeRouter(_reply(
         {"source_id": a, "domain": "攝影", "topic": first_topic, "title": "曝光三角", "reason": "r"},
@@ -185,7 +191,8 @@ def test_photography_with_no_close_shelf_needs_a_shelf_and_is_never_merged_into_
         with pytest.raises(ReorgError) as err:
             reorg.accept(proposal["id"])
         assert err.value.code == "domain_full"
-    assert library._current(a)["domain"] != "健康醫療" and library._current(b)["domain"] != "健康醫療"
+    shelves = shelf_rows(library)
+    assert shelves[a]["domain"] != "健康醫療" and shelves[b]["domain"] != "健康醫療"
 
 
 def test_growth_past_a_full_formal_tree_still_writes_candidates():

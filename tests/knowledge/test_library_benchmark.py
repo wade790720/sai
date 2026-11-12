@@ -160,7 +160,7 @@ def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
     assert all(s["error"] is None for s in result["stages"].values()), result["stages"]
     assert result["activate"]["sources"] == 7  # the scan has no text layer
     assert [u["doc"] for u in result["triage"]["unreadable"]] == ["D089"]
-    assert result["classify"]["shelved"] == 7
+    assert result["classify"]["shelved"] == 6  # D003 and D091 have the same bytes: one entry in the library
     assert result["duplicates"]["pairs"] == [{"docs": ["D003", "D091"], "kind": "exact", "detected": True,
                                               "same_independence_key": True}]
     assert len(result["answers"]["mock"]["rows"]) == 2

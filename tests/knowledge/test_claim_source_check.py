@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.knowledge.library import Library
 from sai.knowledge.ingestion.normalize import content_sha256
-from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _region, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
 _QUOTE = "The launch budget is 7300 dollars."
@@ -103,7 +103,7 @@ def test_a_newer_revision_needs_review_counts_stay_and_the_get_writes_nothing(tm
         httpd.shutdown()
 
 
-def test_title_and_reshelve_do_not_need_review(tmp_path: Path):
+def test_title_and_region_move_do_not_need_review(tmp_path: Path):
     library, service = _setup(tmp_path)
     item = _drop(service, {"d/report.pdf": make_pdf(PAGES)})["d/report.pdf"]
     sid = _sid(item)
@@ -117,7 +117,7 @@ def test_title_and_reshelve_do_not_need_review(tmp_path: Path):
     assert library.page(sid)["content_hash"] == stored
     assert listed[0].support[0].source_check.state == "current"
     assert _counts(listed[0]) == counts and _ops(store) == ops
-    library.reshelve(sid, domain="財務", topic="預算")
+    library.move_to_region(sid, _region(library, "財務"))
     listed = store.list(scope="library")
     assert library.page(sid)["content_hash"] == stored
     assert listed[0].support[0].source_check.state == "current"

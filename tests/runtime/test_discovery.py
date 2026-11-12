@@ -44,7 +44,7 @@ class _Library:
     def __init__(self, rows):
         self.rows = rows
 
-    def list_sources(self, domain="", topic="", q=""):
+    def list_sources(self, region_id="", q=""):
         return list(self.rows)
 
 
@@ -90,8 +90,8 @@ def _core(concepts, rows, candidates=None, sources=None):
 
 
 ROWS = [
-    {"id": "source.price", "title": "定價筆記", "domain": "定價"},
-    {"id": "source.market", "title": "行銷筆記", "domain": "行銷"},
+    {"id": "source.price", "title": "定價筆記", "primary_region": {"id": "dom_p", "name": "定價"}},
+    {"id": "source.market", "title": "行銷筆記", "primary_region": {"id": "dom_m", "name": "行銷"}},
 ]
 
 
@@ -124,7 +124,7 @@ SOURCES = [
     _Source("source.price-b", independence_key="collection:c1:定價"),
     _Source("source.market", external_ref="memo:market"),
 ]
-PRICE_ROWS = ROWS + [{"id": "source.price-b", "title": "定價附錄", "domain": "定價"}]
+PRICE_ROWS = ROWS + [{"id": "source.price-b", "title": "定價附錄", "primary_region": {"id": "dom_p", "name": "定價"}}]
 
 
 def test_no_concepts_and_no_candidates_yields_nothing():

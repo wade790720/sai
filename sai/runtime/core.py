@@ -483,6 +483,7 @@ class SaiCore:
         # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
         self.domain_formation.key_resolver = self.key_resolver
         self.world_graph.key_resolver = self.key_resolver
+        self.world_graph.region_index = self.library.region_index
         if hasattr(self.growth, "key_resolver"):
             self.growth.key_resolver = self.key_resolver
         from sai.knowledge.library_reorg import LibraryReorg

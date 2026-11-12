@@ -1,4 +1,4 @@
-"""KNOWLEDGE-LIBRARY-001 — shelves stay within three levels, and an owner shelf stays."""
+"""The library: region groups derived from placements, an Owner row stays, nothing classifies by name."""
 
 from __future__ import annotations
 
@@ -83,15 +83,10 @@ def _placement(ref: str) -> PlacementObservation:
     )
 
 
-def test_three_levels_tree_counts_and_search(tmp_path: Path):
+def test_region_groups_counts_and_search(tmp_path: Path):
     library, _service, _cid, staged = _stage(tmp_path)
     tree = library.tree()
-    assert [set(topic) for domain in tree["domains"] for topic in domain["topics"]] == [{"topic", "count", "topic_id"}] * 2
-    domain = tree["domains"][0]
-    assert domain["domain"] == "未分類"
-    assert domain["count"] == 2
-    assert {item["topic"]: item["count"] for item in domain["topics"]} == {"課/週/章": 1, "outer": 1}  # LIBRARY-REORG-001 item 7: the dropped folder, not 檔案
-    assert all("topics" not in item and "children" not in item for item in domain["topics"])
+    assert [(g["region_id"], g["name"], g["count"]) for g in tree["groups"]] == [(None, "未歸屬", 2)]
 
     by_title = library.list_sources(q="章節筆記")
     by_body = library.list_sources(q="獨特全文標記")
@@ -108,41 +103,41 @@ def test_three_levels_tree_counts_and_search(tmp_path: Path):
     assert detail["original"]["location"] == "LOCAL_FILE"
     assert detail["active"] is False
     assert detail["figures"][0]["alt"] == "附圖"
-    assert detail["topic"] == "課/週/章"
+    assert (detail["primary_region"], detail["other_regions"]) == (None, [])
+    assert detail["source_folder"] == "課/週/章"
     loose = next(item for path, item in staged.items() if path.endswith("loose.html"))
-    assert library.page(f"source.ingest.{loose['run_id']}")["topic"] == "outer"  # the dropped folder (REORG item 7)
+    assert library.page(f"source.ingest.{loose['run_id']}")["source_folder"] == "outer"  # the dropped folder
+    assert all("domain" not in row and "topic" not in row and row["v"] == 2 for row in _rows(library))
 
 
-def test_owner_shelf_survives_sai_and_a_later_sai_row(tmp_path: Path):
+def test_owner_row_survives_a_later_sai_row_and_old_rows_load(tmp_path: Path):
     library, _service, _cid, staged = _stage(tmp_path)
     item = staged["課/週/章/note.html"]
     source_id = f"source.ingest.{item['run_id']}"
-    moved = library.reshelve(source_id, domain="自訂領域", topic="自訂主題")
-    assert moved is not None and moved["by"] == "owner"
+    assert library.rename(source_id, "主人的名字")["shelf"]["by"] == "owner"
     owned = [row for row in _rows(library) if row["source_id"] == source_id]
 
     library.on_staged(type("Run", (), {"artifact_dir": str(library.staging_root / item["run_id"])})(), workspace_id=WS)
     assert [row for row in _rows(library) if row["source_id"] == source_id] == owned
-    assert library.page(source_id)["domain"] == "自訂領域"
-    assert library.page(source_id)["topic"] == "自訂主題"
 
+    # A version-1 row (no `v`, with a domain and a topic) still loads; its names classify nothing.
     append_jsonl_line(library.file, json.dumps({
         "source_id": source_id, "domain": "被蓋掉", "topic": "被蓋掉", "by": "sai",
         "at": "2026-10-26T00:00:00+00:00", "reason": "late",
     }, ensure_ascii=False))
-    assert library.page(source_id)["domain"] == "自訂領域"
-    assert library.page(source_id)["by"] == "owner"
-    assert library.tree()["domains"][0]["domain"] == "自訂領域"
+    assert library.page(source_id)["title"] == "主人的名字"
+    assert library.page(source_id)["primary_region"] is None
+    assert [g["name"] for g in library.tree()["groups"]] == ["未歸屬"]
 
 
-def test_kind_topics_and_web_link(tmp_path: Path):
+def test_sources_without_a_folder_and_web_link(tmp_path: Path):
     library = Library(WS, root=tmp_path / "knowledge")
     web = _source("source.ingest.web", "Pricing Guide", SourceKind.WEBSITE, uri="https://example.com/a")
     video = _source("source.ingest.vid", "片", SourceKind.VIDEO)
     local = _source("source.ingest.file", "檔", SourceKind.OTHER, uri="C:/tmp/a.txt")
-    assert library.shelve(web)["topic"] == "網址"
-    assert library.shelve(video)["topic"] == "影片"
-    assert library.shelve(local)["topic"] == "檔案"
+    for source in (web, video, local):
+        assert library.add(source)["v"] == 2
+    assert library.page(web.id)["source_folder"] == ""
     assert library.list_sources(q="pricing")[0]["id"] == web.id
     assert library.page(web.id)["original"] == {"uri": "https://example.com/a", "location": "WEB"}
     assert library.page(local.id)["original"] == {"uri": None, "location": "LOCAL_FILE"}
@@ -164,8 +159,8 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=direct.id, domain_ref=domain.id, observation=_placement("obs-1"),
     )
-    assert library.shelve(direct)["domain"] == "定價學"
-    assert not str(library.page(direct.id)["domain"]).startswith("dom_")
+    library.add(direct)
+    assert library.page(direct.id)["primary_region"] == {"id": domain.id, "name": "定價學"}
 
     via = _source("source.ingest.via", "經概念")
     concept = candidates.append(KnowledgeCandidate(
@@ -177,7 +172,8 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=concept.id, domain_ref=domain.id, observation=_placement("obs-2"),
     )
-    assert library.shelve(via)["domain"] == "定價學"
+    library.add(via)
+    assert library.page(via.id)["primary_region"]["name"] == "定價學"
     detail = library.page(via.id)
     assert [item["title"] for item in detail["concepts"]] == ["定價概念"]
     assert [item["title"] for item in detail["candidates"]] == ["一則證據"]
@@ -195,7 +191,8 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=rejected.id, domain_ref=domain.id, observation=_placement("obs-3"),
     )
-    assert library.shelve(rejected)["domain"] == "未分類"
+    library.add(rejected)
+    assert library.page(rejected.id)["primary_region"] is None
 
     conversations.append_message(
         thread_id="t", role="user", content="問", workspace_id=WS,
@@ -224,7 +221,6 @@ def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch)
     library.conversations = ConversationStore(persist=False)
     note = f"source.ingest.{staged['課/週/章/note.html']['run_id']}"
     loose = f"source.ingest.{next(item for path, item in staged.items() if path.endswith('loose.html'))['run_id']}"
-    library.reshelve(note, domain="自訂領域", topic="自訂主題")
     library.rename(loose, "新名字")
     library.conversations.append_message(
         thread_id="t", role="assistant", content="答", workspace_id=WS,
@@ -243,7 +239,7 @@ def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(reorg_module, "read_jsonl_safe", counting)
     items = {item["id"]: item for item in library.list_sources()}
 
-    assert reads == {"shelves.jsonl": 1, "order.jsonl": 1}
+    assert reads == {"shelves.jsonl": 1}
     assert "code" not in items[note]
     assert items[loose]["title"] == "新名字"
     assert (items[note]["citation_count"], items[loose]["citation_count"]) == (1, 0)
@@ -272,14 +268,14 @@ def test_other_workspace_cannot_see_the_shelf_or_the_text(tmp_path: Path):
     owner = Library("workspace.a", root=root, staging_root=staging)
     other = Library("workspace.b", root=root, staging_root=staging)
     home = Library(WS, root=root, staging_root=staging)
-    assert owner.on_staged(type("Run", (), {"artifact_dir": str(art)})(), workspace_id="workspace.a")["topic"]
+    assert owner.on_staged(type("Run", (), {"artifact_dir": str(art)})(), workspace_id="workspace.a")["v"] == 2
     assert "秘密全文" in owner.page(source_id)["summary"]
     assert other.page(source_id) is None
     assert home.page(source_id) is None
     assert other.list_sources(q="秘密") == []
     assert home.list_sources(q="只在 A") == []
-    assert other.reshelve(source_id, domain="領域", topic="主題") is None
-    assert other.tree() == {"domains": []}
+    assert other.rename(source_id, "別人") is None
+    assert other.tree() == {"groups": [{"region_id": None, "name": "未歸屬", "count": 0, "sources": []}]}
     assert _rows(other) == []
 
 
@@ -308,7 +304,7 @@ def test_unstamped_staging_belongs_only_to_the_default_workspace(tmp_path: Path)
     assert "知識包的全文" in home.page(pack_id)["summary"]
     assert other.page(open_id) is None
     assert other.page(pack_id) is None
-    assert other.reshelve(open_id, domain="領域", topic="主題") is None
+    assert other.rename(open_id, "別人") is None
     assert _rows(other) == []
 
 
@@ -320,7 +316,7 @@ def test_figure_sources_and_foreign_domains_stay_inside(tmp_path: Path):
         {"src": "file:///C:/secret.png", "path": "課/a.jpg", "alt": "好"},
         {"src": "https://cdn.example/a.png", "path": "C:/Users/secret.png", "alt": "網"},
     ]})
-    library.shelve(marked)
+    library.add(marked)
     figures = library.page(marked.id)["figures"]
     assert figures[0]["src"] is None and figures[0]["path"] == "課/a.jpg" and figures[0]["alt"] == "好"
     assert figures[1]["src"] == "https://cdn.example/a.png" and figures[1]["path"] is None
@@ -332,7 +328,8 @@ def test_figure_sources_and_foreign_domains_stay_inside(tmp_path: Path):
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=outsider.id, domain_ref=foreign.id, observation=_placement("obs-foreign"),
     )
-    assert library.shelve(outsider)["domain"] == "未分類"
+    library.add(outsider)
+    assert library.page(outsider.id)["primary_region"] is None
 
 
 def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path):
@@ -388,9 +385,8 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
     try:
         status, tree = _get(f"{base}/v1/library")
         assert status == 200
-        assert tree["domains"][0]["topics"] == [
-            {"topic": "課/週/章", "count": 1, "topic_id": None, "refined": {"done": 0, "total": 1}},
-        ]
+        assert tree["groups"] == [{"region_id": None, "name": "未歸屬", "count": 1,
+                                   "sources": [{"id": source_id, "title": "章節筆記"}], "refined": {"done": 0, "total": 1}}]
         status, found = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('獨特全文標記')}")
         assert status == 200 and found["count"] == 1 and found["sources"][0]["title"] == "章節筆記"
         status, titled = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('章節筆記')}")
@@ -407,21 +403,21 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         assert status == 200 and activated["ok"] is True
         status, detail = _get(f"{base}/v1/library/sources/{source_id}")
         assert status == 200
-        assert detail["source"]["domain"] == "定價學"
+        assert detail["source"]["primary_region"] == {"id": domain.id, "name": "定價學"}
+        assert detail["source"]["source_folder"] == "課/週/章"
         assert detail["source"]["active"] is True
         assert detail["source"]["original"]["uri"] is None
         status, still = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('獨特全文標記')}")
         assert status == 200 and still["count"] == 1
         reasons = [row["reason"] for row in _rows(core.library) if row["source_id"] == source_id]
-        assert reasons == ["intake", "promote"]
+        assert reasons == ["intake"]  # promote adds no row: the region is read, not copied
 
-        status, missing = _post(f"{base}/v1/library/sources/{source_id}/shelf", {"domain": "", "topic": "架"})
-        assert status == 400 and missing["error"] == "domain_required"
-        status, moved = _post(f"{base}/v1/library/sources/{source_id}/shelf", {"domain": "主人", "topic": "架"})
-        assert status == 200 and moved["shelf"]["by"] == "owner"
-        before = [row for row in _rows(core.library) if row["source_id"] == source_id]
-        core.library.on_promoted(core.knowledge.list_bundles(scope_id=WS)[-1])
-        assert [row for row in _rows(core.library) if row["source_id"] == source_id] == before
+        status, missing = _post(f"{base}/v1/library/sources/{source_id}/region", {"region_id": "dom_none"})
+        assert status == 404 and missing["error"] == "region_not_found"
+        status, _gone = _post(f"{base}/v1/library/sources/{source_id}/shelf", {"domain": "主人", "topic": "架"})
+        assert status == 404
+        status, _gone = _post(f"{base}/v1/library/order", {"kind": "topics", "domain": "工作", "ids": ["x"]})
+        assert status == 404
 
         status, unknown = _get(f"{base}/v1/library/sources/source.ingest.missing")
         assert status == 404 and unknown == {"ok": False, "error": "not_found"}
@@ -438,10 +434,8 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         status, hidden = _get(f"{base}/v1/library/sources/{source_id}")
         assert status == 404 and hidden == {"ok": False, "error": "not_found"}
         assert WS not in json.dumps(hidden)
-        status, _abroad = _post(
-            f"{base}/v1/library/sources/{source_id}/shelf", {"domain": "別人", "topic": "架"},
-        )
-        assert status == 404
+        status, _abroad = _post(f"{base}/v1/library/sources/{source_id}/region", {"region_id": domain.id})
+        assert status == 400  # this foreign view has no region store at all
         assert _rows(other) == []
     finally:
         httpd.shutdown()
@@ -622,49 +616,7 @@ def test_exact_copies_share_one_key_when_an_interrupted_inventory_resumes(monkey
     assert len(keys) == 1, keys
 
 
-def test_owner_order_survives_a_new_library_and_unclassified_stays_last(tmp_path: Path):
-    """The order file is its own record. With no row, topics stay in the order they were first shelved."""
-    root = tmp_path / "knowledge"
-    library = Library(WS, root=root)
-    library.shelve(_source("s-a", "甲"))
-    library.shelve(_source("s-b", "乙"))
-    library.shelve(_source("s-c", "丙"))
-    library.reshelve("s-a", domain="工作", topic="後")
-    library.reshelve("s-b", domain="工作", topic="前")
-    library.reshelve("s-c", domain="工作", topic="前")
-    library.shelve(_source("s-d", "丁"))
-    shelves_before = library.file.read_bytes()
-    assert [item["domain"] for item in library.tree()["domains"]] == ["工作", "未分類"]
-    assert [item["topic"] for item in library.tree()["domains"][0]["topics"]] == ["後", "前"]
-    on_front = [item["id"] for item in library.list_sources(domain="工作", topic="前")]
-    assert on_front == ["s-b", "s-c"]
-
-    saved = library.set_order(kind="topics", domain="工作", topic="", ids=["前", "沒有", "後"])
-    assert saved["v"] == 1 and saved["by"] == "owner" and saved["ids"] == ["前", "後"]
-    topics = library.tree()["domains"][0]["topics"]
-    assert [item["topic"] for item in topics] == ["前", "後"]
-    library.set_order(kind="sources", domain="工作", topic="前", ids=["s-c", "s-b", "s-a"])
-    assert [item["id"] for item in library.list_sources(domain="工作", topic="前")] == ["s-c", "s-b"]
-    assert [item["id"] for item in library.list_sources(domain="工作", topic="後")] == ["s-a"]
-    library.set_order(kind="topics", domain="工作", ids=["前", "後"])
-    assert sum(1 for line in library.order_file.read_text(encoding="utf-8").splitlines() if line.strip()) == 2
-    with pytest.raises(ValueError, match="order_empty"):
-        library.set_order(kind="sources", domain="工作", topic="前", ids=["nobody"])
-
-    append_jsonl_line(library.order_file, json.dumps({
-        "v": 99, "kind": "topics", "domain": "工作", "topic": "", "ids": ["後", "前"], "by": "owner",
-    }, ensure_ascii=False))
-    assert [item["topic"] for item in library.tree()["domains"][0]["topics"]] == ["前", "後"]
-    assert library.file.read_bytes() == shelves_before
-
-    reloaded = Library(WS, root=root)
-    assert [item["domain"] for item in reloaded.tree()["domains"]] == ["工作", "未分類"]
-    assert [item["topic"] for item in reloaded.tree()["domains"][0]["topics"]] == ["前", "後"]
-    assert [item["id"] for item in reloaded.list_sources(domain="工作", topic="前")] == ["s-c", "s-b"]
-    assert on_front == ["s-b", "s-c"]
-
-
-def test_http_order_and_markdown_original(monkeypatch, tmp_path: Path):
+def test_http_markdown_original(monkeypatch, tmp_path: Path):
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
     collection = core.collections.create(WS, "庫")
     core.collections.add_file(collection["id"], WS, "notes/readme.md", _feed("# 標題\n\n**粗**".encode("utf-8")))
@@ -686,16 +638,6 @@ def test_http_order_and_markdown_original(monkeypatch, tmp_path: Path):
         assert status == 200 and detail["source"]["original"]["markdown"] is True
         status, other = _get(f"{base}/v1/library/sources/{html_id}")
         assert status == 200 and other["source"]["original"]["markdown"] is False
-        status, moved = _post(f"{base}/v1/library/sources/{md_id}/shelf", {"domain": "工作", "topic": "筆記"})
-        assert status == 200 and moved["shelf"]["by"] == "owner"
-        _post(f"{base}/v1/library/sources/{html_id}/shelf", {"domain": "工作", "topic": "網頁"})
-        status, bad = _post(f"{base}/v1/library/order", {"kind": "topics", "domain": "工作", "ids": ["沒有"]})
-        assert status == 400 and bad["error"] == "order_empty"
-        status, ordered = _post(f"{base}/v1/library/order", {"kind": "topics", "domain": "工作", "ids": ["網頁", "筆記"]})
-        assert status == 200 and ordered["order"]["v"] == 1 and ordered["order"]["by"] == "owner"
-        status, tree = _get(f"{base}/v1/library")
-        assert status == 200
-        assert [item["topic"] for item in tree["domains"][0]["topics"]] == ["網頁", "筆記"]
         req = urllib.request.Request(
             f"{base}/v1/library/sources/{md_id}/original",
             headers={"Origin": "http://localhost:5173"},

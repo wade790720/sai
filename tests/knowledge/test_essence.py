@@ -31,8 +31,8 @@ class _Library:
     def page(self, source_id: str):
         return self.pages.get(source_id)
 
-    def list_sources(self, *, topic: str = "", domain: str = "", q: str = ""):
-        return [page for page in self.pages.values() if page.get("topic") == topic]
+    def list_sources(self, *, region_id: str = "", q: str = ""):
+        return list(self.pages.values())
 
 
 class _Router:
@@ -79,7 +79,7 @@ def test_the_catalogue_stops_at_eight_sources():
 
 def test_a_source_outside_this_workspace_is_not_read():
     pages = {
-        "source.here": {"id": "source.here", "title": "Here", "topic": "定價"},
+        "source.here": {"id": "source.here", "title": "Here", "source_folder": "定價"},
     }
     core = type("Core", (), {})()
     core.workspace_id = "workspace.local-default"
@@ -99,8 +99,8 @@ def test_a_source_outside_this_workspace_is_not_read():
 
 def test_a_topic_reads_only_sources_on_that_shelf():
     pages = {
-        "source.here": {"id": "source.here", "title": "Here", "topic": "定價"},
-        "source.other": {"id": "source.other", "title": "Other", "topic": "成本"},
+        "source.here": {"id": "source.here", "title": "Here", "source_folder": "定價"},
+        "source.other": {"id": "source.other", "title": "Other", "source_folder": "成本"},
     }
     core = type("Core", (), {})()
     core.workspace_id = "workspace.local-default"
@@ -255,7 +255,7 @@ def test_respond_passes_the_language_from_the_request():
     class _Core:
         workspace_id = "workspace.local-default"
         knowledge = _Knowledge({"source.a": "An English sentence."})
-        library = _Library({"source.a": {"id": "source.a", "title": "A", "topic": "t"}})
+        library = _Library({"source.a": {"id": "source.a", "title": "A", "source_folder": "t"}})
 
     _Core.router = router
     out = respond(_Core(), {"source_ids": ["source.a"], "language": "zh-TW"})
