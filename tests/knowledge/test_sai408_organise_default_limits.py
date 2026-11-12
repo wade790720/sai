@@ -352,3 +352,33 @@ def test_retry_keeps_an_answered_batch_and_does_not_pay_for_it_again(tmp_path):
     again = jobs.process(done["id"])
     assert again["state"] == SUCCEEDED and len(sim.calls) == 2  # no new call
     assert jobs.get_grant(done["grant_id"])["used_calls"] == paid and len(reorg.pending()) == 10
+
+
+def test_two_presses_at_the_same_moment_make_one_run(tmp_path):
+    """The check for a running job and the write of a new one happen under one lock: a press that arrives while
+    the other is still writing its job waits for it, then gets it."""
+    import threading
+    import time
+
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    jobs, reorg = _library(tmp_path, 10, _router(sim))
+    view = reorg.preview()
+    consent = {"purpose": view["purpose"], "provider": view["provider"], "chain": view["chain"],
+               "scope": view["scope"]}
+    grants = [jobs.grant(consent=consent, max_calls=view["max_calls"]) for _ in range(2)]
+    real = jobs._append
+
+    def slow_append(path, row):
+        if path == jobs.jobs_file:
+            time.sleep(0.3)  # the other press arrives while this job is being written
+        return real(path, row)
+
+    jobs._append = slow_append
+    made: list[dict] = []
+    threads = [threading.Thread(target=lambda g=g: made.append(jobs.create(g["id"]))) for g in grants]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert len(made) == 2 and made[0]["id"] == made[1]["id"]
+    assert len([j for j in jobs.list() if j.get("kind") == "library_reorg"]) == 1

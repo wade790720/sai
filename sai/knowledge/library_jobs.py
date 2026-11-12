@@ -589,27 +589,27 @@ class LibraryJobs:
                 if job.get("kind") == PURPOSE and job["state"] in (PENDING, RUNNING) and \
                         set(ids) & {s["id"] for s in job["inputs"]["sources"]}:
                     return job
-        job = {
-            "v": REORG_JOB_VERSION,
-            "id": f"ljob_{uuid4().hex[:12]}",
-            "workspace_id": self.library.workspace_id,
-            "kind": PURPOSE,
-            "grant_id": grant_id,
-            "inputs": {"sources": grant["sources"], "scope": grant["scope"], **plan},
-            "pipeline_version": PIPELINE_VERSION,
-            "state": PENDING,
-            "reason": None,
-            "provider": grant["provider"],
-            "batches": [{"source_ids": chunk, "status": BATCH_PENDING, "reason": None, "calls": 0}
-                        for chunk in [ids[i:i + plan["batch_size"]] for i in range(0, len(ids), plan["batch_size"])]],
-            "checkpoint": {"answers": {}},
-            "cancel_requested_at": None,
-            "result": None,
-            "created_at": _iso(),
-            "at": _iso(),
-        }
-        with self._lock:
-            return self._append(self.jobs_file, job)
+            # Written under the same lock as the check: two presses at once must not both find no run.
+            size = plan["batch_size"]
+            return self._append(self.jobs_file, {
+                "v": REORG_JOB_VERSION,
+                "id": f"ljob_{uuid4().hex[:12]}",
+                "workspace_id": self.library.workspace_id,
+                "kind": PURPOSE,
+                "grant_id": grant_id,
+                "inputs": {"sources": grant["sources"], "scope": grant["scope"], **plan},
+                "pipeline_version": PIPELINE_VERSION,
+                "state": PENDING,
+                "reason": None,
+                "provider": grant["provider"],
+                "batches": [{"source_ids": ids[i:i + size], "status": BATCH_PENDING, "reason": None, "calls": 0}
+                            for i in range(0, len(ids), size)],
+                "checkpoint": {"answers": {}},
+                "cancel_requested_at": None,
+                "result": None,
+                "created_at": _iso(),
+                "at": _iso(),
+            })
 
     def _create_domain_report(self, grant: dict[str, Any]) -> dict[str, Any]:
         problem = self.grant_problem(grant)
