@@ -624,7 +624,8 @@ export interface ArchiveStatus {
   path_is_default: boolean
   /** The ledger was damaged and its folder could not be read: the person must choose a folder again. */
   needs_path?: boolean
-  interrupted?: string[]
+  /** Items of a move that did not finish: moved into 搬移中斷, waiting for their folder, or missing. */
+  interrupted?: { path: string; state: 'moved' | 'waiting' | 'missing' }[]
   last_error: string
   modified: string[]
   blocked: string[]
@@ -634,7 +635,7 @@ export async function runtimeArchive(): Promise<ArchiveStatus> {
   return fetchJson<ArchiveStatus>('/v1/library/archive')
 }
 
-export async function runtimeSetArchive(change: { enabled?: boolean; path?: string }): Promise<ArchiveStatus> {
+export async function runtimeSetArchive(change: { enabled?: boolean; path?: string; dismiss_interrupted?: string[] }): Promise<ArchiveStatus> {
   return fetchJson<ArchiveStatus>('/v1/library/archive', { method: 'POST', body: JSON.stringify(change) })
 }
 

@@ -245,6 +245,17 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         assert status == 400 and refused["error"] == "path"
         status, refused = _post(f"{base}/v1/library/archive", {"enabled": "false"})
         assert status == 400 and refused["error"] == "enabled"
+        status, refused = _post(f"{base}/v1/library/archive", {"dismiss_interrupted": "x"})
+        assert status == 400 and refused["error"] == "dismiss_interrupted"
+        export = core.library.archive_export
+        state = export._load()
+        state["orphans"][str(tmp_path / "gone" / ".sai-move-0123abcd-0")] = "A"
+        export._save(state)
+        status, body = _post(f"{base}/v1/library/archive", {})
+        assert [item["state"] for item in body["interrupted"]] == ["waiting"]
+        status, body = _post(f"{base}/v1/library/archive",
+                             {"dismiss_interrupted": [str(tmp_path / "gone" / ".sai-move-0123abcd-0")]})
+        assert status == 200 and body["interrupted"] == [] and "上次搬移" not in body["last_error"]
         request = urllib.request.Request(f"{base}/v1/library/archive.zip", headers={"Origin": "http://localhost:5173"})
         with urllib.request.urlopen(request, timeout=30) as response:
             payload = response.read()
@@ -864,7 +875,7 @@ def test_changing_the_folder_or_turning_off_releases_an_unfinished_batch_visibly
     assert _all_files(root) == {"搬移中斷/A/s-a.txt": b"edited s-a", "搬移中斷/A/mine-A.txt": b"mine A",
                                 "B/s-b.txt": b"edited s-b", "B/mine-B.txt": b"mine B"}
     status = export.status()
-    assert status["interrupted"] == [str(root / "搬移中斷" / "A")]
+    assert _listed(status) == [str(root / "搬移中斷" / "A")]
     assert "搬移中斷" in status["last_error"] and str(root / "搬移中斷" / "A") in status["last_error"]
     shutil.rmtree(root / "搬移中斷")
     assert export.status()["last_error"] == ""
@@ -904,7 +915,7 @@ def test_a_staged_folder_from_an_older_version_becomes_visible(tmp_path: Path):
     (root / ".sai-move-0" / "kept.txt").write_bytes(b"kept")
     export.sync()
     assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/sai-move-0/kept.txt": b"kept"}
-    assert export.status()["interrupted"] == [str(root / "搬移中斷" / "sai-move-0")]
+    assert _listed(export.status()) == [str(root / "搬移中斷" / "sai-move-0")]
     export.update(enabled=True)
     assert _files(root)["A/a.txt"] == b"aaa"
 
@@ -931,7 +942,7 @@ def test_an_unreadable_journal_row_stops_export_visibly_and_keeps_names(tmp_path
     assert list(export.ledger_path.parent.glob("archive.damaged-*.json"))
     export.update(enabled=True)
     assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/a.txt": b"aaa"}
-    assert export.status()["interrupted"] == [str(root / "搬移中斷" / "a.txt")]
+    assert _listed(export.status()) == [str(root / "搬移中斷" / "a.txt")]
 
 
 def test_a_torn_ledger_keeps_the_chosen_folder_and_the_staged_names(tmp_path: Path):
@@ -1021,13 +1032,14 @@ def test_an_unreachable_old_root_keeps_the_staged_items_until_it_returns(tmp_pat
     export.sync()
     assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"]) == 2
     unplugged.rename(root)
-    status = export.update(path=str(root))
+    export.update(path=str(root))
+    status = _dismiss_missing(export, 1)  # row B never staged; with the root away Sai could not know
     saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
     assert saved["orphans"] == {} and not _leftovers(root)
     files = _all_files(root)
     assert files["搬移中斷/A/s-a.txt"] == b"edited s-a" and files["搬移中斷/A/mine-A.txt"] == b"mine A"
     assert files["B/s-b.txt"] == b"edited s-b" and files["B/mine-B.txt"] == b"mine B"
-    assert status["interrupted"] == [str(root / "搬移中斷" / "A")] and "搬移中斷" in status["last_error"]
+    assert _listed(status) == [str(root / "搬移中斷" / "A")] and "搬移中斷" in status["last_error"]
 
 
 def test_an_orphan_waiting_for_its_root_is_picked_up_by_a_sync_while_export_is_off(tmp_path: Path):
@@ -1040,6 +1052,7 @@ def test_an_orphan_waiting_for_its_root_is_picked_up_by_a_sync_while_export_is_o
     assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"]) == 2
     (tmp_path / "away").rename(root)
     export.sync()
+    _dismiss_missing(export, 1)
     assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"] == {}
     assert _all_files(root)["搬移中斷/A/s-a.txt"] == b"edited s-a" and not _leftovers(root)
 
@@ -1130,6 +1143,7 @@ def test_turning_export_on_does_not_recreate_a_missing_root_with_staged_items_wa
     assert len(status["interrupted"]) == 2
     (tmp_path / "away").rename(moved)
     export.sync()
+    _dismiss_missing(export, 1)
     assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"] == {}
     files = _all_files(root)
     assert files["搬移中斷/A/s-a.txt"] == b"s-a v0" and files["搬移中斷/A/mine-A.txt"] == b"mine A"
@@ -1153,3 +1167,139 @@ def test_a_pending_journal_does_not_recreate_a_missing_root(tmp_path: Path):
     files = _all_files(root)
     assert files["B/s-a.txt"] == b"edited s-a" and files["A/s-b.txt"] == b"edited s-b"
     assert files["B/mine-A.txt"] == b"mine A" and files["A/mine-B.txt"] == b"mine B" and not _leftovers(root)
+
+
+# --- Review 7: a waiting row leaves the record only when Sai moved it or the person dismissed it.
+
+
+def _listed(status: dict) -> list[str]:
+    return [item["path"] for item in status["interrupted"]]
+
+
+def _dismiss_missing(export: ArchiveExport, count: int) -> dict:
+    missing = [item["path"] for item in export.status()["interrupted"] if item["state"] == "missing"]
+    assert len(missing) == count, export.status()["interrupted"]
+    return export.update(dismiss_interrupted=missing)
+
+
+def _unrecorded(export: ArchiveExport, folders: list[Path], person: list[bytes], final: dict[bytes, Path]) -> list[str]:
+    """Person files that are in none of: their final place, a 搬移中斷 folder, a listed item (by its staging name)."""
+    listed = {Path(item["path"]).name for item in export.status()["interrupted"]}
+    lost = []
+    for folder in folders:
+        for path in (folder.rglob("*") if folder.exists() else []):
+            if not path.is_file() or path.read_bytes() not in person:
+                continue
+            data = path.read_bytes()
+            if final.get(data) == path or "搬移中斷" in path.parts or listed & {p.name for p in path.parents}:
+                continue
+            lost.append(str(path))
+    return lost
+
+
+def _away_case(tmp_path: Path) -> tuple[_PlanExport, Path, Path]:
+    """Swap stopped after A is staged (before the ledger write); then the export root is renamed to `away`."""
+    before, after = _PLANS["swap"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    away = tmp_path / "away"
+    root.rename(away)
+    return export, root, away
+
+
+_PERSON = [b"edited s-a", b"mine A", b"edited s-b", b"mine B"]
+
+
+def _kept(away: Path) -> dict[bytes, Path]:
+    """B was never staged: its files sit unchanged in the folder the person moved."""
+    return {b"edited s-b": away / "B" / "s-b.txt", b"mine B": away / "B" / "mine-B.txt"}
+
+
+@pytest.mark.parametrize("sequence", ["off-then-sync", "off-made-on", "new-path-made-back", "on-made-sync"])
+def test_a_person_made_empty_folder_at_the_old_root_never_drops_the_record(tmp_path: Path, sequence: str):
+    export, root, away = _away_case(tmp_path)
+    other = tmp_path / "other"
+    if sequence == "off-then-sync":
+        root.mkdir()
+        export.update(enabled=False)
+        export.sync()
+    elif sequence == "off-made-on":
+        export.update(enabled=False)
+        root.mkdir()
+        export.update(enabled=True)
+    elif sequence == "new-path-made-back":
+        export.update(path=str(other))
+        root.mkdir()
+        export.update(path=str(root))
+    else:
+        root.mkdir()
+        export.sync()
+        assert "不是上次搬移時的那個資料夾" in export.status()["last_error"]
+        assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"]["rows"]
+        export.update(path=str(other))
+    status = export.status()
+    names = {Path(item["path"]).name for item in status["interrupted"]}
+    assert any(name.endswith("-0") for name in names), status["interrupted"]
+    assert "上次搬移沒有完成" in status["last_error"]
+    assert not _unrecorded(export, [away, root, other], _PERSON, _kept(away))
+    status = export.update(path=str(away), enabled=True)  # the person points Sai at the moved folder
+    files = _all_files(away)
+    assert files["搬移中斷/A/s-a.txt"] == b"edited s-a" and files["搬移中斷/A/mine-A.txt"] == b"mine A"
+    assert not _leftovers(away)
+    _dismiss_missing(export, 1)
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"] == {}
+    assert not _unrecorded(export, [away, root, other], _PERSON, _kept(away))
+
+
+def test_the_old_root_coming_back_with_other_contents_keeps_the_row_listed(tmp_path: Path):
+    export, root, away = _away_case(tmp_path)
+    export.update(enabled=False)
+    root.mkdir()
+    (root / "other.txt").write_bytes(b"person")
+    export.sync()
+    export.update(enabled=True)
+    status = export.status()
+    assert {item["state"] for item in status["interrupted"]} == {"missing"} and len(status["interrupted"]) == 2
+    assert "找不到：" in status["last_error"]
+    assert (root / "other.txt").read_bytes() == b"person"
+    assert not _unrecorded(export, [away, root], _PERSON, _kept(away))
+
+
+def test_a_new_path_inside_or_around_the_missing_old_root_does_not_recreate_it(tmp_path: Path):
+    export, root, away = _away_case(tmp_path)
+    status = export.update(path=str(root / "sub"))
+    assert not root.exists() and "找不到匯出資料夾" in status["last_error"]
+    status = export.update(path=str(root.parent))
+    assert not root.exists()
+    assert not _unrecorded(export, [away, root.parent], _PERSON, _kept(away))
+
+
+def test_a_region_named_like_the_missing_old_root_does_not_recreate_it(tmp_path: Path):
+    before, after = _PLANS["swap"]
+    export = _PlanExport(tmp_path)
+    drive = tmp_path / "drive"
+    old = drive / "A"
+    export.plan = before
+    export.update(enabled=True, path=str(old))
+    (old / "A" / "s-a.txt").write_bytes(b"edited s-a")
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    away = tmp_path / "away"
+    old.rename(away)
+    status = export.update(path=str(drive))  # the plan writes drive/A/s-b.txt, the old root's own path
+    assert not old.exists()
+    assert "還在等待的資料夾" in status["last_error"]
+    assert not _unrecorded(export, [away, drive], [b"edited s-a"], {})
+
+
+def test_choosing_the_moved_folder_claims_its_staged_item(tmp_path: Path):
+    export, root, away = _away_case(tmp_path)
+    export.update(enabled=False)
+    export.update(path=str(away), enabled=True)
+    files = _all_files(away)
+    assert files["搬移中斷/A/s-a.txt"] == b"edited s-a" and files["搬移中斷/A/mine-A.txt"] == b"mine A"
+    assert not _leftovers(away) and not root.exists()
+    assert not _unrecorded(export, [away], _PERSON, _kept(away))
+    # Row B never staged; its old root is gone, so it waits until the person dismisses it.
+    assert [item["state"] for item in export.status()["interrupted"]] == ["moved", "waiting"]

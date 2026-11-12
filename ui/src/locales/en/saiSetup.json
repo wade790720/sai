@@ -226,7 +226,10 @@
     "modified": "You changed these files, so they were not overwritten or deleted:",
     "blocked": "Something else is already at these paths, so nothing was written:",
     "unread": "The archive settings could not be read.",
-    "needsPath": "Choose the export folder again. The archive record was damaged and its folder could not be read; save a folder before turning export on."
+    "needsPath": "Choose the export folder again. The archive record was damaged and its folder could not be read; save a folder before turning export on.",
+    "interrupted": "Items from a move that did not finish. Select Got it when you have dealt with one, and Sai stops listing it:",
+    "interruptedState": {"moved": "Moved to 搬移中斷:", "waiting": "Waiting for its folder:", "missing": "Not found:"},
+    "dismiss": "Got it"
   },
   "extension": {
     "title": "Browser extension",

@@ -22,7 +22,7 @@ export function ArchiveFolder() {
     return () => { alive = false }
   }, [])
 
-  const apply = async (change: { enabled?: boolean; path?: string }) => {
+  const apply = async (change: { enabled?: boolean; path?: string; dismiss_interrupted?: string[] }) => {
     setBusy(true)
     try {
       const next = await runtimeSetArchive(change)
@@ -58,6 +58,7 @@ export function ArchiveFolder() {
   const pathDirty = status !== null && path !== status.path && (!needsPath || path.trim() !== '')
   const modified = status?.modified ?? []
   const blocked = status?.blocked ?? []
+  const interrupted = status?.interrupted ?? []
 
   return (
     <section aria-labelledby="sn-set-archive">
@@ -97,6 +98,21 @@ export function ArchiveFolder() {
           <p>{t('archive.modified')}</p>
           <ul>
             {modified.map((rel) => <li key={rel}>{rel}</li>)}
+          </ul>
+        </div>
+      )}
+      {interrupted.length > 0 && (
+        <div>
+          <p>{t('archive.interrupted')}</p>
+          <ul>
+            {interrupted.map((item) => (
+              <li key={item.path}>
+                <span>{t(`archive.interruptedState.${item.state}`)}</span> <code>{item.path}</code>{' '}
+                <button type="button" disabled={busy} onClick={() => void apply({ dismiss_interrupted: [item.path] })}>
+                  {t('archive.dismiss')}
+                </button>
+              </li>
+            ))}
           </ul>
         </div>
       )}

@@ -1134,10 +1134,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if enabled is not None and not isinstance(enabled, bool):
                     self._json(400, {"ok": False, "error": "enabled"})  # "false" must not turn export on
                     return
+                dismiss = body.get("dismiss_interrupted") or []
+                if not isinstance(dismiss, list) or not all(isinstance(item, str) for item in dismiss):
+                    self._json(400, {"ok": False, "error": "dismiss_interrupted"})
+                    return
                 try:
                     status = export.update(
                         enabled=None if enabled is None else bool(enabled),
                         path=None if folder is None else str(folder),
+                        dismiss_interrupted=dismiss,
                     )
                 except ValueError:
                     self._json(400, {"ok": False, "error": "path"})

@@ -61,3 +61,32 @@ describe('ArchiveFolder: a damaged record asks for the folder again', () => {
     expect(toggle.disabled).toBe(false)
   })
 })
+
+describe('ArchiveFolder: items from an unfinished move', () => {
+  it('lists each item with its state and dismisses one with 知道了', async () => {
+    await i18n.changeLanguage('zh-TW')
+    const waiting = 'E:\\Sai\\.sai-move-0123abcd-0'
+    const moved = 'D:\\Sai\\搬移中斷\\A'
+    const posts: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return json(status({ needs_path: false, path: 'D:\\Sai', interrupted: [{ path: moved, state: 'moved' }] }))
+      }
+      return json(status({ needs_path: false, path: 'D:\\Sai', interrupted: [
+        { path: moved, state: 'moved' }, { path: waiting, state: 'waiting' }] }))
+    }))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await act(async () => { root!.render(<ArchiveFolder />) })
+    await vi.waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(2))
+    const items = [...document.querySelectorAll('li')]
+    expect(items[0].textContent).toContain('已移到「搬移中斷」')
+    expect(items[1].textContent).toContain('等待資料夾回來')
+    expect(items[1].textContent).toContain(waiting)
+    await act(async () => { items[1].querySelector('button')!.click() })
+    await vi.waitFor(() => expect(posts).toEqual([{ dismiss_interrupted: [waiting] }]))
+    await vi.waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(1))
+  })
+})

@@ -47,6 +47,8 @@ _TEMP = len(_WRITING)
 _STAGE = ".sai-move-"
 #: The staging name the released version (before journals) used: `.sai-move-<n>`, folders only.
 _LEGACY_STAGE = re.compile(r"^\.sai-move-\d+$")
+#: The staging name a journaled batch uses: `.sai-move-<8 hex token>-<n>`.
+_TOKEN_STAGE = re.compile(r"^\.sai-move-[0-9a-f]{8}-\d+$")
 #: Where a move that cannot finish leaves what it carried, under the original names.
 _INTERRUPTED = "搬移中斷"
 #: The ledger's own temporary file, `archive.<pid>.tmp`, whatever process wrote it.
@@ -254,15 +256,18 @@ class ArchiveExport:
         default = str(default_archive_path())
         stored = str(state.get("path") or "")
         held = [row for row in state.get("held") or [] if isinstance(row, dict)]
-        uncovered = [path for path in dict.fromkeys(state["interrupted"]) if Path(path).exists()]
-        waiting = sorted(state["orphans"])
+        items = [{"path": path, "state": "moved"} for path in dict.fromkeys(state["interrupted"]) if Path(path).exists()]
+        items += [{"path": tmp, "state": _orphan_state(Path(tmp))} for tmp in sorted(state["orphans"])]
         error = str(state.get("last_error") or "")
-        if uncovered:
-            error = (f"{error} 上次搬移沒有完成：{len(uncovered)} 個項目移到「{_INTERRUPTED}」資料夾，名稱不變"
-                     f"（{uncovered[0]}）。看過後可以自行搬走或刪除。").strip()
-        if waiting:
-            error = (f"{error} 上次搬移沒有完成：{len(waiting)} 個搬到一半的項目還在 {Path(waiting[0]).parent}，"
-                     f"現在無法移動（資料夾找不到或被占用）。資料夾可以使用時，Sai 會把它們移到「{_INTERRUPTED}」。").strip()
+        for kind, text in (
+                ("moved", f"個項目移到「{_INTERRUPTED}」資料夾，名稱不變。看過後可以自行搬走或刪除"),
+                ("waiting", f"個搬到一半的項目還在等待：資料夾找不到或無法移動。資料夾回來後，Sai 會把它們移到「{_INTERRUPTED}」；"
+                            "不再需要時可以按「知道了」"),
+                ("missing", "個搬到一半的項目找不到了，可能已被移走。確認後可以按「知道了」")):
+            found = [item["path"] for item in items if item["state"] == kind]
+            if found:
+                lead = f"找不到：{found[0]}。" if kind == "missing" else f"（{found[0]}）"
+                error = f"{error} 上次搬移沒有完成：{len(found)} {text}。{lead}".strip()
         needs_path = bool(state.get("needs_path"))
         return {
             "enabled": bool(state.get("enabled")),
@@ -271,16 +276,21 @@ class ArchiveExport:
             "default_path": default,
             "path_is_default": not stored and not needs_path,
             "needs_path": needs_path,
-            "interrupted": uncovered + waiting,
+            "interrupted": items,
             "last_error": error,
             "modified": [str(row.get("rel") or "") for row in held if row.get("reason") == "modified" and row.get("rel")],
             "blocked": [str(row.get("rel") or "") for row in held if row.get("reason") == "occupied" and row.get("rel")],
         }
 
-    def update(self, *, enabled: Optional[bool] = None, path: Optional[str] = None) -> dict[str, Any]:
+    def update(self, *, enabled: Optional[bool] = None, path: Optional[str] = None,
+               dismiss_interrupted: Iterable[str] = ()) -> dict[str, Any]:
         with self._lock:
             state = self._load()
             old_root = _root_of(state)
+            for item in dismiss_interrupted:
+                # The person's own decision is the only other way a waiting row leaves the record.
+                state["orphans"].pop(str(item), None)
+                state["interrupted"] = [p for p in state["interrupted"] if p != str(item)]
             if path is not None:
                 cleaned = _clean_root(path)
                 # A blank path means "the default", which is not a choice while the folder must be chosen again.
@@ -294,8 +304,13 @@ class ArchiveExport:
                 state["last_error"] = "檔案庫紀錄損壞，看不出原本的匯出資料夾。請重新選擇匯出資料夾。"
             if state["moving"] and (not state["enabled"] or _root_of(state) != old_root):
                 # The person's way out of a batch that cannot finish: what it staged becomes visible.
+                # A different folder at the old path (the person made a new one) cannot show what was staged.
+                reachable = old_root.is_dir() and _same_root(state["moving"], old_root)
                 for row in state["moving"]["rows"]:
-                    state["orphans"][str(old_root / row["tmp"])] = row["src"]
+                    tmp = old_root / row["tmp"]
+                    # With the root in view, a row with no staging name holds nothing; without it, keep every row.
+                    if row["state"] != "placed" and (not reachable or tmp.exists() or tmp.is_symlink()):
+                        state["orphans"][str(tmp)] = row["src"]
                 state["moving"] = {}
             self._save(state)
             if state["orphans"]:
@@ -337,6 +352,7 @@ class ArchiveExport:
         uncover_errors: list[str] = []
         if state["orphans"]:
             # Staged items from an abandoned batch, wherever their root is; also while export is off.
+            _claim(state, _root_of(state))
             _uncover(state, uncover_errors)
             if not state.get("enabled") and uncover_errors:
                 state["last_error"] = uncover_errors[0]
@@ -345,7 +361,7 @@ class ArchiveExport:
             return
         root = _root_of(state)
         if not root.exists() and not root.is_symlink() and (
-                state["moving"] or any(Path(tmp).parent == root for tmp in state["orphans"])):
+                state["moving"] or any(p == root or p in root.parents or root in p.parents for p in _protected(state))):
             # A new empty folder here would read as "the move finished" and lose the staged items.
             state["last_error"] = (f"找不到匯出資料夾 {root}。上次搬移還沒完成，Sai 不會重新建立這個資料夾。"
                                    "請把資料夾放回原處，或選擇另一個資料夾。")
@@ -402,11 +418,13 @@ class ArchiveExport:
         if state["moving"] and not _run_batch(root, state, ledger, save, errors):
             _mark_all_edited(root, ledger, held)
             return
+        protected = _protected(state)
         _delete_withdrawn(root, ledger, planned, held, errors)
         for moves in (lambda: _folder_moves(root, ledger, planned), lambda: _file_moves(root, ledger, planned, root_units)):
             found = moves()
             if found:
                 state["moving"] = _new_batch(found, ledger)
+                state["moving"]["root_id"] = _dir_id(root)
                 save()
                 if not _run_batch(root, state, ledger, save, errors):
                     _mark_all_edited(root, ledger, held)
@@ -417,7 +435,7 @@ class ArchiveExport:
                 _mark_if_edited(root, source_id, ledger, held)
                 continue
             try:
-                _place(root, source_id, rel, data, ledger, held)
+                _place(root, source_id, rel, data, ledger, held, protected)
             except UnsafePath:
                 errors.append("路徑不能離開檔案庫根目錄")
             except OSError as exc:
@@ -621,7 +639,7 @@ def _delete_withdrawn(root: Path, ledger: dict[str, dict[str, str]], planned: di
 
 
 def _place(root: Path, source_id: str, rel: str, data: bytes, ledger: dict[str, dict[str, str]],
-           held: list[dict[str, str]]) -> None:
+           held: list[dict[str, str]], protected: Iterable[Path] = ()) -> None:
     """Write or check one file at its planned path. Moving a file Sai wrote is the move batch's job."""
     dest = contained(root, rel)
     digest = _sha(data)
@@ -639,7 +657,7 @@ def _place(root: Path, source_id: str, rel: str, data: bytes, ledger: dict[str, 
         if dest.exists():
             held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
             return
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        _make_dir(dest.parent, protected)
         _write(dest, data)
         ledger[source_id] = {"rel": rel, "sha256": digest}
         return
@@ -655,7 +673,7 @@ def _place(root: Path, source_id: str, rel: str, data: bytes, ledger: dict[str, 
             return
         held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
         return
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    _make_dir(dest.parent, protected)
     _write(dest, data)
     ledger[source_id] = {"rel": rel, "sha256": digest}
 
@@ -725,15 +743,12 @@ def _uncover(state: dict[str, Any], errors: list[str]) -> None:
     """Move each staged item in `state["orphans"]` (absolute staging path -> its source, or "") into a
     visible 搬移中斷 folder beside it, under its source's last name, and list it in `interrupted`.
 
-    A row stays while its export root is unreachable (an unplugged drive) or the move fails; it is
-    tried again on every sync and settings change. It is dropped only when its root is there and the
-    staging name is not (that row never staged, or was already uncovered)."""
+    A row leaves the record only here, after Sai moved its item (the caller saves next), or when the
+    person dismisses it. A row whose root is unreachable, whose move fails, or whose staging name is
+    gone stays and is listed; it is tried again on every sync and settings change."""
     for tmp, src in sorted(state["orphans"].items()):
         path = Path(tmp)
-        if not path.parent.is_dir():
-            continue
-        if path.is_symlink() or not path.exists():
-            state["orphans"].pop(tmp)
+        if not path.parent.is_dir() or path.is_symlink() or not path.exists():
             continue
         folder = path.parent / _INTERRUPTED
         if folder.exists() and (folder.is_symlink() or not folder.is_dir()):
@@ -750,6 +765,54 @@ def _uncover(state: dict[str, Any], errors: list[str]) -> None:
         state["orphans"].pop(tmp)
         if str(dest) not in state["interrupted"]:
             state["interrupted"].append(str(dest))
+
+
+def _dir_id(path: Path) -> Optional[list[int]]:
+    """The folder's identity (volume and file id), which a rename keeps and a new folder does not share."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    return [info.st_dev, info.st_ino] if info.st_ino else None
+
+
+def _same_root(batch: dict[str, Any], root: Path) -> bool:
+    """False when the journal names a root folder and the folder at `root` now is another one."""
+    recorded = batch.get("root_id")
+    current = _dir_id(root)
+    return not recorded or current is None or list(recorded) == current
+
+
+def _orphan_state(path: Path) -> str:
+    """`waiting`: its folder is unreachable or the item is still there; `missing`: the folder is there, the item is not."""
+    if not path.parent.is_dir() or path.exists() or path.is_symlink():
+        return "waiting"
+    return "missing"
+
+
+def _claim(state: dict[str, Any], root: Path) -> None:
+    """A staging name of a waiting row found at the current root (the person chose the moved folder) is that row."""
+    if not state["orphans"] or not root.is_dir():
+        return
+    names = {path.name for path in root.iterdir() if _TOKEN_STAGE.match(path.name)}
+    for tmp in list(state["orphans"]):
+        path = Path(tmp)
+        here = root / path.name
+        if path.name in names and path != here and not path.exists() and str(here) not in state["orphans"]:
+            state["orphans"][str(here)] = state["orphans"].pop(tmp)
+
+
+def _protected(state: dict[str, Any]) -> list[Path]:
+    """Folders of waiting rows that are missing now. Sai never creates them: a new empty one would hide the move."""
+    return [Path(tmp).parent for tmp in state["orphans"] if not Path(tmp).parent.exists()]
+
+
+def _make_dir(folder: Path, protected: Iterable[Path]) -> None:
+    for missing in protected:
+        if (missing == folder or missing in folder.parents) and not missing.exists():
+            raise OSError(f"沒有寫入 {folder}：這會重新建立上次搬移還在等待的資料夾 {missing}。"
+                          "請把那個資料夾放回原處，或按「知道了」後再試。")
+    folder.mkdir(parents=True, exist_ok=True)
 
 
 def _folder_moves(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]]) -> list[tuple[str, str]]:
@@ -876,6 +939,10 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
     """
     batch = state["moving"]
     rows = batch["rows"]
+    if not _same_root(batch, root):
+        errors.append(f"匯出資料夾 {root} 不是上次搬移時的那個資料夾，搬移還沒完成，已停止同步。"
+                      "請把原本的資料夾放回原處，或選擇另一個資料夾；搬到一半的項目會列在下面。")
+        return False
 
     def stop(row: dict[str, Any], what: str) -> bool:
         errors.append(f"檔案庫資料夾的搬移紀錄和磁碟不一致（{row['src']} → {row['dst']}：{what}），已停止同步。"
@@ -927,7 +994,7 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
                 if dst.exists():
                     return stop(row, "目標已經有東西")
                 try:
-                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    _make_dir(dst.parent, _protected(state))
                     (root / row["tmp"]).rename(dst)
                 except OSError as exc:
                     errors.append(str(exc))
