@@ -1,0 +1,43 @@
+SAI-399 isolated UI evidence. 2026-11-13. vite :5263, runtime :8863 (SAI_AUTOSTART=isolated), SAI_ROOT=.sai-fixtures/1m (scripts/ui_fixtures.py --scenario 1m). Port 8787 not touched.
+Source deleted: source.ingest.col_429702996f9d3f5b3e58-0009 (行銷writing 0000, region 行銷01).
+
+Original blob (path, sha256, mtime_ns) before:
+C:\Users\Wade_TPE\Documents\Sai-wt-SAI-399\.sai-fixtures\1m\data\collections\blobs\42\4297a0a870bd4b06dc72dde6be0a4c724ab94d4442b394c0e31bfcd8ecbad465 4297a0a870bd4b06dc72dde6be0a4c724ab94d4442b394c0e31bfcd8ecbad465 1794502316647282900
+after:
+C:\Users\Wade_TPE\Documents\Sai-wt-SAI-399\.sai-fixtures\1m\data\collections\blobs\42\4297a0a870bd4b06dc72dde6be0a4c724ab94d4442b394c0e31bfcd8ecbad465 4297a0a870bd4b06dc72dde6be0a4c724ab94d4442b394c0e31bfcd8ecbad465 1794502316647282900
+
+Driver output (before):
+rows in 行銷01 before 1
+district panel 行銷01
+14 份來源
+freshness labels []
+source missing labels 0
+starmap text has source true
+
+Driver output (delete):
+focus v85-delete-cancel
+confirm 要刪除「行銷writing 0000」嗎？
+這份文件只有一個版本，整份刪除。
+0 份提煉稿不再顯示。
+4 筆主張的證據改為待複核，主張本身保留。
+0 個概念保留，但不再連到這份來源。
+
+原件仍留在磁碟上，不會被改動。刪除只是讓它從 Sai 的檔案庫、星圖、搜尋與對話中消失。
+
+取消
+確認刪除
+row after 0
+search after 0
+district panel 行銷01
+13 份來源
+freshness labels [ '待複核 · 來源不在了', '待複核 · 來源不在了' ]
+source missing labels 2
+starmap text has source false
+
+Appended shelves.jsonl row:
+{"v": 2, "source_id": "source.ingest.col_429702996f9d3f5b3e58-0009", "by": "owner", "at": "2026-11-12T17:08:29.519181+00:00", "reason": "deleted", "withdrawn": true}
+
+Second delete: GET and POST both answer {"ok": true, "already_deleted": true}; no row appended.
+GET /v1/knowledge/search?q=這是第 0 份來源的第 0 段，談到投資與健康 (the deleted source's own segment text) -> []
+
+Files: 01 Library before (region 行銷01, 14), 02/04 source page with 刪除, 03 star map before, 03b claims before, 05 confirmation (focus on 取消), 06 deleted notice, 07 Library after, 08 star map after (region panel text 13 份來源), 09 claim evidence 待複核 · 來源不在了.

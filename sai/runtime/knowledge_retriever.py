@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sai.errors import AmbiguousReferenceError
 from sai.knowledge.models import KnowledgeBase, Source
@@ -217,6 +217,9 @@ class KnowledgeRetriever:
                 self.store.root.resolve() == default_workspace_root().resolve())
             aliases = SourceAliasStore(persist=same_root)
         self.aliases = aliases
+        #: workspace id -> source ids the Owner deleted and the keys only they carry; set by SaiCore
+        #: from the Library. Never retrieved.
+        self.withdrawn: Optional[Callable[[str], set[str]]] = None
 
     def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:
         """LIVING-004R.2: the request contains every content token of one active
@@ -238,8 +241,11 @@ class KnowledgeRetriever:
         """Everything retrievable in one Workspace: each Source segment and each
         text-bearing Knowledge object. `base_tokens` marks human-alias hits."""
         candidates: list[_Candidate] = []
+        gone = self.withdrawn(workspace_id) if self.withdrawn is not None else set()
         for bundle in self.store.list_bundles(scope_id=workspace_id):
             for source in bundle.sources:
+                if source.id in gone:
+                    continue
                 alias_hit = bool(base_tokens) and self._alias_hit(workspace_id, source.id, set(base_tokens))
                 # AUDIT-CORR-001 F08: the candidate below is stamped with
                 # this bundle's id, so the segments must come from THIS
@@ -263,6 +269,9 @@ class KnowledgeRetriever:
             for obj in bundle.all_objects():
                 if isinstance(obj, Source):
                     continue  # Sources are represented via their segments above
+                refs = getattr(obj, "source_refs", None) or []
+                if gone and refs and set(refs) <= gone:
+                    continue  # derived only from deleted sources
                 cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
                     candidates.append(cand)

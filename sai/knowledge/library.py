@@ -214,6 +214,91 @@ class Library:
         self._publish_archive()
         return row
 
+    def document_ids(self, source_id: str) -> list[str]:
+        """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
+        index = self._lineage_index()
+        root = index["roots"].get(source_id, source_id)
+        ids = [sid for sid, row in self._current_map().items()
+               if not row.get("withdrawn") and index["roots"].get(sid, sid) == root]
+        # An activated source may have no shelf row (an older bundle, or a failed shelve at promote).
+        return ids if source_id in ids else [source_id, *ids]
+
+    def delete_impact(self, source_id: str) -> Optional[dict[str, Any]]:
+        """What deleting this source's document would affect. Reads only.
+
+        None when the id is unknown here. `already_deleted` when the Owner deleted it before.
+        Counts: refined documents of the document, claims whose evidence cites it, concepts grown from it.
+        """
+        with self._lock:
+            current = self._current(source_id)
+            if current is not None and current.get("withdrawn"):
+                return {"source_id": source_id, "already_deleted": True}
+            if not self._visible(source_id):
+                return None
+            ids = self.document_ids(source_id)
+        from sai.knowledge.claims import ClaimStore
+        from sai.runtime import refine as refine_mod
+
+        evidence_of = ClaimStore.for_library(self)._load().evidence_of
+        concepts = {c["id"] for sid in ids for c in self._grown(sid, self._find_source(sid))[0]}
+        return {
+            "source_id": source_id,
+            "already_deleted": False,
+            "title": self.display_title(source_id),
+            "ids": ids,
+            "refined": sum(1 for sid in ids if refine_mod.saved(self, sid) is not None),
+            "claims": sum(1 for evs in evidence_of.values() if any(e.ref.source_id in ids for e in evs)),
+            "concepts": len(concepts),
+        }
+
+    def delete(self, source_id: str) -> Optional[dict[str, Any]]:
+        """The Owner deletes a source: its whole document (every revision and same-bytes copy) is withdrawn.
+
+        One withdrawn row per id, appended. The original's bytes, segments, claims and concepts stay on
+        disk. A restore would append an Owner row without `withdrawn` for the same ids.
+        """
+        # One lock across check and append, so two concurrent deletes append once.
+        with self._lock:
+            impact = self.delete_impact(source_id)
+            if impact is None or impact["already_deleted"]:
+                return impact
+            for sid in impact["ids"]:
+                self._append(sid, by="owner", reason="deleted", withdrawn=True)
+        self._publish_archive()
+        return {**impact, "deleted": impact["ids"]}
+
+    def withdrawn_ids(self, workspace_id: str) -> set[str]:
+        """Ids the Owner withdrew in this Workspace."""
+        if workspace_id != self.workspace_id:
+            return set()
+        return {sid for sid, row in self._current_map().items() if row.get("withdrawn")}
+
+    def withdrawn_refs(self, workspace_id: str) -> set[str]:
+        """Withdrawn ids plus every key (independence key, stored folder key) that only withdrawn sources carry.
+
+        Chat retrieval leaves out a source with one of these ids, and a Knowledge object whose
+        source_refs are all in this set. A key a visible source still carries is not in it.
+        """
+        if workspace_id != self.workspace_id:
+            return set()
+        rows = self._current_map()
+        gone: set[str] = set()
+        kept: set[str] = set()
+
+        def keys(sid: str, source: Any) -> set[str]:
+            meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
+            return {k for k in (sid, source_independence_key(meta, sid), str(meta.get("independence_key") or "")) if k}
+
+        for sid, row in rows.items():
+            (gone if row.get("withdrawn") else kept).update(keys(sid, self._find_source(sid)))
+        if not gone:
+            return set()
+        if self.knowledge is not None:
+            for source in self.knowledge.list_sources(scope_id=self.workspace_id):
+                if source.id not in rows:
+                    kept.update(keys(source.id, source))
+        return gone - kept
+
     def move_to_region(self, source_id: str, region_id: str) -> Optional[dict[str, Any]]:
         """The Owner moves a source: one Owner placement on the region.
 
@@ -430,7 +515,8 @@ class Library:
             "original_title": source.title if source is not None else source_id,
             "refs": _refs(source_id, source),
             "content_hash": meta.get("content_hash"),
-            "same_bytes_as": meta.get("same_bytes_as"),
+            # A deleted first copy is never linked.
+            "same_bytes_as": meta.get("same_bytes_as") if meta.get("same_bytes_as") and self._visible(str(meta["same_bytes_as"])) else None,
             # LIB-IDEAL-002: every version of this source, oldest first; [] when there is one.
             "revisions": self.revisions(source_id, meta),
             # Restored: this version has the bytes of that older version again.
@@ -518,7 +604,9 @@ class Library:
         firsts: dict[str, str] = {}
         lineage_of: dict[str, str] = {}
         revision_of: dict[str, int] = {}
-        shelves = self._current_map()  # keyed in the order each source was first recorded
+        # Keyed in the order each source was first recorded. A deleted document takes no slot, so a
+        # later import of the same bytes is shown, not hidden behind it.
+        shelves = {sid: row for sid, row in self._current_map().items() if not row.get("withdrawn")}
         for order, sid in enumerate(shelves):
             source = self._find_source(sid)
             if source is None:
