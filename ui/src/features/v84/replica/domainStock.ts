@@ -19,9 +19,9 @@ export type StockClaim = {
   /** ClaimStore `support_count`. ENTAILED evidence only. */
   support_count: number
   quote_only_count?: number
-  /** Present on library claims. `disputed` still counts; it is a marker, not a subtraction. */
+  /** Present on library claims. `disputed` is a marker; it never subtracts other tallies. */
   review?: string
-  /** Stored counter tally. It never reduces evidenced or confirmed counts. */
+  /** Stored counter tally. It never reduces evidenced, confirmed, or disputed counts. */
   counter_count?: number
   topic_ids?: string[]
   support?: readonly { counted?: string | null; support_label?: string; quote_check?: { label?: string } }[]
@@ -55,7 +55,7 @@ export type DomainStockCounts = {
   confirmedClaims: number | null
   candidateClaims: number | null
   uniqueSources: number | null
-  /** Confirmed claims on this domain whose review is disputed. Null when claim tallies are unknown. */
+  /** Confirmed claims on this domain with ENTAILED support and review disputed. Null when claim tallies are unknown. */
   disputedClaims: number | null
   /** Workspace-wide confirmed or candidate claims with no topic ids. The same number on every row. Null when the claim feed did not answer. */
   unplacedClaims: number | null
@@ -197,7 +197,7 @@ function claimCounts(
     if (claim.status === CLAIM_CONFIRMED) {
       tally.confirmed += 1
       if (claim.support_count > 0) tally.evidenced += 1
-      if (claim.review === 'disputed') tally.disputed += 1
+      if (claim.review === 'disputed' && claim.support_count > 0) tally.disputed += 1
     } else if (claim.status === CLAIM_CANDIDATE) {
       tally.candidate += 1
     }
