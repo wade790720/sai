@@ -344,6 +344,48 @@ def test_accept_refuses_a_new_region_once_the_cap_is_reached(tmp_path):
     assert [p["id"] for p in core.library_reorg.pending()] == [proposal["id"]]
 
 
+def test_a_rejected_region_is_never_suggested_and_a_region_rejected_later_supersedes(tmp_path):
+    core, ids = _placing({**FILES, "drop/n3.html": _html("n3", "x")})
+    a, b, c = ids["note.html"], ids["n2.html"], ids["n3.html"]
+    gone = _region(core, "醫學")
+    core.domain_candidates.reject(gone.id)
+    for i in range(7):
+        _region(core, f"區域{i}")
+    # The rejected name is refused and takes no slot: the one free slot still goes to 法律.
+    out = _suggest(core, {"source_id": a, "new_region": "醫學"}, {"source_id": b, "new_region": "法律"})
+    assert out["counts"]["region_rejected"] == 1 and out["counts"]["region_full"] == 0
+    assert [p["to"]["new_region"] for p in out["proposals"]] == ["法律"]
+    # The Owner rejects the suggested region after the suggestion: accept supersedes it, once.
+    target = _region(core, "區域0")
+    (proposal,) = _suggest(core, {"source_id": c, "region_id": target.id})["proposals"]
+    core.domain_candidates.reject(target.id)
+    before = _stores(core)
+    with pytest.raises(ReorgError) as err:
+        core.library_reorg.accept(proposal["id"])
+    assert err.value.code == "stale" and _stores(core) == before
+    assert core.library_reorg._current()[proposal["id"]]["status"] == "SUPERSEDED"
+    assert proposal["id"] not in [p["id"] for p in core.library_reorg.pending()]
+    assert core.library_reorg.accept_all()["stale"] == []
+
+
+def test_a_new_name_that_is_a_region_alias_is_that_region(tmp_path):
+    core, ids = _placing(FILES)
+    a, b = ids["note.html"], ids["n2.html"]
+    health = _region(core, "醫學")
+    core.domain_candidates.rename(health.id, new_label="健康醫療")
+    for i in range(7):
+        _region(core, f"區域{i}")  # 8 regions: a new name would be refused
+    out = _suggest(core, {"source_id": a, "new_region": "醫學"})
+    (proposal,) = out["proposals"]
+    assert out["counts"]["region_full"] == 0
+    assert proposal["to"] == {"region_id": health.id, "region_name": "健康醫療", "new_region": None, "title": "note"}
+    core.library_reorg.accept(proposal["id"])
+    assert core.library.page(a)["primary_region"] == {"id": health.id, "name": "健康醫療"}
+    core.domain_candidates.set_display_name(health.id, name="身心健康")
+    out = _suggest(core, {"source_id": b, "new_region": "身心健康"})
+    assert out["proposals"][0]["to"]["region_id"] == health.id
+
+
 def test_reject_changes_nothing_and_is_remembered(tmp_path):
     core, ids = _placing(FILES)
     a = ids["note.html"]

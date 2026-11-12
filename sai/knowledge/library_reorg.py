@@ -246,15 +246,17 @@ class LibraryReorg:
         so a rerun of the same job finds what it already wrote and adds nothing (LIBRARY-JOBS-001).
 
         A region id that is not one of the regions shown is rejected, never guessed. A new name that equals a
-        shown region's name becomes that region. A new name past the cap is rejected (region_full).
+        shown region's label, display name or alias becomes that region. A new name that only a rejected region
+        carries is refused (region_rejected) and takes no slot. A new name past the cap is refused (region_full).
         """
         from sai.runtime.domain_candidate import normalize_label
         from sai.runtime.domain_formation import MAX_DOMAINS
 
         by_id = {row["id"]: row for row in rows}
         regions = self.regions()
-        named = {normalize_label(name): dom_id for dom_id, name in regions.items()}
-        counts = {"catalogue": len(rows), "unknown_id": 0, "unknown_region": 0, "region_full": 0, "unclear_name": 0,
+        named, rejected_names = self._names(regions)
+        counts = {"catalogue": len(rows), "unknown_id": 0, "unknown_region": 0, "region_full": 0,
+                  "region_rejected": 0, "unclear_name": 0,
                   "too_long": 0, "unchanged": 0, "repeat": 0, "rejected_before": 0, "no_fit": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
         new_names: set[str] = set()  # normalized new names this answer already suggested
@@ -294,6 +296,9 @@ class LibraryReorg:
                     norm = normalize_label(new_region)
                     if norm in named:
                         region_id, new_region = named[norm], ""
+                    elif norm in rejected_names:
+                        counts["region_rejected"] += 1
+                        continue
                     elif norm not in new_names and len(regions) + len(new_names) >= MAX_DOMAINS:
                         counts["region_full"] += 1
                         continue
@@ -369,6 +374,9 @@ class LibraryReorg:
                 raise ReorgError("outdated", 409)  # a version-1 shelf proposal: nothing reads a shelf any more
             sid, to = proposal["source_id"], proposal["to"]
             index = self.library.region_index()
+            if ((to.get("region_id") and to["region_id"] not in index.names)
+                    or (to.get("new_region") and normalize_label(to["new_region"]) in self._names(index.names)[1])):
+                self._supersede(proposal, "region_gone")  # the Owner rejected the region after the suggestion
             primary = index.primary.get(sid)
             title_now = self.library.display_title(sid)
             owner_elsewhere = sid in index.owner_placement and (
@@ -377,15 +385,18 @@ class LibraryReorg:
             # The Owner moved or renamed the source after the suggestion. Owner wins.
             if (not self.library._visible(sid) or owner_elsewhere
                     or title_now not in (proposal["from"]["title"], to["title"])):
-                self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": "source_changed"})
-                raise ReorgError("stale", 409)
+                self._supersede(proposal, "source_changed")
             region_id = self._form(to["new_region"], proposal_id) if to.get("new_region") else to.get("region_id")
+            if to.get("new_region") and region_id is None:
+                self._supersede(proposal, "region_gone")  # a REJECTED region owns this label
             moved = None
             if region_id:
                 try:
                     moved = self.library.move_to_region(sid, region_id)
-                except ValueError as exc:  # the region was rejected since the suggestion
-                    raise ReorgError(str(exc), 409) from exc
+                except ValueError as exc:
+                    if str(exc) != "region_not_found":
+                        raise ReorgError(str(exc), 409) from exc
+                    self._supersede(proposal, "region_gone")
             rename = None
             if to["title"] != title_now:
                 renamed = self.library.rename(sid, to["title"])
@@ -397,8 +408,34 @@ class LibraryReorg:
             return {"proposal": done, "region_id": region_id, "placement": (moved or {}).get("placement"),
                     "rename": rename}
 
-    def _form(self, name: str, proposal_id: str) -> str:
-        """The region for an accepted new name: formed, or the existing one with that label."""
+    def _supersede(self, proposal: dict[str, Any], note: str) -> None:
+        """This suggestion can no longer be applied as made: it leaves the pending list, and accept is stale."""
+        self._append({**proposal, "status": SUPERSEDED, "at": _now(), "note": note})
+        raise ReorgError("stale", 409)
+
+    def _names(self, regions: dict[str, str]) -> tuple[dict[str, str], set[str]]:
+        """(normalized name -> id of a shown region, names only rejected regions carry). A region answers to its
+        label, its display name and its aliases, as form_or_reinforce and regions_full match them."""
+        from sai.runtime.domain_candidate import normalize_label
+        from sai.vocabulary import REJECTED_STATUS
+
+        store = self.library.domains
+        named: dict[str, str] = {}
+        rejected: set[str] = set()
+        if store is None:
+            return named, rejected
+        for d in store.list_all(workspace_id=self.library.workspace_id, limit=10**6):
+            keys = {normalize_label(n) for n in (d.label, d.display_name or "", *(d.aliases or [])) if n}
+            if d.lifecycle == REJECTED_STATUS:
+                rejected |= keys
+            elif d.id in regions:
+                for key in keys:
+                    named.setdefault(key, d.id)
+        return named, rejected - set(named)
+
+    def _form(self, name: str, proposal_id: str) -> Optional[str]:
+        """The region for an accepted new name: formed, or the existing one with that label. None when a REJECTED
+        region owns the label."""
         from sai.runtime.domain_candidate import DomainObservation, SupportKind
         from sai.runtime.domain_formation import regions_full
 
@@ -410,9 +447,7 @@ class LibraryReorg:
         region = store.form_or_reinforce(workspace_id=workspace, label=name, observation=DomainObservation(
             support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"proposal:{proposal_id}",
             reason="the Owner accepted a placement suggestion", explicit_user_named=True))
-        if region is None:
-            raise ReorgError("region_rejected", 409)  # the Owner rejected a region with this name before
-        return region.id
+        return region.id if region is not None else None
 
     def reject(self, proposal_id: str) -> dict[str, Any]:
         with self._lock:

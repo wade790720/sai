@@ -375,8 +375,6 @@
     "placeFailed": "It was not moved to that shelf. Try again.",
     "moveTooLong": "Could not move it. A domain or topic name has at most 20 characters.",
     "noCode": {
-      "domain_full": "Not applied. Domains are full: at most 8. Use an existing domain, or skip this one.",
-      "topic_full": "Not applied. Topics in this domain are full: at most 9. Use an existing topic, or skip this one.",
       "region_full": "Not applied. Regions are full: at most 8. Skip this one, or move the source to an existing region."
     },
     "ask": "Ask about this",

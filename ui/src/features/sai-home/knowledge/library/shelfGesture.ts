@@ -55,11 +55,8 @@ export function dropTarget(x: number, y: number, list: 'topics' | 'sources'): Dr
   return null
 }
 
-const PLACE_CODES = new Set(['domain_full', 'topic_full'])
-
 /** The sentence for a failed reshelve. Anything else is the generic line. */
 export function placeErrorKey(code: string | null): string {
   if (code === 'name_too_long') return 'library.moveTooLong'
-  if (code && PLACE_CODES.has(code)) return `library.noCode.${code}`
   return 'library.placeFailed'
 }
