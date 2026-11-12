@@ -164,8 +164,8 @@ def gate_concept(c: dict[str, Any], world: dict[str, Any]) -> tuple[Optional[dic
     sid = (c.get("passage") or "").split("#")[0] or c.get("source")
     note = {"kind": "concept", "ref": c["id"], "role": "clue", "stance": "unconfirmed", "status": c.get("status"),
             "text": ref.concept_note(c)["text"], "regions": [c.get("region")], "evidence": [], "counters": []}
-    if not c.get("passage"):
-        return note, None  # no located passage: a clue, never evidence
+    if not c.get("passage") or world["kind"].get(sid) == "refined":
+        return note, None  # no located passage, or Sai's own refined text (rule 6): a clue, never evidence
     if not world["library"]._visible(sid):
         return None, "withdrawn_source"
     # A concept row records no source revision, so its check can only be unknown.

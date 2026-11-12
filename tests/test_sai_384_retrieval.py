@@ -107,6 +107,14 @@ def test_rule6_refined_document_is_not_an_independent_source(world):
     assert h.gate_claim(only_refined, world) == (None, "sai_refined_only")
 
 
+@pytest.mark.parametrize("passage", [None, "refined-stoic#P1"])
+def test_rule6_a_concept_from_a_refined_document_is_a_clue(world, passage):
+    concept = {"id": "c3", "name": "看法", "description": "", "quote": "x", "passage": passage,
+               "source": "refined-stoic", "region": "stoic", "status": "CANDIDATE"}
+    note, why = h.gate_concept(concept, world)
+    assert why is None and note["role"] == "clue" and note["evidence"] == []
+
+
 def test_source_check_follows_sai_388(world):
     states = {cid: h.gate_claim(world["claims"][cid], world)[0]["evidence"][0]["source_check"]
               for cid in ("clm-chess-1#P1", "clm-chess-1#P3", "clm-psych-3#P2")}
