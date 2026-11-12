@@ -14,9 +14,12 @@ system:
     from their evidence sources; essence targets a region or a chosen source
     set; the export path is 區域/來源資料夾/檔名 with no number prefix; nothing
     is ordered by hand; the star map has two levels. ADR-126 replaces ADR-117
-    and amends ADR-112, ADR-115, ADR-116 and ADR-035; SPEC topics is retired;
-    library_reorg waits for SAI-394. Decided, not built: SAI-383, SAI-389 and
-    SAI-395 to SAI-398 build it. Entries below are history.
+    and amends ADR-112, ADR-115, ADR-116 and ADR-035.
+    SPEC topics stays until SAI-383 removes its last reader. SAI-394 measured
+    region formation alone at 0.0% against 86.5%, so library_reorg is narrowed
+    to one placement suggestion (SAI-396), not deleted. Rules not built yet are
+    marked "Decided, not built" with the ticket that builds them (SAI-383,
+    SAI-389, SAI-395 to SAI-398). Entries below are history.
     2026-11-12 (SAI-387, ADR-125): version 0.50. Region membership is a
     Domain candidate and a Domain placement. PersonalUniverse no longer
     carries a galaxy list, /v1/universe no longer returns galaxies, and a
