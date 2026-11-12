@@ -24,10 +24,11 @@ const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
 /* A node is [key, label, n, refined id, concept id, note]: a concept (opens its page) or a refined document (opens it in the
-   Library). A concept placed in two regions is drawn in each; the first copy keeps the plain key, so routes by concept id still work. */
+   Library). A concept placed in two regions is drawn in each; the copy in its home region keeps the plain key (else the first
+   copy drawn), so a route by concept id opens it where it lives. */
 const __KEYS=new Set();
-function __topicTuple(c,i){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
- const k='rc_'+c.id,key=__KEYS.has(k)?k+'~'+i:k;__KEYS.add(key);return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
+function __topicTuple(c,i,homed){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
+ const k='rc_'+c.id,key=c.home||(!homed.has(c.id)&&!__KEYS.has(k))?k:k+'~'+i;__KEYS.add(key);return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
 function __count(v){return typeof v==='number'&&isFinite(v)?v:null}
 /* Listed children are topics and candidates. They are never a stand-in for a missing count. */
 /* Unknown stock is not a measured zero, and a partial concept count must not size the circle. */
@@ -43,7 +44,8 @@ function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
- rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,i));
+ const homed=new Set(rows.flatMap(r=>r.concepts.filter(c=>c.home).map(c=>c.id)));
+ rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,i,homed));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
@@ -489,8 +491,10 @@ ${k.err?`<p class="empty" role="alert">${T('link.rejectFailed')}</p>`:''}
 function selLink(id){if(!KALL.some(k=>k.id===id&&!k.gone))return;LSEL=id;starMode();updateUI()}
 function rejectLink(k){k.busy=true;k.err=false;renderSide();
  Promise.resolve().then(()=>ADAPT.rejectLink(k.id)).then(()=>{k.gone=true;if(k.g){k.g.remove();k.g=null}if(LSEL===k.id)LSEL=null;updateUI()},()=>{k.busy=false;k.err=true;renderSide()})}
-function linksBlock(head,list,cap){if(!list.length)return '';const drawn=list.filter(k=>k.g).length;
- return `<h4>${head}</h4><p class="expl">${T('map.linksDrawn',{count:list.length,drawn})}</p><ul class="rec">${list.slice(0,cap).map(linkRow).join('')}</ul>`}
+/* Every link is listed, so one that is not drawn can still be opened and rejected. A long list shows its first rows until 全部 N 條. */
+const KOPEN=new Set();
+function linksBlock(key,head,list,cap){if(!list.length)return '';const drawn=list.filter(k=>k.g).length,all=KOPEN.has(key)||list.length<=cap;
+ return `<h4>${head}</h4><p class="expl">${T('map.linksDrawn',{count:list.length,drawn})}</p><ul class="rec">${(all?list:list.slice(0,cap)).map(linkRow).join('')}</ul>${all?'':`<button type="button" class="opt quiet" data-kmore="${esc(key)}">${T('map.linksAll',{count:list.length})}</button>`}`}
 function setAuto(d,i){NUDGED=true;
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
@@ -505,19 +509,20 @@ ${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class
 <p class="lead">${T('map.lead')}</p>${__mapStatus()}
 <h4>${T('map.style')}</h4><div class="seg" id="vmode"><button type="button" data-vm="star" aria-pressed="${VIEWMODE==='star'}">${T('map.starMap')}</button><button type="button" data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">${T('map.terrain')}</button></div>
 <p class="expl">${VIEWMODE==='terrain'?T('map.terrainExpl'):T('map.starExpl')}</p>
-${frontierList()}${linksBlock(T('map.crossLinks'),kLive().filter(k=>k.cross),12)}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
+${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cross),12)}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
 <p class="expl" style="margin-top:26px">${T('map.helpHint')}</p>`;return}
  const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
   realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="opt pri" data-zin>${T('map.enter')}</button><button class="opt quiet" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${P?esc(districtMeta(d,P)):[T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',esc(__stockText(d))].filter(Boolean).join(' · ')}</p>
 ${d.real?(P?districtBlocks(d,P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
-${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li><li data-go="shelf:${esc(d.lkey)}" data-to-refine>${T('map.toRefine',{count:d.toRefine||0})}<span>→</span></li></ul>`:''}${topicBlocks(d)}${linksBlock(T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
+${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li><li data-go="shelf:${esc(d.lkey)}" data-to-refine>${T('map.toRefine',{count:d.toRefine||0})}<span>→</span></li></ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
  const vm=e.target.closest('[data-vm]');if(vm){setMode(vm.dataset.vm);return}
  const b=e.target.closest('[data-b]');if(b){hlBridge(b.dataset.b);return}
+ const km=e.target.closest('[data-kmore]');if(km){KOPEN.add(km.dataset.kmore);renderSide();return}
  if(e.target.closest('[data-kclose]')){LSEL=null;updateUI();return}
  if(e.target.closest('[data-kreject]')){const k=KALL.find(x=>x.id===LSEL);if(k&&!k.busy)rejectLink(k);return}
  const kr=e.target.closest('[data-k]');if(kr){selLink(kr.dataset.k);return}

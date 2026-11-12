@@ -38,7 +38,7 @@ export function routeId(key: string): string {
 
 /** A node inside a star-map region: a concept, or a refined document (提煉稿) of a source whose primary region it is. */
 export type MapNode =
-  | { kind: 'concept'; id: string; label: string; /** The concept's source count. */ n: number; /** The other regions it is placed in. */ alsoIn: string[] }
+  | { kind: 'concept'; id: string; label: string; /** The concept's source count. */ n: number; /** The other regions it is placed in. */ alsoIn: string[]; /** This copy is in its home region. */ home?: boolean }
   | { kind: 'refined'; id: string; label: string; stale: boolean }
 
 /** One star-map region (a `DomainCandidate`), or the 未歸屬 group. */
@@ -64,7 +64,7 @@ export interface KnowledgeMapDomain {
   unplaced?: boolean
   /** Concept count, before the concept list is trimmed for the map. */
   count: number
-  concepts: { id: string; label: string; n: number; alsoIn: string[] }[]
+  concepts: { id: string; label: string; n: number; alsoIn: string[]; home?: boolean }[]
 }
 
 /** Refined documents drawn per region. The region's side panel and the Library list the rest. */

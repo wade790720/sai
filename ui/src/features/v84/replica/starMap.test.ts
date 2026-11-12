@@ -515,4 +515,41 @@ describe('concepts, refined documents and links on the star map', () => {
     await until(() => mounted?.view === 'refined')
     expect(mounted).toEqual({ view: 'refined', shelf: 'dom_a', refined: 'ref_1' })
   })
+
+  it('lists every link of a busy region behind 全部 N 條, and the 13th can be opened and rejected', async () => {
+    const many: ReplicaAdapter['domains'] = [{ id: 'dom_a', label: '甲區', count: 15, sources: 1, toRefine: 0, libraryKey: 'dom_a', concepts: [
+      { kind: 'concept', id: 'hub', label: '中心', n: 9, alsoIn: [] },
+      ...Array.from({ length: 5 }, (_, i) => ({ kind: 'concept' as const, id: `e${i}`, label: `端點${i}`, n: 1, alsoIn: [] })),
+    ] }]
+    const busy = Array.from({ length: 14 }, (_, i) => ({
+      id: `rel_${i}`, from: 'hub', to: `e${i}`, fromLabel: '中心', toLabel: `端點${i}`, fromRegion: 'dom_a', toRegion: 'dom_a',
+      cross: false, confirmed: false, type: 'SUPPORTS', status: 'HYPOTHESIZED', notes: `第 ${i} 條的理由`, sources: [],
+    }))
+    const rejected: string[] = []
+    const h = start({ domains: many, conceptLinks: busy, rejectLink: async (id) => { rejected.push(id) } })
+    await h.go('district:dom_a')
+    await settle()
+    expect(root.querySelectorAll('#mapside li[data-k]')).toHaveLength(12)
+    expect(root.querySelector('#mapside')?.textContent).toContain('14 條，星圖上畫出 5 條')
+    root.querySelector<HTMLElement>('#mapside [data-kmore]')?.click()
+    await settle()
+    expect(root.querySelectorAll('#mapside li[data-k]')).toHaveLength(14)
+    root.querySelector<HTMLElement>('#mapside li[data-k="rel_12"]')?.click()
+    await settle()
+    expect(root.querySelector('#mapside')?.textContent).toContain('第 12 條的理由')
+    root.querySelector<HTMLButtonElement>('#mapside [data-kreject]')?.click()
+    await until(() => rejected.length > 0)
+    expect(rejected).toEqual(['rel_12'])
+  })
+
+  it('gives the plain concept key to the copy in its home region', async () => {
+    const h = start({ domains: [
+      { id: 'dom_a', label: '甲區', count: 1, concepts: [{ kind: 'concept', id: 'c1', label: '損失趨避', n: 3, alsoIn: ['乙區'] }] },
+      { id: 'dom_b', label: '乙區', count: 1, concepts: [{ kind: 'concept', id: 'c1', label: '損失趨避', n: 3, alsoIn: ['甲區'], home: true }] },
+    ] })
+    await h.go('city')
+    await settle()
+    expect(root.querySelector('#map .dist[data-id="r_1"] .top')?.getAttribute('data-t')).toBe('rc_c1')
+    expect(root.querySelector('#map .dist[data-id="r_0"] .top')?.getAttribute('data-t')).toBe('rc_c1~0')
+  })
 })

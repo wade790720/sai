@@ -80,6 +80,8 @@
     "toRefine_other": "{{count}} to refine",
     "crossLinks": "Links across regions",
     "conceptLinks": "Links between concepts",
+    "linksAll_one": "All {{count}}",
+    "linksAll_other": "All {{count}}",
     "linksDrawn_one": "{{count}} link, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
     "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses."
   },

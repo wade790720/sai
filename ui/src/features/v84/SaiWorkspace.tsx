@@ -270,7 +270,7 @@ function Frame() {
       return {
         id: d.id, label: d.label, unplaced: d.unplaced, count: all.length,
         concepts: pickConceptsForMap(all, TOPICS_PER_DOMAIN, linked).map((c) => ({
-          id: c.id, label: c.label, n: c.sources.length,
+          id: c.id, label: c.label, n: c.sources.length, home: c.domainId === d.id,
           alsoIn: c.placements.filter((p) => p.domainId !== d.id).flatMap((p) => ix?.domain.get(p.domainId)?.label ?? []),
         })),
       }
