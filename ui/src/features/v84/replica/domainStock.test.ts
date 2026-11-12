@@ -302,11 +302,16 @@ describe('aggregateDomainStock', () => {
   })
 
   it('counts disputed only when confirmed, entailed, and review disputed', () => {
+    const disputedEntailed = claim({
+      id: 'a',
+      status: 'confirmed',
+      support_count: 1,
+      review: 'disputed',
+      counter_count: 4,
+    })
     const [row] = aggregateDomainStock([sai], baseFeeds({
       claims: [
-        // A: confirmed + disputed + support → evidenced and disputed
-        claim({ id: 'a', status: 'confirmed', support_count: 1, review: 'disputed', counter_count: 4 }),
-        // B: confirmed + disputed + no ENTAILED support → confirmed only
+        disputedEntailed,
         claim({
           id: 'b',
           status: 'confirmed',
@@ -315,12 +320,9 @@ describe('aggregateDomainStock', () => {
           quote_only_count: 2,
           support: [{ counted: 'quote_only', support_label: 'UNCHECKED', quote_check: { label: 'SUPPORTED' } }],
         }),
-        // C: confirmed + entailed, not disputed
         claim({ id: 'c', status: 'confirmed', support_count: 1, review: 'none', counter_count: 9 }),
-        // D: candidate + disputed + support → none of the confirmed tallies
         claim({ id: 'd', status: 'candidate', support_count: 1, review: 'disputed' }),
-        // Same claim on a second topic must not double-count
-        claim({ id: 'a', status: 'confirmed', support_count: 1, review: 'disputed', topic_ids: ['t-other'] }),
+        { ...disputedEntailed, topic_ids: ['t-other'] },
       ],
     }))
     expect(row.confirmedClaims).toBe(3)
