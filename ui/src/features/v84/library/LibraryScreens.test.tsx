@@ -49,7 +49,7 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean } = {}) {
+function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -111,7 +111,7 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?
       })
     }
     if (url.includes('/v1/library/sources/')) return json({ source: {
-      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
+      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
       primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
@@ -441,6 +441,15 @@ describe('source page', () => {
     expect(el.querySelector('.lmd h1')?.textContent).toBe('標題')
     expect(el.querySelector('.lmd strong')?.textContent).toBe('粗')
     expect(el.querySelector('[data-testid="v85-open-original"]')?.textContent).toBe('開啟原件')
+  })
+
+  it.each([
+    ['CONVERSATION', 'Sai 記下的對話'],
+    ['LOCAL_FILE', '在這台電腦上'],
+  ])('says where a %s original came from', async (location, words) => {
+    stub([], { location })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    expect(el.querySelector('.meta')?.textContent).toContain(words)
   })
 
   it('adds an alias through the runtime', async () => {

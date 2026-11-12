@@ -138,6 +138,18 @@ describe('用語意找資料', () => {
     expect(q(el, 'agree')?.hasAttribute('disabled')).toBe(true)
   })
 
+  it.each([
+    ['no scope', { ...offer, scope: undefined }],
+    ['no index', { ...offer, index: undefined }],
+    ['no models', { ...offer, models: undefined }],
+    ['a grant without a cap', { ...offer, grant: { ...grant, max_tokens: undefined } }],
+  ])('shows a read error, not a crash, when the response has %s', async (_name, bad) => {
+    const el = await draw([bad as unknown as LibraryRetrieval], [])
+    expect(q(el, 'sent')).toBeNull()
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('重試')
+    expect(q(el, 'open')).toBeNull()
+  })
+
   it('on consent_mismatch reads the preview again, asks the person to look again and does not resend', async () => {
     const calls: Call[] = []
     const changed = { ...offer, egress_host: 'other.example.com' }

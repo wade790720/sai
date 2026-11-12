@@ -143,6 +143,19 @@ def test_sources_without_a_folder_and_web_link(tmp_path: Path):
     assert library.page(local.id)["original"] == {"uri": None, "location": "LOCAL_FILE"}
 
 
+def test_a_source_from_a_conversation_says_so_from_its_own_envelope(tmp_path: Path):
+    library = Library(WS, root=tmp_path / "knowledge")
+    noted = _source("source.ingest.chat", "記下的對話", SourceKind.OTHER, uri="C:/cache/chat.md",
+                    metadata={"source_envelope": {"provider": "CONVERSATION"}})
+    filed = _source("source.ingest.disk", "檔", SourceKind.OTHER, uri="C:/tmp/b.txt",
+                    metadata={"source_envelope": {"provider": "LOCAL_FILE"}})
+    for source in (noted, filed):
+        library.add(source)
+    assert library.page(noted.id)["original"] == {"uri": None, "location": "CONVERSATION"}
+    assert library.page(filed.id)["original"] == {"uri": None, "location": "LOCAL_FILE"}
+    assert all(set(row) <= {"v", "source_id", "by", "at", "reason"} for row in _rows(library))  # nothing classifies the row
+
+
 def test_domain_placement_concept_and_citations(tmp_path: Path):
     domains = DomainCandidateStore(persist=False)
     placements = DomainPlacementStore(persist=False)

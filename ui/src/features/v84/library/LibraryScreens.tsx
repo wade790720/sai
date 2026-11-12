@@ -535,7 +535,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const run = stagedRunId(page.id)
   const revisions = [...(page.revisions ?? [])].reverse()
   const current = page.revisions?.find((r) => r.current)?.revision ?? 1
-  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : t('library.localFile')
+  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'CONVERSATION' ? t('library.src.whereChat') : t('library.localFile')
   const day = monthDay(page.imported_at)
   const siblings = lib.sources ? inPlace(lib.sources, page.primary_region).filter((s) => s.id !== page.id) : []
 
