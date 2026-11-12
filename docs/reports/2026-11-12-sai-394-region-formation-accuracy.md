@@ -88,11 +88,12 @@ SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE='<主工作區>/.env.local' SAI394_OUT
 這不是名稱對照的問題。98 份來源沒有一份有區域歸屬，所以也沒有名稱可以對照。
 
 - 次要指標（配對 F1）是 0.225：精確率 0.127，召回率 1.0。這只是「全部 98 份放在同一格『未分類』」的結果，不代表分組有意義。
-- 原因在程式，不在模型：
+- 原因在程式的設計，不在模型。這是**刻意的設計**，不是漏接：
   1. 來源成長後，`DomainFormationService.evaluate_source_growth`（`sai/runtime/domain_formation.py:215`）只為每個新概念記一筆區域訊號（`DomainSignal`，`metadata.kind=candidate`、`origin=growth`、`status=open`）。它不建立區域（`DomainCandidate`），也不寫歸屬（`DomainPlacement`）。這次共記了 216 筆訊號。
-  2. 把成長訊號變成區域的 `form_from_growth_candidate`（同檔第 268 行）在整個 `sai/` 裡沒有呼叫者。
-  3. 只靠來源形成區域，需要一筆訊號有至少兩個獨立來源（`_qualifies`，同檔第 418 行）。216 筆訊號全部只有 1 個獨立來源。同一個標籤出現多次時（例如「鷺嶼週報」4 次），也是各記一筆，沒有合併。
-  4. 訊號標籤是概念名稱（例如 `screen_factors`、`blue_light_exposure`），不是領域名稱。只有 3 份來源的訊號標籤能通過 `domain_ok`。就算這些訊號都形成區域，正確率也不會接近門檻。
+  2. 這個函式的說明（第 216 到 224 行，工單 LIB-GROWTH-DOMAIN-CANDIDATES-001）寫明：來源成長**永遠不**建立正式區域，也不寫歸屬；正式區域由整理提案決定，成長只提供材料。讀成長訊號的只有 `sai/knowledge/library_reorg.py`。
+  3. 所以 `form_from_growth_candidate`（同檔第 268 行）沒有呼叫者，也是這個設計的結果。**不要**只接上這個函式來「修好」0%：那會推翻 LIB-GROWTH-DOMAIN-CANDIDATES-001，要先另開決定。
+  4. 「至少兩個獨立來源」的條件（`_qualifies`，同檔第 418 行）只經由 `_evaluate_signal` 走到。來源成長的路徑不會對成長訊號呼叫 `_evaluate_signal`，所以這個條件在這次量測裡沒有作用。另外記下：216 筆訊號都只有 1 個獨立來源；同一個標籤出現多次時（例如「鷺嶼週報」4 次），各記一筆，沒有合併。
+  5. 訊號標籤是概念名稱（例如 `screen_factors`、`blue_light_exposure`），不是領域名稱。只有 3 份來源的訊號標籤能通過 `domain_ok`。就算這些訊號都形成區域，正確率也不會接近門檻。
 - 所以現在檔案庫的領域名稱，只有整理提案會寫。
 
 ### 樣本與限制
@@ -101,7 +102,8 @@ SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE='<主工作區>/.env.local' SAI394_OUT
 - 只跑了一次。成長模型是 `deepseek-v4-pro`，不是路由鏈第一順位的 `qwen3.8-max`（額度用完）。
 - 0% 的原因是程式路徑沒有寫歸屬，和模型、樣本大小無關。換模型或加樣本不會改變結論，除非程式先改。
 - 一份一份啟用和整個資料夾啟用，執行同一段成長與上架程式。沒有另外證明兩者在每個邊界情況都一樣。
-- 量到的是「今天程式的區域形成」。如果之後接上 `form_from_growth_candidate` 或其他從成長形成區域的路徑，要重新量。
+- **只量到來源。** 對話也能形成區域：`evaluate_turn` 經 `_place_shared` 在對話回合建立區域與歸屬（從 `sai/runtime/core.py` 與 `sai/runtime/cognition_worker.py` 呼叫）。這次量測沒有對話，所以結果是「只靠來源時，區域形成的準確率」，不包含對話形成的區域。
+- 量到的是「今天程式的區域形成」。如果之後改了設計，讓成長可以形成區域，要重新量。
 
 ### 錯誤分類的來源
 
@@ -234,4 +236,4 @@ SAI_TEST_REAL_PROVIDERS=1 SAI394_ENV_FILE='<主工作區>/.env.local' SAI394_OUT
 
 - 檔案庫只有一條分類路徑：區域歸屬。整理提案變成「建議歸屬」的入口，不再是第二套分類。
 - 準確率可以用這份測試檔重新量：同一個 `domain_ok`、同一個分母，只要在啟用後加一步「建議一筆歸屬並接受」。
-- 如果之後區域形成本身能從成長寫出歸屬（例如接上 `form_from_growth_candidate`），再量一次，決定建議步驟能不能也拿掉。
+- 如果之後另開決定，讓區域形成本身能從成長寫出歸屬（這會取代 LIB-GROWTH-DOMAIN-CANDIDATES-001），再量一次，決定建議步驟能不能也拿掉。
