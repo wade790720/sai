@@ -601,6 +601,15 @@ def _full_text(core: Any, source_id: str) -> str:
     return ""
 
 
+def topic_members(library: Any, topic: str) -> list[str]:
+    """The sources a topic target reads: those imported from the folder of that name.
+
+    shortcut: the library stores no topics, so an old topic key finds its members by source folder
+    (a fact about the original). Replace with a region target when essence moves to regions.
+    """
+    return [str(item["id"]) for item in library.list_sources() if item.get("source_folder") == topic]
+
+
 def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     """POST /v1/essence. This workspace only. source_ids wins over topic."""
     library = getattr(core, "library", None)
@@ -620,8 +629,7 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
             if sid:
                 wanted.append(sid)
     elif library is not None and topic:
-        for item in library.list_sources(topic=topic):
-            wanted.append(str(item.get("id") or ""))
+        wanted.extend(topic_members(library, topic))
     if hasattr(library, "one_per_document"):
         # LIB-IDEAL-002: two versions or two copies of one document are one input, never a conflict.
         wanted = library.one_per_document(wanted)
@@ -759,7 +767,7 @@ def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         return {}
     key = target_key(body) or ""
     if key.startswith("topic:"):
-        ids = sorted(str(item.get("id") or "") for item in library.list_sources(topic=key[len("topic:"):]))
+        ids = sorted(topic_members(library, key[len("topic:"):]))
     else:
         ids = key[len("sources:"):].split(",") if key else []
     hashes = {}

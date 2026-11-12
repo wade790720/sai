@@ -40,21 +40,21 @@ def _union_by_id(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(seen.values())
 
 
-def _shelf_order(library: Any, domain: str, topic: str) -> dict[str, int]:
-    return {item["id"]: i for i, item in enumerate(library.list_sources(domain=domain, topic=topic, q=""))}
+def _list_order(library: Any, region_id: str) -> dict[str, int]:
+    return {item["id"]: i for i, item in enumerate(library.list_sources(region_id=region_id, q=""))}
 
 
 def _sort_sources(rows: list[dict[str, Any]], order: dict[str, int]) -> list[dict[str, Any]]:
-    """Keep the shelf order from list_sources. A hit from a later pass stays in that order."""
+    """Keep the order from list_sources. A hit from a later pass stays in that order."""
     return sorted(rows, key=lambda item: (order.get(str(item.get("id") or ""), 10**9), str(item.get("id") or "")))
 
 
-def _token_hits(library: Any, *, domain: str, topic: str, tokens: set[str]) -> list[dict[str, Any]]:
+def _token_hits(library: Any, *, region_id: str, tokens: set[str]) -> list[dict[str, Any]]:
     """OR-match: any content token of the query appears in title/alias/text."""
     if not tokens:
         return []
     found: list[dict[str, Any]] = []
-    for item in library.list_sources(domain=domain, topic=topic, q=""):
+    for item in library.list_sources(region_id=region_id, q=""):
         blob = " ".join(
             [
                 item.get("title") or "",
@@ -70,8 +70,7 @@ def _token_hits(library: Any, *, domain: str, topic: str, tokens: set[str]) -> l
 def search_sources(
     library: Any,
     *,
-    domain: str = "",
-    topic: str = "",
+    region_id: str = "",
     q: str = "",
     rewriter: Optional[Any] = None,
 ) -> LibrarySearchResult:
@@ -84,10 +83,10 @@ def search_sources(
     """
     query = (q or "").strip()
     if not query:
-        rows = library.list_sources(domain=domain, topic=topic, q="")
+        rows = library.list_sources(region_id=region_id, q="")
         return LibrarySearchResult(sources=rows, q="", fallback="none")
 
-    direct = library.list_sources(domain=domain, topic=topic, q=query)
+    direct = library.list_sources(region_id=region_id, q=query)
     if direct:
         return LibrarySearchResult(sources=direct, q=query, fallback="direct")
 
@@ -100,12 +99,12 @@ def search_sources(
     if terms:
         expanded: list[dict[str, Any]] = []
         for term in terms:
-            expanded.extend(library.list_sources(domain=domain, topic=topic, q=term))
+            expanded.extend(library.list_sources(region_id=region_id, q=term))
             term_tokens = {t for t in scoring_tokens(term) if len(t) > 1}
-            expanded.extend(_token_hits(library, domain=domain, topic=topic, tokens=term_tokens))
+            expanded.extend(_token_hits(library, region_id=region_id, tokens=term_tokens))
         if expanded:
             return LibrarySearchResult(
-                sources=_sort_sources(_union_by_id(expanded), _shelf_order(library, domain, topic)),
+                sources=_sort_sources(_union_by_id(expanded), _list_order(library, region_id)),
                 q=query,
                 terms=terms,
                 fallback="query_rewrite",
@@ -113,10 +112,10 @@ def search_sources(
             )
 
     tokens = {t for t in scoring_tokens(query) if len(t) > 1}
-    token_rows = _token_hits(library, domain=domain, topic=topic, tokens=tokens)
+    token_rows = _token_hits(library, region_id=region_id, tokens=tokens)
     if token_rows:
         return LibrarySearchResult(
-            sources=_sort_sources(token_rows, _shelf_order(library, domain, topic)),
+            sources=_sort_sources(token_rows, _list_order(library, region_id)),
             q=query,
             fallback="token_match",
         )

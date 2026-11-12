@@ -278,6 +278,12 @@ class DomainCandidateStore:
         items.sort(key=lambda c: c.updated_at, reverse=True)
         return items[:limit]
 
+    def in_creation_order(self, *, workspace_id: str) -> list[DomainCandidate]:
+        """Every candidate of the Workspace, oldest first; file order breaks a same-second tie."""
+        with self._lock:
+            items = [self._current[cid] for cid in self._order if self._current[cid].workspace_id == workspace_id]
+        return sorted(items, key=lambda c: c.created_at)
+
     def list_all(self, *, workspace_id: Optional[str] = None, limit: int = 500) -> list[DomainCandidate]:
         with self._lock:
             items = list(self._current.values())

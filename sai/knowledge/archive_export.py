@@ -238,14 +238,13 @@ class ArchiveExport:
         tree = library.tree()
         groups: dict[str, list[tuple[str, str, bytes]]] = {}
         seen: set[str] = set()
-        for domain_index, domain in enumerate(tree.get("domains") or [], start=1):
-            domain_name = f"{domain_index:02d}_{sanitize_component(str(domain.get('domain') or ''), fallback='未命名')}"
-            for item in domain.get("direct_sources") or []:
-                _add_group(groups, seen, library, self.read_upload, domain_name, "", str(item.get("id") or ""))
-            for topic_index, topic in enumerate(domain.get("topics") or [], start=1):
-                topic_name = f"{topic_index:02d}_{sanitize_component(str(topic.get('topic') or ''), fallback='未命名')}"
-                for row in library.list_sources(domain=str(domain.get("domain") or ""), topic=str(topic.get("topic") or "")):
-                    _add_group(groups, seen, library, self.read_upload, domain_name, topic_name, str(row.get("id") or ""))
+        # shortcut: folder numbers follow tree order and renumber when region counts change, until SAI-398's layout.
+        for index, group in enumerate(tree.get("groups") or [], start=1):
+            if not group.get("sources"):
+                continue
+            folder = f"{index:02d}_{sanitize_component(str(group.get('name') or ''), fallback='未命名')}"
+            for item in group["sources"]:
+                _add_group(groups, seen, library, self.read_upload, folder, "", str(item.get("id") or ""))
         planned: list[tuple[str, str, bytes]] = []
         for folder, rows in groups.items():
             names = assign_names([(source_id, filename) for source_id, filename, _data in rows])

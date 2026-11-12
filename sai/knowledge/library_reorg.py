@@ -27,9 +27,48 @@ from typing import Any, Optional
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.library import UNCLASSIFIED, _one_label
+from sai.knowledge.library import _one_label
 
 _log = logging.getLogger(__name__)
+
+#: The shelf of a source no proposal has placed, in this flow's own view only.
+UNCLASSIFIED = "未分類"
+
+
+def shelf_rows(library: Any) -> dict[str, dict[str, Any]]:
+    """This flow's own shelf view: source id -> {domain, topic, by}, visible sources in arrival order.
+
+    Only an accepted proposal (`Library.place`) and a version-1 row carry `domain` and `topic`;
+    nothing outside this module reads this view.
+    shortcut: every source added after SAI-395 is 未分類 with an empty topic here, so the sandbox reorg
+    proposes nothing for it until SAI-396 rewrites the flow on regions.
+    """
+    latest: dict[str, dict[str, Any]] = {}
+    owners: dict[str, dict[str, Any]] = {}
+    for row in library._rows():
+        if "domain" in row:
+            sid = str(row["source_id"])
+            latest[sid] = row
+            if row.get("by") == "owner":
+                owners[sid] = row
+    latest.update(owners)
+    out: dict[str, dict[str, Any]] = {}
+    for item in library.list_sources():
+        row = latest.get(item["id"], {})
+        out[item["id"]] = {"domain": str(row.get("domain") or UNCLASSIFIED), "topic": str(row.get("topic") or ""),
+                           "by": row.get("by")}
+    return out
+
+
+def shelf_tree(library: Any) -> list[dict[str, Any]]:
+    """[{domain, topics: [{topic}]}] of `shelf_rows`, 未分類 last."""
+    tree: dict[str, list[str]] = {}
+    for shelf in shelf_rows(library).values():
+        topics = tree.setdefault(shelf["domain"], [])
+        if shelf["topic"] and shelf["topic"] not in topics:
+            topics.append(shelf["topic"])
+    names = [d for d in tree if d != UNCLASSIFIED] + ([UNCLASSIFIED] if UNCLASSIFIED in tree else [])
+    return [{"domain": d, "topics": [{"topic": t} for t in tree[d]]} for d in names]
 
 ARCHIVE = "封存"
 MAX_DOMAINS = 8
@@ -124,7 +163,7 @@ def shelf_full(library: Any, domain: str, topic: str) -> Optional[str]:
     """domain_full or topic_full when this shelf is new and the live tree is already full."""
     if domain == UNCLASSIFIED:
         return None
-    nodes = library.tree()["domains"]
+    nodes = shelf_tree(library)
     names = {node["domain"] for node in nodes if counts_as_domain(node["domain"])}
     if counts_as_domain(domain) and domain not in names and len(names) >= MAX_DOMAINS:
         return DOMAIN_FULL
@@ -183,16 +222,17 @@ class LibraryReorg:
     def catalogue(self) -> list[dict[str, Any]]:
         """At most 40 sources Sai shelved. A source the Owner placed never enters."""
         rows = []
-        for item in self.library.list_sources():
-            shelf = self.library._current(item["id"])
+        titles = {item["id"]: item["title"] for item in self.library.list_sources()}
+        for sid, view in shelf_rows(self.library).items():
+            shelf = self.library._current(sid)
             if shelf is None or shelf.get("by") == "owner":
                 continue
             rows.append({
-                "id": item["id"],
-                "title": item["title"][:200],
-                "head": self.library._text(item["id"]).strip()[:HEAD_CHARS],
-                "domain": item["domain"],
-                "topic": item["topic"],
+                "id": sid,
+                "title": titles[sid][:200],
+                "head": self.library._text(sid).strip()[:HEAD_CHARS],
+                "domain": view["domain"],
+                "topic": view["topic"],
             })
             if len(rows) == MAX_CATALOGUE:
                 break
@@ -299,7 +339,7 @@ class LibraryReorg:
 
         tree = [
             {"domain": d["domain"], "topics": [t["topic"] for t in d["topics"]]}
-            for d in self.library.tree()["domains"]
+            for d in shelf_tree(self.library)
         ]
         lines = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
         prompt = f"{REORG_PROMPT_HEAD}{json.dumps(tree, ensure_ascii=False)}\n\nCATALOGUE:\n{lines}"
@@ -328,7 +368,7 @@ class LibraryReorg:
         counts = {"catalogue": len(rows), "unknown_id": 0, "too_long": 0, "unchanged": 0,
                   "over_limit": 0, "merged": 0, "needs_shelf": 0, "rejected_before": 0, "repeat": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
-        tree = self.library.tree()["domains"]
+        tree = shelf_tree(self.library)
         domains = {d["domain"] for d in tree if counts_as_domain(d["domain"])}
         topics = {d["domain"]: {t["topic"] for t in d["topics"]} for d in tree}
         merged_to: dict[str, str] = {}  # a proposed domain past the limit -> the shelf its first source got
@@ -555,11 +595,7 @@ class LibraryReorg:
 
     def _domain_has_owner_shelf(self, domain: str) -> bool:
         """True when any visible source under this domain was placed by the Owner."""
-        for item in self.library.list_sources(domain=domain):
-            shelf = self.library._current(item["id"])
-            if shelf is not None and shelf.get("by") == "owner":
-                return True
-        return False
+        return any(view["domain"] == domain and view["by"] == "owner" for view in shelf_rows(self.library).values())
 
     # -- decisions ----------------------------------------------------------------
 

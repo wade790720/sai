@@ -33,6 +33,7 @@ def server(tmp_path: Path):
     from tests.test_audit_corr_001 import _serve
 
     httpd, core, base = _serve(tmp_path)
+    _region(core, "Sai")  # region formation made it; the import only moves files into it
     yield core, int(base.rsplit(":", 1)[1])
     httpd.shutdown()
 
@@ -49,6 +50,13 @@ def write_manifest(tmp_path: Path, bodies: dict[str, tuple[str, str]] = BODIES, 
     return manifest
 
 
+def _region(core, label: str) -> str:
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
+
+    return core.domain_candidates.form_or_reinforce(workspace_id=core.workspace_id, label=label, observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True)).id
+
+
 def get(core_port: int, path: str) -> dict:
     import urllib.request
 
@@ -57,8 +65,17 @@ def get(core_port: int, path: str) -> dict:
 
 
 def sai_topics(port: int) -> dict[str, int]:
-    domain = next(d for d in get(port, "/v1/library")["domains"] if d["domain"] == "Sai")
-    return {t["topic"]: t["count"] for t in domain["topics"]}
+    """Latest version per document, counted by source folder, in the Sai region."""
+    region = next(g["region_id"] for g in get(port, "/v1/library")["groups"] if g["name"] == "Sai")
+    counts: dict[str, int] = {}
+    for source in get(port, f"/v1/library/sources?region_id={region}")["sources"]:
+        counts[source["source_folder"]] = counts.get(source["source_folder"], 0) + 1
+    return counts
+
+
+def sai_sources(port: int) -> list[dict]:
+    region = next(g["region_id"] for g in get(port, "/v1/library")["groups"] if g["name"] == "Sai")
+    return get(port, f"/v1/library/sources?region_id={region}")["sources"]
 
 
 def test_manifest_with_a_missing_file_stops_before_any_request(tmp_path, capsys):
@@ -137,26 +154,31 @@ def test_check_passes_a_clean_manifest_without_a_port(tmp_path, capsys):
     assert f"{len(BODIES)} files scanned, 0 matched" in capsys.readouterr().out
 
 
-def test_import_shelves_by_owner_and_a_rerun_changes_nothing(server, tmp_path, capsys):
+def test_import_moves_into_the_region_by_owner_and_a_rerun_changes_nothing(server, tmp_path, capsys):
     core, port = server
     manifest = write_manifest(tmp_path, extra={"questions": []})
     argv = ["--manifest", str(manifest), "--port", str(port)]
 
     assert imp.main(argv) == 0
     assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
-    listed = get(port, "/v1/library/sources?domain=Sai")["sources"]
+    listed = sai_sources(port)
     assert len(listed) == len(BODIES)
-    assert {get(port, f"/v1/library/sources/{s['id']}")["source"]["by"] for s in listed} == {"owner"}
+    owner_moves = [p for p in core.domain_placements.list_all(workspace_id=core.workspace_id)
+                   if any(r.startswith("manual:") for r in p.observation_refs)]
+    assert sorted(p.knowledge_ref for p in owner_moves) == sorted(s["id"] for s in listed)
     assert all(s["active"] for s in listed)
 
     state_files = sorted((core.collections.root / "state").glob("*.json"))
     shelf_rows = core.library.file.read_text(encoding="utf-8")
+    placement_rows = core.domain_placements.file_path().read_text(encoding="utf-8") if core.domain_placements.is_persistent else None
     capsys.readouterr()
 
     assert imp.main(argv) == 0
     assert "already imported: 3, to import: 0" in capsys.readouterr().out
     assert sorted((core.collections.root / "state").glob("*.json")) == state_files
     assert core.library.file.read_text(encoding="utf-8") == shelf_rows
+    if placement_rows is not None:
+        assert core.domain_placements.file_path().read_text(encoding="utf-8") == placement_rows
     assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
 
 
@@ -181,7 +203,7 @@ def test_questions_report_whether_the_expected_source_is_in_the_top_five(server,
     assert row.split(" | ")[2] == "yes"
 
 
-def test_a_personal_file_stays_on_its_card_and_the_others_are_shelved_once(server, tmp_path, capsys):
+def test_a_personal_file_stays_on_its_card_and_the_others_are_placed_once(server, tmp_path, capsys):
     _core, port = server
     manifest = write_manifest(tmp_path, {**BODIES, **PERSONAL_FILE})
     argv = ["--manifest", str(manifest), "--port", str(port)]
@@ -189,10 +211,10 @@ def test_a_personal_file_stays_on_its_card_and_the_others_are_shelved_once(serve
     assert imp.main(argv) == 1
     err = capsys.readouterr().err
     assert "home/plan.md (Personal signals: " in err and "first_person" in err
-    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}  # the activated files were shelved before the stop
-    assert len(get(port, "/v1/library/sources?domain=Sai")["sources"]) == len(BODIES)
+    assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}  # the activated files were placed before the stop
+    assert len(sai_sources(port)) == len(BODIES)
 
     assert imp.main(argv) == 1
     assert "already imported: 3, to import: 1" in capsys.readouterr().out
     assert sai_topics(port) == {"商業策略": 2, "整體架構": 1}
-    assert len(get(port, "/v1/library/sources?domain=Sai")["sources"]) == len(BODIES)
+    assert len(sai_sources(port)) == len(BODIES)

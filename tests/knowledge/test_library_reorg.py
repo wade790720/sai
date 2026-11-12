@@ -16,7 +16,8 @@ import pytest
 
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
-from sai.knowledge.library_reorg import ARCHIVE, REORG_SYSTEM, LibraryReorg, ReorgError
+from sai.jsonl_store import append_jsonl_line
+from sai.knowledge.library_reorg import ARCHIVE, REORG_SYSTEM, LibraryReorg, ReorgError, shelf_full, shelf_rows, shelf_tree
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.runtime import essence
 
@@ -76,6 +77,20 @@ def _setup(tmp_path: Path, files: dict[str, bytes], *, workspace: str = WS):
 
 def _reply(*proposals: dict) -> str:
     return json.dumps({"proposals": list(proposals)}, ensure_ascii=False)
+
+
+def _owner_shelf(library, sid: str, domain: str, topic: str) -> dict:
+    """The Owner puts a source on a reorg shelf (an accepted proposal row)."""
+    return library.place(sid, domain=domain, topic=topic, title=library.display_title(sid), reason="test")
+
+
+def _sai_shelf(library, sid: str, domain: str, topic: str) -> None:
+    """An old version-1 row: Sai put the source on this reorg shelf. Nothing writes one any more."""
+    from datetime import datetime, timezone
+
+    row = {"source_id": sid, "domain": domain, "topic": topic, "by": "sai",
+           "at": datetime.now(timezone.utc).isoformat(), "reason": "promote"}
+    append_jsonl_line(library.file, json.dumps(row, ensure_ascii=False))
 
 
 FILES = {
@@ -163,7 +178,7 @@ def test_proposals_are_pending_and_filtered(tmp_path):
     assert proposal["from"]["title"] == "note" and proposal["to"]["title"] == "高血壓護理筆記"
     assert proposal["pipeline_version"] and proposal["request_id"] and proposal["model"] == "mock-model"
     # Nothing moved yet.
-    assert library.page(a)["title"] == "note" and library.page(a)["domain"] == "未分類"
+    assert library.page(a)["title"] == "note" and shelf_rows(library)[a]["domain"] == "未分類"
 
 
 def test_catalogue_is_data_and_bounded(tmp_path):
@@ -190,9 +205,9 @@ def test_accept_moves_renames_and_keeps_old_name(tmp_path):
     done = reorg.accept(pid)
     assert "code" not in done and "code" not in done["proposal"]
     page = library.page(a)
-    assert (page["domain"], page["topic"], page["title"], page["by"]) == ("醫學", "護理", "高血壓護理筆記", "owner")
-    assert page["original_title"] == "note" and "code" not in page
-    assert "code" not in library.tree()["domains"][0]
+    assert shelf_rows(library)[a] == {"domain": "醫學", "topic": "護理", "by": "owner"}
+    assert page["title"] == "高血壓護理筆記" and page["original_title"] == "note" and "code" not in page
+    assert "code" not in shelf_tree(library)[0]
     # Old name and new name both find it (WS-F).
     for q in ("note", "高血壓護理"):
         assert [s["id"] for s in library.list_sources(q=q)][:1] == [a], q
@@ -222,7 +237,7 @@ def test_reject_changes_nothing_and_is_remembered(tmp_path):
 def test_owner_shelf_is_never_proposed_and_owner_move_makes_proposal_stale(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a, b = ids["note.html"], ids["n2.html"]
-    library.reshelve(b, domain="我的", topic="自己放的")
+    _owner_shelf(library, b, "我的", "自己放的")
     router = FakeRouter(_reply({"source_id": a, "domain": "醫學", "topic": "護理", "title": "T"},
                                {"source_id": b, "domain": "醫學", "topic": "護理", "title": "T2"}))
     reorg = LibraryReorg(library, router=router)
@@ -230,11 +245,11 @@ def test_owner_shelf_is_never_proposed_and_owner_move_makes_proposal_stale(tmp_p
     catalogue = [json.loads(line)["id"] for line in router.requests[0].prompt.split("CATALOGUE:\n", 1)[1].splitlines()]
     assert b not in catalogue
     assert [p["source_id"] for p in out["proposals"]] == [a]
-    library.reshelve(a, domain="我的", topic="改了")  # Owner moves it before deciding
+    _owner_shelf(library, a, "我的", "改了")  # Owner moves it before deciding
     with pytest.raises(ReorgError) as err:
         reorg.accept(out["proposals"][0]["id"])
     assert err.value.code == "stale"
-    assert library.page(a)["topic"] == "改了"
+    assert shelf_rows(library)[a]["topic"] == "改了"
 
 
 def test_a_new_shelf_past_the_limit_with_nothing_close_needs_a_shelf(tmp_path):
@@ -243,7 +258,7 @@ def test_a_new_shelf_past_the_limit_with_nothing_close_needs_a_shelf(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, {**FILES, **{f"drop/x{i}.html": _html(f"x{i}", "t") for i in range(8)}})
     others = [sid for path, sid in ids.items() if path.startswith("x")]
     for i, sid in enumerate(others):
-        library.reshelve(sid, domain=f"領域{i}", topic="t")
+        _owner_shelf(library, sid, f"領域{i}", "t")
     a = ids["note.html"]
     reorg = LibraryReorg(library, router=FakeRouter(_reply(
         {"source_id": a, "domain": "第九個", "topic": "t", "title": "T"})))
@@ -254,7 +269,7 @@ def test_a_new_shelf_past_the_limit_with_nothing_close_needs_a_shelf(tmp_path):
     assert proposal["to"]["domain"] == "第九個"
     with pytest.raises(ReorgError):
         reorg.accept(proposal["id"])
-    assert len(library.tree()["domains"]) == 9  # 8 domains and 未分類: no ninth domain
+    assert len(shelf_tree(library)) == 9  # 8 domains and 未分類: no ninth domain
     reorg.router = FakeRouter(_reply({"source_id": a, "domain": "領域0", "topic": "t", "title": "T"}))
     assert len(reorg.reorganize(consent=_ok(reorg))["proposals"]) == 1  # an existing shelf is fine
 
@@ -264,19 +279,19 @@ def test_archive_does_not_take_a_domain_slot_and_an_old_code_file_still_loads(tm
     library, _s, ids, _v = _setup(tmp_path, files)
     others = [sid for path, sid in ids.items() if path.startswith("x")]
     for i, sid in enumerate(others):
-        library.reshelve(sid, domain=f"領域{i}", topic="t")
+        _owner_shelf(library, sid, f"領域{i}", "t")
     archived = ids["note.html"]
-    library.reshelve(archived, domain=ARCHIVE, topic="舊稿")
-    assert library.page(archived)["domain"] == ARCHIVE
-    counted = [d["domain"] for d in library.tree()["domains"] if d["domain"] not in ("未分類", ARCHIVE)]
+    _owner_shelf(library, archived, ARCHIVE, "舊稿")
+    assert shelf_rows(library)[archived]["domain"] == ARCHIVE
+    counted = [d["domain"] for d in shelf_tree(library) if d["domain"] not in ("未分類", ARCHIVE)]
     assert len(counted) == 8
     n2 = ids["n2.html"]
-    shelf = library._current(n2)
+    shelf = {**library._current(n2), **shelf_rows(library)[n2]}
     codes = library.file.parent / "codes.jsonl"
     raw = '{"kind": "domain", "name": "領域0", "parent": null, "code": 80, "at": "2020-01-01T00:00:00+00:00"}\nnot-json\n'
     codes.write_text(raw, encoding="utf-8")
-    again = library.tree()
-    assert all("code" not in domain for domain in again["domains"])
+    assert all("code" not in group for group in library.tree()["groups"])
+    assert all("code" not in domain for domain in shelf_tree(library))
     assert codes.read_text(encoding="utf-8") == raw
     legacy = {
         "id": "prop_old", "source_id": n2, "from": {"domain": shelf["domain"], "topic": shelf["topic"], "title": "n2"},
@@ -293,8 +308,7 @@ def test_archive_does_not_take_a_domain_slot_and_an_old_code_file_still_loads(tm
         reorg.accept("prop_old")
     assert err.value.code == "domain_full"
     assert stored == reorg._current()["prop_old"]
-    moved = library.reshelve(n2, domain=ARCHIVE, topic="舊稿")
-    assert moved["domain"] == ARCHIVE
+    assert shelf_full(library, ARCHIVE, "舊稿") is None  # 封存 stays open with 8 domains full
 
 
 def test_bad_model_reply_writes_nothing(tmp_path):
@@ -359,9 +373,9 @@ def test_reimport_of_same_bytes_is_one_witness(tmp_path, monkeypatch):
     assert third["independence_key"] == one["independence_key"]
 
 
-def test_single_folder_drop_uses_folder_as_topic(tmp_path):
+def test_single_folder_drop_keeps_the_folder_as_source_folder(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, {"內科講義/a.html": _html("a", "x"), "內科講義/b.html": _html("b", "y")})
-    assert {library.page(sid)["topic"] for sid in ids.values()} == {"內科講義"}
+    assert {library.page(sid)["source_folder"] for sid in ids.values()} == {"內科講義"}
 
 
 # -- WS-E: a saved essence is never silently reused ----------------------------------
@@ -376,13 +390,13 @@ def test_saved_essence_language_question_and_staleness(tmp_path):
     a, b = ids["note.html"], ids["n2.html"]
     router = FakeRouter(json.dumps({"logic": [{"text": "共同點", "source_ids": [a]}], "stances": []}))
     core = _core(library, router)
-    topic = library.page(a)["topic"]
+    topic = library.page(a)["source_folder"]
     made = essence.respond(core, {"topic": topic, "question": "重點是什麼", "language": "zh-TW"})
     assert made["ok"] and made["stale"] is False
     got = essence.saved(core, {"topic": topic, "language": "zh-TW"})
     assert got["question"] == "重點是什麼" and got["stale"] is False
     assert essence.saved(core, {"topic": topic, "language": "en"}) is None  # other language: not reused
-    library.reshelve(b, domain="別處", topic="別的")  # the topic lost a member
+    library.withdraw(b, reason="test")  # the topic lost a member
     got = essence.saved(core, {"topic": topic, "language": "zh-TW"})
     assert got["stale"] is True and got["stale_reason"] == "membership_changed"
 
@@ -454,7 +468,8 @@ def test_http_reorganize_accept_all_and_search(monkeypatch, tmp_path):
         status, body = _post(f"{base}/v1/library/sources/{sid}/title", {"title": "護理入門"})
         assert status == 200 and body["alias"] == "護理筆記"
         page = get(f"/v1/library/sources/{sid}")["source"]
-        assert page["title"] == "護理入門" and "code" not in page and page["topic"] == "護理"
+        assert page["title"] == "護理入門" and "code" not in page
+        assert shelf_rows(core.library)[sid]["topic"] == "護理"  # the rename keeps the accepted shelf
         assert get("/v1/library/sources?q=" + urllib.parse.quote("護理筆記"))["sources"][0]["id"] == sid
         assert _post(f"{base}/v1/library/sources/{sid}/title", {"title": " "})[0] == 400
         assert _post(f"{base}/v1/library/sources/source.ingest.nope/title", {"title": "x"})[0] == 404
@@ -598,44 +613,26 @@ def test_the_prompt_asks_for_everyday_subjects():
 def test_an_owner_move_lands_without_a_code_file(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a, b = ids["note.html"], ids["n2.html"]
-    library.reshelve(a, domain="自媒體經營", topic="腳本拆解")
-    library.reshelve(b, domain="自媒體經營", topic="腳本拆解")
-    assert library.page(a)["topic"] == "腳本拆解" and "code" not in library.page(a)
-    library.reshelve(a, domain="自媒體經營", topic="流量經營")
-    node = next(d for d in library.tree()["domains"] if d["domain"] == "自媒體經營")
+    _owner_shelf(library, a, "自媒體經營", "腳本拆解")
+    _owner_shelf(library, b, "自媒體經營", "腳本拆解")
+    assert shelf_rows(library)[a]["topic"] == "腳本拆解" and "code" not in library.page(a)
+    _owner_shelf(library, a, "自媒體經營", "流量經營")
+    node = next(d for d in shelf_tree(library) if d["domain"] == "自媒體經營")
     assert [t["topic"] for t in node["topics"]] == ["腳本拆解", "流量經營"]
     assert not (library.file.parent / "codes.jsonl").exists()
-
-
-def test_an_owner_move_to_a_domain_without_a_topic(tmp_path):
-    """Owner 2026-10-28: a source can sit directly under a domain."""
-    library, _s, ids, _v = _setup(tmp_path, FILES)
-    a, b = ids["note.html"], ids["n2.html"]
-    library.reshelve(a, domain="自媒體經營", topic="腳本拆解")
-    library.reshelve(b, domain="自媒體經營", topic="")
-    page = library.page(b)
-    assert page["domain"] == "自媒體經營" and not page["topic"] and "code" not in page
-    node = next(d for d in library.tree()["domains"] if d["domain"] == "自媒體經營")
-    assert node["direct"] == 1 and node["count"] == 2
-    assert node["direct_sources"] == [{"id": b, "title": library.display_title(b)}]
-    assert [t["topic"] for t in node["topics"]] == ["腳本拆解"]
-    listed = [row["id"] for row in library.list_sources(domain="自媒體經營")]
-    assert set(listed) == {a, b}
-    library.reshelve(b, domain="自媒體經營", topic="腳本拆解")
-    assert library.page(b)["topic"] == "腳本拆解"
-    with pytest.raises(ValueError):
-        library.reshelve(b, domain=" ", topic="x")
 
 
 def test_owner_rename_keeps_the_shelf_and_the_original(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a = ids["note.html"]
+    _owner_shelf(library, a, "醫學", "護理")
     before = library.page(a)
+    shelf = shelf_rows(library)[a]
     out = library.rename(a, "  新的  名字 ")
     assert out["old_title"] == "note"
     after = library.page(a)
     assert after["title"] == "新的 名字" and after["original_title"] == "note"
-    assert (after["domain"], after["topic"]) == (before["domain"], before["topic"])
+    assert after["primary_region"] == before["primary_region"] and shelf_rows(library)[a] == shelf
     assert library.rename(a, "新的 名字")["old_title"] is None  # same name: nothing written
     with pytest.raises(ValueError):
         library.rename(a, "x" * 81)

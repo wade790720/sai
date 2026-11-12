@@ -13,7 +13,7 @@ from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.runtime import essence, refine
 from tests.knowledge.test_refined_documents import Router as RefineRouter
 from tests.knowledge.test_refined_documents import _consent
-from tests.knowledge.test_source_revisions import WS, _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import WS, _drop, _region, _setup, _sid
 
 QUOTE = "Alpha runs for 12 hours at 24 C."
 SHORT = "\n\n".join([
@@ -48,7 +48,7 @@ def _world(tmp_path: Path):
     sid = _sid(item)
     page = library.page(sid)
     assert page is not None
-    topic = page["topic"]
+    topic = page["source_folder"]
     bound_hash = page["content_hash"]
     refine_router = RefineRouter()
     made = refine.respond(
@@ -118,15 +118,16 @@ def test_renaming_the_title_leaves_all_three_current(tmp_path: Path):
     assert _bytes(world.essence_path) == essence_bytes
 
 
-def test_reshelving_stales_only_the_topic_essence(tmp_path: Path):
+def test_a_region_move_stales_nothing(tmp_path: Path):
+    # A topic is the source folder now, so the Owner's region move keeps its members.
     world = _world(tmp_path)
     ops, refined_bytes, essence_bytes = _bytes(world.store.file), _bytes(world.refined_path), _bytes(world.essence_path)
-    assert world.library.reshelve(world.sid, domain="別處", topic="別的") is not None
+    assert world.library.move_to_region(world.sid, _region(world.library, "別處")) is not None
     page = world.library.page(world.sid)
-    assert page["content_hash"] == world.bound_hash
+    assert page["content_hash"] == world.bound_hash and page["primary_region"]["name"] == "別處"
     assert refine.saved(world.library, world.sid)["stale"] is False
     got = essence.saved(world.core, {"topic": world.topic, "language": "zh-TW"})
-    assert got["stale"] is True and got["stale_reason"] == "membership_changed"
+    assert got["stale"] is False and got["stale_reason"] is None
     assert _claim(world).support[0].source_check.state == "current"
     assert _bytes(world.store.file) == ops
     assert _bytes(world.refined_path) == refined_bytes

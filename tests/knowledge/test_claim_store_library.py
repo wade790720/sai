@@ -16,7 +16,7 @@ from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.knowledge.library_reorg import LibraryReorg, PENDING, ReorgError
 from sai.knowledge.topics import TopicRegistry
 from sai.runtime import essence
-from tests.knowledge.test_library_reorg import FILES, FakeRouter, _core, _html, _setup
+from tests.knowledge.test_library_reorg import FILES, FakeRouter, _core, _sai_shelf, _setup
 
 WS = "workspace.local-default"
 
@@ -32,23 +32,24 @@ def test_a_topic_essence_writes_candidate_claims_linked_to_the_source_shelf(tmp_
     a = ids["note.html"]
     shelf = library.page(a)
     core = _core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估")))
-    made = essence.respond(core, {"topic": shelf["topic"], "language": "zh-TW"})
+    made = essence.respond(core, {"topic": shelf["source_folder"], "language": "zh-TW"})
     assert made["ok"] and made["evidence"][0]["label"] == "SUPPORTED"
     store = ClaimStore.for_library(library)
     claims = store.list(scope="library")
     assert len(claims) == 1 and claims[0].status == "candidate" and claims[0].quote_only_count == 1
     registry = TopicRegistry.for_library(library)
-    assert claims[0].topic_ids == [registry.resolve(shelf["domain"], shelf["topic"], create=False)]
+    region = shelf["primary_region"]["name"] if shelf["primary_region"] else "未歸屬"
+    assert claims[0].topic_ids == [registry.resolve(region, shelf["source_folder"], create=False)]
+    assert claims[0].topic_ids[0] is not None
     assert claims[0].support[0].ref.source_rev == shelf.get("content_hash") and claims[0].support[0].ref.origin == "essence"
-    assert library.tree()["domains"][0]["topics"][0]["topic_id"] == claims[0].topic_ids[0]
-    essence.respond(core, {"topic": shelf["topic"], "language": "zh-TW"})  # a rerun adds nothing
+    essence.respond(core, {"topic": shelf["source_folder"], "language": "zh-TW"})  # a rerun adds nothing
     assert len(store.file.read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_an_answer_to_a_question_and_an_inferred_sentence_write_no_claim(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a = ids["note.html"]
-    topic = library.page(a)["topic"]
+    topic = library.page(a)["source_folder"]
     core = _core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估")))
     assert essence.respond(core, {"topic": topic, "question": "重點？", "language": "zh-TW"})["ok"]
     core = _core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估", kind="inferred")))
@@ -61,7 +62,7 @@ def test_backfill_proposes_the_claims_a_saved_essence_should_have_made(tmp_path,
 
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a = ids["note.html"]
-    topic = library.page(a)["topic"]
+    topic = library.page(a)["source_folder"]
     monkeypatch.setattr(essence, "write_claims", lambda *_a: (_ for _ in ()).throw(OSError("claims down")))
     core = _core(library, FakeRouter(_reply("評估血壓很重要", a, "血壓 高血壓 護理 評估")))
     assert essence.respond(core, {"topic": topic, "language": "zh-TW"})["ok"]  # the essence is kept
@@ -89,8 +90,8 @@ def _proposal(reorg: LibraryReorg, sid: str, *, frm: tuple[str, str], to: tuple[
 def test_reorg_accept_carries_only_the_moved_source_topic_id(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a, b = ids["note.html"], ids["n2.html"]
-    library.shelve(a, by="sai", reason="t", domain="舊", topic="T")
-    library.shelve(b, by="sai", reason="t", domain="舊", topic="T")
+    _sai_shelf(library, a, "舊", "T")
+    _sai_shelf(library, b, "舊", "T")
     registry = TopicRegistry.for_library(library)
     tid = registry.resolve("舊", "T", create=True)
     other = registry.resolve("舊", "U", create=True)
@@ -109,8 +110,8 @@ def test_reorg_accept_carries_only_the_moved_source_topic_id(tmp_path):
 def test_reorg_does_not_carry_when_the_topic_differs_or_the_source_came_from_elsewhere(tmp_path):
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a, b = ids["note.html"], ids["n2.html"]
-    library.shelve(a, by="sai", reason="t", domain="舊", topic="T")
-    library.shelve(b, by="sai", reason="t", domain="未分類", topic="T")
+    _sai_shelf(library, a, "舊", "T")
+    _sai_shelf(library, b, "未分類", "T")
     registry = TopicRegistry.for_library(library)
     tid = registry.resolve("舊", "T", create=True)
     registry.resolve("未分類", "T", create=True)
@@ -126,7 +127,7 @@ def test_a_refused_proposal_and_a_failing_hook_leave_the_registry_alone(tmp_path
 
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a = ids["note.html"]
-    library.shelve(a, by="sai", reason="t", domain="舊", topic="T")
+    _sai_shelf(library, a, "舊", "T")
     registry = TopicRegistry.for_library(library)
     tid = registry.resolve("舊", "T", create=True)
     reorg = LibraryReorg(library, router=FakeRouter("{}"))

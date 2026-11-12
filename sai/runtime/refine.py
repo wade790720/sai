@@ -446,11 +446,10 @@ def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
             newer_failed = {"at": result.get("at"), "error": result.get("error")}
     if latest is None:
         return None
-    page = library.page(source_id) or {}
     reason = None
     if latest.get("pipeline") != PIPELINE_VERSION:
         reason = "pipeline_changed"
-    elif latest.get("content_hash") != page.get("content_hash"):
+    elif latest.get("content_hash") != library.content_hash(source_id):
         reason = "source_changed"
     return {**latest, "stale": reason is not None, "stale_reason": reason, "newer_failed": newer_failed}
 
@@ -466,30 +465,12 @@ def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
     if found is None:
         return None
     source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
-    page = library.page(source_id) or {}
     reason = None
     if found.get("pipeline") != PIPELINE_VERSION:
         reason = "pipeline_changed"
-    elif found.get("content_hash") != page.get("content_hash"):
+    elif found.get("content_hash") != library.content_hash(source_id):
         reason = "source_changed"
     return {**found, "stale": reason is not None, "stale_reason": reason}
-
-
-def topic_counts(library: Any) -> dict[tuple[str, str], dict[str, int]]:
-    """Per shelf (domain, topic): how many sources have a current refined document."""
-    shelves = library._current_map(library._rows())
-    index = library._lineage_index()
-    totals: dict[tuple[str, str], int] = {}
-    done: dict[tuple[str, str], int] = {}
-    for source_id, row in shelves.items():
-        if row.get("withdrawn") or source_id in index["hidden"]:
-            continue
-        key = (str(row.get("domain") or ""), str(row.get("topic") or ""))
-        totals[key] = totals.get(key, 0) + 1
-        got = saved(library, source_id)
-        if got is not None and not got.get("stale"):
-            done[key] = done.get(key, 0) + 1
-    return {key: {"done": done.get(key, 0), "total": total} for key, total in totals.items()}
 
 
 def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict[str, Any]]]:
@@ -538,5 +519,5 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
 
 __all__ = [
     "PIPELINE_VERSION", "PURPOSE", "answer_ok", "by_id", "extract", "parse_window",
-    "preview", "respond", "saved", "source_flags", "store_file", "topic_counts",
+    "preview", "respond", "saved", "source_flags", "store_file",
 ]

@@ -147,13 +147,12 @@ def test_source_change_marks_stale_without_rewrite(tmp_path: Path):
     first = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     path = refine.store_file(library)
     before = path.read_bytes()
-    real_page = library.page
+    real_hash = library.content_hash
 
     def forged(source_id: str):
-        page = real_page(source_id)
-        return None if page is None else {**page, "content_hash": "deadbeef" * 8}
+        return None if real_hash(source_id) is None else "deadbeef" * 8
 
-    library.page = forged  # type: ignore[method-assign]
+    library.content_hash = forged  # type: ignore[method-assign]
     saved = refine.saved(library, sid)
     assert saved and saved["stale"] is True and saved["stale_reason"] == "source_changed"
     assert saved["id"] == first["id"]
@@ -203,14 +202,10 @@ def test_refined_is_not_written_as_knowledge(tmp_path: Path):
     assert "ref_" not in shelves
 
 
-def test_topic_counts_and_by_id(tmp_path: Path):
+def test_by_id_and_source_flags(tmp_path: Path):
     library, service, sid = _source(tmp_path, SHORT)
-    library.shelve(sid, domain="示範", topic="筆記", by="owner")
     router = Router()
     result = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
-    counts = refine.topic_counts(library)
-    assert counts[("示範", "筆記")]["done"] == 1
-    assert counts[("示範", "筆記")]["total"] >= 1
     found = refine.by_id(library, result["id"])
     assert found and found["id"] == result["id"]
     flags = refine.source_flags(library, [sid, "missing"])

@@ -17,7 +17,7 @@ from sai.knowledge.concept_key import same_concept
 from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.ingestion.normalize import strip_boilerplate
 from sai.knowledge.ingestion.quality import is_low_quality, text_quality
-from sai.knowledge.library import UNCLASSIFIED, Library
+from sai.knowledge.library import Library
 from sai.knowledge.library_search import search_sources
 from sai.knowledge.models import KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source, SourceKind
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
@@ -94,7 +94,7 @@ def _library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, texts: dict[str, t
     for sid, (title, _body) in texts.items():
         source = Source(id=sid, source_kind=SourceKind.ARTICLE, title=title)
         library._cache[sid] = source
-        assert library.shelve(source, by="owner", domain=UNCLASSIFIED, topic="notes", reason="test")
+        assert library.add(source, reason="test")
     monkeypatch.setattr(Library, "_text", lambda self, sid: texts.get(sid, ("", ""))[1])
     return library
 

@@ -794,6 +794,8 @@ class Bench:
         self.stages: dict[str, dict[str, Any]] = {}
         self.source_of: dict[str, str] = {}  # doc id → source id
         self.doc_of: dict[str, str] = {}  # source id → doc id
+        #: source id → the reorg shelf {domain, topic} of the last proposal accepted in this run.
+        self.accepted: dict[str, dict[str, str]] = {}
         self.items: list[dict[str, Any]] = []
         self.result: dict[str, Any] = {}
         self.live, self.waited, self.groq_off = True, 0.0, False
@@ -942,8 +944,17 @@ class Bench:
                 "used_tokens_est": (view.get("grant") or {}).get("used_tokens_est")}
 
     def _shelves(self) -> dict[str, dict[str, Any]]:
+        """Each listed document with the reorg shelf it was accepted onto, else 未分類 / its source folder.
+
+        The library stores no classification any more, so the shelf is the classifier's own answer.
+        """
         _, body = self.rt.call("GET", "/v1/library/sources")
-        return {self.doc_of[s["id"]]: s for s in body.get("sources") or [] if s["id"] in self.doc_of}
+        out = {}
+        for s in body.get("sources") or []:
+            if s["id"] in self.doc_of:
+                shelf = self.accepted.get(s["id"], {"domain": "未分類", "topic": s.get("source_folder") or ""})
+                out[self.doc_of[s["id"]]] = {**s, **shelf}
+        return out
 
     def do_classify(self) -> dict[str, Any]:
         rounds = []
@@ -973,6 +984,9 @@ class Bench:
             if written:
                 _, acc = self.rt.call("POST", "/v1/library/proposals/accept-all", {})
                 row["accepted"] = len(acc.get("accepted") or [])
+                for proposal in acc.get("accepted") or []:
+                    to = proposal.get("to") or {}
+                    self.accepted[proposal["source_id"]] = {"domain": to.get("domain"), "topic": to.get("topic")}
             rounds.append(row)
             if not written:
                 break
@@ -1005,9 +1019,8 @@ class Bench:
         for doc, sid in self.source_of.items():
             _, body = self.rt.call("GET", f"/v1/library/sources/{urllib.parse.quote(sid)}")
             pages[doc] = body.get("source") or {}
-        _, listing = self.rt.call("GET", "/v1/library/sources")
-        keys = {self.doc_of.get(s["id"]): (s.get("refs") or [None])[-1]  # refs = [source id, independence key]
-                for s in listing.get("sources") or [] if s["id"] in self.doc_of}
+        # refs = [source id, independence key]; read from each page, since a same-bytes copy is not listed.
+        keys = {doc: (page.get("refs") or [None])[-1] for doc, page in pages.items()}
 
         def linked(a: str, b: str) -> bool:
             return pages.get(a, {}).get("same_bytes_as") == self.source_of.get(b) or \
@@ -1029,8 +1042,9 @@ class Bench:
                 "independence_keys": len({k for k in keys.values() if k})}
 
     def do_conflicts(self) -> dict[str, Any]:
-        _, tree = self.rt.call("GET", "/v1/library")
-        topics = [(d["domain"], t["topic"]) for d in tree.get("domains") or [] for t in d.get("topics") or []]
+        # An essence topic reads the sources of one source folder; the region name only labels the call.
+        topics = sorted({((s.get("primary_region") or {}).get("name") or "未歸屬", s["source_folder"])
+                         for s in self._shelves().values() if s.get("source_folder")})
         found, calls, labels = {}, [], Counter()
         for domain, topic in topics:
             self.wait()
@@ -1062,8 +1076,8 @@ class Bench:
     def claim_conflicts(self, gold: dict[tuple, dict[str, Any]]) -> dict[str, Any]:
         """Cross-topic contradictions on the claim contract: the local pass ran with each essence; with
         --contradiction-check the consented model check runs once per topic, from the preview the runtime shows."""
-        _, tree = self.rt.call("GET", "/v1/library")  # a topic gets its topic_id with its first claim
-        topic_ids = [t["topic_id"] for d in tree.get("domains") or [] for t in d.get("topics") or [] if t.get("topic_id")]
+        _, listed = self.rt.call("GET", "/v1/claims?scope=library&status=all")  # a topic gets its id with its first claim
+        topic_ids = sorted({t for c in listed.get("claims") or [] for t in c.get("topic_ids") or []})
         checks = []
         for topic_id in topic_ids if self.contradiction_check else []:
             _, shown = self.rt.call("GET", f"/v1/claims/contradiction-check?topic_id={topic_id}")

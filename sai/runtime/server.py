@@ -1149,11 +1149,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             tree = library.tree()
             from sai.runtime import refine as refine_mod
 
-            counts = refine_mod.topic_counts(library)
-            for domain in tree.get("domains") or []:
-                for topic in domain.get("topics") or []:
-                    key = (str(domain.get("domain") or ""), str(topic.get("topic") or ""))
-                    topic["refined"] = counts.get(key) or {"done": 0, "total": int(topic.get("count") or 0)}
+            for group in tree["groups"]:
+                flags = refine_mod.source_flags(library, [item["id"] for item in group["sources"]])
+                group["refined"] = {"done": sum(1 for f in flags.values() if f and not f["stale"]),
+                                    "total": len(flags)}
             self._json(200, {"ok": True, **tree})
             return
         if path.startswith("/v1/library/refined/"):
@@ -1169,20 +1168,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "refined": found})
             return
-        if method == "POST" and path == "/v1/library/order":
-            body = data or {}
-            try:
-                row = library.set_order(
-                    kind=str(body.get("kind") or ""),
-                    domain=str(body.get("domain") or ""),
-                    topic=str(body.get("topic") or ""),
-                    ids=body.get("ids"),
-                )
-            except ValueError as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
-                return
-            self._json(200, {"ok": True, "order": row})
-            return
         if path.startswith(("/v1/library/reorganize", "/v1/library/proposals", "/v1/library/grants",
                             "/v1/library/jobs", "/v1/library/activate-growth", "/v1/library/retrieval")):
             self._library_reorg_route(core, method, path, data or {})
@@ -1192,11 +1177,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # LIB-IDEAL-005: Library own search (cross-lang via QueryRewriter); not Runtime retrieval.
             from sai.knowledge.library_search import search_sources
 
-            domain = (qs.get("domain") or [""])[0]
-            topic = (qs.get("topic") or [""])[0]
+            region_id = (qs.get("region_id") or [""])[0]
             q = (qs.get("q") or [""])[0]
             rewriter = getattr(getattr(core, "assembler", None), "query_rewriter", None)
-            found = search_sources(library, domain=domain, topic=topic, q=q, rewriter=rewriter)
+            found = search_sources(library, region_id=region_id, q=q, rewriter=rewriter)
             items = found.sources
             want_active = (qs.get("active") or [""])[0].strip().lower()
             if want_active in ("1", "true", "yes", "active"):
@@ -1220,26 +1204,23 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(404, {"ok": False, "error": "not_found"})
             return
         rest = unquote(path[len(prefix):])
-        if method == "POST" and rest.endswith("/shelf"):
-            source_id = rest[: -len("/shelf")].strip("/")
+        if method == "POST" and rest.endswith("/region"):
+            source_id = rest[: -len("/region")].strip("/")
             if not source_id or "/" in source_id or "\\" in source_id:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
-            body = data or {}
-            domain = str(body.get("domain") or "").strip()
-            topic = str(body.get("topic") or "").strip()
-            if not domain:  # an empty topic means directly under the domain
-                self._json(400, {"ok": False, "error": "domain_required"})
-                return
             try:
-                row = library.reshelve(source_id, domain=domain, topic=topic)
-            except ValueError as exc:  # name_too_long, domain_full, topic_full
-                self._json(400, {"ok": False, "error": str(exc)})
+                moved = library.move_to_region(source_id, str((data or {}).get("region_id") or "").strip())
+            except ValueError as exc:  # region_not_found, regions_unavailable
+                self._json(404 if str(exc) == "region_not_found" else 400, {"ok": False, "error": str(exc)})
                 return
-            if row is None:
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            if moved is None:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
-            self._json(200, {"ok": True, "shelf": row})
+            self._json(200, {"ok": True, **moved})
             return
         if method == "POST" and rest.endswith("/title"):
             source_id = rest[: -len("/title")].strip("/")
@@ -4013,9 +3994,9 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: A
 
 
 def _shelve_activated(core: Any, bundle: Any) -> None:
-    """KNOWLEDGE-LIBRARY-001: a promoted source takes its shelf after growth, so a new placement is visible.
+    """A promoted source the library does not know yet gets its row.
 
-    The activation already succeeded. A shelf write that fails is logged and does not change that answer.
+    The activation already succeeded. A write that fails is logged and does not change that answer.
     """
     library = getattr(core, "library", None)
     if library is None or bundle is None:
@@ -4025,7 +4006,7 @@ def _shelve_activated(core: Any, bundle: Any) -> None:
     except Exception:
         import logging
 
-        logging.getLogger(__name__).exception("library shelve after promote failed")
+        logging.getLogger(__name__).exception("library record after promote failed")
 
 
 def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]],

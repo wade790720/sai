@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sai.knowledge.library import UNCLASSIFIED, Library
+from sai.knowledge.library import Library
 from sai.knowledge.library_search import search_sources
 from sai.knowledge.models import Source, SourceKind
 from sai.runtime.query_rewrite import QueryRewriter
@@ -30,7 +30,7 @@ def _library_with_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, sourc
     library = Library("workspace.local-default", root=root, staging_root=tmp_path / "staging")
     source = Source(id=source_id, source_kind=SourceKind.ARTICLE, title=title)
     library._cache[source_id] = source
-    shelved = library.shelve(source, by="owner", domain=UNCLASSIFIED, topic="notes", reason="test")
+    shelved = library.add(source, reason="test")
     assert shelved is not None
     library._texts = {source_id: body}
     monkeypatch.setattr(Library, "_text", lambda self, sid: getattr(self, "_texts", {}).get(sid, ""))
@@ -165,7 +165,7 @@ def test_baseline_cross_lang_library_search_recall_precision(tmp_path: Path, mon
         sid = f"source.ingest.{doc_id.lower()}"
         source = Source(id=sid, source_kind=SourceKind.ARTICLE, title=title)
         library._cache[sid] = source
-        assert library.shelve(source, by="owner", domain=UNCLASSIFIED, topic="notes", reason="bench") is not None
+        assert library.add(source, reason="bench") is not None
         library._texts[sid] = body_of(doc_id)
 
     mapping = {needle: terms for needle, terms in (_BASELINE_EXPAND[qid] for qid in _BASELINE_EXPAND)}

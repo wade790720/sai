@@ -10,6 +10,7 @@ from sai.runtime import personal_context as pc_mod
 from sai.knowledge import library as library_mod
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
+from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.personal_context import PersonalContextStore
 from tests.test_cleanup_test_data import ctd
 from tests.test_excerpts_m2 import _call
@@ -50,7 +51,7 @@ def test_a_shelved_source_can_be_the_earliest(monkeypatch, tmp_path):
     core = _core(tmp_path)
     _thread(core, "2026-09-10T08:00:00+00:00")
     monkeypatch.setattr(library_mod, "_now", lambda: "2026-07-03T08:00:00+00:00")
-    core.library._append("src_1", domain="D", topic="T", by="sai", reason="r")
+    core.library._append("src_1", by="sai", reason="r")
     assert core.together(0)["since"] == "2026-07-03"
 
 
@@ -101,7 +102,7 @@ def test_editing_the_oldest_item_keeps_the_start(monkeypatch, tmp_path):
 def test_a_withdrawn_source_does_not_count(monkeypatch, tmp_path):
     core = _core(tmp_path)
     monkeypatch.setattr(library_mod, "_now", lambda: "2026-07-03T08:00:00+00:00")
-    core.library._append("src_1", domain="D", topic="T", by="sai", reason="r")
+    core.library._append("src_1", by="sai", reason="r")
     core.library.withdraw("src_1", reason="r")
     assert core.together(0)["since"] is None
 
@@ -109,9 +110,11 @@ def test_a_withdrawn_source_does_not_count(monkeypatch, tmp_path):
 def test_moving_a_source_keeps_the_start(monkeypatch, tmp_path):
     core = _core(tmp_path)
     monkeypatch.setattr(library_mod, "_now", lambda: "2026-07-03T08:00:00+00:00")
-    core.library._append("src_1", domain="D", topic="T", by="sai", reason="r")
+    core.library._append("src_1", by="sai", reason="r")
     monkeypatch.setattr(library_mod, "_now", lambda: "2026-10-02T08:00:00+00:00")
-    assert core.library.reshelve("src_1", domain="E", topic="T") is not None
+    region = core.domain_candidates.form_or_reinforce(workspace_id=core.workspace_id, label="E", observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="e", explicit_user_named=True))
+    assert core.library.move_to_region("src_1", region.id) is not None
     assert core.together(0)["since"] == "2026-07-03"
 
 

@@ -152,14 +152,14 @@ def collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[dict[
             continue
         hits.append({
             "source_id": sid,
-            "domain": shelf.get("domain") or "",
+            "domain": (shelf.get("primary_region") or {}).get("name") or "",
             "keys": keys.get(sid, set()),
         })
     catalog = [
         {
             "source_id": sid,
             "title": shelf.get("title") or sid,
-            "domain": shelf.get("domain") or "",
+            "domain": (shelf.get("primary_region") or {}).get("name") or "",
             "keys": keys.get(sid, set()),
             "score": 0,
         }
