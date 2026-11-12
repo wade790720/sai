@@ -52,7 +52,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   onView: () => undefined,
   onTheme: () => undefined,
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
-  library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
+  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
   you: [],
   together: null,
@@ -284,7 +284,7 @@ const district = (over: Partial<WorldDistrict> = {}): WorldDistrict => ({
   sources: 5, since: iso(70), last_seen: iso(0), months: [{ month: month(2), sources: 1 }, { month: month(1), sources: 3 }, { month: month(0), sources: 5 }],
   month: { sources_added: 2, concepts_new: 4 }, tidy: 0, goals: [], opens: [], opens_more: 0, automation: 'suggest', ...over,
 })
-const one = { domains: [{ id: 'd1', label: '我的領域', count: 3, concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
+const one = { domains: [{ id: 'd1', label: '我的區域', count: 3, sources: 5, concepts: [{ id: 'c1', label: '第一個概念', n: 2 }] }] }
 
 describe('區域頁 with stored facts', () => {
   it('draws growth from the months, the header from the dates, and no MOCK mark', async () => {

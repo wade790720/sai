@@ -1,5 +1,6 @@
 import type { ChangeRow, DistrictAutomation, WeeklyReview, WorldDistrict } from '../../../lib/runtimeApi'
 import type { YouClaim } from '../../sai-home/self/claims'
+import type { MapLink } from './conceptLinks'
 import type { TimelineItem } from '../timeline'
 
 export type ReplicaPanel = 'chat' | 'settings' | 'knowledge' | 'review'
@@ -10,7 +11,7 @@ export interface ReplicaConcept {
   confirmed: boolean
   /** `go` opens that source's library page (`src:<key>`) when the source is in the library. */
   sources: { label: string; go?: string }[]
-  /** The library topic pages its sources sit on (`go` is `shelf:<key>`); null while the library is still loading. */
+  /** The Library regions its sources sit in (`go` is `shelf:<key>`); null while the Library is still loading. */
   shelves: { label: string; go: string }[] | null
 }
 
@@ -30,10 +31,8 @@ export interface LibraryRoute {
 /** The v8.5 library. The engine routes; React draws each screen into the element it is given. */
 export interface ReplicaLibrary {
   mount(el: HTMLElement, route: LibraryRoute): void
-  /** Breadcrumb steps after 「圖書館」, the last one current. */
+  /** Breadcrumb steps after 「檔案庫」, the last one current. */
   crumbs(route: LibraryRoute): { label: string; route: string }[]
-  /** The Library region with this star-map region id, when it holds sources. `key` scrolls the Library home to it. */
-  domainShelf(regionId: string): { key: string; count: number } | null
   /** ⌘K rows: `go` is a route such as `src:<key>`. */
   palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */
@@ -53,8 +52,12 @@ export interface ReplicaAdapter {
   todayHTML: string
   /** Today's letter as escaped HTML: the summary chips and the body. Read on every draw, so a late answer shows. */
   letter(): { props: string; html: string }
-  /** Largest first. `unit: 'sources'` is a shelf skeleton (份來源). Omitted means distilled concepts. */
-  domains: { id: string; label: string; /** Library domain string when `label` is a display name. The library link uses it. */ shelfLabel?: string; count: number; unit?: 'sources' | 'concepts'; /** Governed stock inputs. Null or omitted means that feed did not answer. Zero is a real empty count. */ confirmedConcepts?: number | null; evidencedClaims?: number | null; confirmedClaims?: number | null; candidateClaims?: number | null; uniqueSources?: number | null; /** Confirmed claims on this domain with ENTAILED support and review disputed. */ disputedClaims?: number | null; /** Workspace claims with no topic ids. The same number on every domain. */ unplacedClaims?: number | null; /** Workspace claims, each id once (SAI-383). The same number on every row. */ totalClaims?: number | null; concepts: { id: string; label: string; n: number; /** `concept` opens the concept page and ignores `shelf`. Missing kind keeps the shelf-presence route. */ kind?: 'topic' | 'concept'; /** Library shelf key. A topic opens that source list. */ shelf?: string; refinedDone?: number; refinedTotal?: number }[] }[]
+  /** Regions, then 未歸屬. `count` is concepts; `sources` and `toRefine` are the Library's counts (null or omitted: not read). */
+  domains: { id: string; label: string; count: number; sources?: number | null; toRefine?: number | null; /** The Library page key (`shelf:<key>`). */ libraryKey?: string; unplaced?: boolean; /** Governed stock inputs. Null or omitted means that feed did not answer. Zero is a real empty count. */ confirmedConcepts?: number | null; evidencedClaims?: number | null; confirmedClaims?: number | null; candidateClaims?: number | null; uniqueSources?: number | null; /** Confirmed claims on this domain with ENTAILED support and review disputed. */ disputedClaims?: number | null; /** Workspace claims with no topic ids. The same number on every domain. */ unplacedClaims?: number | null; /** Workspace claims, each id once (SAI-383). The same number on every row. */ totalClaims?: number | null; /** Nodes: a concept (kind omitted or 'concept') opens its page, a refined document opens in the Library. */ concepts: ({ kind?: 'concept'; id: string; label: string; n: number; alsoIn?: string[] } | { kind: 'refined'; id: string; label: string; stale: boolean })[] }[]
+  /** Relations between concepts on the map, cross-region first. Optional: a map with none draws no links. */
+  conceptLinks?: (Omit<MapLink, 'sources'> & { sources: { label: string; go?: string }[] })[]
+  /** Rejects one relation candidate through the candidate review path. A rejected promise keeps the link. */
+  rejectLink?(id: string): Promise<void>
   /** Domain pairs that share a concept (a domain id is a `domains[].id`). */
   links: { a: string; b: string; count: number; since: string; concepts: { id: string; label: string }[] }[]
   /** One stored snapshot per day, oldest first. null when the history could not be read. */
@@ -103,7 +106,7 @@ export interface ReplicaHandle {
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
   relabel(): void
-  /** The library's sources changed: draw the timeline again so its rows pick up their names, and the star map's 待歸架 with the new count. */
+  /** The library's sources changed: draw the timeline again so its rows pick up their names, and the star map's 新進來源 with the new count. */
   redrawTimeline(): void
   destroy(): void
 }

@@ -18,7 +18,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
+  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
   you: [],
   together: null,

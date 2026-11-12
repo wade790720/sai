@@ -25,7 +25,7 @@ const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
+  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
   you: [],
   together: null,
@@ -71,13 +71,13 @@ describe('star map timeline', () => {
   it('starts at today and hides domains that did not exist yet while dragged back', () => {
     start()
     expect(shown()).toBe(3)
-    expect(label()).toBe('今天 · 3 個領域 · 1 條連結')
+    expect(label()).toBe('今天 · 3 個區域 · 1 條連線')
     drag(0)
     expect(shown()).toBe(1)
-    expect(label()).toContain('10/1 · 1 個領域 · 0 條連結')
+    expect(label()).toContain('10/1 · 1 個區域 · 0 條連線')
     drag(1)
     expect(shown()).toBe(2)
-    expect(label()).toContain('10/5 · 2 個領域 · 1 條連結')
+    expect(label()).toContain('10/5 · 2 個區域 · 1 條連線')
     drag(2)
     expect(shown()).toBe(3)
     expect(root.querySelector('#map')?.classList.contains('tl')).toBe(false)
@@ -88,7 +88,7 @@ describe('star map timeline', () => {
     expect(shown()).toBe(4)
     drag(1)
     expect(shown()).toBe(2)
-    expect(label()).toContain('未分類與星系不在每日紀錄')
+    expect(label()).toContain('未歸屬不在每日紀錄')
     expect(label()).toContain('大小是當天記錄的概念數')
     drag(2)
     expect(shown()).toBe(4)
@@ -101,7 +101,7 @@ describe('star map timeline', () => {
     drag(1)
     expect(label()).toContain('10/5')
     drag(2)
-    expect(label()).toBe('今天 · 3 個領域 · 1 條連結')
+    expect(label()).toBe('今天 · 3 個區域 · 1 條連線')
   })
 
   it('puts the live map back when the view leaves the star map', async () => {

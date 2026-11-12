@@ -21,7 +21,8 @@ export interface KSource { id: string; label: string }
 export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[] }
 export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; conceptIds: string[]; sources: KSource[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
-export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle }
+/** `status` is the relation's own epistemic status (HYPOTHESIZED when growth wrote it); `notes` is its stated basis. */
+export interface KRelation { id: string; from: string; to: string; type: string; lifecycle: Lifecycle; status: string; notes: string; sources: KSource[] }
 export interface KDomain { id: string; label: string; /** The stable label, set when a plain name is shown instead (ADR-074). */ formal?: string; lifecycle: Lifecycle; unplaced?: boolean; concepts: KConcept[] }
 
 export const UNPLACED = 'domain:unplaced'
@@ -142,7 +143,10 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     const from = resolve(pay.source_ref), to = resolve(pay.target_ref)
     // An end that is not in this list (rejected, or past the runtime limit) is not drawn or counted.
     if (!from || !to) continue
-    const r: KRelation = { id: c.id, from, to, type: str(pay.relation_type) || 'RELATED_TO', lifecycle: lifecycleOf(c) }
+    const r: KRelation = {
+      id: c.id, from, to, type: str(pay.relation_type) || 'RELATED_TO', lifecycle: lifecycleOf(c),
+      status: str(pay.status).toUpperCase() || 'UNKNOWN', notes: str(pay.notes), sources: refSources(c.source_refs, names),
+    }
     relations.push(r)
     if (concept.has(from) && concept.has(to)) { push(relationsOf, from, r); if (to !== from) push(relationsOf, to, r) }
   }

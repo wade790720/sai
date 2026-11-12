@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The star map's 待歸架 marker shows how many sources wait to be activated, goes to 新進來源, and is gone at zero.
+ * The star map's 新進來源 marker shows how many sources wait to be activated, goes to 新進來源, and is gone at zero.
  */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +15,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], domainShelf: () => null, palette: () => [], staged: () => 0 },
+  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0 },
   self: { mount: () => undefined },
   you: [],
   together: null,
@@ -29,7 +29,7 @@ const domains = (n: number): ReplicaAdapter['domains'] =>
 let root: HTMLElement
 let handle: ReplicaHandle | null = null
 const library = (staged: () => number, mount: ReplicaAdapter['library']['mount'] = () => undefined) =>
-  ({ mount, crumbs: () => [], domainShelf: () => null, palette: () => [], staged })
+  ({ mount, crumbs: () => [], palette: () => [], staged })
 
 function start(over: Partial<ReplicaAdapter> = {}) {
   root = document.createElement('div')
@@ -44,7 +44,7 @@ const marker = () => root.querySelector<SVGGElement>('#map .intake')
 beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); localStorage.clear() })
 afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
 
-describe('星圖的待歸架', () => {
+describe('星圖的新進來源', () => {
   it.each([false, true])('is absent when nothing is staged (mock %s)', async (mock) => {
     start({ mock, domains: domains(3), library: library(() => 0) })
     await settle()
@@ -54,10 +54,10 @@ describe('星圖的待歸架', () => {
   it.each([false, true])('shows the staged count with no mock box (mock %s)', async (mock) => {
     start({ mock, domains: domains(3), library: library(() => 7) })
     await settle()
-    expect(marker()?.textContent).toContain('待歸架')
+    expect(marker()?.textContent).toContain('新進來源')
     expect(marker()?.textContent).toContain('7 份新來源')
     expect(marker()?.querySelector('.inum')?.textContent).toBe('7')
-    expect(root.querySelector('#map .intake [data-mock], #map .intake.v84r-mockframe, #map [data-mock="待歸架"]')).toBeNull()
+    expect(root.querySelector('#map .intake [data-mock], #map .intake.v84r-mockframe, #map [data-mock="新進來源"]')).toBeNull()
   })
 
   it('caps the number inside the circle at 99+', async () => {

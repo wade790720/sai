@@ -1,0 +1,2 @@
+$ grep -rnE "shelfKey|domainKey|findShelf|mapDomainNames|shelfLabel|canonicalIdByLabel|byLabel|x\.shelf|top\.shelf|domainShelf|k===.atlas." ui/src --include=*.ts --include=*.tsx --include=*.js
+exit 1 (1 = no match)
