@@ -379,13 +379,13 @@ class GrowthService:
 
     # -- reading ------------------------------------------------------------
 
-    def existing_context(self, request_text: str) -> list[dict[str, str]]:
+    def existing_context(self, request_text: str) -> list[dict[str, Any]]:
         """What the extractor is shown so it can say "already have this".
 
         Candidates first because they are the things most likely to be
         duplicated, then activated knowledge for the same reason.
         """
-        rows: list[dict[str, str]] = []
+        rows: list[dict[str, Any]] = []
         for candidate in retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
@@ -395,13 +395,16 @@ class GrowthService:
             # second spelling of an idea it already had.
             min_score=DEDUP_MIN_SCORE,
         ):
-            payload_id = candidate.id
-            rows.append({"id": payload_id, "label": f"{candidate.title} ({candidate.status})"})
+            stored = self.candidates.get(candidate.id)
+            aliases = list((stored.payload.get("aliases") if stored else None) or [])
+            rows.append({"id": candidate.id, "label": f"{candidate.title} ({candidate.status})",
+                         "name": candidate.title, "aliases": aliases})
 
         if self.knowledge is not None:
             for bundle in self.knowledge.list_bundles(scope_id=self.ref.workspace_id):
                 for concept in bundle.concepts:
-                    rows.append({"id": concept.id, "label": concept.canonical_name})
+                    rows.append({"id": concept.id, "label": concept.canonical_name,
+                                 "name": concept.canonical_name, "aliases": list(concept.aliases)})
                     if len(rows) >= MAX_EXISTING_CONTEXT:
                         return rows[:MAX_EXISTING_CONTEXT]
         return rows[:MAX_EXISTING_CONTEXT]

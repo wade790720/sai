@@ -49,6 +49,7 @@ from typing import Any, Optional
 from sai.cognition.candidates import CandidateError, CandidateKind, KnowledgeCandidate
 from sai.cognition.grounding import SourceMaterial, check_support, quote_in_segment, segment_id_for_quote
 from sai.knowledge.ingestion.segment import segment_text
+from sai.knowledge.models import RelationType
 from sai.paths import load_sai_config
 from sai.cognition.capabilities import (
     CapabilityDenied,
@@ -263,6 +264,7 @@ RULES
 - Never propose something just to have proposed something.
 - "use_existing" must be an id from EXISTING KNOWLEDGE when the idea is already there. Do not create a second spelling of an existing concept.
 - "source" and "target" must be an id from EXISTING KNOWLEDGE or a canonical_name you are creating in this same response.
+- "relation_type" is one of: __RELATION_TYPES__. No other value is accepted.
 - "origin" is one of: USER_STATEMENT, PERSONAL_OBSERVATION, ASSISTANT_INFERENCE, SOURCE_GROUNDED.
 - ASSISTANT_INFERENCE may propose a concept or relation. It may NOT produce evidence — your own reasoning is not an observation.
 - In an EXCHANGE, SOURCE_GROUNDED is allowed ONLY for what the SOURCE MATERIAL itself says: set "material" to its id (M1…) and "support" to a short verbatim quote copied from that material (under 300 characters) that states the claim, including any number in it. What only SAI's answer says — even with a citation like [1] — is ASSISTANT_INFERENCE. Without an exact quote, use ASSISTANT_INFERENCE.
@@ -284,7 +286,8 @@ def extraction_system_prompt() -> str:
         f"{MAX_EVIDENCE} evidence, {MAX_STRENGTHEN} strengthen, "
         f"{MAX_CHALLENGE} challenge"
     )
-    return EXTRACTION_PROMPT.replace("__BOUNDS__", bounds)
+    types = ", ".join(t.value for t in RelationType)
+    return EXTRACTION_PROMPT.replace("__BOUNDS__", bounds).replace("__RELATION_TYPES__", types)
 
 
 class KnowledgeGrowthEngine:
@@ -312,7 +315,7 @@ class KnowledgeGrowthEngine:
     # -- the pass -----------------------------------------------------------
 
     def grow(
-        self, growth_input: GrowthInput, *, existing: Optional[list[dict[str, str]]] = None
+        self, growth_input: GrowthInput, *, existing: Optional[list[dict[str, Any]]] = None
     ) -> GrowthOutcome:
         """Run one growth pass. Never raises — a failure is reported, not thrown.
 
@@ -337,7 +340,7 @@ class KnowledgeGrowthEngine:
 
             proposal = parse_proposal(raw.text or "")
             outcome.no_change_reason = proposal.get("no_change_reason") or None
-            self._apply(proposal, growth_input, outcome)
+            self._apply(proposal, growth_input, outcome, existing or [])
 
         except Exception as exc:  # noqa: BLE001 — growth must never break the caller
             outcome.ok = False
@@ -361,7 +364,7 @@ class KnowledgeGrowthEngine:
 
     # -- extraction ---------------------------------------------------------
 
-    def _extract(self, growth_input: GrowthInput, existing: list[dict[str, str]]) -> Any:
+    def _extract(self, growth_input: GrowthInput, existing: list[dict[str, Any]]) -> Any:
         prompt = build_extraction_prompt(growth_input, existing)
         request = ModelRequest(
             prompt=prompt,
@@ -388,7 +391,11 @@ class KnowledgeGrowthEngine:
     # -- application --------------------------------------------------------
 
     def _apply(
-        self, proposal: dict[str, Any], growth_input: GrowthInput, outcome: GrowthOutcome
+        self,
+        proposal: dict[str, Any],
+        growth_input: GrowthInput,
+        outcome: GrowthOutcome,
+        existing: Optional[list[dict[str, Any]]] = None,
     ) -> None:
         """Walk the proposal, writing what is allowed and recording what is not.
 
@@ -433,11 +440,15 @@ class KnowledgeGrowthEngine:
             outcome.created.append(candidate)
             created_names[_norm(name)] = str(candidate.payload.get("id") or candidate.id)
 
-        resolve = _resolver(created_names)
+        resolve = _resolver(created_names, _shown_names(existing or []))
 
         for item in _bounded(proposal.get("relations"), MAX_RELATIONS, outcome, "relations"):
-            source = resolve(_text(item.get("source")))
-            target = resolve(_text(item.get("target")))
+            (source, source_problem), (target, target_problem) = (
+                resolve(_text(item.get("source"))), resolve(_text(item.get("target"))))
+            if source_problem or target_problem:
+                outcome.rejected.append({"kind": "relation", "ref": f"{source}->{target}",
+                                         "reason": source_problem or target_problem})
+                continue
             prov = self._provenance(item, growth_input, outcome, kind="relation", segments=segments)
             if prov is None:
                 continue
@@ -466,7 +477,10 @@ class KnowledgeGrowthEngine:
             evidence_items.append(item)
 
         for item in evidence_items:
-            target = resolve(_text(item.get("target")))
+            target, problem = resolve(_text(item.get("target")))
+            if problem:
+                outcome.rejected.append({"kind": "evidence", "ref": target, "reason": problem})
+                continue
             prov = self._provenance(item, growth_input, outcome, kind="evidence", segments=segments)
             if prov is None:
                 continue
@@ -483,7 +497,10 @@ class KnowledgeGrowthEngine:
             outcome.created.append(candidate)
 
         for item in _bounded(proposal.get("strengthen"), MAX_STRENGTHEN, outcome, "strengthen"):
-            target = resolve(_text(item.get("target")))
+            target, problem = resolve(_text(item.get("target")))
+            if problem:
+                outcome.rejected.append({"kind": "strengthen", "ref": target, "reason": problem})
+                continue
             prov = self._provenance(item, growth_input, outcome, kind="strengthen", segments=segments)
             if prov is None:
                 continue
@@ -672,13 +689,14 @@ def _aliases(raw: Any, name: str) -> list[str]:
 
 
 def build_extraction_prompt(
-    growth_input: GrowthInput, existing: list[dict[str, str]]
+    growth_input: GrowthInput, existing: list[dict[str, Any]]
 ) -> str:
     parts: list[str] = []
     if existing:
         parts.append("EXISTING KNOWLEDGE (prefer use_existing over a new concept):")
         for item in existing[:MAX_EXISTING_SHOWN]:
-            parts.append(f"  {item.get('id')} — {item.get('label')}")
+            aliases = ", ".join(item.get("aliases") or [])
+            parts.append(f"  {item.get('id')} — {item.get('label')}" + (f" (also: {aliases})" if aliases else ""))
     header = {
         GrowthOrigin.CONVERSATION: "EXCHANGE (a conversation turn):",
         GrowthOrigin.ACTIVATED_SOURCE: "SOURCE (activated by the person):",
@@ -769,9 +787,37 @@ def _bounded(
     return rows[:limit]
 
 
-def _resolver(created: dict[str, str]):
-    def resolve(ref: str) -> str:
-        return created.get(_norm(ref), ref)
+def _shown_names(existing: list[dict[str, Any]]) -> dict[str, set[str]]:
+    """Normalized name or alias -> ids, for the existing rows the prompt showed.
+
+    Only the shown rows: the extractor can name only what it was given.
+    """
+    names: dict[str, set[str]] = {}
+    for row in existing[:MAX_EXISTING_SHOWN]:
+        ref = _text(row.get("id"))
+        for name in [row.get("name") or row.get("label"), *(row.get("aliases") or [])]:
+            if ref and _text(name):
+                names.setdefault(_norm(name), set()).add(ref)
+    return names
+
+
+# The prompt lists a candidate as "name (STATUS)"; models sometimes copy the suffix.
+_STATUS_SUFFIX = re.compile(r"\s*\([A-Z_]+\)\s*$")
+
+
+def _resolver(created: dict[str, str], shown: dict[str, set[str]]):
+    """ref -> (id, problem). A name of this response wins, then a shown name.
+
+    The prompt asks for ids, but models answer with names. A name that matches
+    two shown concepts is refused, never resolved to the first one.
+    """
+    def resolve(ref: str) -> tuple[str, Optional[str]]:
+        if _norm(ref) in created:
+            return created[_norm(ref)], None
+        ids = shown.get(_norm(ref)) or shown.get(_norm(_STATUS_SUFFIX.sub("", ref))) or set()
+        if len(ids) > 1:
+            return ref, f"ambiguous name {ref!r}: matches {', '.join(sorted(ids))}"
+        return (next(iter(ids)) if ids else ref), None
 
     return resolve
 
