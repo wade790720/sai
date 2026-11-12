@@ -110,6 +110,11 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?
         omitted: [],
       })
     }
+    if (url.endsWith('/delete')) {
+      return json(method === 'POST'
+        ? { ok: true, source_id: 'a', already_deleted: false, title: 'SPEC.yaml', ids: ['a0', 'a'], refined: 1, claims: 3, concepts: 1, deleted: ['a0', 'a'] }
+        : { ok: true, source_id: 'a', already_deleted: false, title: 'SPEC.yaml', ids: ['a0', 'a'], refined: 1, claims: 3, concepts: 1 })
+    }
     if (url.includes('/v1/library/sources/')) return json({ source: {
       id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
@@ -483,6 +488,38 @@ describe('source page', () => {
     const post = calls.find((c) => c.method === 'POST' && c.url.includes('/refine'))
     expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', provider: 'qwen' } })
     expect(el.querySelector('[data-testid="v85-open-refined"]')?.getAttribute('data-go')).toBe('refined:ref_1')
+  })
+})
+
+describe('deleting a source', () => {
+  it('shows what is affected, writes nothing until the Owner confirms, and the cancel button has the focus', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const lib = store()
+    const el = await draw({ view: 'src', source: 'a' }, lib)
+    const open = el.querySelector<HTMLButtonElement>('[data-testid="v85-delete-open"]')
+    expect(open?.textContent).toBe('刪除')
+    expect(open?.tagName).toBe('BUTTON')
+    await click(open)
+    const confirm = el.querySelector('[data-testid="v85-delete-confirm"]')
+    expect(confirm?.getAttribute('role')).toBe('alertdialog')
+    expect(confirm?.textContent).toContain('要刪除「SPEC.yaml」嗎？')
+    expect(confirm?.textContent).toContain('共 2 份')
+    expect(el.querySelector('[data-testid="v85-delete-refined"]')?.textContent).toBe('1 份提煉稿不再顯示。')
+    expect(el.querySelector('[data-testid="v85-delete-claims"]')?.textContent).toContain('3 筆主張的證據改為待複核')
+    expect(el.querySelector('[data-testid="v85-delete-concepts"]')?.textContent).toContain('1 個概念保留')
+    expect(confirm?.textContent).toContain('原件仍留在磁碟上')
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-cancel')
+    expect(calls.filter((c) => c.url.endsWith('/delete')).map((c) => c.method)).toEqual(['GET'])
+    await click(el.querySelector('[data-testid="v85-delete-cancel"]'))
+    expect(el.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
+    await click(el.querySelector('[data-testid="v85-delete-open"]'))
+    await click(el.querySelector('[data-testid="v85-delete-send"]'))
+    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/v1/library/sources/a/delete'))?.body).toEqual({ confirm: true })
+    expect(el.querySelector('[data-testid="v85-source-deleted"]')?.textContent).toContain('已刪除「SPEC.yaml」。原件仍在磁碟上。')
+    expect(el.querySelector('[data-testid="v85-source-deleted"] [data-go="doc:lib"]')).toBeTruthy()
+    expect(lib.refresh).toHaveBeenCalled()
   })
 })
 

@@ -466,6 +466,8 @@ class SaiCore:
         )
         self.collections.library = self.library
         self.library.aliases = self.source_aliases
+        if getattr(self.assembler, "knowledge_retriever", None) is not None:
+            self.assembler.knowledge_retriever.withdrawn = self.library.withdrawn_ids
         from sai.knowledge.archive_export import ArchiveExport
 
         def _archive_upload(source: Any) -> Optional[tuple[str, bytes]]:

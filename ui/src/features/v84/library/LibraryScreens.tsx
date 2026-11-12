@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
-  runtimeLibraryDecide, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs,
+  runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs,
   runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
   runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
-  type RefinePreview, type RefinedDocument, type ReorgPreview,
+  type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
@@ -503,7 +503,14 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [refineBusy, setRefineBusy] = useState(false)
   const [refineError, setRefineError] = useState<string | null>(null)
   const [refineAgree, setRefineAgree] = useState(false)
+  // Delete: the impact preview is read first; nothing is written until the Owner confirms.
+  const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
+  const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
+  const deleteCancel = useRef<HTMLButtonElement>(null)
   const { notePage } = lib
+  useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
 
   useEffect(() => {
     if (!id) return
@@ -528,6 +535,15 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const reload = useCallback(() => { setRevision((n) => n + 1); lib.refresh() }, [lib])
 
   if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
+  if (deleted) {
+    return (
+      <div data-testid="v85-source-deleted">
+        <div className="over">{t('library.paneLibrary')}</div>
+        <p className="why" role="status">{deleted.already_deleted ? t('library.src.deleteAlready') : t('library.src.deleteDone', { title: deleted.title ?? '' })}</p>
+        <div className="opts"><button type="button" className="opt" data-go="doc:lib">{t('library.src.backToLibrary')}</button></div>
+      </div>
+    )
+  }
   if (failed) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.failed')} <button type="button" className="lnk" onClick={() => setRevision((n) => n + 1)}>{t('library.retry')}</button></p></>
   if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
 
@@ -560,6 +576,20 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       tab?.close()
       setOriginalFailed(true)
     }
+  }
+  const askDelete = async () => {
+    setDeleteFailed(false); setDeleteBusy(true)
+    try {
+      const impact = await runtimeLibraryDelete(page.id)
+      if (impact.already_deleted) { setDeleted(impact); lib.refresh() } else setDeleteImpact(impact)
+    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+  }
+  const confirmDelete = async () => {
+    setDeleteFailed(false); setDeleteBusy(true)
+    try {
+      const result = await runtimeLibraryDelete(page.id, true)
+      setDeleted({ ...result, title: page.title }); setDeleteImpact(null); lib.refresh()
+    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
   }
   const rename = async () => {
     if (renaming === null || !renaming.trim()) return
@@ -643,7 +673,27 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         {refineResult && !refineResult.stale && (
           <button type="button" className="opt" data-testid="v85-open-refined" data-go={`refined:${refineResult.id}`}>{t('library.src.openRefined')}</button>
         )}
+        <button type="button" className="opt quiet" data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
+          onClick={() => void askDelete()}>{t('library.src.delete')}</button>
       </div>
+      {deleteImpact && (
+        <section className="lconsent" data-testid="v85-delete-confirm" role="alertdialog" aria-modal="false" aria-labelledby="v85-delete-title"
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDeleteImpact(null) } }}>
+          <h3 id="v85-delete-title">{t('library.src.deleteTitle', { title: deleteImpact.title ?? page.title })}</h3>
+          <ul>
+            <li>{(deleteImpact.ids?.length ?? 1) > 1 ? t('library.src.deleteWholeMany', { count: deleteImpact.ids?.length }) : t('library.src.deleteWhole')}</li>
+            <li data-testid="v85-delete-refined">{t('library.src.deleteRefined', { count: deleteImpact.refined ?? 0 })}</li>
+            <li data-testid="v85-delete-claims">{t('library.src.deleteClaims', { count: deleteImpact.claims ?? 0 })}</li>
+            <li data-testid="v85-delete-concepts">{t('library.src.deleteConcepts', { count: deleteImpact.concepts ?? 0 })}</li>
+          </ul>
+          <p>{t('library.src.deleteKeep')}</p>
+          <div className="opts">
+            <button type="button" className="opt quiet" ref={deleteCancel} data-testid="v85-delete-cancel" onClick={() => setDeleteImpact(null)}>{t('library.cancel')}</button>
+            <button type="button" className="opt" data-testid="v85-delete-send" disabled={deleteBusy} onClick={() => void confirmDelete()}>{t('library.src.deleteConfirm')}</button>
+          </div>
+        </section>
+      )}
+      {deleteFailed && <p className="lerr" role="alert">{t('library.src.deleteFailed')}</p>}
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       {refineOpen && refinePreview && (
         <div className="lconsent" data-testid="v85-refine-consent">

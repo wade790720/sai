@@ -647,6 +647,23 @@ export async function runtimeLibraryRename(id: string, title: string): Promise<v
   await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/title`, { method: 'POST', body: JSON.stringify({ title }) })
 }
 
+/** What deleting a source affects (GET), or the delete itself once the Owner confirms (POST). */
+export interface LibraryDeleteImpact {
+  source_id: string
+  already_deleted: boolean
+  title?: string
+  ids?: string[]
+  refined?: number
+  claims?: number
+  concepts?: number
+  deleted?: string[]
+}
+
+export async function runtimeLibraryDelete(id: string, confirm = false): Promise<LibraryDeleteImpact> {
+  return fetchJson<LibraryDeleteImpact>(`/v1/library/sources/${encodeURIComponent(id)}/delete`,
+    confirm ? { method: 'POST', body: JSON.stringify({ confirm: true }) } : undefined)
+}
+
 export async function runtimeLibraryAlias(id: string, alias: string): Promise<{ id: string; alias: string; source_id: string }> {
   const body = await fetchJson<{ alias: { id: string; alias: string; source_id: string } }>(
     `/v1/library/sources/${encodeURIComponent(id)}/aliases`,

@@ -1158,7 +1158,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(404 if method == "GET" else 405, {"ok": False, "error": "not_found" if method == "GET" else "method"})
                 return
             found = refine_mod.by_id(library, refined_id)
-            if found is None:
+            refined_source = str(((found or {}).get("sources") or [{}])[0].get("id") or (found or {}).get("source_id") or "")
+            if found is None or not library._visible(refined_source):  # a deleted source's refined document is gone
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
             self._json(200, {"ok": True, "refined": found})
@@ -1199,6 +1200,25 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(404, {"ok": False, "error": "not_found"})
             return
         rest = unquote(path[len(prefix):])
+        if rest.endswith("/delete"):
+            # GET is the impact preview; POST with {"confirm": true} withdraws the whole document.
+            source_id = rest[: -len("/delete")].strip("/")
+            if not source_id or "/" in source_id or "\\" in source_id:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            if method == "POST" and (data or {}).get("confirm") is not True:
+                self._json(400, {"ok": False, "error": "confirm_required"})
+                return
+            try:
+                result = library.delete(source_id) if method == "POST" else library.delete_impact(source_id)
+            except PersistenceError as exc:
+                self._json(500, {"ok": False, "error": str(exc), "durable": False})
+                return
+            if result is None:
+                self._json(404, {"ok": False, "error": "not_found"})
+                return
+            self._json(200, {"ok": True, **result})
+            return
         if method == "POST" and rest.endswith("/region"):
             source_id = rest[: -len("/region")].strip("/")
             if not source_id or "/" in source_id or "\\" in source_id:
@@ -2666,6 +2686,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path in ("/v1/knowledge/search", "/knowledge/search"):
             q = (qs.get("q") or [""])[0]
             retriever = KnowledgeRetriever(core.knowledge, aliases=core.source_aliases)
+            retriever.withdrawn = core.library.withdrawn_ids
             try:
                 items = retriever.retrieve(request_text=q, workspace_id=core.workspace_id)
             except AmbiguousReferenceError as exc:
