@@ -27,8 +27,9 @@ log = logging.getLogger(__name__)
 
 VERSION = 1
 _ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-#: Windows rejects these base names whatever follows the first dot (`CON.txt`, `nul.tar.gz`).
-_RESERVED = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])$",
+#: Windows rejects these base names whatever follows the first dot (`CON.txt`, `nul.tar.gz`). Microsoft lists
+#: COM1-9 and LPT1-9 with superscript 1-3; COM0 and LPT0 are not listed but are treated as reserved too.
+_RESERVED = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$",
                        re.IGNORECASE)
 _COMPONENT = 60
 _FILE = 80
@@ -38,6 +39,9 @@ _MAX_FILE = 259
 _MAX_DIR = 247
 #: A file moving to a new path waits under this suffix so a path another file is leaving is free first.
 _MOVING = ".sai-moving"
+_WRITING = ".sai-tmp"
+#: Room kept in every file path for the longest temporary suffix Sai adds while moving or writing.
+_TEMP = max(len(_MOVING), len(_WRITING))
 _STAGE = ".sai-move-"
 
 
@@ -85,7 +89,7 @@ def sanitize_filename(name: str) -> str:
     stem = stem.strip(" .") or "file"
     if len(stem) + len(ext) > _FILE:
         stem = stem[: max(1, _FILE - len(ext))].rstrip(" .") or "file"
-    return f"{stem}{ext}"
+    return f"{stem}{ext}"[:_FILE].rstrip(" .")
 
 
 def assign_names(wanted: list[tuple[str, str]], taken: Iterable[str] = ()) -> dict[str, str]:
@@ -140,7 +144,7 @@ def folder_levels(folder: str) -> list[str]:
 def fits(root_units: int, rel: str) -> bool:
     """True when `<root>/<rel>` and its folder stay within the classic Windows path limits."""
     folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
-    return root_units + 1 + units(folder) <= _MAX_DIR and root_units + 1 + units(rel) <= _MAX_FILE
+    return root_units + 1 + units(folder) <= _MAX_DIR and root_units + 1 + units(rel) + _TEMP <= _MAX_FILE
 
 
 def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: dict[str, str],
@@ -337,7 +341,7 @@ class ArchiveExport:
             errors.append(str(exc))
         state["entries"] = ledger
         state["held"] = held
-        state["last_error"] = errors[0] if errors else ""
+        state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
         self._save(state)
 
     def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
@@ -590,9 +594,21 @@ def _recover_folders(root: Path, state: dict[str, Any], ledger: dict[str, dict[s
 
     A journaled folder goes back to its source path, else to its target, else to `<source> (n)`. A
     staged folder with no journal row (left by an older version) becomes a visible 搬移中斷 folder.
+    A journaled move whose staged folder already reached its target (source gone, target present)
+    only moves the ledger. All ledger moves apply at once to the paths saved before the crash.
     """
     rows = {str(row.get("tmp") or ""): row for row in state.get("moving") or []}
     left: list[dict[str, str]] = []
+    shifts: list[tuple[str, str]] = []
+    for name, row in rows.items():
+        src, dst = str(row.get("src") or ""), str(row.get("dst") or "")
+        if not name or not src or not dst or (root / name).exists():
+            continue
+        try:
+            if contained(root, dst).exists() and not contained(root, src).exists():
+                shifts.append((src, dst))
+        except UnsafePath:
+            continue
     for path in sorted(root.glob(_STAGE + "*")):
         if not path.is_dir() or path.is_symlink():
             continue
@@ -617,17 +633,18 @@ def _recover_folders(root: Path, state: dict[str, Any], ledger: dict[str, dict[s
                 errors.append(str(exc))
                 break
             if src and target != src:
-                for entry in ledger.values():
-                    entry["rel"] = _shift(entry["rel"], [(src, target)])
+                shifts.append((src, target))
             moved = True
             break
         if not moved and row:
             left.append(row)
+    for entry in ledger.values():
+        entry["rel"] = _shift(entry["rel"], shifts)
     state["moving"] = left
 
 
 def _write(dest: Path, data: bytes) -> None:
-    tmp = dest.with_name(dest.name + ".sai-tmp")
+    tmp = dest.with_name(dest.name + _WRITING)
     tmp.write_bytes(data)
     os.replace(tmp, dest)
 

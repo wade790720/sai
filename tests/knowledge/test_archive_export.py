@@ -288,7 +288,7 @@ def test_plan_measures_utf16_units_with_the_root_and_drops_deep_levels():
     deep = "/".join(["L" * 60] * 6)
     rel = plan_paths([("s1", "dom_a", deep, "x" * 76 + ".txt")], {"dom_a": "R" * 300})["s1"]
     assert rel == "R" * 60 + "/" + "L" * 60 + "/" + "x" * 76 + ".txt"
-    assert plan_paths([("s1", "dom_a", deep, "f.txt")], {"dom_a": "R"})["s1"] == "R/" + "/".join(["L" * 60] * 4) + "/f.txt"
+    assert plan_paths([("s1", "dom_a", deep, "f.txt")], {"dom_a": "R"})["s1"] == "R/" + "/".join(["L" * 60] * 3) + "/f.txt"
     emoji = "/".join(["\U0001F600" * 60] * 4)
     levels = []
     for root_units in (0, 40, 80):
@@ -334,6 +334,12 @@ def test_reserved_device_names_are_checked_before_the_first_dot():
     }
     assert [sanitize_filename(n) for n in ("nul.tar.gz", "con.tar.gz", "CONIN$", "prn .txt", "AUX")] == [
         "_nul.tar.gz", "_con.tar.gz", "_CONIN$", "_prn.txt", "_AUX"]
+    assert [sanitize_filename(n) for n in ("COM0.txt", "lpt0", "COM10.txt")] == ["_COM0.txt", "_lpt0", "COM10.txt"]
+
+
+def test_a_very_long_extension_is_cut_to_the_file_limit():
+    name = sanitize_filename("a." + "e" * 120)
+    assert len(name) == 80 and name.startswith("a.e")
 
 
 def test_a_deduplicated_name_stays_within_the_limit():
@@ -563,6 +569,54 @@ def test_a_crash_mid_move_is_recovered_on_the_next_sync(tmp_path: Path, monkeypa
     assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
     assert export.status()["modified"] == ["A2/a.txt"]
     assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == []
+
+
+# Folder renames in a two-folder move: A and BB to staged names, then each staged name to its target.
+# Crash point k raises before rename k; k = 5 raises after all four, before the ledger is saved.
+@pytest.mark.parametrize("crash_at", [1, 2, 3, 4, 5])
+def test_a_crash_at_every_step_of_a_folder_move_converges(tmp_path: Path, monkeypatch, crash_at: int):
+    _library, export, root = _edited_regions(tmp_path)
+    real = Path.rename
+    seen = [0]
+
+    def crash(self, target):
+        if self.name.startswith(".sai-move-") or Path(target).name.startswith(".sai-move-"):
+            seen[0] += 1
+            if seen[0] == crash_at:
+                raise _Crash()
+        return real(self, target)
+
+    def after_moves(*args, **kwargs):
+        raise _Crash()
+
+    monkeypatch.setattr(Path, "rename", crash)
+    if crash_at == 5:
+        monkeypatch.setattr(archive_module, "_stage_files", after_moves)
+    with pytest.raises(_Crash):
+        export.sync()
+    monkeypatch.undo()
+    export.sync()
+    assert not list(root.glob(".sai-move-*"))
+    assert (root / "A2" / "a.txt").read_bytes() == b"edited"
+    status = export.status()
+    assert status["modified"] == ["A2/a.txt"] and status["blocked"] == [] and status["last_error"] == ""
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert all((root / row["rel"]).is_file() for row in saved["entries"].values())
+    assert saved["moving"] == []
+    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+def test_last_error_counts_every_problem(tmp_path: Path, monkeypatch):
+    library, export, blobs = _open(tmp_path)
+    for sid in ("s-1", "s-2", "s-3"):
+        blobs[sid] = (f"{sid}.txt", sid.encode())
+        _put(library, _in(sid, sid), "R")
+    monkeypatch.setattr(archive_module, "_write", lambda *a, **k: (_ for _ in ()).throw(PermissionError("denied")))
+    export.update(enabled=True, path=str(tmp_path / "out"))
+    assert export.status()["last_error"] == "共 3 個問題，第一個：denied"
 
 
 def test_a_crash_while_files_wait_under_a_moving_name_is_recovered(tmp_path: Path, monkeypatch):
