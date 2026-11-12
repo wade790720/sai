@@ -2,7 +2,7 @@
 
 - 工單：SAI-385，Spike，P2，v2 知識關係治理
 - 日期：2026-11-12
-- 基準：`origin/main` `961e1f4b`，已含 SAI-388 的主張證據版本比對
+- 基準：`origin/main` `6228381c`。SAI-388 的主張證據版本比對在 `961e1f4b`，已在這條歷史裡。
 - 範圍：只盤點與設計。本單不改提煉流程、不改主張寫入、不改過時判定。
 
 這份是說明。後面的表是對照用的事實。功能還沒有做。
@@ -55,7 +55,7 @@
 | 領域報告 | `domain_reports.jsonl`，同一領域下一版 | 報告正文不進圖書館檢索。第三階段只把來源片段當材料。Sai 做出的物件只列出 | 沒有書架過時檢查 |
 | 主張與證據 | `claim_ops.jsonl`，只追加 | 證據指向來源引文，不指向提煉稿 | `source_check`，只在讀取時計算，不寫回 |
 
-`refined.jsonl` 與 `essence.jsonl` 只在各自的執行期模組組出路徑。檢索程式沒有讀這兩個檔名。
+`refined.jsonl` 的路徑只在 `sai/runtime/refine.py` 組出來。`essence.jsonl` 的路徑在 `sai/runtime/essence.py` 組出來。`scripts/claims_check.py --backfill` 另外讀 `essence.jsonl`，再走既有的主張提案。檢索程式沒有讀這兩個檔名。
 
 ## 3. 綁定與書架缺口分開記
 
@@ -233,4 +233,4 @@ blocked: true 時表示來源已撤回，沒有 latest
 python -m pytest -q tests/knowledge/test_derivative_staleness.py --tb=short
 ```
 
-2026-11-12 的結果是 7 passed，約 1.7 秒。這支測試不在 `pytest -m quick` 的清單裡。清單本身沒有改。
+2026-11-12 在 `6228381c` 上的結果是 7 passed，2.28 秒。這支測試不在 `pytest -m quick` 的清單裡。清單本身沒有改。
