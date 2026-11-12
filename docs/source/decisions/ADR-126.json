@@ -12,7 +12,7 @@
     "data/ holds test data only (Owner 2026-11-07). Stored rows are not migrated or rewritten. An old shelf row with domain and topic still loads and its domain and topic are ignored. An old claim_topics row still loads and is skipped.",
     "A source with no placement shows under 未歸屬. A source whose growth never ran has no concepts and so no placement. That is its true state, not an error, and the 未歸屬 group can be long, until the Owner accepts a placement suggestion (point 12).",
     "The person loses grouping by import folder as a classification. 來源資料夾 stays as a source field, a filter and a level of the export.",
-    "The narrowed flow suggests a placement, not a display name. After SAI-396 no Sai feature renames a source's display name; the Owner still renames a source by hand.",
+    "The narrowed flow suggests a placement and may also suggest a display title for the source. A title is a property of the source, not a classification, so it does not add a second classification. It is written only when the Owner accepts the suggestion, and the old name stays findable as an alias. The Owner still renames a source by hand.",
     "Folder exports move files on the next pass when the path rule changes. ADR-116 point 5 still protects files the person changed.",
     "The primary region rule must be computed with one index per read, not a scan per source. This is a requirement on SAI-395, not a measured result."
   ],
@@ -44,6 +44,12 @@
     "ADR-115 point 5 and the consequences that name the star map topic (the count is per region)",
     "ADR-116 point 4 (domain and topic folders with a two-digit prefix from the shelf order) and point 1 wording (the shelf is the store)"
   ],
-  "amended": [],
+  "amended": [
+    {
+      "on": "2026-11-13",
+      "by": "SAI-396",
+      "change": "Consequence 4 said the narrowed flow suggests no display name. It may suggest one, as ticket SAI-396 asks and as built: a title is a property of the source, not a classification, so it does not conflict with one classification. Coordinator decision under the Owner's grant."
+    }
+  ],
   "acceptance_note": "SAI-393. Owner approved the ten decisions of docs/reports/2026-11-12-sai-391-single-classification.md section 8 on 2026-11-12. ADR-117 is retired in the same PR. ADR-112, ADR-115 and ADR-116 are amended in the same PR, each with an amended entry. ADR-035 gains point 12 (the primary region rule); its points 1 to 11 are unchanged. ADR-085 point 9, ADR-089 and ADR-096 mention the shelf or reorganize jobs as history or as file location only; they do not state a classification and are not changed. Point 12 was rewritten in the same PR after SAI-394 reported 0.0% against the 86.5% bar (PR #195): the flow is narrowed, not deleted."
 }
