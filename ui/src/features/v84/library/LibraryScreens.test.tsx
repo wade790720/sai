@@ -9,10 +9,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
-import type { LibraryProposal, LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
+import type { LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import { ShowMockContext } from '../mock'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
-import { shelfKey, type LibraryRoute } from './model'
+import { routeKey, type LibraryRoute } from './model'
 import type { LibraryStore } from './useLibraryData'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -20,11 +20,20 @@ import type { LibraryStore } from './useLibraryData'
 type Call = { method: string; url: string; body: Record<string, unknown> | null }
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
 
-const SHELF = shelfKey('系統', '邊界')
-const tree: LibraryTree = { domains: [{ domain: '系統', count: 2, topics: [{ topic: '邊界', count: 2 }] }] }
+const REGION: RegionRef = { id: 'dom_sys', name: '系統' }
+const OTHER: RegionRef = { id: 'dom_run', name: '跑步' }
+const KEY = routeKey(REGION.id)
+const tree: LibraryTree = {
+  regions: [
+    { region: REGION, count: 2, sourceIds: ['a', 'source.ingest.run1'], refined: { done: 0, total: 2 } },
+    { region: OTHER, count: 0, sourceIds: [], refined: { done: 0, total: 0 } },
+  ],
+  unplaced: { count: 1, sourceIds: ['u1'], refined: { done: 0, total: 1 } },
+}
 const sources: LibrarySource[] = [
-  { id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', imported_at: '2026-11-05T00:00:00Z', active: true, citation_count: 12, domain: '系統', topic: '邊界' },
-  { id: 'source.ingest.run1', title: '新筆記.md', source_kind: 'FILE', imported_at: '2026-11-06T00:00:00Z', active: false, citation_count: 0, domain: '系統', topic: '邊界' },
+  { id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', imported_at: '2026-11-05T00:00:00Z', active: true, citation_count: 12, primary_region: REGION, also_in: [], source_folder: 'specs' },
+  { id: 'source.ingest.run1', title: '新筆記.md', source_kind: 'FILE', imported_at: '2026-11-06T00:00:00Z', active: false, citation_count: 0, primary_region: REGION, also_in: [], source_folder: '' },
+  { id: 'u1', title: '收據.pdf', source_kind: 'FILE', imported_at: '2026-11-04T00:00:00Z', active: true, citation_count: 0, primary_region: null, also_in: [], source_folder: '下載/2026' },
 ]
 const saved: EssenceResult = {
   ok: true, summary: 'Kernel 是契約。', at: '2026-11-05T00:00:00Z', stances: [], dropped: 0, used: ['a'],
@@ -40,7 +49,7 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?: LibraryProposal[]; orderFails?: boolean; markdown?: boolean } = {}) {
+function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -63,7 +72,7 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
         json: async () => ({}),
       }
     }
-    if (url.endsWith('/v1/library/order')) return json(opts.orderFails ? { error: 'no' } : { ok: true }, opts.orderFails ? 400 : 200)
+    if (url.endsWith('/region') && method === 'POST') return json(opts.moveFails ? { ok: false, error: 'region_not_found' } : { ok: true }, opts.moveFails ? 404 : 200)
     if (url.includes('/v1/library/refined/')) {
       return json({
         ok: true,
@@ -101,7 +110,7 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
     if (url.includes('/v1/library/sources/')) return json({ source: {
       id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
-      domain: '系統', topic: '邊界', by: 'sai', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
+      primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
     } })
     if (url.includes('/v1/claims?')) {
@@ -115,7 +124,7 @@ function store(over: Partial<LibraryStore> = {}): LibraryStore {
   return {
     tree, sources, proposals: [], essences: new Map(), failed: false,
     refresh: vi.fn(), setProposals: vi.fn(), setEssence: vi.fn(), notePage: vi.fn(),
-    source: (id) => { const s = sources.find((x) => x.id === id); return s && { title: s.title, domain: s.domain, topic: s.topic } },
+    source: (id) => { const s = sources.find((x) => x.id === id); return s && { title: s.title, primary_region: s.primary_region } },
     ...over,
   }
 }
@@ -130,7 +139,7 @@ afterEach(() => {
 })
 
 async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn(), showMock = false) {
-  const ctx: LibraryContext = { lib, atlas: new Set(['系統']), onAsk }
+  const ctx: LibraryContext = { lib, atlas: new Set([REGION.id]), onAsk }
   host = document.createElement('div')
   document.body.appendChild(host)
   const shell = document.createElement('div')
@@ -148,22 +157,37 @@ const click = async (el: Element | null | undefined) => {
 const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelectorAll(sel)].find((x) => x.textContent?.includes(text))
 
 describe('library home', () => {
-  it('shows totals, shelves in tree order with spines, what needs the Owner, and links that the engine routes', async () => {
+  it('shows totals, one block per region listing its sources, then 未歸屬 by source folder', async () => {
     stub([])
-    const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['邊界', { ...saved, stale: true }]]) }))
-    expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('2 份來源1 個領域1 個主題12 次被回答引用')
-    const shelf = el.querySelector('[data-testid="v85-lib-shelf"]')
-    expect(shelf?.getAttribute('data-go')).toBe(`shelf:${SHELF}`)
-    expect(shelf?.querySelectorAll('.spines i')).toHaveLength(2)
-    expect(shelf?.querySelectorAll('.spines i.stg')).toHaveLength(1)
-    expect(shelf?.querySelector('.etag')?.textContent).toBe('精華過時')
+    const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['系統', { ...saved, stale: true }]]) }))
+    expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('3 份來源2 個區域1 份未歸屬12 次被回答引用')
+    const blocks = [...el.querySelectorAll('[data-testid="v85-lib-region"]')]
+    expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
+    expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.getAttribute('data-go'))).toEqual(['src:a', 'src:source.ingest.run1'])
+    expect(blocks[0].querySelector('[data-testid="v85-source-row"] small')?.textContent).toBe('檔案 · specs · 11/5 匯入 · 被引用 12 次 · 待提煉')
+    expect(blocks[0].querySelector('.nm')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(blocks[0].querySelector('.etag')?.textContent).toBe('精華過時')
+    expect(blocks[0].querySelector('.ldh .lnk')?.getAttribute('data-go')).toBe('district:dom_sys')
+    expect(blocks[1].querySelector('.ldh .lnk')).toBeNull()
+    expect(blocks[1].textContent).toContain('這裡沒有來源。')
+    const unplaced = el.querySelector('[data-testid="v85-lib-unplaced"]')
+    expect(unplaced?.querySelector('.nm')?.textContent).toBe('未歸屬')
+    expect([...unplaced!.querySelectorAll('[data-testid="v85-lib-folder"]')].map((f) => f.getAttribute('data-folder'))).toEqual(['下載/2026'])
+    expect(unplaced?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:u1')
+    expect([...el.querySelectorAll('.ldom')].at(-1)).toBe(unplaced)
+    expect(el.querySelector('[data-testid="v85-topic-grip"], .spines, [data-testid="v85-move-region"]')).toBeNull()
     expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => p.textContent)).toEqual([
-      '1 份新來源，等你決定要不要長出知識', 'Sai 有 1 筆整理提議，什麼都還沒動', '「邊界」的精華裡有 1 個矛盾', '「邊界」的精華過時了',
+      '1 份新來源，等你決定要不要長出知識', 'Sai 有 1 筆整理提議，什麼都還沒動', '「系統」的精華裡有 1 個矛盾', '「系統」的精華過時了',
     ])
-    expect(el.querySelector('[data-testid="v85-lib-need"] .pin')?.getAttribute('data-go')).toBe('doc:intake')
-    expect(el.querySelector('.ldh .lnk')?.getAttribute('data-go')).toBe('atlas:%E7%B3%BB%E7%B5%B1')
-    expect(el.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:source.ingest.run1')
     expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
+  })
+
+  it('is a real empty state that points to importing when there is no source', async () => {
+    stub([])
+    const el = await draw({}, store({ tree: { regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: [] }))
+    expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('0 份來源0 個區域0 份未歸屬0 次被回答引用')
+    expect(el.querySelector('[data-testid="v85-lib-empty"]')?.textContent).toContain('「資料夾」匯入來源')
+    expect(el.querySelector('[data-testid="v85-lib-region"], [data-testid="v85-lib-unplaced"], #libq')).toBeNull()
   })
 
   it('searches titles and full text and says when synonyms widened it', async () => {
@@ -182,10 +206,10 @@ describe('library home', () => {
   })
 })
 
-describe('shelf essence', () => {
+describe('region essence', () => {
   it('labels each sentence with its evidence and shows conflicts with both sides', async () => {
     stub([], { essence: saved })
-    const el = await draw({ view: 'shelf', shelf: SHELF }, store())
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
     const labels = [...el.querySelectorAll('[data-testid="v85-essence-sentence"] .lev')].map((x) => x.textContent)
     expect(labels).toEqual(['有引文', '推論', '證據不足'])
     expect(el.querySelector('[data-testid="v85-essence-sentence"] blockquote')?.textContent).toContain('SPEC.yaml · 第 4 段「decided by the server」')
@@ -197,25 +221,20 @@ describe('shelf essence', () => {
     expect(el.querySelector('[data-testid="v85-essence-sentence"]')?.classList.contains('open')).toBe(true)
   })
 
-  it('sends nothing to a model until the Owner ticks the consent', async () => {
+  it('keeps the stale note on a region page without the button to extract again', async () => {
+    stub([], { essence: { ...saved, stale: true } })
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(el.querySelector('[data-testid="v85-essence-stale"]')?.textContent).toContain('可能過時')
+    expect(el.querySelector('[data-testid="v85-essence-stale"] button, [data-testid="v85-essence-again"]')).toBeNull()
+  })
+
+  it('offers no essence run on a region page, so nothing is sent', async () => {
     const calls: Call[] = []
     stub(calls, { essence: null })
-    const lib = store()
-    const el = await draw({ view: 'shelf', shelf: SHELF }, lib)
-    await click(el.querySelector('[data-testid="v85-essence-ask"]'))
-    expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('2 份')
-    expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('3 次')
-    await click(el.querySelector('[data-testid="v85-essence-go"]'))
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(el.querySelector('[data-testid="v85-essence"]')?.textContent).toContain('這個區域還沒萃取精華')
+    expect(el.querySelector('[data-testid="v85-essence-ask"], [data-testid="v85-essence-again"]')).toBeNull()
     expect(calls.filter((c) => c.method === 'POST')).toEqual([])
-    expect(el.textContent).toContain('要先勾選同意，我才會送出。')
-    await click(el.querySelector('[data-testid="v85-essence-agree"]'))
-    await click(el.querySelector('[data-testid="v85-essence-go"]'))
-    const posts = calls.filter((c) => c.method === 'POST')
-    expect(posts).toHaveLength(1)
-    expect(posts[0].url).toContain('/v1/essence')
-    expect(posts[0].body).toMatchObject({ topic: '邊界' })
-    expect(lib.setEssence).toHaveBeenCalled()
-    expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')).toHaveLength(3)
   })
 
   it('shows how many characters were read, and names sources the run did not finish', async () => {
@@ -228,10 +247,121 @@ describe('shelf essence', () => {
         unread: [{ id: 'missing', title: '還沒讀的筆記' }],
       },
     })
-    const el = await draw({ view: 'shelf', shelf: SHELF }, store())
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
     expect(el.querySelector('[data-testid="v85-essence-coverage"]')?.textContent).toContain('280')
     expect(el.querySelector('[data-testid="v85-essence-coverage"]')?.textContent).toContain('4000')
     expect(el.querySelector('[data-testid="v85-essence-unread"]')?.textContent).toContain('還沒讀的筆記')
+  })
+})
+
+describe('region page', () => {
+  it('has the region name, the star map link, essence, claims and the sources', async () => {
+    stub([])
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(el.querySelector('.ttl')?.textContent).toBe('系統')
+    expect(el.querySelector('[data-testid="v85-region-on-map"]')?.getAttribute('data-go')).toBe('district:dom_sys')
+    expect(el.querySelector('[data-testid="v85-essence"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-claims"]')).toBeTruthy()
+    expect([...el.querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.getAttribute('data-source-id'))).toEqual(['a', 'source.ingest.run1'])
+  })
+
+  it('moves a source to another existing region with one call, then reloads the Library and the star map', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const lib = store()
+    const heard = vi.fn()
+    window.addEventListener('sai:library', heard)
+    const el = await draw({ view: 'shelf', shelf: KEY }, lib)
+    const menu = el.querySelector<HTMLSelectElement>('[data-source-id="a"] + .lmove select')!
+    expect([...menu.options].map((o) => o.textContent)).toEqual(['移到區域…', '跑步'])
+    await act(async () => {
+      menu.value = 'dom_run'
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    expect(go?.getAttribute('aria-label')).toBe('把「SPEC.yaml」移過去')
+    await click(go)
+    // The choice is cleared on success, so a second press sends nothing while the screens reload.
+    expect(go?.disabled).toBe(true)
+    expect(menu.value).toBe('')
+    await act(async () => { go?.click(); await new Promise((r) => setTimeout(r, 0)) })
+    window.removeEventListener('sai:library', heard)
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', url: expect.stringContaining('/v1/library/sources/a/region'), body: { region_id: 'dom_run' } }])
+    expect(lib.refresh).toHaveBeenCalled()
+    expect(heard).toHaveBeenCalled()
+  })
+
+  it('sends nothing when only the highlighted option changes, as arrow keys do on a closed menu', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const lib = store()
+    const el = await draw({ view: 'shelf', shelf: KEY }, lib)
+    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
+    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    expect(go?.disabled).toBe(true)
+    await act(async () => {
+      menu.value = 'dom_run'
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(lib.refresh).not.toHaveBeenCalled()
+    expect(go?.disabled).toBe(false)
+  })
+
+  it('makes every region link a button the keyboard reaches and Enter opens', async () => {
+    stub([])
+    const el = await draw({}, store())
+    const routed: string[] = []
+    const onClick = (e: Event) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (go) routed.push(go) }
+    document.addEventListener('click', onClick)
+    const name = el.querySelector<HTMLElement>('[data-testid="v85-lib-region"] .nm')!
+    expect(name).toBeInstanceOf(HTMLButtonElement)
+    name.focus()
+    expect(document.activeElement).toBe(name)
+    // A focused button turns Enter into a click; the engine routes that click.
+    await act(async () => {
+      if (!name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))) return
+      name.click()
+    })
+    document.removeEventListener('click', onClick)
+    expect(routed).toEqual([`shelf:${KEY}`])
+    expect(el.querySelectorAll('a[data-go]')).toHaveLength(0)
+  })
+
+  it('says so when the region is gone, and moves nothing', async () => {
+    stub([], { moveFails: true })
+    const lib = store()
+    const el = await draw({ view: 'shelf', shelf: KEY }, lib)
+    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
+    await act(async () => {
+      menu.value = 'dom_run'
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await click(menu.parentElement?.querySelector('[data-testid="v85-move-go"]'))
+    expect(el.textContent).toContain('那個區域已經不在了')
+    expect(lib.refresh).not.toHaveBeenCalled()
+  })
+
+  it('opens 未歸屬 as its own page, by source folder, with no essence', async () => {
+    stub([])
+    const el = await draw({ view: 'shelf', shelf: 'unplaced' }, store())
+    expect(el.querySelector('.ttl')?.textContent).toBe('未歸屬')
+    expect(el.querySelector('[data-testid="v85-essence"], [data-testid="v85-region-on-map"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-lib-folder"]')?.getAttribute('data-folder')).toBe('下載/2026')
+    expect([...el.querySelectorAll<HTMLSelectElement>('[data-testid="v85-move-region"]')[0].options].map((o) => o.value)).toEqual(['', 'dom_sys', 'dom_run'])
+  })
+
+  it('says a region that is gone is not found', async () => {
+    stub([])
+    const el = await draw({ view: 'shelf', shelf: 'dom_gone' }, store())
+    expect(el.textContent).toContain('找不到這個區域')
   })
 })
 
@@ -240,10 +370,16 @@ describe('source page', () => {
     stub([])
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
-    expect(el.querySelector('.over')?.textContent).toBe('檔案庫 · 邊界')
+    expect(el.querySelector('.over')?.textContent).toBe('檔案庫')
+    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.textContent).toBe('系統')
+    expect(el.querySelector('[data-testid="v85-source-also-in"]')?.textContent).toBe('跑步')
+    expect(el.querySelector('[data-testid="v85-source-folder"]')?.textContent).toBe('specs')
+    expect(el.textContent).toContain('同區域的其他來源')
+    expect(byText(el, '.sec', '同區域的其他來源')?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')).toBe('source.ingest.run1')
     expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
     expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
-    expect(el.querySelector('.lrev a')?.getAttribute('data-go')).toBe('src:a0')
+    expect(el.querySelector('.lrev .lnk')?.getAttribute('data-go')).toBe('src:a0')
     expect(byText(el, '.lc', '規格書')).toBeTruthy()
     expect(byText(el, '.lc.ok', '系統邊界')).toBeTruthy()
     await click(el.querySelector('[data-testid="v85-ask"]'))
@@ -264,28 +400,6 @@ describe('source page', () => {
     expect(el.querySelector('.lmd h1')?.textContent).toBe('標題')
     expect(el.querySelector('.lmd strong')?.textContent).toBe('粗')
     expect(el.querySelector('[data-testid="v85-open-original"]')?.textContent).toBe('開啟原件')
-  })
-
-  it('reorders topics from the keyboard and restores them when the save fails', async () => {
-    const calls: Call[] = []
-    stub(calls, { orderFails: true })
-    const two: LibraryTree = {
-      domains: [{
-        domain: '系統', count: 2,
-        topics: [{ topic: '邊界', count: 2 }, { topic: '活文件', count: 0 }],
-      }],
-    }
-    const el = await draw({}, store({ tree: two }))
-    const names = () => [...el.querySelectorAll('[data-testid="v85-lib-shelf"]')].map((node) => node.getAttribute('data-topic'))
-    expect(names()).toEqual(['邊界', '活文件'])
-    const grip = el.querySelector('[data-testid="v85-topic-grip"]') as HTMLElement
-    await act(async () => {
-      grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
-    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/order') && (c.body?.ids as string[])?.join() === '活文件,邊界')).toBe(true)
-    expect(names()).toEqual(['邊界', '活文件'])
-    expect(el.textContent).toContain('順序沒有留下')
   })
 
   it('adds an alias through the runtime', async () => {
@@ -361,22 +475,17 @@ describe('reorganize', () => {
 })
 
 describe('intake', () => {
-  it('lists the sources not yet activated; the shelf suggestions are one line until the MOCK switch is on', async () => {
-    stub([])
-    const el = await draw({ view: 'intake' }, store())
-    expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
-    expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
-    expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
-    expect(el.querySelector('[data-testid="v85-intake-mock"]')).toBeNull()
-    expect(el.querySelector('p.v84r-todo[data-mock]')?.textContent).toBe('這一塊還沒做')
-    expect(el.textContent).not.toContain('可及性設計指引.pdf')
-  })
-
-  it('shows the shelf suggestions with their MOCK mark when the switch is on', async () => {
-    stub([])
-    const el = await draw({ view: 'intake' }, store(), vi.fn(), true)
-    expect(el.querySelector('[data-testid="v85-intake-mock"]')?.getAttribute('data-mock')).toContain('runtime 還沒有')
-    expect(el.textContent).toContain('可及性設計指引.pdf')
+  it('lists the sources not yet activated and has no placement suggestions, with the MOCK switch off or on', async () => {
+    for (const showMock of [false, true]) {
+      stub([])
+      const el = await draw({ view: 'intake' }, store(), vi.fn(), showMock)
+      expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
+      expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
+      expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
+      expect(el.querySelector('[data-testid="v85-intake-mock"], [data-mock]')).toBeNull()
+      act(() => root?.unmount())
+      host?.remove()
+    }
   })
 })
 
@@ -390,7 +499,7 @@ describe('library on a language switch', () => {
     expect(stats?.textContent).toContain('份來源')
     await act(async () => { await setAppLocale('en') })
     expect(el.querySelector('[data-testid="v85-lib-stats"]')).toBe(stats)
-    expect(stats?.textContent).toBe('2 sources1 domain1 topic12 citations in answers')
+    expect(stats?.textContent).toBe('3 sources2 regions1 unplaced12 citations in answers')
     expect(el.querySelector('.greet')?.textContent).toBe('Your originals are all here.')
     expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toContain('1 new source is waiting')
   })

@@ -3,8 +3,8 @@ import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useTranslation } from 'react-i18next'
-import { CodeBlock } from '../../../home/CodeBlock'
-import { runtimeLibraryOriginal } from '../../../../lib/runtimeApi'
+import { CodeBlock } from '../../home/CodeBlock'
+import { runtimeLibraryOriginal } from '../../../lib/runtimeApi'
 
 const SAFE_LINK = /^(https?:|mailto:)/i
 

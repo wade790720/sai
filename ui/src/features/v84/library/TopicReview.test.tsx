@@ -103,7 +103,7 @@ describe('claims', () => {
     stub(calls)
     const el = await draw(<TopicClaims topicId={null} title={title} />)
     expect(calls).toHaveLength(0)
-    expect(el.textContent).toContain('這個主題還沒有主張')
+    expect(el.textContent).toContain('這個區域還沒有主張')
   })
 
   it('opening the page reads claims only: no support check, no preview, no model request', async () => {
@@ -355,6 +355,6 @@ describe('topic record on a language switch', () => {
     stub([])
     const el = await draw(<><SummaryVersions topic="邊界" language="en" /><TopicClaims topicId={null} title={title} /></>)
     expect(el.textContent).toContain('No version yet.')
-    expect(el.textContent).toContain('This topic has no claims yet.')
+    expect(el.textContent).toContain('This region has no claims yet.')
   })
 })

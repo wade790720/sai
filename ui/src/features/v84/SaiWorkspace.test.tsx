@@ -19,7 +19,7 @@ function emptyRoot(together: unknown = { since: null, today: '2026-11-09', conve
     const url = String(input)
     if (url.includes('/v1/workspace/together')) return together === 'fail' ? { ok: false, status: 500, json: async () => ({ ok: false }) } : json({ ok: true, ...(together as object) })
     if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false })
-    if (url.endsWith('/v1/library')) return json({ domains: [] })
+    if (url.endsWith('/v1/library')) return json({ groups: [] })
     if (url.includes('/v1/library/sources')) return json({ sources: [] })
     if (url.includes('/v1/providers')) return json({ providers: [] })
     if (url.includes('/v1/activity')) return json({ days: [] })
@@ -89,33 +89,28 @@ describe('SaiWorkspace in a production build', () => {
   }, 30_000)
 })
 
-describe('the star map reads the shelves', () => {
-  it('draws the shelf, opens the topic source list, and shows a moved shelf after coming back', async () => {
+describe('the star map reads the Library regions', () => {
+  it('draws a region with its source count, links to its originals, and redraws after a source moves', async () => {
     vi.stubEnv('DEV', false)
-    let domains = [
-      {
-        domain: 'Sai', count: 23,
-        topics: [
-          { topic: '商業策略', count: 3 },
-          { topic: '檢索', count: 2 },
-          { topic: '整體架構', count: 8 },
-          { topic: '開發流程', count: 8 },
-          { topic: '開發工具', count: 2 },
-        ],
-      },
-      { domain: '未分類', count: 1, topics: [{ topic: '雜', count: 1 }] },
+    const sai = { id: 'dom_sai', name: 'Sai' }
+    const at = (region: typeof sai | null) => ({ primary_region: region, also_in: [], source_folder: '' })
+    let groups = [
+      { region_id: 'dom_sai', name: 'Sai', count: 23, sources: [{ id: 'a', title: '檢索筆記甲' }, { id: 'b', title: '檢索筆記乙' }] },
+      { region_id: null, name: '未歸屬', count: 1, sources: [{ id: 'c', title: '不該成為節點' }] },
     ]
     const sources = [
-      { id: 'a', title: '檢索筆記甲', source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, domain: 'Sai', topic: '檢索' },
-      { id: 'b', title: '檢索筆記乙', source_kind: 'FILE', imported_at: '2026-11-02T00:00:00Z', active: true, citation_count: 0, domain: 'Sai', topic: '檢索' },
-      { id: 'c', title: '不該成為節點', source_kind: 'FILE', imported_at: null, active: true, citation_count: 0, domain: '未分類', topic: '雜' },
+      { id: 'a', title: '檢索筆記甲', source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, ...at(sai) },
+      { id: 'b', title: '檢索筆記乙', source_kind: 'FILE', imported_at: '2026-11-02T00:00:00Z', active: true, citation_count: 0, ...at(sai) },
+      { id: 'c', title: '不該成為節點', source_kind: 'FILE', imported_at: null, active: true, citation_count: 0, ...at(null) },
     ]
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/v1/library/sources')) return json({ sources })
       if (url.includes('/v1/library/proposals')) return json({ proposals: [] })
+      if (url.endsWith('/v1/library/retrieval')) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'not_available' }) }
+      if (url.includes('/v1/claims?')) return json({ claims: [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
       if (url.includes('/v1/essence')) return json({ ok: true, essence: null })
-      if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({ domains })
+      if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({ groups })
       if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false, universe: {} })
       if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [], placements: [], links: [] } })
       if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
@@ -140,45 +135,38 @@ describe('the star map reads the shelves', () => {
     const mapText = host.querySelector('#map')?.textContent ?? ''
     expect(mapText).toContain('Sai')
     expect(mapText).toContain('23 份來源')
-    expect(mapText).not.toContain('未分類')
+    expect(mapText).not.toContain('未歸屬')
     expect(mapText).not.toContain('檢索筆記甲')
-    expect(mapText).not.toContain('不該成為節點')
-    expect(host.textContent).not.toContain('這裡還沒有知識')
     expect(host.textContent).not.toContain('星圖上還沒有區域')
 
     await waitFor(async () => {
       const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === 'Sai')
       await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      return (host.querySelector('#mapside')?.textContent ?? '').includes('已提煉')
+      return !!host.querySelector('#mapside [data-go="lib:dom_sai"]')
     })
-    const side = host.querySelector('#mapside')?.textContent ?? ''
-    expect(side).toContain('商業策略')
-    expect(side).toContain('3 份來源')
-    expect(side).toContain('檢索')
-    expect(side.match(/已提煉 0\/\d+/g)?.length).toBe(5)
+    await act(async () => { host.querySelector<HTMLElement>('#mapside [data-go="lib:dom_sai"]')?.click() })
+    await waitFor(() => !!host.querySelector('[data-testid="v85-lib-region"][data-region-id="dom_sai"]'))
+    expect(host.querySelector('[data-testid="v85-lib-region"]')?.textContent).toContain('檢索筆記乙')
+    expect(host.querySelector('[data-testid="v85-lib-unplaced"]')?.textContent).toContain('不該成為節點')
 
-    const row = Array.from(host.querySelectorAll('#mapside [data-t]')).find((el) => el.textContent?.includes('檢索'))
-    await act(async () => { (row as HTMLElement).click() })
-    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲'))
-    expect(host.textContent).toContain('檢索筆記乙')
-    expect(host.querySelector('[data-testid="v85-lib-shelf-page"]')?.textContent).toContain('2 份來源')
-
-    domains = [{ domain: '新領域', count: 4, topics: [{ topic: '新主題', count: 4 }] }]
+    groups = [{ region_id: 'dom_new', name: '新區域', count: 4, sources: [] }, groups[1]]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => !!host.querySelector('#bMap'))
     await act(async () => { host.querySelector<HTMLElement>('#bMap')?.click() })
-    await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('新領域'))
+    await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('新區域'))
     expect(host.querySelector('#map')?.textContent).toContain('4 份來源')
-    expect(host.querySelector('#map')?.textContent).not.toContain('商業策略')
+    expect(host.querySelector('#map')?.textContent).not.toContain('23 份來源')
 
     await act(async () => { root.unmount() })
     host.remove()
   }, 30_000)
 
-  it('stocks the district from confirmed concepts, entailed claims and distinct sources', async () => {
+  // shortcut: claim tallies need claims placed by region; until SAI-383 the Library sends no topic ids, so they read as unknown.
+  it('stocks the district from confirmed concepts and distinct sources, and says the claim tally is missing', async () => {
     vi.stubEnv('DEV', false)
-    const source = (id: string, topic: string) => ({
-      id, title: id, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, domain: '定價', topic,
+    const source = (id: string) => ({
+      id, title: id, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0,
+      primary_region: { id: 'd1', name: '定價' }, also_in: [], source_folder: '',
     })
     const concept = (id: string, title: string, status: string) => ({
       id, kind: 'CONCEPT', status, lifecycle: status, title, created_at: '2026-11-01T00:00:00Z', payload: { id: `concept.${id}` },
@@ -201,9 +189,9 @@ describe('the star map reads the shelves', () => {
         return json({ claim: claims[claims.length - 1] })
       }
       if (url.includes('/v1/claims?scope=library')) return json({ claims })
-      if (url.includes('/v1/library/sources')) return json({ sources: [source('s1', '檢索'), source('s1', '檢索'), source('s2', '其他'), { ...source('s3', '雜'), domain: '未分類' }] })
+      if (url.includes('/v1/library/sources')) return json({ sources: [source('s1'), source('s1'), source('s2'), { ...source('s3'), primary_region: null }] })
       if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({
-        domains: [{ domain: '定價', count: 9, topics: [{ topic: '檢索', count: 5, topic_id: 't-search' }, { topic: '其他', count: 4, topic_id: 't-other' }] }],
+        groups: [{ region_id: 'd1', name: '定價', count: 9, sources: [{ id: 's1' }, { id: 's2' }] }, { region_id: null, name: '未歸屬', count: 1, sources: [{ id: 's3' }] }],
       })
       if (url.includes('/v1/universe')) return json({
         ok: true, candidates: [concept('c-ok', '定價模型', 'CONFIRMED'), concept('c-cand', '候選想法', 'CANDIDATE'), concept('c-same', '檢索', 'CONFIRMED')],
@@ -244,25 +232,11 @@ totals: {}, growth_enabled: false,
     await waitFor(async () => {
       const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === '定價')
       await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      return (host.querySelector('#mapside')?.textContent ?? '').includes('存量 7')
+      return (host.querySelector('#mapside')?.textContent ?? '').includes('9 份來源')
     })
     const side = host.querySelector('#mapside')?.textContent ?? ''
-    expect(side).toContain('檢索')
-    expect(side).toContain('存量 7')
-    expect(side).toContain('成熟 50%')
-    expect(side).toContain('爭議 1')
-    expect(side).toContain('未歸屬 1')
-    expect(side).not.toContain('未計入')
-    expect(side).not.toContain('存量 9')
-    expect(side).not.toContain('存量 5')
-    const { runtimeClaimAct } = await import('../../lib/runtimeApi')
-    await act(async () => { await runtimeClaimAct('evidenced', 'confirm', 1) })
-    await waitFor(async () => {
-      const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === '定價')
-      await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      return (host.querySelector('#mapside')?.textContent ?? '').includes('存量 8')
-    })
-    expect(host.querySelector('#mapside')?.textContent ?? '').toContain('爭議 1')
+    expect(side).toContain('資料不足')
+    expect(side).not.toMatch(/存量/)
     const calls = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
     expect(calls.some((url) => url.includes('/v1/claims?scope=library&status=all'))).toBe(true)
     await act(async () => { root.unmount() })

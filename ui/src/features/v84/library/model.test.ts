@@ -1,62 +1,41 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
-import type { LibrarySource, LibraryTree } from '../../sai-home/knowledge/library/model'
-import type { MapTopic } from './model'
+import type { LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import {
-  catalog, crumbs, domainKey, essenceCallCeiling, essenceState, findShelf, mapSkeleton, monthDay, needs, pickConceptsForMap, recent, refIndex, searchLine, shelfKey, shelfOfSource,
-  sourceIdOf, sourceKey, spines, stagedRunId, totals,
+  UNPLACED_KEY, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap,
+  placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, stagedRunId, totals,
 } from './model'
 
 const t = i18n.getFixedT(null, 'saiShell')
 afterEach(() => setAppLocale('zh-TW'))
 
+const SYS: RegionRef = { id: 'dom_sys', name: '系統' }
+const RUN: RegionRef = { id: 'dom_run', name: '跑步' }
+
 const src = (over: Partial<LibrarySource> & { id: string }): LibrarySource => ({
-  title: over.id, source_kind: 'FILE', imported_at: '2026-11-01T08:00:00Z', active: true, citation_count: 0, domain: '系統', topic: '邊界', ...over,
+  title: over.id, source_kind: 'FILE', imported_at: '2026-11-01T08:00:00Z', active: true, citation_count: 0,
+  primary_region: SYS, also_in: [], source_folder: '', ...over,
 })
 
-const tree: LibraryTree = {
-  domains: [
-    { domain: '跑步', count: 1, topics: [{ topic: '半馬訓練', count: 1 }] },
-    { domain: '未分類', count: 1, topics: [{ topic: '網址', count: 1 }] },
-    {
-      domain: '系統', count: 3,
-      topics: [{ topic: '測試/隔離', count: 1 }, { topic: '邊界', count: 2 }],
-      direct_sources: [{ id: 'd1', title: '直接放的' }],
-    },
-  ],
-}
+const group = (count: number) => ({ count, sourceIds: [], refined: { done: 0, total: count } })
+const tree: LibraryTree = { regions: [{ region: SYS, ...group(3) }, { region: RUN, ...group(1) }], unplaced: group(1) }
 
 const sources = [
   src({ id: 'a', citation_count: 12, imported_at: '2026-11-05T00:00:00Z' }),
   src({ id: 'source.ingest.run1', active: false, imported_at: '2026-11-06T00:00:00Z' }),
-  src({ id: 'b', topic: '測試/隔離', citation_count: 3, imported_at: '2026-10-31T00:00:00Z' }),
-  src({ id: 'web:x/y', domain: '未分類', topic: '網址', imported_at: null, refs: ['web:x/y', 'folder-key'] }),
-  src({ id: 'r', domain: '跑步', topic: '半馬訓練', citation_count: 1 }),
+  src({ id: 'b', citation_count: 3, imported_at: '2026-10-31T00:00:00Z' }),
+  src({ id: 'web:x/y', primary_region: null, source_folder: '網址', imported_at: null, refs: ['web:x/y', 'folder-key'] }),
+  src({ id: 'r', primary_region: RUN, citation_count: 1 }),
 ]
 
 describe('keys the engine routes by', () => {
-  it('keys a shelf by its names, with no ":" or "/"', () => {
-    const key = shelfKey('未分類', 'a/b:c')
-    expect(key.startsWith('s.')).toBe(true)
-    expect(key).not.toMatch(/[:/]/)
-    expect(findShelf(tree, key)).toMatchObject({ domain: '未分類', topic: 'a/b:c' })
-  })
-
-  it('finds a shelf in the tree by key, and nothing for an unknown key', () => {
-    expect(findShelf(tree, shelfKey('系統', '測試/隔離'))).toMatchObject({ domain: '系統', topic: '測試/隔離', count: 1 })
-    expect(findShelf(tree, shelfKey('未分類', '網址'))).toMatchObject({ domain: '未分類', topic: '網址', count: 1 })
-    expect(findShelf(tree, '99')).toBeNull()
-    expect(findShelf(tree, 's.%%%.x')).toBeNull()
-    expect(findShelf(null, shelfKey('系統', '邊界'))).toBeNull()
-  })
-
-  it('keys a source so that it survives the engine split and the URL round trip', () => {
+  it('keys an id so that it survives the engine split and the URL round trip', () => {
     const id = 'web:x/y'
-    const key = sourceKey(id)
+    const key = routeKey(id)
     expect(key).not.toMatch(/[:/]/)
     // The engine writes encodeURIComponent(key) into the hash and reads it back with one decodeURIComponent.
-    expect(sourceIdOf(decodeURIComponent(encodeURIComponent(key)))).toBe(id)
-    expect(sourceIdOf('%E0%A4%A')).toBe('%E0%A4%A')
+    expect(routeId(decodeURIComponent(encodeURIComponent(key)))).toBe(id)
+    expect(routeId('%E0%A4%A')).toBe('%E0%A4%A')
   })
 
   it('names the staging run behind a staged source only', () => {
@@ -64,47 +43,53 @@ describe('keys the engine routes by', () => {
     expect(stagedRunId('source.ingest.')).toBeNull()
     expect(stagedRunId('a')).toBeNull()
   })
-
-  it('keys a domain by its name', () => {
-    expect(domainKey('系統')).toMatch(/^d\./)
-    expect(domainKey('系統')).not.toBe(domainKey('未分類'))
-  })
 })
 
-describe('real data to shelf rows', () => {
-  it('keeps the tree order, including the topic order', () => {
-    const rows = catalog(tree, sources)
-    expect(rows.map((d) => d.domain)).toEqual(['跑步', '未分類', '系統'])
-    const system = rows[2]
-    expect(system.shelves.map((s) => s.topic)).toEqual(['測試/隔離', '邊界'])
-    const boundary = system.shelves[1]
-    expect(boundary.spines).toEqual([{ h: 20, active: true }, { h: 6, active: false }])
-    expect(system.direct).toEqual([{ id: 'd1', title: '直接放的' }])
+describe('places: a region or 未歸屬', () => {
+  it('finds a region page by its id key, 未歸屬 by its own key, and nothing for a region that is gone', () => {
+    expect(findPlace(tree, routeKey('dom_sys'))).toMatchObject({ region: SYS, group: { count: 3 } })
+    expect(findPlace(tree, UNPLACED_KEY)).toEqual({ key: UNPLACED_KEY, region: null, group: tree.unplaced })
+    expect(findPlace(tree, 'dom_gone')).toBeNull()
+    expect(findPlace(null, 'dom_sys')).toBeNull()
   })
 
-  it('caps a spine at the height of 16 citations and the row at 16 spines', () => {
-    expect(spines([{ citation_count: 400, active: true }])[0].h).toBe(22)
-    expect(spines(Array.from({ length: 30 }, () => ({ citation_count: 0, active: true })))).toHaveLength(16)
+  it('places a source by its primary region, and an unplaced one in 未歸屬', () => {
+    expect(placeOf(tree, { primary_region: RUN })?.key).toBe('dom_run')
+    expect(placeOf(tree, { primary_region: null })?.key).toBe(UNPLACED_KEY)
+    expect(placeOf(tree, { primary_region: { id: 'dom_gone', name: 'x' } })).toBeNull()
   })
 
-  it('totals sources, domains, topics and citations', () => {
-    expect(totals(tree, sources)).toEqual({ sources: 5, domains: 3, shelves: 4, cited: 16 })
+  it('lists the sources of one place in arrival order', () => {
+    expect(inPlace(sources, SYS).map((s) => s.id)).toEqual(['a', 'source.ingest.run1', 'b'])
+    expect(inPlace(sources, null).map((s) => s.id)).toEqual(['web:x/y'])
+    const lost = [...sources, src({ id: 'gone', primary_region: { id: 'dom_gone', name: '已拒絕' } })]
+    expect(inPlace(lost, null, new Set(['dom_sys', 'dom_run'])).map((s) => s.id)).toEqual(['web:x/y', 'gone'])
+  })
+
+  it('groups by source folder, folders in name order and no folder last', () => {
+    const rows = [src({ id: '1', source_folder: 'b' }), src({ id: '2' }), src({ id: '3', source_folder: 'a' }), src({ id: '4', source_folder: 'b' })]
+    expect(byFolder(rows).map((g) => [g.folder, g.sources.map((s) => s.id)])).toEqual([['a', ['3']], ['b', ['1', '4']], ['', ['2']]])
+  })
+
+  it('totals sources, regions, unplaced and citations', () => {
+    expect(totals(tree, sources)).toEqual({ sources: 5, regions: 2, unplaced: 1, cited: 16 })
   })
 
   it('lists the most recently added first and skips rows with no date', () => {
     expect(recent(sources, 3).map((s) => s.id)).toEqual(['source.ingest.run1', 'a', 'r'])
   })
 
-  it('finds the shelf a source sits on', () => {
-    expect(shelfOfSource(tree, { domain: '系統', topic: '邊界' })?.key).toBe(shelfKey('系統', '邊界'))
-    expect(shelfOfSource(tree, { domain: '系統', topic: '' })).toBeNull()
-    expect(shelfOfSource(tree, { domain: null, topic: null })).toBeNull()
-  })
-
   it('maps every ref a concept may cite to the library source', () => {
     const refs = refIndex(sources)
     expect(refs.get('folder-key')).toBe('web:x/y')
     expect(refs.get('a')).toBe('a')
+  })
+
+  it('changes its signature when a source moves or a region is renamed', () => {
+    const moved: LibraryTree = { ...tree, regions: [{ region: SYS, ...group(2) }, { region: RUN, ...group(2) }] }
+    const renamed: LibraryTree = { ...tree, regions: [{ region: { ...SYS, name: '架構' }, ...group(3) }, tree.regions[1]] }
+    expect(new Set([regionSignature(tree), regionSignature(moved), regionSignature(renamed)]).size).toBe(3)
+    expect(regionSignature(null)).toBe('')
   })
 })
 
@@ -120,31 +105,28 @@ describe('essence state and 需要你', () => {
   })
 
   it('lists staged sources, pending proposals, conflicts and stale essences, and nothing else', () => {
-    const isolation = shelfKey('系統', '測試/隔離')
-    const boundary = shelfKey('系統', '邊界')
     const list = needs({
       staged: 2,
       proposals: 4,
       essences: [
-        { shelf: { key: isolation, topic: '測試/隔離' }, essence: { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] } },
-        { shelf: { key: boundary, topic: '邊界' }, essence: { ...base, stale: true } },
-        { shelf: { key: shelfKey('跑步', '半馬訓練'), topic: '半馬訓練' }, essence: null },
+        { place: { key: 'dom_sys', name: '系統' }, essence: { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] } },
+        { place: { key: 'dom_run', name: '跑步' }, essence: { ...base, stale: true } },
+        { place: { key: 'dom_x', name: '其他' }, essence: null },
       ],
     }, t)
     expect(list).toEqual([
       { tone: 'attn', text: '2 份新來源，等你決定要不要長出知識', go: 'doc:intake' },
       { tone: 'attn', text: 'Sai 有 4 筆整理提議，什麼都還沒動', go: 'doc:reorg' },
-      { tone: 'red', text: '「測試/隔離」的精華裡有 1 個矛盾', go: `shelf:${isolation}` },
-      { tone: 'pen', text: '「邊界」的精華過時了', go: `shelf:${boundary}` },
+      { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys' },
+      { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run' },
     ])
     expect(needs({ staged: 0, proposals: 0, essences: [] }, t)).toEqual([])
   })
 
-  it('lists a topic name shared by two shelves once, on the first shelf', () => {
+  it('lists a name shared by two regions once, on the first region', () => {
     const essence = { ...base, stale: true }
-    const first = shelfKey('系統', '邊界')
-    const list = needs({ staged: 0, proposals: 0, essences: [{ shelf: { key: first, topic: '邊界' }, essence }, { shelf: { key: 's.x.y', topic: '邊界' }, essence }] }, t)
-    expect(list).toEqual([{ tone: 'pen', text: '「邊界」的精華過時了', go: `shelf:${first}` }])
+    const list = needs({ staged: 0, proposals: 0, essences: [{ place: { key: 'dom_a', name: '同名' }, essence }, { place: { key: 'dom_b', name: '同名' }, essence }] }, t)
+    expect(list).toEqual([{ tone: 'pen', text: '「同名」的精華過時了', go: 'shelf:dom_a' }])
   })
 })
 
@@ -157,14 +139,16 @@ describe('search line, breadcrumb and dates', () => {
     expect(searchLine(1, { q: 'a b', terms: ['a b'], fallback: 'token_match', rewritten: false }, t)).toBe('找到 1 份 · 已用同義詞擴展搜尋')
   })
 
-  it('builds the steps after 「圖書館」 for each screen', () => {
-    const source = (id: string) => (id === 'a' ? { title: 'SPEC.yaml', domain: '系統', topic: '邊界' } : undefined)
-    const at = (view: 'lib' | 'shelf' | 'src' | 'intake' | 'reorg', shelf: string | null = null, src: string | null = null) =>
-      crumbs({ view, shelf, source: src, domain: null }, { tree, source }, t)
-    const boundary = shelfKey('系統', '邊界')
+  it('builds the steps after 「檔案庫」 for each screen', () => {
+    const source = (id: string) => (id === 'a' ? { title: 'SPEC.yaml', primary_region: SYS } : id === 'u' ? { title: '收據', primary_region: null } : undefined)
+    const at = (view: 'lib' | 'shelf' | 'src' | 'intake' | 'reorg', shelf: string | null = null, s: string | null = null) =>
+      crumbs({ view, shelf, source: s, domain: null }, { tree, source }, t)
     expect(at('lib')).toEqual([])
-    expect(at('shelf', boundary)).toEqual([{ label: '邊界', route: `shelf:${boundary}` }])
-    expect(at('src', null, 'a')).toEqual([{ label: '邊界', route: `shelf:${boundary}` }, { label: 'SPEC.yaml', route: 'src:a' }])
+    expect(at('shelf', 'dom_sys')).toEqual([{ label: '系統', route: 'shelf:dom_sys' }])
+    expect(at('shelf', UNPLACED_KEY)).toEqual([{ label: '未歸屬', route: 'shelf:unplaced' }])
+    expect(at('shelf', 'dom_gone')).toEqual([{ label: '區域', route: 'shelf:dom_gone' }])
+    expect(at('src', null, 'a')).toEqual([{ label: '系統', route: 'shelf:dom_sys' }, { label: 'SPEC.yaml', route: 'src:a' }])
+    expect(at('src', null, 'u')).toEqual([{ label: '未歸屬', route: 'shelf:unplaced' }, { label: '收據', route: 'src:u' }])
     expect(at('src', null, 'gone')).toEqual([{ label: '來源', route: 'src:gone' }])
     expect(at('intake')).toEqual([{ label: '新進來源', route: 'doc:intake' }])
     expect(at('reorg')).toEqual([{ label: '整理提議', route: 'doc:reorg' }])
@@ -199,262 +183,39 @@ describe('on a language switch', () => {
       '2 new sources are waiting for you to decide whether to grow knowledge from them',
       'Sai has 1 organizing suggestion. Nothing has moved yet',
     ])
-    expect(crumbs({ view: 'reorg', shelf: null, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Suggestions', route: 'doc:reorg' }])
+    expect(crumbs({ view: 'shelf', shelf: UNPLACED_KEY, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Unplaced', route: 'shelf:unplaced' }])
   })
 })
 
 describe('concepts kept for one map domain', () => {
-  const concept = (id: string, label: string, sources: number) => ({
-    id,
-    label,
-    sources: Array.from({ length: sources }, (_, i) => i),
-  })
+  const concept = (id: string, sources: number) => ({ id, sources: Array.from({ length: sources }, (_, i) => i) })
 
-  it('keeps a same-name concept when five busier concepts would fill the cap', () => {
-    const concepts = [
-      concept('a', '甲', 10),
-      concept('b', '乙', 9),
-      concept('c', '丙', 8),
-      concept('d', '丁', 7),
-      concept('e', '戊', 6),
-      concept('same', '檢索', 1),
-    ]
-    const picked = pickConceptsForMap(concepts, ['檢索'], 5)
-    expect(picked.map((row) => row.id).sort()).toEqual(['a', 'b', 'c', 'd', 'same'])
-    expect(concepts.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'same'])
-  })
-
-  it('keeps every same-name concept once they already pass the cap', () => {
-    const names = ['甲', '乙', '丙', '丁', '戊', '己']
-    const concepts = [
-      concept('busy', '其他', 50),
-      ...names.map((label, i) => concept(`r${i}`, label, 1)),
-    ]
-    expect(pickConceptsForMap(concepts, names, 5).map((row) => row.id).sort()).toEqual(['r0', 'r1', 'r2', 'r3', 'r4', 'r5'])
-  })
-
-  it('cannot type a concept that also carries a shelf', () => {
-    const conceptShelfIsUnrepresentable: { kind: 'concept'; id: string; label: string; n: number; shelf: string } extends MapTopic ? never : true = true
-    expect(conceptShelfIsUnrepresentable).toBe(true)
-  })
-
-  it('fills the cap by source count when no shelf topic shares a name', () => {
-    const concepts = [
-      concept('a', '甲', 1),
-      concept('b', '乙', 5),
-      concept('c', '丙', 4),
-      concept('d', '丁', 3),
-      concept('e', '戊', 2),
-      concept('f', '己', 6),
-    ]
-    expect(pickConceptsForMap(concepts, [], 5).map((row) => row.id).sort()).toEqual(['b', 'c', 'd', 'e', 'f'])
+  it('keeps the busiest, in their order on a tie, and leaves the input alone', () => {
+    const concepts = [concept('a', 1), concept('b', 5), concept('c', 4), concept('d', 5), concept('e', 2), concept('f', 6)]
+    expect(pickConceptsForMap(concepts, 3).map((row) => row.id)).toEqual(['f', 'b', 'd'])
+    expect(concepts.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
   })
 })
 
 describe('map skeleton', () => {
-  const shelf = {
-    domains: [
-      {
-        domain: 'Sai', count: 23,
-        topics: [
-          { topic: '商業策略', count: 3 },
-          { topic: '檢索', count: 2 },
-        ],
-        direct_sources: [{ id: 'direct', title: '直接放的檔' }],
-      },
-      { domain: '未分類', count: 1, topics: [{ topic: '雜', count: 1 }] },
-    ],
-  }
-
-  const child = (t: { kind?: string; id: string; label: string; n: number; shelf?: string }) =>
-    [t.kind ?? null, t.label, t.id, t.shelf ?? null, t.n]
-
-  it('draws each shelf domain and its topics, and skips 未分類 and single sources', () => {
-    const nodes = mapSkeleton([], shelf)
-    expect(nodes.map((d) => d.label)).toEqual(['Sai'])
-    expect(nodes[0]).toMatchObject({ count: 23, unit: 'sources' })
-    expect(nodes[0].concepts.map(child)).toEqual([
-      ['topic', '商業策略', shelfKey('Sai', '商業策略'), shelfKey('Sai', '商業策略'), 3],
-      ['topic', '檢索', shelfKey('Sai', '檢索'), shelfKey('Sai', '檢索'), 2],
-    ])
-    expect(JSON.stringify(nodes)).not.toContain('直接放的檔')
-    expect(JSON.stringify(nodes)).not.toContain('未分類')
-  })
-
-  it('keeps one domain when a shelf and a formal domain share a name, and keeps a same-name topic and concept', () => {
+  it('joins the Library to the knowledge index by region id, not by name', () => {
     const nodes = mapSkeleton([
-      { id: 'dom-sai', label: 'Sai', count: 1, concepts: [{ id: 'c-old', label: '檢索', n: 4 }, { id: 'c-keep', label: '另一概念', n: 1 }] },
-      { id: 'dom-other', label: '另一領域', count: 1, concepts: [{ id: 'c2', label: '一個概念', n: 1 }] },
-    ], shelf)
-    expect(nodes.map((d) => [d.id, d.label])).toEqual([['dom-sai', 'Sai'], ['dom-other', '另一領域']])
-    const sai = nodes[0]
-    expect(sai.unit).toBe('sources')
-    expect(sai.count).toBe(23)
-    expect(sai.concepts.map(child)).toEqual([
-      ['topic', '商業策略', shelfKey('Sai', '商業策略'), shelfKey('Sai', '商業策略'), 3],
-      ['topic', '檢索', shelfKey('Sai', '檢索'), shelfKey('Sai', '檢索'), 2],
-      ['concept', '檢索', 'c-old', null, 4],
-      ['concept', '另一概念', 'c-keep', null, 1],
-    ])
-    expect(nodes[1].unit).toBe('concepts')
-    expect(nodes[1].concepts.map(child)).toEqual([
-      ['concept', '一個概念', 'c2', null, 1],
-    ])
+      { id: 'dom_sys', label: '顯示名', count: 1, concepts: [{ id: 'c1', label: '概念', n: 4 }] },
+      { id: 'dom_run', label: '系統', count: 2, concepts: [] },
+    ], tree)
+    expect(nodes.map((d) => [d.id, d.label, d.count, d.unit])).toEqual([['dom_sys', '顯示名', 3, 'sources'], ['dom_run', '系統', 1, 'sources']])
+    expect(nodes[0].concepts).toEqual([{ kind: 'concept', id: 'c1', label: '概念', n: 4 }])
   })
 
-  it('projects a concept on its own id when no shelf shares the domain', () => {
-    const nodes = mapSkeleton(
-      [{ id: 'dom', label: '領域', count: 1, concepts: [{ id: 'c-only', label: '檢索', n: 3 }] }],
-      { domains: [] },
-    )
-    expect(nodes.map((d) => [d.id, d.label, d.unit])).toEqual([['dom', '領域', 'concepts']])
-    expect(nodes[0].concepts.map(child)).toEqual([
-      ['concept', '檢索', 'c-only', null, 3],
-    ])
-  })
-
-  it('keeps every same-name pair when several topics and concepts share labels', () => {
-    const labels = ['甲', '乙', '丙']
-    const nodes = mapSkeleton(
-      [{
-        id: 'dom', label: '領域', count: 3,
-        concepts: labels.map((label, i) => ({ id: `c${i}`, label, n: i + 1 })),
-      }],
-      {
-        domains: [{
-          domain: '領域', count: 9,
-          topics: labels.map((topic, i) => ({ topic, count: (i + 1) * 10 })),
-        }],
-      },
-    )
-    expect(nodes).toHaveLength(1)
-    expect(nodes[0].id).toBe('dom')
-    expect(nodes[0].concepts.map(child)).toEqual([
-      ['topic', '甲', shelfKey('領域', '甲'), shelfKey('領域', '甲'), 10],
-      ['topic', '乙', shelfKey('領域', '乙'), shelfKey('領域', '乙'), 20],
-      ['topic', '丙', shelfKey('領域', '丙'), shelfKey('領域', '丙'), 30],
-      ['concept', '甲', 'c0', null, 1],
-      ['concept', '乙', 'c1', null, 2],
-      ['concept', '丙', 'c2', null, 3],
-    ])
+  it('adds a region the index lacks, skips a region with no source and never draws 未歸屬', () => {
+    const empty: RegionRef = { id: 'dom_empty', name: '空' }
+    const nodes = mapSkeleton([{ id: 'dom_c', label: '只有概念', count: 2, concepts: [] }], { ...tree, regions: [...tree.regions, { region: empty, ...group(0) }] })
+    expect(nodes.map((d) => [d.id, d.unit, d.count])).toEqual([['dom_c', 'concepts', 2], ['dom_sys', 'sources', 3], ['dom_run', 'sources', 1]])
+    expect(JSON.stringify(nodes)).not.toContain('未歸屬')
   })
 
   it('stays empty when the library and the concepts are both empty', () => {
     expect(mapSkeleton([], null)).toEqual([])
-    expect(mapSkeleton([], { domains: [] })).toEqual([])
-  })
-})
-
-describe('shelf route and topic registry id stay different jobs', () => {
-  const TPC = 'tpc_keep'
-  const CONCEPT = 'c-price'
-
-  const shelfOf = (domain: string, topic: string, topicId: string | null): LibraryTree => ({
-    domains: [{ domain, count: 2, topics: [{ topic, count: 2, topic_id: topicId }] }],
-  })
-
-  const project = (
-    libraryDomain: string,
-    topic: string,
-    topicId: string | null,
-    knowledge: { label: string; shelfLabel?: string },
-  ) => mapSkeleton([
-    {
-      id: 'dom-price',
-      label: knowledge.label,
-      ...(knowledge.shelfLabel ? { shelfLabel: knowledge.shelfLabel } : {}),
-      count: 1,
-      concepts: [{ id: CONCEPT, label: '方案', n: 1 }],
-    },
-  ], shelfOf(libraryDomain, topic, topicId))
-
-  const row = (nodes: ReturnType<typeof mapSkeleton>) => {
-    const topics = nodes.flatMap((d) => d.concepts.filter((c) => c.kind === 'topic'))
-    const concepts = nodes.flatMap((d) => d.concepts.filter((c) => c.kind === 'concept'))
-    const topic = topics[0]
-    return {
-      domainIds: nodes.map((d) => d.id),
-      labels: nodes.map((d) => d.label),
-      topicId: topic?.id ?? null,
-      route: topic?.kind === 'topic' ? topic.shelf : null,
-      topicLabel: topic?.label ?? null,
-      conceptIds: concepts.map((c) => c.id),
-      sameNamePairs: nodes.flatMap((d) => d.concepts).filter((c) => c.label === '方案').map((c) => c.kind),
-      mapMentionsRegistryId: JSON.stringify(nodes).includes(TPC),
-    }
-  }
-
-  it('keeps tpc_ off the map while the route follows the current shelf names', () => {
-    const before = row(project('定價', '方案', TPC, { label: '定價' }))
-    const displayName = row(project('定價', '方案', TPC, { label: '顯示名', shelfLabel: '定價' }))
-    const topicRenamed = row(project('定價', '價格', null, { label: '定價' }))
-    const domainMoved = row(project('商業', '方案', TPC, { label: '定價' }))
-    const pricePlan = shelfKey('定價', '方案')
-    const priceNew = shelfKey('定價', '價格')
-    const tradePlan = shelfKey('商業', '方案')
-
-    expect([before, displayName, topicRenamed, domainMoved]).toEqual([
-      {
-        domainIds: ['dom-price'],
-        labels: ['定價'],
-        topicId: pricePlan,
-        route: pricePlan,
-        topicLabel: '方案',
-        conceptIds: [CONCEPT],
-        sameNamePairs: ['topic', 'concept'],
-        mapMentionsRegistryId: false,
-      },
-      {
-        domainIds: ['dom-price'],
-        labels: ['顯示名'],
-        topicId: pricePlan,
-        route: pricePlan,
-        topicLabel: '方案',
-        conceptIds: [CONCEPT],
-        sameNamePairs: ['topic', 'concept'],
-        mapMentionsRegistryId: false,
-      },
-      {
-        domainIds: ['dom-price'],
-        labels: ['定價'],
-        topicId: priceNew,
-        route: priceNew,
-        topicLabel: '價格',
-        conceptIds: [CONCEPT],
-        sameNamePairs: ['concept'],
-        mapMentionsRegistryId: false,
-      },
-      {
-        domainIds: ['dom-price', domainKey('商業')],
-        labels: ['定價', '商業'],
-        topicId: tradePlan,
-        route: tradePlan,
-        topicLabel: '方案',
-        conceptIds: [CONCEPT],
-        sameNamePairs: ['concept', 'topic'],
-        mapMentionsRegistryId: false,
-      },
-    ])
-    for (const key of [pricePlan, priceNew, tradePlan]) {
-      expect(key.includes(':') || key.includes('/')).toBe(false)
-      expect(encodeURIComponent(key).includes('/')).toBe(false)
-    }
-  })
-
-  it('resolves the current shelf and still decodes a previous shelf link', () => {
-    const moved = shelfOf('商業', '方案', TPC)
-    expect(findShelf(moved, shelfKey('商業', '方案'))).toMatchObject({ domain: '商業', topic: '方案', count: 2 })
-    expect(findShelf(moved, shelfKey('定價', '方案'))).toMatchObject({ domain: '定價', topic: '方案', count: 0 })
-    const renamed = shelfOf('定價', '價格', null)
-    expect(findShelf(renamed, shelfKey('定價', '價格'))).toMatchObject({ domain: '定價', topic: '價格', count: 2 })
-    expect(findShelf(renamed, shelfKey('定價', '方案'))).toMatchObject({ domain: '定價', topic: '方案', count: 0 })
-    const slash = '課/週:章'
-    expect(findShelf(shelfOf('定價', slash, TPC), shelfKey('定價', slash))?.topic).toBe(slash)
-  })
-
-  it('draws no topic when the topic name is blank', () => {
-    const nodes = mapSkeleton([], { domains: [{ domain: '定價', count: 1, topics: [{ topic: '', count: 1 }] }] })
-    expect(nodes.map((d) => d.label)).toEqual(['定價'])
-    expect(nodes[0].concepts).toEqual([])
+    expect(mapSkeleton([], { regions: [], unplaced: group(0) })).toEqual([])
   })
 })

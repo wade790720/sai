@@ -1,32 +1,44 @@
 /**
- * Library catalog (KNOWLEDGE-LIBRARY-002). Pure: the runtime stays in runtimeApi.
+ * The Library's types. Pure: the runtime stays in runtimeApi.
  *
- * A shelf is domain, then topic, then the source. A topic label may contain
- * slashes (`a/b/c` is one topic). The catalog the person sees is those two levels.
+ * The Library and the star map share one classification: regions and placements (ADR-126).
+ * A source's primary region is derived by the runtime; an unplaced source is in 未歸屬,
+ * a display group that is never stored.
  */
 
-export interface LibraryTopic {
-  topic: string
-  count: number
-  /** The claim store's topic id; null while the topic has no claim yet (ADR-112). */
-  topic_id?: string | null
-  /** SAI-353: current refined documents on this shelf vs source count. */
-  refined?: { done: number; total: number }
+/** A region (`DomainCandidate`, id `dom_…`) as the Library names it. */
+export interface RegionRef {
+  id: string
+  name: string
 }
 
-export interface LibraryDomain {
-  domain: string
+/** One Library block: the sources whose primary region it is, in arrival order. */
+export interface LibraryGroup {
+  /** Document roots, so a source with several versions counts once. */
   count: number
-  topics: LibraryTopic[]
-  /** Sources directly under the domain, without a topic (Owner 2026-10-28). */
-  direct_sources?: { id: string; title: string }[]
+  sourceIds: string[]
+  refined: { done: number; total: number }
 }
 
+export interface RegionGroup extends LibraryGroup {
+  region: RegionRef
+}
+
+/** GET /v1/library: region groups, most sources first, then the 未歸屬 group. */
 export interface LibraryTree {
-  domains: LibraryDomain[]
+  regions: RegionGroup[]
+  unplaced: LibraryGroup
 }
 
-export interface LibrarySource {
+/** Where a source sits: its primary region (null = 未歸屬) and the other regions it also appears in. */
+export interface SourcePlace {
+  primary_region: RegionRef | null
+  also_in: RegionRef[]
+  /** 來源資料夾: the folder it was imported from, a fact about the original. '' when there is none. */
+  source_folder: string
+}
+
+export interface LibrarySource extends SourcePlace {
   id: string
   /** The display name: the Owner-approved one, else the source's own title. */
   title: string
@@ -35,12 +47,47 @@ export interface LibrarySource {
   imported_at: string | null
   active: boolean
   citation_count: number
-  domain: string
-  topic: string
   /** The keys a Knowledge object cites this source by: its id, and for an upload its folder key. */
   refs?: string[]
   /** SAI-353: current refined document for this source, when one exists. */
   refined?: { id: string; stale: boolean; status?: string } | null
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function regionRef(value: unknown): RegionRef | null {
+  return isRecord(value) && typeof value.id === 'string' && value.id ? { id: value.id, name: String(value.name ?? value.id) } : null
+}
+
+/** The response of GET /v1/library as the screens use it. Throws on a shape the screens cannot trust. */
+export function parseLibraryTree(body: unknown): LibraryTree {
+  if (!isRecord(body) || !Array.isArray(body.groups)) throw new Error('library tree: no groups')
+  const regions: RegionGroup[] = []
+  let unplaced: LibraryGroup = { count: 0, sourceIds: [], refined: { done: 0, total: 0 } }
+  for (const row of body.groups) {
+    if (!isRecord(row) || !Array.isArray(row.sources)) throw new Error('library tree: bad group')
+    const refined = isRecord(row.refined) ? row.refined : {}
+    const group: LibraryGroup = {
+      count: Number(row.count) || 0,
+      sourceIds: row.sources.flatMap((s) => (isRecord(s) && typeof s.id === 'string' ? [s.id] : [])),
+      refined: { done: Number(refined.done) || 0, total: Number(refined.total) || 0 },
+    }
+    if (row.region_id === null || row.region_id === undefined) unplaced = group
+    else if (typeof row.region_id === 'string' && row.region_id) regions.push({ ...group, region: { id: row.region_id, name: String(row.name ?? row.region_id) } })
+    else throw new Error('library tree: bad region id')
+  }
+  return { regions, unplaced }
+}
+
+/** A source row or page from the runtime, with its place filled in so the screens never meet a missing field. */
+export function withPlace<T extends object>(row: T): T & SourcePlace {
+  const r = row as T & Partial<Record<keyof SourcePlace, unknown>>
+  return {
+    ...row,
+    primary_region: regionRef(r.primary_region),
+    also_in: Array.isArray(r.also_in) ? r.also_in.map(regionRef).filter((x): x is RegionRef => x !== null) : [],
+    source_folder: typeof r.source_folder === 'string' ? r.source_folder : '',
+  }
 }
 
 export interface LibraryGrown {
@@ -74,7 +121,7 @@ export interface LibraryRevision {
   restored_from?: string
 }
 
-export interface LibraryPage {
+export interface LibraryPage extends SourcePlace {
   id: string
   title: string
   original_title?: string
@@ -95,59 +142,13 @@ export interface LibraryPage {
   candidates: LibraryGrown[]
   citation_count: number
   figures: LibraryFigure[]
-  domain: string | null
-  topic: string | null
-  by: string | null
   active: boolean
   imported_at: string | null
   aliases?: string[]
 }
 
-/** The shelf Sai uses when a source has no domain placement. The label is data, not a translation. */
-export const UNCLASSIFIED = '未分類'
-
-/** The catalog is two levels. A slash inside a topic stays inside that one row. */
-export function catalogLevels(tree: LibraryTree): { domain: string; topic: string }[] {
-  const rows: { domain: string; topic: string }[] = []
-  for (const domain of tree.domains) {
-    for (const topic of domain.topics) rows.push({ domain: domain.domain, topic: topic.topic })
-  }
-  return rows
-}
-
-/** Domain, then topic, then the source. Null when that shelf is not in the tree. */
-export function stepsToSource(tree: LibraryTree, source: { domain: string; topic: string; id: string }): string[] | null {
-  const domain = tree.domains.find((item) => item.domain === source.domain)
-  const topic = domain?.topics.find((item) => item.topic === source.topic)
-  if (!domain || !topic) return null
-  return [domain.domain, topic.topic, source.id]
-}
-
-export function toggleCollapsed(closed: ReadonlySet<string>, domain: string): Set<string> {
-  const next = new Set(closed)
-  if (next.has(domain)) next.delete(domain)
-  else next.add(domain)
-  return next
-}
-
-/** The other sources on this source's shelf. */
-export function sameTopicOthers(
-  sources: readonly LibrarySource[],
-  page: { id: string; domain: string | null; topic: string | null },
-): LibrarySource[] {
-  if (!page.domain || !page.topic) return []
-  return sources.filter((source) => source.id !== page.id && source.domain === page.domain && source.topic === page.topic)
-}
-
 export function searchQuery(raw: string): string {
   return raw.trim()
-}
-
-/** The calendar day of an ISO timestamp, or nothing when it is not one. */
-export function importedDay(iso: string | null): string {
-  if (!iso) return ''
-  const day = iso.slice(0, 10)
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : ''
 }
 
 /** LIBRARY-EVIDENCE-001. What a local quote check found; never "verified true". */
@@ -277,18 +278,4 @@ export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>):
     region: Boolean(proposal.to.new_region) || (proposal.to.region_id !== null && proposal.to.region_id !== proposal.from.region_id),
     title: proposal.from.title !== proposal.to.title,
   }
-}
-
-/** Remove decided proposals from the list the person sees. */
-export function withoutDecided(list: readonly LibraryProposal[], decided: ReadonlySet<string>): LibraryProposal[] {
-  return list.filter((item) => !decided.has(item.id))
-}
-
-/**
- * The note under the source list when it is empty. A search with no hits says
- * so. An empty shelf says nothing here: the tree already says it, with the hint.
- */
-export function sourceListNote(query: string, shelfEmpty: boolean): 'library.noMatch' | 'library.empty' | null {
-  if (query) return 'library.noMatch'
-  return shelfEmpty ? null : 'library.empty'
 }

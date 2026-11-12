@@ -1,27 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
   runtimeLibraryDecide, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs,
-  runtimeLibraryJobStart, runtimeLibraryOrder, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
+  runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
   runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
-  runtimeLibraryShelf, runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
+  runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
   type RefinePreview, type RefinedDocument, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
   JOB_PHASES, grownLabel, jobActive, jobNeedsNewRun, jobPhase, jobReasonKey, jobRetryable, proposalChanges, providerErrorKey,
   quoteLocator, reasonKey, searchQuery,
-  type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource,
+  type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
 } from '../../sai-home/knowledge/library/model'
-import { OriginalBody } from '../../sai-home/knowledge/library/OriginalMarkdown'
-import { OrderGrip } from '../../sai-home/knowledge/library/OrderGrip'
-import { dropTarget, moved, placeErrorKey, useDraftRows } from '../../sai-home/knowledge/library/shelfGesture'
+import { OriginalBody } from './OriginalMarkdown'
 import {
-  ESSENCE_TAG, EVIDENCE, catalog, essenceCallCeiling, essenceState, findShelf, monthDay, needs, onShelf, recent, searchLine,
-  shelfKey, shelfOfSource, sourceIdOf, sourceKey, stagedRunId, totals, type LibraryRoute, type Shelf, type ShelfRow, type Spine,
+  ESSENCE_TAG, EVIDENCE, UNPLACED_KEY, byFolder, essenceCallCeiling, essenceState, findPlace, inPlace, monthDay, needs, placeOf, recent,
+  routeId, routeKey, searchLine, stagedRunId, totals, type LibraryRoute, type Place,
 } from './model'
 import type { LibraryStore } from './useLibraryData'
 import { MockBlock } from '../mock'
@@ -33,13 +31,18 @@ type Ask = (source: { id: string; title: string; summary: string }) => void
 
 export interface LibraryContext {
   lib: LibraryStore
-  /** Star-map domain names, so a shelf can link to the same domain there. */
+  /** Region ids drawn on the star map, so a region page can open the same region there. */
   atlas: ReadonlySet<string>
   onAsk: Ask
 }
 
+/** Rows a Library home block shows before 「全部」 opens the region page. */
+const ROWS_PER_BLOCK = 8
+
 const kindLabel = (t: TFunction, kind: string | null) =>
   t(kind ? `library.kind.${kind}` : 'library.kind.FILE', { defaultValue: t('library.kind.FILE') })
+
+const placeName = (t: TFunction, place: Pick<Place, 'region'>) => place.region?.name ?? t('library.unplaced')
 
 /** The library screen for one route, drawn into the element the engine gave. */
 export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; route: LibraryRoute; ctx: LibraryContext; onDrawn: () => void }) {
@@ -50,7 +53,7 @@ export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; 
     watch.observe(host, { childList: true, subtree: true })
     return () => { watch.disconnect(); cancelAnimationFrame(frame) }
   }, [host, onDrawn])
-  const screen = route.view === 'shelf' ? <ShelfScreen key={route.shelf ?? ''} shelfKey={route.shelf} ctx={ctx} />
+  const screen = route.view === 'shelf' ? <RegionScreen key={route.shelf ?? ''} placeKey={route.shelf} ctx={ctx} />
     : route.view === 'src' ? <SourceScreen key={route.source ?? ''} sourceKey={route.source} ctx={ctx} />
     : route.view === 'refined' ? <RefinedScreen key={route.refined ?? ''} refinedId={route.refined ?? null} />
     : route.view === 'intake' ? <IntakeScreen ctx={ctx} />
@@ -71,16 +74,17 @@ function SourceRow({ s }: { s: LibrarySource }) {
   const day = monthDay(s.imported_at)
   const refined = s.refined
   return (
-    <button type="button" className="lrow" data-go={`src:${sourceKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
+    <button type="button" className="lrow" data-go={`src:${routeKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
       <span className="lt">
         <b>{s.title}</b>
         <small>
           {kindLabel(t, s.source_kind)}
+          {s.source_folder && ` · ${s.source_folder}`}
           {day && ` · ${t('library.src.importedOn', { day })}`}
           {s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}
           {refined && !refined.stale
             ? ` · ${t('library.src.refined')}`
-            : ` · ${t('library.src.unrevised')}`}
+            : ` · ${t('library.src.unrefined')}`}
         </small>
       </span>
       <span className={`lst ${s.active ? 'on' : 'stg'}`}>{s.active ? t('library.active') : t('library.staged')}</span>
@@ -88,8 +92,55 @@ function SourceRow({ s }: { s: LibrarySource }) {
   )
 }
 
-function Spines({ list }: { list: Spine[] }) {
-  return <span className="spines" aria-hidden="true">{list.map((s, i) => <i key={i} className={s.active ? '' : 'stg'} style={{ height: `${s.h}px` }} />)}</span>
+/** 「移到區域」: one Owner placement. Lists only the regions that exist now; the current one is not offered. */
+function MoveToRegion({ source, regions, onMoved }: {
+  source: Pick<LibrarySource, 'id' | 'title' | 'primary_region'>
+  regions: readonly RegionRef[]
+  onMoved: () => void
+}) {
+  const { t } = useTranslation('saiShell')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [choice, setChoice] = useState('')
+  const others = regions.filter((r) => r.id !== source.primary_region?.id)
+  if (!others.length) return null
+  const move = async (regionId: string) => {
+    if (!regionId) return
+    setBusy(true); setFailed(null)
+    try {
+      await runtimeLibraryMoveRegion(source.id, regionId)
+      // Cleared at once, so the button cannot send the same move again while the screens reload.
+      setChoice('')
+      // The star map and every Library screen read the same placements, so both reload.
+      window.dispatchEvent(new Event('sai:library'))
+      onMoved()
+    } catch (err) {
+      setFailed(err instanceof RuntimeHttpError && err.code === 'region_not_found' ? 'library.move.gone' : 'library.move.failed')
+    } finally { setBusy(false) }
+  }
+  return (
+    <span className="lmove">
+      {/* Arrow keys change a closed select in some browsers, so choosing alone never moves the source. */}
+      <select data-testid="v85-move-region" aria-label={t('library.move.label', { title: source.title })} value={choice} disabled={busy}
+        onChange={(e) => setChoice(e.target.value)}>
+        <option value="">{t('library.move.menu')}</option>
+        {others.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select>
+      <button type="button" className="opt" data-testid="v85-move-go" aria-label={t('library.move.goLabel', { title: source.title })} disabled={busy || !choice} onClick={() => void move(choice)}>{t('library.move.go')}</button>
+      {failed && <span className="lerr" role="alert">{t(failed)}</span>}
+    </span>
+  )
+}
+
+/** Source rows of one place; with `regions`, each row has 「移到區域」. */
+function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void }) {
+  return (
+    <div className="lrows">
+      {list.map((s) => regions
+        ? <div key={s.id} className="lrow-line"><SourceRow s={s} /><MoveToRegion source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
+        : <SourceRow key={s.id} s={s} />)}
+    </div>
+  )
 }
 
 function EssenceTag({ essence }: { essence: EssenceResult | null | undefined }) {
@@ -99,7 +150,9 @@ function EssenceTag({ essence }: { essence: EssenceResult | null | undefined }) 
   return <span className={`etag ${tone}`}>{t(label)}</span>
 }
 
-/* ───────── 圖書館首頁 ───────── */
+const regionsOf = (tree: LibraryTree) => tree.regions.map((g) => g.region)
+
+/* ───────── 檔案庫首頁 ───────── */
 
 function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | null }) {
   const { t, i18n } = useTranslation('saiShell')
@@ -121,7 +174,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   }, [q])
 
   const ready = lib.tree !== null && lib.sources !== null
-  // From the star map: open on that domain's shelves.
+  // From the star map: open on that region's block.
   useLayoutEffect(() => {
     if (!ready || !domain) return
     root.current?.querySelector(`[data-dom="${CSS.escape(domain)}"]`)?.scrollIntoView({ block: 'start' })
@@ -131,39 +184,44 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   const tree = lib.tree
   const sources = lib.sources
   const all = totals(tree, sources)
-  const rows = catalog(tree, sources)
-  const staged = sources.filter((s) => !s.active).length
-  const shelves = rows.flatMap((d) => d.shelves)
   const need = needs({
-    staged,
+    staged: sources.filter((s) => !s.active).length,
     proposals: lib.proposals.length,
-    essences: shelves.filter((s) => lib.essences.has(s.topic)).map((s) => ({ shelf: s, essence: lib.essences.get(s.topic) ?? null })),
+    essences: tree.regions.filter((g) => lib.essences.has(g.region.name))
+      .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.name) ?? null })),
   }, t)
+  const unplaced = inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id)))
 
   return (
     <div ref={root} data-testid="v85-lib-home">
       <Header />
       <div className="libstats" data-testid="v85-lib-stats">
-        <span><b>{all.sources}</b> {t('library.home.stat.sources', { count: all.sources })}</span><span><b>{all.domains}</b> {t('library.home.stat.domains', { count: all.domains })}</span><span><b>{all.shelves}</b> {t('library.home.stat.topics', { count: all.shelves })}</span>
+        <span><b>{all.sources}</b> {t('library.home.stat.sources', { count: all.sources })}</span>
+        <span><b>{all.regions}</b> {t('library.home.stat.regions', { count: all.regions })}</span>
+        <span><b>{all.unplaced}</b> {t('library.home.stat.unplaced', { count: all.unplaced })}</span>
         <span><b>{all.cited.toLocaleString(i18n.language)}</b> {t('library.home.stat.cited', { count: all.cited })}</span>
       </div>
-      <div className="libsearch" data-n="libsearch">
-        <svg className="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
-        <input id="libq" data-testid="v85-lib-search" placeholder={t('library.home.searchPlaceholder')} aria-label={t('library.search')} autoComplete="off" value={query}
-          onChange={(e) => setQuery(e.target.value)} />
-      </div>
-      {q && hits !== null && (
-        <div className="lres" data-testid="v85-lib-results">
-          {hits === 'failed'
-            ? <p className="lnone" role="alert">{t('library.home.searchFailed')}</p>
-            : <>
-              <p className="meta" data-testid="v85-lib-search-meta" data-fallback={hits.search?.fallback ?? ''}>{searchLine(hits.sources.length, hits.search, t)}</p>
-              {hits.sources.length
-                ? <div className="lrows">{hits.sources.slice(0, 8).map((s) => <SourceRow key={s.id} s={s} />)}</div>
-                : <p className="lnone">{t('library.home.noHits')}</p>}
-            </>}
-        </div>
-      )}
+      {sources.length === 0
+        ? <div className="lconsent" data-testid="v85-lib-empty"><p>{t('library.home.empty')}</p></div>
+        : <>
+          <div className="libsearch" data-n="libsearch">
+            <svg className="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
+            <input id="libq" data-testid="v85-lib-search" placeholder={t('library.home.searchPlaceholder')} aria-label={t('library.search')} autoComplete="off" value={query}
+              onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {q && hits !== null && (
+            <div className="lres" data-testid="v85-lib-results">
+              {hits === 'failed'
+                ? <p className="lnone" role="alert">{t('library.home.searchFailed')}</p>
+                : <>
+                  <p className="meta" data-testid="v85-lib-search-meta" data-fallback={hits.search?.fallback ?? ''}>{searchLine(hits.sources.length, hits.search, t)}</p>
+                  {hits.sources.length
+                    ? <SourceRows list={hits.sources.slice(0, 8)} />
+                    : <p className="lnone">{t('library.home.noHits')}</p>}
+                </>}
+            </div>
+          )}
+        </>}
       <h3 className="sh">{t('library.home.needHeading')}</h3>
       <div className="libneed" data-n="libneed" data-testid="v85-lib-need">
         {need.length
@@ -172,24 +230,44 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       </div>
       <RetrievalConsent />
       <LibraryClaims title={(id) => lib.source(id)?.title ?? id} />
-      <h3 className="sh" data-n="lshelves">{t('library.home.shelves')}</h3>
-      {rows.length === 0 && <p className="lnone">{t('library.home.emptyShelves')}</p>}
-      {rows.map((d) => (
-        <section key={d.key} className="ldom" data-dom={d.key} data-testid="v85-lib-domain">
+      <h3 className="sh" data-n="lshelves">{t('library.home.regions')}</h3>
+      {tree.regions.length === 0 && sources.length > 0 && <p className="lnone">{t('library.home.noRegions')}</p>}
+      {tree.regions.map((g) => {
+        const key = routeKey(g.region.id)
+        const list = inPlace(sources, g.region)
+        return (
+          <section key={g.region.id} className="ldom" data-dom={key} data-testid="v85-lib-region" data-region-id={g.region.id}>
+            <div className="ldh">
+              <button type="button" className="nm" data-go={`shelf:${key}`}><b>{g.region.name}</b></button><span className="n">{t('library.count.sources', { count: g.count })}</span>
+              <EssenceTag essence={lib.essences.get(g.region.name)} />
+              {atlas.has(g.region.id) && <button type="button" className="lnk" data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</button>}
+            </div>
+            {list.length
+              ? <SourceRows list={list.slice(0, ROWS_PER_BLOCK)} />
+              : <p className="lnone">{t('library.region.noSources')}</p>}
+            {list.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</button>}
+          </section>
+        )
+      })}
+      {unplaced.length > 0 && (
+        <section className="ldom" data-dom={UNPLACED_KEY} data-testid="v85-lib-unplaced">
           <div className="ldh">
-            <b>{d.domain}</b><span className="n">{t('library.count.sources', { count: d.count })}</span>
-            {atlas.has(d.domain) && <a className="lnk" data-go={`atlas:${encodeURIComponent(d.domain)}`}>{t('library.home.onMap')}</a>}
+            <button type="button" className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></button><span className="n">{t('library.count.sources', { count: unplaced.length })}</span>
           </div>
-          <TopicList domain={d.domain} shelves={d.shelves} essences={lib.essences} refresh={lib.refresh} />
-          {d.direct.map((x) => (
-            <button key={x.id} type="button" className="ltop" data-go={`src:${sourceKey(x.id)}`}>
-              <span className="nm">{x.title}</span><span /><span /><span className="cnt">{t('library.home.sourceArrow')}</span>
-            </button>
+          <p className="why">{t('library.home.unplacedNote')}</p>
+          {byFolder(unplaced).map(({ folder, sources: rows }) => (
+            <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
+              <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
+              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
+            </div>
           ))}
+          {unplaced.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</button>}
         </section>
-      ))}
-      <h3 className="sh">{t('library.home.recent')}</h3>
-      <div className="lrows">{recent(sources).map((s) => <SourceRow key={s.id} s={s} />)}</div>
+      )}
+      {sources.length > 0 && <>
+        <h3 className="sh">{t('library.home.recent')}</h3>
+        <SourceRows list={recent(sources)} />
+      </>}
     </div>
   )
 }
@@ -203,220 +281,63 @@ function Header() {
   </>
 }
 
-function TopicList({ domain, shelves, essences, refresh }: {
-  domain: string
-  shelves: ShelfRow[]
-  essences: LibraryStore['essences']
-  refresh: () => void
-}) {
-  const { t } = useTranslation('saiShell')
-  const [failed, setFailed] = useState(false)
-  const sig = shelves.map((s) => `${s.key}:${s.count}`).join('\0')
-  const draft = useDraftRows(shelves, sig)
-  const rows = draft.rows
+/* ───────── 區域頁（未歸屬也用這頁） ───────── */
 
-  const move = async (from: number, to: number) => {
-    const next = moved(rows, from, to)
-    if (!next) return
-    draft.replace(next)
-    setFailed(false)
-    try {
-      await runtimeLibraryOrder({ kind: 'topics', domain, ids: next.map((s) => s.topic) })
-    } catch {
-      draft.revert()
-      setFailed(true)
-      return
-    }
-    refresh()
-  }
-
-  const drag = (from: number, x: number, y: number) => {
-    const hit = dropTarget(x, y, 'topics')
-    if (hit?.kind === 'index' && hit.domain === domain) void move(from, hit.index)
-  }
-
-  return (
-    <>
-      {rows.map((s, i) => (
-        <div key={s.key} className="ltop-row" data-order-index={i} data-order-kind="topics" data-order-domain={domain}>
-          <OrderGrip index={i} count={rows.length} label={t('library.reorder')} testId="v85-topic-grip" onMove={move} onDrag={drag} />
-          <button type="button" className="ltop" data-go={`shelf:${s.key}`} data-testid="v85-lib-shelf" data-topic={s.topic}>
-            <span className="nm">{s.topic || domain}</span>
-            <Spines list={s.spines} /><EssenceTag essence={essences.get(s.topic)} /><span className="cnt">{t('library.count.sources', { count: s.count })}</span>
-          </button>
-        </div>
-      ))}
-      {failed && <p className="lerr" role="alert">{t('library.orderFailed')}</p>}
-    </>
-  )
-}
-
-/* ───────── 書架 ───────── */
-
-function ShelfScreen({ shelfKey, ctx }: { shelfKey: string | null; ctx: LibraryContext }) {
+function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib, atlas } = ctx
-  const [picked, setPicked] = useState<string | null>(null)
-  const [orderError, setOrderError] = useState(false)
-  const [placeError, setPlaceError] = useState<string | false>(false)
   if (!lib.tree || !lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
-  const shelf = findShelf(lib.tree, shelfKey)
-  if (!shelf) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.shelf.notFound')}</p><a className="lnk" data-go="doc:lib">{t('library.shelf.back')}</a></>
-  const domain = lib.tree.domains.find((d) => d.domain === shelf.domain)
-  const list = onShelf(lib.sources, shelf)
+  const place = findPlace(lib.tree, placeKey)
+  if (!place) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.region.notFound')}</p><button type="button" className="lnk" data-go="doc:lib">{t('library.region.back')}</button></>
+  const list = inPlace(lib.sources, place.region, new Set(lib.tree.regions.map((g) => g.region.id)))
   const active = list.filter((s) => s.active).length
   const cited = list.reduce((n, s) => n + s.citation_count, 0)
-
-  const place = async (id: string, nextDomain: string, nextTopic: string) => {
-    const source = lib.sources?.find((s) => s.id === id)
-    if (!source || (source.domain === nextDomain && (source.topic ?? '') === nextTopic)) {
-      setPicked(null)
-      return
-    }
-    setPlaceError(false)
-    try {
-      await runtimeLibraryShelf(id, { domain: nextDomain, topic: nextTopic })
-      setPicked(null)
-      lib.refresh()
-    } catch (err) {
-      const code = err instanceof RuntimeHttpError ? err.code : null
-      setPlaceError(placeErrorKey(code))
-    }
-  }
+  const regions = regionsOf(lib.tree)
+  const name = placeName(t, place)
 
   return (
-    <div data-testid="v85-lib-shelf-page" data-topic={shelf.topic}>
-      <div className="over">{t('library.paneLibrary')} · {shelf.domain}</div>
-      <h1 className="ttl">{shelf.topic || shelf.domain}</h1>
-      <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.shelf.allActive') : t('library.shelf.someActive', { count: active })} · {t('library.shelf.cited', { count: cited })}</div>
-      {atlas.has(shelf.domain) && <div className="libacts"><a className="lnk" data-go={`atlas:${encodeURIComponent(shelf.domain)}`}>{t('library.shelf.onMap')}</a></div>}
-      {shelf.topic && <Essence shelf={shelf} count={list.length} ctx={ctx} />}
-      {shelf.topic && <TopicRecord shelf={shelf} topicId={domain?.topics.find((row) => row.topic === shelf.topic)?.topic_id ?? null} ctx={ctx} />}
+    <div data-testid="v85-lib-region-page" data-region-id={place.region?.id ?? ''}>
+      <div className="over">{t('library.paneLibrary')}</div>
+      <h1 className="ttl">{name}</h1>
+      <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
+      {place.region && atlas.has(place.region.id) && <div className="libacts"><button type="button" className="lnk" data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</button></div>}
+      {/* shortcut: no run from here until SAI-383 keys the essence by region id; a saved one still shows. */}
+      {place.region && <Essence name={place.region.name} count={list.length} ctx={ctx} readOnly />}
+      {place.region && <RegionRecord name={place.region.name} ctx={ctx} />}
       <section className="sec" data-n="lsrcs">
-        <h3>{t('library.shelf.sourcesHeading')}</h3>
-        <p className="why">{t('library.reorderHint')}</p>
-        {picked && <p className="why" role="status">{t('library.picked')}</p>}
-        <ShelfSources shelf={shelf} list={list} picked={picked} onPick={setPicked} onPlace={place} refresh={lib.refresh} onOrderError={setOrderError} />
-        {orderError && <p className="lerr" role="alert">{t('library.orderFailed')}</p>}
-        {placeError && <p className="lerr" role="alert">{t(placeError)}</p>}
-        <Directory tree={lib.tree} current={shelf} picked={picked} onPlace={place} />
+        <h3>{t('library.region.sourcesHeading')}</h3>
+        {!list.length && <p className="lnone">{t('library.region.noSources')}</p>}
+        {place.region
+          ? <SourceRows list={list} regions={regions} onMoved={lib.refresh} />
+          : byFolder(list).map(({ folder, sources: rows }) => (
+            <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
+              <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
+              <SourceRows list={rows} regions={regions} onMoved={lib.refresh} />
+            </div>
+          ))}
       </section>
     </div>
   )
 }
 
-function ShelfSources({ shelf, list, picked, onPick, onPlace, refresh, onOrderError }: {
-  shelf: Shelf
-  list: LibrarySource[]
-  picked: string | null
-  onPick: (id: string | null) => void
-  onPlace: (id: string, domain: string, topic: string) => void
-  refresh: () => void
-  onOrderError: (failed: boolean) => void
-}) {
-  const { t } = useTranslation('saiShell')
-  const sig = list.map((s) => `${s.id}:${s.title}`).join('\0')
-  const draft = useDraftRows(list, sig)
-  const rows = draft.rows
-
-  const move = async (from: number, to: number) => {
-    const next = moved(rows, from, to)
-    if (!next) return
-    draft.replace(next)
-    onOrderError(false)
-    try {
-      await runtimeLibraryOrder({ kind: 'sources', domain: shelf.domain, topic: shelf.topic, ids: next.map((s) => s.id) })
-    } catch {
-      draft.revert()
-      onOrderError(true)
-      return
-    }
-    refresh()
-  }
-
-  const drag = (from: number, x: number, y: number) => {
-    const hit = dropTarget(x, y, 'sources')
-    if (!hit) return
-    if (hit.kind === 'shelf') {
-      const id = rows[from]?.id
-      if (id) onPlace(id, hit.domain, hit.topic)
-      return
-    }
-    if (hit.domain === shelf.domain) void move(from, hit.index)
-  }
-
-  if (!rows.length) return <p className="lnone">{t('library.shelf.noSources')}</p>
-  return (
-    <div className="lrows">
-      {rows.map((s, i) => (
-        <div key={s.id} className={`lrow-line${picked === s.id ? ' is-picked' : ''}`} data-order-index={i} data-order-kind="sources" data-order-domain={shelf.domain}>
-          <OrderGrip index={i} count={rows.length} label={t('library.reorder')} testId="v85-source-grip" sourceId={s.id} pressed={picked === s.id}
-            onMove={move} onPick={() => onPick(picked === s.id ? null : s.id)} onDrag={drag} />
-          <SourceRow s={s} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Directory({ tree, current, picked, onPlace }: {
-  tree: NonNullable<LibraryStore['tree']>
-  current: Shelf
-  picked: string | null
-  onPlace: (id: string, domain: string, topic: string) => void
-}) {
-  const { t } = useTranslation('saiShell')
-  return (
-    <nav className="ldir" aria-label={t('library.tree')} data-testid="v85-lib-directory">
-      <p className="why">{t('library.directory')}</p>
-      {tree.domains.map((item) => (
-        <div key={item.domain}>
-          <p className="dom">{item.domain}</p>
-          {item.topics.map((row) => {
-            const here = item.domain === current.domain && row.topic === current.topic
-            return (
-              <button key={row.topic} type="button" data-testid="v85-drop-topic" data-drop-domain={item.domain} data-drop-topic={row.topic}
-                data-go={picked || here ? undefined : `shelf:${shelfKey(item.domain, row.topic)}`}
-                disabled={here}
-                onClick={() => { if (picked && !here) onPlace(picked, item.domain, row.topic) }}>
-                {row.topic}
-              </button>
-            )
-          })}
-          <button type="button" data-testid="v85-drop-direct" data-domain={item.domain} data-drop-domain={item.domain} data-drop-topic=""
-            onClick={() => { if (picked) onPlace(picked, item.domain, '') }}>
-            {t('library.noTopic')}
-          </button>
-        </div>
-      ))}
-    </nav>
-  )
-}
-
-/** A new essence run writes a version and may propose claims, so both reload when its time changes. */
-function TopicRecord({ shelf, topicId, ctx }: { shelf: Shelf; topicId: string | null; ctx: LibraryContext }) {
+/** The region's summary versions and claims. A new essence run writes a version and may propose claims, so both reload when its time changes. */
+function RegionRecord({ name, ctx }: { name: string; ctx: LibraryContext }) {
   const { i18n } = useTranslation('saiShell')
-  const stamp = ctx.lib.essences.get(shelf.topic)?.at ?? undefined
-  const seen = useRef(stamp)
-  const { refresh } = ctx.lib
-  useEffect(() => {
-    // The first claims of a topic give it a topic_id, which only a fresh library tree carries.
-    if (stamp === seen.current) return
-    seen.current = stamp
-    if (!topicId) refresh()
-  }, [stamp, topicId, refresh])
+  const stamp = ctx.lib.essences.get(name)?.at ?? undefined
+  // shortcut: summaries are keyed by region name and claims by the old topic id (none for a region); SAI-383 switches both keys to the region id.
   return <>
-    <SummaryVersions topic={shelf.topic} language={i18n.language} stamp={stamp} />
-    <TopicClaims topicId={topicId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />
+    <SummaryVersions topic={name} language={i18n.language} stamp={stamp} />
+    <TopicClaims topicId={null} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />
   </>
 }
 
 type Ess = EssenceResult | null
 
-function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: LibraryContext }) {
+/** The region's essence. shortcut: keyed by region name (the old topic key); SAI-383 switches it to the region id. */
+function Essence({ name, count, ctx, readOnly = false }: { name: string; count: number; ctx: LibraryContext; readOnly?: boolean }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
-  const saved = lib.essences.get(shelf.topic)
+  const saved = lib.essences.get(name)
   const [essence, setEssence] = useState<Ess | undefined>(saved)
   const [asking, setAsking] = useState(false)
   const [agree, setAgree] = useState(false)
@@ -429,10 +350,10 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
   // The saved essence is read again here, so a result made elsewhere since shows.
   useEffect(() => {
     let live = true
-    runtimeEssenceSaved({ topic: shelf.topic, language: i18n.language })
+    runtimeEssenceSaved({ topic: name, language: i18n.language })
       .then((found) => { if (live) setEssence(found) }, () => { if (live) setEssence((prev) => prev ?? null) })
     return () => { live = false }
-  }, [shelf.topic, i18n.language])
+  }, [name, i18n.language])
 
   const title = (id: string) => lib.source(id)?.title ?? id
   const run = async () => {
@@ -440,12 +361,12 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
     setBusy(true); setError(null); setAsking(false)
     try {
       // Same call and messages as the library panel: the answer follows the screen language.
-      const result = await runtimeEssence({ topic: shelf.topic, language: i18n.language })
+      const result = await runtimeEssence({ topic: name, language: i18n.language })
       setLeft(result.unread ?? [])
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) { setError(result.error || 'failed'); return }
       const next = { ...result, stale: false }
       setEssence(next)
-      lib.setEssence(shelf.topic, next)
+      lib.setEssence(name, next)
     } catch {
       setError('failed')
     } finally {
@@ -483,7 +404,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
       <p className="lnone">{t('library.ess.none')}</p>
       {err}
       {unreadNote}
-      {asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
+      {readOnly ? null : asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
     </section>
   )
   const stale = Boolean(essence.stale)
@@ -495,7 +416,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
       {stale && !asking && (
         <div className="lstale" data-testid="v85-essence-stale">
           <p>{t('library.ess.staleNote')}</p>
-          <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>
+          {!readOnly && <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>}
         </div>
       )}
       {asking && consent}
@@ -546,7 +467,7 @@ function Essence({ shelf, count, ctx }: { shelf: Shelf; count: number; ctx: Libr
           <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
         </div>
       ))}
-      {!stale && !asking && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
+      {!stale && !asking && !readOnly && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
     </section>
   )
 }
@@ -563,7 +484,7 @@ function toggle(set: Set<number>, i: number) {
 function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: LibraryContext }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
-  const id = key ? sourceIdOf(key) : null
+  const id = key ? routeId(key) : null
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState<LibraryPage | null>(null)
   const [failed, setFailed] = useState(false)
@@ -611,13 +532,13 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   if (failed) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.failed')} <button type="button" className="lnk" onClick={() => setRevision((n) => n + 1)}>{t('library.retry')}</button></p></>
   if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
 
-  const shelf = shelfOfSource(lib.tree, page)
+  const place = placeOf(lib.tree, page)
   const run = stagedRunId(page.id)
   const revisions = [...(page.revisions ?? [])].reverse()
   const current = page.revisions?.find((r) => r.current)?.revision ?? 1
-  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'LOCAL_FILE' ? t('library.localFile') : page.by === 'chat' ? t('library.src.whereChat') : t('library.localFile')
+  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : t('library.localFile')
   const day = monthDay(page.imported_at)
-  const siblings = lib.sources && page.domain ? onShelf(lib.sources, { domain: page.domain, topic: page.topic ?? '' }).filter((s) => s.id !== page.id) : []
+  const siblings = lib.sources ? inPlace(lib.sources, page.primary_region).filter((s) => s.id !== page.id) : []
 
   const openOriginal = async () => {
     setOriginalFailed(false)
@@ -675,7 +596,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
-      <div className="over">{t('library.paneLibrary')}{shelf && ` · ${shelf.topic || shelf.domain}`}</div>
+      <div className="over">{t('library.paneLibrary')}</div>
       {renaming !== null
         ? (
           <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
@@ -701,6 +622,19 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       <div className="meta">
         {kindLabel(t, page.source_kind)} · {where}{day && ` · ${t('library.src.importedOn', { day })}`} · {t('library.versionN', { n: current })} · {t('library.src.citedTimes', { count: page.citation_count })} · {page.active ? t('library.active') : t('library.staged')}
       </div>
+      <dl className="lplace" data-testid="v85-source-place">
+        <dt>{t('library.src.primaryRegion')}</dt>
+        <dd data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
+          {place ? <button type="button" className="lnk" data-go={`shelf:${place.key}`}>{placeName(t, place)}</button> : placeName(t, { region: page.primary_region })}
+          {lib.tree && <MoveToRegion source={page} regions={regionsOf(lib.tree)} onMoved={reload} />}
+        </dd>
+        {page.also_in.length > 0 && <>
+          <dt>{t('library.src.alsoIn')}</dt>
+          <dd data-testid="v85-source-also-in">{page.also_in.map((r, i) => <span key={r.id}>{i > 0 && t('library.listSep')}<button type="button" className="lnk" data-go={`shelf:${routeKey(r.id)}`}>{r.name}</button></span>)}</dd>
+        </>}
+        <dt>{t('library.src.sourceFolder')}</dt>
+        <dd data-testid="v85-source-folder">{page.source_folder || t('library.noFolder')}</dd>
+      </dl>
       <div className="libacts" data-n="lacts">
         <button type="button" className="opt pri" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</button>
@@ -801,16 +735,16 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         {revisions.length > 1
           ? <ol className="lrev">{revisions.map((r) => (
             <li key={r.id} className={r.current ? 'cur' : ''}>
-              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <a className="lnk" data-go={`src:${sourceKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</a>}
+              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <button type="button" className="lnk" data-go={`src:${routeKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</button>}
               <span>{monthDay(r.imported_at)}{r.current ? ` · ${t('library.current')}` : ''}</span>
             </li>
           ))}</ol>
           : <ol className="lrev"><li className="cur"><b>{t('library.versionN', { n: 1 })}</b><span>{day}{day && ' · '}{t('library.current')}</span></li></ol>}
         {revisions.length > 1 && <p className="why">{t('library.src.oldKept')}</p>}
         {page.restored_from && <p className="why">{t('library.restored', { n: page.revisions?.find((r) => r.id === page.restored_from)?.revision ?? '?' })}</p>}
-        {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <a className="lnk" data-go={`src:${sourceKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</a></p>}
+        {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <button type="button" className="lnk" data-go={`src:${routeKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</button></p>}
         {(page.same_content ?? []).length > 0 && (
-          <p className="why">{t('library.sameContent')} {page.same_content?.map((c) => <a key={c.id} className="lnk" title={c.path} data-go={`src:${sourceKey(c.id)}`}>{c.path || c.title} </a>)}</p>
+          <p className="why">{t('library.sameContent')} {page.same_content?.map((c) => <button type="button" key={c.id} className="lnk" title={c.path} data-go={`src:${routeKey(c.id)}`}>{c.path || c.title} </button>)}</p>
         )}
       </section>
       <section className="sec" data-n="lcite">
@@ -877,7 +811,7 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
       </div>
       <div className="libacts">
         {sourceId && (
-          <button type="button" className="opt pri" data-testid="v85-refined-see-original" data-go={`src:${sourceKey(sourceId)}`}>
+          <button type="button" className="opt pri" data-testid="v85-refined-see-original" data-go={`src:${routeKey(sourceId)}`}>
             {t('library.src.seeOriginal')}
           </button>
         )}
@@ -925,17 +859,9 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
 
 /* ───────── 新進來源 ───────── */
 
-const MOCK_INTAKE: { id: string; title: string; kind: string; sug: ReactNode; why: string; k: 'k' | 'you' | 'bad' }[] = [
-  { id: 'a11y', title: '可及性設計指引.pdf', kind: '論文 · 42 頁', sug: <>建議放在 <b>2.3 動態</b></>, why: '和「減少動態」的筆記講同一件事。', k: 'k' },
-  { id: 'motion', title: 'Material motion 筆記.md', kind: '筆記', sug: <>建議放在 <b>2.3 動態</b></>, why: '整份在講動畫時長和緩動。', k: 'k' },
-  { id: 'health', title: '年度體檢報告.pdf', kind: '檔案', sug: <>建議放到 <b>「你」那一側 · 健康</b>，不上書架</>, why: '第一人稱，而且有你的個人數據。', k: 'you' },
-  { id: 'scan', title: '掃描_報名表.pdf', kind: '檔案', sug: '讀不到：掃描檔，需要 OCR', why: '原件留在原處，我沒有複製。', k: 'bad' },
-]
-
 function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
   const { t } = useTranslation('saiShell')
   const { lib } = ctx
-  const [picks, setPicks] = useState<Record<string, 'ok' | 'alt' | null>>({})
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<{ grown: boolean; failed: number } | null>(null)
   const [asking, setAsking] = useState(true)
@@ -978,25 +904,6 @@ function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
             : <div className="opts"><button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.intake.again')}</button></div>}
         </div>
       )}
-      <MockBlock className="v84r-mockblock" label="架位建議、分流到「你」那一側、讀不到的原因：runtime 還沒有" testId="v85-intake-mock">
-        <h3 className="sh">放到哪裡</h3>
-        <div className="libstats"><span>可讀 <b>3</b> 份</span><span>附圖 <b>1</b></span><span>讀不到 <b>1</b></span><span>只在這台電腦上讀</span></div>
-        {MOCK_INTAKE.map((row) => {
-          const v = picks[row.id]
-          return (
-            <div key={row.id} className={`irow k-${row.k}${v ? ' done' : ''}`} data-n={`i_${row.id}`}>
-              <div className="it"><b>{row.title}</b><small>{row.kind}</small></div>
-              <div className="isug"><p>{row.sug}</p><small>{row.why}</small></div>
-              {row.k === 'bad'
-                ? <span className="lst stg">讀不到</span>
-                : <div className="opts">
-                  <button type="button" className={`opt${v === 'ok' ? ' pri' : ''}`} onClick={() => setPicks((p) => ({ ...p, [row.id]: p[row.id] === 'ok' ? null : 'ok' }))}>照建議</button>
-                  <button type="button" className={`opt quiet${v === 'alt' ? ' pri' : ''}`} onClick={() => setPicks((p) => ({ ...p, [row.id]: p[row.id] === 'alt' ? null : 'alt' }))}>{row.k === 'you' ? '當成知識' : '換個地方'}</button>
-                </div>}
-            </div>
-          )
-        })}
-      </MockBlock>
     </div>
   )
 }

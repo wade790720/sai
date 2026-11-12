@@ -2,13 +2,12 @@
  * @vitest-environment happy-dom
  *
  * LIB-ACTIVATE-GROWTH-GRANT-001 (Owner follow-up): the consent card states the budget the grant will get,
- * the grant carries it, and the library source page is the later-consent entry for a skipped Activate.
+ * and the grant carries it.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../../i18n'
-import { LibraryView } from '../knowledge/library/LibraryView'
 import { ActivateConsent } from './ActivateConsent'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -164,30 +163,5 @@ describe('ActivateConsent budget', () => {
     await act(async () => { host().render(<ActivateConsent runIds={[RUN]} busy={false} growOnly onConfirm={() => undefined} onCancel={() => undefined} />) })
     await vi.waitFor(() => expect(q('activate-consent-gone')).toBeTruthy())
     expect((q('activate-consent-go') as HTMLButtonElement).disabled).toBe(true)
-  })
-})
-
-describe('LibraryView later consent', () => {
-  it('a source page has a 成長 button that grants, then re-activates the run with the grant id', async () => {
-    await i18n.changeLanguage('zh-TW')
-    const calls: Call[] = []
-    stubRuntime(calls)
-    await act(async () => { host().render(<LibraryView closeToken={0} onDrawer={() => undefined} />) })
-    await vi.waitFor(() => expect(q('lib-source')).toBeTruthy())
-    expect(q('lib-grow-source')).toBeNull() // no source open yet
-    await act(async () => { q('lib-source')!.click() })
-    await vi.waitFor(() => expect(q('lib-grow-source')).toBeTruthy())
-    expect(q('lib-grow-source')!.textContent).toBe('成長')
-
-    await act(async () => { q('lib-grow-source')!.click() })
-    await vi.waitFor(() => expect(q('activate-consent-disclosure')).toBeTruthy())
-    expect(calls.some((c) => c.url.includes('/activate-growth/preview') && JSON.stringify(c.body) === JSON.stringify({ run_ids: [RUN] }))).toBe(true)
-    await act(async () => { q('activate-consent-agree')!.click() })
-    await act(async () => { q('activate-consent-go')!.click() })
-
-    await vi.waitFor(() => expect(q('lib-grow-note')).toBeTruthy())
-    const activate = calls.find((c) => c.url.endsWith(`/v1/knowledge/${RUN}/activate`))!
-    expect(activate.method).toBe('POST')
-    expect(activate.body).toEqual({ grant_id: 'grant_1' })
   })
 })

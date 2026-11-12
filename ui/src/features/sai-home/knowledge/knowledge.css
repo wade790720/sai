@@ -278,3 +278,35 @@
 .sn-dr-reader blockquote.supports span { color: var(--sai-signal); }
 .sn-dr-reader blockquote.challenges span { color: var(--sai-amber); }
 @media (max-width: 600px) { .sn-dr-reader { padding: 0; } .sn-dr-reader .dr-sheet { border-radius: 0; padding: var(--sai-space-12) var(--sai-space-16); } }
+
+/* The map tab and the link to the Library. No motion: the map already animates. */
+.sn-k-tabs {
+  position: absolute;
+  z-index: 8;
+  top: 92px;
+  left: 84px;
+  display: flex;
+  gap: var(--sai-space-4);
+  padding: var(--sai-space-3);
+  border-radius: var(--sai-radius-pill);
+  background: var(--sai-panel);
+  border: 1px solid var(--sai-border);
+}
+.sn-k-tabs > * {
+  padding: var(--sai-space-5) var(--sai-space-12);
+  border-radius: var(--sai-radius-pill);
+  font-size: var(--sai-fs-12);
+  color: var(--sai-text-2);
+  text-decoration: none;
+}
+.sn-k-tabs [aria-current='page'] {
+  background: rgb(var(--sai-violet-4-rgb) / 0.16);
+  color: var(--sai-text);
+}
+.sn-k-tabs a:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
+}
+@media (max-width: 760px) {
+  .sn-k-tabs { top: 18px; left: auto; right: 16px; }
+}

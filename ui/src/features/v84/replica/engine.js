@@ -478,7 +478,7 @@ ${frontierList()}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="r
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="opt pri" data-zin>${T('map.enter')}</button><button class="opt quiet" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${d.unit==='sources'?`${T('district.sources',{count:d.src})} · ${esc(__stockText(d))}`:(P?esc(districtMeta(d,P)):`${T('map.concepts',{count:d.src})} · ${esc(__stockText(d))}`)}</p>
 ${d.real?(P?districtBlocks(d,P,realLinks):(d.unit==='sources'?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
-${d.side==='k'?(x=>x?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:x.count})}</span></li></ul>`:'')(ADAPT.library.domainShelf(d.l)):''}${topicBlocks(d)}`}
+${d.side==='k'?(x=>x?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:x.count})}</span></li></ul>`:'')(ADAPT.library.domainShelf(d.rid)):''}${topicBlocks(d)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}

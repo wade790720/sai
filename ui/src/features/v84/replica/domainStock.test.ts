@@ -277,18 +277,18 @@ describe('aggregateDomainStock', () => {
     expect(byId[1].uniqueSources).toBe(1)
   })
 
-  it('counts concepts, claims, and sources on one node when a display name renames the shelf', () => {
+  it('counts concepts, claims, and sources on one node joined by region id', () => {
     const nodes = mapSkeleton(
-      [{ id: 'dom', label: '顯示名', shelfLabel: '定價', count: 1, concepts: [{ id: 'c1', label: '概念', n: 1 }] }],
-      { domains: [{ domain: '定價', count: 2, topics: [{ topic: '方案', topic_id: 't-price', count: 2 }] }] },
+      [{ id: 'dom', label: '顯示名', count: 1, concepts: [{ id: 'c1', label: '概念', n: 1 }] }],
+      { regions: [{ region: { id: 'dom', name: '定價' }, count: 2, sourceIds: ['s1', 's2'], refined: { done: 0, total: 2 } }], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } },
     )
     expect(nodes.map((d) => d.label)).toEqual(['顯示名'])
-    expect(nodes[0].concepts.map((c) => c.kind + ':' + c.label)).toEqual(['topic:方案', 'concept:概念'])
+    expect(nodes[0].concepts.map((c) => c.kind + ':' + c.label)).toEqual(['concept:概念'])
     const [row] = aggregateDomainStock(nodes, {
       concepts: [{ id: 'c1', domainId: 'dom', lifecycle: 'CONFIRMED' }],
       claims: [{ id: 'cl', status: 'confirmed', support_count: 1, topic_ids: ['t-price'] }],
-      sources: [{ id: 's1', domain: '定價' }, { id: 's2', domain: '定價' }],
-      topics: [{ topicId: 't-price', domainLabel: '定價' }],
+      sources: [{ id: 's1', domain: 'dom' }, { id: 's2', domain: 'dom' }],
+      topics: [{ topicId: 't-price', domainLabel: '顯示名' }],
     })
     expect(row).toMatchObject({
       id: 'dom',

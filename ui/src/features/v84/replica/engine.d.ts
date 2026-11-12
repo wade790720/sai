@@ -32,8 +32,8 @@ export interface ReplicaLibrary {
   mount(el: HTMLElement, route: LibraryRoute): void
   /** Breadcrumb steps after 「圖書館」, the last one current. */
   crumbs(route: LibraryRoute): { label: string; route: string }[]
-  /** The library domain with the same name as a star-map domain, if any. */
-  domainShelf(label: string): { key: string; count: number } | null
+  /** The Library region with this star-map region id, when it holds sources. `key` scrolls the Library home to it. */
+  domainShelf(regionId: string): { key: string; count: number } | null
   /** ⌘K rows: `go` is a route such as `src:<key>`. */
   palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */
