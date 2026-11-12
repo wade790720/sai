@@ -202,11 +202,12 @@ def derive_source_check(library: Any, source_id: str, source_rev: Optional[str])
     A newer revision is the reason to look again even when this version's own
     content hash still matches. The hash is the same sha256 of normalized UTF-8
     that ingestion stored on the source, so the comparison is string equality.
+    A withdrawn source is missing. Its staged file can still be on disk.
     """
     if not str(source_rev or "").strip():
         return SourceCheck(state="unknown")
     source = None if library is None else library._find_source(source_id)
-    if source is None:
+    if source is None or not library._visible(source_id):
         return SourceCheck(state="needs_review", reason="source_missing")
     meta = getattr(source, "metadata", None) or {}
     if source_id in library._lineage_index().get("superseded", ()):
