@@ -215,6 +215,8 @@ class CognitivePlane:
         self._run_id = run_id
         self._delta = GrowthDelta()
         self._created_ids: list[str] = []
+        # (source, target, type) of the relations this episode wrote, by concept identity.
+        self._relation_keys: set[tuple[str, str, str]] = set()
         # TRACK-A A3: what the engine knows about how this episode ended
         # ({"partial": True, "error": …}) — plane state, never a model input,
         # so record_growth's own signature stays (self, summary).
@@ -318,6 +320,12 @@ class CognitivePlane:
             for bundle in self._knowledge.list_bundles(scope_id=self._ref.workspace_id):
                 known.update(bundle.index_by_id())
         return known
+
+    def _identity(self) -> dict[str, str]:
+        """Store id -> payload id for every candidate that has one."""
+        return {cand.id: str(cand.payload["id"])
+                for cand in self._candidates.list(owner=self._ref, limit=10_000)
+                if (cand.payload or {}).get("id")}
 
     def use_existing_problem(self, ref: str) -> Optional[str]:
         """K-003B: None when `ref` names a Concept this workspace can reuse, else
@@ -447,6 +455,13 @@ class CognitivePlane:
                 f"unknown relation_type {relation_type!r} — "
                 f"one of: {', '.join(sorted(t.value for t in RelationType))}"
             ) from exc
+        # A candidate has two ids (store id and payload id); both name one object.
+        same = self._identity()
+        key = (same.get(str(source_ref), str(source_ref)), same.get(str(target_ref), str(target_ref)), rtype.value)
+        if key[0] == key[1]:
+            raise CandidateError(f"relation links {source_ref!r} to itself")
+        if key in self._relation_keys:
+            raise CandidateError(f"duplicate relation {source_ref!r} {rtype.value} {target_ref!r} in this pass")
         relation = Relation(
             id=f"relation.{_slug(source_ref)}.{rtype.value.lower()}.{_slug(target_ref)}",
             source_ref=str(source_ref),
@@ -463,6 +478,7 @@ class CognitivePlane:
             provenance=prov,
             confidence=confidence,
         )
+        self._relation_keys.add(key)
         self._delta = self._delta + GrowthDelta(relations_added=1)
         return cand
 
