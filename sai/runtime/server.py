@@ -1131,6 +1131,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 body = data or {}
                 enabled = body.get("enabled")
                 folder = body.get("path") if "path" in body else None
+                if enabled is not None and not isinstance(enabled, bool):
+                    self._json(400, {"ok": False, "error": "enabled"})  # "false" must not turn export on
+                    return
                 try:
                     status = export.update(
                         enabled=None if enabled is None else bool(enabled),

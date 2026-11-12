@@ -243,6 +243,8 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         assert status == 200 and turned["enabled"] is True and turned["last_error"] == ""
         status, refused = _post(f"{base}/v1/library/archive", {"path": "not-absolute"})
         assert status == 400 and refused["error"] == "path"
+        status, refused = _post(f"{base}/v1/library/archive", {"enabled": "false"})
+        assert status == 400 and refused["error"] == "enabled"
         request = urllib.request.Request(f"{base}/v1/library/archive.zip", headers={"Origin": "http://localhost:5173"})
         with urllib.request.urlopen(request, timeout=30) as response:
             payload = response.read()
@@ -1104,3 +1106,50 @@ def test_a_blank_path_does_not_clear_needs_path(tmp_path: Path, monkeypatch, cal
     assert not fallback.exists()
     status = export.update(enabled=True, path=str(tmp_path / "chosen"))
     assert status["enabled"] is True and status["needs_path"] is False and status["path"] == str(tmp_path / "chosen")
+
+
+@pytest.mark.parametrize("gone", ["root", "parent"])
+def test_turning_export_on_does_not_recreate_a_missing_root_with_staged_items_waiting(tmp_path: Path, gone: str):
+    """Review-6 repro: off while the root is away, then on with the same path."""
+    before, after = _PLANS["swap"]
+    export, _root, _edited = _start(tmp_path / "keep", before)
+    root = tmp_path / "drive" / "out"
+    export.ledger_path.unlink()
+    export.update(enabled=True, path=str(root))
+    for folder in ("A", "B"):
+        (root / folder / f"mine-{folder}.txt").write_bytes(b"mine " + folder.encode())
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    moved = root if gone == "root" else root.parent
+    moved.rename(tmp_path / "away")
+    export.update(enabled=False)
+    status = export.update(enabled=True)
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert len(saved["orphans"]) == 2 and not root.exists()
+    assert "找不到匯出資料夾" in status["last_error"] and "選擇另一個資料夾" in status["last_error"]
+    assert len(status["interrupted"]) == 2
+    (tmp_path / "away").rename(moved)
+    export.sync()
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"] == {}
+    files = _all_files(root)
+    assert files["搬移中斷/A/s-a.txt"] == b"s-a v0" and files["搬移中斷/A/mine-A.txt"] == b"mine A"
+    assert not _leftovers(root)
+
+
+def test_a_pending_journal_does_not_recreate_a_missing_root(tmp_path: Path):
+    """p3b: a sync with export on and the root missing must not read the journal as finished."""
+    before, after = _PLANS["swap"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    root.rename(tmp_path / "away")
+    export.sync()
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert saved["moving"]["rows"] and not root.exists()
+    assert "找不到匯出資料夾" in export.status()["last_error"]
+    (tmp_path / "away").rename(root)
+    export.sync()
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == {}
+    files = _all_files(root)
+    assert files["B/s-a.txt"] == b"edited s-a" and files["A/s-b.txt"] == b"edited s-b"
+    assert files["B/mine-A.txt"] == b"mine A" and files["A/mine-B.txt"] == b"mine B" and not _leftovers(root)

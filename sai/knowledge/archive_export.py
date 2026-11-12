@@ -344,6 +344,13 @@ class ArchiveExport:
         if not state.get("enabled"):
             return
         root = _root_of(state)
+        if not root.exists() and not root.is_symlink() and (
+                state["moving"] or any(Path(tmp).parent == root for tmp in state["orphans"])):
+            # A new empty folder here would read as "the move finished" and lose the staged items.
+            state["last_error"] = (f"找不到匯出資料夾 {root}。上次搬移還沒完成，Sai 不會重新建立這個資料夾。"
+                                   "請把資料夾放回原處，或選擇另一個資料夾。")
+            self._save(state)
+            return
         try:
             root.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
