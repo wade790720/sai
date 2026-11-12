@@ -49,6 +49,8 @@ _STAGE = ".sai-move-"
 _LEGACY_STAGE = re.compile(r"^\.sai-move-\d+$")
 #: The staging name a journaled batch uses: `.sai-move-<8 hex token>-<n>`.
 _TOKEN_STAGE = re.compile(r"^\.sai-move-[0-9a-f]{8}-\d+$")
+#: The marker a staged folder carries while its batch is open; it holds the row's staging name.
+_MARK = ".sai-batch"
 #: Where a move that cannot finish leaves what it carried, under the original names.
 _INTERRUPTED = "搬移中斷"
 #: The ledger's own temporary file, `archive.<pid>.tmp`, whatever process wrote it.
@@ -258,6 +260,11 @@ class ArchiveExport:
         held = [row for row in state.get("held") or [] if isinstance(row, dict)]
         items = [{"path": path, "state": "moved"} for path in dict.fromkeys(state["interrupted"]) if Path(path).exists()]
         items += [{"path": tmp, "state": _orphan_state(Path(tmp))} for tmp in sorted(state["orphans"])]
+        if state["moving"]:
+            # A stopped batch: its rows stay journaled; the stop message points here.
+            root = _root_of(state)
+            items += [{"path": str(root / row["tmp"]), "state": "stopped"} for row in state["moving"]["rows"]
+                      if row["state"] != "placed"]
         error = str(state.get("last_error") or "")
         for kind, text in (
                 ("moved", f"個項目移到「{_INTERRUPTED}」資料夾，名稱不變。看過後可以自行搬走或刪除"),
@@ -287,10 +294,14 @@ class ArchiveExport:
         with self._lock:
             state = self._load()
             old_root = _root_of(state)
-            for item in dismiss_interrupted:
+            dismiss = [str(item) for item in dismiss_interrupted]
+            known = set(state["orphans"]) | set(state["interrupted"])
+            if any(not item or not Path(item).is_absolute() or item not in known for item in dismiss):
+                raise ValueError("dismiss_interrupted")
+            for item in dismiss:
                 # The person's own decision is the only other way a waiting row leaves the record.
-                state["orphans"].pop(str(item), None)
-                state["interrupted"] = [p for p in state["interrupted"] if p != str(item)]
+                state["orphans"].pop(item, None)
+                state["interrupted"] = [p for p in state["interrupted"] if p != item]
             if path is not None:
                 cleaned = _clean_root(path)
                 # A blank path means "the default", which is not a choice while the folder must be chosen again.
@@ -304,14 +315,7 @@ class ArchiveExport:
                 state["last_error"] = "檔案庫紀錄損壞，看不出原本的匯出資料夾。請重新選擇匯出資料夾。"
             if state["moving"] and (not state["enabled"] or _root_of(state) != old_root):
                 # The person's way out of a batch that cannot finish: what it staged becomes visible.
-                # A different folder at the old path (the person made a new one) cannot show what was staged.
-                reachable = old_root.is_dir() and _same_root(state["moving"], old_root)
-                for row in state["moving"]["rows"]:
-                    tmp = old_root / row["tmp"]
-                    # With the root in view, a row with no staging name holds nothing; without it, keep every row.
-                    if row["state"] != "placed" and (not reachable or tmp.exists() or tmp.is_symlink()):
-                        state["orphans"][str(tmp)] = row["src"]
-                state["moving"] = {}
+                _abandon(state, old_root)
             self._save(state)
             if state["orphans"]:
                 errors: list[str] = []
@@ -409,9 +413,13 @@ class ArchiveExport:
                     save: Callable[[], None]) -> None:
         sai_paths = {entry["rel"] for entry in ledger.values()} | {rel for rel, _data in planned.values()}
         _remove_temp_files(root, sai_paths)
+        journaled = {row["tmp"] for row in state["moving"].get("rows", [])}
         for path in root.iterdir():
-            if _LEGACY_STAGE.match(path.name) and path.is_dir() and not path.is_symlink():
-                state["orphans"].setdefault(str(path), "")
+            if path.is_symlink() or str(path) in state["orphans"] or path.name in journaled:
+                continue
+            # Sai's own staging names with no row (the old layout, or a row the person dismissed): make them visible.
+            if (_LEGACY_STAGE.match(path.name) and path.is_dir()) or _TOKEN_STAGE.match(path.name):
+                state["orphans"][str(path)] = ""
         if state["orphans"]:
             _uncover(state, errors)
             save()
@@ -754,6 +762,7 @@ def _uncover(state: dict[str, Any], errors: list[str]) -> None:
         if folder.exists() and (folder.is_symlink() or not folder.is_dir()):
             folder = _free_name(path.parent, _INTERRUPTED)
         dest = _free_name(folder, PurePosixPath(src).name if src else path.name.lstrip("."))
+        _unstamp(path, {"tmp": path.name})
         try:
             folder.mkdir(exist_ok=True)
             path.rename(dest)
@@ -767,6 +776,40 @@ def _uncover(state: dict[str, Any], errors: list[str]) -> None:
             state["interrupted"].append(str(dest))
 
 
+def _abandon(state: dict[str, Any], root: Path) -> None:
+    """End a pending batch as the person asked: every row whose item may still be staged becomes a waiting row.
+
+    A row is left out only on evidence: it was placed, or this folder holds the batch (a staging name
+    is here) and the row never staged, or its target holds its marker or hash (placed, not yet written)."""
+    rows = state["moving"]["rows"]
+    here = root.is_dir() and _same_root(state["moving"], root)
+    evidenced = here and any((root / row["tmp"]).exists() for row in rows)
+    for row in rows:
+        tmp = root / row["tmp"]
+        if row["state"] == "placed":
+            pass
+        elif tmp.exists() or tmp.is_symlink():
+            state["orphans"][str(tmp)] = row["src"]
+        elif evidenced and (row["state"] == "planned" or _holds_safely(root, row["dst"], row)):
+            pass
+        else:
+            state["orphans"][str(tmp)] = row["src"]
+        if here:
+            for rel in (row["dst"], row["src"]):
+                try:
+                    _unstamp(contained(root, rel), row)
+                except UnsafePath:
+                    pass
+    state["moving"] = {}
+
+
+def _holds_safely(root: Path, rel: str, row: dict[str, Any]) -> bool:
+    try:
+        return _holds(contained(root, rel), row)
+    except UnsafePath:
+        return False
+
+
 def _dir_id(path: Path) -> Optional[list[int]]:
     """The folder's identity (volume and file id), which a rename keeps and a new folder does not share."""
     try:
@@ -777,7 +820,8 @@ def _dir_id(path: Path) -> Optional[list[int]]:
 
 
 def _same_root(batch: dict[str, Any], root: Path) -> bool:
-    """False when the journal names a root folder and the folder at `root` now is another one."""
+    """False when the journal names a root folder and the folder at `root` now is provably another one.
+    True proves nothing: an unknown or reused identity passes, so `_run_batch` needs its own evidence."""
     recorded = batch.get("root_id")
     current = _dir_id(root)
     return not recorded or current is None or list(recorded) == current
@@ -926,19 +970,23 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
                errors: list[str]) -> bool:
     """Carry the journaled batch in `state["moving"]` to its end and clear it.
 
-    Forward: stage every source (planned -> staged), then place every staged folder at its target
-    (staged -> placed, with its ledger paths in the same write). A rename that fails while staging
-    turns the batch back: every staged folder returns to its source. So does a planned row whose
-    source is gone (the person moved it): nothing of that row moved. Only the unique staging name is
-    inferred from the disk: a planned row whose staging folder exists was staged, and a staged row
-    whose staging folder is gone was placed (forward) or returned (back). Anything else the journal
-    did not expect stops the batch: nothing more is renamed or overwritten, and the journal stays
-    until it finishes on a later sync or the person turns export off or changes its folder (`update`
-    then moves what was staged into 搬移中斷). Returns False when the batch stopped; the caller then
-    changes nothing else in this pass.
+    Forward: stage every source (planned -> staged), then place every staged item at its target
+    (staged -> placed, with its ledger paths in the same write). Staging stamps the item with evidence
+    Sai wrote itself: a `.sai-batch` marker holding the row's staging name inside a folder, or the
+    hash of a file. A rename that fails while staging turns the batch back.
+
+    Recovery fails closed. A planned row whose staging name exists was staged. A staged row whose
+    staging name is gone counts as placed (or returned, going back) only when its target (or source)
+    holds that row's evidence. A planned row whose source is gone turns the batch back only when this
+    folder shows that it holds the batch (some staging name is here); otherwise the folder may be
+    another one at the same path. The folder identity recorded with the batch is one more check, never
+    the only one. Anything unproven stops the batch: nothing more is renamed, the journal stays, status
+    lists its staged rows, and turning export off or choosing another folder keeps every row the
+    evidence cannot clear. Returns False when the batch stopped.
     """
     batch = state["moving"]
     rows = batch["rows"]
+    forward = batch["direction"] == "forward"
     if not _same_root(batch, root):
         errors.append(f"匯出資料夾 {root} 不是上次搬移時的那個資料夾，搬移還沒完成，已停止同步。"
                       "請把原本的資料夾放回原處，或選擇另一個資料夾；搬到一半的項目會列在下面。")
@@ -946,34 +994,38 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
 
     def stop(row: dict[str, Any], what: str) -> bool:
         errors.append(f"檔案庫資料夾的搬移紀錄和磁碟不一致（{row['src']} → {row['dst']}：{what}），已停止同步。"
-                      f"要結束這次搬移，請關閉再開啟匯出，或選擇另一個資料夾；搬到一半的項目會移到「{_INTERRUPTED}」，名稱不變。")
+                      f"要結束這次搬移，請關閉再開啟匯出，或選擇另一個資料夾；搬到一半的項目會列在下面，"
+                      f"找得到的會移到「{_INTERRUPTED}」，名稱不變。")
         save()
         return False
 
     try:
         inferred = False
         for row in rows:
-            staged_now = (root / row["tmp"]).exists()
-            if row["state"] == "planned" and staged_now:
-                inferred = True
+            tmp = root / row["tmp"]
+            if row["state"] == "planned" and tmp.exists():
+                _stamp(tmp, row)
                 row["state"] = "staged"
-            elif row["state"] == "staged" and not staged_now:
-                # Placed (forward) or returned (back). If the person has since moved it on, nothing of this row
-                # is left in a staging name, and the files the ledger names are written again where missing.
-                if batch["direction"] == "forward":
-                    row["state"] = "placed"
-                    _apply(row, ledger)
-                else:
-                    row["state"] = "planned"
                 inferred = True
+            elif row["state"] == "staged" and not tmp.exists():
+                if not _holds(contained(root, row["dst"] if forward else row["src"]), row):
+                    return stop(row, "暫存項目不見了，目標也沒有這次搬移的記號")
+                row["state"] = "placed" if forward else "planned"
+                if forward:
+                    _apply(row, ledger)
+                inferred = True
+            elif row["state"] == "staged":
+                _stamp(tmp, row)
         if inferred:
-            save()  # write what the staging names showed before renaming anything else
-        if batch["direction"] == "forward":
+            save()  # write what the evidence showed before renaming anything else
+        if forward:
             for row in rows:
                 if row["state"] != "planned":
                     continue
                 src = contained(root, row["src"])
                 if not src.exists() or src.is_symlink():
+                    if not any((root / other["tmp"]).exists() for other in rows):
+                        return stop(row, "原位不在，也看不出這就是上次搬移的資料夾")
                     # Nothing of this row moved yet: turn the batch back; the next plan works from the disk.
                     batch["direction"] = "back"
                     save()
@@ -985,6 +1037,7 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
                     batch["direction"] = "back"
                     save()
                     return _run_batch(root, state, ledger, save, errors)
+                _stamp(root / row["tmp"], row)
                 row["state"] = "staged"
                 save()
             for row in rows:
@@ -1020,6 +1073,9 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
                     return False
                 row["state"] = "planned"
                 save()
+        for row in rows:  # the markers are only needed while the batch is open
+            _unstamp(contained(root, row["dst"]), row)
+            _unstamp(contained(root, row["src"]), row)
     except UnsafePath:
         errors.append("路徑不能離開檔案庫根目錄")
         save()
@@ -1027,6 +1083,37 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
     state["moving"] = {}
     save()
     return True
+
+
+def _stamp(item: Path, row: dict[str, Any]) -> None:
+    """Mark a staged item with evidence Sai wrote: a marker inside a folder, or the hash of a file."""
+    if item.is_dir() and not item.is_symlink():
+        marker = item / _MARK
+        if not marker.is_file() or marker.read_text(encoding="utf-8", errors="replace") != row["tmp"]:
+            marker.write_text(row["tmp"], encoding="utf-8")
+    elif item.is_file() and not item.is_symlink() and not row.get("sha"):
+        row["sha"] = _sha_file(item)
+
+
+def _holds(path: Path, row: dict[str, Any]) -> bool:
+    """True only when `path` holds this row's item, shown by the evidence `_stamp` wrote."""
+    if path.is_symlink():
+        return False
+    if row.get("sha"):
+        return path.is_file() and _sha_file(path) == row["sha"]
+    try:
+        marker = path / _MARK
+        return marker.is_file() and marker.read_text(encoding="utf-8", errors="replace") == row["tmp"]
+    except OSError:
+        return False
+
+
+def _unstamp(path: Path, row: dict[str, Any]) -> None:
+    if not row.get("sha") and _holds(path, row):
+        try:
+            (path / _MARK).unlink()
+        except OSError:
+            pass
 
 
 def _apply(row: dict[str, Any], ledger: dict[str, dict[str, str]]) -> None:

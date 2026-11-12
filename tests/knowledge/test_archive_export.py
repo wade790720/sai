@@ -247,6 +247,8 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         assert status == 400 and refused["error"] == "enabled"
         status, refused = _post(f"{base}/v1/library/archive", {"dismiss_interrupted": "x"})
         assert status == 400 and refused["error"] == "dismiss_interrupted"
+        status, refused = _post(f"{base}/v1/library/archive", {"dismiss_interrupted": [str(tmp_path / "unknown")]})
+        assert status == 400 and refused["error"] == "dismiss_interrupted"
         export = core.library.archive_export
         state = export._load()
         state["orphans"][str(tmp_path / "gone" / ".sai-move-0123abcd-0")] = "A"
@@ -783,13 +785,24 @@ def _interfered_case(base: Path, before: dict[str, str], after: dict[str, str], 
     export.sync()
     export.sync()
     case = f"crash={crash} folder={folder} remove={remove}"
+    if json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"]:
+        # Fail closed: Sai could not prove what the person's change left, so it stopped and listed the rows.
+        status = export.status()
+        assert "已停止同步" in status["last_error"], case
+        assert any(item["state"] == "stopped" for item in status["interrupted"]), case
+        export.update(enabled=False)  # the way out the message names
+        export.update(enabled=True)
+        assert "已停止同步" not in export.status()["last_error"], case
     files = _all_files(root)
     # A half-written temp the person carried into their own folder is theirs now; Sai does not reach into it.
     assert not [p for p in _leftovers(root) if "person-moved-it" not in p.relative_to(root).parts], case
     files = {rel: data for rel, data in files.items() if not rel.endswith(".sai-tmp")}
+    # Likewise a marker inside a placed folder the person then moved away: Sai cannot locate that folder.
+    assert not [rel for rel in files if rel.endswith(".sai-batch") and "person-moved-it" not in rel.split("/")], case
     assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == {}, case
     status = export.status()
-    assert status["last_error"] == "" and status["blocked"] == [], case
+    assert status["blocked"] == [], case
+    assert all(item["state"] in ("moved", "missing") for item in status["interrupted"]), case
     for sid, rel in after.items():
         assert files[rel] in (_bytes(sid, 1), b"edited " + sid.encode()), case
     if not remove:
@@ -1216,8 +1229,19 @@ def _kept(away: Path) -> dict[bytes, Path]:
     return {b"edited s-b": away / "B" / "s-b.txt", b"mine B": away / "B" / "mine-B.txt"}
 
 
+def _identity(monkeypatch, identity: str) -> None:
+    """Model a drive without folder ids (FAT, some network drives) or one that reuses an id for a new folder."""
+    if identity == "none":
+        monkeypatch.setattr(archive_module, "_dir_id", lambda _path: None)
+    elif identity == "reused":
+        monkeypatch.setattr(archive_module, "_dir_id", lambda _path: [1, 1])
+
+
+@pytest.mark.parametrize("identity", ["real", "none", "reused"])
 @pytest.mark.parametrize("sequence", ["off-then-sync", "off-made-on", "new-path-made-back", "on-made-sync"])
-def test_a_person_made_empty_folder_at_the_old_root_never_drops_the_record(tmp_path: Path, sequence: str):
+def test_a_person_made_empty_folder_at_the_old_root_never_drops_the_record(tmp_path: Path, monkeypatch,
+                                                                         sequence: str, identity: str):
+    _identity(monkeypatch, identity)
     export, root, away = _away_case(tmp_path)
     other = tmp_path / "other"
     if sequence == "off-then-sync":
@@ -1235,8 +1259,12 @@ def test_a_person_made_empty_folder_at_the_old_root_never_drops_the_record(tmp_p
     else:
         root.mkdir()
         export.sync()
-        assert "不是上次搬移時的那個資料夾" in export.status()["last_error"]
+        status = export.status()
+        assert "已停止同步" in status["last_error"]
         assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"]["rows"]
+        # The stopped journal lists its rows, as the stop message says.
+        assert {Path(item["path"]).name for item in status["interrupted"] if item["state"] == "stopped"}
+        assert not _unrecorded(export, [away, root], _PERSON, _kept(away))
         export.update(path=str(other))
     status = export.status()
     names = {Path(item["path"]).name for item in status["interrupted"]}
@@ -1303,3 +1331,63 @@ def test_choosing_the_moved_folder_claims_its_staged_item(tmp_path: Path):
     assert not _unrecorded(export, [away], _PERSON, _kept(away))
     # Row B never staged; its old root is gone, so it waits until the person dismisses it.
     assert [item["state"] for item in export.status()["interrupted"]] == ["moved", "waiting"]
+
+
+@pytest.mark.parametrize("identity", ["none", "reused"])
+def test_an_unprovable_folder_identity_stops_the_batch_and_keeps_every_row(tmp_path: Path, monkeypatch,
+                                                                         identity: str):
+    """Review-8 repro: with no folder id or a reused one, a new empty folder is not read as a finished move."""
+    _identity(monkeypatch, identity)
+    export, root, away = _away_case(tmp_path)
+    root.mkdir()
+    export.sync()
+    export.sync()
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert len(saved["moving"]["rows"]) == 2
+    status = export.status()
+    assert "已停止同步" in status["last_error"]
+    assert sorted(item["state"] for item in status["interrupted"]) == ["stopped", "stopped"]
+    assert not _unrecorded(export, [away, root], _PERSON, _kept(away))
+    export.update(enabled=False)
+    assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"]) == 2
+    export.update(path=str(away), enabled=True)
+    assert _all_files(away)["搬移中斷/A/s-a.txt"] == b"edited s-a"
+    assert not _unrecorded(export, [away, root], _PERSON, _kept(away))
+
+
+def test_a_staged_folder_carries_a_marker_only_while_its_batch_is_open(tmp_path: Path):
+    before, after = _PLANS["two"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 2)
+    first, second = sorted(root.glob(".sai-move-*"))
+    assert (first / ".sai-batch").read_text(encoding="utf-8") == first.name
+    assert not (second / ".sai-batch").exists()  # the crash came right after its rename; recovery stamps it
+    export.sync()
+    assert not [p for p in root.rglob(".sai-batch")] and not _leftovers(root)
+
+
+def test_a_dismissed_row_s_staging_folder_is_adopted_from_the_chosen_folder(tmp_path: Path):
+    export, root, away = _away_case(tmp_path)
+    export.update(enabled=False)
+    status = export.status()
+    export.update(dismiss_interrupted=[item["path"] for item in status["interrupted"]])
+    assert export.status()["interrupted"] == []
+    status = export.update(path=str(away), enabled=True)
+    files = _all_files(away)
+    adopted = [rel for rel, data in files.items() if data == b"edited s-a"]
+    assert len(adopted) == 1 and adopted[0].startswith("搬移中斷/sai-move-")
+    assert [item["state"] for item in status["interrupted"]] == ["moved"] and not _leftovers(away)
+    # With away as the export folder the swap runs there: B's files are now in their final place.
+    assert not _unrecorded(export, [away], _PERSON, {b"edited s-b": away / "A" / "s-b.txt",
+                                                     b"mine B": away / "A" / "mine-B.txt"})
+
+
+@pytest.mark.parametrize("bad", ["", "relative/.sai-move-0123abcd-0", "C:/nowhere/.sai-move-0123abcd-0"])
+def test_dismiss_takes_only_a_listed_absolute_path(tmp_path: Path, bad: str):
+    export, _root, _away = _away_case(tmp_path)
+    export.update(enabled=False)
+    before = export.ledger_path.read_bytes()
+    with pytest.raises(ValueError):
+        export.update(dismiss_interrupted=[bad])
+    assert export.ledger_path.read_bytes() == before

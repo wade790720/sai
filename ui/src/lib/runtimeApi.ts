@@ -625,7 +625,7 @@ export interface ArchiveStatus {
   /** The ledger was damaged and its folder could not be read: the person must choose a folder again. */
   needs_path?: boolean
   /** Items of a move that did not finish: moved into 搬移中斷, waiting for their folder, or missing. */
-  interrupted?: { path: string; state: 'moved' | 'waiting' | 'missing' }[]
+  interrupted?: { path: string; state: 'moved' | 'waiting' | 'missing' | 'stopped' }[]
   last_error: string
   modified: string[]
   blocked: string[]

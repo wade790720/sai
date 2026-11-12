@@ -1144,8 +1144,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                         path=None if folder is None else str(folder),
                         dismiss_interrupted=dismiss,
                     )
-                except ValueError:
-                    self._json(400, {"ok": False, "error": "path"})
+                except ValueError as exc:
+                    reason = "dismiss_interrupted" if str(exc) == "dismiss_interrupted" else "path"
+                    self._json(400, {"ok": False, "error": reason})
                     return
                 self._json(200, {"ok": True, **status})
                 return

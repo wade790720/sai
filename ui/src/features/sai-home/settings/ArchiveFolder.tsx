@@ -108,9 +108,12 @@ export function ArchiveFolder() {
             {interrupted.map((item) => (
               <li key={item.path}>
                 <span>{t(`archive.interruptedState.${item.state}`)}</span> <code>{item.path}</code>{' '}
-                <button type="button" disabled={busy} onClick={() => void apply({ dismiss_interrupted: [item.path] })}>
-                  {t('archive.dismiss')}
-                </button>
+                {/* A stopped batch still owns its rows; the way out is turning export off or choosing a folder. */}
+                {item.state !== 'stopped' && (
+                  <button type="button" disabled={busy} onClick={() => void apply({ dismiss_interrupted: [item.path] })}>
+                    {t('archive.dismiss')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -228,7 +228,7 @@
     "unread": "讀不到檔案庫設定。",
     "needsPath": "請重新選擇匯出資料夾。檔案庫紀錄損壞，看不出原本的資料夾；選好並儲存後才能開啟匯出。",
     "interrupted": "上次搬移沒有完成的項目。處理過後按「知道了」，Sai 就不再提醒：",
-    "interruptedState": {"moved": "已移到「搬移中斷」：", "waiting": "等待資料夾回來：", "missing": "找不到："},
+    "interruptedState": {"moved": "已移到「搬移中斷」：", "waiting": "等待資料夾回來：", "missing": "找不到：", "stopped": "搬移暫停："},
     "dismiss": "知道了"
   },
   "extension": {
