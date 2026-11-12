@@ -161,7 +161,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(root.querySelector('#v84indexList')?.textContent).toContain('第一次導覽')
   })
 
-  it('a concept page links to the library topics that hold its versions and claims, with no mock block', async () => {
+  it('a concept page links to the Library regions that hold its versions and claims, with no mock block', async () => {
     const domains = [{ id: 'd1', label: '我的領域', count: 1, concepts: [{ id: 'c1', label: '第一個概念', n: 1 }] }]
     const page = (shelves: { label: string; go: string }[] | null) => ({ label: '第一個概念', description: '', confirmed: false, sources: [], shelves })
     let h = start({ domains, concept: () => page([{ label: '邊界', go: 'shelf:11' }]) })
@@ -175,7 +175,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     h = start({ domains, concept: () => page([]) })
     await h.go('topic:rc_c1')
     await settle()
-    expect(root.querySelector('#tdoc [data-n="vers"]')?.textContent).toContain('不在任何檔案庫主題上')
+    expect(root.querySelector('#tdoc [data-n="vers"]')?.textContent).toContain('還沒有區域')
   })
 
   it('星圖 has no districts, only 「你」 and the empty-state step', async () => {
