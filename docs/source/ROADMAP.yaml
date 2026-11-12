@@ -1234,3 +1234,56 @@ nodes:
       - feed
     why: 你在社群上寫過的東西，是 Sai 認識你最快的來源。
     problem: 先支援一個平台的官方匯出檔，走整包匯入進暫存並分流；官方 API 與持續同步等雲端上線前。
+  - id: knowledge-relations
+    title: 知識關係治理
+    layer: knowledge
+    status: in_progress
+    horizon: v2
+    tickets:
+      - SAI-376
+      - SAI-377
+      - SAI-378
+      - SAI-379
+      - SAI-380
+      - SAI-381
+      - SAI-382
+      - SAI-383
+      - SAI-384
+      - SAI-385
+      - SAI-386
+      - SAI-387
+      - SAI-388
+      - SAI-389
+      - SAI-390
+      - SAI-391
+      - SAI-393
+      - SAI-394
+      - SAI-395
+      - SAI-396
+      - SAI-397
+      - SAI-398
+      - SAI-399
+    depends_on:
+      - knowledge-library
+      - hypothesis-contract
+      - personal-world
+    serves:
+      - trust
+      - see
+    why: 檔案庫、星圖、主張與對話要說得出彼此的關係。一個東西只有一個身分，一套分類只存一份。
+    problem: 已合併：星圖上同名的主題與概念分開（SAI-376、378）；存量與成熟度接上主張的真實計數，爭議只算有支持的主張（SAI-377、379、380）；刪掉從 universe 建主張的舊路徑（SAI-386）；來源改版後舊證據標示待複核（SAI-388）；單一分類的設計（SAI-391）。Owner 2026-11-12 決定：分類只有區域與歸屬，檔案庫不再存領域與主題，來源的主區域在讀取時推導，星群不做。進行中：刪掉 Galaxy（SAI-387）。待開工：ADR 與規格（SAI-393）；量測區域形成的準確率（SAI-394），達標才刪整理提案（SAI-396）；後端主區域與單一分類（SAI-395）；主張、精華、提煉計數改讀區域（SAI-383）；檔案庫介面（SAI-397）；星圖改讀單一分類並畫出連結（SAI-389）；匯出新結構（SAI-398）；刪除來源（SAI-399）；名詞統一（SAI-390）。已取消：書架穩定 ID（SAI-382）。還沒做：主張進入對話檢索（SAI-384）、重新提煉的流程（SAI-385）、+ 縮放的導航（SAI-381）。
+  - id: knowledge-links
+    title: 知識自己長大：概念之間的連結
+    layer: knowledge
+    status: planned
+    horizon: v2
+    tickets:
+      - SAI-392
+    depends_on:
+      - knowledge-relations
+      - personal-world
+    serves:
+      - answer
+      - see
+    why: 知識不是分類，是會長出連結的概念網。一份來源是樹苗，它長出概念，概念再和別的區域的概念相連。研究下棋時，Sai 要能連到心理學、博弈與心態，而不是只回答怎麼贏（Owner 2026-11-12）。
+    problem: 已有：關係有八種類型與狀態；成長的指示要求保留跨領域連結；歸屬是多對多。還沒做：新來源成長時最多只看到 24 個既有概念，對話時最多帶 4 個候選並用字面比對，所以跨區域的連結很少，回答也不沿連結走。先做實驗（SAI-392）：用隔離語料量現況，再比較全網比對的候選做法。每條連結要有兩端的原文依據，沒有依據的只算假設。真正的驗收要用 Owner 的真實資料（SAI-301）。星群這一層不做。
