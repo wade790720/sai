@@ -301,17 +301,34 @@ describe('aggregateDomainStock', () => {
     expect(knowledgeStock({ id: 'dom', confirmedConcepts: 1, evidencedClaims: 1, uniqueSources: 2 })).toBe(4)
   })
 
-  it('counts a disputed entailed claim and still ignores quote-only and counters', () => {
+  it('counts disputed only when confirmed, entailed, and review disputed', () => {
+    const disputedEntailed = claim({
+      id: 'a',
+      status: 'confirmed',
+      support_count: 1,
+      review: 'disputed',
+      counter_count: 4,
+    })
     const [row] = aggregateDomainStock([sai], baseFeeds({
       claims: [
-        claim({ id: 'disputed', status: 'confirmed', support_count: 1, review: 'disputed', counter_count: 4 }),
-        claim({ id: 'quote', status: 'confirmed', support_count: 0, review: 'disputed', quote_only_count: 2 }),
-        claim({ id: 'clean', status: 'confirmed', support_count: 1, review: 'none', counter_count: 9 }),
+        disputedEntailed,
+        claim({
+          id: 'b',
+          status: 'confirmed',
+          support_count: 0,
+          review: 'disputed',
+          quote_only_count: 2,
+          support: [{ counted: 'quote_only', support_label: 'UNCHECKED', quote_check: { label: 'SUPPORTED' } }],
+        }),
+        claim({ id: 'c', status: 'confirmed', support_count: 1, review: 'none', counter_count: 9 }),
+        claim({ id: 'd', status: 'candidate', support_count: 1, review: 'disputed' }),
+        { ...disputedEntailed, topic_ids: ['t-other'] },
       ],
     }))
     expect(row.confirmedClaims).toBe(3)
     expect(row.evidencedClaims).toBe(2)
-    expect(row.disputedClaims).toBe(2)
+    expect(row.candidateClaims).toBe(1)
+    expect(row.disputedClaims).toBe(1)
     expect(row.unplacedClaims).toBe(0)
   })
 

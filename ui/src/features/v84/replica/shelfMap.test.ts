@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryTree } from '../../sai-home/knowledge/library/model'
 import { mapSkeleton, shelfKey } from '../library/model'
+import { aggregateDomainStock } from './domainStock'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
@@ -303,6 +304,72 @@ describe('shelf skeleton on the star map', () => {
       const peaks = terrain?.textContent ?? ''
       expect(peaks).toContain('爭議 1')
       expect(peaks).toContain('未歸屬 2')
+    } finally {
+      canvas.mockRestore()
+    }
+  })
+
+  it('shows 爭議 from stock only when a confirmed claim has ENTAILED support', async () => {
+    const domain = {
+      id: 'dom-sai',
+      label: 'Sai',
+      concepts: [{ kind: 'concept' as const, id: 'c-ok', label: '已確認', n: 1 }],
+    }
+    const [stock] = aggregateDomainStock([domain], {
+      concepts: [{ id: 'c-ok', domainId: 'dom-sai', lifecycle: 'CONFIRMED' }],
+      claims: [
+        { id: 'a', status: 'confirmed', support_count: 1, review: 'disputed', counter_count: 4, topic_ids: ['t-sai'] },
+        {
+          id: 'b',
+          status: 'confirmed',
+          support_count: 0,
+          review: 'disputed',
+          quote_only_count: 2,
+          topic_ids: ['t-sai'],
+          support: [{ counted: 'quote_only', support_label: 'UNCHECKED', quote_check: { label: 'SUPPORTED' } }],
+        },
+        { id: 'c', status: 'confirmed', support_count: 1, review: 'none', topic_ids: ['t-sai'] },
+        { id: 'd', status: 'candidate', support_count: 1, review: 'disputed', topic_ids: ['t-sai'] },
+      ],
+      sources: [{ id: 's1', domain: 'Sai' }],
+      topics: [{ topicId: 't-sai', domainLabel: 'Sai' }],
+    })
+    expect(stock.disputedClaims).toBe(1)
+    const h = start({
+      domains: [{
+        ...domain,
+        count: 1,
+        unit: 'concepts',
+        confirmedConcepts: stock.confirmedConcepts,
+        evidencedClaims: stock.evidencedClaims,
+        confirmedClaims: stock.confirmedClaims,
+        candidateClaims: stock.candidateClaims,
+        uniqueSources: stock.uniqueSources,
+        disputedClaims: stock.disputedClaims,
+        unplacedClaims: stock.unplacedClaims,
+      }],
+    })
+    await h.go('district:r_0')
+    await settle()
+    const side = root.querySelector('#mapside')?.textContent ?? ''
+    expect(side).toContain('爭議 1')
+    expect(side).not.toContain('爭議 2')
+    await h.go('city')
+    await settle()
+    const terrain = root.querySelector<HTMLElement>('#terrain')
+    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 900 })
+    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: 700 })
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData() {},
+      drawImage() {},
+    } as unknown as CanvasRenderingContext2D)
+    try {
+      root.querySelector<HTMLElement>('[data-vm="terrain"]')?.click()
+      await settle()
+      const peaks = terrain?.textContent ?? ''
+      expect(peaks).toContain('爭議 1')
+      expect(peaks).not.toContain('爭議 2')
     } finally {
       canvas.mockRestore()
     }
