@@ -103,14 +103,16 @@ const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
 const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,shelf:t[3]||''}}
 function topicSat(t){return t[3]?`${t[1]} · ${t[2]} · ${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}`:`${t[1]} · ${t[2]}`}
-function openMapped(id){const top=TOP[id];if(!top)return;if(top.shelf){libOpen('shelf',top.shelf);return}FT=id;FD=top.d;go('topic')}
+/* Every way into a map node (click, wheel, +, link, history) routes here, by node id: a Library topic opens its shelf, a concept opens its own page.
+   FT keeps the last opened node, so + re-enters it and - from its shelf goes back to its domain. */
+function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.shelf)return libOpen('shelf',top.shelf);return enter?enter():go('topic')}
 const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
 
 /* ───────── 狀態 ───────── */
 const ORDER=['doc','topic','district','city'];
-let LV='doc',DOC='letter',FT=DIST[0]&&DIST[0].topics[0]?DIST[0].topics[0][0]:null,FD=DIST[0]?DIST[0].id:null,busy=false;
+let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
 /* The runtime decides when a week has ended; the browser only remembers which week the person last opened. */
 const WKSEEN='sai-weekly-seen',WKANIM='sai-weekly-anim';
 const wkStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -488,7 +490,9 @@ $('#mapside').addEventListener('click',e=>{
  const t=e.target.closest('[data-t]');if(t)openMapped(t.dataset.t)});
 
 /* ───────── 縮放 ───────── */
-function setFD(id){FD=id;const d=D(id);if(!d)return;if(FT&&TOP[FT]&&TOP[FT].d===id)return;if(d.topics.length)FT=d.topics[0][0]}
+function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
+/* + and the wheel enter only a node the person opened, or the only node; with no pick they never guess the first one. */
+function enterPicked(){const ts=D(FD).topics,id=TOP[FT]&&TOP[FT].d===FD?FT:ts.length===1?ts[0][0]:null;if(id)openMapped(id);else if(ts.length)hint('pick','hint.pick')}
 function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));declutter(true);$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})}
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
@@ -516,14 +520,14 @@ async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district
   else if(b-a>=2){leave(a===0?$('#docView'):$('#topicView'),'scale(.94)');LV=lv;updateUI();Object.assign(cam,lv==='city'?camCity():camDist(D(FD)));applyCam();enter($('#mapView'),'scale(1.04)');await sleep(650)}
   else{const st=b>a?1:-1;for(let i=a;i!==b;i+=st)await trans(ORDER[i],ORDER[i+st],Math.abs(b-a)>1)}}
  finally{busy=false}}
-function zoomOut(){const i=ORDER.indexOf(LV);if(i<3)go(ORDER[i+1])}
-function zoomIn(){const i=ORDER.indexOf(LV);if(i===0)return;if(LV==='district'&&(!FT||!TOP[FT]||TOP[FT].d!==FD)){const ts=D(FD).topics;if(!ts.length)return;FT=ts[0][0]}go(ORDER[i-1])}
+function zoomOut(){const i=ORDER.indexOf(LV);if(i===0&&TOP[FT]&&TOP[FT].shelf)go('district');else if(i<3)go(ORDER[i+1])}
+function zoomIn(){const i=ORDER.indexOf(LV);if(i===0)return;if(LV==='district')enterPicked();else go(ORDER[i-1])}
 $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;$('#mini').onclick=()=>go('district');
 let wheelT=0,drag=null,dragMoved=false;
 SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||busy)return;wheelT=now;
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);go('district')}
- else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit){openMapped(hit);return}if(!FT||!TOP[FT]||TOP[FT].d!==FD){const ts=D(FD).topics;if(!ts.length)return;FT=ts[0][0]}openMapped(FT)}},{passive:false});
+ else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else enterPicked()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;e.deltaY>0?zoomOut():zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
@@ -859,10 +863,9 @@ async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='chat'){openThread(id);return}
  if(k==='doc')return openDoc(id);
  if(k!=='topic'||!TOP[id])return;
- if(TOP[id].shelf){await libOpen('shelf',TOP[id].shelf);return}
- FT=id;FD=TOP[id].d;
+ await openMapped(id,async()=>{
  if(LV==='topic'){const g=$('#topicView .grid');g.style.opacity=0;await sleep(220);renderTopic();g.scrollTop=0;g.style.opacity=1;updateUI()}
- else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}}
+ else if(LV==='doc')go('topic');else{LV==='city'?await go('district'):(updateUI(),await tween(camDist(D(FD)),600));go('topic')}})}
 async function fadeDoc(fn){const g=$('#docView .grid');g.style.opacity=0;await sleep(230);fn();g.scrollTop=0;g.style.opacity=1}
 async function openDoc(kind){if(kind==='review'&&!wkShown())kind='letter';if(kind==='review'){WK.state='idle';if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}}if(kind==='lib')setTimeout(()=>hint('lib','hint.lib'),700);if(kind===DOC&&LV==='doc'&&!LIBDOCS.has(kind))return;DOC=kind;if(LV==='doc'){await fadeDoc(renderDoc);updateUI()}else{renderDoc();await go('doc')}}
 const openReview=()=>{if(wkShown())openDoc('review')};
@@ -984,7 +987,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
    if(s.mode&&s.mode!==VIEWMODE)setMode(s.mode);
    const d=s.kind==='topic'?TOP[s.t]?.d:s.d;
    if(d&&D(d))setFD(d);
-   if(s.kind==='topic'){if(TOP[s.t]){if(TOP[s.t].shelf){await libOpen('shelf',TOP[s.t].shelf);return}FT=s.t;await go('topic')}}
+   if(s.kind==='topic'){if(TOP[s.t]){await openMapped(s.t);if(TOP[s.t].shelf)return}}
    else if(s.kind==='district')await go('district');
    else if(s.kind==='city'){await go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
   }

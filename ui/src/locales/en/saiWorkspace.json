@@ -315,6 +315,7 @@
   },
   "hint": {
     "select": "One click only selects, and its story is on the right. Double-click, press +, or choose Enter this area to zoom in.",
+    "pick": "Click a node to open it. + enters the node you opened last, or the only node here.",
     "bridge": "A white line shows where two areas share a concept. It appears only when you select one of them.",
     "frontier": "The fog at the edge is what you asked and I cannot answer well yet. Open it to see how we can move forward.",
     "first": "First time here",
