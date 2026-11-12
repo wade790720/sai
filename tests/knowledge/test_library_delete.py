@@ -23,6 +23,7 @@ from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from tests.knowledge.test_archive_export import _files, _open, _put, _source
 from tests.knowledge.test_library_reorg import FILES, FakeRouter, _ok, _placing, _reply
 from tests.knowledge.test_library_reorg import _region as _reorg_region
+from tests.knowledge.organise_path import organise
 from tests.knowledge.test_source_revisions import PAGES, _drop, _region, _setup, _sid
 from tests.test_living_004r1 import WS, build_workspace
 from tests.test_runtime_chat_003b import make_pdf
@@ -355,8 +356,8 @@ def test_a_deleted_source_gets_no_organize_suggestion(tmp_path: Path):
     region = _reorg_region(core, "財務").id
     reorg = core.library_reorg
     reorg.router = FakeRouter(_reply({"source_id": a, "region_id": region, "new_region": None, "reason": "r"}))
-    assert [p["source_id"] for p in reorg.reorganize(consent=_ok(reorg))["proposals"]] == [a]
-    rows = reorg.catalogue()  # a job's catalogue taken before the delete
+    assert [p["source_id"] for p in organise(reorg, _ok(reorg))["proposals"]] == [a]
+    rows = reorg.catalogue([a])  # a job batch's rows taken before the delete
     core.library.delete(a)
     assert reorg.pending() == []
     size = reorg.file.stat().st_size
