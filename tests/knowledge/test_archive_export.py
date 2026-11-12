@@ -11,6 +11,7 @@ import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -507,24 +508,22 @@ def _edited_regions(tmp_path: Path):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="an open handle blocks a rename only on Windows")
-def test_a_file_held_open_does_not_strand_files_or_lose_an_edit(tmp_path: Path):
+def test_a_file_held_open_turns_the_batch_back_and_keeps_the_edit_listed(tmp_path: Path):
     _library, export, root = _edited_regions(tmp_path)
     with (root / "BB" / "b.txt").open("rb"):
         export.sync()
         status = export.status()
         assert status["last_error"]
         assert not list(root.glob(".sai-move-*"))
-        assert (root / "A2" / "a.txt").read_bytes() == b"edited"
-        assert (root / "A2" / "mine.txt").read_bytes() == b"mine"
-        assert (root / "BB" / "b.txt").read_bytes() == b"bbb"
-        assert status["modified"] == ["A2/a.txt"]
+        assert _files(root) == {"A/a.txt": b"edited", "A/mine.txt": b"mine", "BB/b.txt": b"bbb"}
+        assert status["modified"] == ["A/a.txt"]
     export.sync()
     assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
     assert export.status()["modified"] == ["A2/a.txt"]
     assert export.status()["last_error"] == ""
 
 
-def test_a_failed_folder_move_restores_the_staged_folder(tmp_path: Path, monkeypatch):
+def test_a_failed_placement_stays_journaled_and_finishes_on_the_next_sync(tmp_path: Path, monkeypatch):
     _library, export, root = _edited_regions(tmp_path)
     real = Path.rename
 
@@ -535,78 +534,14 @@ def test_a_failed_folder_move_restores_the_staged_folder(tmp_path: Path, monkeyp
 
     monkeypatch.setattr(Path, "rename", refuse)
     export.sync()
-    assert export.status()["last_error"]
-    assert not list(root.glob(".sai-move-*"))
-    assert (root / "A2" / "a.txt").read_bytes() == b"edited"
-    assert (root / "BB" / "b.txt").read_bytes() == b"bbb"
-    assert export.status()["modified"] == ["A2/a.txt"]
-    monkeypatch.setattr(Path, "rename", real)
-    export.sync()
-    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
-    assert export.status()["modified"] == ["A2/a.txt"]
-
-
-class _Crash(BaseException):
-    pass
-
-
-def test_a_crash_mid_move_is_recovered_on_the_next_sync(tmp_path: Path, monkeypatch):
-    _library, export, root = _edited_regions(tmp_path)
-    real = Path.rename
-
-    def crash(self, target):
-        if self.name.startswith(".sai-move-"):
-            raise _Crash()
-        return real(self, target)
-
-    monkeypatch.setattr(Path, "rename", crash)
-    with pytest.raises(_Crash):
-        export.sync()
-    monkeypatch.setattr(Path, "rename", real)
-    assert sorted(p.name for p in root.glob(".sai-move-*")) == [".sai-move-0", ".sai-move-1"]
-    assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"]) == 2
-    export.sync()
-    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
-    assert export.status()["modified"] == ["A2/a.txt"]
-    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == []
-
-
-# Folder renames in a two-folder move: A and BB to staged names, then each staged name to its target.
-# Crash point k raises before rename k; k = 5 raises after all four, before the ledger is saved.
-@pytest.mark.parametrize("crash_at", [1, 2, 3, 4, 5])
-def test_a_crash_at_every_step_of_a_folder_move_converges(tmp_path: Path, monkeypatch, crash_at: int):
-    _library, export, root = _edited_regions(tmp_path)
-    real = Path.rename
-    seen = [0]
-
-    def crash(self, target):
-        if self.name.startswith(".sai-move-") or Path(target).name.startswith(".sai-move-"):
-            seen[0] += 1
-            if seen[0] == crash_at:
-                raise _Crash()
-        return real(self, target)
-
-    def after_moves(*args, **kwargs):
-        raise _Crash()
-
-    monkeypatch.setattr(Path, "rename", crash)
-    if crash_at == 5:
-        monkeypatch.setattr(archive_module, "_stage_files", after_moves)
-    with pytest.raises(_Crash):
-        export.sync()
-    monkeypatch.undo()
-    export.sync()
-    assert not list(root.glob(".sai-move-*"))
-    assert (root / "A2" / "a.txt").read_bytes() == b"edited"
     status = export.status()
-    assert status["modified"] == ["A2/a.txt"] and status["blocked"] == [] and status["last_error"] == ""
-    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
-    assert all((root / row["rel"]).is_file() for row in saved["entries"].values())
-    assert saved["moving"] == []
-    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
-    before = _snapshot(root, export)
+    assert status["last_error"] and status["modified"] == ["A2/a.txt"]
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"]["rows"]
+    monkeypatch.setattr(Path, "rename", real)
     export.sync()
-    assert _snapshot(root, export) == before
+    assert _files(root) == {"A2/a.txt": b"edited", "A2/mine.txt": b"mine", "BB2/b.txt": b"bbb"}
+    assert export.status()["modified"] == ["A2/a.txt"]
+    assert export.status()["last_error"] == ""
 
 
 def test_last_error_counts_every_problem(tmp_path: Path, monkeypatch):
@@ -619,23 +554,165 @@ def test_last_error_counts_every_problem(tmp_path: Path, monkeypatch):
     assert export.status()["last_error"] == "共 3 個問題，第一個：denied"
 
 
-def test_a_crash_while_files_wait_under_a_moving_name_is_recovered(tmp_path: Path, monkeypatch):
+def test_a_damaged_ledger_stops_export_visibly_and_is_kept(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
-    blobs["s-1"] = ("a.txt", b"one")
-    _put(library, _in("s-1", "一", "f"), "R1")
-    _put(library, _in("s-x", "x", "f"), "R1")
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    (root / "R1" / "f" / "a.txt").write_bytes(b"edited")
-    monkeypatch.setattr(archive_module, "_place", lambda *args, **kwargs: (_ for _ in ()).throw(_Crash()))
-    with pytest.raises(_Crash):
-        library.move_to_region("s-1", _region(library, "R2"))
-    assert (root / "R1" / "f" / "a.txt.sai-moving").is_file()
-    monkeypatch.undo()
+    (root / "A" / "a.txt").write_bytes(b"edited")
+    export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
+    status = export.status()
+    assert status["enabled"] is False and "無法讀取" in status["last_error"]
+    copies = list(export.ledger_path.parent.glob("archive.damaged-*.json"))
+    assert [c.read_text(encoding="utf-8") for c in copies] == ['{"v": 1, "enabled": tr']
     export.sync()
-    assert (root / "R2" / "f" / "a.txt").read_bytes() == b"edited"
-    assert not list(root.rglob("*.sai-moving"))
-    assert export.status()["modified"] == ["R2/f/a.txt"]
+    assert (root / "A" / "a.txt").read_bytes() == b"edited"
+    export.update(enabled=True, path=str(root))
+    assert (root / "A" / "a.txt").read_bytes() == b"edited"
+    assert export.status()["blocked"] == ["A/a.txt"]
+
+
+def test_a_half_written_temp_file_is_removed_on_the_next_sync(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "A" / "a.txt.sai-tmp").write_bytes(b"half")
+    (root / "A" / "keep.tmp").write_bytes(b"person")
+    export.sync()
+    assert _files(root) == {"A/a.txt": b"aaa", "A/keep.tmp": b"person"}
+
+
+# --- Crash matrix: every rename and every ledger write is a step; a crash may land before any of them.
+
+class _Crash(BaseException):
+    pass
+
+
+class _PlanExport(ArchiveExport):
+    """The export with a fixed plan, so a matrix case is a pair of layouts and no library work."""
+
+    def __init__(self, base: Path) -> None:
+        super().__init__(SimpleNamespace(file=base / "lib" / "shelves.jsonl"), lambda _source: None)
+        self.plan: dict[str, str] = {}
+
+    def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
+        return [(sid, rel, sid.encode()) for sid, rel in sorted(self.plan.items())]
+
+
+_PLANS = {
+    "two": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt"}, {"s-a": "A2/s-a.txt", "s-b": "B2/s-b.txt"}),
+    "three": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt", "s-c": "C/s-c.txt"},
+              {"s-a": "A2/s-a.txt", "s-b": "B2/s-b.txt", "s-c": "C2/s-c.txt"}),
+    "chain2": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt"}, {"s-a": "B/s-a.txt", "s-b": "C/s-b.txt"}),
+    "chain3": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt", "s-c": "C/s-c.txt"},
+               {"s-a": "B/s-a.txt", "s-b": "C/s-b.txt", "s-c": "D/s-c.txt"}),
+    "swap": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt"}, {"s-a": "B/s-a.txt", "s-b": "A/s-b.txt"}),
+    "cycle3": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt", "s-c": "C/s-c.txt"},
+               {"s-a": "B/s-a.txt", "s-b": "C/s-b.txt", "s-c": "A/s-c.txt"}),
+    "rename_and_file": ({"s-a": "A/s-a.txt", "s-b": "B/s-b.txt", "s-c": "B/s-c.txt"},
+                        {"s-a": "A2/s-a.txt", "s-b": "B/s-b.txt", "s-c": "C/s-c.txt"}),
+}
+
+
+def _sync_crashing(export: ArchiveExport, crash_at: int) -> bool:
+    """One sync that raises before step `crash_at`. True when the crash fired."""
+    count = [0]
+    real_rename, real_save = Path.rename, ArchiveExport._save
+
+    def step() -> None:
+        count[0] += 1
+        if count[0] == crash_at:
+            raise _Crash()
+
+    def rename(self, target):
+        step()
+        return real_rename(self, target)
+
+    def save(self, state):
+        step()
+        return real_save(self, state)
+
+    Path.rename, ArchiveExport._save = rename, save
+    try:
+        export.sync()
+    except _Crash:
+        return True
+    finally:
+        Path.rename, ArchiveExport._save = real_rename, real_save
+    return False
+
+
+def _listing(root: Path, export: ArchiveExport) -> tuple:
+    return (sorted((p.relative_to(root).as_posix(), p.read_bytes(), p.stat().st_mtime_ns)
+                   for p in root.rglob("*") if p.is_file()), export.ledger_path.read_bytes())
+
+
+def _matrix_case(base: Path, before: dict[str, str], after: dict[str, str], folder: str, crashes: list[int]) -> list[bool]:
+    export = _PlanExport(base)
+    root = base / "out"
+    export.plan = before
+    export.update(enabled=True, path=str(root))
+    edited_sid = max(sid for sid, rel in before.items() if rel.split("/")[0] == folder)
+    edited = b"edited " + edited_sid.encode()
+    (root / before[edited_sid]).write_bytes(edited)
+    (root / folder / "mine.txt").write_bytes(b"mine")
+    export.plan = after
+    fired = [_sync_crashing(export, n) for n in crashes]
+    export.sync()
+    case = f"{folder} crashes={crashes}"
+    files = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    assert not [p for p in root.rglob("*") if p.name.startswith(".sai-move-") or p.name.endswith(".sai-tmp")], case
+    assert [rel for rel, data in files.items() if data == edited] == [after[edited_sid]], case
+    mine = [rel for rel, data in files.items() if data == b"mine"]
+    assert len(mine) == 1, case
+    status = export.status()
+    assert status["modified"] == [after[edited_sid]] and status["blocked"] == [] and status["last_error"] == "", case
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert saved["moving"] == {}, case
+    tracked = {row["rel"] for row in saved["entries"].values()}
+    assert tracked == set(files) - set(mine), case
+    assert all(files[rel] == sid.encode() for sid, rel in after.items() if sid != edited_sid), case
+    before_listing = _listing(root, export)
+    export.sync()
+    assert _listing(root, export) == before_listing, case
+    return fired
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("plan", sorted(_PLANS))
+def test_a_crash_at_any_step_converges_in_one_clean_sync(tmp_path: Path, plan: str):
+    before, after = _PLANS[plan]
+    cases = 0
+    for folder in sorted({rel.split("/")[0] for rel in before.values()}):
+        n = 1
+        while _matrix_case(tmp_path / f"{folder}-{n}", before, after, folder, [n])[0]:
+            cases += 1
+            n += 1
+    assert cases >= 4
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("plan", sorted(_PLANS))
+def test_a_second_crash_during_recovery_still_converges(tmp_path: Path, plan: str):
+    before, after = _PLANS[plan]
+    cases = 0
+    for folder in sorted({rel.split("/")[0] for rel in before.values()}):
+        first = 1
+        while True:
+            second = 1
+            while True:
+                fired = _matrix_case(tmp_path / f"{folder}-{first}-{second}", before, after, folder, [first, second])
+                if not fired[0] or not fired[1]:
+                    break
+                cases += 1
+                second += 1
+            if not fired[0]:
+                break
+            first += 1
+    assert cases >= 4
 
 
 def test_a_staged_folder_from_an_older_version_becomes_visible(tmp_path: Path):
