@@ -156,6 +156,27 @@ def test_a_newer_revision_outranks_a_hash_difference(tmp_path: Path):
     assert _ops(store) == ops
 
 
+def test_withdraw_marks_the_source_missing_and_writes_nothing(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    item = _drop(service, {"d/report.pdf": make_pdf(PAGES)})["d/report.pdf"]
+    sid = _sid(item)
+    stored = library.page(sid)["content_hash"]
+    store = ClaimStore.for_library(library)
+    claim = _propose(store, sid, stored, "下架之後這份來源不在檔案庫。")
+    ops = _ops(store)
+    counts = _counts(claim)
+    listed = next(c for c in store.list(scope="library") if c.id == claim.id)
+    assert listed.support[0].source_check.state == "current"
+    assert library.withdraw(sid, reason="removed") is not None
+    assert library.page(sid) is None
+    again = next(c for c in store.list(scope="library") if c.id == claim.id)
+    check = again.support[0].source_check
+    assert check.state == "needs_review" and check.reason == "source_missing"
+    assert again.support[0].ref.source_rev == stored
+    assert again.status == claim.status
+    assert _counts(again) == counts and _ops(store) == ops
+
+
 def test_a_missing_source_needs_review_and_an_empty_revision_is_unknown(tmp_path: Path):
     library, service = _setup(tmp_path)
     item = _drop(service, {"d/report.pdf": make_pdf(PAGES)})["d/report.pdf"]
