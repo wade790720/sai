@@ -877,7 +877,7 @@ class Library:
 def _regions(index: RegionIndex, source_id: str) -> dict[str, Any]:
     primary = index.primary.get(source_id)
     return {"primary_region": {"id": primary, "name": index.names[primary]} if primary else None,
-            "other_regions": [{"id": d, "name": index.names[d]} for d in index.others.get(source_id, ())]}
+            "also_in": [{"id": d, "name": index.names[d]} for d in index.others.get(source_id, ())]}
 
 
 def _text_quality(source: Any) -> Optional[dict[str, Any]]:

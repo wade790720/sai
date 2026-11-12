@@ -103,7 +103,7 @@ def test_region_groups_counts_and_search(tmp_path: Path):
     assert detail["original"]["location"] == "LOCAL_FILE"
     assert detail["active"] is False
     assert detail["figures"][0]["alt"] == "附圖"
-    assert (detail["primary_region"], detail["other_regions"]) == (None, [])
+    assert (detail["primary_region"], detail["also_in"]) == (None, [])
     assert detail["source_folder"] == "課/週/章"
     loose = next(item for path, item in staged.items() if path.endswith("loose.html"))
     assert library.page(f"source.ingest.{loose['run_id']}")["source_folder"] == "outer"  # the dropped folder

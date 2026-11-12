@@ -93,7 +93,7 @@ def test_owner_move_is_one_placement_and_detaches_the_previous_owner_one(core):
     first = core.library.move_to_region(sid, project.id)
     assert first["detached"] is None  # the old primary was automatic: it stays as support
     assert core.library.page(sid)["primary_region"]["id"] == project.id
-    assert [r["id"] for r in core.library.page(sid)["other_regions"]] == [pricing.id]
+    assert [r["id"] for r in core.library.page(sid)["also_in"]] == [pricing.id]
 
     second = core.library.move_to_region(sid, other.id)
     assert second["detached"] == first["placement"]["id"]
@@ -120,7 +120,7 @@ def test_a_source_in_two_regions_takes_the_most_support_and_a_tie_takes_the_olde
     _place(core, sid, pricing.id, "source:e3")
     page = core.library.page(sid)
     assert page["primary_region"]["id"] == growth.id
-    assert [r["id"] for r in page["other_regions"]] == [pricing.id]
+    assert [r["id"] for r in page["also_in"]] == [pricing.id]
 
     tie = _source(core, "source.ingest.f", "F")
     _place(core, tie, growth.id, "source:f1")
