@@ -93,7 +93,7 @@ def test_r3_edge_copy_of_restored_content_ranks_as_v1(tmp_path: Path):
 def test_moves_then_reimport(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
-    home = _region_of(library, _sid(v1))
+    assert _region_of(library, _sid(v1)) is None
     library.move_to_region(_sid(v1), _region(library, "Zdom"))
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     assert v2["revision_of"] == _sid(v1)
@@ -104,7 +104,7 @@ def test_moves_then_reimport(tmp_path: Path):
     tree = library.tree()["groups"]
     total = sum(g["count"] for g in tree)
     assert total == 1, tree
-    assert _region_of(library, _sid(v3)) == home  # documented: no region inheritance
+    assert _region_of(library, _sid(v3))["name"] == "Ydom"  # the Owner placement applies to the document
 
 
 def test_copy_counts_once_overall(tmp_path: Path):
