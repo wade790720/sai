@@ -324,7 +324,7 @@ def test_another_workspaces_claim_does_not_block_a_term(tmp_path: Path, monkeypa
     core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["ALLOW"])
     mine = ClaimStore.for_library(core.library)
     _propose(mine)
-    _propose(ClaimStore(mine.file, "workspace.other", topics=mine.topics), "Zqother Fenwright 睡眠")
+    _propose(ClaimStore(mine.file, "workspace.other"), "Zqother Fenwright 睡眠")
     _research(core, thread)
     assert wire.queries() == ["JEV Fenwright"]
     assert _refusals(core) == ["GATEWAY_PRIVATE_TERM"]

@@ -189,7 +189,7 @@ def test_d_cache_rebuilds_on_import(tmp_path: Path):
 
 # -- essence locator, conflict sides ----------------------------------------------------------
 
-def test_essence_topic_one_lineage_no_self_conflict(tmp_path: Path):
+def test_essence_region_one_lineage_no_self_conflict(tmp_path: Path):
     library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": make_pdf(PAGES)})
     v2 = _drop(service, {"d/r.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/r.pdf"]
@@ -201,5 +201,7 @@ def test_essence_topic_one_lineage_no_self_conflict(tmp_path: Path):
             return super().generate_request(request, **kw)
 
     core = SimpleNamespace(library=library, router=Spy({"logic": [], "stances": []}), workspace_id=WS, knowledge=None)
-    essence.respond(core, {"topic": library.page(_sid(v2))["source_folder"]})
+    region = _region(library, "d")
+    library.move_to_region(_sid(v2), region)
+    essence.respond(core, {"region_id": region})
     assert "9100" in seen[0] and "7300" not in seen[0]

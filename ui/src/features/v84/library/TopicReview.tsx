@@ -1,29 +1,31 @@
 /**
- * The topic page's own record: every version of its summary, and its claims for the Owner to review (ADR-112).
+ * The region page's own record: every version of its summary, and its claims for the Owner to review (ADR-112).
+ * Keyed by region id (SAI-383): a rename keeps both. A claim is in a region when one of its evidence sources is.
  * Reading this page never calls a model. The semantic support check runs only when the Owner sends it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
-  RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeLibraryClaims, runtimeSummaryVersions, runtimeSupportCheck, runtimeSupportCheckPreview, runtimeTopicClaims,
+  RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeLibraryClaims, runtimeSummaryVersions, runtimeRegionClaims, runtimeSupportCheck, runtimeSupportCheckPreview,
   type ClaimAction, type ClaimCheckKind, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
   type SupportCheckResult, type TopicClaim,
 } from '../../../lib/runtimeApi'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
 
-export function SummaryVersions({ topic, language, stamp }: { topic: string; language: string; stamp?: string }) {
+export function SummaryVersions({ regionId, language, stamp }: { regionId: string | null; language: string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
   const [versions, setVersions] = useState<SummaryVersion[] | null | undefined>(undefined)
   const [sel, setSel] = useState(0)
   useEffect(() => {
+    if (!regionId) { setVersions([]); return }
     let live = true
-    runtimeSummaryVersions(`topic:${topic}`, language).then(
+    runtimeSummaryVersions(`region:${regionId}`, language).then(
       (rows) => { if (live) { setVersions(rows); setSel(rows.length) } },
       () => { if (live) setVersions(null) })
     return () => { live = false }
-  }, [topic, language, stamp])
+  }, [regionId, language, stamp])
 
   const body = () => {
     if (versions === undefined) return <p className="lnone" role="status">{t('library.ver.loading')}</p>
@@ -188,7 +190,7 @@ function ClaimCard(props: CardProps) {
 
 const CHECK_ID: Record<ClaimCheckKind, string> = { support: 'v85-support', contradiction: 'v85-contra' }
 
-function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: string; onChecked: () => void; kind?: ClaimCheckKind }) {
+function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: string; onChecked: () => void; kind?: ClaimCheckKind }) {
   const { t } = useTranslation('saiShell')
   const T = { id: CHECK_ID[kind] }
   const [shown, setShown] = useState<SupportCheckPreview | null | undefined>(undefined)
@@ -199,13 +201,13 @@ function SupportCheck({ topicId, onChecked, kind = 'support' }: { topicId: strin
   const [error, setError] = useState<string | null>(null)
   const look = useCallback(() => {
     setShown(undefined); setAgree(false)
-    runtimeSupportCheckPreview(topicId, kind).then(setShown, () => setShown(null))
-  }, [topicId, kind])
+    runtimeSupportCheckPreview(regionId, kind).then(setShown, () => setShown(null))
+  }, [regionId, kind])
   const send = async () => {
     if (!shown) return
     setBusy(true); setError(null)
     try {
-      const result = await runtimeSupportCheck(topicId, shown, kind)
+      const result = await runtimeSupportCheck(regionId, shown, kind)
       setDone(result); setAsking(false)
       onChecked()
     } catch (err) {
@@ -283,8 +285,8 @@ function Contradiction(props: CardProps) {
   )
 }
 
-function Contradictions({ topicId, claims, title, onDone, onStale }: {
-  topicId: string
+function Contradictions({ regionId, claims, title, onDone, onStale }: {
+  regionId: string
   claims: TopicClaim[]
   title: (id: string) => string
   onDone: (next: TopicClaim) => void
@@ -301,31 +303,31 @@ function Contradictions({ topicId, claims, title, onDone, onStale }: {
           {open.map((c) => <Contradiction key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
         </>
         : <p className="lnone">{t('library.claim.contraNone')}</p>}
-      {claims.length > 0 && <SupportCheck topicId={topicId} onChecked={onStale} kind="contradiction" />}
+      {claims.length > 0 && <SupportCheck regionId={regionId} onChecked={onStale} kind="contradiction" />}
     </section>
   )
 }
 
-export function TopicClaims({ topicId, title, stamp }: { topicId: string | null; title: (id: string) => string; stamp?: string }) {
+export function TopicClaims({ regionId, title, stamp }: { regionId: string | null; title: (id: string) => string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
   const [all, setAll] = useState(false)
   const [data, setData] = useState<{ claims: TopicClaim[]; integrity: ClaimIntegrity } | null | undefined>(undefined)
   const latest = useRef(0)
   const load = useCallback(() => {
-    if (!topicId) return
+    if (!regionId) return
     const mine = ++latest.current
-    runtimeTopicClaims(topicId, all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
-  }, [topicId, all])
+    runtimeRegionClaims(regionId, all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
+  }, [regionId, all])
   useEffect(() => { load() }, [load, stamp])
   const replace = (next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) })
 
   const head = <h3>{t('library.claim.heading')}</h3>
-  if (!topicId) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone">{t('library.claim.noneYet')}</p></section>
+  if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone">{t('library.claim.noneYet')}</p></section>
   if (data === undefined) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
   if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">{t('library.claim.failed')}</p><div className="opts"><button type="button" className="opt" onClick={load}>{t('library.retry')}</button></div></section>
   const lost = data.integrity.skipped_lines + data.integrity.invalid_ops
   return (<>
-    <Contradictions topicId={topicId} claims={data.claims} title={title} onDone={replace} onStale={load} />
+    <Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} />
     <section className="sec" data-n="lclaims" data-testid="v85-claims">
       {head}
       <p className="why">{t('library.claim.supportNote')}</p>
@@ -338,12 +340,12 @@ export function TopicClaims({ topicId, title, stamp }: { topicId: string | null;
           {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
         </button>
       </div>
-      {data.claims.length > 0 && <SupportCheck topicId={topicId} onChecked={load} />}
+      {data.claims.length > 0 && <SupportCheck regionId={regionId} onChecked={load} />}
     </section>
   </>)
 }
 
-/** File-library claim list so research saves (no topic link) can be confirmed or rejected (SAI-320). */
+/** File-library claim list so every claim, research saves included, can be confirmed or rejected (SAI-320). */
 export function LibraryClaims({ title, stamp }: { title: (id: string) => string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
   const [all, setAll] = useState(false)

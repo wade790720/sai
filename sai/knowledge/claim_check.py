@@ -1,6 +1,6 @@
-"""The semantic support check of one topic's claims (ADR-088, ADR-112 §6 and §13 item 1). The Owner starts it.
+"""The semantic support check of one region's claims (ADR-088, ADR-112 §6 and §13 item 1). The Owner starts it.
 
-`preview` reads the claim store and the answering route and sends nothing: opening the topic page or a review
+`preview` reads the claim store and the answering route and sends nothing: opening the region page or a review
 never calls a model. `run` checks the consent against a fresh preview (ADR-085 point 2: purpose, the exact
 evidence set, one provider and its model chain), makes one support.model_check call on what support.to_ask
 selects, and writes each label with ClaimStore.set_support.
@@ -25,38 +25,38 @@ def _scope(evidence_ids: list[str]) -> str:
     return hashlib.sha256("\n".join(sorted(evidence_ids)).encode("utf-8")).hexdigest()[:16]
 
 
-def _plan(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], topic_id: str,
+def _plan(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], region_id: str,
           kind: str = "support") -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    if not topic_id:
+    if not region_id:
         raise ClaimError("scope_required", 400)
     provider, model = route
-    asked = contradictions.to_ask(store, topic_id) if kind == "contradictions" else store.to_check(topic_id)
+    asked = contradictions.to_ask(store, region_id) if kind == "contradictions" else store.to_check(region_id)
     models = ([model] if model else understand.support_models(router, provider)) if provider else []
     error = "no_model" if not provider else ("nothing_to_check" if not asked else None)
     # Sai has no price table (ADR-085 point 7): the estimate is in tokens, one per character, an upper bound.
     tokens = len(support.SUPPORT_SYSTEM) + len(support.model_prompt(asked)) + support.MODEL_OUTPUT_TOKENS if asked else 0
-    view = {"ok": error is None, "error": error, "purpose": PURPOSE, "topic_id": topic_id, "provider": provider,
+    view = {"ok": error is None, "error": error, "purpose": PURPOSE, "region_id": region_id, "provider": provider,
             "models": models, "evidence": len(asked), "calls": 1 if asked else 0, "tokens_est": tokens,
             "price": None, "scope": _scope([r["id"] for r in asked])}
     return view, asked
 
 
-def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], topic_id: str,
+def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], region_id: str,
             kind: str = "support") -> dict[str, Any]:
     """What a check would send and to whom. Sends nothing."""
-    return _plan(store, router, route, topic_id, kind)[0]
+    return _plan(store, router, route, region_id, kind)[0]
 
 
 def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
         kind: str = "support") -> dict[str, Any]:
-    extra = sorted(set(body) - {"consent", "topic_id"})
+    extra = sorted(set(body) - {"consent", "region_id"})
     if extra:
         raise ClaimError("field_not_allowed", 400, fields=extra)
     consent = body.get("consent")
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
         raise ClaimError("consent_required", 400)
-    topic_id = str(body.get("topic_id") or "").strip()
-    shown, asked = _plan(store, router, route, topic_id, kind)
+    region_id = str(body.get("region_id") or "").strip()
+    shown, asked = _plan(store, router, route, region_id, kind)
     if shown["error"]:
         raise ClaimError(shown["error"], 409)
     for field in ("provider", "models", "scope"):
@@ -78,7 +78,7 @@ def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str
             write(rows[row_id], label, f"{provider}/{answered}")
         else:
             store.set_support(row_id, label, f"{provider}/{answered}", support.SUPPORT_VERSION)
-    claims, integrity = store.read(topic_id=topic_id)
+    claims, integrity = store.read(region_id=region_id)
     return {"ok": True, "provider": provider, "model": answered, "asked": record.get("asked", 0),
             "labelled": len(labels), "claims": [c.model_dump(mode="json") for c in claims], "integrity": integrity}
 

@@ -402,30 +402,6 @@ class Library:
             found.append(item)
         return found
 
-    def topic_keys(self, source_ids: Iterable[str]) -> dict[str, tuple[str, str]]:
-        """source id -> (primary region name or 未歸屬, source folder) for the claim topic registry.
-
-        A source without a folder, or not visible, is left out. Reads the shelves and builds the region
-        index once per call.
-        shortcut: not the old shelf pair: unplaced is now 未歸屬, a source without an import folder gets no
-        topic link, and the key follows the derived region; SAI-383 moves claims to regions.
-        """
-        shelves = self._current_map()
-        index: Optional[RegionIndex] = None
-        keys: dict[str, tuple[str, str]] = {}
-        for sid in dict.fromkeys(source_ids):
-            row = shelves.get(sid)
-            source = self._find_source(sid)
-            if (row.get("withdrawn") if row is not None else source is None):
-                continue
-            folder = source_folder(source)
-            if not folder:
-                continue
-            index = index or self.region_index(shelves)
-            primary = index.primary.get(sid)
-            keys[sid] = (index.names[primary] if primary else UNPLACED, folder)
-        return keys
-
     def content_hash(self, source_id: str) -> Optional[str]:
         """The content hash of a visible source, without building its page."""
         if not self._visible(source_id):

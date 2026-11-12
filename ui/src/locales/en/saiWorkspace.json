@@ -27,6 +27,8 @@
     "unplacedClaims_one": "{{count}} unplaced",
     "unplacedClaims_other": "{{count}} unplaced",
     "claimsUncounted": "not counted",
+    "claimsTotal_one": "{{count}} claim",
+    "claimsTotal_other": "{{count}} claims",
     "terrainFog": "Unknown",
     "terrainHint": "Terrain · area = stock · height = maturity · fog = not reached · drag · scroll to zoom · click a peak, double-click to enter",
     "youLeft": "← you are this way",

@@ -1044,15 +1044,20 @@ class Bench:
                 "independence_keys": len({k for k in keys.values() if k})}
 
     def do_conflicts(self) -> dict[str, Any]:
-        # An essence topic reads the sources of one source folder; the region name only labels the call.
-        topics = sorted({((s.get("primary_region") or {}).get("name") or "未歸屬", s["source_folder"])
-                         for s in self._shelves().values() if s.get("source_folder")})
+        # One essence per region; the unplaced sources (未歸屬) are read as one chosen set of sources.
+        targets: dict[str, dict[str, Any]] = {}
+        for sid, s in sorted(self._shelves().items()):
+            region = s.get("primary_region") or {}
+            if region.get("id"):
+                targets[region.get("name") or region["id"]] = {"region_id": region["id"]}
+            else:
+                targets.setdefault("未歸屬", {"source_ids": []})["source_ids"].append(sid)
         found, calls, labels = {}, [], Counter()
-        for domain, topic in topics:
+        for name, target in sorted(targets.items()):
             self.wait()
             start = time.perf_counter()
-            _, out = self.rt.call("POST", "/v1/essence", {"topic": topic, "language": "zh-TW"})
-            calls.append({"topic": f"{domain}›{topic}", "seconds": round(time.perf_counter() - start, 1),
+            _, out = self.rt.call("POST", "/v1/essence", {**target, "language": "zh-TW"})
+            calls.append({"region": name, "seconds": round(time.perf_counter() - start, 1),
                           "ok": out.get("ok"), "error": out.get("error"), "sources": len(out.get("used") or []),
                           "truncated": out.get("truncated")})
             for e in out.get("evidence") or []:
@@ -1076,20 +1081,20 @@ class Bench:
         }
 
     def claim_conflicts(self, gold: dict[tuple, dict[str, Any]]) -> dict[str, Any]:
-        """Cross-topic contradictions on the claim contract: the local pass ran with each essence; with
-        --contradiction-check the consented model check runs once per topic, from the preview the runtime shows."""
-        _, listed = self.rt.call("GET", "/v1/claims?scope=library&status=all")  # a topic gets its id with its first claim
-        topic_ids = sorted({t for c in listed.get("claims") or [] for t in c.get("topic_ids") or []})
+        """Cross-region contradictions on the claim contract: the local pass ran with each essence; with
+        --contradiction-check the consented model check runs once per region, from the preview the runtime shows."""
+        _, listed = self.rt.call("GET", "/v1/claims?scope=library&status=all")
+        region_ids = sorted({r for c in listed.get("claims") or [] for r in c.get("region_ids") or []})
         checks = []
-        for topic_id in topic_ids if self.contradiction_check else []:
-            _, shown = self.rt.call("GET", f"/v1/claims/contradiction-check?topic_id={topic_id}")
+        for region_id in region_ids if self.contradiction_check else []:
+            _, shown = self.rt.call("GET", f"/v1/claims/contradiction-check?region_id={region_id}")
             view = shown.get("preview") or {}
             if not view.get("ok"):
-                checks.append({"topic_id": topic_id, "error": view.get("error")})
+                checks.append({"region_id": region_id, "error": view.get("error")})
                 continue
             consent = {k: view[k] for k in ("purpose", "provider", "models", "scope")}
-            status, out = self.rt.call("POST", "/v1/claims/contradiction-check", {"topic_id": topic_id, "consent": consent})
-            checks.append({"topic_id": topic_id, "status": status, "asked": out.get("asked"),
+            status, out = self.rt.call("POST", "/v1/claims/contradiction-check", {"region_id": region_id, "consent": consent})
+            checks.append({"region_id": region_id, "status": status, "asked": out.get("asked"),
                            "labelled": out.get("labelled"), "model": out.get("model"), "error": out.get("error")})
         _, body = self.rt.call("GET", "/v1/claims?scope=library&status=all")
         found: dict[tuple, str] = {}

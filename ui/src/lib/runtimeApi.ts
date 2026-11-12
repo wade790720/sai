@@ -566,16 +566,26 @@ export interface EssenceResult {
   calls?: number
 }
 
-export async function runtimeEssence(body: { source_ids?: string[]; topic?: string; question?: string; language?: string }): Promise<EssenceResult> {
+/** An essence target: chosen sources, or a region by id (SAI-383). */
+export interface EssenceTarget {
+  source_ids?: string[]
+  region_id?: string
+  /** @deprecated SAI-383 retired topic targets: the runtime answers target_required. Move callers to region_id. */
+  topic?: string
+}
+
+export async function runtimeEssence(body: EssenceTarget & { question?: string; language?: string }): Promise<EssenceResult> {
   const result = await fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
   claimsChanged()
   return result
 }
 
-/** The last saved essence for a topic or a source set, or null. Never calls a model. */
-export async function runtimeEssenceSaved(target: { topic?: string; source_ids?: string[]; language?: string }): Promise<EssenceResult | null> {
+/** The last saved essence for a region or a source set, or null. Never calls a model. A retired topic key
+ * comes back as history only, marked stale (`topic_retired`). */
+export async function runtimeEssenceSaved(target: EssenceTarget & { language?: string }): Promise<EssenceResult | null> {
   const params = new URLSearchParams()
   if (target.source_ids?.length) params.set('source_ids', target.source_ids.join(','))
+  else if (target.region_id) params.set('region_id', target.region_id)
   else if (target.topic) params.set('topic', target.topic)
   // Only a result in the screen language comes back.
   if (target.language) params.set('language', target.language)
@@ -2717,11 +2727,11 @@ export async function runtimeSandboxAction(action: 'start' | 'reset' | 'stop'): 
   await fetchJson(`/v1/sandbox/${action}`, { method: 'POST', body: '{}' }, BASE)
 }
 
-// ── Topic page: summary versions and the claim store (ADR-112) ──
+// ── Region page: summary versions and the claim store (ADR-112, SAI-383) ──
 
 export interface SummaryVersion { id: string; n: number; text: string; why: string; source_ids: string[]; at: string }
 
-/** Every version of one summary, oldest first. `subjectId` is the essence key, such as `topic:<name>`. */
+/** Every version of one summary, oldest first. `subjectId` is the essence key, such as `region:<dom_id>`. */
 export async function runtimeSummaryVersions(subjectId: string, language = ''): Promise<SummaryVersion[]> {
   const q = language ? `?language=${encodeURIComponent(language)}` : ''
   return (await fetchJson<{ versions: SummaryVersion[] }>(`/v1/versions/${encodeURIComponent(subjectId)}${q}`)).versions ?? []
@@ -2761,8 +2771,8 @@ export interface TopicClaim {
   counter: ClaimEvidenceView[]
   /** Only ENTAILED evidence; the other three are never support. */
   support_count: number
-  /** ClaimStore topic ids for this workspace's library. Missing means the row cannot be placed. */
-  topic_ids?: string[]
+  /** The primary regions of the evidence sources, derived when read. Empty: 未歸屬. Missing: another store's row. */
+  region_ids?: string[]
   quote_only_count: number
   mismatch_count: number
   counter_count: number
@@ -2771,11 +2781,12 @@ export interface TopicClaim {
 
 export interface ClaimIntegrity { skipped_lines: number; duplicate_ops: number; invalid_ops: number }
 
-export async function runtimeTopicClaims(topicId: string, all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity }> {
-  return fetchJson(`/v1/claims?topic_id=${encodeURIComponent(topicId)}${all ? '&status=all' : ''}`)
+/** The claims with evidence in this region. A claim with evidence in two regions is in both lists. */
+export async function runtimeRegionClaims(regionId: string, all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity }> {
+  return fetchJson(`/v1/claims?region_id=${encodeURIComponent(regionId)}${all ? '&status=all' : ''}`)
 }
 
-/** Library-wide claim list (SAI-320): research saves and topic claims without a topic filter. */
+/** Library-wide claim list (SAI-320): every library claim, with no region filter. */
 export async function runtimeLibraryClaims(all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity }> {
   return fetchJson(`/v1/claims?scope=library${all ? '&status=all' : ''}`)
 }
@@ -2816,20 +2827,20 @@ export interface SupportCheckPreview {
   scope: string
 }
 
-/** What a semantic check of this topic would send. Calls no model. */
-/** support: the semantic check of the topic's quotes. contradiction: claims and other claims' quotes that may disagree. */
+/** support: the semantic check of the region's quotes. contradiction: claims and other claims' quotes that may disagree. */
 export type ClaimCheckKind = 'support' | 'contradiction'
 
-export async function runtimeSupportCheckPreview(topicId: string, kind: ClaimCheckKind = 'support'): Promise<SupportCheckPreview> {
-  return (await fetchJson<{ preview: SupportCheckPreview }>(`/v1/claims/${kind}-check?topic_id=${encodeURIComponent(topicId)}`)).preview
+/** What a check of this region would send. Calls no model. */
+export async function runtimeSupportCheckPreview(regionId: string, kind: ClaimCheckKind = 'support'): Promise<SupportCheckPreview> {
+  return (await fetchJson<{ preview: SupportCheckPreview }>(`/v1/claims/${kind}-check?region_id=${encodeURIComponent(regionId)}`)).preview
 }
 
 export interface SupportCheckResult { provider: string; model: string; asked: number; labelled: number; claims: TopicClaim[] }
 
 /** Runs the check under the consent built from the preview the Owner saw. */
-export async function runtimeSupportCheck(topicId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<SupportCheckResult> {
+export async function runtimeSupportCheck(regionId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<SupportCheckResult> {
   const consent = { purpose: shown.purpose, provider: shown.provider, models: shown.models, scope: shown.scope }
-  const result = await fetchJson<SupportCheckResult>(`/v1/claims/${kind}-check`, { method: 'POST', body: JSON.stringify({ topic_id: topicId, consent }) })
+  const result = await fetchJson<SupportCheckResult>(`/v1/claims/${kind}-check`, { method: 'POST', body: JSON.stringify({ region_id: regionId, consent }) })
   claimsChanged()
   return result
 }

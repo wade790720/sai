@@ -71,7 +71,7 @@ const title = (id: string) => (id === 'a' ? 'SPEC.yaml' : id)
 describe('summary versions', () => {
   it('shows one version without a diff, and the diff and reason of the chosen version when there are more', async () => {
     stub([], { versions: [{ id: 'v1', n: 1, text: '甲乙', why: 'first', source_ids: [], at: '2026-11-01T00:00:00Z' }] })
-    let el = await draw(<SummaryVersions topic="邊界" language="zh-TW" />)
+    let el = await draw(<SummaryVersions regionId="dom_edge" language="zh-TW" />)
     expect(el.querySelector('[data-testid="v85-version-diff"]')).toBeNull()
     expect(el.textContent).toContain('第一次萃取')
     act(() => root?.unmount())
@@ -79,7 +79,7 @@ describe('summary versions', () => {
       { id: 'v1', n: 1, text: '甲乙', why: 'first', source_ids: [], at: '2026-11-01T00:00:00Z' },
       { id: 'v2', n: 2, text: '甲丙', why: 'source_changed', source_ids: [], at: '2026-11-02T00:00:00Z' },
     ] })
-    el = await draw(<SummaryVersions topic="邊界" language="zh-TW" />)
+    el = await draw(<SummaryVersions regionId="dom_edge" language="zh-TW" />)
     const shown = el.querySelector('[data-testid="v85-version-diff"]')
     expect(shown?.querySelector('del')?.textContent).toBe('乙')
     expect(shown?.querySelector('ins')?.textContent).toBe('丙')
@@ -88,20 +88,20 @@ describe('summary versions', () => {
     expect(el.querySelector('[data-testid="v85-version-diff"]')).toBeNull()
   })
 
-  it('asks for the topic key and the screen language', async () => {
+  it('asks for the region key and the screen language', async () => {
     const calls: Call[] = []
     stub(calls)
-    const el = await draw(<SummaryVersions topic="AI 導入" language="zh-TW" />)
-    expect(calls[0].url).toContain(`/v1/versions/${encodeURIComponent('topic:AI 導入')}?language=zh-TW`)
+    const el = await draw(<SummaryVersions regionId="dom_ai" language="zh-TW" />)
+    expect(calls[0].url).toContain(`/v1/versions/${encodeURIComponent('region:dom_ai')}?language=zh-TW`)
     expect(el.textContent).toContain('還沒有版本')
   })
 })
 
 describe('claims', () => {
-  it('a topic without a topic_id is a real empty state and reads nothing', async () => {
+  it('no region is a real empty state and reads nothing', async () => {
     const calls: Call[] = []
     stub(calls)
-    const el = await draw(<TopicClaims topicId={null} title={title} />)
+    const el = await draw(<TopicClaims regionId={null} title={title} />)
     expect(calls).toHaveLength(0)
     expect(el.textContent).toContain('這個區域還沒有主張')
   })
@@ -109,13 +109,13 @@ describe('claims', () => {
   it('opening the page reads claims only: no support check, no preview, no model request', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})] })
-    await draw(<TopicClaims topicId="tpc_1" title={title} />)
-    expect(calls.map((c) => `${c.method} ${c.url.replace(/^.*\/v1/, '/v1')}`)).toEqual(['GET /v1/claims?topic_id=tpc_1'])
+    await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(calls.map((c) => `${c.method} ${c.url.replace(/^.*\/v1/, '/v1')}`)).toEqual(['GET /v1/claims?region_id=dom_1'])
   })
 
   it('shows the four counts apart and never calls quote-only evidence support', async () => {
     stub([], { claims: [claim({ support_count: 1, quote_only_count: 2, mismatch_count: 3, counter_count: 4, conditions: ['如果流程標準化'] })] })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const text = (k: string) => el.querySelector(`[data-testid="v85-claim-${k}"]`)?.textContent
     expect([text('support'), text('quote_only'), text('mismatch'), text('counter')]).toEqual(
       ['支持 1', '引文對得上、還沒檢查意思 2', '引文和主張不完全一致 3', '反例 4'])
@@ -142,7 +142,7 @@ describe('claims', () => {
         })),
       })],
     })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const card = el.querySelector('[data-testid="v85-claim"]')
     expect(card?.querySelector('[data-testid="v85-claim-support"]')?.textContent).toBe('支持 1')
     expect(card?.querySelector('[data-testid="v85-claim-quote_only"]')?.textContent).toBe('引文對得上、還沒檢查意思 2')
@@ -153,7 +153,7 @@ describe('claims', () => {
 
   it('shows 未知 for an empty source revision and does not call it 待複核', async () => {
     stub([], { claims: [claim({ support: [ev({ source_check: { state: 'unknown', reason: null }, ref: { source_id: 'a', segment_id: null, quote: '成本降低 30%', independence_key: 'a', source_rev: null, origin: 'essence' } })] })] })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
     const mark = el.querySelector('[data-testid="v85-claim-freshness"]')
     expect(mark?.textContent).toBe('未知')
@@ -166,7 +166,7 @@ describe('claims', () => {
       claims: [claim({ status: 'confirmed', review: 'disputed', version: 3 })],
       act: () => json({ claim: claim({ status: 'confirmed', review: 'none', version: 4 }) }),
     })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const card = el.querySelector('[data-testid="v85-claim"]')
     expect(card?.getAttribute('data-review')).toBe('disputed')
     expect(card?.classList.contains('red')).toBe(true)
@@ -180,7 +180,7 @@ describe('claims', () => {
 
   it('a rejected claim with an old disputed flag shows no red mark and no new-counter line', async () => {
     stub([], { claims: [claim({ status: 'rejected', review: 'disputed' })] })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const card = el.querySelector('[data-testid="v85-claim"]')
     expect(card?.classList.contains('red')).toBe(false)
     expect(el.textContent).not.toContain('確認之後出現了新的反例')
@@ -200,8 +200,8 @@ describe('claims', () => {
       }
       return json({ ok: false }, 404)
     }))
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
-    await act(async () => { root?.render(<TopicClaims topicId="tpc_1" title={title} stamp="2" />) })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await act(async () => { root?.render(<TopicClaims regionId="dom_1" title={title} stamp="2" />) })
     await tick()
     expect(el.textContent).toContain('新的讀取')
     await act(async () => { releaseFirst(json({ claims: [claim({ id: 'clm_old', text: '舊的讀取' })], count: 1, integrity: empty })); await new Promise((r) => setTimeout(r, 0)) })
@@ -212,7 +212,7 @@ describe('claims', () => {
   it('a correction sends the new text, and a stale version says so and reads again', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})], act: () => json({ ok: false, error: 'stale_version', version: 2 }, 409) })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     await click(el.querySelector('[data-action="correct"]'))
     const box = el.querySelector<HTMLTextAreaElement>('[data-testid="v85-claim-text"]')
     expect(box?.value).toBe('成本降低 30%')
@@ -232,7 +232,7 @@ describe('claims', () => {
         { version: 2, text: '成本降低 25%', status: 'confirmed', event: 'corrected', by: 'owner', at: '2026-11-08T00:00:00Z' },
       ] }),
     })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect(calls).toHaveLength(1)
     await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
     await tick()
@@ -243,7 +243,7 @@ describe('claims', () => {
 
   it('names the duplicate and a bad transition in plain words', async () => {
     stub([], { claims: [claim({ status: 'archived' })], act: () => json({ ok: false, error: 'bad_transition' }, 409) })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect([...el.querySelectorAll('[data-action]')].map((b) => b.textContent)).toEqual(['恢復'])
     await click(el.querySelector('[data-action="restore"]'))
     expect(el.textContent).toContain('這個動作不適用於它現在的狀態')
@@ -254,7 +254,7 @@ describe('semantic support check', () => {
   it('without a model the send button is disabled and says where to add one', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})], preview: preview({ ok: false, error: 'no_model', provider: null, models: [] }) })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     await click(el.querySelector('[data-testid="v85-support-ask"]'))
     expect(el.querySelector('[data-testid="v85-support-nomodel"]')?.textContent).toContain('設定 → 模型')
     expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-support-go"]')?.disabled).toBe(true)
@@ -264,7 +264,7 @@ describe('semantic support check', () => {
   it('shows provider, models, count and estimate; sends only after the Owner agrees, with the consent from the preview', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})] })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     await click(el.querySelector('[data-testid="v85-support-ask"]'))
     const box = el.querySelector('[data-testid="v85-support-consent"]')
     expect(box?.textContent).toContain('1 段引文')
@@ -277,7 +277,7 @@ describe('semantic support check', () => {
     expect(go?.disabled).toBe(false)
     await click(go)
     const sent = calls.find((c) => c.method === 'POST')
-    expect(sent?.body).toEqual({ topic_id: 'tpc_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
+    expect(sent?.body).toEqual({ region_id: 'dom_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
     await tick()
     expect(el.querySelector('[data-testid="v85-support-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 段引文，1 段有結果。')
   })
@@ -293,7 +293,7 @@ describe('contradictions', () => {
       claim({ id: 'clm_2', status: 'confirmed', review: 'none', counter: [counter], counter_count: 1 }),
       claim({ id: 'clm_3', counter: [ev({ id: 'e3', side: 'counter', counted: null, model: 'qwen/qwen-a', support_label: 'NEUTRAL' })] }),
     ] })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const rows = el.querySelectorAll('[data-testid="v85-contradiction"]')
     expect(rows).toHaveLength(1)
     expect(rows[0].textContent).toContain('成立條件：如果流程標準化')
@@ -308,7 +308,7 @@ describe('contradictions', () => {
 
   it('with nothing to decide the block is a real empty state', async () => {
     stub([], { claims: [] })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect(el.querySelector('[data-testid="v85-contradictions"]')?.textContent).toContain('沒有待你決定的矛盾')
     expect(el.querySelector('[data-testid="v85-contra-ask"]')).toBeNull()
   })
@@ -319,7 +319,7 @@ describe('contradictions', () => {
       claims: [claim({ status: 'confirmed', review: 'disputed', version: 3, counter: [counter], counter_count: 1 })],
       act: () => json({ claim: claim({ status: 'confirmed', review: 'none', version: 4, counter: [counter], counter_count: 1 }) }),
     })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const row = el.querySelector('[data-testid="v85-contradiction"]')
     expect([...row!.querySelectorAll('[data-action]')].map((b) => b.textContent)).toEqual(['主張成立', '主張不成立'])
     await click(row?.querySelector('[data-action="confirm"]'))
@@ -332,7 +332,7 @@ describe('contradictions', () => {
   it('a model is asked about contradictions only after the Owner agrees to the preview', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})], preview: preview({ evidence: 2 }) })
-    const el = await draw(<TopicClaims topicId="tpc_1" title={title} />)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect(calls.some((c) => c.url.includes('contradiction-check'))).toBe(false)
     await click(el.querySelector('[data-testid="v85-contra-ask"]'))
     expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET'])
@@ -341,19 +341,19 @@ describe('contradictions', () => {
     await click(el.querySelector('[data-testid="v85-contra-go"]'))
     const sent = calls.find((c) => c.method === 'POST')
     expect(sent?.url).toContain('/v1/claims/contradiction-check')
-    expect(sent?.body).toEqual({ topic_id: 'tpc_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
+    expect(sent?.body).toEqual({ region_id: 'dom_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
     await tick()
     expect(el.querySelector('[data-testid="v85-contra-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 組，1 組有結果。')
   })
 })
 
-describe('topic record on a language switch', () => {
+describe('region record on a language switch', () => {
   afterEach(async () => { await setAppLocale('zh-TW') })
 
   it('shows English empty states for versions and claims', async () => {
     await setAppLocale('en')
     stub([])
-    const el = await draw(<><SummaryVersions topic="邊界" language="en" /><TopicClaims topicId={null} title={title} /></>)
+    const el = await draw(<><SummaryVersions regionId="dom_edge" language="en" /><TopicClaims regionId={null} title={title} /></>)
     expect(el.textContent).toContain('No version yet.')
     expect(el.textContent).toContain('This region has no claims yet.')
   })

@@ -27,6 +27,8 @@
     "unplacedClaims_one": "未歸屬 {{count}}",
     "unplacedClaims_other": "未歸屬 {{count}}",
     "claimsUncounted": "未計入",
+    "claimsTotal_one": "主張 {{count}}",
+    "claimsTotal_other": "主張 {{count}}",
     "terrainFog": "未知",
     "terrainHint": "地形 · 面積=存量 · 高度=成熟度 · 霧=還沒走到 · 拖曳移動 · 滾輪縮放 · 點山頂選取，按兩下走進去",
     "youLeft": "← 你在這邊",

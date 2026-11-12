@@ -133,10 +133,6 @@ def test_essence_quote_keeps_segment_and_page(tmp_path: Path):
     assert saved["evidence"][0]["checks"][0]["page"] == 2
 
 
-def _topic_of(library, sid):
-    return library.page(sid)["source_folder"]
-
-
 def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"課程/報告.pdf": make_pdf(PAGES), "課程/別的.pdf": make_pdf(["Another file here, unrelated."])})
@@ -144,14 +140,16 @@ def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
     v2 = _drop(service, {"課程/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["課程/報告.pdf"]
     copy = _drop(service, {"課程/別的.pdf": make_pdf(["Another file here, unrelated."])})["課程/別的.pdf"]
     assert copy["same_bytes_as"] == _sid(other)
-    topic = _topic_of(library, _sid(v2))
-    listed = essence.topic_members(library, topic)
+    region = _region(library, "課程")
+    for item in (v2, other):
+        library.move_to_region(_sid(item), region)
+    listed = essence.region_members(library, region)
     # The latest version and the first copy only: two documents, two entries.
     assert sorted(listed) == sorted([_sid(v2), _sid(other)])
-    assert _count(library) == 2
+    assert _count(library, region) == 2
     # Older versions and copies stay reachable by id.
     assert library.page(_sid(first)) is not None and library.page(_sid(copy)) is not None
-    # A topic essence reads each document once; explicit ids collapse the same way.
+    # A region essence reads each document once; explicit ids collapse the same way.
     seen = []
 
     class Spy(Router):
@@ -160,7 +158,7 @@ def test_one_document_is_one_entry_and_one_input(tmp_path: Path):
             return super().generate_request(request, **kw)
 
     core = SimpleNamespace(library=library, router=Spy({"logic": [], "stances": []}), workspace_id=WS, knowledge=None)
-    essence.respond(core, {"topic": topic})
+    essence.respond(core, {"region_id": region})
     assert "9100" in seen[0] and "7300" not in seen[0]
     assert library.one_per_document([_sid(first), _sid(v2), _sid(other), _sid(copy)]) == [_sid(v2), _sid(other)]
     assert library.one_per_document([_sid(first)]) == [_sid(first)]  # an old version alone still opens

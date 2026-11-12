@@ -1023,14 +1023,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         try:
             if len(parts) == 3 and parts[2] in ("support-check", "contradiction-check"):
                 kind = "support" if parts[2] == "support-check" else "contradictions"
-                self._claims_support_check(core, method, (qs.get("topic_id") or [""])[0].strip(), data or {}, kind)
+                self._claims_support_check(core, method, (qs.get("region_id") or [""])[0].strip(), data or {}, kind)
                 return
             if method == "GET" and len(parts) == 2:
-                topic_id = (qs.get("topic_id") or [""])[0].strip()
+                region_id = (qs.get("region_id") or [""])[0].strip()
                 scope = (qs.get("scope") or [""])[0].strip()
                 raw_status = (qs.get("status") or [""])[0].strip()
                 review = (qs.get("review") or [""])[0].strip() or None
-                if not topic_id and not scope:
+                if not region_id and not scope:
                     raise claim_mod.ClaimError("scope_required", 400)
                 every = {claim_mod.CANDIDATE, claim_mod.CONFIRMED, claim_mod.REJECTED, claim_mod.RETIRED, claim_mod.ARCHIVED}
                 statuses = every if raw_status == "all" else (
@@ -1050,7 +1050,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     raise claim_mod.ClaimError("bad_scope", 400)
                 else:
                     rows, integrity = claim_mod.ClaimStore.for_library(core.library).read(
-                        topic_id=topic_id or None, status=statuses, review=review)
+                        region_id=region_id or None, status=statuses, review=review)
                 self._claims_integrity(integrity)
                 self._json(200, {"ok": True, "claims": [c.model_dump(mode="json") for c in rows], "count": len(rows),
                                  "integrity": integrity})
@@ -1058,15 +1058,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if method == "GET" and len(parts) == 3:
                 if parts[2].startswith("ctx_"):
                     claim = claim_mod.personal_context_get(core.personal_context, core.workspace_id, parts[2])
-                    versions, links, integrity = [], [], zero
+                    versions, integrity = [], zero
                 else:
-                    claim, rows, topic_rows, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
+                    claim, rows, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
                     versions = [v.model_dump(mode="json") for v in rows]
-                    links = [t.model_dump(mode="json", include={"topic_id", "basis", "evidence_id", "at"})
-                             for t in topic_rows]
                 self._claims_integrity(integrity)
                 self._json(200, {"ok": True, "claim": claim.model_dump(mode="json"), "versions": versions,
-                                 "links": links, "integrity": integrity})
+                                 "integrity": integrity})
                 return
             if method == "POST" and len(parts) == 4:
                 body = data or {}
@@ -1090,8 +1088,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except PersistenceError as exc:
             self._json(500, {"ok": False, "error": str(exc), "durable": False})
 
-    def _claims_support_check(self, core: Any, method: str, topic_id: str, body: dict[str, Any], kind: str) -> None:
-        """GET: what a semantic or contradiction check of this topic would send (no model call). POST: run it under
+    def _claims_support_check(self, core: Any, method: str, region_id: str, body: dict[str, Any], kind: str) -> None:
+        """GET: what a semantic or contradiction check of this region would send (no model call). POST: run it under
         that consent."""
         from sai.knowledge import claim_check
         from sai.knowledge.claims import ClaimStore
@@ -1103,7 +1101,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         route = reorg.route() if reorg is not None else (None, None)  # the engine answering now, as understand uses
         router = getattr(reorg, "router", None)
         if method == "GET":
-            self._json(200, {"ok": True, "preview": claim_check.preview(store, router, route, topic_id, kind)})
+            self._json(200, {"ok": True, "preview": claim_check.preview(store, router, route, region_id, kind)})
         else:
             self._json(200, claim_check.run(store, router, route, body, kind))
 
@@ -1149,10 +1147,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             tree = library.tree()
             from sai.runtime import refine as refine_mod
 
-            for group in tree["groups"]:
-                flags = refine_mod.source_flags(library, [item["id"] for item in group["sources"]])
-                group["refined"] = {"done": sum(1 for f in flags.values() if f and not f["stale"]),
-                                    "total": len(flags)}
+            refine_mod.add_region_counts(library, tree["groups"])
             self._json(200, {"ok": True, **tree})
             return
         if path.startswith("/v1/library/refined/"):
@@ -1999,7 +1994,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             from sai.runtime.essence import saved
 
             qs = parse_qs(urlparse(self.path).query)
-            found = saved(core, {"topic": (qs.get("topic") or [""])[0], "source_ids": (qs.get("source_ids") or [""])[0],
+            found = saved(core, {"region_id": (qs.get("region_id") or [""])[0], "topic": (qs.get("topic") or [""])[0],
+                                 "source_ids": (qs.get("source_ids") or [""])[0],
                                  "language": (qs.get("language") or [""])[0]})
             self._json(200, {"ok": True, "essence": found})
             return

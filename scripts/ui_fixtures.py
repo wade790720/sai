@@ -370,13 +370,18 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
             "counts": {"world_domains": len(names), "placements": sum(len(p) for p in plan), "links": len(links)}}
 
 
+def _region_ids(world: dict[str, Any]) -> dict[str, str]:
+    """Region name -> its id, for the fixture regions."""
+    return {name: dom_id for name, (_when, dom_id) in zip(_domain_names(len(world["domains"])), world["domains"])}
+
+
 def _place_sources(world: dict[str, Any], shelves: dict[str, tuple[str, str]], moments: list[datetime]) -> None:
     """Each source gets one placement in the region its folder is named after, as region formation writes it.
     The Library derives its region from that placement; nothing is copied onto the library row."""
     from sai.runtime.domain_candidate import SupportKind
     from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
 
-    ids = {name: dom_id for name, (_when, dom_id) in zip(_domain_names(len(world["domains"])), world["domains"])}
+    ids = _region_ids(world)
     store = DomainPlacementStore(persist=True)
     for moment, (sid, (domain, _topic)) in zip(moments, shelves.items()):
         _Clock.at(moment + timedelta(hours=3))
@@ -428,8 +433,9 @@ def _write_letters(rng: random.Random, days: int, as_of: datetime) -> int:
     return written
 
 
-def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, str]], moments: list[datetime]) -> dict[str, int]:
-    """Summary versions and claims on the first topic shelf, through the real stores. Claim n takes the n % 6-th
+def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, str]], moments: list[datetime],
+                        region_ids: dict[str, str]) -> dict[str, int]:
+    """Summary versions and claims on the region of the first source, through the real stores. Claim n takes the n % 6-th
     state: candidate, confirmed with a fixture ENTAILED, disputed, rejected, archived, a 400-character candidate.
     The first two claims are the CONTRADICTION pair of sources 0 and 1, countered by the local pass."""
     from sai.knowledge.claims import MAX_TEXT, ClaimStore, EvidenceRef, counter_quote_check
@@ -450,7 +456,7 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
     version_count = 2 if count < 10 else 4
     for n in range(version_count):
         _Clock.at(moments[n * (len(moments) - 1) // (version_count - 1)])
-        versions += add_version(core, f"topic:{first[1]}", texts[n], whys[n], same, LANGUAGE) is not None
+        versions += add_version(core, f"region:{region_ids[first[0]]}", texts[n], whys[n], same, LANGUAGE) is not None
 
     def ref(sid: str, origin: str) -> tuple[EvidenceRef, str]:
         # Staged segments are dicts, active ones objects. The first segment with a comma is a body sentence.
@@ -557,13 +563,14 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     shelves = _write_sources(rng, spec, source_times, stores) if spec["sources"] else {}
     source_ids = list(shelves)
     active = _activate(stores, source_ids, source_times, 2 if spec["sources"] <= 100 else 10) if source_ids else 0
-    topic_record = _write_topic_record(spec["claims"], library, shelves, _spread(times, as_of, days, spec["claims"]))
+    claim_moments = _spread(times, as_of, days, spec["claims"])
     if spec["concepts"]:
         _write_concepts(rng, spec["concepts"], source_ids)
     _write_threads(rng, _spread(times, as_of, days, spec["threads"]), conversations, spec["unknowns"])
     _write_context(rng, _spread(times, as_of, days, spec["context"]), PersonalContextStore(persist=True))
     world = _write_world(spec, as_of, times)
     _place_sources(world, shelves, source_times)
+    topic_record = _write_topic_record(spec["claims"], library, shelves, claim_moments, _region_ids(world))
     snapshots = _write_snapshots(days, as_of, library, world)
     letters = _write_letters(times, days, as_of)
 

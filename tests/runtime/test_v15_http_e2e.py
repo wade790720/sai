@@ -168,6 +168,18 @@ def test_activation_keeps_segment_ids_drops_fake_quotes_and_dedupes(world):
     assert all(c["title"] != "假概念" for c in concepts)
 
 
+def _region_with(world, label: str, *titles: str) -> str:
+    """A region the Owner named, with these sources moved into it over HTTP. Returns its id."""
+    from sai.runtime.domain_candidate import DomainObservation, SupportKind
+
+    region = world["core"].domain_candidates.form_or_reinforce(workspace_id=WS, label=label, observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"form:{label}", explicit_user_named=True)).id
+    for title in titles:
+        status, _moved = _call(f"{world['base']}/v1/library/sources/{world['ids'][title]}/region", {"region_id": region})
+        assert status == 200
+    return region
+
+
 def test_merge_alias_and_essence_over_http(world):
     base, ids = world["base"], world["ids"]
     keep = next(c["id"] for c in _concepts(base) if c["title"] == "pricing")
@@ -199,10 +211,13 @@ def test_merge_alias_and_essence_over_http(world):
     assert [s["source_id"] for s in ess["stances"]] == [every[0]]
     assert ess["truncated"] is False
 
-    status, by_topic = _call(f"{base}/v1/essence", {"topic": "定價"})
-    assert status == 200 and by_topic["used"] == [price]
+    region = _region_with(world, "定價", "定價筆記")
+    status, by_region = _call(f"{base}/v1/essence", {"region_id": region})
+    assert status == 200 and by_region["used"] == [price]
     status, empty = _call(f"{base}/v1/essence", {})
     assert status == 400 and empty["error"] == "target_required"
+    status, retired = _call(f"{base}/v1/essence", {"topic": "定價"})
+    assert status == 400 and retired["error"] == "target_required"
     status, nine = _call(f"{base}/v1/essence", {"source_ids": every + [f"source.x{i}" for i in range(6)]})
     assert status == 200 and nine["truncated"] is True and nine["used"] == every
 
@@ -261,7 +276,7 @@ def test_the_original_file_opens_from_the_source_page(world):
 
 
 def test_a_saved_essence_comes_back_for_its_target_only(world):
-    """Owner 2026-10-28: an essence shows again when its topic or source opens. No model call to read it."""
+    """Owner 2026-10-28: an essence shows again when its region or source opens. No model call to read it."""
     base, price = world["base"], world["ids"]["定價筆記"]
     status, none_yet = _call(f"{base}/v1/essence?source_ids={price}")
     assert status == 200 and none_yet["essence"] is None
@@ -269,10 +284,11 @@ def test_a_saved_essence_comes_back_for_its_target_only(world):
     assert status == 200 and made["ok"] and made["at"]
     status, again = _call(f"{base}/v1/essence?source_ids={price}")
     assert status == 200 and again["essence"]["logic"] == made["logic"] and again["essence"]["at"] == made["at"]
-    status, by_topic = _call(f"{base}/v1/essence?topic={urllib.parse.quote('定價')}")
-    assert status == 200 and by_topic["essence"] is None
-    status, _ = _call(f"{base}/v1/essence", {"topic": "定價"})
-    status, topic_saved = _call(f"{base}/v1/essence?topic={urllib.parse.quote('定價')}")
-    assert status == 200 and topic_saved["essence"]["used"] == [price]
+    region = _region_with(world, "定價", "定價筆記")
+    status, by_region = _call(f"{base}/v1/essence?region_id={region}&language=zh-TW")
+    assert status == 200 and by_region["essence"] is None
+    status, _ = _call(f"{base}/v1/essence", {"region_id": region, "language": "zh-TW"})
+    status, region_saved = _call(f"{base}/v1/essence?region_id={region}&language=zh-TW")
+    assert status == 200 and region_saved["essence"]["used"] == [price]
     status, empty = _call(f"{base}/v1/essence")
     assert status == 200 and empty["essence"] is None
