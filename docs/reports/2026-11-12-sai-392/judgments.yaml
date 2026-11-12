@@ -1,0 +1,20 @@
+# Hand judgments of grown cross-region links that are neither expected nor banned.
+# Rule (report section 3.2): read both passages side by side; correct only when the
+# two passages together support the relation AND its type. Key: sorted passage pair | type.
+
+"game-3#P3|stoic-3#P1|SUPPORTS": {correct: false, why: 有限理性的段落沒有提供支持實踐智慧的內容，兩段只是都談「真實情況」。}
+"chess-3#P3|stoic-3#P1|ANALOGOUS_TO": {correct: true, why: 「最客觀的一步不一定最實用」與「規則無法涵蓋每個情況，要在具體情境中判斷」是同一種思路。}
+"chess-1#P1|game-3#P1|SUPPORTS": {correct: false, why: 只共用「威脅」一詞。可信承諾與主動權是不同的機制。}
+"chess-2#P1|game-3#P3|ANALOGOUS_TO": {correct: true, why: 兩段都說人實際只往前想一到兩步，類比成立。}
+"chess-3#P2|game-1#P1|APPLIES_TO": {correct: true, why: 引擎的極小化極大搜尋用在零和的西洋棋，關係成立（預期清單把它接到 game-1#P2，這條接到零和的定義段）。}
+"chess-2#P3|stoic-2#P1|ANALOGOUS_TO": {correct: false, why: 一個是事前想像最壞情況，一個是事後把局面當新局面看，方向相反。}
+"chess-2#P3|game-2#P2|CONTRADICTS": {correct: false, why: 以牙還牙「記得上一步」與棋盤「不記得過去」談的是不同對象，不構成矛盾。}
+"psych-2#P2|stoic-1#P1|SPECIALIZES": {correct: false, why: 失常是有意識檢查自動化動作，不是控制二分法的特例。}
+"psych-2#P1|stoic-1#P3|SUPPORTS": {correct: false, why: 注意力窄化的段落沒有支持「注重過程」。}
+"chess-2#P2|stoic-1#P2|SUPPORTS": {correct: false, why: 棋的段落講急著搶回子力（損失），沒有談看法；它對應的是 psych-1#P2。}
+"chess-2#P1|psych-1#P1|APPLIES_TO": {correct: false, why: 時間壓力下的錯棋與損失趨避無關。}
+"chess-1#P1|stoic-1#P3|APPLIES_TO": {correct: false, why: 主動權與注重過程無關。}
+"psych-1#P3|stoic-1#P2|SUPPORTS": {correct: true, why: 框架效應顯示同一件事的呈現方式改變反應，支持「困擾來自看法」。類型偏強，但兩段確實相互支持。}
+"chess-1#P3|stoic-1#P1|ANALOGOUS_TO": {correct: false, why: 記兵型與控制二分法無關。}
+"game-1#P1|psych-1#P3|ANALOGOUS_TO": {correct: false, why: 零和的定義與框架效應無關。}
+"chess-1#P3|psych-1#P3|SUPPORTS": {correct: false, why: 框架效應不支持記兵型與計畫。}
