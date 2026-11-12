@@ -13,7 +13,7 @@ import pytest
 from sai.knowledge import claim_check, contradictions
 from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef
 from sai.runtime import essence
-from tests.knowledge.test_claim_store_library import _get, _post, _serve
+from tests.knowledge.test_claim_store_library import _get, _post, _serve, regions
 from tests.knowledge.test_claim_support_check import ROUTE, _consent, _labels
 from tests.knowledge.test_library_reorg import FakeRouter, _core, _html, _setup
 
@@ -23,6 +23,9 @@ QUOTE_CHECK = {"label": "SUPPORTED", "basis": "test"}
 def _library(tmp_path, a: str, b: str, c: str = "煙燻鮭魚要冷藏 12 小時再切片。"):
     library, _s, ids, _v = _setup(tmp_path, {"drop/a.html": _html("a", a), "drop/b.html": _html("b", b),
                                              "drop/c.html": _html("c", c)})
+    (rid,) = regions(library, "發酵")
+    for sid in ids.values():
+        library.move_to_region(sid, rid)
     return library, [ids["a.html"], ids["b.html"], ids["c.html"]]
 
 
@@ -56,18 +59,20 @@ def test_the_local_pass_records_each_side_as_the_others_counter_evidence(tmp_pat
     assert store.file.read_text(encoding="utf-8").splitlines() == lines
 
 
-def test_sources_on_two_topics_are_compared_and_each_topic_shows_the_claim(tmp_path):
+def test_sources_in_two_regions_are_compared_and_each_region_shows_the_claim(tmp_path):
     a, b = "老苔酵種每 12 小時餵一次。", "老苔酵種每 24 小時餵一次。"
-    # Two topics: the sources were imported from two folders.
     library, _s, got, _v = _setup(tmp_path, {"in/酸種/a.html": _html("a", a), "in/發酵/b.html": _html("b", b)})
     ids = [got["酸種/a.html"], got["發酵/b.html"]]
+    ra, rb = regions(library, "酸種", "發酵")
+    library.move_to_region(ids[0], ra)
+    library.move_to_region(ids[1], rb)
     store = ClaimStore.for_library(library)
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     y = _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
-    assert x.topic_ids != y.topic_ids
+    assert (x.region_ids, y.region_ids) == ([ra], [rb])
     assert contradictions.record_local(library)["written"] == 2
-    for topic_id in (x.topic_ids[0], y.topic_ids[0]):
-        assert {c.id for c in store.list(topic_id=topic_id) if c.counter_count} == {x.id, y.id}
+    for region_id in (ra, rb):
+        assert {c.id for c in store.list(region_id=region_id) if c.counter_count} == {x.id, y.id}
 
 
 @pytest.mark.parametrize("a, why", [("2020 年老苔酵種每 12 小時餵一次。", "time"),
@@ -160,7 +165,7 @@ def test_essence_runs_the_local_pass_after_it_writes_claims(tmp_path):
         {"text": b.rstrip("。"), "source_ids": [ids[1]], "kind": "stated", "support": [{"source_id": ids[1], "quote": b.rstrip("。")}]},
     ], "stances": []}, ensure_ascii=False)
     router = FakeRouter(reply)
-    assert essence.respond(_core(library, router), {"topic": library.page(ids[0])["source_folder"], "language": "zh-TW"})["ok"]
+    assert essence.respond(_core(library, router), {"region_id": library.page(ids[0])["primary_region"]["id"], "language": "zh-TW"})["ok"]
     assert len(router.requests) == 1  # the essence call only; the contradiction pass calls no model
     assert sorted(c.counter_count for c in ClaimStore.for_library(library).list()) == [1, 1]
 
@@ -172,19 +177,19 @@ def _open_pair(tmp_path):
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
     assert contradictions.record_local(library)["written"] == 0  # local checks leave this pair open
-    return library, store, x.topic_ids[0]
+    return library, store, x.region_ids[0]
 
 
 def test_the_model_check_previews_without_sending_and_needs_consent(tmp_path):
-    _library, store, topic_id = _open_pair(tmp_path)
+    _library, store, region_id = _open_pair(tmp_path)
     router = FakeRouter(_labels("CONTRADICTED"))
-    view = claim_check.preview(store, router, ROUTE, topic_id, "contradictions")
+    view = claim_check.preview(store, router, ROUTE, region_id, "contradictions")
     assert view["ok"] and view["evidence"] == 2 and view["calls"] == 1 and view["tokens_est"] > 0
     with pytest.raises(ClaimError) as err:
-        claim_check.run(store, router, ROUTE, {"topic_id": topic_id}, "contradictions")
+        claim_check.run(store, router, ROUTE, {"region_id": region_id}, "contradictions")
     assert err.value.code == "consent_required"
     with pytest.raises(ClaimError) as err:
-        claim_check.run(store, router, ROUTE, {"topic_id": topic_id, "consent": {**_consent(view), "scope": "x"}},
+        claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": {**_consent(view), "scope": "x"}},
                         "contradictions")
     assert err.value.code == "consent_mismatch"
     assert router.requests == [] and all(c.counter == [] for c in store.list())
@@ -196,53 +201,53 @@ def test_pairs_about_another_period_are_never_sent_to_a_model(tmp_path):
     store = ClaimStore.for_library(library)
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
-    assert contradictions.to_ask(store, x.topic_ids[0]) == []
-    assert claim_check.preview(store, FakeRouter(_labels("CONTRADICTED")), ROUTE, x.topic_ids[0],
+    assert contradictions.to_ask(store, x.region_ids[0]) == []
+    assert claim_check.preview(store, FakeRouter(_labels("CONTRADICTED")), ROUTE, x.region_ids[0],
                                "contradictions")["error"] == "nothing_to_check"
 
 
 def test_a_correction_after_the_preview_breaks_the_consent(tmp_path):
-    _library, store, topic_id = _open_pair(tmp_path)
+    _library, store, region_id = _open_pair(tmp_path)
     x = next(c for c in store.list() if "冰箱" in c.text)
     router = FakeRouter(_labels("CONTRADICTED"))
-    view = claim_check.preview(store, router, ROUTE, topic_id, "contradictions")
-    before = {r["pair"][1].id: r["id"] for r in contradictions.to_ask(store, topic_id) if r["pair"][0] == x.id}
+    view = claim_check.preview(store, router, ROUTE, region_id, "contradictions")
+    before = {r["pair"][1].id: r["id"] for r in contradictions.to_ask(store, region_id) if r["pair"][0] == x.id}
     store.act(x.id, "correct", x.version, "老苔酵種適合放在冰箱裡保存")
-    after = {r["pair"][1].id: r["id"] for r in contradictions.to_ask(store, topic_id) if r["pair"][0] == x.id}
+    after = {r["pair"][1].id: r["id"] for r in contradictions.to_ask(store, region_id) if r["pair"][0] == x.id}
     assert before.keys() == after.keys() and set(before.values()).isdisjoint(after.values())
     with pytest.raises(ClaimError) as err:
-        claim_check.run(store, router, ROUTE, {"topic_id": topic_id, "consent": _consent(view)}, "contradictions")
+        claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)}, "contradictions")
     assert (err.value.code, err.value.extra["reason"]) == ("consent_mismatch", "scope_changed")
     assert router.requests == []
 
 
 @pytest.mark.parametrize("label, counted", [("CONTRADICTED", 1), ("NEUTRAL", 0)])
 def test_a_consented_model_check_writes_each_answer_once(tmp_path, label, counted):
-    _library, store, topic_id = _open_pair(tmp_path)
+    _library, store, region_id = _open_pair(tmp_path)
     router = FakeRouter(_labels(label))
-    view = claim_check.preview(store, router, ROUTE, topic_id, "contradictions")
-    out = claim_check.run(store, router, ROUTE, {"topic_id": topic_id, "consent": _consent(view)}, "contradictions")
+    view = claim_check.preview(store, router, ROUTE, region_id, "contradictions")
+    out = claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)}, "contradictions")
     assert out["labelled"] == 2
     for claim in store.list():
         assert claim.counter_count == counted and len(claim.counter) == 1
         assert claim.counter[0].model == "fakeprov/mock-model" and claim.counter[0].model_label == label
-    assert claim_check.preview(store, router, ROUTE, topic_id, "contradictions")["error"] == "nothing_to_check"
+    assert claim_check.preview(store, router, ROUTE, region_id, "contradictions")["error"] == "nothing_to_check"
 
 
 def test_http_contradiction_check_routes(tmp_path, monkeypatch):
-    library, store, topic_id = _open_pair(tmp_path)
+    library, store, region_id = _open_pair(tmp_path)
     router = FakeRouter(_labels("CONTRADICTED"))
     reorg = SimpleNamespace(router=None, route=lambda: ROUTE)
     core = SimpleNamespace(library=library, router=router, library_reorg=reorg, workspace_id=library.workspace_id)
     httpd, base = _serve(monkeypatch, core)
     try:
-        status, body = _get(f"{base}/v1/claims/contradiction-check?topic_id={topic_id}")
+        status, body = _get(f"{base}/v1/claims/contradiction-check?region_id={region_id}")
         assert status == 200 and body["preview"]["evidence"] == 2 and router.requests == []
         consent = _consent(body["preview"])
-        assert _post(f"{base}/v1/claims/contradiction-check", {"topic_id": topic_id, "consent": consent},
+        assert _post(f"{base}/v1/claims/contradiction-check", {"region_id": region_id, "consent": consent},
                      origin="http://evil.example")[0] == 403
         assert router.requests == []
-        status, body = _post(f"{base}/v1/claims/contradiction-check", {"topic_id": topic_id, "consent": consent})
+        status, body = _post(f"{base}/v1/claims/contradiction-check", {"region_id": region_id, "consent": consent})
         assert status == 200 and sorted(c["counter_count"] for c in body["claims"]) == [1, 1]
         status, body = _get(f"{base}/v1/claims?scope=library&status=all")
         assert status == 200 and all(c["counter"][0]["ref"]["origin"] == "contradiction" for c in body["claims"])

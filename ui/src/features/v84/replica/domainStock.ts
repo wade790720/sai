@@ -3,6 +3,8 @@
  *
  * A null count means that feed did not answer. Zero means it answered and nothing qualified.
  * Claims are this runtime's library ClaimStore (`GET /v1/claims?scope=library`), one workspace.
+ * A claim's `region_ids` are derived by the runtime from its evidence sources (SAI-383): a claim with
+ * evidence in two regions counts in both rows, and once in `totalClaims`.
  * Personal Context and cognitive-plane claims are different stores and are not counted here.
  * `support_count` is the store's ENTAILED tally. Quote-only rows and citation-check SUPPORTED are not support.
  */
@@ -23,7 +25,8 @@ export type StockClaim = {
   review?: string
   /** Stored counter tally. It never reduces evidenced, confirmed, or disputed counts. */
   counter_count?: number
-  topic_ids?: string[]
+  /** The primary regions of its evidence sources (region ids). Empty or missing: 未歸屬. */
+  region_ids?: string[]
   support?: readonly { counted?: string | null; support_label?: string; quote_check?: { label?: string } }[]
 }
 
@@ -37,8 +40,6 @@ export type StockGraphNode = {
 }
 
 export type StockSource = { id: string; domain: string }
-
-export type StockTopic = { topicId: string | null; domainLabel: string }
 
 export type MapStockDomain = {
   id: string
@@ -57,8 +58,10 @@ export type DomainStockCounts = {
   uniqueSources: number | null
   /** Confirmed claims on this domain with ENTAILED support and review disputed. Null when claim tallies are unknown. */
   disputedClaims: number | null
-  /** Workspace-wide confirmed or candidate claims with no topic ids. The same number on every row. Null when the claim feed did not answer. */
+  /** Workspace-wide confirmed or candidate claims with no region. The same number on every row. Null when the claim feed did not answer. */
   unplacedClaims: number | null
+  /** Workspace-wide confirmed or candidate claims, each claim id once. The same number on every row. Null when the claim feed did not answer. */
+  totalClaims: number | null
 }
 
 export type StockFeeds = {
@@ -68,8 +71,6 @@ export type StockFeeds = {
   claims: readonly StockClaim[] | null
   /** null when the library source list did not answer. */
   sources: readonly StockSource[] | null
-  /** null when the library tree did not answer. */
-  topics: readonly StockTopic[] | null
 }
 
 const CONFIRMED_CONCEPT = 'CONFIRMED'
@@ -121,11 +122,6 @@ function claimReadable(claim: StockClaim): boolean {
     && typeof claim.support_count === 'number' && Number.isFinite(claim.support_count)
 }
 
-/** A claim with topic ids is in this library feed. Empty or missing ids are another store's shape. */
-function namesLibraryTopics(claim: StockClaim): boolean {
-  return Array.isArray(claim.topic_ids) && claim.topic_ids.length > 0
-}
-
 function conceptCounts(domains: readonly MapStockDomain[], concepts: StockFeeds['concepts']): Map<string, number | null> {
   const counts = new Map<string, number | null>(domains.map((d) => [d.id, concepts === null ? null : 0]))
   if (concepts === null) return counts
@@ -150,60 +146,39 @@ function canonicalIdByLabel(domains: readonly MapStockDomain[]): Map<string, str
   return byLabel
 }
 
-function claimDomainId(claim: StockClaim, domainByTopic: ReadonlyMap<string, string>): string | null {
-  for (const topicId of claim.topic_ids ?? []) {
-    const id = domainByTopic.get(topicId)
-    if (id) return id
-  }
-  return null
-}
-
 function claimCounts(
   domains: readonly MapStockDomain[],
   claims: StockFeeds['claims'],
-  topics: StockFeeds['topics'],
-): { rows: Map<string, ClaimTally | null>; unplaced: number | null } {
+): { rows: Map<string, ClaimTally | null>; unplaced: number | null; total: number | null } {
   const unknown = new Map<string, ClaimTally | null>(domains.map((d) => [d.id, null]))
-  if (claims === null || topics === null) return { rows: unknown, unplaced: null }
-  const byLabel = canonicalIdByLabel(domains)
-  const domainByTopic = new Map<string, string>()
-  for (const topic of topics) {
-    if (!topic.topicId) continue
-    const id = byLabel.get(topic.domainLabel)
-    if (id) domainByTopic.set(topic.topicId, id)
-  }
+  if (claims === null) return { rows: unknown, unplaced: null, total: null }
   const placeable = (claim: StockClaim) => claim.status === CLAIM_CONFIRMED || claim.status === CLAIM_CANDIDATE
   const tallies = new Map<string, ClaimTally>(domains.map((d) => [d.id, { evidenced: 0, confirmed: 0, candidate: 0, disputed: 0 }]))
   const seen = new Set<string>()
   let poison = false
   let unplaced = 0
   for (const claim of claims) {
-    if (!claimReadable(claim) || seen.has(claim.id)) continue
-    if (!namesLibraryTopics(claim)) {
-      if (!placeable(claim)) continue
-      seen.add(claim.id)
+    if (!claimReadable(claim) || !placeable(claim) || seen.has(claim.id)) continue
+    seen.add(claim.id)
+    const regions = [...new Set(claim.region_ids ?? [])]
+    if (regions.length === 0) {
       unplaced += 1
       continue
     }
-    const id = claimDomainId(claim, domainByTopic)
-    if (!id) {
-      if (placeable(claim)) poison = true
-      continue
-    }
-    if (!placeable(claim)) continue
-    seen.add(claim.id)
-    const tally = tallies.get(id)
-    if (!tally) continue
-    if (claim.status === CLAIM_CONFIRMED) {
-      tally.confirmed += 1
-      if (claim.support_count > 0) tally.evidenced += 1
-      if (claim.review === 'disputed' && claim.support_count > 0) tally.disputed += 1
-    } else if (claim.status === CLAIM_CANDIDATE) {
-      tally.candidate += 1
+    const rows = regions.flatMap((id) => tallies.get(id) ?? [])
+    if (rows.length === 0) poison = true
+    for (const tally of rows) {
+      if (claim.status === CLAIM_CONFIRMED) {
+        tally.confirmed += 1
+        if (claim.support_count > 0) tally.evidenced += 1
+        if (claim.review === 'disputed' && claim.support_count > 0) tally.disputed += 1
+      } else {
+        tally.candidate += 1
+      }
     }
   }
-  // One confirmed or candidate claim that names topics and matches no domain makes every tally unknown.
-  return { rows: poison ? unknown : tallies, unplaced }
+  // A confirmed or candidate claim whose regions are all off the map makes every row's tally unknown.
+  return { rows: poison ? unknown : tallies, unplaced, total: seen.size }
 }
 
 function sourceCounts(domains: readonly MapStockDomain[], sources: StockFeeds['sources']): Map<string, number | null> {
@@ -225,7 +200,7 @@ function sourceCounts(domains: readonly MapStockDomain[], sources: StockFeeds['s
 /** One row per domain, in the same order. Listed children are not counts. */
 export function aggregateDomainStock(domains: readonly MapStockDomain[], feeds: StockFeeds): DomainStockCounts[] {
   const concepts = conceptCounts(domains, feeds.concepts)
-  const claims = claimCounts(domains, feeds.claims, feeds.topics)
+  const claims = claimCounts(domains, feeds.claims)
   const sources = sourceCounts(domains, feeds.sources)
   return domains.map((d) => {
     const claim = claims.rows.get(d.id) ?? null
@@ -238,6 +213,7 @@ export function aggregateDomainStock(domains: readonly MapStockDomain[], feeds: 
       uniqueSources: sources.get(d.id) ?? null,
       disputedClaims: claim ? claim.disputed : null,
       unplacedClaims: claims.unplaced,
+      totalClaims: claims.total,
     }
   })
 }

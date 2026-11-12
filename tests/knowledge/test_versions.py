@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+from sai.knowledge.primary_region import RegionIndex
 from sai.runtime.versions import add_version, ensure_today_snapshot, history, list_versions
 
 
@@ -49,40 +50,43 @@ def test_essence_respond_adds_a_version_only_when_the_summary_changes(tmp_path, 
     from sai.runtime import essence
 
     core = _core(tmp_path)
-    core.library.list_sources = lambda topic="": []
+    core.library.list_sources = lambda region_id="": []
+    core.library.region_index = RegionIndex
     core.library.page = lambda sid: None
     summaries = iter(["alpha", "alpha", "beta"])
     monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": next(summaries), "used": ["s1"]})
     for _ in range(3):
-        essence.respond(core, {"topic": "t"})
-    assert [v["text"] for v in list_versions(core, "topic:t")] == ["alpha", "beta"]
-    assert list_versions(core, "topic:t")[0]["why"] == "first"
+        essence.respond(core, {"region_id": "t"})
+    assert [v["text"] for v in list_versions(core, "region:t")] == ["alpha", "beta"]
+    assert list_versions(core, "region:t")[0]["why"] == "first"
 
 
 def test_versions_count_per_language_and_skip_question_answers(tmp_path, monkeypatch):
     from sai.runtime import essence
 
     core = _core(tmp_path)
-    core.library.list_sources = lambda topic="": []
+    core.library.list_sources = lambda region_id="": []
+    core.library.region_index = RegionIndex
     core.library.page = lambda sid: None
     summaries = iter(["A", "甲", "A", "answer"])
     monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": next(summaries), "used": []})
-    for body in ({"topic": "t", "language": "en"}, {"topic": "t", "language": "zh-TW"},
-                 {"topic": "t", "language": "en"}, {"topic": "t", "language": "en", "question": "why?"}):
+    for body in ({"region_id": "t", "language": "en"}, {"region_id": "t", "language": "zh-TW"},
+                 {"region_id": "t", "language": "en"}, {"region_id": "t", "language": "en", "question": "why?"}):
         essence.respond(core, body)
-    assert [v["text"] for v in list_versions(core, "topic:t", "en")] == ["A"]
-    assert [(v["n"], v["why"]) for v in list_versions(core, "topic:t", "zh-TW")] == [(1, "first")]
+    assert [v["text"] for v in list_versions(core, "region:t", "en")] == ["A"]
+    assert [(v["n"], v["why"]) for v in list_versions(core, "region:t", "zh-TW")] == [(1, "first")]
 
 
 def test_a_broken_version_file_never_loses_the_answer(tmp_path, monkeypatch):
     from sai.runtime import essence, versions
 
     core = _core(tmp_path)
-    core.library.list_sources = lambda topic="": []
+    core.library.list_sources = lambda region_id="": []
+    core.library.region_index = RegionIndex
     core.library.page = lambda sid: None
     monkeypatch.setattr(essence, "synthesize", lambda *a, **k: {"ok": True, "summary": "x", "used": []})
     monkeypatch.setattr(versions, "_rows", lambda path: (_ for _ in ()).throw(ValueError("torn")))
-    assert essence.respond(core, {"topic": "t"})["ok"] is True
+    assert essence.respond(core, {"region_id": "t"})["ok"] is True
 
 
 def test_history_route_answers_only_the_app_origin(monkeypatch):

@@ -1,4 +1,4 @@
-"""ESSENCE-SYNTHESIS-001. One reading of a topic's sources, eight at a time.
+"""ESSENCE-SYNTHESIS-001. One reading of a region's sources, eight at a time.
 
 Each model call sees at most eight passages. A longer list is split into
 batches, and the batch results are joined without another model call, so the
@@ -476,7 +476,7 @@ def read_in_batches(router: Any, sources: list[dict[str, Any]], question: str = 
 # A label says what a local check found, nothing more. SUPPORTED means every cited
 # source has a quote that passes grounding.check_support against the passage that was
 # shown. It is not entailment and not an external fact check. Labels live on this
-# derived result; a SUPPORTED stated sentence of a topic essence also becomes a
+# derived result; a SUPPORTED stated sentence of a region essence also becomes a
 # candidate claim with its quotes as evidence (ADR-112, write_claims below). Nothing
 # here writes Knowledge or Self, and nothing reads or changes the B2 flag.
 
@@ -601,24 +601,20 @@ def _full_text(core: Any, source_id: str) -> str:
     return ""
 
 
-def topic_members(library: Any, topic: str) -> list[str]:
-    """The sources a topic target reads: those imported from the folder of that name.
-
-    shortcut: the library stores no topics, so an old topic key finds its members by source folder
-    (a fact about the original). Replace with a region target when essence moves to regions.
-    """
-    return [str(item["id"]) for item in library.list_sources() if item.get("source_folder") == topic]
+def region_members(library: Any, region_id: str) -> list[str]:
+    """The sources a region target reads: those whose primary region it is (the Library's own list)."""
+    return [str(item["id"]) for item in library.list_sources(region_id=region_id)]
 
 
 def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
-    """POST /v1/essence. This workspace only. source_ids wins over topic."""
+    """POST /v1/essence. This workspace only. source_ids wins over region_id. A retired `topic` is no target."""
     library = getattr(core, "library", None)
     raw_ids = body.get("source_ids")
-    topic = str(body.get("topic") or "").strip()
+    region_id = str(body.get("region_id") or "").strip()
     question = str(body.get("question") or "").strip()
     has_ids = isinstance(raw_ids, list) and any(str(item or "").strip() for item in raw_ids)
-    if not has_ids and not topic:
-        return _empty("target_required", [])
+    if not has_ids and not region_id:
+        return _empty("topic_retired" if str(body.get("topic") or "").strip() else "target_required", [])
     if raw_ids is not None and not isinstance(raw_ids, list):
         return _empty("target_required", [])
 
@@ -628,13 +624,15 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
             sid = str(item or "").strip()
             if sid:
                 wanted.append(sid)
-    elif library is not None and topic:
-        wanted.extend(topic_members(library, topic))
+    elif library is not None and region_id:
+        wanted.extend(region_members(library, region_id))
     if hasattr(library, "one_per_document"):
         # LIB-IDEAL-002: two versions or two copies of one document are one input, never a conflict.
         wanted = library.one_per_document(wanted)
 
-    query = question or topic
+    # The region's current name picks the passages, as the topic name did; the key stays the id.
+    name = library.region_index().names.get(region_id, "") if library is not None and region_id and not has_ids else ""
+    query = question or name
     sources: list[dict[str, Any]] = []
     for sid in wanted:
         if library is None or library.page(sid) is None:
@@ -649,14 +647,14 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
         })
     router = getattr(core, "router", None)
     if len(sources) <= MAX_SOURCES:
-        result = synthesize(router, sources, question or topic, body.get("language"))
+        result = synthesize(router, sources, question or name, body.get("language"))
         # A request that names more ids than exist still says so. A real list of at most
         # eight keeps the old single-call flow, including a tighter pack's truncated flag.
         result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES
         result.setdefault("unread", [])
         result.setdefault("partial", False)
     else:
-        result = read_in_batches(router, sources, question or topic, body.get("language"))
+        result = read_in_batches(router, sources, question or name, body.get("language"))
     result["chars_total"] = sum(int(src.get("chars_total") or 0) for src in sources)
     result.setdefault("chars_read", 0)
     result.setdefault("unread", [])
@@ -675,13 +673,13 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
             why = "first" if prev is None else (prev.get("stale_reason") or "regenerated")
             _quietly(add_version, core, target_key(body), str(result.get("summary") or ""), why,
                      list(result.get("used") or []), str(body.get("language") or ""))
-            if library is not None and str(target_key(body) or "").startswith("topic:"):
+            if library is not None and str(target_key(body) or "").startswith("region:"):
                 _quietly(write_claims, library, result)
     return result
 
 
 def write_claims(library: Any, result: dict[str, Any]) -> int:
-    """ADR-112 §9: every stated, SUPPORTED sentence of a topic essence is proposed as a claim, each passing
+    """ADR-112 §9: every stated, SUPPORTED sentence of a region essence is proposed as a claim, each passing
     quote as evidence. Returns how many proposals were made. An answer to a question never reaches here."""
     from sai.knowledge.claims import ClaimStore, EvidenceRef
     from sai.knowledge.independence import source_independence_key
@@ -729,7 +727,7 @@ def _quietly(fn: Any, *args: Any) -> Any:
         return None
 
 
-# -- saved results (Owner 2026-10-28: an essence shows again when its topic or source opens) --
+# -- saved results (Owner 2026-10-28: an essence shows again when its region or source opens) --
 
 _SAVE_LOCK = threading.Lock()
 _KEPT = (
@@ -740,13 +738,19 @@ _KEPT = (
 
 
 def target_key(body: dict[str, Any]) -> Optional[str]:
-    """`sources:<sorted ids>` or `topic:<name>`; source ids win, as in respond."""
+    """`sources:<sorted ids>`, else `region:<dom_id>`; source ids win, as in respond.
+
+    `topic:<name>` is a retired key (before SAI-383). It is only read back, as history.
+    """
     raw_ids = body.get("source_ids")
     if isinstance(raw_ids, str):
         raw_ids = raw_ids.split(",")
     ids = sorted({str(item or "").strip() for item in raw_ids or [] if str(item or "").strip()}) if isinstance(raw_ids, list) else []
     if ids:
         return "sources:" + ",".join(ids)
+    region_id = str(body.get("region_id") or "").strip()
+    if region_id:
+        return f"region:{region_id}"
     topic = str(body.get("topic") or "").strip()
     return f"topic:{topic}" if topic else None
 
@@ -761,13 +765,15 @@ PIPELINE_VERSION = "essence/3"  # 3: evidence labels and conflicts (LIBRARY-EVID
 
 
 def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
-    """What a saved essence was made from: the topic's members and each source's content hash."""
+    """What a saved essence was made from: the region's members and each source's content hash."""
     library = getattr(core, "library", None)
     if library is None:
         return {}
     key = target_key(body) or ""
     if key.startswith("topic:"):
-        ids = sorted(topic_members(library, key[len("topic:"):]))
+        return {}  # a retired topic has no members
+    if key.startswith("region:"):
+        ids = sorted(region_members(library, key[len("region:"):]))
     else:
         ids = key[len("sources:"):].split(",") if key else []
     hashes = {}
@@ -779,11 +785,14 @@ def dependencies(core: Any, body: dict[str, Any]) -> dict[str, Any]:
 
 def stale_reason(core: Any, key: str, saved_deps: Any) -> Optional[str]:
     """None when the saved result still matches its sources; else why not."""
+    if key.startswith("topic:"):
+        return "topic_retired"  # history: never re-attached to a region
     if not isinstance(saved_deps, dict) or not saved_deps:
         return "unknown_sources"  # saved before WS-E: what it was made from was not recorded
     if saved_deps.get("pipeline") != PIPELINE_VERSION:
         return "pipeline_changed"
-    body = {"source_ids": key[len("sources:"):].split(",")} if key.startswith("sources:") else {"topic": key[len("topic:"):]}
+    body = ({"source_ids": key[len("sources:"):].split(",")} if key.startswith("sources:")
+            else {"region_id": key[len("region:"):]})
     now = dependencies(core, body)
     if now.get("members") != saved_deps.get("members"):
         return "membership_changed"

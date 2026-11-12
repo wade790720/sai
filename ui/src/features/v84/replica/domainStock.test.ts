@@ -21,15 +21,9 @@ const other: MapStockDomain = {
   concepts: [{ kind: 'concept', id: 'c-other', label: '別的', n: 8 }],
 }
 
-const topics = [
-  { topicId: 't-search', domainLabel: 'Sai' },
-  { topicId: 't-other', domainLabel: 'Sai' },
-  { topicId: null, domainLabel: 'Sai' },
-]
-
 const claim = (over: Partial<StockClaim> & Pick<StockClaim, 'id' | 'status'>): StockClaim => ({
   support_count: 0,
-  topic_ids: ['t-search'],
+  region_ids: ['d'],
   ...over,
 })
 
@@ -44,19 +38,18 @@ const baseFeeds = (over: Partial<StockFeeds> = {}): StockFeeds => ({
     { id: 'c-dup', domainId: 'd', lifecycle: 'CONFIRMED' },
   ],
   claims: [
-    claim({ id: 'evidenced', status: 'confirmed', support_count: 1, topic_ids: ['t-search', 't-other'] }),
+    claim({ id: 'evidenced', status: 'confirmed', support_count: 1, region_ids: ['d', 'd'] }),
     claim({
       id: 'quote',
       status: 'confirmed',
       support_count: 0,
       quote_only_count: 2,
-      topic_ids: ['t-search'],
       support: [{ counted: 'quote_only', support_label: 'UNCHECKED', quote_check: { label: 'SUPPORTED' } }],
     }),
-    claim({ id: 'cand-support', status: 'candidate', support_count: 4, topic_ids: ['t-other'] }),
-    claim({ id: 'rejected', status: 'rejected', support_count: 3, topic_ids: ['t-search'] }),
-    claim({ id: 'retired', status: 'retired', support_count: 1, topic_ids: ['t-search'] }),
-    claim({ id: 'archived', status: 'archived', support_count: 1, topic_ids: ['t-other'] }),
+    claim({ id: 'cand-support', status: 'candidate', support_count: 4 }),
+    claim({ id: 'rejected', status: 'rejected', support_count: 3 }),
+    claim({ id: 'retired', status: 'retired', support_count: 1 }),
+    claim({ id: 'archived', status: 'archived', support_count: 1, region_ids: ['o'] }),
   ],
   sources: [
     { id: 's1', domain: 'Sai' },
@@ -66,7 +59,6 @@ const baseFeeds = (over: Partial<StockFeeds> = {}): StockFeeds => ({
     { id: '', domain: 'Sai' },
     { id: 's9', domain: '其他領域' },
   ],
-  topics,
   ...over,
 })
 
@@ -115,7 +107,7 @@ describe('aggregateDomainStock', () => {
   })
 
   it('keeps an empty answer at zero and a missing feed unset', () => {
-    const empty = aggregateDomainStock([sai], { concepts: [], claims: [], sources: [], topics: [] })
+    const empty = aggregateDomainStock([sai], { concepts: [], claims: [], sources: [] })
     expect(empty[0]).toEqual({
       id: 'd',
       confirmedConcepts: 0,
@@ -125,8 +117,9 @@ describe('aggregateDomainStock', () => {
       uniqueSources: 0,
       disputedClaims: 0,
       unplacedClaims: 0,
+      totalClaims: 0,
     })
-    const missing = aggregateDomainStock([sai], { concepts: null, claims: null, sources: null, topics: null })
+    const missing = aggregateDomainStock([sai], { concepts: null, claims: null, sources: null })
     expect(missing[0]).toEqual({
       id: 'd',
       confirmedConcepts: null,
@@ -136,8 +129,9 @@ describe('aggregateDomainStock', () => {
       uniqueSources: null,
       disputedClaims: null,
       unplacedClaims: null,
+      totalClaims: null,
     })
-    const conceptsOnly = aggregateDomainStock([sai], baseFeeds({ claims: null, sources: null, topics: null }))
+    const conceptsOnly = aggregateDomainStock([sai], baseFeeds({ claims: null, sources: null }))
     expect(conceptsOnly[0].confirmedConcepts).toBe(4)
     expect(conceptsOnly[0].evidencedClaims).toBeNull()
     expect(conceptsOnly[0].confirmedClaims).toBeNull()
@@ -147,14 +141,7 @@ describe('aggregateDomainStock', () => {
     expect(conceptsOnly[0].unplacedClaims).toBeNull()
   })
 
-  it('does not turn an unplaceable claim list into a verified zero', () => {
-    const noTopicIds = aggregateDomainStock([sai], baseFeeds({
-      topics: [{ topicId: null, domainLabel: 'Sai' }],
-    }))
-    expect(noTopicIds[0].evidencedClaims).toBeNull()
-    expect(noTopicIds[0].confirmedClaims).toBeNull()
-    expect(noTopicIds[0].candidateClaims).toBeNull()
-
+  it('counts a claim with no region as unplaced, not as a verified zero elsewhere', () => {
     const bare = aggregateDomainStock([sai], baseFeeds({
       claims: [{ id: 'x', status: 'confirmed', support_count: 1 }],
     }))
@@ -164,16 +151,15 @@ describe('aggregateDomainStock', () => {
     expect(bare[0].unplacedClaims).toBe(1)
   })
 
-  it('keeps a mapped claim when a sibling names no library topic', () => {
+  it('keeps a mapped claim when a sibling names no region', () => {
     const [row] = aggregateDomainStock([sai], {
       concepts: [{ id: 'c-ok', domainId: 'd', lifecycle: 'CONFIRMED' }],
       claims: [
-        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
-        claim({ id: 'empty', status: 'confirmed', support_count: 9, topic_ids: [] }),
+        claim({ id: 'kept', status: 'confirmed', support_count: 1 }),
+        claim({ id: 'empty', status: 'confirmed', support_count: 9, region_ids: [] }),
         { id: 'absent', status: 'candidate', support_count: 3 },
       ],
       sources: [{ id: 's1', domain: 'Sai' }],
-      topics,
     })
     expect(row.evidencedClaims).toBe(1)
     expect(row.confirmedClaims).toBe(1)
@@ -192,8 +178,8 @@ describe('aggregateDomainStock', () => {
   it('keeps a mapped claim when a sibling row cannot be read', () => {
     const [row] = aggregateDomainStock([sai], baseFeeds({
       claims: [
-        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
-        { id: '', status: 'confirmed', support_count: 1, topic_ids: ['t-missing'] },
+        claim({ id: 'kept', status: 'confirmed', support_count: 1 }),
+        { id: '', status: 'confirmed', support_count: 1, region_ids: ['dom-missing'] },
       ],
     }))
     expect(row.evidencedClaims).toBe(1)
@@ -201,7 +187,7 @@ describe('aggregateDomainStock', () => {
     expect(row.candidateClaims).toBe(0)
   })
 
-  it('does not turn claims on a renamed topic into a verified stock of 3', () => {
+  it('does not turn claims in a region off the map into a verified stock of 3', () => {
     const shelf: MapStockDomain = { id: 'd', label: 'Sai', concepts: [] }
     const elsewhere: MapStockDomain = { id: 'o', label: '其他', concepts: [] }
     const [row, other] = aggregateDomainStock([shelf, elsewhere], {
@@ -211,12 +197,11 @@ describe('aggregateDomainStock', () => {
         { id: 'c3', domainId: 'd', lifecycle: 'CONFIRMED' },
       ],
       claims: [
-        claim({ id: 'a', status: 'confirmed', support_count: 1, topic_ids: ['t-renamed'] }),
-        claim({ id: 'b', status: 'confirmed', support_count: 1, topic_ids: ['t-renamed'] }),
-        claim({ id: 'c', status: 'confirmed', support_count: 1, topic_ids: ['t-renamed'] }),
+        claim({ id: 'a', status: 'confirmed', support_count: 1, region_ids: ['dom-gone'] }),
+        claim({ id: 'b', status: 'confirmed', support_count: 1, region_ids: ['dom-gone'] }),
+        claim({ id: 'c', status: 'confirmed', support_count: 1, region_ids: ['dom-gone'] }),
       ],
       sources: [],
-      topics: [{ topicId: 't-search', domainLabel: 'Sai' }],
     })
     expect(row.confirmedConcepts).toBe(3)
     expect(row.uniqueSources).toBe(0)
@@ -231,8 +216,8 @@ describe('aggregateDomainStock', () => {
   it('clears every domain when one confirmed claim cannot be placed', () => {
     const [row] = aggregateDomainStock([sai], baseFeeds({
       claims: [
-        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
-        claim({ id: 'moved', status: 'candidate', support_count: 0, topic_ids: ['t-renamed'] }),
+        claim({ id: 'kept', status: 'confirmed', support_count: 1 }),
+        claim({ id: 'moved', status: 'candidate', support_count: 0, region_ids: ['dom-gone'] }),
       ],
     }))
     expect(row.evidencedClaims).toBeNull()
@@ -241,7 +226,7 @@ describe('aggregateDomainStock', () => {
     expect(row.confirmedConcepts).toBe(4)
   })
 
-  it('counts one claim and one source on the first domain when two share a label', () => {
+  it('counts a claim by region id, and one source on the first domain when two share a label', () => {
     const first: MapStockDomain = { id: 'ai-a', label: 'AI', concepts: [] }
     const second: MapStockDomain = { id: 'ai-b', label: 'AI', concepts: [] }
     const [a, b] = aggregateDomainStock([first, second], {
@@ -249,9 +234,8 @@ describe('aggregateDomainStock', () => {
         { id: 'c1', domainId: 'ai-a', lifecycle: 'CONFIRMED' },
         { id: 'c2', domainId: 'ai-b', lifecycle: 'CONFIRMED' },
       ],
-      claims: [claim({ id: 'only', status: 'confirmed', support_count: 1, topic_ids: ['t-ai'] })],
+      claims: [claim({ id: 'only', status: 'confirmed', support_count: 1, region_ids: ['ai-a'] })],
       sources: [{ id: 's1', domain: 'AI' }],
-      topics: [{ topicId: 't-ai', domainLabel: 'AI' }],
     })
     expect(a).toMatchObject({
       confirmedConcepts: 1,
@@ -271,7 +255,6 @@ describe('aggregateDomainStock', () => {
       concepts: [],
       claims: [],
       sources: [{ id: 's-b', domain: 'ai-b' }],
-      topics: [],
     })
     expect(byId[0].uniqueSources).toBe(0)
     expect(byId[1].uniqueSources).toBe(1)
@@ -286,9 +269,8 @@ describe('aggregateDomainStock', () => {
     expect(nodes[0].concepts.map((c) => c.kind + ':' + c.label)).toEqual(['concept:概念'])
     const [row] = aggregateDomainStock(nodes, {
       concepts: [{ id: 'c1', domainId: 'dom', lifecycle: 'CONFIRMED' }],
-      claims: [{ id: 'cl', status: 'confirmed', support_count: 1, topic_ids: ['t-price'] }],
+      claims: [{ id: 'cl', status: 'confirmed', support_count: 1, region_ids: ['dom'] }],
       sources: [{ id: 's1', domain: 'dom' }, { id: 's2', domain: 'dom' }],
-      topics: [{ topicId: 't-price', domainLabel: '顯示名' }],
     })
     expect(row).toMatchObject({
       id: 'dom',
@@ -322,7 +304,7 @@ describe('aggregateDomainStock', () => {
         }),
         claim({ id: 'c', status: 'confirmed', support_count: 1, review: 'none', counter_count: 9 }),
         claim({ id: 'd', status: 'candidate', support_count: 1, review: 'disputed' }),
-        { ...disputedEntailed, topic_ids: ['t-other'] },
+        { ...disputedEntailed, region_ids: ['o'] },
       ],
     }))
     expect(row.confirmedClaims).toBe(3)
@@ -332,11 +314,11 @@ describe('aggregateDomainStock', () => {
     expect(row.unplacedClaims).toBe(0)
   })
 
-  it('keeps placed counts when other claims have no topic and names those as unplaced', () => {
+  it('keeps placed counts when other claims have no region and names those as unplaced', () => {
     const [row, elsewhere] = aggregateDomainStock([sai, other], baseFeeds({
       claims: [
-        claim({ id: 'kept', status: 'confirmed', support_count: 1, topic_ids: ['t-search'] }),
-        claim({ id: 'loose', status: 'confirmed', support_count: 3, topic_ids: [] }),
+        claim({ id: 'kept', status: 'confirmed', support_count: 1 }),
+        claim({ id: 'loose', status: 'confirmed', support_count: 3, region_ids: [] }),
         { id: 'missing', status: 'candidate', support_count: 1 },
       ],
     }))
@@ -345,6 +327,30 @@ describe('aggregateDomainStock', () => {
     expect(row.unplacedClaims).toBe(2)
     expect(elsewhere.unplacedClaims).toBe(2)
     expect(elsewhere.evidencedClaims).toBe(0)
+    expect(row.totalClaims).toBe(3)
+  })
+
+  it('counts a claim with evidence in two regions in both rows and once in the total', () => {
+    const rows = aggregateDomainStock([sai, other], baseFeeds({
+      claims: [
+        claim({ id: 'both', status: 'confirmed', support_count: 1, region_ids: ['d', 'o'] }),
+        claim({ id: 'one', status: 'candidate', support_count: 0, region_ids: ['o'] }),
+      ],
+    }))
+    expect(rows.map((r) => [r.confirmedClaims, r.candidateClaims, r.evidencedClaims])).toEqual([[1, 0, 1], [1, 1, 1]])
+    expect(rows.map((r) => r.totalClaims)).toEqual([2, 2])
+  })
+
+  it('moves a claim with its source and keeps the total', () => {
+    const before = aggregateDomainStock([sai, other], baseFeeds({
+      claims: [claim({ id: 'moving', status: 'confirmed', support_count: 1, region_ids: ['d'] })],
+    }))
+    const after = aggregateDomainStock([sai, other], baseFeeds({
+      claims: [claim({ id: 'moving', status: 'confirmed', support_count: 1, region_ids: ['o'] })],
+    }))
+    expect(before.map((r) => r.confirmedClaims)).toEqual([1, 0])
+    expect(after.map((r) => r.confirmedClaims)).toEqual([0, 1])
+    expect(after[0].totalClaims).toBe(before[0].totalClaims)
   })
 
   it('counts a confirmed concept the 200-row universe list dropped when the graph still places it', () => {
@@ -354,7 +360,7 @@ describe('aggregateDomainStock', () => {
       { id: 'old', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'd' }] },
       { id: 'note', kind: 'EVIDENCE', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'd' }] },
     ], new Set(['d']), true)
-    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [] })
     expect(row.confirmedConcepts).toBe(2)
   })
 
@@ -366,7 +372,7 @@ describe('aggregateDomainStock', () => {
       true,
     )
     expect(concepts).toBeNull()
-    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [] })
     expect(row.confirmedConcepts).toBeNull()
   })
 
@@ -378,7 +384,7 @@ describe('aggregateDomainStock', () => {
       false,
     )
     expect(concepts).toBeNull()
-    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [] })
     expect(row.confirmedConcepts).toBeNull()
   })
 
@@ -386,7 +392,7 @@ describe('aggregateDomainStock', () => {
     const concepts = conceptsForStock([], [
       { id: 'old', kind: 'CONCEPT', lifecycle: 'CONFIRMED', domain_placements: [{ domain_ref: 'missing' }] },
     ], new Set(['d']), true)
-    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [], topics: [] })
+    const [row] = aggregateDomainStock([sai], { concepts, claims: [], sources: [] })
     expect(row.confirmedConcepts).toBe(0)
   })
 })

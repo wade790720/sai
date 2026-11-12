@@ -32,7 +32,12 @@ class _Library:
         return self.pages.get(source_id)
 
     def list_sources(self, *, region_id: str = "", q: str = ""):
-        return list(self.pages.values())
+        return [p for p in self.pages.values() if not region_id or p.get("region_id") == region_id]
+
+    def region_index(self):
+        from sai.knowledge.primary_region import RegionIndex
+
+        return RegionIndex(names={"dom_price": "定價", "dom_cost": "成本"})
 
 
 class _Router:
@@ -97,10 +102,10 @@ def test_a_source_outside_this_workspace_is_not_read():
     assert "source.elsewhere" not in core.router.calls[0].prompt
 
 
-def test_a_topic_reads_only_sources_on_that_shelf():
+def test_a_region_reads_only_the_sources_whose_primary_region_it_is():
     pages = {
-        "source.here": {"id": "source.here", "title": "Here", "source_folder": "定價"},
-        "source.other": {"id": "source.other", "title": "Other", "source_folder": "成本"},
+        "source.here": {"id": "source.here", "title": "Here", "region_id": "dom_price"},
+        "source.other": {"id": "source.other", "title": "Other", "region_id": "dom_cost"},
     }
     core = type("Core", (), {})()
     core.workspace_id = "workspace.local-default"
@@ -116,7 +121,7 @@ def test_a_topic_reads_only_sources_on_that_shelf():
         }],
         "stances": [{"source_id": "source.here", "position": "It is published."}],
     }))
-    result = respond(core, {"topic": "定價"})
+    result = respond(core, {"region_id": "dom_price"})
     assert result["used"] == ["source.here"]
     assert "source.other" not in core.router.calls[0].prompt
 
@@ -268,8 +273,9 @@ def test_target_key_treats_the_same_sources_as_one_target():
 
     assert target_key({"source_ids": ["b", "a", "a"]}) == "sources:a,b"
     assert target_key({"source_ids": "b,a"}) == "sources:a,b"
-    assert target_key({"source_ids": ["a"], "topic": "t"}) == "sources:a"
-    assert target_key({"topic": " t "}) == "topic:t"
+    assert target_key({"source_ids": ["a"], "region_id": "dom_a"}) == "sources:a"
+    assert target_key({"region_id": " dom_a ", "topic": "t"}) == "region:dom_a"
+    assert target_key({"topic": " t "}) == "topic:t"  # a retired key, read back as history only
     assert target_key({}) is None
 
 

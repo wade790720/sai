@@ -249,21 +249,20 @@ describe('Library regions on the star map', () => {
     const [stock] = aggregateDomainStock([domain], {
       concepts: [{ id: 'c-ok', domainId: 'dom-sai', lifecycle: 'CONFIRMED' }],
       claims: [
-        { id: 'a', status: 'confirmed', support_count: 1, review: 'disputed', counter_count: 4, topic_ids: ['t-sai'] },
+        { id: 'a', status: 'confirmed', support_count: 1, review: 'disputed', counter_count: 4, region_ids: ['dom-sai'] },
         {
           id: 'b',
           status: 'confirmed',
           support_count: 0,
           review: 'disputed',
           quote_only_count: 2,
-          topic_ids: ['t-sai'],
+          region_ids: ['dom-sai'],
           support: [{ counted: 'quote_only', support_label: 'UNCHECKED', quote_check: { label: 'SUPPORTED' } }],
         },
-        { id: 'c', status: 'confirmed', support_count: 1, review: 'none', topic_ids: ['t-sai'] },
-        { id: 'd', status: 'candidate', support_count: 1, review: 'disputed', topic_ids: ['t-sai'] },
+        { id: 'c', status: 'confirmed', support_count: 1, review: 'none', region_ids: ['dom-sai'] },
+        { id: 'd', status: 'candidate', support_count: 1, review: 'disputed', region_ids: ['dom-sai'] },
       ],
       sources: [{ id: 's1', domain: 'Sai' }],
-      topics: [{ topicId: 't-sai', domainLabel: 'Sai' }],
     })
     expect(stock.disputedClaims).toBe(1)
     const h = start({

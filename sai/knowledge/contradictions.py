@@ -1,7 +1,7 @@
 """Contradictions between the Owner's sources, written as counter evidence on the claim contract (ADR-112 §9 item 3).
 
 A pair is a claim and a supporting quote of another claim whose wording shares enough content words with it, in
-any topic. The quote becomes counter evidence only through ClaimStore.add_evidence with counter_quote_check, and it
+in any region. The quote becomes counter evidence only through ClaimStore.add_evidence with counter_quote_check, and it
 counts as a counter only when support.combine says CONTRADICTED. There is no separate confidence.
 
 - `record_local` runs after essence writes claims and calls no model. It writes a pair only when the local checks
@@ -55,14 +55,14 @@ def _has(claim: Claim, ev: EvidenceView) -> bool:
                (ev.ref.source_id, ev.ref.segment_id, ev.ref.quote[:MAX_QUOTE]) for c in claim.counter)
 
 
-def _pairs(claims: list[Claim], topic_id: Optional[str] = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
+def _pairs(claims: list[Claim], region_id: Optional[str] = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
     """(overlap, claim, other claim, the other's quote), closest first. A source never counters a claim it supports."""
     out = []
     words = {c.id: support._content(c.text) for c in claims}
     for a in claims:
         own = {e.ref.independence_key for e in a.support}
         for b in claims:
-            if a.id == b.id or (topic_id and topic_id not in a.topic_ids and topic_id not in b.topic_ids):
+            if a.id == b.id or (region_id and region_id not in a.region_ids and region_id not in b.region_ids):
                 continue
             near = _overlap(words[a.id], words[b.id])
             if near < ASK:
@@ -120,11 +120,11 @@ def _pair_id(claim: Claim, evidence_id: str) -> str:
     return hashlib.sha256(f"{claim.id}|{text_key}|{guard_key}|{evidence_id}".encode("utf-8")).hexdigest()[:16]
 
 
-def to_ask(store: ClaimStore, topic_id: str) -> list[dict[str, Any]]:
-    """The pairs touching this topic that a consented model may judge, in support.model_check's shape. A pair whose
+def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
+    """The pairs touching this region that a consented model may judge, in support.model_check's shape. A pair whose
     local checks failed firmly is left out by support.to_ask: a model cannot raise it."""
     rows = []
-    for _near, a, b, ev in _pairs(store.list(), topic_id):
+    for _near, a, b, ev in _pairs(store.list(), region_id):
         if differs(a.text, b.text):
             continue
         checks = support.local_checks(a.text, ev.ref.quote, ev.ref.context)

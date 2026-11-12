@@ -49,12 +49,15 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean } = {}) {
+function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
-    if (url.includes('/v1/essence') && method === 'GET') return json({ essence: opts.essence ?? null })
+    if (url.includes('/v1/essence') && method === 'GET') {
+      const id = new URL(url, 'http://sai.test').searchParams.get('region_id') ?? ''
+      return json({ essence: opts.essenceFor && id in opts.essenceFor ? opts.essenceFor[id] : opts.essence ?? null })
+    }
     if (url.includes('/v1/essence') && method === 'POST') return json({ ...saved, at: '2026-11-07T00:00:00Z' })
     if (url.includes('/v1/library/reorganize/preview')) return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's' })
     if (url.endsWith('/v1/library/retrieval')) return json({ ok: false, error: 'not_available' }, 404)
@@ -114,7 +117,8 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; proposals?:
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
     } })
     if (url.includes('/v1/claims?')) {
-      return json({ claims: [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
+      const claims = opts.claims ?? []
+      return json({ claims, count: claims.length, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
     }
     return json({ ok: true })
   }))
@@ -159,7 +163,7 @@ const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelec
 describe('library home', () => {
   it('shows totals, one block per region listing its sources, then 未歸屬 by source folder', async () => {
     stub([])
-    const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['系統', { ...saved, stale: true }]]) }))
+    const el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal], essences: new Map([['dom_sys', { ...saved, stale: true }]]) }))
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('3 份來源2 個區域1 份未歸屬12 次被回答引用')
     const blocks = [...el.querySelectorAll('[data-testid="v85-lib-region"]')]
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
@@ -221,20 +225,47 @@ describe('region essence', () => {
     expect(el.querySelector('[data-testid="v85-essence-sentence"]')?.classList.contains('open')).toBe(true)
   })
 
-  it('keeps the stale note on a region page without the button to extract again', async () => {
+  it('keeps the stale note on a region page and offers to extract again', async () => {
     stub([], { essence: { ...saved, stale: true } })
     const el = await draw({ view: 'shelf', shelf: KEY }, store())
     expect(el.querySelector('[data-testid="v85-essence-stale"]')?.textContent).toContain('可能過時')
-    expect(el.querySelector('[data-testid="v85-essence-stale"] button, [data-testid="v85-essence-again"]')).toBeNull()
   })
 
-  it('offers no essence run on a region page, so nothing is sent', async () => {
+  it('reads and runs the essence by region id, only after the consent is ticked', async () => {
     const calls: Call[] = []
     stub(calls, { essence: null })
-    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    const lib = store()
+    const el = await draw({ view: 'shelf', shelf: KEY }, lib)
     expect(el.querySelector('[data-testid="v85-essence"]')?.textContent).toContain('這個區域還沒萃取精華')
-    expect(el.querySelector('[data-testid="v85-essence-ask"], [data-testid="v85-essence-again"]')).toBeNull()
-    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(calls.some((c) => c.method === 'GET' && c.url.includes('/v1/essence?region_id=dom_sys'))).toBe(true)
+    await click(el.querySelector('[data-testid="v85-essence-ask"]'))
+    await click(el.querySelector('[data-testid="v85-essence-go"]'))
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])  // not ticked: nothing is sent
+    await click(el.querySelector('[data-testid="v85-essence-agree"]'))
+    await click(el.querySelector('[data-testid="v85-essence-go"]'))
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ region_id: 'dom_sys', language: 'zh-TW' }])
+    expect(lib.setEssence).toHaveBeenCalledWith('dom_sys', expect.objectContaining({ summary: 'Kernel 是契約。' }))
+  })
+
+  it('keeps two regions with the same name apart: each reads and shows its own essence', async () => {
+    const twins: LibraryTree = {
+      regions: [
+        { region: { id: 'dom_a', name: '系統' }, count: 0, sourceIds: [], refined: { done: 0, total: 0 } },
+        { region: { id: 'dom_b', name: '系統' }, count: 0, sourceIds: [], refined: { done: 0, total: 0 } },
+      ],
+      unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } },
+    }
+    stub([])
+    const home = await draw({}, store({ tree: twins, sources: [], essences: new Map([['dom_a', { ...saved, stale: true }], ['dom_b', saved]]) }))
+    const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('.etag')?.textContent)
+    expect(tags[0]).toBe('精華過時')
+    expect(tags[1]).not.toBe('精華過時')
+    act(() => root?.unmount())
+    const calls: Call[] = []
+    stub(calls, { essenceFor: { dom_a: null, dom_b: saved } })
+    const page = await draw({ view: 'shelf', shelf: routeKey('dom_a') }, store({ tree: twins, sources: [] }))
+    expect(page.querySelector('[data-testid="v85-essence"]')?.textContent).toContain('這個區域還沒萃取精華')
+    expect(calls.filter((c) => c.url.includes('/v1/essence')).every((c) => c.url.includes('region_id=dom_a'))).toBe(true)
   })
 
   it('shows how many characters were read, and names sources the run did not finish', async () => {
@@ -256,8 +287,15 @@ describe('region essence', () => {
 
 describe('region page', () => {
   it('has the region name, the star map link, essence, claims and the sources', async () => {
-    stub([])
+    const calls: Call[] = []
+    stub(calls, { claims: [{
+      id: 'clm_1', version: 1, text: '伺服器決定契約。', status: 'candidate', review: 'none', conditions: [], support: [], counter: [],
+      support_count: 0, region_ids: ['dom_sys'], quote_only_count: 0, mismatch_count: 0, counter_count: 0, at: '2026-11-05T00:00:00Z',
+    }] })
     const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(calls.some((c) => c.url.includes('/v1/claims?region_id=dom_sys'))).toBe(true)
+    expect(calls.some((c) => c.url.includes(`/v1/versions/${encodeURIComponent('region:dom_sys')}`))).toBe(true)
+    expect(el.querySelector('[data-testid="v85-claims"]')?.textContent).toContain('伺服器決定契約。')
     expect(el.querySelector('.ttl')?.textContent).toBe('系統')
     expect(el.querySelector('[data-testid="v85-region-on-map"]')?.getAttribute('data-go')).toBe('district:dom_sys')
     expect(el.querySelector('[data-testid="v85-essence"]')).toBeTruthy()
@@ -349,11 +387,14 @@ describe('region page', () => {
     expect(lib.refresh).not.toHaveBeenCalled()
   })
 
-  it('opens 未歸屬 as its own page, by source folder, with no essence', async () => {
-    stub([])
+  it('opens 未歸屬 as its own page, by source folder, with no essence or claims and one line that says why', async () => {
+    const calls: Call[] = []
+    stub(calls)
     const el = await draw({ view: 'shelf', shelf: 'unplaced' }, store())
     expect(el.querySelector('.ttl')?.textContent).toBe('未歸屬')
-    expect(el.querySelector('[data-testid="v85-essence"], [data-testid="v85-region-on-map"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-essence"], [data-testid="v85-claims"], [data-testid="v85-region-on-map"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-unplaced-no-record"]')?.textContent).toContain('未歸屬不是一個區域')
+    expect(calls.filter((c) => /\/v1\/(essence|claims|versions)/.test(c.url))).toEqual([])
     expect(el.querySelector('[data-testid="v85-lib-folder"]')?.getAttribute('data-folder')).toBe('下載/2026')
     expect([...el.querySelectorAll<HTMLSelectElement>('[data-testid="v85-move-region"]')[0].options].map((o) => o.value)).toEqual(['', 'dom_sys', 'dom_run'])
   })

@@ -484,6 +484,17 @@ def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict
     return out
 
 
+def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
+    """Sets `refined` = {done, total} on each Library tree group (a region, or 未歸屬).
+
+    Counts the latest version of each document; done means its refined document is valid (not stale).
+    """
+    superseded = library._lineage_index()["superseded"]
+    for group in groups:
+        flags = source_flags(library, [item["id"] for item in group["sources"] if item["id"] not in superseded])
+        group["refined"] = {"done": sum(1 for f in flags.values() if f and not f["stale"]), "total": len(flags)}
+
+
 def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],
             source_id: str, body: dict[str, Any]) -> dict[str, Any]:
     consent = body.get("consent")
@@ -518,6 +529,6 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
 
 
 __all__ = [
-    "PIPELINE_VERSION", "PURPOSE", "answer_ok", "by_id", "extract", "parse_window",
+    "PIPELINE_VERSION", "PURPOSE", "add_region_counts", "answer_ok", "by_id", "extract", "parse_window",
     "preview", "respond", "saved", "source_flags", "store_file",
 ]

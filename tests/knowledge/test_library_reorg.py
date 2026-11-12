@@ -677,14 +677,18 @@ def test_saved_essence_language_question_and_staleness(tmp_path):
     a, b = ids["note.html"], ids["n2.html"]
     router = FakeRouter(json.dumps({"logic": [{"text": "共同點", "source_ids": [a]}], "stances": []}))
     core = _core(library, router)
-    topic = library.page(a)["source_folder"]
-    made = essence.respond(core, {"topic": topic, "question": "重點是什麼", "language": "zh-TW"})
+    from tests.knowledge.test_claim_store_library import regions
+
+    (topic,) = regions(library, "護理")
+    library.move_to_region(a, topic)
+    library.move_to_region(b, topic)
+    made = essence.respond(core, {"region_id": topic, "question": "重點是什麼", "language": "zh-TW"})
     assert made["ok"] and made["stale"] is False
-    got = essence.saved(core, {"topic": topic, "language": "zh-TW"})
+    got = essence.saved(core, {"region_id": topic, "language": "zh-TW"})
     assert got["question"] == "重點是什麼" and got["stale"] is False
-    assert essence.saved(core, {"topic": topic, "language": "en"}) is None  # other language: not reused
-    library.withdraw(b, reason="test")  # the topic lost a member
-    got = essence.saved(core, {"topic": topic, "language": "zh-TW"})
+    assert essence.saved(core, {"region_id": topic, "language": "en"}) is None  # other language: not reused
+    library.withdraw(b, reason="test")  # the region lost a member
+    got = essence.saved(core, {"region_id": topic, "language": "zh-TW"})
     assert got["stale"] is True and got["stale_reason"] == "membership_changed"
 
 

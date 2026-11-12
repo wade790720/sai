@@ -15,7 +15,7 @@ system:
     set; the export path is 區域/來源資料夾/檔名 with no number prefix; nothing
     is ordered by hand; the star map has two levels. ADR-126 replaces ADR-117
     and amends ADR-112, ADR-115, ADR-116 and ADR-035.
-    SPEC topics stays until SAI-383 removes its last reader. SAI-394 measured
+    SPEC topics is retired: SAI-396 removed the reorg carry and SAI-383 the claim reader and the registry. SAI-394 measured
     region formation alone at 0.0% against 86.5%, so library_reorg is narrowed
     to one placement suggestion (SAI-396), not deleted. Rules not built yet are
     marked "Decided, not built" with the ticket that builds them (SAI-383,

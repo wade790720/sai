@@ -162,7 +162,7 @@ describe('the star map reads the Library regions', () => {
   }, 30_000)
 
   // shortcut: claim tallies need claims placed by region; until SAI-383 the Library sends no topic ids, so they read as unknown.
-  it('stocks the district from confirmed concepts and distinct sources, and says the claim tally is missing', async () => {
+  it('stocks the district from confirmed concepts, entailed claims by region id and distinct sources', async () => {
     vi.stubEnv('DEV', false)
     const source = (id: string) => ({
       id, title: id, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0,
@@ -175,17 +175,17 @@ describe('the star map reads the Library regions', () => {
       id: `p.${knowledge_ref}`, knowledge_ref, domain_ref: 'd1', lifecycle, observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [],
     })
     let claims = [
-      { id: 'evidenced', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'disputed', topic_ids: ['t-search', 't-other'] },
-      { id: 'evidenced-2', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', topic_ids: ['t-other'] },
-      { id: 'quote', status: 'confirmed', support_count: 0, quote_only_count: 2, topic_ids: ['t-search'], support: [{ counted: 'quote_only', quote_check: { label: 'SUPPORTED' }, support_label: 'UNCHECKED' }] },
-      { id: 'loose', status: 'confirmed', support_count: 1, quote_only_count: 0, topic_ids: [] as string[] },
-      { id: 'cand', status: 'candidate', support_count: 4, quote_only_count: 0, topic_ids: ['t-other'] },
-      { id: 'gone', status: 'rejected', support_count: 3, quote_only_count: 0, topic_ids: ['t-search'] },
+      { id: 'evidenced', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'disputed', region_ids: ['d1'] },
+      { id: 'evidenced-2', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', region_ids: ['d1'] },
+      { id: 'quote', status: 'confirmed', support_count: 0, quote_only_count: 2, region_ids: ['d1'], support: [{ counted: 'quote_only', quote_check: { label: 'SUPPORTED' }, support_label: 'UNCHECKED' }] },
+      { id: 'loose', status: 'confirmed', support_count: 1, quote_only_count: 0, region_ids: [] as string[] },
+      { id: 'cand', status: 'candidate', support_count: 4, quote_only_count: 0, region_ids: ['d1'] },
+      { id: 'gone', status: 'rejected', support_count: 3, quote_only_count: 0, region_ids: ['d1'] },
     ]
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.includes('/v1/claims/') && String(init?.method) === 'POST') {
-        claims = [...claims, { id: 'added', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', topic_ids: ['t-search'] }]
+        claims = [...claims, { id: 'added', status: 'confirmed', support_count: 1, quote_only_count: 0, review: 'none', region_ids: ['d1'] }]
         return json({ claim: claims[claims.length - 1] })
       }
       if (url.includes('/v1/claims?scope=library')) return json({ claims })
@@ -235,8 +235,11 @@ totals: {}, growth_enabled: false,
       return (host.querySelector('#mapside')?.textContent ?? '').includes('9 份來源')
     })
     const side = host.querySelector('#mapside')?.textContent ?? ''
-    expect(side).toContain('資料不足')
-    expect(side).not.toMatch(/存量/)
+    expect(side).toContain('存量 7')
+    expect(side).toContain('成熟 50%')
+    expect(side).toContain('爭議 1')
+    expect(side).toContain('未歸屬 1')
+    expect(side).not.toContain('未計入')
     const calls = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
     expect(calls.some((url) => url.includes('/v1/claims?scope=library&status=all'))).toBe(true)
     await act(async () => { root.unmount() })

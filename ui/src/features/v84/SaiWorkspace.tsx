@@ -72,7 +72,7 @@ const dateline = (now: Date) => now.toLocaleDateString(i18n.language, { month: '
 
 function claimStamp(rows: TopicClaim[] | null): string {
   if (!rows) return ''
-  return rows.map((c) => [c.id, c.status, c.support_count, c.review, c.quote_only_count, (c.topic_ids ?? []).join(',')].join('\t')).join('\n')
+  return rows.map((c) => [c.id, c.status, c.support_count, c.review, c.quote_only_count, (c.region_ids ?? []).join(',')].join('\t')).join('\n')
 }
 
 function greetingFor(hour: number) {
@@ -262,8 +262,6 @@ function Frame() {
       concepts: conceptsForStock(indexConcepts, data.graphNodes, new Set(domains.map((d) => d.id)), Boolean(ix?.capped.knowledge)),
       claims: data.claims,
       sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.primary_region?.id ?? '' })) ?? null,
-      // shortcut: the Library no longer sends topic ids, so claim tallies read as unknown until SAI-383 places claims by region.
-      topics: null,
     })
     const stocked = domains.map((d, i) => ({ ...d, ...stock[i] }))
     const topics = new Set(stocked.flatMap((d) => d.concepts.map((c) => c.id)))

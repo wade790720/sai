@@ -1,4 +1,4 @@
-"""SAI-355: a topic is read in batches of eight, then joined. Mock provider only.
+"""SAI-355: a region is read in batches of eight, then joined. Mock provider only.
 
 Isolated runtime (scratch SAI_ROOT via tests/conftest.py). No network and no real model.
 """
@@ -12,6 +12,7 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse, ProviderErrorCode
 from sai.runtime import essence
 from sai.runtime.core import SaiCore
+from tests.knowledge.test_claim_store_library import regions
 
 WS = "workspace.local-default"
 LABELS = {"SUPPORTED", "INFERRED", "INSUFFICIENT"}
@@ -109,6 +110,11 @@ class _Shelf:
     def _text(self, source_id: str) -> str:
         return self.texts.get(source_id, "")
 
+    def region_index(self):
+        from sai.knowledge.primary_region import RegionIndex
+
+        return RegionIndex(names={"dom_bp": "血壓"})
+
 
 def _mem(n: int, router: _Mock):
     body = "甲" * 2000
@@ -154,7 +160,7 @@ def test_eight_sources_stay_one_call_on_an_isolated_runtime():
     router = _Mock()
     core.router = router
     ids = _stage(core, 8)
-    result = essence.respond(core, {"topic": "血壓", "question": "這些來源說了什麼", "language": "zh-TW"})
+    result = essence.respond(core, {"region_id": core.library.page(ids[0])["primary_region"]["id"], "question": "這些來源說了什麼", "language": "zh-TW"})
     texts = {sid: core.library._text(sid) for sid in ids}
     assert [len(batch) for batch in _batches(router)] == [8]
     assert set(_batches(router)[0]) == set(ids)
@@ -173,7 +179,7 @@ def test_twenty_sources_are_three_batches_joined_on_the_same_mock():
     router = _Mock()
     core.router = router
     ids = _stage(core, 20)
-    result = essence.respond(core, {"topic": "血壓", "question": "這些來源說了什麼", "language": "zh-TW"})
+    result = essence.respond(core, {"region_id": core.library.page(ids[0])["primary_region"]["id"], "question": "這些來源說了什麼", "language": "zh-TW"})
     batches = _batches(router)
     assert [len(batch) for batch in batches] == [8, 8, 4]
     assert {sid for batch in batches for sid in batch} == set(ids)
@@ -183,6 +189,16 @@ def test_twenty_sources_are_three_batches_joined_on_the_same_mock():
     assert set(result["used"]) == set(ids)
     assert 0 < result["chars_read"] < result["chars_total"]
     _assert_grounded(result, {sid: core.library._text(sid) for sid in ids})
+
+
+def test_a_large_region_keeps_the_call_cap_and_lists_what_it_did_not_read():
+    """SAI-383: a region can be larger than a topic was. The run stops at RUN_MAX_CALLS, as before."""
+    router = _Mock()
+    core, ids = _mem(241, router)
+    result = essence.respond(core, {"region_id": "dom_bp"})
+    assert result["ok"] is True and len(router.prompts) == result["calls"] == essence.RUN_MAX_CALLS == 30
+    assert [(row["id"], row["reason"]) for row in result["unread"]] == [(ids[-1], "call_limit")]
+    assert result["partial"] is True
 
 
 def test_the_thirty_first_batch_is_listed_unread():
@@ -278,9 +294,11 @@ def _stage(core: SaiCore, n: int) -> list[str]:
         if item["status"] != "STAGED":
             continue
         sid = f"source.ingest.{item['run_id']}"
-        assert core.library.page(sid)["source_folder"] == "血壓"  # the topic target reads this folder
         ids.append(sid)
     assert len(ids) == n
+    (rid,) = regions(core.library, "血壓")
+    for sid in ids:
+        core.library.move_to_region(sid, rid)
     return ids
 
 

@@ -1,5 +1,5 @@
 """Read-only check of one workspace's claim store (ADR-112 §8). With --backfill, proposes the claims a saved
-topic essence should have produced, through the normal propose path.
+region essence should have produced, through the normal propose path.
 
 A new claim's propose op_id includes its random claim id, so the op id alone does not make a rerun safe. A rerun
 writes nothing because the proposal first matches the claim already written and then adds no new row (a no-op).
@@ -27,14 +27,15 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID  # noqa: E402
 
 
 def backfill(library: Library) -> int:
-    """Propose claims for every saved topic essence (no question), through the normal write path."""
+    """Propose claims for every saved region essence (no question), and for a retired topic essence saved
+    before SAI-383, through the normal write path."""
     from sai.runtime.essence import write_claims
 
     rows, _stats = read_jsonl_safe(library.file.parent / "essence.jsonl")
     made = 0
     for row in rows:
         key = str(row.get("key") or "")
-        if not key.startswith("topic:") or row.get("question") or not isinstance(row.get("result"), dict):
+        if not key.startswith(("region:", "topic:")) or row.get("question") or not isinstance(row.get("result"), dict):
             continue
         made += write_claims(library, row["result"])
     return made
@@ -45,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", help="SAI_ROOT (default: the configured one)")
     parser.add_argument("--workspace", default=DEFAULT_WORKSPACE_ID)
     parser.add_argument("--knowledge-root", help="the workspace knowledge folder (default: data/knowledge/workspace)")
-    parser.add_argument("--backfill", action="store_true", help="propose claims for saved topic essences")
+    parser.add_argument("--backfill", action="store_true", help="propose claims for saved region essences")
     args = parser.parse_args(argv)
     root = Path(args.root) if args.root else get_sai_root()
     knowledge_root = Path(args.knowledge_root) if args.knowledge_root else (

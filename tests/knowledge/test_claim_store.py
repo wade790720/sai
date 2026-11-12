@@ -1,6 +1,7 @@
-"""SAI-304 (ADR-112): the claim store, the topic registry and the reads over Personal Context.
+"""SAI-304 (ADR-112): the claim store and the reads over Personal Context.
 
-Everything runs in tmp_path with no model call. The fake library below only answers topic_keys(source_ids).
+Everything runs in tmp_path with no model call. The fake library below only answers region_index(): each
+source's primary region. SAI-383: a claim's regions are derived from it when read; nothing is stored.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import pytest
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import claims as claims_mod
 from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, claim_keys
-from sai.knowledge.topics import TopicRegistry
+from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 
 WS = "workspace.local-default"
@@ -23,18 +24,22 @@ BAD = {"label": "FAILED", "basis": "quote_in_shown_passage"}
 
 
 class FakeLibrary:
-    def __init__(self, tmp: Path, shelves: dict[str, tuple[str, str]]) -> None:
+    """source id -> its primary region id (None: 未歸屬). Counts how often the index is built."""
+
+    def __init__(self, tmp: Path, placed: dict[str, str | None]) -> None:
         self.file = tmp / "library" / "shelves.jsonl"
         self.workspace_id = WS
-        self.shelves = shelves
+        self.placed = placed
+        self.builds = 0
 
-    def topic_keys(self, source_ids):
-        return {sid: shelf for sid in source_ids if (shelf := self.shelves.get(sid)) and shelf[1]}
+    def region_index(self):
+        self.builds += 1
+        return RegionIndex(source_ids=tuple(self.placed), names={"dom_a": "企業管理", "dom_b": "人工智慧"},
+                           primary={sid: dom for sid, dom in self.placed.items() if dom})
 
 
-def _store(tmp: Path, shelves: dict[str, tuple[str, str]] | None = None) -> ClaimStore:
-    library = FakeLibrary(tmp, shelves or {"s1": ("企業管理", "AI 導入"), "s2": ("人工智慧", "AI 導入"), "s3": ("未分類", "")})
-    return ClaimStore.for_library(library)
+def _store(tmp: Path, placed: dict[str, str | None] | None = None) -> ClaimStore:
+    return ClaimStore.for_library(FakeLibrary(tmp, placed or {"s1": "dom_a", "s2": "dom_b", "s3": None}))
 
 
 def _ref(source: str, quote: str, key: str | None = None, *, context: str | None = None,
@@ -46,75 +51,62 @@ def _lines(store: ClaimStore) -> list[str]:
     return store.file.read_text(encoding="utf-8").splitlines() if store.file.exists() else []
 
 
-# -- topics and links ------------------------------------------------------------------------------------------
+# -- regions, derived when read (SAI-383) -------------------------------------------------------------------
 
 
-def test_a_claim_links_only_the_topics_its_evidence_came_from(tmp_path):
+def test_a_claim_is_in_the_primary_regions_of_its_evidence_sources(tmp_path):
     store = _store(tmp_path)
     one = store.propose("導入後成本降低", [_ref("s1", "成本降低")], [OK])
-    assert len(one.topic_ids) == 1
+    assert one.region_ids == ["dom_a"]
     both = store.propose("導入後成本降低", [_ref("s2", "成本降低")], [OK])
-    assert both.id == one.id and len(both.topic_ids) == 2
-    assert len(store.list(scope="library")) == 1
-    assert store.topics.rows()[one.topic_ids[0]].domain == "企業管理"
+    assert both.id == one.id and both.region_ids == ["dom_a", "dom_b"]
+    assert [c.id for c in store.list(region_id="dom_a")] == [one.id] == [c.id for c in store.list(region_id="dom_b")]
+    assert len(store.list(scope="library")) == 1  # listed in both regions, one claim
+    assert all(not json.loads(line)["claim_topics"] for line in _lines(store))  # no classification is written
 
 
-def test_a_source_without_a_topic_links_nothing_and_the_claim_still_exists(tmp_path):
+def test_a_source_without_a_region_puts_the_claim_in_unplaced(tmp_path):
     store = _store(tmp_path)
-    claim = store.propose("沒有主題的句子", [_ref("s3", "沒有主題")], [OK])
-    assert claim.topic_ids == [] and store.get(claim.id)[0].id == claim.id
-    assert store.list(topic_id="tpc_nothing") == []
+    claim = store.propose("沒有區域的句子", [_ref("s3", "沒有區域")], [OK])
+    assert claim.region_ids == [] and store.get(claim.id)[0].region_ids == []
+    assert store.list(region_id="dom_a") == [] and [c.id for c in store.list()] == [claim.id]
 
 
-def test_a_new_topic_name_keeps_the_claim_evidence_and_topic_id(tmp_path):
-    store = _store(tmp_path)
-    claim = store.propose("句子", [_ref("s1", "引文一")], [OK])
-    topic_id = claim.topic_ids[0]
-    evidence_id = claim.support[0].id
-    ref = claim.support[0].ref
-    store.library.shelves["s1"] = ("企業管理", "新主題")
-    renamed = store.get(claim.id)[0]
-    assert renamed.id == claim.id
-    assert renamed.topic_ids == [topic_id]
-    assert renamed.support[0].id == evidence_id
-    assert renamed.support[0].ref == ref
-    assert store.topics.resolve("企業管理", "AI 導入", create=False) == topic_id
-    assert store.topics.resolve("企業管理", "新主題", create=False) is None
-
-
-def test_reshelving_keeps_the_old_link_and_a_new_extraction_adds_one(tmp_path):
+def test_a_moved_source_takes_its_claims_along_and_writes_no_claim_row(tmp_path):
     store = _store(tmp_path)
     claim = store.propose("句子", [_ref("s1", "引文一")], [OK])
-    store.library.shelves["s1"] = ("人工智慧", "AI 導入")
-    assert store.get(claim.id)[0].topic_ids == claim.topic_ids
-    again = store.propose("句子", [_ref("s1", "引文二")], [OK])
-    assert len(again.topic_ids) == 2 and again.topic_ids[0] == claim.topic_ids[0]
+    before = store.file.read_bytes()
+    store.library.placed["s1"] = "dom_b"
+    moved = store.get(claim.id)[0]
+    assert moved.region_ids == ["dom_b"] and moved.support[0].id == claim.support[0].id
+    assert store.list(region_id="dom_a") == [] and [c.id for c in store.list(region_id="dom_b")] == [claim.id]
+    assert store.file.read_bytes() == before
 
 
-def test_a_topic_emptied_and_refilled_keeps_its_id_and_a_reload_reads_the_same_ids(tmp_path):
-    registry = TopicRegistry(tmp_path / "topics.jsonl", WS)
-    first = registry.resolve("醫學", "護理", create=True)
-    assert registry.resolve("醫學", "護理", create=True) == first
-    assert TopicRegistry(tmp_path / "topics.jsonl", WS).resolve("醫學", "護理", create=False) == first
-    assert registry.resolve("醫學", "沒有", create=False) is None
-    assert len(registry.rows()) == 1  # a lookup never mints
+def test_one_read_builds_the_region_index_once(tmp_path):
+    store = _store(tmp_path)
+    for n in range(3):
+        store.propose(f"第 {n} 句", [_ref("s1", f"引文 {n}"), _ref("s2", f"另一段 {n}")], [OK, OK])
+    store.library.builds = 0
+    assert len(store.list()) == 3 and store.library.builds == 1
 
 
-def test_two_threads_resolving_one_new_topic_get_one_id(tmp_path):
-    registry = TopicRegistry(tmp_path / "topics.jsonl", WS)
-    got: list[str] = []
-    gate = threading.Barrier(4)
+def test_old_topic_links_still_load_and_are_ignored(tmp_path):
+    store = _store(tmp_path)
+    claim = store.propose("句子", [_ref("s1", "引文一")], [OK])
+    old = json.loads(_lines(store)[0])
+    old["op_id"] = "op_from_before_sai_383"
+    old["claims"] = []
+    old["claim_evidence"] = []
+    old["claim_support"] = []
+    old["claim_topics"] = [{"tenant_id": WS, "claim_id": claim.id, "topic_id": "tpc_retired", "basis": "evidence",
+                            "evidence_id": claim.support[0].id, "at": "2026-11-01T00:00:00+00:00"}]
+    append_jsonl_line(store.file, json.dumps(old, ensure_ascii=False))
+    assert store.verify()["ok"] and store.verify()["ops"] == 2
+    assert store.get(claim.id)[0].region_ids == ["dom_a"]
 
-    def run():
-        gate.wait()
-        got.append(registry.resolve("醫學", "護理", create=True))
 
-    threads = [threading.Thread(target=run) for _ in range(4)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert len(set(got)) == 1 and len(registry.rows()) == 1
+# -- states ----------------------------------------------------------------------------------------------------
 
 
 def _candidate(store: ClaimStore, text: str = "成本降低 30%") -> claims_mod.Claim:
@@ -414,17 +406,12 @@ def test_a_duplicated_op_counts_once_and_an_invalid_op_is_dropped_whole(tmp_path
     assert len(store.get(c.id)[0].support) == 1
 
 
-def test_registry_failure_writes_no_op_and_op_failure_leaves_a_harmless_topic(tmp_path, monkeypatch):
+def test_an_op_failure_writes_nothing(tmp_path, monkeypatch):
     store = _store(tmp_path)
-    monkeypatch.setattr(TopicRegistry, "_append", lambda self, row: (_ for _ in ()).throw(OSError("registry")))
-    with pytest.raises(OSError):
-        _candidate(store)
-    assert not store.file.exists()
-    monkeypatch.undo()
     monkeypatch.setattr(claims_mod, "append_jsonl_line", lambda path, line: (_ for _ in ()).throw(OSError("ops")))
     with pytest.raises(OSError):
         _candidate(store)
-    assert len(store.topics.rows()) == 1 and store.verify()["ok"] and not store.file.exists()
+    assert store.verify()["ok"] and not store.file.exists()
 
 
 def test_claims_check_reports_each_file_state(tmp_path, monkeypatch, capsys):
@@ -520,7 +507,7 @@ def test_a_rejected_personal_context_item_can_be_corrected_once_and_not_archived
     assert store.get(root.id).lifecycle == "REJECTED"  # the old row is not rewritten
 
 
-# -- fix round: counter quote check, set_support recheck, carry, links -------------------------------------------
+# -- fix round: counter quote check, set_support recheck, links -------------------------------------------------
 
 
 def test_counter_quote_check_locates_the_quote_and_skips_the_figure_match(tmp_path):
@@ -554,12 +541,11 @@ def test_set_support_reruns_local_checks_from_an_older_support_version(tmp_path,
     assert c.support[0].support_label == "CONTRADICTED" and c.support_count == 0
 
 
-def test_get_returns_the_links_and_integrity_of_the_same_read(tmp_path):
+def test_get_returns_the_versions_and_integrity_of_the_same_read(tmp_path):
     store = _store(tmp_path)
     c = _candidate(store)
-    claim, versions, links, integrity = store.get(c.id)
+    claim, versions, integrity = store.get(c.id)
     assert claim.id == c.id and len(versions) == 1 and integrity == {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
-    assert [(t.topic_id, t.basis, t.evidence_id) for t in links] == [(c.topic_ids[0], "evidence", c.support[0].id)]
 
 
 # -- fix round: the §5 table for Personal Context ----------------------------------------------------------------

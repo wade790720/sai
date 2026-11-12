@@ -531,8 +531,8 @@
       },
       "hintInferred": "This is my inference. The sources do not say it directly.",
       "hintInsufficient": "The quotes are not enough to say the sources support this sentence.",
-      "consentBody_one": "Sai will read {{count}} source in this region, at most 8 per batch and at most {{calls}} model calls. This extraction only. Sai will not switch to another service, and it will not look anything up outside these sources.",
-      "consentBody_other": "Sai will read {{count}} sources in this region, at most 8 per batch and at most {{calls}} model calls. This extraction only. Sai will not switch to another service, and it will not look anything up outside these sources.",
+      "consentBody_one": "Sai will read {{count}} source in this region, at most 8 per batch and at most {{calls}} model calls. Past that limit, the sources not read this time are listed under the result. This extraction only. Sai will not switch to another service, and it will not look anything up outside these sources.",
+      "consentBody_other": "Sai will read {{count}} sources in this region, at most 8 per batch and at most {{calls}} model calls. Past that limit, the sources not read this time are listed under the result. This extraction only. Sai will not switch to another service, and it will not look anything up outside these sources.",
       "coverage": "This run read {{read}} characters. The sources hold {{total}}.",
       "unread": "This run did not finish. Still unread {{titles}}.",
       "agree": "I agree to send what is written above to the model",
@@ -716,7 +716,7 @@
       "saveNew": "Save as a new version",
       "saveEdit": "Save as a candidate edit",
       "libraryHeading": "Library claims",
-      "libraryNote": "Claims saved from research, and candidates without a region yet, are reviewed here. Confirming, rejecting or editing never enters chat by itself.",
+      "libraryNote": "Every claim in the Library is reviewed here, including those saved from research. Confirming, rejecting or editing never enters chat by itself.",
       "stillHolds": "Still holds",
       "hideEvidence": "Hide evidence",
       "seeEvidence_one": "See evidence ({{count}})",
@@ -751,7 +751,7 @@
       "supportNote": "“Support” counts only quotes whose meaning the model checked. The other three are listed apart and are not support.",
       "lost_one": "{{count}} claim record could not be read and was skipped.",
       "lost_other": "{{count}} claim records could not be read and were skipped.",
-      "noneAll": "This topic has no claims yet.",
+      "noneAll": "This region has no claims yet.",
       "noneOpen": "No candidate or confirmed claims.",
       "onlyOpen": "Show only candidate and confirmed",
       "showAll": "Also show rejected, retired and put-away claims"
@@ -810,6 +810,7 @@
       "cited_one": "Cited in answers {{count}} time",
       "cited_other": "Cited in answers {{count}} times",
       "onMap": "See this region on the star map →",
+      "unplacedNoRecord": "未歸屬 (unplaced) is not a region, so it has no essence and no claims. Move a source to a region and it shows on that region's page.",
       "sourcesHeading": "Sources",
       "noSources": "No source here."
     }

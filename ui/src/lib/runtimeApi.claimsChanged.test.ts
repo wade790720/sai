@@ -43,7 +43,7 @@ describe('ClaimStore write notifications', () => {
     const onClaims = () => { seen.push('claims') }
     window.addEventListener(CLAIMS_CHANGED_EVENT, onClaims)
     try {
-      await runtimeEssence({ topic: '定價' })
+      await runtimeEssence({ region_id: 'dom_price' })
       await runtimeResearchClaimPropose('run_1', 0)
       expect(seen).toEqual(['claims', 'claims'])
     } finally {

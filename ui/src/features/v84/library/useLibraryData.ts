@@ -19,7 +19,7 @@ export interface LibraryData {
 export interface LibraryStore extends LibraryData {
   refresh(): void
   setProposals(rows: LibraryProposal[]): void
-  setEssence(name: string, essence: EssenceResult | null): void
+  setEssence(regionId: string, essence: EssenceResult | null): void
   /** A source page that was opened: its title and region, for the breadcrumb. */
   notePage(page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>): void
   source(id: string): Known | undefined
@@ -51,12 +51,11 @@ export function useLibraryData(language: string): LibraryStore {
     if (!tree) return
     let alive = true
     // The saved essence of each region, for its tag and for 「需要你」. Never a model call.
-    // shortcut: the essence key is still the region name (the old topic key); SAI-383 switches it to the region id.
-    const names = [...new Set(tree.regions.map((g) => g.region.name))]
-    void Promise.allSettled(names.map((topic) => runtimeEssenceSaved({ topic, language }))).then((rows) => {
+    const ids = tree.regions.map((g) => g.region.id)
+    void Promise.allSettled(ids.map((id) => runtimeEssenceSaved({ region_id: id, language }))).then((rows) => {
       if (!alive) return
       const essences = new Map<string, EssenceResult | null>()
-      rows.forEach((row, i) => { if (row.status === 'fulfilled') essences.set(names[i], row.value) })
+      rows.forEach((row, i) => { if (row.status === 'fulfilled') essences.set(ids[i], row.value) })
       setData((prev) => ({ ...prev, essences }))
     })
     return () => { alive = false }
@@ -68,9 +67,9 @@ export function useLibraryData(language: string): LibraryStore {
     return () => window.removeEventListener('sai:library', refresh)
   }, [refresh])
   const setProposals = useCallback((rows: LibraryProposal[]) => setData((prev) => ({ ...prev, proposals: rows })), [])
-  const setEssence = useCallback((name: string, essence: EssenceResult | null) => setData((prev) => {
+  const setEssence = useCallback((regionId: string, essence: EssenceResult | null) => setData((prev) => {
     const essences = new Map(prev.essences)
-    essences.set(name, essence)
+    essences.set(regionId, essence)
     return { ...prev, essences }
   }), [])
   const notePage = useCallback((page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>) => {

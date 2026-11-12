@@ -464,9 +464,11 @@ function setAuto(d,i){NUDGED=true;
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
  Promise.resolve(ADAPT.setAutomation(d.rid,AUTO_KEYS[i])).catch(()=>{if(P.automation!==AUTO_KEYS[i])return;P.automation=prev;d.autoErr=true;renderSide()})}
+/* SAI-383: workspace claims, each claim id once, so a claim in two regions counts once. */
+function __claimTotal(){const n=(ADAPT.domains||[]).map(r=>r.totalClaims).find(v=>typeof v==='number');return typeof n==='number'?' · '+T('map.claimsTotal',{count:n}):''}
 function renderSide(){const s=$('#mapside');if(FSEL&&LV==='city'){s.innerHTML=frontierSide();return}
  if(LV==='city'&&!CSEL){const list=DIST;
-  s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?T('map.terrain'):T('map.starMap')}</small><h2>${T('map.now')}</h2><p class="meta">${T('map.areas',{count:list.length})}</p>
+  s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?T('map.terrain'):T('map.starMap')}</small><h2>${T('map.now')}</h2><p class="meta">${T('map.areas',{count:list.length})}${__claimTotal()}</p>
 ${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>`:''}
 <p class="lead">${T('map.lead')}</p>${__mapStatus()}
 <h4>${T('map.style')}</h4><div class="seg" id="vmode"><button type="button" data-vm="star" aria-pressed="${VIEWMODE==='star'}">${T('map.starMap')}</button><button type="button" data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">${T('map.terrain')}</button></div>

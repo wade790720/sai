@@ -1,9 +1,9 @@
-"""The claim store (ADR-112): one claim contract shared by the topic page, contradictions and Sai's view of you.
+"""The claim store (ADR-112): one claim contract shared by the region page, contradictions and Sai's view of you.
 
-A claim has its own id and belongs to no topic; it is linked to the topics its evidence was found in. The
-Owner's adoption (status) and the checks on evidence (labels) are kept apart. Every write is one `ClaimOp`
-line in `claim_ops.jsonl`, all or nothing: the four row kinds it carries are the four tables a database
-would hold. Counts are of independent sources, never a confidence.
+A claim has its own id and stores no classification. Its regions are derived when it is read: the primary
+regions of its evidence sources (ADR-126, SAI-383), from one region index per call. The Owner's adoption
+(status) and the checks on evidence (labels) are kept apart. Every write is one `ClaimOp` line in
+`claim_ops.jsonl`, all or nothing. Counts are of independent sources, never a confidence.
 
 Reading rebuilds the state from the file under the store lock; so does every write, before it appends.
 """
@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.topics import TopicRegistry
+from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
 
@@ -147,6 +147,8 @@ class ClaimSupport(_Model):
 
 
 class ClaimTopic(_Model):
+    """A retired topic link (before SAI-383). Old rows still load; nothing reads or writes them."""
+
     tenant_id: str
     claim_id: str
     topic_id: str
@@ -163,6 +165,7 @@ class ClaimOp(_Model):
     claims: list[ClaimVersion] = []
     claim_evidence: list[ClaimEvidence] = []
     claim_support: list[ClaimSupport] = []
+    #: Always empty since SAI-383; kept so that older ops still load.
     claim_topics: list[ClaimTopic] = []
     at: str
 
@@ -224,7 +227,8 @@ class Claim(_Model):
     text: str
     status: ClaimStatus
     review: Literal["none", "disputed"]
-    topic_ids: list[str]
+    #: Derived when read: the primary regions of the evidence sources. Empty means 未歸屬.
+    region_ids: list[str]
     conditions: list[str]
     support: list[EvidenceView]
     counter: list[EvidenceView]
@@ -275,7 +279,6 @@ class _State:
         self.evidence_op: dict[str, int] = {}
         self.evidence_of: dict[str, list[ClaimEvidence]] = {}
         self.support: dict[str, list[tuple[int, ClaimSupport]]] = {}
-        self.topics: dict[str, list[ClaimTopic]] = {}
         self.op_ids: set[str] = set()
         self.invalid: list[dict[str, str]] = []
         self.integrity = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
@@ -291,17 +294,20 @@ class _State:
 
 
 class ClaimStore:
-    def __init__(self, path: Path, tenant_id: str, *, topics: TopicRegistry, library: Any = None) -> None:
+    def __init__(self, path: Path, tenant_id: str, *, library: Any = None) -> None:
         self.file = Path(path)
         self.tenant_id = tenant_id
-        self.topics = topics
         self.library = library
         self._lock = _lock_for(self.file)
 
     @classmethod
     def for_library(cls, library: Any) -> "ClaimStore":
-        return cls(Path(library.file).parent / FILE_NAME, str(library.workspace_id),
-                   topics=TopicRegistry.for_library(library), library=library)
+        return cls(Path(library.file).parent / FILE_NAME, str(library.workspace_id), library=library)
+
+    def _regions(self) -> RegionIndex:
+        """The library's region index. Built once per call and passed to every claim view of that call."""
+        build = getattr(self.library, "region_index", None)
+        return build() if build is not None else RegionIndex()
 
     # -- reading -------------------------------------------------------------------------------------------
 
@@ -309,7 +315,6 @@ class ClaimStore:
         state = _State()
         raw, stats = read_jsonl_safe(self.file)
         state.integrity["skipped_lines"] = stats["skipped_lines"]
-        topic_ids = self.topics.ids()
         for row in raw:
             try:
                 op = ClaimOp.model_validate(row)
@@ -320,7 +325,7 @@ class ClaimStore:
             if op.op_id in state.op_ids:
                 state.integrity["duplicate_ops"] += 1
                 continue
-            reason = self._check(op, state, topic_ids)
+            reason = self._check(op, state)
             if reason:
                 state.integrity["invalid_ops"] += 1
                 state.invalid.append({"op_id": op.op_id, "reason": reason})
@@ -328,8 +333,9 @@ class ClaimStore:
             self._apply(op, state)
         return state
 
-    def _check(self, op: ClaimOp, state: _State, topic_ids: set[str]) -> Optional[str]:
-        rows = [*op.claims, *op.claim_evidence, *op.claim_support, *op.claim_topics]
+    def _check(self, op: ClaimOp, state: _State) -> Optional[str]:
+        """Why the op cannot apply, or None. Old `claim_topics` rows are not checked: they are ignored."""
+        rows = [*op.claims, *op.claim_evidence, *op.claim_support]
         if op.tenant_id != self.tenant_id or any(r.tenant_id != self.tenant_id for r in rows):
             return "tenant_id mismatch"
         seen_versions: dict[str, int] = {}
@@ -348,11 +354,6 @@ class ClaimStore:
         for sup in op.claim_support:
             if sup.evidence_id not in evidence_ids:
                 return f"support names unknown evidence {sup.evidence_id}"
-        for link in op.claim_topics:
-            if link.claim_id not in claim_ids or link.evidence_id not in evidence_ids:
-                return f"link {link.topic_id} names an unknown claim or evidence"
-            if link.topic_id not in topic_ids:
-                return f"link names unknown topic {link.topic_id}"
         return None
 
     @staticmethod
@@ -369,8 +370,6 @@ class ClaimStore:
             state.evidence_of.setdefault(ev.claim_id, []).append(ev)
         for sup in op.claim_support:
             state.support.setdefault(sup.evidence_id, []).append((idx, sup))
-        for link in op.claim_topics:
-            state.topics.setdefault(link.claim_id, []).append(link)
 
     def _label(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> tuple[str, Optional[str], bool]:
         """(support_label, set_by, uncertain). Local checks from an older SUPPORT_VERSION run again in memory."""
@@ -428,7 +427,13 @@ class ClaimStore:
         now = self._counter_ids(claim_id, state, (cur.text_key, cur.guard_key), None)
         return "disputed" if now - then else "none"
 
-    def _view(self, claim_id: str, state: _State) -> Claim:
+    @staticmethod
+    def _region_ids(claim_id: str, state: _State, regions: RegionIndex) -> list[str]:
+        """The primary regions of the claim's evidence sources, in region creation order."""
+        found = {regions.primary.get(ev.ref.source_id) for ev in state.evidence_of.get(claim_id, [])}
+        return [dom_id for dom_id in regions.names if dom_id in found]
+
+    def _view(self, claim_id: str, state: _State, regions: RegionIndex) -> Claim:
         cur = state.current(claim_id)
         if cur is None:
             raise ClaimError("not_found", 404)
@@ -451,49 +456,49 @@ class ClaimStore:
                 source_check=derive_source_check(self.library, ev.ref.source_id, ev.ref.source_rev)))
         return Claim(
             id=claim_id, tenant_id=self.tenant_id, version=cur.version, text=cur.text, status=cur.status,
-            review=self._review(claim_id, state), topic_ids=[t.topic_id for t in state.topics.get(claim_id, [])],
+            review=self._review(claim_id, state), region_ids=self._region_ids(claim_id, state, regions),
             conditions=list(cur.guard.conditions), support=[v for v in views if v.side == "support"],
             counter=[v for v in views if v.side == "counter"], support_count=len(buckets["support"]),
             quote_only_count=len(buckets["quote_only"]), mismatch_count=len(buckets["mismatch"]),
             counter_count=len(buckets["counter"]), at=cur.at, evidence_at=max((v.at for v in views), default=None))
 
-    def list(self, *, topic_id: Optional[str] = None, scope: Optional[str] = None,
+    def list(self, *, region_id: Optional[str] = None, scope: Optional[str] = None,
              status: Optional[set[str]] = None, review: Optional[str] = None) -> list[Claim]:
-        return self.read(topic_id=topic_id, status=status, review=review)[0]
+        return self.read(region_id=region_id, status=status, review=review)[0]
 
-    def read(self, *, topic_id: Optional[str] = None, status: Optional[set[str]] = None,
+    def read(self, *, region_id: Optional[str] = None, status: Optional[set[str]] = None,
              review: Optional[str] = None) -> tuple[list[Claim], dict[str, int]]:
-        """The listed claims and the integrity counters of the same read."""
+        """The listed claims and the integrity counters of the same read. `region_id` keeps the claims with
+        evidence in that region, so a claim with evidence in two regions is listed under both."""
         wanted = status if status is not None else {CANDIDATE, CONFIRMED}
+        regions = self._regions()
         with self._lock:
             state = self._load()
-            ids = [cid for cid in state.versions
-                   if topic_id is None or any(t.topic_id == topic_id for t in state.topics.get(cid, []))]
-            out = [self._view(cid, state) for cid in ids]
-        out = [c for c in out if c.status in wanted]
+            out = [self._view(cid, state, regions) for cid in state.versions]
+        out = [c for c in out if c.status in wanted and (region_id is None or region_id in c.region_ids)]
         if review:
             out = [c for c in out if c.review == review]
         return out, dict(state.integrity)
 
-    def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion], list[ClaimTopic], dict[str, int]]:
-        """The claim, its versions, its topic links and the integrity counters, all from one read."""
+    def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion], dict[str, int]]:
+        """The claim, its versions and the integrity counters, all from one read."""
+        regions = self._regions()
         with self._lock:
             state = self._load()
-            return (self._view(claim_id, state), list(state.versions.get(claim_id, [])),
-                    list(state.topics.get(claim_id, [])), dict(state.integrity))
+            return self._view(claim_id, state, regions), list(state.versions.get(claim_id, [])), dict(state.integrity)
 
     def all_wordings(self) -> list[str]:
         with self._lock:
             return [v.text for rows in self._load().versions.values() for v in rows]
 
-    def to_check(self, topic_id: str) -> list[dict[str, Any]]:
-        """The evidence a consented model may label now, in support.model_check's shape: on a listed claim's
-        current wording, quote check passed, still quote-only, no model label yet, and kept by support.to_ask."""
+    def to_check(self, region_id: str) -> list[dict[str, Any]]:
+        """The evidence a consented model may label now, in support.model_check's shape: on a claim of this
+        region, current wording, quote check passed, still quote-only, no model label yet, kept by support.to_ask."""
+        regions = self._regions()
         with self._lock:
             state = self._load()
-            claims = [c for c in (self._view(cid, state) for cid in state.versions
-                                  if any(t.topic_id == topic_id for t in state.topics.get(cid, [])))
-                      if c.status in (CANDIDATE, CONFIRMED)]
+            claims = [c for c in (self._view(cid, state, regions) for cid in state.versions)
+                      if c.status in (CANDIDATE, CONFIRMED) and region_id in c.region_ids]
             rows = []
             for c in claims:
                 for ev in c.support:
@@ -511,15 +516,14 @@ class ClaimStore:
         with self._lock:
             state = self._load()
         return {"ok": not any(state.integrity.values()), "integrity": state.integrity, "invalid": state.invalid,
-                "ops": state.count, "claims": len(state.versions), "evidence": len(state.evidence),
-                "links": sum(len(v) for v in state.topics.values()), "topics": len(self.topics.ids())}
+                "ops": state.count, "claims": len(state.versions), "evidence": len(state.evidence)}
 
     # -- writing -------------------------------------------------------------------------------------------
 
     def _commit(self, kind: str, op_id: str, *, claims: list[ClaimVersion] = (), evidence: list[ClaimEvidence] = (),
-                supports: list[ClaimSupport] = (), topics: list[ClaimTopic] = ()) -> None:
+                supports: list[ClaimSupport] = ()) -> None:
         op = ClaimOp(op_id=op_id, tenant_id=self.tenant_id, kind=kind, claims=list(claims),
-                     claim_evidence=list(evidence), claim_support=list(supports), claim_topics=list(topics), at=_now())
+                     claim_evidence=list(evidence), claim_support=list(supports), at=_now())
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps(op.model_dump(mode="json"), ensure_ascii=False))
         if kind != "owner_event":
@@ -547,12 +551,9 @@ class ClaimStore:
 
     def _evidence_rows(self, state: _State, claim_id: str, claim_text: str, keys: tuple[str, str], side: str,
                        refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], at: str,
-                       ) -> tuple[list[ClaimEvidence], list[ClaimSupport], list[ClaimTopic]]:
-        """New evidence, its local support row and the topic links it adds. Existing rows are left out.
-        The registry row of a new topic is written here, before the op that points at it."""
-        evidence, supports, links = [], [], []
-        linked = {t.topic_id for t in state.topics.get(claim_id, [])}
-        topic_keys = {} if self.library is None else self.library.topic_keys([ref.source_id for ref in refs])
+                       ) -> tuple[list[ClaimEvidence], list[ClaimSupport]]:
+        """New evidence and its local support row. Existing rows are left out."""
+        evidence, supports = [], []
         for ref, check in zip(refs, quote_checks):
             ev_id = self._evidence_id(claim_id, side, keys, ref)
             if ev_id in state.evidence or any(e.id == ev_id for e in evidence):
@@ -563,13 +564,7 @@ class ClaimStore:
             supports.append(ClaimSupport(evidence_id=ev_id, tenant_id=self.tenant_id,
                                          checks=support.local_checks(claim_text, ref.quote, ref.context),
                                          support_version=support.SUPPORT_VERSION, at=at))
-            key = topic_keys.get(ref.source_id)
-            topic_id = None if key is None else self.topics.resolve(key[0], key[1], create=True)
-            if topic_id and topic_id not in linked:
-                linked.add(topic_id)
-                links.append(ClaimTopic(tenant_id=self.tenant_id, claim_id=claim_id, topic_id=topic_id,
-                                        basis="evidence", evidence_id=ev_id, at=at))
-        return evidence, supports, links
+        return evidence, supports
 
     def propose(self, text: str, refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], *,
                 by: Literal["sai", "owner"] = "sai", sides: Optional[list[str]] = None,
@@ -608,22 +603,21 @@ class ClaimStore:
             ev_ids = sorted(self._evidence_id(claim_id, side, keys, r) for side, r in zip(side_list, refs))
             op_id = _sha(self.tenant_id, "propose", ref_key, *ev_ids)[:24]
             if op_id in state.op_ids:
-                return self._view(claim_id, state)
-            evidence, supports, links = [], [], []
+                return self._view(claim_id, state, self._regions())
+            evidence, supports = [], []
             by_side: dict[str, tuple[list[EvidenceRef], list[dict[str, Any]]]] = {}
             for side, ref, check in zip(side_list, refs, quote_checks):
                 refs_s, checks_s = by_side.setdefault(side, ([], []))
                 refs_s.append(ref)
                 checks_s.append(check)
             for side, (refs_s, checks_s) in by_side.items():
-                ev, sup, link = self._evidence_rows(state, claim_id, claim_text, keys, side, refs_s, checks_s, at)
+                ev, sup = self._evidence_rows(state, claim_id, claim_text, keys, side, refs_s, checks_s, at)
                 evidence += ev
                 supports += sup
-                links += [k for k in link if all((k.claim_id, k.topic_id) != (x.claim_id, x.topic_id) for x in links)]
-            if not versions and not evidence and not links:
-                return self._view(claim_id, state)
-            self._commit("propose", op_id, claims=versions, evidence=evidence, supports=supports, topics=links)
-            return self._view(claim_id, self._load())
+            if not versions and not evidence:
+                return self._view(claim_id, state, self._regions())
+            self._commit("propose", op_id, claims=versions, evidence=evidence, supports=supports)
+            return self._view(claim_id, self._load(), self._regions())
 
     def live_match_id(self, statement: str) -> Optional[str]:
         """Id of a live (not rejected) claim whose wording matches, else None."""
@@ -647,7 +641,7 @@ class ClaimStore:
                     if block is None:
                         continue
                     if block.research_run_id == research_run_id and block.claim_index == claim_index:
-                        return self._view(cid, state)
+                        return self._view(cid, state, self._regions())
             return None
 
     def add_evidence(self, claim_id: str, side: str, ref: EvidenceRef, quote_check: dict[str, Any]) -> Claim:
@@ -656,7 +650,7 @@ class ClaimStore:
         `counter_quote_check` in this module (in the source, not framed, no figure match against the claim)."""
         with self._lock:
             self.add_evidence_many([(claim_id, side, ref, quote_check)])
-            return self._view(claim_id, self._load())
+            return self._view(claim_id, self._load(), self._regions())
 
     def add_evidence_many(self, items: list[tuple[str, str, EvidenceRef, dict[str, Any]]]) -> list[str]:
         """add_evidence for several (claim_id, side, ref, quote_check) in one read and one op line. Returns the
@@ -665,23 +659,22 @@ class ClaimStore:
             raise ClaimError("bad_side", 400)
         with self._lock:
             state = self._load()
-            at, ids, evidence, supports, links = _now(), [], [], [], []
+            at, ids, evidence, supports = _now(), [], [], []
             for claim_id, side, ref, quote_check in items:
                 cur = state.current(claim_id)
                 if cur is None:
                     raise ClaimError("not_found", 404)
                 keys = (cur.text_key, cur.guard_key)
                 ids += [claim_id, self._evidence_id(claim_id, side, keys, ref)]
-                ev, sup, link = self._evidence_rows(state, claim_id, cur.text, keys, side, [ref], [quote_check], at)
+                ev, sup = self._evidence_rows(state, claim_id, cur.text, keys, side, [ref], [quote_check], at)
                 for e, s in zip(ev, sup):
                     if all(e.id != x.id for x in evidence):
                         evidence.append(e)
                         supports.append(s)
-                links += [k for k in link if all((k.claim_id, k.topic_id) != (x.claim_id, x.topic_id) for x in links)]
             op_id = _sha(self.tenant_id, "add_evidence", *ids)[:24]
-            if op_id in state.op_ids or (not evidence and not links):
+            if op_id in state.op_ids or not evidence:
                 return []
-            self._commit("add_evidence", op_id, evidence=evidence, supports=supports, topics=links)
+            self._commit("add_evidence", op_id, evidence=evidence, supports=supports)
             return [e.id for e in evidence]
 
     def set_support(self, evidence_id: str, model_label: str, model: str, support_version: str) -> Claim:
@@ -696,11 +689,11 @@ class ClaimStore:
                 raise ClaimError("not_found", 404)
             cur = state.latest_support(evidence_id)
             if cur is not None and (cur.model_label, cur.model, cur.support_version) == (model_label, model, support_version):
-                return self._view(ev.claim_id, state)
+                return self._view(ev.claim_id, state, self._regions())
             current_hash = _sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
             op_id = _sha(self.tenant_id, "set_support", evidence_id, model_label, model, support_version, current_hash)[:24]
             if op_id in state.op_ids:
-                return self._view(ev.claim_id, state)
+                return self._view(ev.claim_id, state, self._regions())
             checks = list(cur.checks) if cur else []
             if cur is None or cur.support_version != support.SUPPORT_VERSION:
                 # The new row carries the current version, so older local checks must not ride along unchanged.
@@ -708,7 +701,7 @@ class ClaimStore:
             row = ClaimSupport(evidence_id=evidence_id, tenant_id=self.tenant_id, checks=checks,
                                model_label=model_label, model=model, support_version=support_version, at=_now())
             self._commit("set_support", op_id, supports=[row])
-            return self._view(ev.claim_id, self._load())
+            return self._view(ev.claim_id, self._load(), self._regions())
 
     def act(self, claim_id: str, action: str, version: int, text: Optional[str] = None, *,
             by: Literal["sai", "owner"] = "owner") -> Claim:
@@ -723,7 +716,7 @@ class ClaimStore:
                 raise ClaimError("not_found", 404)
             op_id = _sha(self.tenant_id, "owner_event", claim_id, version, action, new_text or "")[:24]
             if op_id in state.op_ids:
-                return self._view(claim_id, state)
+                return self._view(claim_id, state, self._regions())
             if version != cur.version:
                 raise ClaimError("stale_version", 409, version=cur.version)
             status, prior, event = cur.status, None, None
@@ -733,7 +726,7 @@ class ClaimStore:
                     status, event = CONFIRMED, "confirmed"
                 elif cur.status == CONFIRMED:
                     if self._review(claim_id, state) != "disputed":
-                        return self._view(claim_id, state)
+                        return self._view(claim_id, state, self._regions())
                     event = "reviewed"
             elif action == "correct" and cur.status in (CANDIDATE, CONFIRMED, REJECTED, RETIRED):
                 text_key, guard, guard_key = claim_keys(new_text)
@@ -766,7 +759,7 @@ class ClaimStore:
                                text=new_text if new_text is not None else cur.text, text_key=text_key, guard=guard,
                                guard_key=guard_key, status=status, prior_status=prior, event=event, by=by, at=_now())
             self._commit("owner_event", op_id, claims=[row])
-            return self._view(claim_id, self._load())
+            return self._view(claim_id, self._load(), self._regions())
 
 
 COUNTER_BASIS = "quote_in_source"
@@ -841,7 +834,7 @@ def _pc_claim(root_id: str, chain: list[Any], tenant_id: str) -> Claim:
         counted=None, at=head.updated_at,
         source_check=derive_source_check(None, str(run), None)) for run in head.source_run_ids]
     return Claim(id=root_id, tenant_id=tenant_id, version=len(chain), text=head.content, status=_pc_status(head),
-                 review="none", topic_ids=[], conditions=[], support=refs, counter=[], support_count=0,
+                 review="none", region_ids=[], conditions=[], support=refs, counter=[], support_count=0,
                  quote_only_count=0, mismatch_count=0, counter_count=0, at=head.updated_at,
                  evidence_at=head.updated_at if refs else None)
 
