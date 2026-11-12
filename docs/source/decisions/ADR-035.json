@@ -10,7 +10,7 @@
     "Linking by shared run is a known and accepted imprecision: a turn with three concepts and one Domain links all three to it",
     "When plain names are used, Domain names and note titles go to the model provider, and the names go to TypeSafe",
     "world.enabled is the one switch for statements about the person, topic signals, Domain candidates and links; it is on",
-    "Whether a confirmed Domain is ever tied to the older fixed grouping (galaxy) in the knowledge data is still open; the two are separate today"
+    "A region is this Domain candidate. The older galaxy list is not a second region (ADR-125)"
   ],
   "area": "runtime",
   "amended": [
@@ -18,6 +18,11 @@
       "on": "2026-11-06",
       "by": "ADR-TIDY-001 (ADR review of 2026-11-06)",
       "change": "absorbed ADR-036 (the link from knowledge to a Domain) and ADR-074 point 2 (plain names). Removed: the comparison with Galaxy promotion, which explained why an unused capability was not reused and is not a rule; the sentence on the 3D view, which is retired (ADR-080); 'no label matching is built' from ADR-036, because sai/runtime/domain_formation.py now joins by concept key and core word overlap; 'world.enabled stays off', because config has it on. Point (7) was checked in the code (sai/runtime/domain_candidate.py:316-327, sai/runtime/domain_formation.py:469) and put in plain words."
+    },
+    {
+      "on": "2026-11-12",
+      "by": "SAI-387 (ADR-125)",
+      "change": "The open sentence that a confirmed Domain might still be tied to a galaxy is replaced. A region is this Domain candidate."
     }
   ]
 }

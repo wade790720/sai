@@ -426,14 +426,6 @@ class GrowthService:
     def universe(self) -> PersonalUniverse:
         return PersonalUniverse.resolve(self.ref)
 
-    def _galaxy_ids(self) -> frozenset[str]:
-        """Every galaxy this Universe actually has — seed and any future
-        governed one. A Concept's `galaxy_id` is only ever honoured as
-        placement (LIVING-003-LIVE-002) when it names one of these; anything
-        else (unset, or a string that doesn't match a real galaxy) resolves
-        to unassigned rather than being trusted at face value."""
-        return frozenset(g.id for g in self.universe().galaxies)
-
     def recent_events(self, limit: int = 20) -> list[dict[str, Any]]:
         return [e.to_safe_dict() for e in self.growth.list(owner=self.ref, limit=limit)]
 
@@ -469,7 +461,7 @@ class GrowthService:
         """
         rows = self.candidates.list(owner=self.ref, status=status, limit=limit)
         live = [c for c in rows if not (c.metadata or {}).get("merged_into")]
-        nodes = project_knowledge_nodes(live, galaxy_ids=self._galaxy_ids())
+        nodes = project_knowledge_nodes(live)
         resolver, by_id = self._resolver(), {c.id: c for c in live}
         for node in nodes:
             if node.get("id") in by_id:
@@ -485,9 +477,7 @@ class GrowthService:
             return None
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
         if is_knowledge_node(candidate):
-            node = project_knowledge_node(
-                candidate, all_candidates=peers, galaxy_ids=self._galaxy_ids()
-            )
+            node = project_knowledge_node(candidate, all_candidates=peers)
             # LIB-IDEAL-004: versions of one document and an old folder ref count once.
             node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
             return node
@@ -552,7 +542,7 @@ class GrowthService:
     def _node(self, candidate: KnowledgeCandidate) -> dict[str, Any]:
         """The projected node a governance response returns, with the same count get_candidate gives."""
         peers = list(self.candidates.list(owner=self.ref, limit=2000))
-        node = project_knowledge_node(candidate, all_candidates=peers, galaxy_ids=self._galaxy_ids())
+        node = project_knowledge_node(candidate, all_candidates=peers)
         node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
         return node
 

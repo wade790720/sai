@@ -1,14 +1,8 @@
 """Personal Universe — the top-level cognitive container (LIVING-001 §1/§2).
 
-Until now the top of the knowledge hierarchy was three hardcoded strings in
-an export script: Marketing, Psychology, Anthropology, invented for the 3D
-scene as `synthetic_domains` and never present in the domain model at all.
-That made two things impossible to say. There was nowhere to record that a
-fourth domain had emerged, and nowhere to record whose knowledge it was.
-
-A Personal Universe is the container a workspace's knowledge lives in, and
-the three existing domains become seed galaxies inside it rather than the
-only shape the universe can ever have.
+A Personal Universe is the container a workspace's knowledge lives in.
+A region is a Domain candidate. Membership is a Domain placement. This
+container does not keep a second region list.
 
 OWNERSHIP
 ---------
@@ -33,10 +27,9 @@ no default-to-someone-else's-universe hazard.
 from __future__ import annotations
 
 import re
-from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
@@ -49,7 +42,7 @@ _SAFE_ID = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 class UniverseError(ValueError):
-    """Raised when universe identity or galaxy state is invalid."""
+    """Raised when universe identity is invalid."""
 
 
 def universe_id_for_workspace(workspace_id: str) -> str:
@@ -128,59 +121,12 @@ class UniverseRef(BaseModel):
             return False
 
 
-class GalaxyStatus(str, Enum):
-    """How a galaxy came to be part of the universe.
-
-    SEED     shipped with the product (Marketing / Psychology / Anthropology)
-    ACTIVE   promoted by a human from a proposal
-    PROPOSED a GalaxyPromotion candidate exists; NOT part of the universe yet
-    """
-
-    SEED = "SEED"
-    ACTIVE = "ACTIVE"
-    PROPOSED = "PROPOSED"
-
-
-class Galaxy(BaseModel):
-    """A top-level domain inside a Personal Universe.
-
-    `knowledge_ref` points at the existing `domain.*` id the 3D scene and the
-    layout config already use, so a galaxy is a model-level name for
-    something the product already draws rather than a parallel second
-    vocabulary.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: str
-    label: str
-    status: GalaxyStatus = GalaxyStatus.ACTIVE
-    knowledge_ref: Optional[str] = None
-    description: Optional[str] = None
-
-    @field_validator("id", "label")
-    @classmethod
-    def _nonempty(cls, v: str) -> str:
-        text = str(v or "").strip()
-        if not text:
-            raise ValueError("galaxy id and label must be non-empty")
-        return text
-
-
-# KNOWLEDGE-SEED-001 / ADR-058: a Universe starts empty. Galaxies come only
-# from the Owner's imported or governed domains. The K-002 prototype domains
-# (Marketing / Psychology / Anthropology) were design examples and now live
-# only in a test fixture (tests/prototype_galaxies.py).
-
-
 class PersonalUniverse(BaseModel):
     """A workspace's knowledge universe.
 
     Resolved, not stored: `PersonalUniverse.resolve(ref)` returns the same
     universe for the same workspace every time, so nothing has to be created
-    before knowledge can be written. A persisted form can be added later
-    without changing any caller — that is why galaxies are a field rather
-    than a module-level constant.
+    before knowledge can be written.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -189,7 +135,6 @@ class PersonalUniverse(BaseModel):
     owner_id: str
     workspace_id: str
     title: str = "Personal Universe"
-    galaxies: list[Galaxy] = Field(default_factory=list)
 
     @classmethod
     def resolve(cls, ref: Optional[UniverseRef] = None) -> "PersonalUniverse":
@@ -201,12 +146,3 @@ class PersonalUniverse(BaseModel):
         return UniverseRef(
             owner_id=self.owner_id, workspace_id=self.workspace_id, universe_id=self.id
         )
-
-    def galaxy(self, galaxy_id: str) -> Optional[Galaxy]:
-        for g in self.galaxies:
-            if g.id == galaxy_id:
-                return g
-        return None
-
-    def seed_galaxy_ids(self) -> list[str]:
-        return [g.id for g in self.galaxies if g.status == GalaxyStatus.SEED]

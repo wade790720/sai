@@ -65,7 +65,7 @@ export function KnowledgeInspector({ id, ix, here, t, onClose, onReveal, onOpen,
     origin = t(d.unplaced ? 'insp.fromUnplaced' : 'insp.fromDomain')
     chip = d.unplaced ? t('states.unplaced') : t(`states.${d.lifecycle.toLowerCase()}`)
     body.push(counts(ix.counts(id)))
-    if (!d.unplaced && !d.galaxy) {
+    if (!d.unplaced) {
       // ADR-074: the pencil sets the plain name; label stays the stable key.
       rename = (label) => saveDomainName(id, label)
       maxLength = DOMAIN_NAME_MAX

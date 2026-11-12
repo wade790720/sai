@@ -5,10 +5,10 @@ personal_universe_projection:
   lifecycle_field: "display grouping only (PROVISIONAL | CONFIRMED); `status` on the candidate stays the source of truth"
   visibility_rule: "REJECTED excluded at the projection layer (project_knowledge_nodes), not only in the UI"
   placement:
-    seam: "KnowledgeCandidate.galaxy_id — existing field, already threaded through every capability write path"
-    growth_engine: "never sets it; the extractor is not given the word 'galaxy' (asserted by test)"
-    resolution: "a set, valid galaxy_id -> {galaxy_id, method: assigned}; anything else -> {galaxy_id: null, method: unassigned}, never guessed"
-    scope: "Concepts only; None for Relation/Evidence/GalaxyPromotion rows"
+    seam: "DomainPlacement (many-to-many). KnowledgeCandidate.galaxy_id still loads and is ignored"
+    growth_engine: "never sets galaxy_id; the extractor is not given the word 'galaxy' (asserted by test)"
+    resolution: "a concept is drawn in its Domain placement, confirmed first; with none, it is unplaced. galaxy_id does not choose a region"
+    scope: "Domain placement is per knowledge object. The projection does not emit a galaxy placement"
   ui: "PersonalUniversePanel renders two sections (Emerging / Confirmed) from one list, split by lifecycle; same node id moves between them, never recreated"
   three_d_merge:
     status: implemented
@@ -17,8 +17,7 @@ personal_universe_projection:
     core_rule: "IN THE NODE LIST AND IN THE SHOT — appending a node without re-fitting the camera is a bug, not a detail"
     scope: "Universe level only; CONFIRMED Concepts only (a Candidate-in-3D was left optional and not built)"
     placement:
-      assigned: "near the real domain sphere position (static bundle layout, matched via galaxy.knowledge_ref)"
-      unassigned: "one fixed neutral region; position from a hash of the node's own id only — never list order/count/time"
+      region: "Domain placement. A stored galaxy_id does not choose a position"
     dedupe: "a runtime concept whose own governed id (candidate.payload.id) already exists in the static bundle adds no second node"
     shared_fetch: "usePersonalUniverse() — one /v1/universe read shared by PersonalUniversePanel and the 3D merge"
 

@@ -4,11 +4,8 @@ Candidate --confirm--> same object, now CONFIRMED. Never a second object.
 
     lifecycle_of()     PROVISIONAL vs CONFIRMED — display grouping only,
                         `status` stays the one source of truth.
-    placement_for()     reads the existing KnowledgeCandidate.galaxy_id field.
-                        Growth-engine extraction never sets it, so every
-                        grown concept is `unassigned` until some other,
-                        separately-governed capability sets it deliberately.
     project_knowledge_nodes()  now excludes REJECTED too (rule 7).
+    A stored galaxy_id loads and is not region membership.
 
 Storage and CognitivePlane are unchanged — this is the projection boundary,
 same as LIVING-003-LIVE-001.
@@ -20,22 +17,17 @@ from pathlib import Path
 
 import pytest
 
-from sai.cognition.candidates import CandidateKind
-from sai.cognition.capabilities import CognitivePlane, CognitiveProvenance, ProvenanceOrigin
+from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.projection import (
     LIFECYCLE_CONFIRMED,
     LIFECYCLE_PROVISIONAL,
     is_visible_universe_node,
     lifecycle_of,
-    placement_for,
+    project_knowledge_node,
     project_knowledge_nodes,
 )
-from tests.prototype_galaxies import PROTOTYPE_GALAXY_IDS, universe_with_prototypes
+from sai.cognition.universe import PersonalUniverse, UniverseRef
 from tests.test_living_003 import concept, conversation, proposal, service
-
-# KNOWLEDGE-SEED-001: no galaxy ships with Sai; placement tests use the
-# test-only K-002 prototype galaxies.
-SEED_GALAXY_IDS = PROTOTYPE_GALAXY_IDS
 
 
 def _grown_pair(tmp_path: Path):
@@ -165,79 +157,61 @@ def test_rejected_concept_absent_from_universe(tmp_path: Path) -> None:
 # --------------------------------------------------------------------- 8, 9
 
 
-def test_live_nodes_need_no_shipped_galaxy(tmp_path: Path) -> None:
+def test_live_nodes_need_no_region_list_on_the_universe(tmp_path: Path) -> None:
     svc = _grown_pair(tmp_path)
-    assert svc.universe().galaxies == []  # KNOWLEDGE-SEED-001: nothing ships
-    assert svc.list_knowledge_nodes()  # real Knowledge still projects
-    # merging galaxies + nodes in one API payload never collides on id —
-    # different namespaces (galaxy.* vs concept.*), asserted rather than assumed.
-    node_ids = {n["id"] for n in svc.list_knowledge_nodes()}
-    assert not (node_ids & SEED_GALAXY_IDS)
-
-
-def test_runtime_and_seed_merge_has_no_duplicate_identity(tmp_path: Path) -> None:
-    svc = _grown_pair(tmp_path)
-    galaxy_ids = [g.id for g in svc.universe().galaxies]
-    node_ids = [n["id"] for n in svc.list_knowledge_nodes()]
-    merged = galaxy_ids + node_ids
-    assert len(merged) == len(set(merged))
+    assert "galaxies" not in PersonalUniverse.model_fields
+    assert svc.list_knowledge_nodes()
 
 
 # -------------------------------------------------------------- 10, 11 placement
 
 
-def test_grown_concept_has_no_invented_galaxy(tmp_path: Path) -> None:
-    """The real case: growth-engine extraction never sets galaxy_id — the
-    extractor is not given the word 'galaxy'. So every grown concept lands
-    unassigned, never guessed into Marketing / Psychology / Anthropology."""
+def test_grown_concept_has_no_invented_region(tmp_path: Path) -> None:
+    """Growth does not file a concept into a region by itself."""
     svc = _grown_pair(tmp_path)
     node = next(n for n in svc.list_knowledge_nodes() if n["title"] == "價值閉環")
-    assert node["placement"] == {"galaxy_id": None, "method": "unassigned"}
+    assert node.get("galaxy_id") is None
+    assert "placement" not in node
     svc.confirm(node["id"])
     confirmed = next(n for n in svc.list_knowledge_nodes() if n["id"] == node["id"])
-    assert confirmed["placement"] == {"galaxy_id": None, "method": "unassigned"}
+    assert confirmed.get("galaxy_id") is None
+    assert "placement" not in confirmed
 
 
-def test_placement_for_rejects_an_unrecognised_galaxy_id_string() -> None:
-    """A garbage/unknown galaxy_id must not be trusted at face value —
-    unassigned, not silently promoted to whatever the string claims."""
-    row = {"kind": "CONCEPT", "status": "CONFIRMED", "galaxy_id": "galaxy.nonexistent"}
-    assert placement_for(row, SEED_GALAXY_IDS) == {"galaxy_id": None, "method": "unassigned"}
-
-
-def test_placement_honours_a_real_governed_galaxy_id(tmp_path: Path) -> None:
-    """When a real, valid galaxy_id IS set (the existing seam capabilities.py
-    already threads through every proposal), placement uses it — this is the
-    'use it' half of rule 5/6, exercised directly against CognitivePlane
-    since growth-engine extraction never takes this path itself."""
-    svc = _grown_pair(tmp_path)
-    svc.universe = lambda: universe_with_prototypes(svc.ref)  # a governed galaxy exists (fixture)
-    plane = CognitivePlane(svc.ref, candidates=svc.candidates, growth=svc.growth, run_id="run_manual")
-    prov = CognitiveProvenance(origin=ProvenanceOrigin.USER_STATEMENT, run_id="run_manual")
-    cand = plane.propose_concept(
-        canonical_name="Loss Aversion", provenance=prov, galaxy_id="galaxy.marketing"
+def test_legacy_galaxy_id_loads_and_is_ignored(tmp_path: Path) -> None:
+    """An old candidate row with galaxy_id still loads. Nothing files it by that id."""
+    ref = UniverseRef.default()
+    row = KnowledgeCandidate(
+        id="cand_legacy_galaxy",
+        kind=CandidateKind.CONCEPT,
+        owner=ref,
+        title="Loss Aversion",
+        status="CONFIRMED",
+        galaxy_id="galaxy.marketing",
+        payload={"id": "concept.loss", "canonical_name": "Loss Aversion"},
+        provenance={"origin": "CONVERSATION"},
     )
-    node = next(n for n in svc.list_knowledge_nodes() if n["id"] == cand.id)
-    assert node["placement"] == {"galaxy_id": "galaxy.marketing", "method": "assigned"}
-    confirmed = svc.confirm(cand.id)
-    assert confirmed["placement"] == {"galaxy_id": "galaxy.marketing", "method": "assigned"}
-
-
-def test_placement_is_concept_only(tmp_path: Path) -> None:
-    """Relation / Evidence rows have no galaxy of their own — placement_for
-    returns None rather than inventing one."""
-    svc = _grown_pair(tmp_path)
-    raw = svc.list_candidates()
-    reinforcement = next(c for c in raw if c["kind"] == "REINFORCEMENT")
-    assert placement_for(reinforcement, SEED_GALAXY_IDS) is None
+    store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
+    store.append(row)
+    reloaded = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
+    loaded = reloaded.get("cand_legacy_galaxy")
+    assert loaded is not None
+    assert loaded.galaxy_id == "galaxy.marketing"
+    node = project_knowledge_node(loaded)
+    assert node["id"] == "cand_legacy_galaxy"
+    assert node["galaxy_id"] == "galaxy.marketing"
+    assert "placement" not in node
+    assert "galaxies" not in PersonalUniverse.model_fields
 
 
 def test_placement_deterministic_across_refresh(tmp_path: Path) -> None:
     svc = _grown_pair(tmp_path)
     node_id = next(n for n in svc.list_knowledge_nodes() if n["title"] == "價值閉環")["id"]
-    first = next(n for n in svc.list_knowledge_nodes() if n["id"] == node_id)["placement"]
-    second = next(n for n in svc.list_knowledge_nodes() if n["id"] == node_id)["placement"]
-    assert first == second
+    first = next(n for n in svc.list_knowledge_nodes() if n["id"] == node_id)
+    second = next(n for n in svc.list_knowledge_nodes() if n["id"] == node_id)
+    assert first["id"] == second["id"]
+    assert first["lifecycle"] == second["lifecycle"]
+    assert "placement" not in first
 
 
 # -------------------------------------------------------------------- 12

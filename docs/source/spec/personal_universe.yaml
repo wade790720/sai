@@ -4,11 +4,10 @@ personal_universe:
   source_task: LIVING-001
   definition: >
     The top-level cognitive container belonging to one owner/workspace. It
-    starts EMPTY (ADR-058, v0.4): no galaxy ships with Sai. Galaxies and
-    domains come only from the Owner's imported, confirmed or governed
-    Knowledge. Marketing / Psychology / Anthropology were K-002 design
-    examples; they are test fixtures (tests/prototype_galaxies.py) and never
-    part of a real Universe.
+    starts empty. A region is a Domain candidate (ADR-035). Membership is a
+    Domain placement. The container has no galaxy list (ADR-125). Marketing /
+    Psychology / Anthropology remain K-002 layout fixtures and are not a
+    Universe.
   module: sai/cognition/universe.py
   identity:
     owner_id: local-user
@@ -22,13 +21,10 @@ personal_universe:
       never stored beside it. Every object already on disk resolves to a
       correct universe on read, so LIVING-001 required no migration and no
       backfill.
-  galaxies:
-    default: []  # ADR-058: none ship; the K-002 prototype galaxies are test fixtures only
-    governance: >
-      A galaxy is created by human approval of a
-      GALAXY_PROMOTION candidate. Sai may propose; it may not promote. No
-      maturity percentage is computed, because no measurement here would
-      support one.
+  regions: >
+    Domain candidates only. Approving a GALAXY_PROMOTION candidate confirms
+    that candidate row. It does not add a region to the universe. No maturity
+    percentage is computed, because no measurement here would support one.
   saas_boundary: >
     Direction (ADR-118): Sai's data lives in Sai's cloud store; the desktop
     app and the web app are clients. A tenant is one Workspace: tenant_id

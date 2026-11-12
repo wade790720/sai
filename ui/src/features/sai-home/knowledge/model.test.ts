@@ -124,16 +124,13 @@ describe('buildKnowledgeIndex', () => {
     expect(placed + ix.unfiled.length).toBe(ix.totals.highlights)
   })
 
-  it('says a galaxy is confirmed only when it is ACTIVE, and skips PROPOSED galaxies', () => {
-    const gal = (id: string, status: string) => ({ id, label: id, status })
-    const assigned = (id: string, galaxy_id: string) => concept(id, { placement: { galaxy_id, method: 'assigned' } })
+  it('ignores a legacy galaxy assignment and leaves the concept unplaced', () => {
+    const legacy = { ...concept('g'), placement: { method: 'assigned', galaxy_id: 'gal' } } as KnowledgeCandidate
     const ix = build({
-      universe: { candidates: [assigned('a', 'g.active'), assigned('b', 'g.seed'), assigned('c', 'g.proposed')], universe: { galaxies: [gal('g.active', 'ACTIVE'), gal('g.seed', 'SEED'), gal('g.proposed', 'PROPOSED')] } },
+      universe: { candidates: [legacy], universe: { galaxies: [{ id: 'gal', label: 'Seed', status: 'ACTIVE' }] } } as unknown as KnowledgeInput['universe'],
     })
-    expect(ix.domain.get('g.active')!.lifecycle).toBe('CONFIRMED')
-    expect(ix.domain.get('g.seed')!.lifecycle).toBe('CANDIDATE')
-    expect(ix.domain.has('g.proposed')).toBe(false)
-    expect(ix.domainOf.get('c')).toBe(UNPLACED)
+    expect(ix.domain.has('gal')).toBe(false)
+    expect(ix.domainOf.get('g')).toBe(UNPLACED)
   })
 
   it('resolves a placement made with the payload id', () => {
@@ -215,7 +212,7 @@ describe('aggregation at scale', () => {
 
 describe('moving a concept to another domain (KNOWLEDGE-NODE-EDIT)', () => {
   const ix = build({
-    universe: { candidates: [concept('a'), concept('b'), concept('g', { placement: { method: 'assigned', galaxy_id: 'gal' } } as Partial<KnowledgeCandidate>)], universe: { galaxies: [{ id: 'gal', label: 'Seed', status: 'ACTIVE' }] } } as unknown as KnowledgeInput['universe'],
+    universe: { candidates: [concept('a'), concept('b'), concept('g')] },
     graph: graph([domain('d1', 'Pricing'), domain('d2', 'Hiring'), domain('d3', 'Ops')], [placement('a', 'd1'), placement('concept.a', 'd3', 'REJECTED'), placement('a', 'd2')]),
   })
 
@@ -223,7 +220,7 @@ describe('moving a concept to another domain (KNOWLEDGE-NODE-EDIT)', () => {
     expect(ix.domainOf.get('a')).toBe('d1')
     expect(moveTargets(ix, 'a').map((d) => d.id).sort()).toEqual(['d2', 'd3'])
     expect(moveTargets(ix, 'b').map((d) => d.id).sort()).toEqual(['d1', 'd2', 'd3'])
-    expect(moveTargets(ix, 'g').map((d) => d.id)).not.toContain('gal')
+    expect(moveTargets(ix, 'g').map((d) => d.id).sort()).toEqual(['d1', 'd2', 'd3'])
   })
 
   it('attaches to the new domain, then detaches every active placement elsewhere', () => {

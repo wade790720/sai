@@ -36,7 +36,7 @@ function stub(letter: DailyLetter | 'down') {
     const url = String(input)
     calls.push(url)
     if (url.includes('/v1/letter/today')) return letter === 'down' ? { ok: false, status: 500, json: async () => ({}), text: async () => '' } : json({ ok: true, letter })
-    if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], galaxies: [], totals: {}, growth_enabled: false })
+    if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false })
     if (url.endsWith('/v1/library')) return json({ domains: [] })
     if (url.includes('/v1/library/sources')) return json({ sources: [] })
     if (url.includes('/v1/providers')) return json({ providers: [] })
