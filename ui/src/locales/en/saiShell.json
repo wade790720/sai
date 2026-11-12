@@ -95,7 +95,6 @@
   },
   "kind": {
     "CONCEPT": "Concepts",
-    "CLAIM": "Claims",
     "RELATION": "Relations",
     "EVIDENCE": "Evidence"
   },

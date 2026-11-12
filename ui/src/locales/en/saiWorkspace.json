@@ -276,7 +276,6 @@
     "openRed_other": "“{{title}}” was challenged {{count}} times",
     "openAsk_one": "Asked {{count}} time with no source found: {{title}}",
     "openAsk_other": "Asked {{count}} times with no source found: {{title}}",
-    "openPen": "Claim “{{title}}” is not confirmed yet",
     "daysAgo_one": "{{count}} day ago",
     "daysAgo_other": "{{count}} days ago",
     "monthsAgo_one": "{{count}} month ago",

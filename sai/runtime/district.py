@@ -66,15 +66,13 @@ def _month_ends(core: Any) -> dict[str, dict[str, int]]:
 
 
 def _opens(node_by_domain: list[dict[str, Any]], asked: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    red, pen = [], []
+    red = []
     for n in sorted(node_by_domain, key=lambda n: str(n.get("title", ""))):
         challenged = sum(1 for h in n.get("growth_history") or [] if h.get("kind") == "challenged")
         if challenged:
             red.append({"k": "red", "title": n["title"], "n": challenged, "ref": str(n["id"])})
-        elif n.get("kind") == "CLAIM" and n.get("lifecycle") != "CONFIRMED":
-            pen.append({"k": "pen", "title": n["title"], "ref": str(n["id"])})
     ask = [{"k": "ask", "title": u["question"], "n": u["asked"]} for u in asked]
-    every = red + ask + pen
+    every = red + ask
     return every[:MAX_OPENS], max(0, len(every) - MAX_OPENS)
 
 

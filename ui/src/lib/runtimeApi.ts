@@ -1437,7 +1437,7 @@ export async function runtimeWorldUnknowns(): Promise<WorldUnknown[]> {
 }
 
 export type DistrictAutomation = 'suggest' | 'tell' | 'do'
-export interface DistrictOpen { k: 'red' | 'ask' | 'pen'; title: string; n?: number; ref?: string }
+export interface DistrictOpen { k: 'red' | 'ask'; title: string; n?: number; ref?: string }
 /** What the star-map panel of one domain shows. Every field is a stored fact. */
 export interface WorldDistrict {
   sources: number
@@ -1859,7 +1859,7 @@ export async function runtimeResearchClaimPreview(runId: string, index: number, 
   return data.preview
 }
 
-/** LIVING-004D / OQ-028: save the claim as a CLAIM Knowledge Candidate — the person's explicit click only. */
+/** The person's explicit Save. Writes the claim store and tells the star map to refetch. */
 export async function runtimeResearchClaimPropose(runId: string, index: number, wording?: string): Promise<{ candidate: { id: string }; existing: boolean }> {
   const result = await fetchJson<{ ok: boolean; candidate: { id: string }; existing: boolean }>(
     `/v1/research/${encodeURIComponent(runId)}/claims/${index}/propose`,

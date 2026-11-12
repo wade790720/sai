@@ -26,7 +26,7 @@ function openLink(href: string) {
   a.remove()
 }
 
-const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept', CLAIM: 'claim' }
+const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept' }
 
 export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation('common')

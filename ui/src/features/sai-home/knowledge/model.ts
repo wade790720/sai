@@ -4,7 +4,7 @@ import { isKnowledge } from '../shell/useHomeLive'
 /**
  * Real runtime data -> the Knowledge zoom levels (V4 production plan, M3).
  *
- * Inputs: `/v1/universe` candidates (CONCEPT, CLAIM, RELATION, EVIDENCE; REJECTED
+ * Inputs: `/v1/universe` candidates (CONCEPT, RELATION, EVIDENCE; REJECTED
  * and growth-event records dropped by the same rule the orbit counts with),
  * `/v1/world/graph` domains and placements, and the person's highlights.
  * Nothing here is invented: an object with no domain goes to one "Unplaced"
@@ -142,16 +142,10 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
 
   const relations: KRelation[] = []
   const relationsOf = new Map<string, KRelation[]>()
+  // Claims are ClaimStore rows. This map stays empty: a universe candidate is not a claim.
   const claim = new Map<string, KClaim>()
-  for (const c of rows) {
-    if (c.kind !== 'CLAIM') continue
-    const pay = rec(c.payload)
-    const sources = Array.isArray(pay.sources)
-      ? pay.sources.map(rec).map((s) => ({ id: str(s.source_ref) || str(s.url) || str(s.content_hash) || str(s.cite_id), label: names?.get(str(s.source_ref)) || str(s.host) || str(s.url) || str(s.source_ref) || str(s.cite_id) })).filter((s) => s.id)
-      : []
-    claim.set(c.id, { id: c.id, statement: str(pay.statement) || c.display_title || c.title, lifecycle: lifecycleOf(c), conceptIds: [], sources })
-  }
   const claimsOf = new Map<string, KClaim[]>()
+  const looseClaims: KClaim[] = []
   for (const c of rows) {
     if (c.kind !== 'RELATION') continue
     const pay = rec(c.payload)
@@ -160,14 +154,8 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     if (!from || !to) continue
     const r: KRelation = { id: c.id, from, to, type: str(pay.relation_type) || 'RELATED_TO', lifecycle: lifecycleOf(c) }
     relations.push(r)
-    // A relation between a claim and a concept is what ties the claim to that concept.
-    for (const [a, b] of [[from, to], [to, from]]) {
-      const cl = claim.get(a)
-      if (cl && concept.has(b) && !cl.conceptIds.includes(b)) { cl.conceptIds.push(b); push(claimsOf, b, cl) }
-    }
     if (concept.has(from) && concept.has(to)) { push(relationsOf, from, r); if (to !== from) push(relationsOf, to, r) }
   }
-  const looseClaims = [...claim.values()].filter((c) => !c.conceptIds.length)
 
   const evidence = new Map<string, KEvidence>()
   const evidenceOf = new Map<string, KEvidence[]>()
