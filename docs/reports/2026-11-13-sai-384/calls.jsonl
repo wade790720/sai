@@ -1,0 +1,7 @@
+{"cmd": "probe", "model": "text-embedding-v4", "dim": 512, "tokens": 3, "ok": true}
+{"cmd": "run", "graph": "candidate-r1", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 3138, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}
+{"cmd": "run", "graph": "candidate-r2", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 3129, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}
+{"cmd": "run", "graph": "candidate-r3", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 3103, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}
+{"cmd": "run", "graph": "baseline-r1", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 2940, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}
+{"cmd": "run", "graph": "baseline-r2", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 3319, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}
+{"cmd": "run", "graph": "baseline-r3", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 3195, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}

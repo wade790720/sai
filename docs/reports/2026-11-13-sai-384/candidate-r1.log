@@ -1,0 +1,1 @@
+{"graph": "candidate-r1", "ok": true, "usage": {"embed": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "embed_calls": 10, "embed_tokens": 3138, "rerank_calls": 0, "rerank_tokens": 0, "retries": 0}}}

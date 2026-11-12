@@ -1,0 +1,64 @@
+# SAI-384 retrieval fixture. Written by hand before any embedding call.
+# It adds to tests/fixtures/cross_region/corpus.yaml and does not change it.
+version: 1
+
+# Passages a good answer to each corpus question would use. A note "covers" a
+# passage when the note is evidence (a concept or a claim) on that passage.
+relevant:
+  Q1: [chess-2#P2, chess-2#P3, psych-1#P2, stoic-1#P1, stoic-1#P2, psych-3#P3]
+  Q2: [chess-1#P2, psych-1#P1, chess-1#P1]
+  Q3: [chess-3#P2, game-1#P2, chess-3#P3, game-3#P3, stoic-3#P1, stoic-2#P1, stoic-1#P1]
+  Q4: [psych-2#P1, psych-2#P2, psych-2#P3, stoic-1#P2, stoic-1#P3, stoic-2#P1]
+  Q5: [chess-1#P3, psych-3#P1, stoic-3#P1, stoic-3#P2, psych-3#P2]
+
+# 17 questions with nothing to find in the corpus. Taken from the question side
+# of tests/test_sai_401_cjk_recall.py (UNRELATED). Several share a word with a
+# corpus concept in another sense (壓力, 記憶, 帳戶, 框架, 選擇, 模型).
+# Left out: questions about chess, learning, mindset, stress, habits, emotions,
+# life, time or cost, and the SAI-392 questions themselves.
+unrelated:
+  - 我想知道今天天氣
+  - 有什麼方法可以減肥？
+  - 工人生產力怎麼提升？
+  - 中國王朝的更替
+  - ROI分析怎麼做？
+  - Python的效能
+  - 問題是我不會煮飯
+  - 我想買模型
+  - 週末去拼模型
+  - 輪胎要打多少壓力？
+  - 我的手機沒記憶
+  - 怎麼開銀行帳戶？
+  - 天氣好熱
+  - 選擇晚餐吃什麼
+  - 眼鏡換框架
+  - Excel公式怎麼寫？
+  - iPhone電池
+
+# Claims. MOCK: the corpus has no claim store. The harness makes one claim per
+# passage: its text is the passage's first sentence (what essence does with a
+# stated sentence), its support evidence is that passage, its source_rev is the
+# passage source's content hash. The rows below change that default, so that
+# every status rule meets real retrieval at least once.
+claims:
+  confirmed: [stoic-1#P2, psych-3#P1, chess-2#P3]
+  # confirmed, with a counted counter after the last review: review = disputed.
+  disputed:
+    psych-1#P1:
+      counter_source: counter-1
+      counter_quote: 有研究認為，損失與收穫帶來的感受差距沒有兩倍那麼大。
+  rejected: [psych-2#P2]
+  # The Owner withdrew these sources: they are not in the library.
+  withdrawn_sources: [game-2]
+  # source_rev that is not the source's content hash: source_check needs_review.
+  stale_rev: [chess-1#P3]
+  # no source_rev: source_check unknown.
+  no_rev: [psych-3#P2]
+  # A second support evidence from Sai's own refined document on the same region.
+  refined_support:
+    stoic-1#P3: refined-stoic
+
+# Sources that are not corpus passages.
+extra_sources:
+  counter-1: {region: psych, kind: library}
+  refined-stoic: {region: stoic, kind: refined}
