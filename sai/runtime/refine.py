@@ -519,5 +519,5 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
 
 __all__ = [
     "PIPELINE_VERSION", "PURPOSE", "answer_ok", "by_id", "extract", "parse_window",
-    "preview", "respond", "saved", "source_flags", "store_file", "topic_counts",
+    "preview", "respond", "saved", "source_flags", "store_file",
 ]

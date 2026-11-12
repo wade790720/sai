@@ -552,6 +552,7 @@ class ClaimStore:
         The registry row of a new topic is written here, before the op that points at it."""
         evidence, supports, links = [], [], []
         linked = {t.topic_id for t in state.topics.get(claim_id, [])}
+        topic_keys = {} if self.library is None else self.library.topic_keys([ref.source_id for ref in refs])
         for ref, check in zip(refs, quote_checks):
             ev_id = self._evidence_id(claim_id, side, keys, ref)
             if ev_id in state.evidence or any(e.id == ev_id for e in evidence):
@@ -562,17 +563,13 @@ class ClaimStore:
             supports.append(ClaimSupport(evidence_id=ev_id, tenant_id=self.tenant_id,
                                          checks=support.local_checks(claim_text, ref.quote, ref.context),
                                          support_version=support.SUPPORT_VERSION, at=at))
-            topic_id = self._topic_of(ref.source_id)
+            key = topic_keys.get(ref.source_id)
+            topic_id = None if key is None else self.topics.resolve(key[0], key[1], create=True)
             if topic_id and topic_id not in linked:
                 linked.add(topic_id)
                 links.append(ClaimTopic(tenant_id=self.tenant_id, claim_id=claim_id, topic_id=topic_id,
                                         basis="evidence", evidence_id=ev_id, at=at))
         return evidence, supports, links
-
-    def _topic_of(self, source_id: str) -> Optional[str]:
-        """The topic id of the library's (region name, source folder) pair; None without one."""
-        key = None if self.library is None else self.library.topic_key(source_id)
-        return None if key is None else self.topics.resolve(key[0], key[1], create=True)
 
     def propose(self, text: str, refs: list[EvidenceRef], quote_checks: list[dict[str, Any]], *,
                 by: Literal["sai", "owner"] = "sai", sides: Optional[list[str]] = None,

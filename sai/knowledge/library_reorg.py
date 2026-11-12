@@ -38,9 +38,10 @@ UNCLASSIFIED = "未分類"
 def shelf_rows(library: Any) -> dict[str, dict[str, Any]]:
     """This flow's own shelf view: source id -> {domain, topic, by}, visible sources in arrival order.
 
-    shortcut: the library no longer classifies sources; only an accepted proposal (`Library.place`)
-    and a version-1 row carry `domain` and `topic`. This view keeps proposals working until the
-    flow is deleted, and nothing outside this module reads it.
+    Only an accepted proposal (`Library.place`) and a version-1 row carry `domain` and `topic`;
+    nothing outside this module reads this view.
+    shortcut: every source added after SAI-395 is 未分類 with an empty topic here, so the sandbox reorg
+    proposes nothing for it until SAI-396 rewrites the flow on regions.
     """
     latest: dict[str, dict[str, Any]] = {}
     owners: dict[str, dict[str, Any]] = {}

@@ -205,3 +205,21 @@ def test_scanned_pdf_is_reported_not_staged(tmp_path: Path):
     item = _drop(service, {"d/scan.pdf": scanned_pdf()})["d/scan.pdf"]
     assert (item["status"], item["reason"]) == ("UNREADABLE", "pdf_no_text_layer")
     assert "run_id" not in item
+
+
+def test_an_owner_move_applies_to_the_document_across_revisions(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    first, second = _region(library, "First"), _region(library, "Second")
+    v1 = _sid(_drop(service, {"d/報告.pdf": make_pdf(PAGES)})["d/報告.pdf"])
+    library.move_to_region(v1, first)
+
+    # A new revision keeps the Owner placement of the document.
+    v2 = _sid(_drop(service, {"d/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/報告.pdf"])
+    assert library.page(v2)["primary_region"]["id"] == first
+    assert (_count(library, first), _count(library, None)) == (1, 0)
+
+    # A move on the old revision id writes on the latest revision and replaces the old Owner placement.
+    moved = library.move_to_region(v1, second)
+    assert moved["source_id"] == v2 and moved["detached"] is not None
+    assert library.page(v2)["primary_region"]["id"] == second
+    assert (_count(library, first), _count(library, second)) == (0, 1)

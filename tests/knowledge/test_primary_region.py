@@ -182,3 +182,36 @@ def test_a_same_bytes_copy_does_not_take_the_first_copys_owner_placement(core):
     assert moved["detached"] is None  # the first copy's Owner placement is not the copy's
     assert core.library.page(v1)["primary_region"]["id"] == first_region.id
     assert core.library.page("source.ingest.c2")["primary_region"]["id"] == second_region.id
+
+
+OTHER = "workspace.other"
+
+
+def test_another_workspaces_regions_and_placements_never_enter_the_index(core):
+    ours = _region(core, "定價")
+    theirs = core.domain_candidates.form_or_reinforce(workspace_id=OTHER, label="外人", observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="form:外人", explicit_user_named=True))
+    sid = _source(core, "source.ingest.w", "W")
+    for region_id, obs in ((theirs.id, "source:w1"), (theirs.id, "source:w2"), (ours.id, "source:w3")):
+        core.domain_placements.record_or_reinforce(workspace_id=OTHER, knowledge_ref=sid, domain_ref=region_id,
+                                                   observation=PlacementObservation(
+                                                       support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
+                                                       observation_ref=obs, reason="formation"))
+    index = core.library.region_index()
+    assert theirs.id not in index.names and sid not in index.primary
+    assert core.library.page(sid)["primary_region"] is None
+    assert _groups(core) == {"定價": [], "未歸屬": [sid]}
+    assert _graph_regions(core)[sid] == {"primary_region_id": None, "other_region_ids": []}
+
+
+def test_a_move_to_a_rejected_or_foreign_region_is_refused(core):
+    rejected = _region(core, "舊")
+    core.domain_candidates.reject(rejected.id, reason="不用")
+    theirs = core.domain_candidates.form_or_reinforce(workspace_id=OTHER, label="外人", observation=DomainObservation(
+        support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="form:外人", explicit_user_named=True))
+    sid = _source(core, "source.ingest.r", "R")
+    for region_id in (rejected.id, theirs.id):
+        with pytest.raises(ValueError, match="region_not_found"):
+            core.library.move_to_region(sid, region_id)
+    assert core.domain_placements.for_knowledge(workspace_id=WS, knowledge_ref=sid) == []
+    assert core.domain_placements.for_knowledge(workspace_id=OTHER, knowledge_ref=sid) == []

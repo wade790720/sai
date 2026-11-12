@@ -4,7 +4,7 @@ The one classification is regions (`DomainCandidate`) and placements (`DomainPla
 has no stored region. Its primary region is derived from the placements of the source and of the
 concepts grown from it:
 
-1. The latest active Owner placement of the source itself (`attach`, observation `manual:`).
+1. The latest active Owner placement of the document (any revision; `attach`, observation `manual:`).
 2. Else the region with the most support, summing `observation_count` over those placements.
 3. A tie goes to the region created first, so a new observation does not move an exported file.
 
@@ -56,10 +56,12 @@ def build_region_index(
     placements: Any,
     candidates: Any = None,
     candidate_refs: Optional[Callable[[Any], list[str]]] = None,
+    versions: Optional[dict[str, list[str]]] = None,
 ) -> RegionIndex:
     """`sources`: (source id, the keys a concept cites it by). Reads each store once.
 
-    A placement on the source id is the source's own; a concept counts when it cites any of the keys.
+    A placement on the source id, or on another revision of the same document (`versions`: id -> every
+    revision id), is the source's own; a concept counts when it cites any of the keys.
     """
     sources = list(sources)
     ids = tuple(sid for sid, _keys in sources)
@@ -88,8 +90,8 @@ def build_region_index(
     others: dict[str, tuple[str, ...]] = {}
     owner_placement: dict[str, str] = {}
     for source_id, keys in sources:
-        # A same-bytes copy shares the first copy's key, so only the source's own id holds its placements.
-        own = list(by_ref.get(source_id, ()))
+        # A same-bytes copy shares the first copy's key, so only the document's own ids hold its placements.
+        own = [p for ref in (versions or {}).get(source_id, [source_id]) for p in by_ref.get(ref, ())]
         refs = {c for key in keys for c in concepts_of_key.get(key, ())}
         found = {p.id: p for p in own}
         found.update((p.id, p) for ref in refs for p in by_ref.get(ref, ()))

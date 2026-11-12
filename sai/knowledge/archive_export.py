@@ -238,7 +238,7 @@ class ArchiveExport:
         tree = library.tree()
         groups: dict[str, list[tuple[str, str, bytes]]] = {}
         seen: set[str] = set()
-        # shortcut: one folder per region group, numbered in tree order; the 區域/來源資料夾 layout replaces it.
+        # shortcut: folder numbers follow tree order and renumber when region counts change, until SAI-398's layout.
         for index, group in enumerate(tree.get("groups") or [], start=1):
             if not group.get("sources"):
                 continue

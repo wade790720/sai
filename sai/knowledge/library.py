@@ -15,7 +15,7 @@ import threading
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -219,6 +219,8 @@ class Library:
 
         When the old primary region was also an Owner placement, that placement is detached,
         so one source never holds two Owner placements. None when the source is unknown here.
+        The placement is on the document: a move on an older revision id writes it on the latest
+        revision, and a later revision keeps it. `source_id` in the result is the id written.
         """
         if self.placements is None or self.domains is None:
             raise ValueError("regions_unavailable")
@@ -228,12 +230,14 @@ class Library:
         with self._lock:
             if not self._visible(source_id):
                 return None
+            source_id = self._latest_version(source_id)
             if self._current(source_id) is None:
                 self.add(source_id, reason="move")
             index = self.region_index()
             before = index.owner_placement.get(source_id)
             if before is not None and index.primary.get(source_id) == region.id:
-                return {"placement": self.placements.get(before).to_safe_dict(), "detached": None}
+                return {"source_id": source_id, "placement": self.placements.get(before).to_safe_dict(),
+                        "detached": None}
             placement = self.placements.attach(workspace_id=self.workspace_id, knowledge_ref=source_id,
                                                domain_ref=region.id, by="owner", reason="moved in the library")
             detached = self.placements.detach(before, by="owner", reason="moved in the library") if before else None
@@ -242,7 +246,17 @@ class Library:
                 summary=f"Moved to {region.display_name or region.label}", tenant_id=self.workspace_id,
             )
         self._publish_archive()
-        return {"placement": placement.to_safe_dict(), "detached": detached.id if detached else None}
+        return {"source_id": source_id, "placement": placement.to_safe_dict(),
+                "detached": detached.id if detached else None}
+
+    def _latest_version(self, source_id: str) -> str:
+        """The latest visible revision of the source's document; the id itself when it has none."""
+        meta = getattr(self._find_source(source_id), "metadata", None) or {}
+        chain = self._lineage_index()["chains"].get(str(meta.get("lineage") or source_id), [])
+        for row in reversed(chain):
+            if self._visible(row["id"]):
+                return row["id"]
+        return source_id
 
     def rename(self, source_id: str, title: str) -> Optional[dict[str, Any]]:
         """Owner rename of the display name. The original title is untouched.
@@ -279,7 +293,7 @@ class Library:
         """An Owner-approved reorg proposal: display name in one owner row. The original is untouched.
 
         shortcut: the row still carries the proposal's `domain` and `topic`, read only by the reorg
-        flow's own view (library_reorg.shelf_rows); the library ignores them. Delete with that flow.
+        flow's own view (library_reorg.shelf_rows); the library ignores them. Delete with that flow (SAI-396).
         """
         label_domain, label_topic, label_title = _one_label(domain), _one_label(topic), _one_label(title)
         if not label_domain or not label_topic:
@@ -328,8 +342,11 @@ class Library:
         shelves = self._current_map() if shelves is None else shelves
         keyed = [(sid, _refs(sid, self._find_source(sid))) for sid, row in shelves.items() if not row.get("withdrawn")]
         resolver = KeyResolver(find=self._find_source)
+        versions = {row["id"]: [r["id"] for r in chain]
+                    for chain in self._lineage_index()["chains"].values() if len(chain) > 1 for row in chain}
         return build_region_index(self.workspace_id, keyed, domains=self.domains, placements=self.placements,
-                                  candidates=self.candidates, candidate_refs=resolver.candidate_refs)
+                                  candidates=self.candidates, candidate_refs=resolver.candidate_refs,
+                                  versions=versions)
 
     def _catalog(self, rows: list[dict[str, Any]]) -> tuple[list[str], dict[str, dict[str, Any]], dict[str, Any], RegionIndex]:
         """Visible ids in arrival order, the current rows, the document index and the region index."""
@@ -406,20 +423,29 @@ class Library:
             found.append(item)
         return found
 
-    def topic_key(self, source_id: str) -> Optional[tuple[str, str]]:
-        """(primary region name or 未歸屬, source folder) for the claim topic registry; None without a folder.
+    def topic_keys(self, source_ids: Iterable[str]) -> dict[str, tuple[str, str]]:
+        """source id -> (primary region name or 未歸屬, source folder) for the claim topic registry.
 
-        shortcut: the library stores no topics; this derives the pair the old shelf copied, so claim
-        topic links keep working until claims read regions directly.
+        A source without a folder, or not visible, is left out. Reads the shelves and builds the region
+        index once per call.
+        shortcut: not the old shelf pair: unplaced is now 未歸屬, a source without an import folder gets no
+        topic link, and the key follows the derived region; SAI-383 moves claims to regions.
         """
-        if not self._visible(source_id):
-            return None
-        folder = source_folder(self._find_source(source_id))
-        if not folder:
-            return None
-        index = self.region_index()
-        primary = index.primary.get(source_id)
-        return (index.names[primary] if primary else UNPLACED, folder)
+        shelves = self._current_map()
+        index: Optional[RegionIndex] = None
+        keys: dict[str, tuple[str, str]] = {}
+        for sid in dict.fromkeys(source_ids):
+            row = shelves.get(sid)
+            source = self._find_source(sid)
+            if (row.get("withdrawn") if row is not None else source is None):
+                continue
+            folder = source_folder(source)
+            if not folder:
+                continue
+            index = index or self.region_index(shelves)
+            primary = index.primary.get(sid)
+            keys[sid] = (index.names[primary] if primary else UNPLACED, folder)
+        return keys
 
     def content_hash(self, source_id: str) -> Optional[str]:
         """The content hash of a visible source, without building its page."""

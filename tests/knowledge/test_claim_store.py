@@ -1,6 +1,6 @@
 """SAI-304 (ADR-112): the claim store, the topic registry and the reads over Personal Context.
 
-Everything runs in tmp_path with no model call. The fake library below only answers topic_key(source_id).
+Everything runs in tmp_path with no model call. The fake library below only answers topic_keys(source_ids).
 """
 
 from __future__ import annotations
@@ -28,9 +28,8 @@ class FakeLibrary:
         self.workspace_id = WS
         self.shelves = shelves
 
-    def topic_key(self, source_id):
-        shelf = self.shelves.get(source_id)
-        return shelf if shelf and shelf[1] else None
+    def topic_keys(self, source_ids):
+        return {sid: shelf for sid in source_ids if (shelf := self.shelves.get(sid)) and shelf[1]}
 
 
 def _store(tmp: Path, shelves: dict[str, tuple[str, str]] | None = None) -> ClaimStore:
