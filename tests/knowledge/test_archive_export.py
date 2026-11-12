@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
+import shutil
 import sys
 import threading
 import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 import pytest
@@ -585,7 +587,14 @@ def test_a_half_written_temp_file_is_removed_on_the_next_sync(tmp_path: Path):
     assert _files(root) == {"A/a.txt": b"aaa", "A/keep.tmp": b"person"}
 
 
-# --- Crash matrix: every rename and every ledger write is a step; a crash may land before any of them.
+# --- Crash matrix: every rename and every os.replace (the ledger's and each file write's) is a step; a crash may
+# land before any of them, so also between a temporary write and its replace.
+#
+# The default run sweeps every single-crash point and samples the second-crash sweep (every third pair) and the
+# crash-plus-interference sweep (every second crash point). SAI_TEST_EXHAUSTIVE=1 runs all of both.
+
+EXHAUSTIVE = os.environ.get("SAI_TEST_EXHAUSTIVE") == "1"
+
 
 class _Crash(BaseException):
     pass
@@ -597,9 +606,14 @@ class _PlanExport(ArchiveExport):
     def __init__(self, base: Path) -> None:
         super().__init__(SimpleNamespace(file=base / "lib" / "shelves.jsonl"), lambda _source: None)
         self.plan: dict[str, str] = {}
+        self.version = 0
 
     def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
-        return [(sid, rel, sid.encode()) for sid, rel in sorted(self.plan.items())]
+        return [(sid, rel, _bytes(sid, self.version)) for sid, rel in sorted(self.plan.items())]
+
+
+def _bytes(sid: str, version: int) -> bytes:
+    return f"{sid} v{version}".encode()
 
 
 _PLANS = {
@@ -620,7 +634,7 @@ _PLANS = {
 def _sync_crashing(export: ArchiveExport, crash_at: int) -> bool:
     """One sync that raises before step `crash_at`. True when the crash fired."""
     count = [0]
-    real_rename, real_save = Path.rename, ArchiveExport._save
+    real_rename, real_replace = Path.rename, os.replace
 
     def step() -> None:
         count[0] += 1
@@ -631,17 +645,17 @@ def _sync_crashing(export: ArchiveExport, crash_at: int) -> bool:
         step()
         return real_rename(self, target)
 
-    def save(self, state):
+    def replace(src, dst):
         step()
-        return real_save(self, state)
+        return real_replace(src, dst)
 
-    Path.rename, ArchiveExport._save = rename, save
+    Path.rename, os.replace = rename, replace
     try:
         export.sync()
     except _Crash:
         return True
     finally:
-        Path.rename, ArchiveExport._save = real_rename, real_save
+        Path.rename, os.replace = real_rename, real_replace
     return False
 
 
@@ -650,31 +664,59 @@ def _listing(root: Path, export: ArchiveExport) -> tuple:
                    for p in root.rglob("*") if p.is_file()), export.ledger_path.read_bytes())
 
 
-def _matrix_case(base: Path, before: dict[str, str], after: dict[str, str], folder: str, crashes: list[int]) -> list[bool]:
+def _all_files(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def _leftovers(root: Path) -> list[Path]:
+    return [p for p in root.rglob("*") if p.name.startswith(".sai-move-") or p.name.endswith(".sai-tmp")]
+
+
+def _folder(rel: str) -> str:
+    return rel.split("/")[0]
+
+
+def _start(base: Path, before: dict[str, str]) -> tuple[_PlanExport, Path, dict[str, str]]:
+    """Export `before`, then in EVERY folder edit one Sai file and add one file of the person's."""
     export = _PlanExport(base)
     root = base / "out"
     export.plan = before
     export.update(enabled=True, path=str(root))
-    edited_sid = max(sid for sid, rel in before.items() if rel.split("/")[0] == folder)
-    edited = b"edited " + edited_sid.encode()
-    (root / before[edited_sid]).write_bytes(edited)
-    (root / folder / "mine.txt").write_bytes(b"mine")
-    export.plan = after
+    edited: dict[str, str] = {}
+    for folder in sorted({_folder(rel) for rel in before.values()}):
+        sid = max(sid for sid, rel in before.items() if _folder(rel) == folder)
+        edited[folder] = sid
+        (root / before[sid]).write_bytes(b"edited " + sid.encode())
+        (root / folder / f"mine-{folder}.txt").write_bytes(b"mine " + folder.encode())
+    return export, root, edited
+
+
+def _where_mine_goes(before: dict[str, str], after: dict[str, str], folder: str) -> str:
+    """A folder whose Sai files all move to one new folder is renamed, the person's file with it."""
+    targets = {_folder(after[sid]) for sid, rel in before.items() if _folder(rel) == folder}
+    return targets.pop() if len(targets) == 1 else folder
+
+
+def _matrix_case(base: Path, before: dict[str, str], after: dict[str, str], crashes: list[int]) -> list[bool]:
+    export, root, edited = _start(base, before)
+    export.plan, export.version = after, 1
     fired = [_sync_crashing(export, n) for n in crashes]
     export.sync()
-    case = f"{folder} crashes={crashes}"
-    files = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
-    assert not [p for p in root.rglob("*") if p.name.startswith(".sai-move-") or p.name.endswith(".sai-tmp")], case
-    assert [rel for rel, data in files.items() if data == edited] == [after[edited_sid]], case
-    mine = [rel for rel, data in files.items() if data == b"mine"]
-    assert len(mine) == 1, case
+    case = f"crashes={crashes}"
+    files = _all_files(root)
+    assert not _leftovers(root), case
+    for folder, sid in edited.items():
+        assert [rel for rel, data in files.items() if data == b"edited " + sid.encode()] == [after[sid]], case
+        want = f"{_where_mine_goes(before, after, folder)}/mine-{folder}.txt"
+        assert [rel for rel, data in files.items() if data == b"mine " + folder.encode()] == [want], case
     status = export.status()
-    assert status["modified"] == [after[edited_sid]] and status["blocked"] == [] and status["last_error"] == "", case
+    assert sorted(status["modified"]) == sorted(after[sid] for sid in edited.values()), case
+    assert status["blocked"] == [] and status["last_error"] == "", case
     saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
     assert saved["moving"] == {}, case
-    tracked = {row["rel"] for row in saved["entries"].values()}
-    assert tracked == set(files) - set(mine), case
-    assert all(files[rel] == sid.encode() for sid, rel in after.items() if sid != edited_sid), case
+    mine = {rel for rel in files if PurePosixPath(rel).name.startswith("mine-")}
+    assert {row["rel"] for row in saved["entries"].values()} == set(files) - mine, case
+    assert all(files[rel] == _bytes(sid, 1) for sid, rel in after.items() if sid not in edited.values()), case
     before_listing = _listing(root, export)
     export.sync()
     assert _listing(root, export) == before_listing, case
@@ -685,34 +727,169 @@ def _matrix_case(base: Path, before: dict[str, str], after: dict[str, str], fold
 @pytest.mark.parametrize("plan", sorted(_PLANS))
 def test_a_crash_at_any_step_converges_in_one_clean_sync(tmp_path: Path, plan: str):
     before, after = _PLANS[plan]
-    cases = 0
-    for folder in sorted({rel.split("/")[0] for rel in before.values()}):
-        n = 1
-        while _matrix_case(tmp_path / f"{folder}-{n}", before, after, folder, [n])[0]:
-            cases += 1
-            n += 1
-    assert cases >= 4
+    n = 1
+    while _matrix_case(tmp_path / str(n), before, after, [n])[0]:
+        n += 1
+    assert n > 4
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("plan", sorted(_PLANS))
 def test_a_second_crash_during_recovery_still_converges(tmp_path: Path, plan: str):
+    """Every pair with SAI_TEST_EXHAUSTIVE=1; otherwise every third pair (a fixed sample, both crashes fire)."""
     before, after = _PLANS[plan]
+    stride = 1 if EXHAUSTIVE else 3
     cases = 0
-    for folder in sorted({rel.split("/")[0] for rel in before.values()}):
-        first = 1
+    first = 1
+    while True:
+        second = 1 + (first % stride)
         while True:
-            second = 1
-            while True:
-                fired = _matrix_case(tmp_path / f"{folder}-{first}-{second}", before, after, folder, [first, second])
-                if not fired[0] or not fired[1]:
-                    break
-                cases += 1
-                second += 1
-            if not fired[0]:
+            fired = _matrix_case(tmp_path / f"{first}-{second}", before, after, [first, second])
+            if not fired[0] or not fired[1]:
                 break
-            first += 1
+            cases += 1
+            second += stride
+        if not fired[0]:
+            break
+        first += 1
     assert cases >= 4
+
+
+def _interfered_case(base: Path, before: dict[str, str], after: dict[str, str], crash: int, folder: str,
+                     remove: bool) -> bool:
+    """A crash, then the person renames (or removes) `folder` if it is still there, then two syncs."""
+    export, root, edited = _start(base, before)
+    export.plan, export.version = after, 1
+    fired = _sync_crashing(export, crash)
+    target = root / folder
+    if target.is_dir():
+        if remove:
+            shutil.rmtree(target)
+        else:
+            target.rename(root / "person-moved-it")
+    export.sync()
+    export.sync()
+    case = f"crash={crash} folder={folder} remove={remove}"
+    files = _all_files(root)
+    # A half-written temp the person carried into their own folder is theirs now; Sai does not reach into it.
+    assert not [p for p in _leftovers(root) if "person-moved-it" not in p.relative_to(root).parts], case
+    files = {rel: data for rel, data in files.items() if not rel.endswith(".sai-tmp")}
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == {}, case
+    status = export.status()
+    assert status["last_error"] == "" and status["blocked"] == [], case
+    for sid, rel in after.items():
+        assert files[rel] in (_bytes(sid, 1), b"edited " + sid.encode()), case
+    if not remove:
+        for name in [b"edited " + sid.encode() for sid in edited.values()] + [b"mine " + f.encode() for f in edited]:
+            assert sum(data == name for data in files.values()) == 1, case
+    before_listing = _listing(root, export)
+    export.sync()
+    assert _listing(root, export) == before_listing, case
+    return fired
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("plan", sorted(_PLANS))
+def test_the_person_moving_or_removing_a_folder_mid_batch_never_strands_a_file(tmp_path: Path, plan: str):
+    """Every crash point with SAI_TEST_EXHAUSTIVE=1; otherwise every second one, offset per folder and variant."""
+    before, after = _PLANS[plan]
+    stride = 1 if EXHAUSTIVE else 2
+    cases = 0
+    for remove in (False, True):
+        for index, folder in enumerate(sorted({_folder(rel) for rel in before.values()})):
+            n = 1 + (index + remove) % stride
+            while _interfered_case(tmp_path / f"{remove:d}-{folder}-{n}", before, after, n, folder, remove):
+                cases += 1
+                n += stride
+    assert cases >= 8
+
+
+def _crash_after(export: ArchiveExport, staged: int) -> None:
+    """One sync that stops right after its `staged`-th rename into a staging name, before the ledger write."""
+    real = Path.rename
+    count = [0]
+
+    def rename(self, target):
+        result = real(self, target)
+        if Path(target).name.startswith(".sai-move-"):
+            count[0] += 1
+            if count[0] == staged:
+                raise _Crash()
+        return result
+
+    Path.rename = rename
+    try:
+        with pytest.raises(_Crash):
+            export.sync()
+    finally:
+        Path.rename = real
+
+
+def test_a_moved_away_source_turns_the_batch_back_and_nothing_is_stranded(tmp_path: Path):
+    """Reviewer repro 1: chain A->B, B->C, C->D; crash after A is staged; the person renames C."""
+    before, after = _PLANS["chain3"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    (root / "C").rename(root / "person-moved-it")
+    export.sync()
+    export.sync()
+    assert not _leftovers(root)
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == {}
+    assert export.status()["last_error"] == ""
+    assert _all_files(root) == {
+        "B/s-a.txt": b"edited s-a", "B/mine-A.txt": b"mine A",
+        "C/s-b.txt": b"edited s-b", "C/mine-B.txt": b"mine B",
+        "D/s-c.txt": _bytes("s-c", 1),
+        "person-moved-it/s-c.txt": b"edited s-c", "person-moved-it/mine-C.txt": b"mine C",
+    }
+
+
+def test_changing_the_folder_or_turning_off_releases_an_unfinished_batch_visibly(tmp_path: Path):
+    """Reviewer repro 2: a swap stopped after one folder is staged; then a new folder, off, on."""
+    before, after = _PLANS["swap"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    new_root = tmp_path / "new-out"
+    export.update(path=str(new_root))
+    export.update(enabled=False)
+    export.update(enabled=True)
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert saved["moving"] == {} and saved["orphans"] == {}
+    assert _all_files(new_root) == {"B/s-a.txt": _bytes("s-a", 1), "A/s-b.txt": _bytes("s-b", 1)}
+    assert not _leftovers(root)
+    assert _all_files(root) == {"搬移中斷/A/s-a.txt": b"edited s-a", "搬移中斷/A/mine-A.txt": b"mine A",
+                                "B/s-b.txt": b"edited s-b", "B/mine-B.txt": b"mine B"}
+    status = export.status()
+    assert status["interrupted"] == [str(root / "搬移中斷" / "A")]
+    assert "搬移中斷" in status["last_error"] and str(root / "搬移中斷" / "A") in status["last_error"]
+    shutil.rmtree(root / "搬移中斷")
+    assert export.status()["last_error"] == ""
+
+
+def test_turning_off_releases_a_stopped_batch_and_turning_on_starts_clean(tmp_path: Path):
+    before, after = _PLANS["two"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 2)
+    (root / "A2").mkdir()
+    (root / "A2" / "person.txt").write_bytes(b"person")
+    export.sync()
+    assert "已停止同步" in export.status()["last_error"]
+    export.sync()
+    assert "已停止同步" in export.status()["last_error"]
+    export.update(enabled=False)
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["moving"] == {}
+    assert _all_files(root) == {"搬移中斷/A/s-a.txt": b"edited s-a", "搬移中斷/A/mine-A.txt": b"mine A",
+                                "搬移中斷/B/s-b.txt": b"edited s-b", "搬移中斷/B/mine-B.txt": b"mine B",
+                                "A2/person.txt": b"person"}
+    assert "搬移中斷" in export.status()["last_error"]
+    export.update(enabled=True)
+    files = _all_files(root)
+    assert files["A2/s-a.txt"] == _bytes("s-a", 1) and files["B2/s-b.txt"] == _bytes("s-b", 1)
+    assert files["A2/person.txt"] == b"person" and not _leftovers(root)
+    assert "已停止同步" not in export.status()["last_error"]
 
 
 def test_a_staged_folder_from_an_older_version_becomes_visible(tmp_path: Path):
@@ -724,6 +901,103 @@ def test_a_staged_folder_from_an_older_version_becomes_visible(tmp_path: Path):
     (root / ".sai-move-0").mkdir()
     (root / ".sai-move-0" / "kept.txt").write_bytes(b"kept")
     export.sync()
-    assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/kept.txt": b"kept"}
+    assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/sai-move-0/kept.txt": b"kept"}
+    assert export.status()["interrupted"] == [str(root / "搬移中斷" / "sai-move-0")]
     export.update(enabled=True)
     assert _files(root)["A/a.txt"] == b"aaa"
+
+
+def _journal_ledger(root: Path, rows: list[dict]) -> dict:
+    return {"v": 1, "enabled": True, "path": str(root), "last_error": "", "held": [],
+            "entries": {"s-a": {"rel": "A/a.txt", "sha256": hashlib.sha256(b"aaa").hexdigest()}},
+            "moving": {"direction": "forward", "rows": rows}}
+
+
+def test_an_unreadable_journal_row_stops_export_visibly_and_keeps_names(tmp_path: Path):
+    """A journal row without `entries` is damage, not an empty journal; the staged file keeps its name."""
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "A" / "a.txt").rename(root / ".sai-move-0123abcd-0")
+    ledger = _journal_ledger(root, [{"tmp": ".sai-move-0123abcd-0", "src": "A/a.txt", "dst": "B/a.txt", "state": "staged"}])
+    export.ledger_path.write_text(json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
+    status = export.status()
+    assert status["enabled"] is False and "無法讀取" in status["last_error"]
+    assert status["path"] == str(root) and status["path_is_default"] is False
+    assert list(export.ledger_path.parent.glob("archive.damaged-*.json"))
+    export.update(enabled=True)
+    assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/a.txt": b"aaa"}
+    assert export.status()["interrupted"] == [str(root / "搬移中斷" / "a.txt")]
+
+
+def test_a_torn_ledger_keeps_the_chosen_folder_and_the_staged_names(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "A" / "a.txt").rename(root / ".sai-move-0123abcd-0")
+    (root / ".sai-move-mine").mkdir()
+    text = json.dumps(_journal_ledger(root, [{"tmp": ".sai-move-0123abcd-0", "src": "A/a.txt", "dst": "B/a.txt",
+                                              "state": "staged", "entries": {"s-a": "B/a.txt"}}]), ensure_ascii=False)
+    export.ledger_path.write_text(text[:-12], encoding="utf-8")
+    status = export.status()
+    assert status["enabled"] is False and status["path"] == str(root) and status["needs_path"] is False
+    export.update(enabled=True)
+    assert _files(root) == {"A/a.txt": b"aaa", "搬移中斷/a.txt": b"aaa"}
+    assert (root / ".sai-move-mine").is_dir()
+
+
+def test_a_torn_ledger_without_a_readable_folder_asks_for_one(tmp_path: Path, monkeypatch):
+    fallback = tmp_path / "default-must-stay-empty"
+    monkeypatch.setattr(archive_module, "default_archive_path", lambda: fallback)
+    _library, export, _blobs = _open(tmp_path)
+    export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
+    assert export.status()["needs_path"] is True
+    status = export.update(enabled=True)
+    assert status["enabled"] is False and "重新選擇" in status["last_error"]
+    assert not fallback.exists()
+    assert export.update(enabled=True, path=str(tmp_path / "chosen"))["enabled"] is True
+
+
+def test_sai_temp_files_are_cleaned_and_the_person_s_look_alikes_are_not(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    leftover = export.ledger_path.with_name("archive.99999.tmp")
+    leftover.write_text("{", encoding="utf-8")
+    (root / "A" / "notes.sai-tmp").write_bytes(b"person")
+    (root / "A" / "empty-mine").mkdir()
+    (root / "mine-empty").mkdir()
+    (root / ".sai-move-mine").mkdir()
+    (root / ".sai-move-mine" / "x.txt").write_bytes(b"x")
+    library.domains.set_display_name(library.region_index().primary["s-a"], name="A2")
+    export.sync()
+    assert not leftover.exists()
+    assert _all_files(root) == {"A2/a.txt": b"aaa", "A2/notes.sai-tmp": b"person", ".sai-move-mine/x.txt": b"x"}
+    assert (root / "A2" / "empty-mine").is_dir() and (root / "mine-empty").is_dir()
+
+
+def test_ledger_and_file_writes_are_forced_to_disk_before_replace(tmp_path: Path, monkeypatch):
+    synced: list[int] = []
+    real = os.fsync
+    monkeypatch.setattr(archive_module.os, "fsync", lambda fd: (synced.append(fd), real(fd)))
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    calls: list[str] = []
+    real_replace = os.replace
+
+    def replace(src, dst):
+        calls.append(f"{len(synced)}:{Path(dst).name}")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(archive_module.os, "replace", replace)
+    export.update(enabled=True, path=str(tmp_path / "out"))
+    assert any(call.endswith(":a.txt") for call in calls) and any(call.endswith(":archive.json") for call in calls)
+    assert all(int(call.split(":")[0]) >= index + 1 for index, call in enumerate(calls))

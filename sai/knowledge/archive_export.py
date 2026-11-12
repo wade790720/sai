@@ -45,6 +45,15 @@ _WRITING = ".sai-tmp"
 _TEMP = len(_WRITING)
 #: Prefix of the staging names a move batch uses at the export root; each name is unique to its batch.
 _STAGE = ".sai-move-"
+#: The staging name the released version (before journals) used: `.sai-move-<n>`, folders only.
+_LEGACY_STAGE = re.compile(r"^\.sai-move-\d+$")
+#: Where a move that cannot finish leaves what it carried, under the original names.
+_INTERRUPTED = "搬移中斷"
+#: The ledger's own temporary file, `archive.<pid>.tmp`, whatever process wrote it.
+_LEDGER_TMP = re.compile(r"^archive\.\d+\.tmp$")
+#: Read from a damaged ledger's text: the chosen path and each journal row's staging name and source.
+_PATH_TEXT = re.compile(r'"path"\s*:\s*("(?:[^"\\]|\\.)*")')
+_ROW_TEXT = re.compile(r'"tmp"\s*:\s*"(\.sai-move-[0-9a-f]{8}-\d+)"(?:\s*,\s*"src"\s*:\s*("(?:[^"\\]|\\.)*"))?')
 
 
 class UnsafePath(Exception):
@@ -245,12 +254,19 @@ class ArchiveExport:
         default = str(default_archive_path())
         stored = str(state.get("path") or "")
         held = [row for row in state.get("held") or [] if isinstance(row, dict)]
+        interrupted = [path for path in state["interrupted"] if Path(path).exists()]
+        error = str(state.get("last_error") or "")
+        if interrupted:
+            error = (f"{error} 上次搬移沒有完成：{len(interrupted)} 個項目移到「{_INTERRUPTED}」資料夾，名稱不變"
+                     f"（{interrupted[0]}）。看過後可以自行搬走或刪除。").strip()
         return {
             "enabled": bool(state.get("enabled")),
             "path": stored or default,
             "default_path": default,
             "path_is_default": not stored,
-            "last_error": str(state.get("last_error") or ""),
+            "needs_path": bool(state.get("needs_path")),
+            "interrupted": interrupted,
+            "last_error": error,
             "modified": [str(row.get("rel") or "") for row in held if row.get("reason") == "modified" and row.get("rel")],
             "blocked": [str(row.get("rel") or "") for row in held if row.get("reason") == "occupied" and row.get("rel")],
         }
@@ -258,11 +274,28 @@ class ArchiveExport:
     def update(self, *, enabled: Optional[bool] = None, path: Optional[str] = None) -> dict[str, Any]:
         with self._lock:
             state = self._load()
+            old_root = _root_of(state)
             if path is not None:
                 state["path"] = _clean_root(path)
+                state["needs_path"] = False
             if enabled is not None:
                 state["enabled"] = bool(enabled)
+            if state["enabled"] and state.get("needs_path"):
+                state["enabled"] = False
+                state["last_error"] = "檔案庫紀錄損壞，看不出原本的匯出資料夾。請重新選擇匯出資料夾。"
+            abandon = bool(state["moving"]) and (not state["enabled"] or _root_of(state) != old_root)
+            if abandon:
+                # The person's way out of a batch that cannot finish: what it staged becomes visible.
+                for row in state["moving"]["rows"]:
+                    state["orphans"][str(old_root / row["tmp"])] = row["src"]
+                state["moving"] = {}
             self._save(state)
+            if abandon:
+                errors: list[str] = []
+                _uncover(state, errors)
+                if errors:
+                    state["last_error"] = errors[0]
+                self._save(state)
         self.sync()
         return self.status()
 
@@ -286,6 +319,12 @@ class ArchiveExport:
         return buffer.getvalue()
 
     def _sync_locked(self) -> None:
+        for leftover in self.ledger_path.parent.glob("archive.*.tmp"):
+            if _LEDGER_TMP.match(leftover.name) and leftover.is_file():
+                try:
+                    leftover.unlink()  # a save that crashed before its replace, under any process id
+                except OSError:
+                    pass
         state = self._load()
         if not state.get("enabled"):
             return
@@ -322,18 +361,25 @@ class ArchiveExport:
             errors.append(str(exc))
         state["entries"] = ledger
         state["held"] = held
-        state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
+        state["interrupted"] = [path for path in state["interrupted"] if Path(path).exists()]
+        state["last_error"] =(errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
         self._save(state)
 
     @staticmethod
     def _sync_steps(root: Path, root_units: int, planned: dict[str, tuple[str, bytes]], state: dict[str, Any],
                     ledger: dict[str, dict[str, str]], held: list[dict[str, str]], errors: list[str],
                     save: Callable[[], None]) -> None:
-        _remove_temp_files(root)
+        sai_paths = {entry["rel"] for entry in ledger.values()} | {rel for rel, _data in planned.values()}
+        _remove_temp_files(root, sai_paths)
+        for path in root.iterdir():
+            if _LEGACY_STAGE.match(path.name) and path.is_dir() and not path.is_symlink():
+                state["orphans"].setdefault(str(path), "")
+        if state["orphans"]:
+            _uncover(state, errors)
+            save()
         if state["moving"] and not _run_batch(root, state, ledger, save, errors):
             _mark_all_edited(root, ledger, held)
             return
-        _uncover_unjournaled(root, state["moving"], errors)
         _delete_withdrawn(root, ledger, planned, held, errors)
         for moves in (lambda: _folder_moves(root, ledger, planned), lambda: _file_moves(root, ledger, planned, root_units)):
             found = moves()
@@ -355,7 +401,7 @@ class ArchiveExport:
             except OSError as exc:
                 errors.append(str(exc))
                 _mark_if_edited(root, source_id, ledger, held)
-        _drop_empty_dirs(root)
+        _drop_empty_dirs(root, sai_paths)
 
     def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
         """`(source id, relative posix path, bytes)` for each visible source, from `plan_paths`."""
@@ -382,24 +428,31 @@ class ArchiveExport:
     def _load(self) -> dict[str, Any]:
         path = self.ledger_path
         if not path.is_file():
-            return {"v": VERSION, "enabled": False, "path": "", "last_error": "", "entries": {}, "held": [], "moving": {}}
+            return _fresh()
+        text = ""
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            raw = json.loads(text)
         except (OSError, ValueError):
             log.warning("archive ledger unreadable: %s", path)
-            return {"v": VERSION, "enabled": False, "path": "", "entries": {}, "held": [], "moving": {},
-                    "last_error": _keep_damaged(path)}
-        if not isinstance(raw, dict) or raw.get("v") != VERSION:
-            log.warning("archive ledger version skipped: %s", path)
-            return {"v": VERSION, "enabled": False, "path": "", "last_error": "檔案庫紀錄版本無法讀取", "entries": {}, "held": [],
-                    "moving": {}}
+            return _damaged(path, text)
+        # A ledger with a journal Sai cannot read is damaged too: dropping the journal would strand staged files.
+        if (not isinstance(raw, dict) or raw.get("v") != VERSION
+                or (raw.get("moving") and not _journal(raw.get("moving")))):
+            log.warning("archive ledger unreadable: %s", path)
+            return _damaged(path, text)
         raw.setdefault("enabled", False)
         raw.setdefault("path", "")
         raw.setdefault("last_error", "")
         raw.setdefault("entries", {})
         raw.setdefault("held", [])
+        raw["needs_path"] = bool(raw.get("needs_path"))
         # Added with no version change: an older ledger has no move journal and loads as empty.
         raw["moving"] = _journal(raw.get("moving"))
+        orphans = raw.get("orphans")
+        raw["orphans"] = {str(k): str(v) for k, v in orphans.items()} if isinstance(orphans, dict) else {}
+        interrupted = raw.get("interrupted")
+        raw["interrupted"] = [str(p) for p in interrupted] if isinstance(interrupted, list) else []
         return raw
 
     def _save(self, state: dict[str, Any]) -> None:
@@ -407,13 +460,13 @@ class ArchiveExport:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(
             {"v": VERSION, "enabled": bool(state.get("enabled")), "path": str(state.get("path") or ""),
+             "needs_path": bool(state.get("needs_path")),
              "last_error": str(state.get("last_error") or ""), "entries": state.get("entries") or {},
-             "held": state.get("held") or [], "moving": state.get("moving") or {}},
+             "held": state.get("held") or [], "moving": state.get("moving") or {},
+             "orphans": state.get("orphans") or {}, "interrupted": state.get("interrupted") or []},
             ensure_ascii=False,
         )
-        tmp = path.with_suffix(f".{os.getpid()}.tmp")
-        tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, path)
+        _replace_durably(path.with_suffix(f".{os.getpid()}.tmp"), text.encode("utf-8"), path)
 
     def _note_error(self, message: str) -> None:
         try:
@@ -435,6 +488,35 @@ def _clean_root(text: str) -> str:
     if not path.is_absolute():
         raise ValueError("path")
     return str(path)
+
+
+def _fresh() -> dict[str, Any]:
+    return {"v": VERSION, "enabled": False, "path": "", "needs_path": False, "last_error": "", "entries": {},
+            "held": [], "moving": {}, "orphans": {}, "interrupted": []}
+
+
+def _damaged(path: Path, text: str) -> dict[str, Any]:
+    """An empty, disabled ledger that keeps what the damaged text still shows: the chosen folder and the
+    staging names of an unfinished move. Without a readable folder the person must choose one again."""
+    state = _fresh()
+    state["last_error"] = _keep_damaged(path)
+    found = _PATH_TEXT.search(text)
+    try:
+        state["path"] = _clean_root(json.loads(found.group(1))) if found else ""
+    except (ValueError, TypeError):
+        found = None
+    if found is None:
+        state["needs_path"] = True
+        state["last_error"] += " 也看不出原本的匯出資料夾，請重新選擇。"
+        return state
+    root = _root_of(state)
+    for tmp, src in _ROW_TEXT.findall(text):
+        try:
+            source = json.loads(src) if src else ""
+        except ValueError:
+            source = ""
+        state["orphans"][str(root / tmp)] = source if isinstance(source, str) else ""
+    return state
 
 
 def _keep_damaged(path: Path) -> str:
@@ -580,37 +662,63 @@ def _mark_all_edited(root: Path, ledger: dict[str, dict[str, str]], held: list[d
         _mark_if_edited(root, source_id, ledger, held)
 
 
-def _write(dest: Path, data: bytes) -> None:
-    tmp = dest.with_name(dest.name + _WRITING)
-    tmp.write_bytes(data)
+def _replace_durably(tmp: Path, data: bytes, dest: Path) -> None:
+    """Write `tmp`, force it to disk, then replace `dest`, so a crash leaves the old or the new bytes."""
+    with tmp.open("wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
     os.replace(tmp, dest)
 
 
-def _remove_temp_files(root: Path) -> None:
-    """Delete half-written files a crash left inside `_write`. Only Sai creates the `.sai-tmp` suffix."""
-    for path in root.rglob("*" + _WRITING):
-        if path.is_file() and not path.is_symlink() and not any(p.startswith(_STAGE) for p in path.relative_to(root).parts):
+def _write(dest: Path, data: bytes) -> None:
+    _replace_durably(dest.with_name(dest.name + _WRITING), data, dest)
+
+
+def _remove_temp_files(root: Path, rels: Iterable[str]) -> None:
+    """Delete half-written files a crash left inside `_write`: only `<path>.sai-tmp` for a path Sai
+    tracks or plans, never another file that happens to end the same way."""
+    for rel in rels:
+        try:
+            path = contained(root, rel + _WRITING)
+        except UnsafePath:
+            continue
+        if path.is_file() and not path.is_symlink():
             try:
                 path.unlink()
             except OSError:
                 pass
 
 
-def _uncover_unjournaled(root: Path, batch: dict[str, Any], errors: list[str]) -> None:
-    """A staged folder no journal row names (left by an older version) becomes a visible 搬移中斷 folder."""
-    known = {row["tmp"] for row in batch.get("rows", [])}
-    for path in sorted(root.glob(_STAGE + "*")):
-        if path.name in known or path.is_symlink():
+def _free_name(folder: Path, name: str) -> Path:
+    stem, ext = os.path.splitext(name)
+    candidate, number = folder / name, 2
+    while candidate.exists() or candidate.is_symlink():
+        candidate = folder / f"{stem} ({number}){ext}"
+        number += 1
+    return candidate
+
+
+def _uncover(state: dict[str, Any], errors: list[str]) -> None:
+    """Move each staged item in `state["orphans"]` (absolute staging path -> its source, or "") into a
+    visible 搬移中斷 folder beside it, under its source's last name, and list it in `interrupted`."""
+    for tmp, src in sorted(state["orphans"].items()):
+        path = Path(tmp)
+        if path.is_symlink() or not path.exists():
+            state["orphans"].pop(tmp)
             continue
-        for number in range(1, 100):
-            dest = root / ("搬移中斷" if number == 1 else f"搬移中斷 ({number})")
-            if dest.exists():
-                continue
-            try:
-                path.rename(dest)
-            except OSError as exc:
-                errors.append(str(exc))
-            break
+        folder = path.parent / _INTERRUPTED
+        if folder.exists() and (folder.is_symlink() or not folder.is_dir()):
+            folder = _free_name(path.parent, _INTERRUPTED)
+        dest = _free_name(folder, PurePosixPath(src).name if src else path.name.lstrip("."))
+        try:
+            folder.mkdir(exist_ok=True)
+            path.rename(dest)
+        except OSError as exc:
+            errors.append(str(exc))
+            continue
+        state["orphans"].pop(tmp)
+        state["interrupted"].append(str(dest))
 
 
 def _folder_moves(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]]) -> list[tuple[str, str]]:
@@ -726,11 +834,14 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
 
     Forward: stage every source (planned -> staged), then place every staged folder at its target
     (staged -> placed, with its ledger paths in the same write). A rename that fails while staging
-    turns the batch back: every staged folder returns to its source. Only the unique staging name is
+    turns the batch back: every staged folder returns to its source. So does a planned row whose
+    source is gone (the person moved it): nothing of that row moved. Only the unique staging name is
     inferred from the disk: a planned row whose staging folder exists was staged, and a staged row
     whose staging folder is gone was placed (forward) or returned (back). Anything else the journal
-    did not expect stops the batch: nothing more is renamed or overwritten, and the journal stays.
-    Returns False when the batch stopped; the caller then changes nothing else in this pass.
+    did not expect stops the batch: nothing more is renamed or overwritten, and the journal stays
+    until it finishes on a later sync or the person turns export off or changes its folder (`update`
+    then moves what was staged into 搬移中斷). Returns False when the batch stopped; the caller then
+    changes nothing else in this pass.
     """
     batch = state["moving"]
     rows = batch["rows"]
@@ -748,14 +859,12 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
                 inferred = True
                 row["state"] = "staged"
             elif row["state"] == "staged" and not staged_now:
+                # Placed (forward) or returned (back). If the person has since moved it on, nothing of this row
+                # is left in a staging name, and the files the ledger names are written again where missing.
                 if batch["direction"] == "forward":
-                    if not contained(root, row["dst"]).exists():
-                        return stop(row, "暫存資料夾不見了，目標也不在")
                     row["state"] = "placed"
                     _apply(row, ledger)
                 else:
-                    if not contained(root, row["src"]).exists():
-                        return stop(row, "暫存資料夾不見了，原位也不在")
                     row["state"] = "planned"
                 inferred = True
         if inferred:
@@ -766,7 +875,10 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
                     continue
                 src = contained(root, row["src"])
                 if not src.exists() or src.is_symlink():
-                    return stop(row, "原位不在")
+                    # Nothing of this row moved yet: turn the batch back; the next plan works from the disk.
+                    batch["direction"] = "back"
+                    save()
+                    return _run_batch(root, state, ledger, save, errors)
                 try:
                     src.rename(root / row["tmp"])
                 except OSError as exc:
@@ -824,12 +936,17 @@ def _apply(row: dict[str, Any], ledger: dict[str, dict[str, str]]) -> None:
             ledger[source_id]["rel"] = rel
 
 
-def _drop_empty_dirs(root: Path) -> None:
-    for directory, _dirs, _files in os.walk(root, topdown=False):
-        path = Path(directory)
-        if path == root or path.is_symlink() or any(p.startswith(_STAGE) for p in path.relative_to(root).parts):
-            continue
+def _drop_empty_dirs(root: Path, rels: Iterable[str]) -> None:
+    """Remove the folders of Sai's own paths (tracked before this pass, or planned) that are now empty.
+    An empty folder the person made elsewhere stays."""
+    folders = {"/".join(PurePosixPath(rel).parts[:index]) for rel in rels for index in range(1, len(PurePosixPath(rel).parts))}
+    for folder in sorted(folders, key=lambda rel: -rel.count("/")):
         try:
-            path.rmdir()
-        except OSError:
-            pass
+            path = contained(root, folder)
+        except UnsafePath:
+            continue
+        if path.is_dir() and not path.is_symlink():
+            try:
+                path.rmdir()
+            except OSError:
+                pass
