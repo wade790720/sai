@@ -109,6 +109,8 @@ function MoveToRegion({ source, regions, onMoved }: {
     setBusy(true); setFailed(null)
     try {
       await runtimeLibraryMoveRegion(source.id, regionId)
+      // Cleared at once, so the button cannot send the same move again while the screens reload.
+      setChoice('')
       // The star map and every Library screen read the same placements, so both reload.
       window.dispatchEvent(new Event('sai:library'))
       onMoved()
@@ -124,7 +126,7 @@ function MoveToRegion({ source, regions, onMoved }: {
         <option value="">{t('library.move.menu')}</option>
         {others.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
-      <button type="button" className="opt" data-testid="v85-move-go" disabled={busy || !choice} onClick={() => void move(choice)}>{t('library.move.go')}</button>
+      <button type="button" className="opt" data-testid="v85-move-go" aria-label={t('library.move.goLabel', { title: source.title })} disabled={busy || !choice} onClick={() => void move(choice)}>{t('library.move.go')}</button>
       {failed && <span className="lerr" role="alert">{t(failed)}</span>}
     </span>
   )
@@ -250,7 +252,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       {unplaced.length > 0 && (
         <section className="ldom" data-dom={UNPLACED_KEY} data-testid="v85-lib-unplaced">
           <div className="ldh">
-            <button type="button" className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></button><span className="n">{t('library.count.sources', { count: tree.unplaced.count })}</span>
+            <button type="button" className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></button><span className="n">{t('library.count.sources', { count: unplaced.length })}</span>
           </div>
           <p className="why">{t('library.home.unplacedNote')}</p>
           {byFolder(unplaced).map(({ folder, sources: rows }) => (
@@ -411,10 +413,10 @@ function Essence({ name, count, ctx, readOnly = false }: { name: string; count: 
     <section className="sec" data-n="less" data-testid="v85-essence">
       <h3>{t('library.ess.heading')}{at && ` · ${t('library.ess.extractedOn', { day: at })}`}</h3>
       {essence.question && <p className="why">{t('library.essenceQuestion', { question: essence.question })}</p>}
-      {stale && !asking && !readOnly && (
+      {stale && !asking && (
         <div className="lstale" data-testid="v85-essence-stale">
           <p>{t('library.ess.staleNote')}</p>
-          <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>
+          {!readOnly && <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>}
         </div>
       )}
       {asking && consent}

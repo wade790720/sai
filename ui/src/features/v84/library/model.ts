@@ -143,7 +143,8 @@ export function totals(tree: LibraryTree, sources: readonly LibrarySource[]) {
   return {
     sources: sources.length,
     regions: tree.regions.length,
-    unplaced: tree.unplaced.count,
+    // What 未歸屬 lists: no primary region, or one the tree no longer has.
+    unplaced: inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id))).length,
     cited: sources.reduce((n, s) => n + Math.max(0, s.citation_count || 0), 0),
   }
 }

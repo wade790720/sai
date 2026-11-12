@@ -798,7 +798,8 @@
       "label": "Move “{{title}}” to a region",
       "failed": "It was not moved. Try again.",
       "gone": "That region is gone. Reload and choose again.",
-      "go": "Move"
+      "go": "Move",
+      "goLabel": "Move “{{title}}”"
     },
     "region": {
       "notFound": "This region was not found. It may have been rejected.",

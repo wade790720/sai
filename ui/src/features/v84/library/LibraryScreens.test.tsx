@@ -221,6 +221,13 @@ describe('region essence', () => {
     expect(el.querySelector('[data-testid="v85-essence-sentence"]')?.classList.contains('open')).toBe(true)
   })
 
+  it('keeps the stale note on a region page without the button to extract again', async () => {
+    stub([], { essence: { ...saved, stale: true } })
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(el.querySelector('[data-testid="v85-essence-stale"]')?.textContent).toContain('可能過時')
+    expect(el.querySelector('[data-testid="v85-essence-stale"] button, [data-testid="v85-essence-again"]')).toBeNull()
+  })
+
   it('offers no essence run on a region page, so nothing is sent', async () => {
     const calls: Call[] = []
     stub(calls, { essence: null })
@@ -272,7 +279,13 @@ describe('region page', () => {
       menu.dispatchEvent(new Event('change', { bubbles: true }))
       await new Promise((r) => setTimeout(r, 0))
     })
-    await click(menu.parentElement?.querySelector('[data-testid="v85-move-go"]'))
+    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    expect(go?.getAttribute('aria-label')).toBe('把「SPEC.yaml」移過去')
+    await click(go)
+    // The choice is cleared on success, so a second press sends nothing while the screens reload.
+    expect(go?.disabled).toBe(true)
+    expect(menu.value).toBe('')
+    await act(async () => { go?.click(); await new Promise((r) => setTimeout(r, 0)) })
     window.removeEventListener('sai:library', heard)
     expect(calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', url: expect.stringContaining('/v1/library/sources/a/region'), body: { region_id: 'dom_run' } }])
     expect(lib.refresh).toHaveBeenCalled()
