@@ -11,6 +11,8 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
+
 from sai.knowledge.claims import ClaimStore, EvidenceRef
 from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
@@ -154,6 +156,72 @@ def test_an_activated_source_without_a_shelf_row_is_really_deleted(tmp_path: Pat
     assert [(r["source_id"], r.get("withdrawn")) for r in _shelves(library)] == [("source.cash", True)]
     assert library.page("source.cash") is None
     assert _keys(retriever, "現金流是什麼") == set()
+
+
+def _linked_library(tmp_path: Path) -> tuple[Library, KnowledgeRetriever]:
+    """source.lunch is a same-bytes copy of source.cash and source.k8s its next version; only source.cash is shelved."""
+    import yaml
+
+    root = build_workspace(tmp_path / "ws")
+    path = root / WS / "bundle.eval.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    links = {"source.lunch": {"same_bytes_as": "source.cash"}, "source.k8s": {"lineage": "source.cash", "revision": 2}}
+    for source in data["sources"]:
+        if source["id"] in links:
+            source["metadata"] = {**(source.get("metadata") or {}), **links[source["id"]]}
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    store = WorkspaceKnowledgeStore(persist_dir=root)
+    library = Library(WS, root=tmp_path / "k", knowledge=store, staging_root=tmp_path / "s")
+    library.add("source.cash")
+    retriever = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
+    retriever.withdrawn = library.withdrawn_refs
+    return library, retriever
+
+
+@pytest.mark.parametrize("target", ["source.cash", "source.lunch", "source.k8s"])
+def test_a_copy_or_version_without_a_shelf_row_goes_with_its_document(tmp_path: Path, target: str):
+    library, retriever = _linked_library(tmp_path)
+    linked = {"source.cash", "source.lunch", "source.k8s"}
+    assert set(library.delete_impact(target)["ids"]) == linked
+    assert set(library.delete(target)["deleted"]) == linked
+    assert all(library.page(sid) is None for sid in linked)
+    assert library.withdrawn_refs(WS) >= linked
+    assert _keys(retriever, "Kubernetes") == set()
+
+
+def test_a_withdrawn_first_copy_is_not_linked_from_its_copy(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    data = make_pdf(PAGES)
+    v1 = _drop(service, {"d/報告.pdf": data})["d/報告.pdf"]
+    dup = _drop(service, {"e/報告.pdf": data})["e/報告.pdf"]
+    assert library.page(_sid(dup))["same_bytes_as"] == _sid(v1)
+    library.withdraw(_sid(v1), reason="reclassified_personal")
+    assert library.page(_sid(dup))["same_bytes_as"] is None
+
+
+def test_a_withdrawn_version_or_first_copy_leaves_the_document_index(tmp_path: Path):
+    library, service = _setup(tmp_path)
+    data = make_pdf(PAGES)
+    v1 = _drop(service, {"d/報告.pdf": data})["d/報告.pdf"]
+    dup = _drop(service, {"e/報告.pdf": data})["e/報告.pdf"]
+    v2 = _drop(service, {"d/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/報告.pdf"]
+    library.withdraw(_sid(v1), reason="reclassified_personal")
+    # The copy is no longer hidden behind its withdrawn first copy, and v2 lists no withdrawn version.
+    assert {s["id"] for s in library.list_sources()} == {_sid(dup), _sid(v2)}
+    assert library.page(_sid(v2))["revisions"] == []
+
+
+def test_withdrawn_refs_reads_no_source_when_nothing_is_withdrawn(monkeypatch, tmp_path: Path):
+    library, _retriever = _knowledge_library(tmp_path)
+    calls: list[str] = []
+    find = library._find_source
+    monkeypatch.setattr(library, "_find_source", lambda sid: calls.append(sid) or find(sid))
+    assert library.withdrawn_refs(WS) == set()
+    assert calls == []
+    library.delete("source.cash")
+    calls.clear()
+    assert "source.cash" in library.withdrawn_refs(WS)
+    assert calls
 
 
 def test_concurrent_deletes_append_once(tmp_path: Path):

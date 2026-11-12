@@ -217,10 +217,25 @@ class Library:
     def document_ids(self, source_id: str) -> list[str]:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()
-        root = index["roots"].get(source_id, source_id)
-        ids = [sid for sid, row in self._current_map().items()
-               if not row.get("withdrawn") and index["roots"].get(sid, sid) == root]
+        rows = self._current_map()
+
+        def root_of(sid: str) -> str:
+            if sid in index["roots"]:
+                return index["roots"][sid]
+            # No shelf row: the index does not know it, so read the root from its own metadata.
+            meta = getattr(self._find_source(sid), "metadata", None) or {}
+            first = str(meta.get("same_bytes_as") or sid)
+            if first in index["roots"]:
+                return index["roots"][first]
+            first_meta = meta if first == sid else (getattr(self._find_source(first), "metadata", None) or {})
+            return str(first_meta.get("lineage") or first)
+
+        root = root_of(source_id)
+        ids = [sid for sid, row in rows.items() if not row.get("withdrawn") and index["roots"].get(sid, sid) == root]
         # An activated source may have no shelf row (an older bundle, or a failed shelve at promote).
+        if self.knowledge is not None:
+            ids += [s.id for s in self.knowledge.list_sources(scope_id=self.workspace_id)
+                    if s.id not in rows and s.id not in ids and self._belongs(s) and root_of(s.id) == root]
         return ids if source_id in ids else [source_id, *ids]
 
     def delete_impact(self, source_id: str) -> Optional[dict[str, Any]]:
@@ -282,6 +297,9 @@ class Library:
         if workspace_id != self.workspace_id:
             return set()
         rows = self._current_map()
+        # Runs every chat turn: with nothing withdrawn, do not read any source.
+        if not any(row.get("withdrawn") for row in rows.values()):
+            return set()
         gone: set[str] = set()
         kept: set[str] = set()
 
@@ -291,8 +309,6 @@ class Library:
 
         for sid, row in rows.items():
             (gone if row.get("withdrawn") else kept).update(keys(sid, self._find_source(sid)))
-        if not gone:
-            return set()
         if self.knowledge is not None:
             for source in self.knowledge.list_sources(scope_id=self.workspace_id):
                 if source.id not in rows:
