@@ -1,9 +1,10 @@
 """One-way copy of library originals into a folder the Owner chose.
 
-The folder is a projection, not a store. Serial numbers are computed from the
-shelf order at export time and are not saved as shelf data. The ledger next
-to the shelves records only the relative path and the hash Sai wrote, so a
-later pass can rename folders and can refuse to overwrite a file someone edited.
+The folder is a projection, not a store. `plan_paths` maps each visible source to one
+relative path, `<region>/<source folder>/<file>`, computed from the region index and the
+source's import folder at export time; the folder sync and the zip both read that plan.
+The ledger next to the library records only the relative path and the hash Sai wrote,
+so a later pass can rename folders and can refuse to overwrite a file someone edited.
 Nothing in the folder is read back.
 """
 
@@ -18,7 +19,9 @@ import re
 import threading
 import zipfile
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
+
+from sai.knowledge.primary_region import UNPLACED
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +30,8 @@ _ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])$", re.IGNORECASE)
 _COMPONENT = 60
 _FILE = 80
+#: Longest relative path. With a root of about 40 characters it stays under the Windows 260 limit.
+_PATH = 200
 
 
 class UnsafePath(Exception):
@@ -62,12 +67,13 @@ def sanitize_filename(name: str) -> str:
     return f"{stem}{ext}"
 
 
-def assign_names(wanted: list[tuple[str, str]]) -> dict[str, str]:
+def assign_names(wanted: list[tuple[str, str]], taken: Iterable[str] = ()) -> dict[str, str]:
     """First source id keeps the file name. Later ids get `name (2)`, `name (3)`, in id order.
 
-    Comparison is case-insensitive so a second pass on Windows does not overwrite.
+    Comparison is case-insensitive so a second pass on Windows does not overwrite. `taken`: names
+    already used in the folder (its subfolders), which a file does not get.
     """
-    used: set[str] = set()
+    used: set[str] = {name.lower() for name in taken}
     chosen: dict[str, str] = {}
     for source_id, name in sorted(wanted, key=lambda item: item[0]):
         candidate = name
@@ -82,6 +88,62 @@ def assign_names(wanted: list[tuple[str, str]]) -> dict[str, str]:
         used.add(candidate.lower())
         chosen[source_id] = candidate
     return chosen
+
+
+def region_folders(names: dict[str, str]) -> dict[str, str]:
+    """Region id -> folder name. `names` is the active regions in creation order.
+
+    The older region keeps a shared name and a later one gets `name (2)`, so a new region never moves
+    an existing folder. 未歸屬 is reserved for sources with no region; a region with that name gets
+    `未歸屬 (2)`. Compared case-insensitively.
+    """
+    used = {UNPLACED.lower()}
+    folders: dict[str, str] = {}
+    for region_id, name in names.items():
+        base = sanitize_component(name, fallback="未命名")
+        candidate, number = base, 2
+        while candidate.lower() in used:
+            candidate = f"{base} ({number})"
+            number += 1
+        used.add(candidate.lower())
+        folders[region_id] = candidate
+    return folders
+
+
+def folder_levels(folder: str) -> list[str]:
+    """The import folder as nested folder names. Empty, `.` and `..` levels are dropped."""
+    levels = (sanitize_component(part, fallback="") for part in str(folder or "").replace("\\", "/").split("/"))
+    return [level for level in levels if level]
+
+
+def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: dict[str, str]) -> dict[str, str]:
+    """Source id -> relative posix path `<region>/<source folder levels>/<file>`.
+
+    `entries`: (source id, primary region id or None, source folder, sanitized file name). The result
+    depends only on its input, so the folder and the zip agree and a second run changes nothing.
+    A path longer than `_PATH` drops its deepest source-folder levels. Folders that differ only in
+    case take the spelling of the smallest source id. Same file name in one folder: `assign_names`.
+    """
+    regions = region_folders(names)
+    spelled: dict[str, str] = {}
+    by_dir: dict[str, list[tuple[str, str]]] = {}
+    for source_id, region_id, folder, filename in sorted(entries, key=lambda item: item[0]):
+        parts = [regions.get(region_id, UNPLACED) if region_id else UNPLACED, *folder_levels(folder)]
+        while len(parts) > 1 and len("/".join(parts)) + 1 + len(filename) > _PATH:
+            parts.pop()
+        for index in range(len(parts)):
+            parts[index] = spelled.setdefault("/".join(parts[: index + 1]).lower(), parts[index])
+        by_dir.setdefault("/".join(parts), []).append((source_id, filename))
+    subfolders: dict[str, set[str]] = {}
+    for directory in by_dir:
+        parts = directory.split("/")
+        for index in range(1, len(parts)):
+            subfolders.setdefault("/".join(parts[:index]), set()).add(parts[index])
+    paths: dict[str, str] = {}
+    for directory, wanted in by_dir.items():
+        for source_id, filename in assign_names(wanted, subfolders.get(directory, ())).items():
+            paths[source_id] = f"{directory}/{filename}"
+    return paths
 
 
 def stand_in(url: str, imported_at: str) -> bytes:
@@ -233,27 +295,25 @@ class ArchiveExport:
         self._save(state)
 
     def _planned(self) -> list[tuple[str, str, bytes]]:
-        """`(source id, relative posix path, bytes)` for each visible source. The path carries the serial."""
+        """`(source id, relative posix path, bytes)` for each visible source, from `plan_paths`."""
+        from sai.knowledge.library import source_folder
+
         library = self.library
-        tree = library.tree()
-        groups: dict[str, list[tuple[str, str, bytes]]] = {}
-        seen: set[str] = set()
-        # shortcut: folder numbers follow tree order and renumber when region counts change, until SAI-398's layout.
-        for index, group in enumerate(tree.get("groups") or [], start=1):
-            if not group.get("sources"):
+        ids, _shelves, index, regions = library._catalog(library._rows())
+        data_of: dict[str, bytes] = {}
+        entries: list[tuple[str, Optional[str], str, str]] = []
+        for source_id in ids:
+            source = library._find_source(source_id) if source_id not in index["hidden"] else None
+            if source is None:
                 continue
-            folder = f"{index:02d}_{sanitize_component(str(group.get('name') or ''), fallback='未命名')}"
-            for item in group["sources"]:
-                _add_group(groups, seen, library, self.read_upload, folder, "", str(item.get("id") or ""))
+            filename, data = _bytes_for(source, self.read_upload, library)
+            data_of[source_id] = data
+            entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
         planned: list[tuple[str, str, bytes]] = []
-        for folder, rows in groups.items():
-            names = assign_names([(source_id, filename) for source_id, filename, _data in rows])
-            data_of = {source_id: data for source_id, _filename, data in rows}
-            for source_id, filename in names.items():
-                rel = f"{folder}/{filename}" if folder else filename
-                if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):
-                    raise UnsafePath(rel)
-                planned.append((source_id, rel, data_of[source_id]))
+        for source_id, rel in plan_paths(entries, regions.names).items():
+            if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):
+                raise UnsafePath(rel)
+            planned.append((source_id, rel, data_of[source_id]))
         return planned
 
     def _load(self) -> dict[str, Any]:
@@ -319,19 +379,6 @@ def _entries(state: dict[str, Any]) -> dict[str, dict[str, str]]:
         if isinstance(source_id, str) and isinstance(row, dict) and row.get("rel") and row.get("sha256"):
             found[source_id] = {"rel": str(row["rel"]), "sha256": str(row["sha256"])}
     return found
-
-
-def _add_group(groups: dict[str, list[tuple[str, str, bytes]]], seen: set[str], library: Any, read_upload: Callable,
-               domain_name: str, topic_name: str, source_id: str) -> None:
-    if not source_id or source_id in seen:
-        return
-    seen.add(source_id)
-    source = library._find_source(source_id)
-    if source is None:
-        return
-    filename, data = _bytes_for(source, read_upload, library)
-    folder = f"{domain_name}/{topic_name}" if topic_name else domain_name
-    groups.setdefault(folder, []).append((source_id, filename, data))
 
 
 def _bytes_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, bytes]]], library: Any) -> tuple[str, bytes]:
