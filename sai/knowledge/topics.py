@@ -107,24 +107,6 @@ class TopicRegistry:
             self._append(row)
             return row.id
 
-    def carry(self, from_domain: str, name: str, to_domain: str) -> Optional[str]:
-        """Reorg moved one source's topic to another domain: the same id follows it, the old place becomes an
-        alias. Nothing happens when the old place has no id or the new place already has one."""
-        from_domain, name, to_domain = (str(v or "").strip() for v in (from_domain, name, to_domain))
-        if not from_domain or not name or not to_domain:
-            return None
-        with self._lock:
-            rows = self.rows()
-            old = self._find(rows, from_domain, name)
-            if old is None or self._find(rows, to_domain, name) is not None:
-                return None
-            aliases = [tuple(a) for a in old.aliases]
-            if (old.domain, old.name) not in aliases:
-                aliases.append((old.domain, old.name))
-            self._append(TopicRow(id=old.id, tenant_id=self.tenant_id, domain=to_domain, name=name,
-                                  aliases=aliases, by="sai", at=_now()))
-            return old.id
-
     def _append(self, row: TopicRow) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps(row.model_dump(mode="json"), ensure_ascii=False))

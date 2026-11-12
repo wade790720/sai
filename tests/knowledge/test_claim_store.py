@@ -66,7 +66,7 @@ def test_a_source_without_a_topic_links_nothing_and_the_claim_still_exists(tmp_p
     assert store.list(topic_id="tpc_nothing") == []
 
 
-def test_a_new_topic_name_and_a_domain_carry_keep_the_claim_evidence_and_topic_id(tmp_path):
+def test_a_new_topic_name_keeps_the_claim_evidence_and_topic_id(tmp_path):
     store = _store(tmp_path)
     claim = store.propose("句子", [_ref("s1", "引文一")], [OK])
     topic_id = claim.topic_ids[0]
@@ -80,14 +80,6 @@ def test_a_new_topic_name_and_a_domain_carry_keep_the_claim_evidence_and_topic_i
     assert renamed.support[0].ref == ref
     assert store.topics.resolve("企業管理", "AI 導入", create=False) == topic_id
     assert store.topics.resolve("企業管理", "新主題", create=False) is None
-    assert store.topics.carry("企業管理", "AI 導入", "新領域") == topic_id
-    carried = store.get(claim.id)[0]
-    assert carried.id == claim.id
-    assert carried.topic_ids == [topic_id]
-    assert carried.support[0].id == evidence_id
-    assert carried.support[0].ref == ref
-    assert store.topics.resolve("新領域", "AI 導入", create=False) == topic_id
-    assert store.topics.rows()[topic_id].id == topic_id
 
 
 def test_reshelving_keeps_the_old_link_and_a_new_extraction_adds_one(tmp_path):
@@ -123,24 +115,6 @@ def test_two_threads_resolving_one_new_topic_get_one_id(tmp_path):
     for t in threads:
         t.join()
     assert len(set(got)) == 1 and len(registry.rows()) == 1
-
-
-def test_carry_moves_one_topic_id_to_the_new_domain_and_leaves_the_rest(tmp_path):
-    registry = TopicRegistry(tmp_path / "topics.jsonl", WS)
-    moved = registry.resolve("舊", "T", create=True)
-    other = registry.resolve("舊", "U", create=True)
-    assert registry.carry("舊", "T", "新") == moved
-    assert registry.resolve("新", "T", create=False) == moved
-    assert registry.resolve("舊", "T", create=False) == moved  # half-way: both places share the id
-    assert registry.resolve("舊", "U", create=False) == other
-    assert registry.carry("舊", "T", "新") is None  # already there: nothing written
-    assert registry.carry("舊", "V", "新") is None  # no id to carry
-    taken = registry.resolve("別處", "T", create=True)
-    assert registry.carry("舊", "T", "別處") is None and registry.resolve("別處", "T", create=False) == taken
-    assert len(registry.file.read_text(encoding="utf-8").splitlines()) == 4
-
-
-# -- states ----------------------------------------------------------------------------------------------------
 
 
 def _candidate(store: ClaimStore, text: str = "成本降低 30%") -> claims_mod.Claim:
@@ -465,7 +439,7 @@ def test_claims_check_reports_each_file_state(tmp_path, monkeypatch, capsys):
     assert check.main(["--knowledge-root", str(tmp_path)]) == 1
     report = json.loads(capsys.readouterr().out)
     assert report["integrity"] == {"skipped_lines": 1, "duplicate_ops": 1, "invalid_ops": 0}
-    assert report["claims"] == 1 and report["uncarried_renames"] == [] and c.id
+    assert report["claims"] == 1 and c.id
 
 
 # -- Personal Context read as claims -----------------------------------------------------------------------------
@@ -578,13 +552,6 @@ def test_set_support_reruns_local_checks_from_an_older_support_version(tmp_path,
     row = json.loads(_lines(store)[-1])["claim_support"][0]
     assert row["checks"] and row["support_version"] == support.SUPPORT_VERSION
     assert c.support[0].support_label == "CONTRADICTED" and c.support_count == 0
-
-
-def test_carry_strips_names_like_resolve(tmp_path):
-    registry = TopicRegistry(tmp_path / "topics.jsonl", WS)
-    moved = registry.resolve("舊", "T", create=True)
-    assert registry.carry(" 舊 ", "T ", " 新") == moved
-    assert registry.rows()[moved].domain == "新" and registry.resolve("新", "T", create=False) == moved
 
 
 def test_get_returns_the_links_and_integrity_of_the_same_read(tmp_path):

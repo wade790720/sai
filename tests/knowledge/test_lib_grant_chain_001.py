@@ -93,7 +93,7 @@ def _setup(tmp_path, r: ModelRouter):
     ids = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
     reorg = LibraryReorg(library, router=r)
     r.providers["qwen"].reply = json.dumps({"proposals": [
-        {"source_id": sid, "domain": "醫學", "topic": "護理", "title": f"T{i}"} for i, sid in enumerate(ids)]},
+        {"source_id": sid, "new_region": "醫學", "title": f"T{i}"} for i, sid in enumerate(ids)]},
         ensure_ascii=False)
     return LibraryJobs(reorg), reorg
 

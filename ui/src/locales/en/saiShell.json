@@ -338,7 +338,7 @@
     "reorgStart": "Send and get suggestions",
     "reorgRunning": "Organizing…",
     "reorgNone": "Nothing needs organizing.",
-    "reorgOverLimit": "{{count}} suggestion(s) needed a new domain or topic, but the shelves are already full, so they are not listed. There are at most 8 domains and 9 topics per domain.",
+    "reorgOverLimit": "{{count}} suggestion(s) needed a new region, but regions are already full, so they are not listed. There are at most 8 regions.",
     "reorgFailed": "No suggestions came back. Nothing was written.",
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
     "reorgChanged": "The sources or the model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
@@ -348,7 +348,7 @@
     "reorgAccept": "Accept",
     "reorgSkip": "Skip",
     "reorgAcceptAll": "Accept all",
-    "reorgStale": "This suggestion is out of date: the shelf changed after it was made, so it was not applied.",
+    "reorgStale": "This suggestion is out of date: the source’s region or name changed after it was made, so it was not applied.",
     "reorgClose": "Close the suggestions",
     "reorgCount": "{{count}} to decide",
     "sameBytes": "This is the same file as another source, so it counts as one source.",
@@ -376,7 +376,8 @@
     "moveTooLong": "Could not move it. A domain or topic name has at most 20 characters.",
     "noCode": {
       "domain_full": "Not applied. Domains are full: at most 8. Use an existing domain, or skip this one.",
-      "topic_full": "Not applied. Topics in this domain are full: at most 9. Use an existing topic, or skip this one."
+      "topic_full": "Not applied. Topics in this domain are full: at most 9. Use an existing topic, or skip this one.",
+      "region_full": "Not applied. Regions are full: at most 8. Skip this one, or move the source to an existing region."
     },
     "ask": "Ask about this",
     "askDraft": "I want to ask about this: {{title}}",
@@ -682,6 +683,9 @@
       "heading_one": "Suggestions · {{count}} to decide",
       "heading_other": "Suggestions · {{count}} to decide",
       "renamed": "{{from}} renamed to “{{to}}”",
+      "unplaced": "Unplaced",
+      "newRegion": "New region: {{name}}",
+      "noFit": "No region fits. It stays unplaced.",
       "accepted": "Accepted",
       "skipped": "Skipped"
     },

@@ -1,4 +1,4 @@
-"""SAI-304 (ADR-112) against the real Library: the essence writer, the reorg carry hook and the HTTP routes.
+"""SAI-304 (ADR-112) against the real Library: the essence writer and the HTTP routes.
 
 Mock model only; every file lives under tmp_path.
 """
@@ -13,10 +13,9 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from sai.knowledge.claims import ClaimStore, EvidenceRef
-from sai.knowledge.library_reorg import LibraryReorg, PENDING, ReorgError
 from sai.knowledge.topics import TopicRegistry
 from sai.runtime import essence
-from tests.knowledge.test_library_reorg import FILES, FakeRouter, _core, _sai_shelf, _setup
+from tests.knowledge.test_library_reorg import FILES, FakeRouter, _core, _setup
 
 WS = "workspace.local-default"
 
@@ -74,75 +73,6 @@ def test_backfill_proposes_the_claims_a_saved_essence_should_have_made(tmp_path,
     assert len(store.list(scope="library")) == 1
     check.main(["--knowledge-root", str(tmp_path), "--backfill"])
     assert len(store.file.read_text(encoding="utf-8").splitlines()) == 1
-
-
-def _proposal(reorg: LibraryReorg, sid: str, *, frm: tuple[str, str], to: tuple[str, str], rename: str | None,
-              needs_shelf: str | None = None) -> str:
-    shelf = reorg.library._current(sid)
-    row = {"id": f"prop_{sid[-8:]}{to[0]}", "source_id": sid, "from": {"domain": frm[0], "topic": frm[1], "title": "t"},
-           "to": {"domain": to[0], "topic": to[1], "title": "t"}, "reason": "", "by": "sai", "status": PENDING,
-           "expected_shelf_at": shelf.get("at"), "at": shelf.get("at"), **({"rename_domain": rename} if rename else {}),
-           **({"needs_shelf": needs_shelf} if needs_shelf else {})}
-    reorg._append(row)
-    return row["id"]
-
-
-def test_reorg_accept_carries_only_the_moved_source_topic_id(tmp_path):
-    library, _s, ids, _v = _setup(tmp_path, FILES)
-    a, b = ids["note.html"], ids["n2.html"]
-    _sai_shelf(library, a, "舊", "T")
-    _sai_shelf(library, b, "舊", "T")
-    registry = TopicRegistry.for_library(library)
-    tid = registry.resolve("舊", "T", create=True)
-    other = registry.resolve("舊", "U", create=True)
-    reorg = LibraryReorg(library, router=FakeRouter("{}"))
-    done = reorg.accept(_proposal(reorg, a, frm=("舊", "T"), to=("新", "T"), rename="舊"))
-    assert done["shelf"]["domain"] == "新"
-    assert registry.resolve("新", "T", create=False) == tid
-    assert registry.resolve("舊", "T", create=False) == tid  # b still sits there, under the same id
-    assert registry.resolve("舊", "U", create=False) == other
-    lines = len(registry.file.read_text(encoding="utf-8").splitlines())
-    # The second source follows: the target already has the id, so nothing more is written.
-    reorg.accept(_proposal(reorg, b, frm=("舊", "T"), to=("新", "T"), rename="舊"))
-    assert len(registry.file.read_text(encoding="utf-8").splitlines()) == lines
-
-
-def test_reorg_does_not_carry_when_the_topic_differs_or_the_source_came_from_elsewhere(tmp_path):
-    library, _s, ids, _v = _setup(tmp_path, FILES)
-    a, b = ids["note.html"], ids["n2.html"]
-    _sai_shelf(library, a, "舊", "T")
-    _sai_shelf(library, b, "未分類", "T")
-    registry = TopicRegistry.for_library(library)
-    tid = registry.resolve("舊", "T", create=True)
-    registry.resolve("未分類", "T", create=True)
-    reorg = LibraryReorg(library, router=FakeRouter("{}"))
-    reorg.accept(_proposal(reorg, a, frm=("舊", "T"), to=("新", "V"), rename="舊"))
-    assert registry.resolve("新", "V", create=False) is None
-    reorg.accept(_proposal(reorg, b, frm=("未分類", "T"), to=("新", "T"), rename="舊"))
-    assert registry.resolve("新", "T", create=False) is None and registry.resolve("舊", "T", create=False) == tid
-
-
-def test_a_refused_proposal_and_a_failing_hook_leave_the_registry_alone(tmp_path, monkeypatch, capsys):
-    import scripts.claims_check as check
-
-    library, _s, ids, _v = _setup(tmp_path, FILES)
-    a = ids["note.html"]
-    _sai_shelf(library, a, "舊", "T")
-    registry = TopicRegistry.for_library(library)
-    tid = registry.resolve("舊", "T", create=True)
-    reorg = LibraryReorg(library, router=FakeRouter("{}"))
-    with pytest.raises(ReorgError) as err:
-        reorg.accept(_proposal(reorg, a, frm=("舊", "T"), to=("新", "T"), rename="舊", needs_shelf="no_free_domain_code"))
-    assert err.value.code == "domain_full"
-    before = registry.file.read_text(encoding="utf-8")
-    monkeypatch.setattr(TopicRegistry, "carry", lambda *_a: (_ for _ in ()).throw(OSError("registry down")))
-    done = reorg.accept(_proposal(reorg, a, frm=("舊", "T"), to=("新", "T"), rename="舊"))
-    assert done["proposal"]["status"] == "ACCEPTED" and registry.file.read_text(encoding="utf-8") == before
-    monkeypatch.undo()
-    monkeypatch.setattr(check, "Library", lambda ws, root: library)
-    assert check.main(["--knowledge-root", str(tmp_path)]) == 1
-    report = json.loads(capsys.readouterr().out)
-    assert report["uncarried_renames"][0]["from_id"] == tid and report["uncarried_renames"][0]["to_id"] == ""
 
 
 # -- HTTP ---------------------------------------------------------------------------------------------------------

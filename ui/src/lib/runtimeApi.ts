@@ -770,7 +770,7 @@ export async function runtimeLibraryDecide(id: string, decision: 'accept' | 'rej
   await fetchJson(`/v1/library/proposals/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: '{}' })
 }
 
-/** over_cap: proposal id -> domain_full | topic_full; those stay pending. */
+/** over_cap: proposal id -> region_full; those stay pending. */
 export async function runtimeLibraryAcceptAll(): Promise<{ accepted: LibraryProposal[]; stale: string[]; over_cap?: Record<string, string> }> {
   return fetchJson('/v1/library/proposals/accept-all', { method: 'POST', body: '{}' })
 }

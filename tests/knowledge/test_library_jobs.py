@@ -71,7 +71,7 @@ def _setup(tmp_path, router, *, workspace=WS):
 
 
 def _reply(ids):
-    return json.dumps({"proposals": [{"source_id": sid, "domain": "醫學", "topic": "護理", "title": f"T{i}"}
+    return json.dumps({"proposals": [{"source_id": sid, "new_region": "醫學", "title": f"T{i}"}
                                      for i, sid in enumerate(ids)]}, ensure_ascii=False)
 
 
