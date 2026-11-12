@@ -217,7 +217,8 @@ class KnowledgeRetriever:
                 self.store.root.resolve() == default_workspace_root().resolve())
             aliases = SourceAliasStore(persist=same_root)
         self.aliases = aliases
-        #: workspace id -> source ids the Owner deleted; set by SaiCore from the Library. Never retrieved.
+        #: workspace id -> source ids the Owner deleted and the keys only they carry; set by SaiCore
+        #: from the Library. Never retrieved.
         self.withdrawn: Optional[Callable[[str], set[str]]] = None
 
     def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:

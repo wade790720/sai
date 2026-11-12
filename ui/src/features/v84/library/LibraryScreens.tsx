@@ -509,8 +509,14 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [deleteFailed, setDeleteFailed] = useState(false)
   const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
   const deleteCancel = useRef<HTMLButtonElement>(null)
+  const deleteOpen = useRef<HTMLButtonElement>(null)
+  const deleteWasOpen = useRef(false)
   const { notePage } = lib
-  useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
+  // Focus goes to 取消 when the confirmation opens, and back to 刪除 when it closes without a delete.
+  useEffect(() => {
+    if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
+    else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
+  }, [deleteImpact])
 
   useEffect(() => {
     if (!id) return
@@ -673,7 +679,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         {refineResult && !refineResult.stale && (
           <button type="button" className="opt" data-testid="v85-open-refined" data-go={`refined:${refineResult.id}`}>{t('library.src.openRefined')}</button>
         )}
-        <button type="button" className="opt quiet" data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
+        <button type="button" className="opt quiet" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
           onClick={() => void askDelete()}>{t('library.src.delete')}</button>
       </div>
       {deleteImpact && (

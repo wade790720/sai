@@ -218,8 +218,10 @@ class Library:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()
         root = index["roots"].get(source_id, source_id)
-        return [sid for sid, row in self._current_map().items()
-                if not row.get("withdrawn") and index["roots"].get(sid, sid) == root]
+        ids = [sid for sid, row in self._current_map().items()
+               if not row.get("withdrawn") and index["roots"].get(sid, sid) == root]
+        # An activated source may have no shelf row (an older bundle, or a failed shelve at promote).
+        return ids if source_id in ids else [source_id, *ids]
 
     def delete_impact(self, source_id: str) -> Optional[dict[str, Any]]:
         """What deleting this source's document would affect. Reads only.
@@ -255,20 +257,47 @@ class Library:
         One withdrawn row per id, appended. The original's bytes, segments, claims and concepts stay on
         disk. A restore would append an Owner row without `withdrawn` for the same ids.
         """
-        impact = self.delete_impact(source_id)
-        if impact is None or impact["already_deleted"]:
-            return impact
+        # One lock across check and append, so two concurrent deletes append once.
         with self._lock:
+            impact = self.delete_impact(source_id)
+            if impact is None or impact["already_deleted"]:
+                return impact
             for sid in impact["ids"]:
                 self._append(sid, by="owner", reason="deleted", withdrawn=True)
         self._publish_archive()
         return {**impact, "deleted": impact["ids"]}
 
     def withdrawn_ids(self, workspace_id: str) -> set[str]:
-        """Ids the Owner withdrew in this Workspace. Chat retrieval leaves them out."""
+        """Ids the Owner withdrew in this Workspace."""
         if workspace_id != self.workspace_id:
             return set()
         return {sid for sid, row in self._current_map().items() if row.get("withdrawn")}
+
+    def withdrawn_refs(self, workspace_id: str) -> set[str]:
+        """Withdrawn ids plus every key (independence key, stored folder key) that only withdrawn sources carry.
+
+        Chat retrieval leaves out a source with one of these ids, and a Knowledge object whose
+        source_refs are all in this set. A key a visible source still carries is not in it.
+        """
+        if workspace_id != self.workspace_id:
+            return set()
+        rows = self._current_map()
+        gone: set[str] = set()
+        kept: set[str] = set()
+
+        def keys(sid: str, source: Any) -> set[str]:
+            meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
+            return {k for k in (sid, source_independence_key(meta, sid), str(meta.get("independence_key") or "")) if k}
+
+        for sid, row in rows.items():
+            (gone if row.get("withdrawn") else kept).update(keys(sid, self._find_source(sid)))
+        if not gone:
+            return set()
+        if self.knowledge is not None:
+            for source in self.knowledge.list_sources(scope_id=self.workspace_id):
+                if source.id not in rows:
+                    kept.update(keys(source.id, source))
+        return gone - kept
 
     def move_to_region(self, source_id: str, region_id: str) -> Optional[dict[str, Any]]:
         """The Owner moves a source: one Owner placement on the region.
@@ -486,7 +515,8 @@ class Library:
             "original_title": source.title if source is not None else source_id,
             "refs": _refs(source_id, source),
             "content_hash": meta.get("content_hash"),
-            "same_bytes_as": meta.get("same_bytes_as"),
+            # A deleted first copy is never linked.
+            "same_bytes_as": meta.get("same_bytes_as") if meta.get("same_bytes_as") and self._visible(str(meta["same_bytes_as"])) else None,
             # LIB-IDEAL-002: every version of this source, oldest first; [] when there is one.
             "revisions": self.revisions(source_id, meta),
             # Restored: this version has the bytes of that older version again.

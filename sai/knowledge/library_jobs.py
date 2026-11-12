@@ -459,7 +459,8 @@ class LibraryJobs:
         Reasons: grant_not_found, grant_wrong_purpose, grant_revoked, grant_expired,
         grant_not_covering_run, sources_changed (staging no longer holds the covered content_hash),
         calls_used_up, engine_changed (the provider is not eligible now or its egress host moved),
-        token_budget / cost_budget (this run's estimated tokens would pass the grant's cap, AUDIT-005).
+        token_budget / cost_budget (this run's estimated tokens would pass the grant's cap, AUDIT-005),
+        source_deleted (the Owner deleted the run's source).
         charge=True writes the use (one call and its token estimate for this run, once) before the
         model is asked; a refused charge writes nothing.
         """
@@ -475,6 +476,8 @@ class LibraryJobs:
             covered = next((s for s in grant.get("sources") or [] if s.get("id") == run_id), None)
             if covered is None:
                 return None, "grant_not_covering_run"
+            if f"source.ingest.{run_id}" in self.library.withdrawn_ids(self.library.workspace_id):
+                return None, "source_deleted"  # the Owner deleted it after the grant: nothing is charged or grown
             try:
                 held = activate_growth.staged_sources([run_id], staging_root=self.library.staging_root)[0]
             except ReorgError:

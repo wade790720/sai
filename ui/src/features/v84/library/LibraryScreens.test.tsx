@@ -513,6 +513,7 @@ describe('deleting a source', () => {
     expect(calls.filter((c) => c.url.endsWith('/delete')).map((c) => c.method)).toEqual(['GET'])
     await click(el.querySelector('[data-testid="v85-delete-cancel"]'))
     expect(el.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-open')
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
     await click(el.querySelector('[data-testid="v85-delete-open"]'))
     await click(el.querySelector('[data-testid="v85-delete-send"]'))
@@ -520,6 +521,19 @@ describe('deleting a source', () => {
     expect(el.querySelector('[data-testid="v85-source-deleted"]')?.textContent).toContain('已刪除「SPEC.yaml」。原件仍在磁碟上。')
     expect(el.querySelector('[data-testid="v85-source-deleted"] [data-go="doc:lib"]')).toBeTruthy()
     expect(lib.refresh).toHaveBeenCalled()
+  })
+
+  it('closes on Escape, writes nothing and returns the focus to 刪除', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await click(el.querySelector('[data-testid="v85-delete-open"]'))
+    const confirm = el.querySelector('[data-testid="v85-delete-confirm"]')
+    expect(confirm?.textContent).toContain('對話也不再引用它')
+    await act(async () => { confirm?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(el.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-open')
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
   })
 })
 

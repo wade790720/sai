@@ -530,6 +530,13 @@ class CollectionService:
         """
         found: list[tuple[str, str, dict[str, str]]] = []
         revisions: list[tuple[int, str, str, dict[str, Any]]] = []
+        # A deleted source is no first copy and no earlier revision: a later import is a new document.
+        gone: set[str] = set()
+        if self.library is not None:
+            try:
+                gone = self.library.withdrawn_ids(workspace_id)
+            except Exception:  # a library failure never fails a stage
+                _log.exception("library read before stage failed")
         for path in sorted((self.root / "state").glob("*.json")):
             try:
                 state = json.loads(path.read_text(encoding="utf-8"))
@@ -542,6 +549,8 @@ class CollectionService:
             files = state.get("files") or {}
             for item in state.get("items") or []:
                 if not isinstance(item, dict) or item.get("status") != STAGED or not item.get("run_id"):
+                    continue
+                if f"source.ingest.{item['run_id']}" in gone:
                     continue
                 if item.get("same_bytes_as"):
                     continue  # a copy is never the first copy, even when two inventories share a second

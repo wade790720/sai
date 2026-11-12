@@ -123,9 +123,10 @@ class LibraryReorg:
         return latest
 
     def pending(self) -> list[dict[str, Any]]:
-        """Pending version-2 suggestions. A version-1 row loads but is never listed."""
+        """Pending version-2 suggestions. A version-1 row loads but is never listed, nor one for a deleted source."""
+        gone = self.library.withdrawn_ids(self.library.workspace_id)
         return [row for row in self._current().values()
-                if row.get("status") == PENDING and row.get("v") == PROPOSAL_VERSION]
+                if row.get("status") == PENDING and row.get("v") == PROPOSAL_VERSION and row.get("source_id") not in gone]
 
     def _rejected(self, source_id: str) -> list[dict[str, Any]]:
         return [r for r in self._current().values() if r.get("source_id") == source_id and r.get("status") == REJECTED]
@@ -263,6 +264,8 @@ class LibraryReorg:
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
         with self._lock:
+            # The catalogue may predate a delete: a deleted source gets no suggestion.
+            gone = self.library.withdrawn_ids(self.library.workspace_id)
             existing = self._current() if job_id else {}
             old_pending = {r["source_id"]: r for r in self.pending() if not (job_id and r.get("job_id") == job_id)}
             for item in parsed:
@@ -273,6 +276,9 @@ class LibraryReorg:
                 row = by_id.get(sid)
                 if row is None:
                     counts["unknown_id"] += 1
+                    continue
+                if sid in gone:
+                    counts["deleted"] = counts.get("deleted", 0) + 1
                     continue
                 if sid in seen:
                     counts["repeat"] += 1
