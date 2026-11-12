@@ -218,24 +218,20 @@ class Library:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()
         rows = self._current_map()
+        # An activated source may have no shelf row (an older bundle, or a failed shelve at promote).
+        # The index does not know it, so its root comes from the same rule the index uses.
+        unshelved = [s for s in self.knowledge.list_sources(scope_id=self.workspace_id)
+                     if s.id not in rows and self._belongs(s)] if self.knowledge is not None else []
 
-        def root_of(sid: str) -> str:
+        def root_of(sid: str, source: Any) -> str:
             if sid in index["roots"]:
                 return index["roots"][sid]
-            # No shelf row: the index does not know it, so read the root from its own metadata.
-            meta = getattr(self._find_source(sid), "metadata", None) or {}
-            first = str(meta.get("same_bytes_as") or sid)
-            if first in index["roots"]:
-                return index["roots"][first]
-            first_meta = meta if first == sid else (getattr(self._find_source(first), "metadata", None) or {})
-            return str(first_meta.get("lineage") or first)
+            return self._root(sid, getattr(source, "metadata", None) or {}, rows)
 
-        root = root_of(source_id)
+        given = next((s for s in unshelved if s.id == source_id), None)
+        root = root_of(source_id, given if given is not None else self._find_source(source_id))
         ids = [sid for sid, row in rows.items() if not row.get("withdrawn") and index["roots"].get(sid, sid) == root]
-        # An activated source may have no shelf row (an older bundle, or a failed shelve at promote).
-        if self.knowledge is not None:
-            ids += [s.id for s in self.knowledge.list_sources(scope_id=self.workspace_id)
-                    if s.id not in rows and s.id not in ids and self._belongs(s) and root_of(s.id) == root]
+        ids += [s.id for s in unshelved if s.id not in ids and root_of(s.id, s) == root]
         return ids if source_id in ids else [source_id, *ids]
 
     def delete_impact(self, source_id: str) -> Optional[dict[str, Any]]:
@@ -622,12 +618,14 @@ class Library:
         revision_of: dict[str, int] = {}
         # Keyed in the order each source was first recorded. A deleted document takes no slot, so a
         # later import of the same bytes is shown, not hidden behind it.
-        shelves = {sid: row for sid, row in self._current_map().items() if not row.get("withdrawn")}
+        current = self._current_map()
+        shelves = {sid: row for sid, row in current.items() if not row.get("withdrawn")}
+        metas: dict[str, dict[str, Any]] = {}
         for order, sid in enumerate(shelves):
             source = self._find_source(sid)
             if source is None:
                 continue
-            meta = getattr(source, "metadata", None) or {}
+            meta = metas[sid] = getattr(source, "metadata", None) or {}
             first = str(meta.get("same_bytes_as") or sid)
             firsts[sid] = first
             lineage_of[sid] = str(meta.get("lineage") or sid)
@@ -649,7 +647,7 @@ class Library:
         rank: dict[str, int] = {}
         copies_of: dict[str, list[str]] = {}
         for sid, first in firsts.items():
-            roots[sid] = lineage_of.get(first, first)
+            roots[sid] = self._root(sid, metas[sid], current, lineage_of)
             rank[sid] = revision_of.get(first, 1)
             if first != sid:
                 copies_of.setdefault(first, []).append(sid)
@@ -657,6 +655,21 @@ class Library:
                  "copies_of": copies_of}
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
+
+    def _root(self, sid: str, meta: dict[str, Any], rows: dict[str, dict[str, Any]],
+              lineage_of: Optional[dict[str, str]] = None) -> str:
+        """The document root of `sid`: the lineage of the first copy it has the same bytes as.
+
+        A withdrawn first copy is its own root, so a copy of it never joins the first copy's chain.
+        The one rule for shelved ids (the index) and activated ids without a shelf row.
+        """
+        first = str(meta.get("same_bytes_as") or sid)
+        if (rows.get(first) or {}).get("withdrawn"):
+            return first
+        if lineage_of and first in lineage_of:
+            return lineage_of[first]
+        first_meta = meta if first == sid else (getattr(self._find_source(first), "metadata", None) or {})
+        return str(first_meta.get("lineage") or first)
 
     def segments(self, source_id: str) -> list[Any]:
         """The source's segments: active ones, else the staged segments.jsonl (same checks as _text)."""

@@ -158,21 +158,27 @@ def test_an_activated_source_without_a_shelf_row_is_really_deleted(tmp_path: Pat
     assert _keys(retriever, "現金流是什麼") == set()
 
 
-def _linked_library(tmp_path: Path) -> tuple[Library, KnowledgeRetriever]:
-    """source.lunch is a same-bytes copy of source.cash and source.k8s its next version; only source.cash is shelved."""
+CASH_LINKS = {"source.lunch": {"same_bytes_as": "source.cash"}, "source.k8s": {"lineage": "source.cash", "revision": 2}}
+
+
+def _linked_library(tmp_path: Path, links: dict = CASH_LINKS,
+                    shelved: tuple = ("source.cash",)) -> tuple[Library, KnowledgeRetriever]:
+    """Sources linked by `links` metadata; only `shelved` get a shelf row.
+
+    Default: source.lunch is a same-bytes copy of source.cash and source.k8s its next version."""
     import yaml
 
     root = build_workspace(tmp_path / "ws")
     path = root / WS / "bundle.eval.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    links = {"source.lunch": {"same_bytes_as": "source.cash"}, "source.k8s": {"lineage": "source.cash", "revision": 2}}
     for source in data["sources"]:
         if source["id"] in links:
             source["metadata"] = {**(source.get("metadata") or {}), **links[source["id"]]}
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     store = WorkspaceKnowledgeStore(persist_dir=root)
     library = Library(WS, root=tmp_path / "k", knowledge=store, staging_root=tmp_path / "s")
-    library.add("source.cash")
+    for sid in shelved:
+        library.add(sid)
     retriever = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
     retriever.withdrawn = library.withdrawn_refs
     return library, retriever
@@ -187,6 +193,30 @@ def test_a_copy_or_version_without_a_shelf_row_goes_with_its_document(tmp_path: 
     assert all(library.page(sid) is None for sid in linked)
     assert library.withdrawn_refs(WS) >= linked
     assert _keys(retriever, "Kubernetes") == set()
+
+
+CHAIN = {"source.k8s": {"lineage": "source.react", "revision": 2}, "source.pg": {"lineage": "source.react", "revision": 3}}
+
+
+def test_a_copy_of_a_withdrawn_version_is_its_own_document(tmp_path: Path):
+    library, _retriever = _linked_library(tmp_path, {**CHAIN, "source.lunch": {"same_bytes_as": "source.k8s"}},
+                                          ("source.react", "source.k8s", "source.pg"))
+    library.withdraw("source.k8s", reason="reclassified_personal")
+    assert library.delete_impact("source.lunch")["ids"] == ["source.lunch"]
+    assert set(library.delete_impact("source.react")["ids"]) == {"source.react", "source.pg"}
+    library.delete("source.react")
+    assert library.page("source.lunch") is not None
+
+
+@pytest.mark.parametrize("target", ["source.lunch", "source.k8s"])
+def test_a_shelved_copy_of_an_unshelved_version_goes_with_it(tmp_path: Path, target: str):
+    library, _retriever = _linked_library(tmp_path, {"source.k8s": CHAIN["source.k8s"],
+                                                     "source.lunch": {"same_bytes_as": "source.k8s"}},
+                                          ("source.react", "source.lunch"))
+    linked = {"source.react", "source.k8s", "source.lunch"}
+    assert set(library.delete_impact(target)["ids"]) == linked
+    library.delete(target)
+    assert all(library.page(sid) is None for sid in linked)
 
 
 def test_a_withdrawn_first_copy_is_not_linked_from_its_copy(tmp_path: Path):
