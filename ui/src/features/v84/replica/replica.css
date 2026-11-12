@@ -373,8 +373,24 @@
 .v84r .dist.forming .dsub{fill:var(--attn)}
 .v84r #map.lv-district .dist:not(.foc){opacity:calc(var(--att,1) * .28)}
 .v84r #map.lv-district .intake{opacity:.25}
-.v84r .sats{opacity:0;pointer-events:none;transition:opacity .35s}
-.v84r #map.lv-district .dist.foc .sats{opacity:1;pointer-events:auto}
+.v84r .sats .top{opacity:0;pointer-events:none;transition:opacity .35s}
+.v84r #map.lv-district .dist.foc .sats .top,.v84r #map.lv-district .sats .top.far{opacity:1;pointer-events:auto}
+/* A cross-region link's ends show as dots on the whole map; their names wait for the region to open. */
+.v84r #map.lv-city .sats .top.lk{opacity:1}
+.v84r #map.lv-city .sats .top.lk .tlb,.v84r #map.lv-city .sats .top.lk .tline{display:none}
+.v84r .top.rf .td{stroke:var(--teal);stroke-opacity:.9}
+.v84r .top.stale .td{stroke-dasharray:2 2}
+/* 連結: a confirmed relation is a solid line; any other is a hypothesis, dashed and fainter. Cross-region links show
+   on the whole map; a link inside a region shows when that region is open. */
+.v84r .clink{opacity:0;pointer-events:none;transition:opacity .3s}
+.v84r #map.lv-city .clink.x,.v84r .clink.on,.v84r .clink.hl{opacity:1;pointer-events:auto;cursor:pointer}
+.v84r .clink .khit{fill:none;stroke:transparent;stroke-width:12px;vector-effect:non-scaling-stroke}
+.v84r .clink .kl{fill:none;stroke:var(--accent);stroke-opacity:.8;stroke-width:1.4px;vector-effect:non-scaling-stroke}
+.v84r .clink.x .kl{stroke:var(--teal)}
+.v84r .clink.hyp .kl{stroke-opacity:.38;stroke-dasharray:5 4}
+.v84r .clink:hover .kl,.v84r .clink.hl .kl{stroke-opacity:1;stroke-width:2.4px}
+.v84r #map.tl .clink{display:none}
+.v84r #mapside .bl.hyp i{background:repeating-linear-gradient(90deg,var(--t2) 0 4px,transparent 4px 7px)!important;opacity:.7}
 .v84r .tline{stroke:var(--accent);stroke-opacity:.25;stroke-width:1;vector-effect:non-scaling-stroke}
 .v84r .top .hit{fill:transparent}
 .v84r .top .td{fill:var(--surface2);stroke:var(--accent);stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke}

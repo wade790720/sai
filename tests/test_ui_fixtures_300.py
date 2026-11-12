@@ -49,13 +49,16 @@ def _counts(root: Path, monkeypatch) -> dict:
         tree = _get(base, "/v1/library")
         sources = _get(base, "/v1/library/sources")
         threads = _get(base, "/v1/conversations?limit=500")
-        graph = _get(base, "/v1/world/graph")["graph"]["metadata"]
+        full = _get(base, "/v1/world/graph")["graph"]
+        graph, kinds = full["metadata"], [n.get("kind") for n in full["knowledge_nodes"]]
         return {"domains": len(tree["groups"]) - 1, "sources": sources["count"], "threads": threads["count"],
                 "context": len(core.personal_context.list_active(limit=500)),
                 "candidates": sum(i.lifecycle == "CANDIDATE" for i in core.personal_context.list_active(limit=500)),
                 "world_domains": graph["domain_count"],
                 "placements": graph["placement_count"],
-                "concepts": graph["knowledge_node_count"],
+                "concepts": kinds.count("CONCEPT"),
+                "relations": kinds.count("RELATION"),
+                "refined": sum(1 for s in sources["sources"] if s.get("refined")),
                 "links": len(_get(base, "/v1/world/links")["links"]),
                 "unknowns": len(_get(base, "/v1/world/unknowns")["unknowns"]),
                 "claims": _get(base, "/v1/claims?scope=library&status=all")["count"],
@@ -83,7 +86,11 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     assert unplaced == 0, "every fixture source has a placement, so its region is derived and none is 未歸屬"
     assert made["versions"] == (0 if scenario == "empty" else 2 if scenario == "1m" else 4)
     assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "unknowns", "claims")},
-                   "world_domains": spec["domains"], "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"]}
+                   "world_domains": spec["domains"], "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"],
+                   "relations": world["relations"], "refined": made["refined"]}
+    # The star map draws links between concepts and refined documents in regions; every non-empty volume has both.
+    assert (world["cross_region_relations"] > 0) == (scenario != "empty")
+    assert (made["refined_stale"] > 0) == (scenario != "empty")
     assert (candidates > 0) == (scenario != "empty"), "every non-empty volume holds CANDIDATE items for the review list"
     if scenario == "10y":
         assert got["links"] > 0 and got["placements"] > got["concepts"]

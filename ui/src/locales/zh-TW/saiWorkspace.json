@@ -8,7 +8,7 @@
     "noConcepts": "（還沒有概念）",
     "bridgeMore_one": "{{name}} 等 {{count}} 個",
     "bridgeMore_other": "{{name}} 等 {{count}} 個",
-    "intake": "待歸架",
+    "intake": "新進來源",
     "intakeCount_one": "{{count}} 份新來源",
     "intakeCount_other": "{{count}} 份新來源",
     "knowledge": "知識",
@@ -32,9 +32,17 @@
     "terrainFog": "未知",
     "terrainHint": "地形 · 面積=存量 · 高度=成熟度 · 霧=還沒走到 · 拖曳移動 · 滾輪縮放 · 點山頂選取，按兩下走進去",
     "youLeft": "← 你在這邊",
-    "youBand": {"recent": "這陣子的你", "year": "今年的你", "past": "以前的你"},
+    "youBand": {
+      "recent": "這陣子的你",
+      "year": "今年的你",
+      "past": "以前的你"
+    },
     "you": "你",
-    "youLayer": { "self": "自我", "goal": "目標", "other": "其他脈絡" },
+    "youLayer": {
+      "self": "自我",
+      "goal": "目標",
+      "other": "其他脈絡"
+    },
     "youCandidate": "待確認",
     "youEmpty": "Sai 還不認識你。",
     "youStart": "寫下第一則個人脈絡 →",
@@ -48,7 +56,7 @@
     "areas_other": "{{count}} 個區域",
     "noAreas": "星圖上還沒有區域。",
     "importFirst": "到檔案庫匯入第一份來源 →",
-    "linksHeading": "領域之間的連結",
+    "linksHeading": "區域之間的連線",
     "sharedSince_one": "{{count}} 個共用概念 · {{when}} 起",
     "sharedSince_other": "{{count}} 個共用概念 · {{when}} 起",
     "helpHint": "不確定某個顏色或標記的意思？按右上角的 <b>?</b>。",
@@ -58,15 +66,24 @@
     "enter": "走進這一區 +",
     "back": "← 回到星圖",
     "area": "區域",
-    "detailsFailed": "這個領域的細節讀不到，重新整理再試一次。",
+    "detailsFailed": "這個區域的細節讀不到，重新整理再試一次。",
     "originals": "原件",
     "seeShelf": "在檔案庫看這個區域的來源",
     "shelfCount": "{{count}} 份 →",
     "conceptsHeading": "概念",
-    "topicsHeading": "主題",
-    "undrafted": "還沒提煉",
     "nameSep": "、",
-    "refined": "已提煉 {{done}}/{{total}}"
+    "stale": "過時",
+    "alsoIn": "也在 {{names}}",
+    "refinedNode": "提煉稿",
+    "refinedHeading": "提煉稿",
+    "toRefine_one": "待提煉 {{count}}",
+    "toRefine_other": "待提煉 {{count}}",
+    "crossLinks": "跨區域的連結",
+    "conceptLinks": "概念之間的連結",
+    "linksAll_one": "全部 {{count}} 條",
+    "linksAll_other": "全部 {{count}} 條",
+    "linksDrawn_one": "{{count}} 條，星圖上畫出 {{drawn}} 條。實線是你已確認的，虛線是還沒確認的假設。",
+    "linksDrawn_other": "{{count}} 條，星圖上畫出 {{drawn}} 條。實線是你已確認的，虛線是還沒確認的假設。"
   },
   "chats": {
     "yours": "你的對話",
@@ -151,8 +168,8 @@
         "desc": "成長、目標、未解決的事與連結是真資料；自動化只存下選擇，還不會動作"
       },
       "topic": {
-        "title": "主題頁",
-        "desc": "描述與來源是真資料；版本與主張連到檔案庫的主題頁"
+        "title": "概念頁",
+        "desc": "描述與來源是真資料；主張連到檔案庫的區域頁"
       },
       "tour": {
         "title": "第一次導覽",
@@ -254,19 +271,19 @@
     "i_scan": "掃描檔裡沒有文字層。要讀它，需要 OCR，之後可以在設定裡打開。",
     "lgrowc": "這是唯一會把內容送出這台電腦的步驟，所以一定先問你。只啟用、不長知識，也完全沒問題。",
     "ljob": "整理是一個有授權的工作：只送到上面寫的服務，呼叫模型的次數不超過同意時寫的上限。每完成一批就列出那一批的建議；你接受的才會動。",
-    "topicReal": "<b>真資料</b> 描述與來源來自你的知識庫。版本與主張在檔案庫的主題頁。"
+    "topicReal": "<b>真資料</b> 描述與來源來自你的知識庫。主張在檔案庫的區域頁。"
   },
   "growth": {
     "unread": "讀不到每日紀錄，暫時不能回看。",
     "none": "還沒有每日紀錄。星圖開著的每一天，Sai 會留下一份。",
     "since": "從 {{date}} 開始記錄。再過一天，就能回看星圖怎麼長。",
-    "domains_one": "{{count}} 個領域",
-    "domains_other": "{{count}} 個領域",
-    "links_one": "{{count}} 條連結",
-    "links_other": "{{count}} 條連結",
+    "domains_one": "{{count}} 個區域",
+    "domains_other": "{{count}} 個區域",
+    "links_one": "{{count}} 條連線",
+    "links_other": "{{count}} 條連線",
     "sized": " · 大小是當天記錄的概念數",
-    "off_one": " · 未分類與星系不在每日紀錄，先不畫（{{count}} 個）",
-    "off_other": " · 未分類與星系不在每日紀錄，先不畫（{{count}} 個）",
+    "off_one": " · 未歸屬不在每日紀錄，先不畫（{{count}} 個）",
+    "off_other": " · 未歸屬不在每日紀錄，先不畫（{{count}} 個）",
     "play": "播放",
     "stop": "停止",
     "aria": "星圖的時間軸",
@@ -307,8 +324,8 @@
     "saiCan": "Sai 在這裡可以",
     "autoFailed": "沒有存成，再按一次。",
     "autoSaved": "已存下你的選擇。目前還沒有任何功能照它動作。",
-    "nudge_one": "過去 30 天這個領域有 {{count}} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？",
-    "nudge_other": "過去 30 天這個領域有 {{count}} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？",
+    "nudge_one": "過去 30 天這個區域有 {{count}} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？",
+    "nudge_other": "過去 30 天這個區域有 {{count}} 次整理（合併概念）。要讓 Sai 以後「做了再告訴我」嗎？",
     "nudgeYes": "好，做了再告訴我",
     "nudgeNo": "維持只建議"
   },
@@ -355,18 +372,19 @@
     "here": "在這裡"
   },
   "pal": {
-    "topic": "主題 · {{name}}",
     "originals": "所有原件",
     "doc": "文件",
     "none": "找不到。試試別的字。",
     "source": "來源 · {{where}}",
-    "placeholder": "找區域、主題、來源…"
+    "placeholder": "找區域、概念、來源…",
+    "concept": "概念 · {{name}}",
+    "refined": "提煉稿 · {{name}}"
   },
   "crumb": {
     "selected": "{{name}} · 已選取",
     "zoomLevels": "− / + 縮放層級",
     "select": "選取",
-    "topic": "主題",
+    "topic": "概念",
     "startHere": "從這裡開始探索"
   },
   "todo": "這一塊還沒做",
@@ -496,7 +514,7 @@
     "penDesc": "Sai 推論的，你還沒確認",
     "whenTitle": "什麼時候會出現",
     "starWhen": "有第一個區域",
-    "links": "連結線",
+    "links": "區域之間的連線",
     "linksWhen": "你第一次把兩個區域想在一起",
     "redConflict": "紅色矛盾",
     "redWhen": "第一次發現兩份來源說法相反",
@@ -511,5 +529,43 @@
     "keys1": "− + 縮放 · ⌘K 搜尋 · ",
     "keysWeekly": "R 週回顧 · ",
     "keys2": "T 深淺色 · ? 這一頁 · Esc 關閉"
+  },
+  "link": {
+    "over": "連結",
+    "cross": "跨區域",
+    "hypNote": "這條連結還沒有人確認。Sai 在成長時寫下它，它可能是錯的。",
+    "basis": "依據",
+    "noNotes": "這條連結沒有寫下理由。看兩端的說明再決定。",
+    "sources": "來源",
+    "reject": "拒絕這條連結",
+    "rejectFailed": "沒有拒絕成功，連結還在。再試一次。",
+    "close": "關閉",
+    "type": {
+      "MENTIONS": "提到",
+      "DEFINES": "定義",
+      "SUPPORTS": "支持",
+      "CONTRADICTS": "矛盾",
+      "QUALIFIES": "限定",
+      "USES": "使用",
+      "CITES": "引用",
+      "DERIVED_FROM": "衍生自",
+      "ABOUT": "關於",
+      "PART_OF": "屬於",
+      "GENERALIZES": "概括",
+      "SPECIALIZES": "細化",
+      "APPLIES_TO": "適用於",
+      "ANALOGOUS_TO": "類比",
+      "RELATED_TO": "相關"
+    },
+    "status": {
+      "CONFIRMED": "你已確認",
+      "VERIFIED": "已驗證",
+      "SUPPORTED": "有依據",
+      "INFERRED": "推論",
+      "HYPOTHESIZED": "假設",
+      "WEAK": "薄弱",
+      "DISPUTED": "有爭議",
+      "UNKNOWN": "不明"
+    }
   }
 }

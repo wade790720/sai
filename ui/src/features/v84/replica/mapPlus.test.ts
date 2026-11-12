@@ -56,7 +56,6 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   library: {
     mount: (_el, route) => { mounted = { view: route.view, shelf: route.shelf } },
     crumbs: () => [],
-    domainShelf: () => null,
     palette: () => [],
     staged: () => 0,
   },
@@ -67,7 +66,7 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
 })
 
 const region = (concepts: { id: string; label: string; n: number }[]): ReplicaAdapter['domains'] =>
-  [{ id: 'dom_sai', label: 'Sai', count: 4, unit: 'sources', concepts: concepts.map((c) => ({ kind: 'concept' as const, ...c })) }]
+  [{ id: 'dom_sai', label: 'Sai', count: 4, concepts: concepts.map((c) => ({ kind: 'concept' as const, ...c })) }]
 
 function start(domains: ReplicaAdapter['domains']) {
   handle?.destroy()

@@ -8,7 +8,7 @@
     "noConcepts": "(no concepts yet)",
     "bridgeMore_one": "{{name}} and {{count}} shared",
     "bridgeMore_other": "{{name}} and {{count}} shared",
-    "intake": "To shelve",
+    "intake": "New sources",
     "intakeCount_one": "{{count}} new source",
     "intakeCount_other": "{{count}} new sources",
     "knowledge": "Knowledge",
@@ -32,9 +32,17 @@
     "terrainFog": "Unknown",
     "terrainHint": "Terrain · area = stock · height = maturity · fog = not reached · drag · scroll to zoom · click a peak, double-click to enter",
     "youLeft": "← you are this way",
-    "youBand": {"recent": "You lately", "year": "You this year", "past": "You before"},
+    "youBand": {
+      "recent": "You lately",
+      "year": "You this year",
+      "past": "You before"
+    },
     "you": "You",
-    "youLayer": { "self": "Self", "goal": "Goals", "other": "Other context" },
+    "youLayer": {
+      "self": "Self",
+      "goal": "Goals",
+      "other": "Other context"
+    },
     "youCandidate": "waiting for you to confirm",
     "youEmpty": "Sai does not know you yet.",
     "youStart": "Write your first personal context →",
@@ -48,7 +56,7 @@
     "areas_other": "{{count}} areas",
     "noAreas": "The star map has no areas yet.",
     "importFirst": "Import your first source in the archive →",
-    "linksHeading": "Links between domains",
+    "linksHeading": "Lines between regions",
     "sharedSince_one": "{{count}} shared · since {{when}}",
     "sharedSince_other": "{{count}} shared · since {{when}}",
     "helpHint": "Not sure what a color or mark means? Press <b>?</b> at the top right.",
@@ -58,15 +66,24 @@
     "enter": "Enter this area +",
     "back": "← Back to the star map",
     "area": "Area",
-    "detailsFailed": "Could not read this domain's details. Refresh and try again.",
+    "detailsFailed": "Could not read this region's details. Refresh and try again.",
     "originals": "Originals",
     "seeShelf": "See this region's sources in the archive",
     "shelfCount": "{{count}} →",
     "conceptsHeading": "Concepts",
-    "topicsHeading": "Topics",
-    "undrafted": "Not distilled yet",
     "nameSep": ", ",
-    "refined": "Refined {{done}}/{{total}}"
+    "stale": "out of date",
+    "alsoIn": "also in {{names}}",
+    "refinedNode": "refined document",
+    "refinedHeading": "Refined documents",
+    "toRefine_one": "{{count}} to refine",
+    "toRefine_other": "{{count}} to refine",
+    "crossLinks": "Links across regions",
+    "conceptLinks": "Links between concepts",
+    "linksAll_one": "All {{count}}",
+    "linksAll_other": "All {{count}}",
+    "linksDrawn_one": "{{count}} link, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
+    "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses."
   },
   "chats": {
     "yours": "Your conversations",
@@ -151,8 +168,8 @@
         "desc": "Growth, goals, unsettled items, and links are real data. Automation only saves your choice and does not act yet"
       },
       "topic": {
-        "title": "Topic page",
-        "desc": "The description and sources are real data. Versions and claims link to the archive's topic page"
+        "title": "Concept page",
+        "desc": "Description and sources are real data; claims link to the archive's region page"
       },
       "tour": {
         "title": "First tour",
@@ -254,19 +271,19 @@
     "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
     "lgrowc": "This is the only step that sends content off this computer, so I always ask first. Activating without growing Knowledge is fine too.",
     "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
-    "topicReal": "<b>Real data</b>  The description and sources come from your Knowledge. Versions and claims are on the archive's topic page."
+    "topicReal": "<b>Real data</b>  The description and sources come from your Knowledge. Claims are on the archive's region page."
   },
   "growth": {
     "unread": "Could not read the daily records, so you cannot look back for now.",
     "none": "No daily records yet. Sai keeps one for each day the star map is open.",
     "since": "Recording since {{date}}. After one more day you can look back at how the star map grew.",
-    "domains_one": "{{count}} domain",
-    "domains_other": "{{count}} domains",
+    "domains_one": "{{count}} region",
+    "domains_other": "{{count}} regions",
     "links_one": "{{count}} link",
     "links_other": "{{count}} links",
     "sized": " · Size is the concept count recorded that day",
-    "off_one": " · Unplaced items and galaxies are not in the daily record, so they are not drawn ({{count}})",
-    "off_other": " · Unplaced items and galaxies are not in the daily record, so they are not drawn ({{count}})",
+    "off_one": " · Unplaced items are not in the daily record, so they are not drawn ({{count}})",
+    "off_other": " · Unplaced items are not in the daily record, so they are not drawn ({{count}})",
     "play": "Play",
     "stop": "Stop",
     "aria": "Star map timeline",
@@ -307,8 +324,8 @@
     "saiCan": "Here Sai can",
     "autoFailed": "Not saved. Press it again.",
     "autoSaved": "Your choice is saved. No feature acts on it yet.",
-    "nudge_one": "This domain was tidied {{count}} time in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
-    "nudge_other": "This domain was tidied {{count}} times in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
+    "nudge_one": "This region was tidied {{count}} time in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
+    "nudge_other": "This region was tidied {{count}} times in the past 30 days (merged concepts). Should Sai \"do it, then tell you\" from now on?",
     "nudgeYes": "Yes, do it and tell me",
     "nudgeNo": "Keep it to suggestions"
   },
@@ -355,18 +372,19 @@
     "here": "Here"
   },
   "pal": {
-    "topic": "Topic · {{name}}",
     "originals": "All originals",
     "doc": "Document",
     "none": "Nothing found. Try other words.",
     "source": "Source · {{where}}",
-    "placeholder": "Find areas, topics, sources…"
+    "placeholder": "Find regions, concepts, sources…",
+    "concept": "Concept · {{name}}",
+    "refined": "Refined document · {{name}}"
   },
   "crumb": {
     "selected": "{{name}} · selected",
     "zoomLevels": "− / + zoom level",
     "select": "Selected",
-    "topic": "Topic",
+    "topic": "Concept",
     "startHere": "Start exploring from here"
   },
   "todo": "Not built yet",
@@ -511,5 +529,43 @@
     "keys1": "− + zoom · ⌘K search ·",
     "keysWeekly": "R weekly review ·",
     "keys2": "T dark or light · ? this page · Esc close"
+  },
+  "link": {
+    "over": "Link",
+    "cross": "across regions",
+    "hypNote": "Nobody has confirmed this link. Sai wrote it while growing, and it may be wrong.",
+    "basis": "Basis",
+    "noNotes": "No reason was written for this link. Read both ends before you decide.",
+    "sources": "Sources",
+    "reject": "Reject this link",
+    "rejectFailed": "The rejection did not go through, so the link stays. Try again.",
+    "close": "Close",
+    "type": {
+      "MENTIONS": "mentions",
+      "DEFINES": "defines",
+      "SUPPORTS": "supports",
+      "CONTRADICTS": "contradicts",
+      "QUALIFIES": "qualifies",
+      "USES": "uses",
+      "CITES": "cites",
+      "DERIVED_FROM": "derived from",
+      "ABOUT": "about",
+      "PART_OF": "part of",
+      "GENERALIZES": "generalizes",
+      "SPECIALIZES": "specializes",
+      "APPLIES_TO": "applies to",
+      "ANALOGOUS_TO": "analogous to",
+      "RELATED_TO": "related to"
+    },
+    "status": {
+      "CONFIRMED": "confirmed by you",
+      "VERIFIED": "verified",
+      "SUPPORTED": "supported",
+      "INFERRED": "inferred",
+      "HYPOTHESIZED": "hypothesis",
+      "WEAK": "weak",
+      "DISPUTED": "disputed",
+      "UNKNOWN": "unknown"
+    }
   }
 }

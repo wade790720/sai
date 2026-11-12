@@ -23,8 +23,12 @@ const MOCK=!!ADAPT.mock;
 const RID={};
 const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
-/* A shelf copied onto a concept must not open the library topic. Missing kind keeps the shelf-presence route. */
-function __topicTuple(c){if(c.kind==='concept')return ['rc_'+c.id,c.label,c.n,'',0,0];if(c.kind==='topic')return ['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n];return c.shelf?['rs_'+c.shelf,c.label,c.n,c.shelf,c.refinedDone||0,c.refinedTotal||c.n]:['rc_'+c.id,c.label,c.n,'',0,0]}
+/* A node is [key, label, n, refined id, concept id, note]: a concept (opens its page) or a refined document (opens it in the
+   Library). A concept placed in two regions is drawn in each; the copy in its home region keeps the plain key (else the first
+   copy drawn), so a route by concept id opens it where it lives. */
+const __KEYS=new Set();
+function __topicTuple(c,i,homed){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
+ const k='rc_'+c.id,key=c.home||(!homed.has(c.id)&&!__KEYS.has(k))?k:k+'~'+i;__KEYS.add(key);return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
 function __count(v){return typeof v==='number'&&isFinite(v)?v:null}
 /* Listed children are topics and candidates. They are never a stand-in for a missing count. */
 /* Unknown stock is not a measured zero, and a partial concept count must not size the circle. */
@@ -40,9 +44,10 @@ function __applyReal(DIST,mk){
  const rows=ADAPT.domains||[];
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
- rows.forEach((r,i)=>{RID[r.id]='r_'+i;const unit=r.unit==='sources'?'sources':'concepts';const topics=r.concepts.length?r.concepts.map(__topicTuple):(unit==='sources'?[]:[['re_'+i,T('map.noConcepts'),0,'']]);
+ const homed=new Set(rows.flatMap(r=>r.concepts.filter(c=>c.home).map(c=>c.id)));
+ rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,i,homed));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
-  DIST.push(mk({id:'r_'+i,l:r.label,shelf:r.shelfLabel||'',ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,unit,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
+  DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
 function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
@@ -50,7 +55,7 @@ function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc
 ${__realTopicShelves(c)}`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
 function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
-function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、概念數與概念、連結線、未知的邊界、待歸架、你這一側、軌道距離（關係深度）、地形。</p>`
+function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、來源數、待提煉、概念與提煉稿、概念之間的連結、區域之間的連線、未知的邊界、新進來源、你這一側、軌道距離（關係深度）、地形。</p>`
  +`<div class="v84r-mockblock" data-mock="進度弧">${MOCK?`<p class="v84r-status">${MK} 進度弧。</p>`:`<p class="v84r-todo">${T('todo')}</p>`}</div>`}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
@@ -78,7 +83,7 @@ __applyReal(DIST,mk);
    three bands by the claim's date (這陣子, 今年, 以前), nearest first. Inside a band confirmed claims come first, then
    newest. Every node keeps a slot at least YOU_GAP wide on its ring, and rings are YOU_GAP apart, so no two nodes
    touch however many claims there are; a full band pushes the next band outward. The wedges stay out of the lower
-   left, where 待歸架 grows. */
+   left, where 新進來源 grows. */
 const YOU_LAYERS=['self','goal','other'],YOU_SPAN=[165,285],YOU_R0=170,YOU_GAP=46,YOU_BAND_GAP=110,YOU_BAND_DAYS=[30,365],YOU_RINGS=[];
 function youBand(at){const t=Date.parse(at),age=isNaN(t)?0:(Date.now()-t)/864e5;return age<=YOU_BAND_DAYS[0]?0:age<=YOU_BAND_DAYS[1]?1:2}
 function youNodes(claims){const groups=YOU_LAYERS.map(l=>claims.filter(c=>c.layer===l)).filter(g=>g.length);
@@ -101,11 +106,22 @@ const BRIDGES=(ADAPT.links||[]).filter(l=>RID[l.a]&&RID[l.b]).sort((x,y)=>y.coun
   concepts0:l.concepts[0]?l.concepts[0].label:'',l:''})).map(b=>{b.l=bridgeLabel(b);return b});
 const ALL=DIST.concat(YOU_SIDE);
 const D=id=>ALL.find(d=>d.id===id);
-const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,shelf:t[3]||''}}
-function topicSat(t){return t[3]?`${t[1]} · ${t[2]} · ${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}`:`${t[1]} · ${t[2]}`}
-/* Every way into a map node (click, wheel, +, link, history) routes here, by node id: a Library topic opens its shelf, a concept opens its own page.
-   FT keeps the last opened node, so + re-enters it and - from its shelf goes back to its domain. */
-function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.shelf)return libOpen('shelf',top.shelf);return enter?enter():go('topic')}
+const TOP={};for(const d of ALL){for(const t of d.topics)TOP[t[0]]={id:t[0],l:t[1],n:t[2],d:d.id,rf:t[3]||'',cid:t[4]||''}}
+function topicSat(t){return [t[1],t[3]?T('map.refinedNode'):t[2],t[5]].filter(x=>x!=='').join(' · ')}
+/* Every way into a map node (click, wheel, +, link, history) routes here, by node id: a refined document opens in the Library, a concept opens its own page.
+   FT keeps the last opened node, so + re-enters it and - from a refined document goes back to its region. */
+function openMapped(id,enter){const top=TOP[id];if(!top)return;FT=id;FD=top.d;if(top.rf)return libOpen('refined',top.rf);return enter?enter():go('topic')}
+/* 連結: existing relations between concepts. An end is the copy drawn in that end's home region, else any drawn copy.
+   At most LINK_CAP are drawn, cross-region first, so a heavy map stays readable; the side panel counts the rest. */
+const LINK_CAP=150,NODE={};for(const d of DIST)for(const t of d.topics)if(t[4]){NODE[d.rid+'|'+t[4]]=t[0];if(!NODE['*|'+t[4]])NODE['*|'+t[4]]=t[0]}
+const KALL=(ADAPT.conceptLinks||[]).map(l=>({...l,a:NODE[l.fromRegion+'|'+l.from]||NODE['*|'+l.from],b:NODE[l.toRegion+'|'+l.to]||NODE['*|'+l.to]}));
+const KLINKS=KALL.filter(k=>k.a&&k.b&&k.a!==k.b).slice(0,LINK_CAP);
+const KEND=new Set(KLINKS.filter(k=>k.cross).flatMap(k=>[k.a,k.b]));
+let LSEL=null;
+const kLive=()=>KALL.filter(k=>!k.gone);
+const linkType=k=>T('link.type.'+k.type,{defaultValue:k.type});
+const linkStatus=k=>k.confirmed?T('link.status.CONFIRMED'):T('link.status.'+k.status,{defaultValue:k.status});
+const linkRow=k=>`<li data-k="${esc(k.id)}"><span class="bl${k.confirmed?'':' hyp'}"><i></i>${esc(k.fromLabel)} → ${esc(k.toLabel)}</span><span>${esc(linkType(k))} · ${esc(linkStatus(k))}</span></li>`;
 const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
@@ -268,7 +284,7 @@ const NOTES={
  letter:()=>[],
  review:()=>wkNotes(),
  self:()=>[]};
-function topicNotes(){return FT.startsWith('rc_')?[{f:'srcs',h:T('note.topicReal')}]:[]}
+function topicNotes(){return TOP[FT]?.cid?[{f:'srcs',h:T('note.topicReal')}]:[]}
 function renderNotes(w){const T=w==='topic',a=T?$('#tdoc'):$('#doc'),m=T?$('#tmargin'):$('#margin');
  const list=T?topicNotes():NOTES[DOC]();
  $$('.note',m).forEach(x=>x.remove());
@@ -280,8 +296,8 @@ function align(a,m){const top=el=>{let y=0,e=el;while(e&&e!==a){y+=e.offsetTop;e
  for(const o of os){const y=Math.max(o.y,last+14);o.n.style.top=y+'px';last=y+o.n.offsetHeight}}
 function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMount();if(DOC==='self')ADAPT.self.mount($('#v84self'));renderNotes('doc');markTL()}
 
-/* ───────── 主題頁 ───────── */
-function topicHTML(){const t=TOP[FT],d=D(t.d);if(FT.startsWith('rc_')){const c=ADAPT.concept(FT.slice(3));if(c)return __realTopic(c,d)}
+/* ───────── 概念頁 ───────── */
+function topicHTML(){const t=TOP[FT],d=D(t.d);if(t.cid){const c=ADAPT.concept(t.cid);if(c)return __realTopic(c,d)}
  return `<div class="over">${T('topic.overEmpty')} ${d.real?REAL():''}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
 function renderMini(){const t=TOP[FT],d=D(t.d),list=DIST;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const q of list){x0=Math.min(x0,q.x-q.r);y0=Math.min(y0,q.y-q.r);x1=Math.max(x1,q.x+q.r);y1=Math.max(y1,q.y+q.r)}
@@ -312,7 +328,7 @@ function buildMap(){
  const defs=el('defs',{});SV.insertBefore(defs,WORLD);
  defs.innerHTML=`<radialGradient id="og" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e4ddff"/><stop offset=".3" stop-color="#a596ff"/><stop offset=".75" stop-color="#5141c4"/><stop offset="1" stop-color="#2b2273"/></radialGradient>
 <radialGradient id="og2"><stop offset=".45" stop-color="#8f7dff" stop-opacity=".28"/><stop offset="1" stop-color="#8f7dff" stop-opacity="0"/></radialGradient>`;
- const gO=el('g',{},WORLD),gS=el('g',{},WORLD),gB=el('g',{},WORLD),gD=el('g',{id:'gdist'},WORLD),gH=el('g',{},WORLD);el('g',{id:'fx'},WORLD);
+ const gO=el('g',{},WORLD),gS=el('g',{},WORLD),gB=el('g',{},WORLD),gK=el('g',{id:'gk'},WORLD),gD=el('g',{id:'gdist'},WORLD),gH=el('g',{},WORLD);el('g',{id:'fx'},WORLD);
  ORBL=[];ORBITS.forEach(([r],i)=>{el('path',{d:arcPath(r,-86,86),class:'orbit'},gO);const a=-87*Math.PI/180;const t=el('text',{x:(Math.cos(a)*r-8).toFixed(1),y:(Math.sin(a)*r*.92-10).toFixed(1),class:'orbl','text-anchor':'end'},gO);t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i]);ORBL.push(t)})
  el('text',{x:330,y:-360,class:'cap','data-i18n':'map.knowledge'},gO);
  el('line',{x1:YOU.x,y1:0,x2:0,y2:0,class:'spoke main'},gS);
@@ -331,9 +347,11 @@ function buildMap(){
   const sg=el('g',{class:'sats'},g),n=d.topics.length,spread=Math.min(150,40*(n-1));
   d.topics.forEach((t,i)=>{const a=(d.ang+(n===1?0:-spread/2+i*spread/(n-1)))*Math.PI/180,dist=d.r+(n>6?48+(i%2)*34:60),lx=Math.cos(a)*dist,ly=Math.sin(a)*dist,tr=4+Math.sqrt(t[2])*1.1;
    TOP[t[0]].lx=lx;TOP[t[0]].ly=ly;
-   const tg=el('g',{class:'top','data-t':t[0]},sg);el('line',{x1:0,y1:0,x2:lx.toFixed(1),y2:ly.toFixed(1),class:'tline'},tg);
+   const tg=TOP[t[0]].el=el('g',{class:'top'+(t[3]?' rf':'')+(t[3]&&t[5]?' stale':'')+(KEND.has(t[0])?' lk':''),'data-t':t[0]},sg);el('title',{},tg).textContent=topicSat(t);el('line',{x1:0,y1:0,x2:lx.toFixed(1),y2:ly.toFixed(1),class:'tline'},tg);
    el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:(tr+9).toFixed(1),class:'hit'},tg);el('circle',{cx:lx.toFixed(1),cy:ly.toFixed(1),r:tr.toFixed(1),class:'td'},tg);
    const left=Math.cos(a)<-.2;el('text',{x:(lx+(left?-1:1)*(tr+6)).toFixed(1),y:ly.toFixed(1),class:'tlb','text-anchor':left?'end':'start'},tg).textContent=topicSat(t)})}
+ for(const k of KLINKS){k.g=el('g',{class:'clink'+(k.cross?' x':'')+(k.confirmed?'':' hyp'),'data-k':k.id},gK);el('path',{class:'khit'},k.g);k.p=el('path',{class:'kl'},k.g);
+  el('title',{},k.g).textContent=`${k.fromLabel} → ${k.toLabel} · ${linkType(k)} · ${linkStatus(k)}`}
  const og=el('g',{class:'orb'},gH);el('circle',{r:104,fill:'url(#og2)',class:'oglow'},og);el('circle',{r:80,class:'oring'},og);el('circle',{r:57,fill:'url(#og)',class:'ocore'},og);
  el('circle',{cx:YOU.x,cy:YOU.y,r:24,class:'youhub'},gH);el('text',{x:YOU.x,y:YOU.y,class:'youl','data-i18n':'map.you'},gH);
  layout();drawIntake()}
@@ -383,7 +401,8 @@ function layout(){
  for(const d of ALL){pos(d);d.g.setAttribute('transform',`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);d.g.style.setProperty('--att',att(d).toFixed(2));
   for(const t of d.topics){TOP[t[0]].x=d.x+TOP[t[0]].lx;TOP[t[0]].y=d.y+TOP[t[0]].ly}
   if(d.sp){const h=d.side==='you'?YOU:SAI;d.sp.setAttribute('x1',h.x);d.sp.setAttribute('y1',h.y);d.sp.setAttribute('x2',d.x.toFixed(1));d.sp.setAttribute('y2',d.y.toFixed(1))}
-  if(d.sub){const sub=d.unit==='sources'?T('district.sources',{count:d.src}):(d.real?T('map.concepts',{count:d.src}):`${d.src} 則`);if(d.sub.textContent!==sub)d.sub.textContent=sub}}
+  if(d.sub){const sub=d.nsrc!=null&&!SV.classList.contains('tl')?[T('district.sources',{count:d.nsrc}),d.nsrc?T('map.toRefine',{count:d.toRefine||0}):''].filter(Boolean).join(' · '):T('map.concepts',{count:d.src});if(d.sub.textContent!==sub)d.sub.textContent=sub}}
+ for(const k of KLINKS){if(!k.g)continue;const a=TOP[k.a],b=TOP[k.b],p=`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;k.g.firstChild.setAttribute('d',p);k.p.setAttribute('d',p)}
  for(const b of BRIDGES){const a=D(b.a),c=D(b.b),mx=(a.x+c.x)/2,my=(a.y+c.y)/2,cx=mx*1.28,cy=my*1.28;
   b.p.setAttribute('d',`M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
   b.t.setAttribute('x',(.25*a.x+.5*cx+.25*c.x+10).toFixed(1));b.t.setAttribute('y',(.25*a.y+.5*cy+.25*c.y).toFixed(1))}
@@ -440,7 +459,7 @@ const monthName=m=>T('district.month',{month:+m.slice(5,7),name:new Date(2000,+m
 function __maturityText(mat){if(!mat)return T('map.maturityShort');const pct=mat.maturity==null?null:Math.round(mat.maturity*100);if(mat.insufficient)return pct==null?T('map.maturityShort'):`${T('map.maturityPct',{pct})} · ${T('map.maturityShort')}`;return T('map.maturityPct',{pct:Math.round((mat.peak||0)*100)})}
 function __claimNotes(d){const head=[];if(d.disputed>0)head.push(T('map.disputed',{count:d.disputed}));const tail=[];if(d.unplaced>0)tail.push(T('map.unplacedClaims',{count:d.unplaced}));if(d.claimsMissing)tail.push(T('map.claimsUncounted'));if(tail.length)head.push(tail.join('／'));return head.join(' · ')}
 function __stockText(d){const mat=__maturityText(d.mat);const base=typeof d.stock==='number'?T('map.terrainPeak',{stock:d.stock,maturity:mat}):mat;const notes=__claimNotes(d);return notes?base+' · '+notes:base}
-function districtMeta(d,P){return [T('map.concepts',{count:d.src}),T('district.sources',{count:P.sources}),__stockText(d),monthsText(P.since),P.last_seen?T('district.lastSeen',{ago:agoText(P.last_seen)}):''].filter(Boolean).join(' · ')}
+function districtMeta(d,P){return [T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',__stockText(d),monthsText(P.since),P.last_seen?T('district.lastSeen',{ago:agoText(P.last_seen)}):''].filter(Boolean).join(' · ')}
 /* Five blocks of one real domain. A block with nothing stored behind it is left out. */
 function districtBlocks(d,P,links){
  const m=P.month,ms=P.months,bits=[],now=new Date(),cur=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
@@ -457,9 +476,25 @@ ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.
 ${MOCK?`<div class="v84r-mockblock" data-mock="自動化的實際動作：Sai 照這個選擇去整理"><p class="expl">${AUTO_EXPL[ai]}</p></div>`:''}
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function topicBlocks(d){
- const row=(t,shelf)=>`<li data-t="${t[0]}">${esc(t[1])}${shelf?` <span class="rf">${T('map.refined',{done:t[4]||0,total:t[5]||t[2]})}</span>`:''}<span>${shelf?T('district.sources',{count:t[2]}):(d.real?T('topic.sources',{count:t[2]}):t[2]+' 份')}</span></li>`;
- const shelf=d.topics.filter(t=>t[3]),rest=d.topics.filter(t=>!t[3]);
- return `${shelf.length?`<h4>${T('map.topicsHeading')}</h4><ul class="rec">${shelf.map(t=>row(t,1)).join('')}</ul>`:''}${rest.length?`<h4>${d.real?T('map.conceptsHeading')+' '+REAL():'主題'}</h4><ul class="rec">${rest.map(t=>row(t,0)).join('')}</ul>`:''}`}
+ const row=t=>`<li data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></li>`;
+ const cs=d.topics.filter(t=>!t[3]),rs=d.topics.filter(t=>t[3]);
+ return `<h4>${T('map.conceptsHeading')} ${REAL()}</h4>${cs.length?`<ul class="rec">${cs.map(row).join('')}</ul>`:`<p class="empty">${T('map.noConcepts')}</p>`}${rs.length?`<h4>${T('map.refinedHeading')}</h4><ul class="rec">${rs.map(row).join('')}</ul>`:''}`}
+/* One link: its type, status and basis. A link the person has not confirmed can be rejected; the rejection goes to the relation candidate. */
+function linkSide(k){const end=(id,label,region)=>{const c=ADAPT.concept(id),r=D(RID[region]);return `<li><b>${esc(label)}</b><span>${r?esc(r.l):''}</span></li>${c&&c.description?`<li class="expl">${esc(c.description)}</li>`:''}`};
+ return `<small class="over">${T('link.over')}</small><h2>${esc(k.fromLabel)} → ${esc(k.toLabel)}</h2>
+<p class="meta">${esc(linkType(k))} · ${esc(linkStatus(k))}${k.cross?' · '+T('link.cross'):''}</p>
+${k.confirmed?'':`<p class="expl">${T('link.hypNote')}</p>`}
+<h4>${T('link.basis')}</h4><p class="expl">${k.notes?esc(k.notes):T('link.noNotes')}</p><ul class="rec">${end(k.from,k.fromLabel,k.fromRegion)}${end(k.to,k.toLabel,k.toRegion)}</ul>
+${k.sources.length?`<h4>${T('link.sources')}</h4><ul class="rec">${k.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join('')}</ul>`:''}
+${k.err?`<p class="empty" role="alert">${T('link.rejectFailed')}</p>`:''}
+<div class="zrow">${k.confirmed?'':`<button class="opt" data-kreject${k.busy?' disabled':''}>${T('link.reject')}</button>`}<button class="opt quiet" data-kclose>${T('link.close')}</button></div>`}
+function selLink(id){if(!KALL.some(k=>k.id===id&&!k.gone))return;LSEL=id;starMode();updateUI()}
+function rejectLink(k){k.busy=true;k.err=false;renderSide();
+ Promise.resolve().then(()=>ADAPT.rejectLink(k.id)).then(()=>{k.gone=true;if(k.g){k.g.remove();k.g=null}if(LSEL===k.id)LSEL=null;updateUI()},()=>{k.busy=false;k.err=true;renderSide()})}
+/* Every link is listed, so one that is not drawn can still be opened and rejected. A long list shows its first rows until 全部 N 條. */
+const KOPEN=new Set();
+function linksBlock(key,head,list,cap){if(!list.length)return '';const drawn=list.filter(k=>k.g).length,all=KOPEN.has(key)||list.length<=cap;
+ return `<h4>${head}</h4><p class="expl">${T('map.linksDrawn',{count:list.length,drawn})}</p><ul class="rec">${(all?list:list.slice(0,cap)).map(linkRow).join('')}</ul>${all?'':`<button type="button" class="opt quiet" data-kmore="${esc(key)}">${T('map.linksAll',{count:list.length})}</button>`}`}
 function setAuto(d,i){NUDGED=true;
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
@@ -467,25 +502,30 @@ function setAuto(d,i){NUDGED=true;
 /* SAI-383: workspace claims, each claim id once, so a claim in two regions counts once. */
 function __claimTotal(){const n=(ADAPT.domains||[]).map(r=>r.totalClaims).find(v=>typeof v==='number');return typeof n==='number'?' · '+T('map.claimsTotal',{count:n}):''}
 function renderSide(){const s=$('#mapside');if(FSEL&&LV==='city'){s.innerHTML=frontierSide();return}
+ if(LSEL){const k=KALL.find(x=>x.id===LSEL&&!x.gone);if(k){s.innerHTML=linkSide(k);return}LSEL=null}
  if(LV==='city'&&!CSEL){const list=DIST;
   s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?T('map.terrain'):T('map.starMap')}</small><h2>${T('map.now')}</h2><p class="meta">${T('map.areas',{count:list.length})}${__claimTotal()}</p>
 ${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>`:''}
 <p class="lead">${T('map.lead')}</p>${__mapStatus()}
 <h4>${T('map.style')}</h4><div class="seg" id="vmode"><button type="button" data-vm="star" aria-pressed="${VIEWMODE==='star'}">${T('map.starMap')}</button><button type="button" data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">${T('map.terrain')}</button></div>
 <p class="expl">${VIEWMODE==='terrain'?T('map.terrainExpl'):T('map.starExpl')}</p>
-${frontierList()}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
+${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cross),12)}${BRIDGES.length?`<h4>${T('map.linksHeading')}</h4><ul class="rec">${BRIDGES.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a).l)} ↔ ${esc(D(b.b).l)}</span><span>${T('map.sharedSince',{count:b.w,when:b.when})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:''}
 <p class="expl" style="margin-top:26px">${T('map.helpHint')}</p>`;return}
  const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
   realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
  s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="opt pri" data-zin>${T('map.enter')}</button><button class="opt quiet" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
-<p class="meta">${d.unit==='sources'?`${T('district.sources',{count:d.src})} · ${esc(__stockText(d))}`:(P?esc(districtMeta(d,P)):`${T('map.concepts',{count:d.src})} · ${esc(__stockText(d))}`)}</p>
-${d.real?(P?districtBlocks(d,P,realLinks):(d.unit==='sources'?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
-${d.side==='k'?(x=>x?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="lib:${esc(x.key)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:x.count})}</span></li></ul>`:'')(ADAPT.library.domainShelf(d.rid)):''}${topicBlocks(d)}`}
+<p class="meta">${P?esc(districtMeta(d,P)):[T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',esc(__stockText(d))].filter(Boolean).join(' · ')}</p>
+${d.real?(P?districtBlocks(d,P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
+${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li><li data-go="shelf:${esc(d.lkey)}" data-to-refine>${T('map.toRefine',{count:d.toRefine||0})}<span>→</span></li></ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
 $('#mapside').addEventListener('click',e=>{
  if(e.target.closest('[data-zin]')){CSEL=null;go('district');return}
  if(e.target.closest('[data-cclose]')){clearCsel();return}
  const vm=e.target.closest('[data-vm]');if(vm){setMode(vm.dataset.vm);return}
  const b=e.target.closest('[data-b]');if(b){hlBridge(b.dataset.b);return}
+ const km=e.target.closest('[data-kmore]');if(km){KOPEN.add(km.dataset.kmore);renderSide();return}
+ if(e.target.closest('[data-kclose]')){LSEL=null;updateUI();return}
+ if(e.target.closest('[data-kreject]')){const k=KALL.find(x=>x.id===LSEL);if(k&&!k.busy)rejectLink(k);return}
+ const kr=e.target.closest('[data-k]');if(kr){selLink(kr.dataset.k);return}
  const d=D(FD);
  const a=e.target.closest('#auto button');if(a){setAuto(d,+a.dataset.a);return}
  const nd=e.target.closest('[data-nd]');if(nd){if(nd.dataset.nd==='yes')setAuto(d,1);else{NUDGED=true;renderSide()}return}
@@ -495,7 +535,10 @@ $('#mapside').addEventListener('click',e=>{
 function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
 /* + and the wheel enter only a node the person opened, or the only node; with no pick they never guess the first one. */
 function enterPicked(){const ts=D(FD).topics,id=TOP[FT]&&TOP[FT].d===FD?FT:ts.length===1?ts[0][0]:null;if(id)openMapped(id);else if(ts.length)hint('pick','hint.pick')}
-function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));declutter(true);$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})}
+function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
+ // A link touching the open region shows with both ends; the far end's node shows even though its region is not open.
+ for(const t of Object.values(TOP))t.el&&t.el.classList.remove('far');
+ for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}}
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
 
@@ -522,7 +565,7 @@ async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district
   else if(b-a>=2){leave(a===0?$('#docView'):$('#topicView'),'scale(.94)');LV=lv;updateUI();Object.assign(cam,lv==='city'?camCity():camDist(D(FD)));applyCam();enter($('#mapView'),'scale(1.04)');await sleep(650)}
   else{const st=b>a?1:-1;for(let i=a;i!==b;i+=st)await trans(ORDER[i],ORDER[i+st],Math.abs(b-a)>1)}}
  finally{busy=false}}
-function zoomOut(){const i=ORDER.indexOf(LV);if(i===0&&TOP[FT]&&TOP[FT].shelf)go('district');else if(i<3)go(ORDER[i+1])}
+function zoomOut(){const i=ORDER.indexOf(LV);if(i===0&&TOP[FT]&&TOP[FT].rf)go('district');else if(i<3)go(ORDER[i+1])}
 function zoomIn(){const i=ORDER.indexOf(LV);if(i===0)return;if(LV==='district')enterPicked();else go(ORDER[i-1])}
 $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;$('#mini').onclick=()=>go('district');
 let wheelT=0,drag=null,dragMoved=false;
@@ -534,7 +577,8 @@ $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='distr
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{drag=null;setTimeout(()=>dragMoved=false,0)});
-SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
+SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.intake')){goTo('doc:intake');return}const kl=e.target.closest('.clink');if(kl){selLink(kl.dataset.k);return}const t=e.target.closest('.top'),d=e.target.closest('.dist');
+ if(LSEL){LSEL=null;if(!t&&!d){updateUI();return}}
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
  if(e.target.closest('[data-ystart]')){ADAPT.startTour();return}
  if(d&&D(d.dataset.id).side==='you'){openYou(D(d.dataset.id));return}
@@ -860,7 +904,6 @@ __on(document,'click',e=>{
  const g=e.target.closest('[data-go],.opt');if(g&&g.dataset.go)goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
- if(k==='atlas'){const name=decodeURIComponent(id);const d=DIST.find(x=>x.real&&(x.l===name||(x.shelf&&x.shelf===name)));if(d)await v84Go('district:'+d.id);return}
  if(k==='district'){await v84Go(spec);return}
  if(k==='chat'){openThread(id);return}
  if(k==='doc')return openDoc(id);
@@ -882,7 +925,7 @@ async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.val
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAsk()}});$('#csend').onclick=submitAsk;
 
 /* ───────── ⌘K ───────── */
-function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:T('pal.topic',{name:d.l})})}
+function palItems(){const ds=DIST,out=[];for(const d of ds){out.push({k:'d',id:d.id,l:d.l,m:T('map.area')});for(const t of d.topics)out.push({k:'t',id:t[0],l:t[1],m:T(t[3]?'pal.refined':'pal.concept',{name:d.l})})}
  out.push(...ADAPT.library.palette().map(x=>({k:'g',id:x.go,l:x.label,m:x.meta})),{k:'g',id:'doc:lib',l:T('docName.lib'),m:T('pal.originals')},...(wkShown()?[{k:'g',id:'doc:review',l:T('docName.review'),m:T('pal.doc')}]:[]),{k:'g',id:'doc:self',l:T('docName.self'),m:T('pal.doc')});return out}
 function renderPal(q){const it=palItems().filter(x=>!q||x.l.includes(q)||x.m.includes(q)).slice(0,9);
  $('#palList').innerHTML=it.length?it.map(x=>`<li data-k="${x.k}" data-id="${x.id}">${esc(x.l)}<span>${esc(x.m)}</span></li>`).join(''):`<li class="empty">${T('pal.none')}</li>`}
@@ -898,7 +941,7 @@ $('#bFind').onclick=()=>ADAPT.search();
 /* ───────── 鍵盤 ───────── */
 __on(window,'keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')return;
- if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if($('#hint').classList.contains('on'))return dismissHint();if(CSEL)return clearCsel();if($('#pal').classList.contains('on'))return closePal();}
+ if(e.key==='Escape'){if($('#help').classList.contains('on'))return toggleHelp(false);if($('#hint').classList.contains('on'))return dismissHint();if(LSEL){LSEL=null;return updateUI()}if(CSEL)return clearCsel();if($('#pal').classList.contains('on'))return closePal();}
  if(e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.key==='-'||e.key==='_')zoomOut();else if(e.key==='='||e.key==='+')zoomIn();
  else if(e.key==='/'){e.preventDefault();openPal()}else if(e.key==='?'){toggleHelp()}else if(e.key.toLowerCase()==='t')toggleTheme();else if(e.key.toLowerCase()==='r')openReview()});
@@ -989,7 +1032,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
    if(s.mode&&s.mode!==VIEWMODE)setMode(s.mode);
    const d=s.kind==='topic'?TOP[s.t]?.d:s.d;
    if(d&&D(d))setFD(d);
-   if(s.kind==='topic'){if(TOP[s.t]){await openMapped(s.t);if(TOP[s.t].shelf)return}}
+   if(s.kind==='topic'){if(TOP[s.t]){await openMapped(s.t);if(TOP[s.t].rf)return}}
    else if(s.kind==='district')await go('district');
    else if(s.kind==='city'){await go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
   }
@@ -1003,7 +1046,7 @@ function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
  await v84WaitIdle();
- const [kind,id]=route.split(':');
+ const [kind,rid]=route.split(':'),id=kind==='district'&&RID[rid]?RID[rid]:rid;
  if(kind==='city'){await go('city');return}
  if(kind==='district'&&D(id)){setFD(id);if(LV==='district'){updateUI();await tween(camDist(D(FD)),600)}else await go('district');return}
  if(kind==='topic'&&TOP[id]){await goTo('topic:'+id);return}
@@ -1049,7 +1092,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSi
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
- for(const d of DIST)for(const t of d.topics){if(t[0].startsWith('re_'))t[1]=TOP[t[0]].l=T('map.noConcepts');const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
+ for(const d of DIST)for(const t of d.topics){const lb=d.g&&d.g.querySelector(`[data-t="${t[0]}"] .tlb`);if(lb)lb.textContent=topicSat(t)}
  for(const d of ALL)d.lb=null;
  layout();drawIntake();GTLTEXT&&GTLTEXT();renderTL();
  if(LV==='topic')renderTopic();else if(LV!=='doc')renderSide();

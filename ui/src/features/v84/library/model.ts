@@ -7,6 +7,7 @@
 import type { TFunction } from 'i18next'
 import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
 import type { EvidenceLabel, LibraryGroup, LibrarySource, LibraryTree, RegionRef, SourcePlace } from '../../sai-home/knowledge/library/model'
+import { UNPLACED } from '../../sai-home/knowledge/model'
 
 export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg' | 'refined'
 
@@ -35,66 +36,94 @@ export function routeId(key: string): string {
   try { return decodeURIComponent(key) } catch { return key }
 }
 
-export interface MapTopic {
-  kind: 'concept'
-  id: string
-  label: string
-  /** The concept's source count. */
-  n: number
-}
+/** A node inside a star-map region: a concept, or a refined document (提煉稿) of a source whose primary region it is. */
+export type MapNode =
+  | { kind: 'concept'; id: string; label: string; /** The concept's source count. */ n: number; /** The other regions it is placed in. */ alsoIn: string[]; /** This copy is in its home region. */ home?: boolean }
+  | { kind: 'refined'; id: string; label: string; stale: boolean }
 
-/** One star-map domain: a region. */
+/** One star-map region (a `DomainCandidate`), or the 未歸屬 group. */
 export interface MapDomain {
   id: string
   label: string
+  /** Concepts placed in this region. */
   count: number
-  /** `sources` counts Library sources (份來源). `concepts` counts distilled concepts. */
-  unit: 'sources' | 'concepts'
-  concepts: MapTopic[]
+  /** The Library's sources here, as its region group counts them; null until the Library answers. */
+  sources: number | null
+  /** Of those, the sources with no valid refined document (待提煉). */
+  toRefine: number | null
+  /** The Library page of this region: routeKey of its id, or UNPLACED_KEY. */
+  libraryKey: string
+  unplaced: boolean
+  concepts: MapNode[]
 }
 
 export interface KnowledgeMapDomain {
   id: string
   label: string
+  /** The knowledge index's 未歸屬 group: concepts with no placement. */
+  unplaced?: boolean
   /** Concept count, before the concept list is trimmed for the map. */
   count: number
-  concepts: { id: string; label: string; n: number }[]
+  concepts: { id: string; label: string; n: number; alsoIn: string[]; home?: boolean }[]
 }
 
-/** The busiest concepts of one star-map domain, in their order on a tie. */
-export function pickConceptsForMap<T extends { sources: readonly unknown[] }>(concepts: readonly T[], limit = 5): T[] {
+/** Refined documents drawn per region. The region's side panel and the Library list the rest. */
+export const REFINED_PER_REGION = 4
+
+/** The concepts drawn for one region: highest `rank` first (2 ends a cross-region link, 1 any link), then the busiest, then their order. */
+export function pickConceptsForMap<T extends { id: string; sources: readonly unknown[] }>(concepts: readonly T[], limit = 5, rank: ReadonlyMap<string, number> = new Map()): T[] {
+  const r = (c: T) => rank.get(c.id) ?? 0
   return concepts.map((concept, index) => ({ concept, index }))
-    .sort((a, b) => b.concept.sources.length - a.concept.sources.length || a.index - b.index)
+    .sort((a, b) => r(b.concept) - r(a.concept) || b.concept.sources.length - a.concept.sources.length || a.index - b.index)
     .slice(0, Math.max(0, limit))
     .map((row) => row.concept)
 }
 
+type MapSource = Pick<LibrarySource, 'id' | 'title' | 'refined'> & Pick<SourcePlace, 'primary_region'>
+
 /**
- * Star-map domains from the knowledge index plus the Library's regions, joined by region id.
- * A region with sources shows its source count. A region the index lacks still shows. 未歸屬 is not a domain.
+ * Star-map regions: the regions of the knowledge index and of the Library, joined by region id, then 未歸屬.
+ * Counts come from the Library's region groups, so the map and the Library agree. A refined document sits in its
+ * source's primary region, else in 未歸屬. 未歸屬 shows only when something is in it.
  */
-export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: LibraryTree | null): MapDomain[] {
-  const out: MapDomain[] = knowledge.map((d) => ({
-    id: d.id,
-    label: d.label,
-    count: d.count,
-    unit: 'concepts',
-    concepts: d.concepts.map((c): MapTopic => ({ kind: 'concept', id: c.id, label: c.label, n: c.n })),
-  }))
-  const byId = new Map(out.map((row) => [row.id, row]))
-  for (const group of tree?.regions ?? []) {
-    if (group.count <= 0) continue
-    const row = byId.get(group.region.id)
-    if (row) Object.assign(row, { count: group.count, unit: 'sources' })
-    else out.push({ id: group.region.id, label: group.region.name, count: group.count, unit: 'sources', concepts: [] })
+export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: LibraryTree | null, sources: readonly MapSource[] | null, unplacedLabel: string): MapDomain[] {
+  const loose = knowledge.find((d) => d.unplaced)
+  const row = (id: string, label: string, unplaced: boolean, d?: KnowledgeMapDomain): MapDomain => ({
+    id, label, unplaced, count: d?.count ?? 0, sources: null, toRefine: null,
+    libraryKey: unplaced ? UNPLACED_KEY : routeKey(id),
+    concepts: (d?.concepts ?? []).map((c): MapNode => ({ kind: 'concept', ...c })),
+  })
+  const out = knowledge.filter((d) => !d.unplaced).map((d) => row(d.id, d.label, false, d))
+  const byId = new Map(out.map((r) => [r.id, r]))
+  for (const g of tree?.regions ?? []) {
+    if (byId.has(g.region.id)) continue
+    const r = row(g.region.id, g.region.name, false)
+    out.push(r)
+    byId.set(r.id, r)
   }
+  const rest = row(loose?.id ?? UNPLACED, unplacedLabel, true, loose)
+  const groupOf = (r: MapDomain): LibraryGroup | undefined => r.unplaced ? tree?.unplaced : tree?.regions.find((g) => g.region.id === r.id)
+  for (const r of [...out, rest]) {
+    const g = groupOf(r)
+    if (g) Object.assign(r, { sources: g.count, toRefine: Math.max(0, g.refined.total - g.refined.done) })
+  }
+  const refined = new Map<MapDomain, MapNode[]>()
+  for (const s of sources ?? []) {
+    if (!s.refined) continue
+    const r = (s.primary_region && byId.get(s.primary_region.id)) || rest
+    refined.set(r, [...(refined.get(r) ?? []), { kind: 'refined', id: s.refined.id, label: s.title, stale: s.refined.stale }])
+  }
+  // Newest arrivals last in the Library, so the last few are the latest refined documents.
+  for (const [r, nodes] of refined) r.concepts.push(...nodes.slice(-REFINED_PER_REGION))
+  if (rest.concepts.length || rest.count || rest.sources) out.push(rest)
   return out
 }
 
-/** Changes when a region is added or renamed, or a source moves. The map restarts on a new value. */
+/** Changes when a region is added or renamed, a source moves, or a refined document is made. The map restarts on a new value. */
 export function regionSignature(tree: LibraryTree | null): string {
   if (!tree) return ''
-  return [...tree.regions.map((g) => `${g.region.id}\u0000${g.region.name}\u0000${g.count}`), `\u0001${tree.unplaced.count}`].join('\u0002')
+  const sig = (g: LibraryGroup) => `${g.count}\u0000${g.refined.done}/${g.refined.total}`
+  return [...tree.regions.map((g) => `${g.region.id}\u0000${g.region.name}\u0000${sig(g)}`), `\u0001${sig(tree.unplaced)}`].join('\u0002')
 }
 
 /** The staging run behind a source, for activation and growth; null for a source that has none. */

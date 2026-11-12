@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n'
-import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -10,7 +10,7 @@ import { ChatView } from '../sai-home/chat/ChatView'
 import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
-import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex } from '../sai-home/knowledge/model'
+import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { ReviewView } from '../sai-home/self/ReviewView'
 import { AboutYouView } from '../sai-home/self/AboutYouView'
@@ -22,6 +22,7 @@ import { localDate } from '../sai-home/daily/model'
 import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
+import { conceptLinks, regionConcepts } from './replica/conceptLinks'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
@@ -40,7 +41,7 @@ const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:
 const shellT = i18n.getFixedT(null, 'saiShell')
 const currentLanguage = () => i18n.language
 const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: 'docName.chats', settings: 'index.row.settings.title', knowledge: 'index.row.knowledge.title', review: 'nav.pendingReview' }
-const TOPICS_PER_DOMAIN = 5
+const TOPICS_PER_DOMAIN = 6
 /** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
 
@@ -121,7 +122,7 @@ function conceptShelves(sourceIds: (string | undefined)[], lib: LibraryStore) {
 
 function Frame() {
   const { t, i18n } = useTranslation('saiKnowledge')
-  const unplacedLabel = t('unplaced')
+  const unplacedLabel = t('library.unplaced', { ns: 'saiShell' })
   const unplacedRef = useRef(unplacedLabel)
   unplacedRef.current = unplacedLabel
   const tRef = useRef(t)
@@ -155,6 +156,8 @@ function Frame() {
   const [libHost, setLibHost] = useState<HTMLElement | null>(null)
   const [libRoute, setLibRoute] = useState<LibraryRoute | null>(null)
   const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
+  // Links the person rejected here; the universe drops them on its next read.
+  const rejectedLinks = useRef(new Set<string>())
 
   useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
 
@@ -167,8 +170,12 @@ function Frame() {
       const universe = u.status === 'fulfilled' ? u.value : null
       const graph = g.status === 'fulfilled' ? g.value : null
       const libSources = s.status === 'fulfilled' ? s.value.sources : []
-      const ix = universe ? buildKnowledgeIndex({
-        universe, graph: g.status === 'fulfilled' ? g.value : null, highlights: [], unplacedLabel: '',
+      // The universe list stops at 200 rows. The world graph carries every knowledge node, so a heavy map still has
+      // both ends of its links; a row the universe sent wins.
+      const listed = new Set(universe?.candidates.map((c) => c.id))
+      const wide = universe && graph ? { ...universe, candidates: [...universe.candidates, ...(graph.knowledge_nodes ?? []).filter((n) => !listed.has(n.id))] } : universe
+      const ix = wide ? buildKnowledgeIndex({
+        universe: wide, graph, highlights: [], unplacedLabel: '',
         sourceNames: sourceNames(libSources),
       }) : null
       setData({
@@ -253,10 +260,25 @@ function Frame() {
     }
     const ix = data.ix
     const tree = libRef.current.tree
-    const domains = mapSkeleton((ix?.domains ?? []).map((d) => ({
-      id: d.id, label: d.unplaced ? unplacedRef.current : d.label, count: d.concepts.length,
-      concepts: pickConceptsForMap(d.concepts, TOPICS_PER_DOMAIN).map((c) => ({ id: c.id, label: c.label, n: c.sources.length })),
-    })), tree)
+    const links = ix ? conceptLinks(ix, rejectedLinks.current) : []
+    // Link ends are drawn first, cross-region ends before the rest, so the links have both ends on the map.
+    const linked = new Map<string, number>()
+    for (const l of links) for (const id of [l.from, l.to]) linked.set(id, Math.max(linked.get(id) ?? 0, l.cross ? 2 : 1))
+    const perRegion = ix ? regionConcepts(ix) : null
+    const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
+      const all = perRegion?.get(d.id) ?? []
+      return {
+        id: d.id, label: d.label, unplaced: d.unplaced, count: all.length,
+        concepts: pickConceptsForMap(all, TOPICS_PER_DOMAIN, linked).map((c) => ({
+          id: c.id, label: c.label, n: c.sources.length, home: c.domainId === d.id,
+          alsoIn: c.placements.filter((p) => p.domainId !== d.id).flatMap((p) => ix?.domain.get(p.domainId)?.label ?? []),
+        })),
+      }
+    }), tree, libRef.current.sources, unplacedRef.current)
+    const sourceGo = (s: KSource) => {
+      const id = data.refs.get(s.id)
+      return id ? { label: s.label, go: `src:${routeKey(id)}` } : { label: s.label }
+    }
     const indexConcepts = ix ? ix.domains.flatMap((d) => d.concepts.map((c) => ({ id: c.id, domainId: d.id, lifecycle: c.lifecycle }))) : null
     const stock = aggregateDomainStock(domains, {
       concepts: conceptsForStock(indexConcepts, data.graphNodes, new Set(domains.map((d) => d.id)), Boolean(ix?.capped.knowledge)),
@@ -264,7 +286,7 @@ function Frame() {
       sources: libRef.current.sources?.map((s) => ({ id: s.id, domain: s.primary_region?.id ?? '' })) ?? null,
     })
     const stocked = domains.map((d, i) => ({ ...d, ...stock[i] }))
-    const topics = new Set(stocked.flatMap((d) => d.concepts.map((c) => c.id)))
+    const topics = new Set(stocked.flatMap((d) => d.concepts.flatMap((c) => (c.kind === 'concept' ? [c.id] : []))))
     const now = new Date()
     const adapter: ReplicaAdapter = {
       mock: showMock,
@@ -278,6 +300,11 @@ function Frame() {
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }
       },
       domains: stocked,
+      conceptLinks: links.map((l) => ({ ...l, sources: l.sources.map(sourceGo) })),
+      rejectLink: async (id) => {
+        await runtimeRejectCandidate(id, 'rejected on the star map')
+        rejectedLinks.current.add(id)
+      },
       links: data.links,
       unknowns: data.unknowns,
       districts: data.districts,
@@ -288,10 +315,7 @@ function Frame() {
         const c = ix?.concept.get(id)
         return c && {
           label: c.label, description: c.description, confirmed: c.lifecycle === 'CONFIRMED',
-          sources: c.sources.map((s) => {
-            const id = data.refs.get(s.id)
-            return id ? { label: s.label, go: `src:${routeKey(id)}` } : { label: s.label }
-          }),
+          sources: c.sources.map(sourceGo),
           shelves: conceptShelves(c.sources.map((s) => data.refs.get(s.id)), libRef.current),
         }
       },
@@ -313,10 +337,6 @@ function Frame() {
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
-        domainShelf: (regionId) => {
-          const g = libRef.current.tree?.regions.find((x) => x.region.id === regionId)
-          return g && g.count > 0 ? { key: routeKey(g.region.id), count: g.count } : null
-        },
         palette: () => (libRef.current.sources ?? []).map((x) => ({
           go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
         })),
@@ -427,7 +447,7 @@ function Frame() {
     setPanel('chat')
   }
   // Region ids drawn on the star map, so a region page links there only when the map has it.
-  const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: d.concepts.length, concepts: [] })), lib.tree).map((d) => d.id))
+  const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: 0, concepts: [] })), lib.tree, null, '').filter((d) => !d.unplaced).map((d) => d.id))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />

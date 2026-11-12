@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 6
+VERSION = 7
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -365,9 +365,40 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
                 observation=PlacementObservation(SupportKind.EXPLICIT_USER_NAMED, f"fixture:{n}:{d}", reason="fixture",
                                                  explicit=True))
             placements.append((moment, {"domain_ref": domain_ids[d], "knowledge_ref": concept.id, "support_refs": [f"fixture:{n}:{d}"]}))
+    relations = _write_relations(candidates, plan, moments)
     links = {tuple(sorted(p)) for p in plan if len(p) > 1}
     return {"domains": [(formed.get(d, as_of), domain_ids[d]) for d in range(len(names))], "placement_rows": placements,
-            "counts": {"world_domains": len(names), "placements": sum(len(p) for p in plan), "links": len(links)}}
+            "counts": {"world_domains": len(names), "placements": sum(len(p) for p in plan), "links": len(links), **relations}}
+
+
+def _write_relations(candidates: Any, plan: list[list[int]], moments: list[datetime]) -> dict[str, int]:
+    """RELATION candidates between the fixture concepts, as growth writes them: HYPOTHESIZED, still undecided.
+    Every 3rd concept links to one half the list away, which often sits in another region; every 4th link is confirmed."""
+    from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, approve_candidate
+    from sai.cognition.universe import UniverseRef
+    from sai.knowledge.models import Relation, RelationType
+
+    kinds = [RelationType.SUPPORTS, RelationType.RELATED_TO, RelationType.APPLIES_TO, RelationType.CONTRADICTS]
+    total = cross = confirmed = 0
+    for n in range(0, len(plan), 3):
+        target = (n + len(plan) // 2 + 1) % len(plan)
+        if target == n:
+            continue
+        _Clock.at(max(moments[n], moments[target]))
+        kind = kinds[total % len(kinds)]
+        source, dest = f"cand_fixture{n:04d}", f"cand_fixture{target:04d}"
+        relation = Relation(id=f"relation.fixture.{n:04d}", source_ref=source, target_ref=dest, relation_type=kind,
+                            status="HYPOTHESIZED", notes=f"測試連結 {n}：兩個概念在同一份來源一起出現。")
+        row = candidates.append(KnowledgeCandidate(
+            id=f"cand_fixture_rel{n:04d}", kind=CandidateKind.RELATION, owner=UniverseRef.for_workspace(WS),
+            title=f"{source} {kind.value} {dest}", payload=relation.model_dump(mode="json"),
+            provenance={"origin": "USER_STATEMENT", "source_refs": []}))
+        if total % 4 == 3:
+            approve_candidate(candidates, row.id, approved_by="fixture")
+            confirmed += 1
+        total += 1
+        cross += not set(plan[n]) & set(plan[target])  # the star map's rule: the two ends share no region
+    return {"relations": total, "cross_region_relations": cross, "confirmed_relations": confirmed}
 
 
 def _region_ids(world: dict[str, Any]) -> dict[str, str]:
@@ -387,6 +418,32 @@ def _place_sources(world: dict[str, Any], shelves: dict[str, tuple[str, str]], m
         _Clock.at(moment + timedelta(hours=3))
         store.record_or_reinforce(workspace_id=WS, knowledge_ref=sid, domain_ref=ids[domain], observation=PlacementObservation(
             SupportKind.SOURCE_GROUNDED_SIGNAL, f"fixture:source:{sid}", reason="fixture"))
+
+
+def _write_refined(library: Any, source_ids: list[str], moments: list[datetime]) -> dict[str, int]:
+    """A refined document for every 3rd active source, in the refine store's own row format, labelled FIXTURE_MODEL.
+    Every 5th one names an older content hash, so it reads as out of date (過時)."""
+    from sai.runtime import refine
+
+    made = stale = 0
+    active = [(sid, moment) for sid, moment in zip(source_ids, moments) if library.content_hash(sid)]
+    for i, (sid, moment) in enumerate(active[::3]):
+        _Clock.at(moment + timedelta(hours=6))
+        old = made % 5 == 4
+        content_hash = "fixture-older-text" if old else library.content_hash(sid)
+        result = {
+            "v": 1, "id": refine._new_id(sid, content_hash), "sources": [{"id": sid, "content_hash": content_hash}],
+            "source_id": sid, "content_hash": content_hash, "pipeline": refine.PIPELINE_VERSION, "provider": None,
+            "model": FIXTURE_MODEL, "chain": [FIXTURE_MODEL], "at": refine._now(), "status": "SUCCEEDED", "ok": True,
+            "error": None, "partial": False, "windows_failed": [],
+            "body": {"paragraphs": [{"text": f"測試提煉稿 {i}：這份來源的重點。", "citations": [], "label": "ok"}]},
+            "editor_notes": {"status": "empty"}, "references": [], "omitted": [], "counts": {"paragraphs": 1}, "calls": 0,
+        }
+        refine._append(library, {"type": "result", "source_id": sid, "content_hash": content_hash,
+                                 "pipeline": refine.PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})
+        made += 1
+        stale += old
+    return {"refined": made, "refined_stale": stale}
 
 
 def _write_snapshots(days: int, as_of: datetime, library: Any, world: dict[str, Any]) -> int:
@@ -571,6 +628,7 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     world = _write_world(spec, as_of, times)
     _place_sources(world, shelves, source_times)
     topic_record = _write_topic_record(spec["claims"], library, shelves, claim_moments, _region_ids(world))
+    refined = _write_refined(library, source_ids, source_times) if source_ids else {"refined": 0, "refined_stale": 0}
     snapshots = _write_snapshots(days, as_of, library, world)
     letters = _write_letters(times, days, as_of)
 
@@ -582,7 +640,7 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     return {"scenario": scenario, "root": str(root), "skipped": False, "sources": len(source_ids),
             "active_sources": active, "domains": spec["domains"], "concepts": spec["concepts"],
             "threads": spec["threads"], "context": spec["context"], "world": world["counts"], "unknowns": spec["unknowns"],
-            **topic_record, "snapshots": snapshots, "letters": letters,
+            **topic_record, **refined, "snapshots": snapshots, "letters": letters,
             "bytes": _size(data),
             "seconds": round(time.perf_counter() - started, 1), "text_sha256": digest.hexdigest()[:16]}
 

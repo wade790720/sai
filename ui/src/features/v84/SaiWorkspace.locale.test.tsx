@@ -102,7 +102,7 @@ describe('SaiWorkspace on a language switch', () => {
   it('renames the unplaced domain on the map to the new language', async () => {
     stubRuntime({ concepts: () => [concept] })
     await open()
-    expect(mapLabels()).toEqual(['尚未歸入領域'])
+    expect(mapLabels()).toEqual(['未歸屬'])
 
     await switchTo('en')
 
@@ -135,7 +135,7 @@ describe('SaiWorkspace on a language switch', () => {
     await settle()
 
     expect(reads()).toBe(before + 1)
-    expect(mapLabels()).toEqual(['尚未歸入領域'])
+    expect(mapLabels()).toEqual(['未歸屬'])
   }, 30_000)
 
   it('repaints the interface text in place, with no Chinese left in English', async () => {

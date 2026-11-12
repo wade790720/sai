@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import {
-  UNPLACED_KEY, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap,
+  UNPLACED_KEY, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
   placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, stagedRunId, totals,
 } from './model'
 
@@ -187,7 +187,7 @@ describe('on a language switch', () => {
   })
 })
 
-describe('concepts kept for one map domain', () => {
+describe('concepts kept for one map region', () => {
   const concept = (id: string, sources: number) => ({ id, sources: Array.from({ length: sources }, (_, i) => i) })
 
   it('keeps the busiest, in their order on a tie, and leaves the input alone', () => {
@@ -195,27 +195,54 @@ describe('concepts kept for one map domain', () => {
     expect(pickConceptsForMap(concepts, 3).map((row) => row.id)).toEqual(['f', 'b', 'd'])
     expect(concepts.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
   })
+
+  it('keeps the ends of a cross-region link first, then other link ends, so the links can be drawn', () => {
+    const concepts = [concept('a', 1), concept('b', 5), concept('c', 4), concept('d', 0)]
+    expect(pickConceptsForMap(concepts, 3, new Map([['a', 2], ['d', 1]])).map((row) => row.id)).toEqual(['a', 'd', 'b'])
+  })
 })
 
 describe('map skeleton', () => {
-  it('joins the Library to the knowledge index by region id, not by name', () => {
-    const nodes = mapSkeleton([
-      { id: 'dom_sys', label: '顯示名', count: 1, concepts: [{ id: 'c1', label: '概念', n: 4 }] },
-      { id: 'dom_run', label: '系統', count: 2, concepts: [] },
-    ], tree)
-    expect(nodes.map((d) => [d.id, d.label, d.count, d.unit])).toEqual([['dom_sys', '顯示名', 3, 'sources'], ['dom_run', '系統', 1, 'sources']])
-    expect(nodes[0].concepts).toEqual([{ kind: 'concept', id: 'c1', label: '概念', n: 4 }])
+  const k = (id: string, label: string, concepts: { id: string; label: string; n: number }[] = []) =>
+    ({ id, label, count: concepts.length, concepts: concepts.map((c) => ({ ...c, alsoIn: [] })) })
+
+  it('joins the Library to the knowledge index by region id and takes the counts from the Library', () => {
+    const refinedTree: LibraryTree = { ...tree, regions: [{ region: SYS, count: 3, sourceIds: [], refined: { done: 1, total: 3 } }, { region: RUN, ...group(1) }] }
+    const nodes = mapSkeleton([k('dom_sys', '顯示名', [{ id: 'c1', label: '概念', n: 4 }]), k('dom_run', '系統')], refinedTree, null, '未歸屬')
+    expect(nodes.map((d) => [d.id, d.label, d.count, d.sources, d.toRefine, d.libraryKey])).toEqual([
+      ['dom_sys', '顯示名', 1, 3, 2, 'dom_sys'], ['dom_run', '系統', 0, 1, 1, 'dom_run'], ['domain:unplaced', '未歸屬', 0, 1, 1, 'unplaced'],
+    ])
+    expect(nodes[0].concepts).toEqual([{ kind: 'concept', id: 'c1', label: '概念', n: 4, alsoIn: [] }])
   })
 
-  it('adds a region the index lacks, skips a region with no source and never draws 未歸屬', () => {
+  it('adds every Library region the index lacks, even one with no source', () => {
     const empty: RegionRef = { id: 'dom_empty', name: '空' }
-    const nodes = mapSkeleton([{ id: 'dom_c', label: '只有概念', count: 2, concepts: [] }], { ...tree, regions: [...tree.regions, { region: empty, ...group(0) }] })
-    expect(nodes.map((d) => [d.id, d.unit, d.count])).toEqual([['dom_c', 'concepts', 2], ['dom_sys', 'sources', 3], ['dom_run', 'sources', 1]])
-    expect(JSON.stringify(nodes)).not.toContain('未歸屬')
+    const nodes = mapSkeleton([k('dom_c', '只有概念')], { regions: [...tree.regions, { region: empty, ...group(0) }], unplaced: group(0) }, null, '未歸屬')
+    expect(nodes.map((d) => [d.id, d.sources])).toEqual([['dom_c', null], ['dom_sys', 3], ['dom_run', 1], ['dom_empty', 0]])
+  })
+
+  it('puts a refined document in its source primary region, else in 未歸屬, and marks it out of date', () => {
+    const sources = [
+      src({ id: 'a', title: '甲', refined: { id: 'ref_a', stale: false } }),
+      src({ id: 'b', title: '乙', primary_region: null, refined: { id: 'ref_b', stale: true } }),
+      src({ id: 'c', title: '丙', primary_region: { id: 'dom_gone', name: '拒絕了' }, refined: { id: 'ref_c', stale: false } }),
+      src({ id: 'd', title: '丁' }),
+    ]
+    const nodes = mapSkeleton([], tree, sources, '未歸屬')
+    expect(nodes.find((d) => d.id === 'dom_sys')?.concepts).toEqual([{ kind: 'refined', id: 'ref_a', label: '甲', stale: false }])
+    expect(nodes.at(-1)?.concepts).toEqual([{ kind: 'refined', id: 'ref_b', label: '乙', stale: true }, { kind: 'refined', id: 'ref_c', label: '丙', stale: false }])
+  })
+
+  it('draws at most a few refined documents per region, the newest', () => {
+    const sources = Array.from({ length: REFINED_PER_REGION + 2 }, (_, i) => src({ id: `s${i}`, refined: { id: `ref_${i}`, stale: false } }))
+    const nodes = mapSkeleton([], tree, sources, '未歸屬')
+    const ids = nodes[0].concepts.map((n) => n.id)
+    expect(ids).toHaveLength(REFINED_PER_REGION)
+    expect(ids.at(-1)).toBe(`ref_${REFINED_PER_REGION + 1}`)
   })
 
   it('stays empty when the library and the concepts are both empty', () => {
-    expect(mapSkeleton([], null)).toEqual([])
-    expect(mapSkeleton([], { regions: [], unplaced: group(0) })).toEqual([])
+    expect(mapSkeleton([], null, null, '未歸屬')).toEqual([])
+    expect(mapSkeleton([], { regions: [], unplaced: group(0) }, [], '未歸屬')).toEqual([])
   })
 })

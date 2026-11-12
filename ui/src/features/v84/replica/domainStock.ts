@@ -39,14 +39,12 @@ export type StockGraphNode = {
   domain_placements?: readonly { domain_ref?: string }[]
 }
 
+/** `domain` is the source's primary region id, '' when it has none. */
 export type StockSource = { id: string; domain: string }
 
 export type MapStockDomain = {
   id: string
   label: string
-  /** Library domain string when `label` is a display name. Claims and sources use this. */
-  shelfLabel?: string
-  concepts?: readonly { kind?: string; id: string; label: string; n?: number }[]
 }
 
 export type DomainStockCounts = {
@@ -136,16 +134,6 @@ function conceptCounts(domains: readonly MapStockDomain[], concepts: StockFeeds[
   return counts
 }
 
-/** First domain id for a label or its shelf string. A later domain with the same string does not receive another copy. */
-function canonicalIdByLabel(domains: readonly MapStockDomain[]): Map<string, string> {
-  const byLabel = new Map<string, string>()
-  for (const domain of domains) {
-    if (!byLabel.has(domain.label)) byLabel.set(domain.label, domain.id)
-    if (domain.shelfLabel && !byLabel.has(domain.shelfLabel)) byLabel.set(domain.shelfLabel, domain.id)
-  }
-  return byLabel
-}
-
 function claimCounts(
   domains: readonly MapStockDomain[],
   claims: StockFeeds['claims'],
@@ -183,14 +171,13 @@ function claimCounts(
 
 function sourceCounts(domains: readonly MapStockDomain[], sources: StockFeeds['sources']): Map<string, number | null> {
   if (sources === null) return new Map(domains.map((d) => [d.id, null]))
-  const byLabel = canonicalIdByLabel(domains)
   const byId = new Set(domains.map((d) => d.id))
   const counts = new Map<string, number>(domains.map((d) => [d.id, 0]))
   const seen = new Set<string>()
   for (const source of sources) {
     if (!source.id || seen.has(source.id)) continue
-    const id = byId.has(source.domain) ? source.domain : byLabel.get(source.domain)
-    if (!id) continue
+    const id = source.domain
+    if (!byId.has(id)) continue
     seen.add(source.id)
     counts.set(id, (counts.get(id) ?? 0) + 1)
   }

@@ -3,23 +3,9 @@ import { mapSkeleton } from '../library/model'
 import { aggregateDomainStock, conceptsForStock, type MapStockDomain, type StockClaim, type StockFeeds } from './domainStock'
 import { knowledgeStock } from './starMetrics'
 
-const sai: MapStockDomain = {
-  id: 'd',
-  label: 'Sai',
-  concepts: [
-    { kind: 'topic', id: 'topic-search', label: '檢索', n: 3 },
-    { kind: 'topic', id: 'topic-other', label: '其他', n: 2 },
-    { kind: 'concept', id: 'c-cand', label: '候選', n: 4 },
-    { kind: 'concept', id: 'c-ok', label: '已確認', n: 1 },
-    { kind: 'concept', id: 'c-same', label: '檢索', n: 4 },
-  ],
-}
+const sai: MapStockDomain = { id: 'd', label: 'Sai' }
 
-const other: MapStockDomain = {
-  id: 'o',
-  label: '其他領域',
-  concepts: [{ kind: 'concept', id: 'c-other', label: '別的', n: 8 }],
-}
+const other: MapStockDomain = { id: 'o', label: '其他區域' }
 
 const claim = (over: Partial<StockClaim> & Pick<StockClaim, 'id' | 'status'>): StockClaim => ({
   support_count: 0,
@@ -52,12 +38,12 @@ const baseFeeds = (over: Partial<StockFeeds> = {}): StockFeeds => ({
     claim({ id: 'archived', status: 'archived', support_count: 1, region_ids: ['o'] }),
   ],
   sources: [
-    { id: 's1', domain: 'Sai' },
-    { id: 's1', domain: 'Sai' },
-    { id: 's2', domain: 'Sai' },
-    { id: 's3', domain: '未分類' },
-    { id: '', domain: 'Sai' },
-    { id: 's9', domain: '其他領域' },
+    { id: 's1', domain: 'd' },
+    { id: 's1', domain: 'd' },
+    { id: 's2', domain: 'd' },
+    { id: 's3', domain: '' },
+    { id: '', domain: 'd' },
+    { id: 's9', domain: 'o' },
   ],
   ...over,
 })
@@ -81,29 +67,6 @@ describe('aggregateDomainStock', () => {
       candidateClaims: 0,
       uniqueSources: 1,
     })
-  })
-
-  it('does not count a same-name topic as a second concept', () => {
-    const sameName: MapStockDomain = {
-      id: 'd',
-      label: 'Sai',
-      concepts: [
-        { kind: 'topic', id: 'topic-search', label: '檢索', n: 3 },
-        { kind: 'concept', id: 'c-same', label: '檢索', n: 4 },
-      ],
-    }
-    const candidate = aggregateDomainStock([sameName], baseFeeds({
-      concepts: [{ id: 'c-same', domainId: 'd', lifecycle: 'CANDIDATE' }],
-      claims: [],
-      sources: [],
-    }))
-    const confirmed = aggregateDomainStock([sameName], baseFeeds({
-      concepts: [{ id: 'c-same', domainId: 'd', lifecycle: 'CONFIRMED' }],
-      claims: [],
-      sources: [],
-    }))
-    expect(candidate[0].confirmedConcepts).toBe(0)
-    expect(confirmed[0].confirmedConcepts).toBe(1)
   })
 
   it('keeps an empty answer at zero and a missing feed unset', () => {
@@ -159,7 +122,7 @@ describe('aggregateDomainStock', () => {
         claim({ id: 'empty', status: 'confirmed', support_count: 9, region_ids: [] }),
         { id: 'absent', status: 'candidate', support_count: 3 },
       ],
-      sources: [{ id: 's1', domain: 'Sai' }],
+      sources: [{ id: 's1', domain: 'd' }],
     })
     expect(row.evidencedClaims).toBe(1)
     expect(row.confirmedClaims).toBe(1)
@@ -188,8 +151,8 @@ describe('aggregateDomainStock', () => {
   })
 
   it('does not turn claims in a region off the map into a verified stock of 3', () => {
-    const shelf: MapStockDomain = { id: 'd', label: 'Sai', concepts: [] }
-    const elsewhere: MapStockDomain = { id: 'o', label: '其他', concepts: [] }
+    const shelf: MapStockDomain = { id: 'd', label: 'Sai' }
+    const elsewhere: MapStockDomain = { id: 'o', label: '其他' }
     const [row, other] = aggregateDomainStock([shelf, elsewhere], {
       concepts: [
         { id: 'c1', domainId: 'd', lifecycle: 'CONFIRMED' },
@@ -226,9 +189,9 @@ describe('aggregateDomainStock', () => {
     expect(row.confirmedConcepts).toBe(4)
   })
 
-  it('counts a claim by region id, and one source on the first domain when two share a label', () => {
-    const first: MapStockDomain = { id: 'ai-a', label: 'AI', concepts: [] }
-    const second: MapStockDomain = { id: 'ai-b', label: 'AI', concepts: [] }
+  it('counts a claim and a source by region id, never by a shared label', () => {
+    const first: MapStockDomain = { id: 'ai-a', label: 'AI' }
+    const second: MapStockDomain = { id: 'ai-b', label: 'AI' }
     const [a, b] = aggregateDomainStock([first, second], {
       concepts: [
         { id: 'c1', domainId: 'ai-a', lifecycle: 'CONFIRMED' },
@@ -242,7 +205,7 @@ describe('aggregateDomainStock', () => {
       evidencedClaims: 1,
       confirmedClaims: 1,
       candidateClaims: 0,
-      uniqueSources: 1,
+      uniqueSources: 0,
     })
     expect(b).toMatchObject({
       confirmedConcepts: 1,
@@ -262,8 +225,9 @@ describe('aggregateDomainStock', () => {
 
   it('counts concepts, claims, and sources on one node joined by region id', () => {
     const nodes = mapSkeleton(
-      [{ id: 'dom', label: '顯示名', count: 1, concepts: [{ id: 'c1', label: '概念', n: 1 }] }],
+      [{ id: 'dom', label: '顯示名', count: 1, concepts: [{ id: 'c1', label: '概念', n: 1, alsoIn: [] }] }],
       { regions: [{ region: { id: 'dom', name: '定價' }, count: 2, sourceIds: ['s1', 's2'], refined: { done: 0, total: 2 } }], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } },
+      null, '未歸屬',
     )
     expect(nodes.map((d) => d.label)).toEqual(['顯示名'])
     expect(nodes[0].concepts.map((c) => c.kind + ':' + c.label)).toEqual(['concept:概念'])

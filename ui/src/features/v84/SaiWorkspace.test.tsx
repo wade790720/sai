@@ -134,20 +134,23 @@ describe('the star map reads the Library regions', () => {
     await waitFor(() => (host.textContent ?? '').includes('23 份來源'))
     const mapText = host.querySelector('#map')?.textContent ?? ''
     expect(mapText).toContain('Sai')
-    expect(mapText).toContain('23 份來源')
-    expect(mapText).not.toContain('未歸屬')
+    expect(mapText).toContain('23 份來源 · 待提煉 0')
+    // The Library's loose source puts 未歸屬 on the map as a group; a source is never a node.
+    expect(mapText).toContain('未歸屬')
     expect(mapText).not.toContain('檢索筆記甲')
     expect(host.textContent).not.toContain('星圖上還沒有區域')
 
     await waitFor(async () => {
       const node = Array.from(host.querySelectorAll('#map .dist')).find((el) => el.querySelector('.dl')?.textContent === 'Sai')
       await act(async () => { node?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-      return !!host.querySelector('#mapside [data-go="lib:dom_sai"]')
+      return !!host.querySelector('#mapside [data-to-refine][data-go="shelf:dom_sai"]')
     })
-    await act(async () => { host.querySelector<HTMLElement>('#mapside [data-go="lib:dom_sai"]')?.click() })
-    await waitFor(() => !!host.querySelector('[data-testid="v85-lib-region"][data-region-id="dom_sai"]'))
-    expect(host.querySelector('[data-testid="v85-lib-region"]')?.textContent).toContain('檢索筆記乙')
-    expect(host.querySelector('[data-testid="v85-lib-unplaced"]')?.textContent).toContain('不該成為節點')
+    await act(async () => { host.querySelector<HTMLElement>('#mapside [data-to-refine]')?.click() })
+    await waitFor(() => !!host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]'))
+    expect(host.querySelector('[data-testid="v85-lib-region-page"]')?.textContent).toContain('檢索筆記乙')
+    // Back to the map by region id, not by name.
+    await act(async () => { host.querySelector<HTMLElement>('[data-testid="v85-region-on-map"]')?.click() })
+    await waitFor(() => (host.querySelector('#mapside h2')?.textContent ?? '') === 'Sai')
 
     groups = [{ region_id: 'dom_new', name: '新區域', count: 4, sources: [] }, groups[1]]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
@@ -201,13 +204,14 @@ totals: {}, growth_enabled: false,
         ok: true,
         graph: {
           domains: [{ id: 'd1', label: '定價', lifecycle: 'CANDIDATE', observation_count: 1, explicit_user_named: false, formation_reason: '', origin_mix: {}, independence_groups: [] }],
-          placements: [placed('c-ok', 'CONFIRMED'), placed('c-cand', 'CANDIDATE'), placed('c-same', 'CONFIRMED')],
+          // c-old fell off the universe list; the graph still lists it and its placement, as the runtime does.
+          placements: [placed('c-ok', 'CONFIRMED'), placed('c-cand', 'CANDIDATE'), placed('c-same', 'CONFIRMED'), placed('c-old', 'CONFIRMED')],
           links: [],
           knowledge_nodes: [
             { id: 'c-ok', kind: 'CONCEPT', lifecycle: 'CONFIRMED', status: 'CONFIRMED', domain_placements: [{ domain_ref: 'd1' }] },
             { id: 'c-cand', kind: 'CONCEPT', lifecycle: 'PROVISIONAL', status: 'CANDIDATE', domain_placements: [{ domain_ref: 'd1' }] },
             { id: 'c-same', kind: 'CONCEPT', lifecycle: 'CONFIRMED', status: 'CONFIRMED', domain_placements: [{ domain_ref: 'd1' }] },
-            { id: 'c-old', kind: 'CONCEPT', lifecycle: 'CONFIRMED', status: 'CONFIRMED', domain_placements: [{ domain_ref: 'd1' }] },
+            { id: 'c-old', kind: 'CONCEPT', title: '舊概念', lifecycle: 'CONFIRMED', status: 'CONFIRMED', domain_placements: [{ domain_ref: 'd1' }] },
           ],
         },
       })
