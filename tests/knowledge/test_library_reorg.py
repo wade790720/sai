@@ -435,6 +435,39 @@ def test_a_new_region_name_rejected_after_the_suggestion_supersedes_on_accept(tm
     assert core.library_reorg.pending() == []
 
 
+def test_a_long_shown_name_is_that_region_not_too_long(tmp_path):
+    core, ids = _placing(FILES)
+    care = _region(core, "照護")
+    core.domain_candidates.set_display_name(care.id, name="Health Care")  # 11 characters, over the new-name limit
+    out = _suggest(core, {"source_id": ids["note.html"], "new_region": "Health Care"})
+    assert out["counts"]["too_long"] == 0
+    assert out["proposals"][0]["to"]["region_id"] == care.id
+    out = _suggest(core, {"source_id": ids["n2.html"], "new_region": "Health Care Plus"})
+    assert out["proposals"] == [] and out["counts"]["too_long"] == 1  # a really new name still has the limit
+
+
+def test_accept_re_resolves_a_new_name_a_region_took_meanwhile(tmp_path):
+    core, ids = _placing({**FILES, "drop/n3.html": _html("n3", "x")})
+    a, b = ids["note.html"], ids["n2.html"]
+    first, second = _suggest(core, {"source_id": a, "new_region": "醫學"},
+                             {"source_id": b, "new_region": "醫學"})["proposals"]
+    other = _region(core, "醫療")
+    core.domain_candidates.set_display_name(other.id, name="醫學")  # the Owner names a region 醫學 before accepting
+    regions_before = len(core.domain_candidates.list_active(workspace_id=WS))
+    assert core.library_reorg.accept(first["id"])["region_id"] == other.id
+    assert len(core.domain_candidates.list_active(workspace_id=WS)) == regions_before  # no duplicate region
+    assert core.library.page(a)["primary_region"]["id"] == other.id
+    # Two regions now shown as 醫學: the suggestion is superseded, never placed in one of them.
+    twin = _region(core, "健康")
+    core.domain_candidates.set_display_name(twin.id, name="醫學")
+    before = _stores(core)
+    with pytest.raises(ReorgError) as err:
+        core.library_reorg.accept(second["id"])
+    assert err.value.code == "stale" and _stores(core) == before
+    row = core.library_reorg._current()[second["id"]]
+    assert row["status"] == "SUPERSEDED" and row["note"] == "ambiguous_name"
+
+
 def test_reject_changes_nothing_and_is_remembered(tmp_path):
     core, ids = _placing(FILES)
     a = ids["note.html"]

@@ -287,19 +287,19 @@ class LibraryReorg:
                         continue
                     new_region = ""
                 elif new_region:
-                    if len(new_region) > MAX_REGION_NAME:
-                        counts["too_long"] += 1
-                        continue
-                    if not clear_region_name(new_region):
-                        counts["unclear_name"] += 1
-                        continue
                     norm = normalize_label(new_region)
                     found, refusal = names.resolve(norm)
                     if refusal:
                         counts[refusal] = counts.get(refusal, 0) + 1
                         continue
-                    if found:
+                    if found:  # an existing region's name: its length and wording are already the Owner's
                         region_id, new_region = found, ""
+                    elif len(new_region) > MAX_REGION_NAME:
+                        counts["too_long"] += 1
+                        continue
+                    elif not clear_region_name(new_region):
+                        counts["unclear_name"] += 1
+                        continue
                     elif norm not in new_names and len(regions) + len(new_names) >= MAX_DOMAINS:
                         counts["region_full"] += 1
                         continue
@@ -375,19 +375,24 @@ class LibraryReorg:
                 raise ReorgError("outdated", 409)  # a version-1 shelf proposal: nothing reads a shelf any more
             sid, to = proposal["source_id"], proposal["to"]
             index = self.library.region_index()
-            if ((to.get("region_id") and to["region_id"] not in index.names)
-                    or (to.get("new_region") and self._names(index.names).resolve(normalize_label(to["new_region"]))[1] == "region_rejected")):
+            target = to.get("region_id")
+            if target and target not in index.names:
                 self._supersede(proposal, "region_gone")  # the Owner rejected the region after the suggestion
+            if to.get("new_region"):
+                # The same rule as at write time, on today's names: a region may carry the name by now.
+                target, refusal = self._names(index.names).resolve(normalize_label(to["new_region"]))
+                if refusal:
+                    self._supersede(proposal, "region_gone" if refusal == "region_rejected" else refusal)
             primary = index.primary.get(sid)
             title_now = self.library.display_title(sid)
             owner_elsewhere = sid in index.owner_placement and (
-                primary != to.get("region_id") if not to.get("new_region")
+                primary != target if target
                 else normalize_label(index.names.get(primary or "", "")) != normalize_label(to["new_region"]))
             # The Owner moved or renamed the source after the suggestion. Owner wins.
             if (not self.library._visible(sid) or owner_elsewhere
                     or title_now not in (proposal["from"]["title"], to["title"])):
                 self._supersede(proposal, "source_changed")
-            region_id = self._form(to["new_region"], proposal_id) if to.get("new_region") else to.get("region_id")
+            region_id = target or (self._form(to["new_region"], proposal_id) if to.get("new_region") else None)
             if to.get("new_region") and region_id is None:
                 self._supersede(proposal, "region_gone")  # a REJECTED region owns this label
             moved = None
