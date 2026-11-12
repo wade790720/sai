@@ -570,8 +570,6 @@ export interface EssenceResult {
 export interface EssenceTarget {
   source_ids?: string[]
   region_id?: string
-  /** @deprecated SAI-383 retired topic targets: the runtime answers target_required. Move callers to region_id. */
-  topic?: string
 }
 
 export async function runtimeEssence(body: EssenceTarget & { question?: string; language?: string }): Promise<EssenceResult> {
@@ -580,13 +578,11 @@ export async function runtimeEssence(body: EssenceTarget & { question?: string; 
   return result
 }
 
-/** The last saved essence for a region or a source set, or null. Never calls a model. A retired topic key
- * comes back as history only, marked stale (`topic_retired`). */
+/** The last saved essence for a region or a source set, or null. Never calls a model. */
 export async function runtimeEssenceSaved(target: EssenceTarget & { language?: string }): Promise<EssenceResult | null> {
   const params = new URLSearchParams()
   if (target.source_ids?.length) params.set('source_ids', target.source_ids.join(','))
   else if (target.region_id) params.set('region_id', target.region_id)
-  else if (target.topic) params.set('topic', target.topic)
   // Only a result in the screen language comes back.
   if (target.language) params.set('language', target.language)
   const body = await fetchJson<{ essence: EssenceResult | null }>(`/v1/essence?${params.toString()}`)

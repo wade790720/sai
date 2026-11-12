@@ -187,8 +187,8 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   const need = needs({
     staged: sources.filter((s) => !s.active).length,
     proposals: lib.proposals.length,
-    essences: tree.regions.filter((g) => lib.essences.has(g.region.name))
-      .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.name) ?? null })),
+    essences: tree.regions.filter((g) => lib.essences.has(g.region.id))
+      .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
   }, t)
   const unplaced = inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id)))
 
@@ -239,7 +239,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
           <section key={g.region.id} className="ldom" data-dom={key} data-testid="v85-lib-region" data-region-id={g.region.id}>
             <div className="ldh">
               <button type="button" className="nm" data-go={`shelf:${key}`}><b>{g.region.name}</b></button><span className="n">{t('library.count.sources', { count: g.count })}</span>
-              <EssenceTag essence={lib.essences.get(g.region.name)} />
+              <EssenceTag essence={lib.essences.get(g.region.id)} />
               {atlas.has(g.region.id) && <button type="button" className="lnk" data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</button>}
             </div>
             {list.length
@@ -301,9 +301,9 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
       <h1 className="ttl">{name}</h1>
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
       {place.region && atlas.has(place.region.id) && <div className="libacts"><button type="button" className="lnk" data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</button></div>}
-      {/* shortcut: no run from here until SAI-383 keys the essence by region id; a saved one still shows. */}
-      {place.region && <Essence name={place.region.name} count={list.length} ctx={ctx} readOnly />}
-      {place.region && <RegionRecord name={place.region.name} ctx={ctx} />}
+      {place.region && <Essence regionId={place.region.id} count={list.length} ctx={ctx} />}
+      {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
+      {!place.region && <p className="why" data-testid="v85-unplaced-no-record">{t('library.region.unplacedNoRecord')}</p>}
       <section className="sec" data-n="lsrcs">
         <h3>{t('library.region.sourcesHeading')}</h3>
         {!list.length && <p className="lnone">{t('library.region.noSources')}</p>}
@@ -320,24 +320,23 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
   )
 }
 
-/** The region's summary versions and claims. A new essence run writes a version and may propose claims, so both reload when its time changes. */
-function RegionRecord({ name, ctx }: { name: string; ctx: LibraryContext }) {
+/** The region's summary versions and claims, keyed by region id. A new essence run writes a version and may propose claims, so both reload when its time changes. */
+function RegionRecord({ regionId, ctx }: { regionId: string; ctx: LibraryContext }) {
   const { i18n } = useTranslation('saiShell')
-  const stamp = ctx.lib.essences.get(name)?.at ?? undefined
-  // shortcut: summaries are keyed by region name and claims by the old topic id (none for a region); SAI-383 switches both keys to the region id.
+  const stamp = ctx.lib.essences.get(regionId)?.at ?? undefined
   return <>
-    <SummaryVersions topic={name} language={i18n.language} stamp={stamp} />
-    <TopicClaims topicId={null} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />
+    <SummaryVersions regionId={regionId} language={i18n.language} stamp={stamp} />
+    <TopicClaims regionId={regionId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />
   </>
 }
 
 type Ess = EssenceResult | null
 
-/** The region's essence. shortcut: keyed by region name (the old topic key); SAI-383 switches it to the region id. */
-function Essence({ name, count, ctx, readOnly = false }: { name: string; count: number; ctx: LibraryContext; readOnly?: boolean }) {
+/** The region's essence, keyed by region id: a rename keeps it, and two regions with one name never share it. */
+function Essence({ regionId, count, ctx }: { regionId: string; count: number; ctx: LibraryContext }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
-  const saved = lib.essences.get(name)
+  const saved = lib.essences.get(regionId)
   const [essence, setEssence] = useState<Ess | undefined>(saved)
   const [asking, setAsking] = useState(false)
   const [agree, setAgree] = useState(false)
@@ -350,10 +349,10 @@ function Essence({ name, count, ctx, readOnly = false }: { name: string; count: 
   // The saved essence is read again here, so a result made elsewhere since shows.
   useEffect(() => {
     let live = true
-    runtimeEssenceSaved({ topic: name, language: i18n.language })
+    runtimeEssenceSaved({ region_id: regionId, language: i18n.language })
       .then((found) => { if (live) setEssence(found) }, () => { if (live) setEssence((prev) => prev ?? null) })
     return () => { live = false }
-  }, [name, i18n.language])
+  }, [regionId, i18n.language])
 
   const title = (id: string) => lib.source(id)?.title ?? id
   const run = async () => {
@@ -361,12 +360,12 @@ function Essence({ name, count, ctx, readOnly = false }: { name: string; count: 
     setBusy(true); setError(null); setAsking(false)
     try {
       // Same call and messages as the library panel: the answer follows the screen language.
-      const result = await runtimeEssence({ topic: name, language: i18n.language })
+      const result = await runtimeEssence({ region_id: regionId, language: i18n.language })
       setLeft(result.unread ?? [])
       if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) { setError(result.error || 'failed'); return }
       const next = { ...result, stale: false }
       setEssence(next)
-      lib.setEssence(name, next)
+      lib.setEssence(regionId, next)
     } catch {
       setError('failed')
     } finally {
@@ -404,7 +403,7 @@ function Essence({ name, count, ctx, readOnly = false }: { name: string; count: 
       <p className="lnone">{t('library.ess.none')}</p>
       {err}
       {unreadNote}
-      {readOnly ? null : asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
+      {asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
     </section>
   )
   const stale = Boolean(essence.stale)
@@ -416,7 +415,7 @@ function Essence({ name, count, ctx, readOnly = false }: { name: string; count: 
       {stale && !asking && (
         <div className="lstale" data-testid="v85-essence-stale">
           <p>{t('library.ess.staleNote')}</p>
-          {!readOnly && <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>}
+          <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>
         </div>
       )}
       {asking && consent}
@@ -467,7 +466,7 @@ function Essence({ name, count, ctx, readOnly = false }: { name: string; count: 
           <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
         </div>
       ))}
-      {!stale && !asking && !readOnly && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
+      {!stale && !asking && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
     </section>
   )
 }

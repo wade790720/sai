@@ -162,7 +162,7 @@ describe('the star map reads the Library regions', () => {
   }, 30_000)
 
   // shortcut: claim tallies need claims placed by region; until SAI-383 the Library sends no topic ids, so they read as unknown.
-  it('stocks the district from confirmed concepts and distinct sources, and says the claim tally is missing', async () => {
+  it('stocks the district from confirmed concepts, entailed claims by region id and distinct sources', async () => {
     vi.stubEnv('DEV', false)
     const source = (id: string) => ({
       id, title: id, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0,
@@ -235,8 +235,11 @@ totals: {}, growth_enabled: false,
       return (host.querySelector('#mapside')?.textContent ?? '').includes('9 份來源')
     })
     const side = host.querySelector('#mapside')?.textContent ?? ''
-    expect(side).toContain('資料不足')
-    expect(side).not.toMatch(/存量/)
+    expect(side).toContain('存量 7')
+    expect(side).toContain('成熟 50%')
+    expect(side).toContain('爭議 1')
+    expect(side).toContain('未歸屬 1')
+    expect(side).not.toContain('未計入')
     const calls = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
     expect(calls.some((url) => url.includes('/v1/claims?scope=library&status=all'))).toBe(true)
     await act(async () => { root.unmount() })
