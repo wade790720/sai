@@ -122,9 +122,10 @@ export function placeOf(tree: LibraryTree | null, source: Pick<SourcePlace, 'pri
   return findPlace(tree, source.primary_region ? routeKey(source.primary_region.id) : UNPLACED_KEY)
 }
 
-/** The sources of one place, in arrival order. */
-export function inPlace<T extends Pick<SourcePlace, 'primary_region'>>(sources: readonly T[], region: RegionRef | null): T[] {
-  return sources.filter((s) => (s.primary_region?.id ?? null) === (region?.id ?? null))
+/** The sources of one place, in arrival order. With `known`, 未歸屬 also takes a source whose region is not among them. */
+export function inPlace<T extends Pick<SourcePlace, 'primary_region'>>(sources: readonly T[], region: RegionRef | null, known?: ReadonlySet<string>): T[] {
+  if (region) return sources.filter((s) => s.primary_region?.id === region.id)
+  return sources.filter((s) => !s.primary_region || (known !== undefined && !known.has(s.primary_region.id)))
 }
 
 /** Sources by 來源資料夾, so an imported folder still reads as one. Folders in name order; no folder last. */

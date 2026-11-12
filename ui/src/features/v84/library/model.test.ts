@@ -62,6 +62,8 @@ describe('places: a region or 未歸屬', () => {
   it('lists the sources of one place in arrival order', () => {
     expect(inPlace(sources, SYS).map((s) => s.id)).toEqual(['a', 'source.ingest.run1', 'b'])
     expect(inPlace(sources, null).map((s) => s.id)).toEqual(['web:x/y'])
+    const lost = [...sources, src({ id: 'gone', primary_region: { id: 'dom_gone', name: '已拒絕' } })]
+    expect(inPlace(lost, null, new Set(['dom_sys', 'dom_run'])).map((s) => s.id)).toEqual(['web:x/y', 'gone'])
   })
 
   it('groups by source folder, folders in name order and no folder last', () => {

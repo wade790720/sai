@@ -147,3 +147,7 @@
 .v84r .claim .lcounts span+span::before{content:' · ';color:var(--t4)}
 .v84r .claim textarea{display:block;width:100%;box-sizing:border-box;margin:var(--sai-space-6) 0 var(--sai-space-4);padding:var(--sai-space-8) var(--sai-space-10);border-radius:var(--sai-radius-8);border:1px solid var(--line2);background:var(--surface2);color:var(--t1);font:inherit;resize:vertical}
 
+.v84r button.lnk{background:none;border:0;padding:0;font:inherit;font-weight:500;color:var(--accent-2);text-align:left}
+.v84r .ldh button.nm{all:unset;cursor:pointer}
+.v84r button.lnk:focus-visible,.v84r .ldh button.nm:focus-visible,.v84r .lmove select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.v84r .lmove .opt{padding:var(--sai-space-4) var(--sai-space-10);font-size:var(--sai-fs-13)}

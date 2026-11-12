@@ -101,6 +101,7 @@ function MoveToRegion({ source, regions, onMoved }: {
   const { t } = useTranslation('saiShell')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
+  const [choice, setChoice] = useState('')
   const others = regions.filter((r) => r.id !== source.primary_region?.id)
   if (!others.length) return null
   const move = async (regionId: string) => {
@@ -117,11 +118,13 @@ function MoveToRegion({ source, regions, onMoved }: {
   }
   return (
     <span className="lmove">
-      <select data-testid="v85-move-region" aria-label={t('library.move.label', { title: source.title })} value="" disabled={busy}
-        onChange={(e) => void move(e.target.value)}>
+      {/* Arrow keys change a closed select in some browsers, so choosing alone never moves the source. */}
+      <select data-testid="v85-move-region" aria-label={t('library.move.label', { title: source.title })} value={choice} disabled={busy}
+        onChange={(e) => setChoice(e.target.value)}>
         <option value="">{t('library.move.menu')}</option>
         {others.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
+      <button type="button" className="opt" data-testid="v85-move-go" disabled={busy || !choice} onClick={() => void move(choice)}>{t('library.move.go')}</button>
       {failed && <span className="lerr" role="alert">{t(failed)}</span>}
     </span>
   )
@@ -185,7 +188,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
     essences: tree.regions.filter((g) => lib.essences.has(g.region.name))
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.name) ?? null })),
   }, t)
-  const unplaced = inPlace(sources, null)
+  const unplaced = inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id)))
 
   return (
     <div ref={root} data-testid="v85-lib-home">
@@ -233,21 +236,21 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
         return (
           <section key={g.region.id} className="ldom" data-dom={key} data-testid="v85-lib-region" data-region-id={g.region.id}>
             <div className="ldh">
-              <a className="nm" data-go={`shelf:${key}`}><b>{g.region.name}</b></a><span className="n">{t('library.count.sources', { count: g.count })}</span>
+              <button type="button" className="nm" data-go={`shelf:${key}`}><b>{g.region.name}</b></button><span className="n">{t('library.count.sources', { count: g.count })}</span>
               <EssenceTag essence={lib.essences.get(g.region.name)} />
-              {atlas.has(g.region.id) && <a className="lnk" data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</a>}
+              {atlas.has(g.region.id) && <button type="button" className="lnk" data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</button>}
             </div>
             {list.length
               ? <SourceRows list={list.slice(0, ROWS_PER_BLOCK)} />
               : <p className="lnone">{t('library.region.noSources')}</p>}
-            {list.length > ROWS_PER_BLOCK && <a className="lnk" data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</a>}
+            {list.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</button>}
           </section>
         )
       })}
       {unplaced.length > 0 && (
         <section className="ldom" data-dom={UNPLACED_KEY} data-testid="v85-lib-unplaced">
           <div className="ldh">
-            <a className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></a><span className="n">{t('library.count.sources', { count: tree.unplaced.count })}</span>
+            <button type="button" className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></button><span className="n">{t('library.count.sources', { count: tree.unplaced.count })}</span>
           </div>
           <p className="why">{t('library.home.unplacedNote')}</p>
           {byFolder(unplaced).map(({ folder, sources: rows }) => (
@@ -256,7 +259,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
               <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
             </div>
           ))}
-          {unplaced.length > ROWS_PER_BLOCK && <a className="lnk" data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</a>}
+          {unplaced.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</button>}
         </section>
       )}
       {sources.length > 0 && <>
@@ -283,8 +286,8 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
   const { lib, atlas } = ctx
   if (!lib.tree || !lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
   const place = findPlace(lib.tree, placeKey)
-  if (!place) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.region.notFound')}</p><a className="lnk" data-go="doc:lib">{t('library.region.back')}</a></>
-  const list = inPlace(lib.sources, place.region)
+  if (!place) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.region.notFound')}</p><button type="button" className="lnk" data-go="doc:lib">{t('library.region.back')}</button></>
+  const list = inPlace(lib.sources, place.region, new Set(lib.tree.regions.map((g) => g.region.id)))
   const active = list.filter((s) => s.active).length
   const cited = list.reduce((n, s) => n + s.citation_count, 0)
   const regions = regionsOf(lib.tree)
@@ -295,8 +298,9 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
       <div className="over">{t('library.paneLibrary')}</div>
       <h1 className="ttl">{name}</h1>
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
-      {place.region && atlas.has(place.region.id) && <div className="libacts"><a className="lnk" data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</a></div>}
-      {place.region && <Essence name={place.region.name} count={list.length} ctx={ctx} />}
+      {place.region && atlas.has(place.region.id) && <div className="libacts"><button type="button" className="lnk" data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</button></div>}
+      {/* shortcut: no run from here until SAI-383 keys the essence by region id; a saved one still shows. */}
+      {place.region && <Essence name={place.region.name} count={list.length} ctx={ctx} readOnly />}
       {place.region && <RegionRecord name={place.region.name} ctx={ctx} />}
       <section className="sec" data-n="lsrcs">
         <h3>{t('library.region.sourcesHeading')}</h3>
@@ -328,7 +332,7 @@ function RegionRecord({ name, ctx }: { name: string; ctx: LibraryContext }) {
 type Ess = EssenceResult | null
 
 /** The region's essence. shortcut: keyed by region name (the old topic key); SAI-383 switches it to the region id. */
-function Essence({ name, count, ctx }: { name: string; count: number; ctx: LibraryContext }) {
+function Essence({ name, count, ctx, readOnly = false }: { name: string; count: number; ctx: LibraryContext; readOnly?: boolean }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
   const saved = lib.essences.get(name)
@@ -398,7 +402,7 @@ function Essence({ name, count, ctx }: { name: string; count: number; ctx: Libra
       <p className="lnone">{t('library.ess.none')}</p>
       {err}
       {unreadNote}
-      {asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
+      {readOnly ? null : asking ? consent : count > 0 && <div className="opts"><button type="button" className="opt" data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</button></div>}
     </section>
   )
   const stale = Boolean(essence.stale)
@@ -407,7 +411,7 @@ function Essence({ name, count, ctx }: { name: string; count: number; ctx: Libra
     <section className="sec" data-n="less" data-testid="v85-essence">
       <h3>{t('library.ess.heading')}{at && ` · ${t('library.ess.extractedOn', { day: at })}`}</h3>
       {essence.question && <p className="why">{t('library.essenceQuestion', { question: essence.question })}</p>}
-      {stale && !asking && (
+      {stale && !asking && !readOnly && (
         <div className="lstale" data-testid="v85-essence-stale">
           <p>{t('library.ess.staleNote')}</p>
           <button type="button" className="opt" onClick={() => setAsking(true)}>{t('library.ess.again')}</button>
@@ -461,7 +465,7 @@ function Essence({ name, count, ctx }: { name: string; count: number; ctx: Libra
           <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
         </div>
       ))}
-      {!stale && !asking && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
+      {!stale && !asking && !readOnly && <div className="opts opts--after"><button type="button" className="opt quiet" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</button></div>}
     </section>
   )
 }
@@ -619,12 +623,12 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       <dl className="lplace" data-testid="v85-source-place">
         <dt>{t('library.src.primaryRegion')}</dt>
         <dd data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
-          {place ? <a className="lnk" data-go={`shelf:${place.key}`}>{placeName(t, place)}</a> : placeName(t, { region: page.primary_region })}
+          {place ? <button type="button" className="lnk" data-go={`shelf:${place.key}`}>{placeName(t, place)}</button> : placeName(t, { region: page.primary_region })}
           {lib.tree && <MoveToRegion source={page} regions={regionsOf(lib.tree)} onMoved={reload} />}
         </dd>
         {page.also_in.length > 0 && <>
           <dt>{t('library.src.alsoIn')}</dt>
-          <dd data-testid="v85-source-also-in">{page.also_in.map((r, i) => <span key={r.id}>{i > 0 && t('library.listSep')}<a className="lnk" data-go={`shelf:${routeKey(r.id)}`}>{r.name}</a></span>)}</dd>
+          <dd data-testid="v85-source-also-in">{page.also_in.map((r, i) => <span key={r.id}>{i > 0 && t('library.listSep')}<button type="button" className="lnk" data-go={`shelf:${routeKey(r.id)}`}>{r.name}</button></span>)}</dd>
         </>}
         <dt>{t('library.src.sourceFolder')}</dt>
         <dd data-testid="v85-source-folder">{page.source_folder || t('library.noFolder')}</dd>
@@ -729,16 +733,16 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         {revisions.length > 1
           ? <ol className="lrev">{revisions.map((r) => (
             <li key={r.id} className={r.current ? 'cur' : ''}>
-              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <a className="lnk" data-go={`src:${routeKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</a>}
+              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <button type="button" className="lnk" data-go={`src:${routeKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</button>}
               <span>{monthDay(r.imported_at)}{r.current ? ` · ${t('library.current')}` : ''}</span>
             </li>
           ))}</ol>
           : <ol className="lrev"><li className="cur"><b>{t('library.versionN', { n: 1 })}</b><span>{day}{day && ' · '}{t('library.current')}</span></li></ol>}
         {revisions.length > 1 && <p className="why">{t('library.src.oldKept')}</p>}
         {page.restored_from && <p className="why">{t('library.restored', { n: page.revisions?.find((r) => r.id === page.restored_from)?.revision ?? '?' })}</p>}
-        {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <a className="lnk" data-go={`src:${routeKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</a></p>}
+        {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <button type="button" className="lnk" data-go={`src:${routeKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</button></p>}
         {(page.same_content ?? []).length > 0 && (
-          <p className="why">{t('library.sameContent')} {page.same_content?.map((c) => <a key={c.id} className="lnk" title={c.path} data-go={`src:${routeKey(c.id)}`}>{c.path || c.title} </a>)}</p>
+          <p className="why">{t('library.sameContent')} {page.same_content?.map((c) => <button type="button" key={c.id} className="lnk" title={c.path} data-go={`src:${routeKey(c.id)}`}>{c.path || c.title} </button>)}</p>
         )}
       </section>
       <section className="sec" data-n="lcite">

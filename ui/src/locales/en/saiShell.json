@@ -797,7 +797,8 @@
       "menu": "Move to region…",
       "label": "Move “{{title}}” to a region",
       "failed": "It was not moved. Try again.",
-      "gone": "That region is gone. Reload and choose again."
+      "gone": "That region is gone. Reload and choose again.",
+      "go": "Move"
     },
     "region": {
       "notFound": "This region was not found. It may have been rejected.",

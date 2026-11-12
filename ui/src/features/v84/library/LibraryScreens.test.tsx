@@ -221,25 +221,13 @@ describe('region essence', () => {
     expect(el.querySelector('[data-testid="v85-essence-sentence"]')?.classList.contains('open')).toBe(true)
   })
 
-  it('sends nothing to a model until the Owner ticks the consent', async () => {
+  it('offers no essence run on a region page, so nothing is sent', async () => {
     const calls: Call[] = []
     stub(calls, { essence: null })
-    const lib = store()
-    const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    await click(el.querySelector('[data-testid="v85-essence-ask"]'))
-    expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('這個區域的 2 份')
-    expect(el.querySelector('[data-testid="v85-essence-consent-body"]')?.textContent).toContain('3 次')
-    await click(el.querySelector('[data-testid="v85-essence-go"]'))
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(el.querySelector('[data-testid="v85-essence"]')?.textContent).toContain('這個區域還沒萃取精華')
+    expect(el.querySelector('[data-testid="v85-essence-ask"], [data-testid="v85-essence-again"]')).toBeNull()
     expect(calls.filter((c) => c.method === 'POST')).toEqual([])
-    expect(el.textContent).toContain('要先勾選同意，我才會送出。')
-    await click(el.querySelector('[data-testid="v85-essence-agree"]'))
-    await click(el.querySelector('[data-testid="v85-essence-go"]'))
-    const posts = calls.filter((c) => c.method === 'POST')
-    expect(posts).toHaveLength(1)
-    expect(posts[0].url).toContain('/v1/essence')
-    expect(posts[0].body).toMatchObject({ topic: '系統' })
-    expect(lib.setEssence).toHaveBeenCalled()
-    expect(el.querySelectorAll('[data-testid="v85-essence-sentence"]')).toHaveLength(3)
   })
 
   it('shows how many characters were read, and names sources the run did not finish', async () => {
@@ -284,10 +272,53 @@ describe('region page', () => {
       menu.dispatchEvent(new Event('change', { bubbles: true }))
       await new Promise((r) => setTimeout(r, 0))
     })
+    await click(menu.parentElement?.querySelector('[data-testid="v85-move-go"]'))
     window.removeEventListener('sai:library', heard)
     expect(calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', url: expect.stringContaining('/v1/library/sources/a/region'), body: { region_id: 'dom_run' } }])
     expect(lib.refresh).toHaveBeenCalled()
     expect(heard).toHaveBeenCalled()
+  })
+
+  it('sends nothing when only the highlighted option changes, as arrow keys do on a closed menu', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const lib = store()
+    const el = await draw({ view: 'shelf', shelf: KEY }, lib)
+    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
+    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    expect(go?.disabled).toBe(true)
+    await act(async () => {
+      menu.value = 'dom_run'
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(lib.refresh).not.toHaveBeenCalled()
+    expect(go?.disabled).toBe(false)
+  })
+
+  it('makes every region link a button the keyboard reaches and Enter opens', async () => {
+    stub([])
+    const el = await draw({}, store())
+    const routed: string[] = []
+    const onClick = (e: Event) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (go) routed.push(go) }
+    document.addEventListener('click', onClick)
+    const name = el.querySelector<HTMLElement>('[data-testid="v85-lib-region"] .nm')!
+    expect(name).toBeInstanceOf(HTMLButtonElement)
+    name.focus()
+    expect(document.activeElement).toBe(name)
+    // A focused button turns Enter into a click; the engine routes that click.
+    await act(async () => {
+      if (!name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))) return
+      name.click()
+    })
+    document.removeEventListener('click', onClick)
+    expect(routed).toEqual([`shelf:${KEY}`])
+    expect(el.querySelectorAll('a[data-go]')).toHaveLength(0)
   })
 
   it('says so when the region is gone, and moves nothing', async () => {
@@ -300,6 +331,7 @@ describe('region page', () => {
       menu.dispatchEvent(new Event('change', { bubbles: true }))
       await new Promise((r) => setTimeout(r, 0))
     })
+    await click(menu.parentElement?.querySelector('[data-testid="v85-move-go"]'))
     expect(el.textContent).toContain('那個區域已經不在了')
     expect(lib.refresh).not.toHaveBeenCalled()
   })
@@ -326,15 +358,15 @@ describe('source page', () => {
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
     expect(el.querySelector('.over')?.textContent).toBe('檔案庫')
-    expect(el.querySelector('[data-testid="v85-source-region"] a')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(el.querySelector('[data-testid="v85-source-region"] a')?.textContent).toBe('系統')
+    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.textContent).toBe('系統')
     expect(el.querySelector('[data-testid="v85-source-also-in"]')?.textContent).toBe('跑步')
     expect(el.querySelector('[data-testid="v85-source-folder"]')?.textContent).toBe('specs')
     expect(el.textContent).toContain('同區域的其他來源')
     expect(byText(el, '.sec', '同區域的其他來源')?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')).toBe('source.ingest.run1')
     expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
     expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
-    expect(el.querySelector('.lrev a')?.getAttribute('data-go')).toBe('src:a0')
+    expect(el.querySelector('.lrev .lnk')?.getAttribute('data-go')).toBe('src:a0')
     expect(byText(el, '.lc', '規格書')).toBeTruthy()
     expect(byText(el, '.lc.ok', '系統邊界')).toBeTruthy()
     await click(el.querySelector('[data-testid="v85-ask"]'))
