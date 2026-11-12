@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -167,6 +167,17 @@ class ClaimOp(_Model):
     at: str
 
 
+class SourceCheck(_Model):
+    state: Literal["current", "needs_review", "unknown"]
+    reason: Optional[Literal["not_latest", "hash_mismatch", "source_missing"]] = None
+
+    @model_validator(mode="after")
+    def _reason_only_when_review(self) -> "SourceCheck":
+        if (self.state == "needs_review") != (self.reason is not None):
+            raise ValueError("source_check")
+        return self
+
+
 class EvidenceView(_Model):
     id: str
     side: Literal["support", "counter"]
@@ -182,6 +193,27 @@ class EvidenceView(_Model):
     counted: Optional[Literal["support", "quote_only", "mismatch", "counter"]]
     at: str
     labeled_at: Optional[str] = None
+    source_check: SourceCheck
+
+
+def derive_source_check(library: Any, source_id: str, source_rev: Optional[str]) -> SourceCheck:
+    """Compare the recorded revision with the library. Reads only.
+
+    A newer revision is the reason to look again even when this version's own
+    content hash still matches. The hash is the same sha256 of normalized UTF-8
+    that ingestion stored on the source, so the comparison is string equality.
+    """
+    if not str(source_rev or "").strip():
+        return SourceCheck(state="unknown")
+    source = None if library is None else library._find_source(source_id)
+    if source is None:
+        return SourceCheck(state="needs_review", reason="source_missing")
+    meta = getattr(source, "metadata", None) or {}
+    if source_id in library._lineage_index().get("superseded", ()):
+        return SourceCheck(state="needs_review", reason="not_latest")
+    if meta.get("content_hash") != source_rev:
+        return SourceCheck(state="needs_review", reason="hash_mismatch")
+    return SourceCheck(state="current")
 
 
 class Claim(_Model):
@@ -414,7 +446,8 @@ class ClaimStore:
                 model_label=sup.model_label if sup else None, model=sup.model if sup else None,
                 support_version=sup.support_version if sup else support.SUPPORT_VERSION,
                 source_rev=ev.ref.source_rev, current=current, counted=bucket, at=ev.at,
-                labeled_at=sup.at if sup else None))
+                labeled_at=sup.at if sup else None,
+                source_check=derive_source_check(self.library, ev.ref.source_id, ev.ref.source_rev)))
         return Claim(
             id=claim_id, tenant_id=self.tenant_id, version=cur.version, text=cur.text, status=cur.status,
             review=self._review(claim_id, state), topic_ids=[t.topic_id for t in state.topics.get(claim_id, [])],
@@ -811,7 +844,8 @@ def _pc_claim(root_id: str, chain: list[Any], tenant_id: str) -> Claim:
         ref=EvidenceRef(source_id=str(run), quote="", independence_key=str(run), origin="conversation"),
         quote_check={"label": support.UNCHECKED, "basis": "conversation"}, support_label=support.UNCHECKED, set_by=None,
         model_label=None, model=None, support_version=support.SUPPORT_VERSION, source_rev=None, current=True,
-        counted=None, at=head.updated_at) for run in head.source_run_ids]
+        counted=None, at=head.updated_at,
+        source_check=derive_source_check(None, str(run), None)) for run in head.source_run_ids]
     return Claim(id=root_id, tenant_id=tenant_id, version=len(chain), text=head.content, status=_pc_status(head),
                  review="none", topic_ids=[], conditions=[], support=refs, counter=[], support_count=0,
                  quote_only_count=0, mismatch_count=0, counter_count=0, at=head.updated_at,

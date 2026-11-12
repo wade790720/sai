@@ -739,6 +739,13 @@
         "none": "Not counted"
       },
       "sourceRev": "source version {{rev}}",
+      "freshness": {
+        "needsReview": "Needs review",
+        "unknown": "Unknown",
+        "not_latest": "Not the latest revision",
+        "hash_mismatch": "Source hash differs from the current content",
+        "source_missing": "Source is missing"
+      },
       "checkedBy": "checked by {{model}}",
       "event": {
         "proposed": "Sai proposed",

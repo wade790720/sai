@@ -2774,6 +2774,10 @@ export interface ClaimEvidenceView {
   current: boolean
   counted: ClaimBucket | null
   at: string
+  source_check?: {
+    state: 'current' | 'needs_review' | 'unknown'
+    reason: 'not_latest' | 'hash_mismatch' | 'source_missing' | null
+  }
 }
 
 export interface TopicClaim {

@@ -739,6 +739,13 @@
         "none": "不計數"
       },
       "sourceRev": "來源版本 {{rev}}",
+      "freshness": {
+        "needsReview": "待複核",
+        "unknown": "未知",
+        "not_latest": "不是修訂鏈上的最新版",
+        "hash_mismatch": "來源雜湊和目前內容不同",
+        "source_missing": "來源不在了"
+      },
       "checkedBy": "由 {{model}} 檢查",
       "event": {
         "proposed": "Sai 提出",
