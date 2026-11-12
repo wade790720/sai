@@ -1,0 +1,1259 @@
+{
+  "baseline": {
+    "model": "qwen-plus-2025-12-01",
+    "links": {
+      "relations_total": 2,
+      "cross_total": 0,
+      "cross_grounded": 0,
+      "cross_hypotheses": 0,
+      "cross_correct": 0,
+      "cross_unjudged": 0,
+      "violations": 0,
+      "precision": null,
+      "expected_found": [],
+      "recall": 0.0
+    },
+    "rows": [
+      {
+        "id": "cand_8cef4597547f",
+        "source": "concept.minimax_theorem",
+        "target": "concept.zero-sum_game",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "The theorem is restricted to two-player zero-sum settings.",
+        "quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth",
+        "a": "minimax theorem",
+        "b": "zero-sum game",
+        "a_region": "game",
+        "b_region": "game",
+        "a_passage": "game-1#P2",
+        "b_passage": "game-1#P1",
+        "a_quote": "馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。",
+        "b_quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_90044276ac94",
+        "source": "concept.兵型與典型計畫",
+        "target": "concept.開局目標",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "Understanding兵型與典型計畫 enables achievement of 開局目標 when opponent deviates from memorized lines",
+        "quote": "只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth",
+        "a": "兵型與典型計畫",
+        "b": "開局目標",
+        "a_region": "chess",
+        "b_region": "chess",
+        "a_passage": "chess-1#P3",
+        "b_passage": "chess-1#P1",
+        "a_quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "b_quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      }
+    ],
+    "funnel": [
+      {
+        "id": "E1",
+        "a_concepts": [
+          "錯誤連鎖效應"
+        ],
+        "b_concepts": [
+          "risk-seeking_in_loss_domain"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E2",
+        "a_concepts": [
+          "時間壓力誘導的認知窄化"
+        ],
+        "b_concepts": [
+          "注意力窄化"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E3",
+        "a_concepts": [
+          "局面重置策略"
+        ],
+        "b_concepts": [
+          "控制二分法"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E4",
+        "a_concepts": [],
+        "b_concepts": [
+          "zero-sum game"
+        ],
+        "both_grown": false,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E5",
+        "a_concepts": [],
+        "b_concepts": [
+          "minimax theorem"
+        ],
+        "both_grown": false,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E6",
+        "a_concepts": [
+          "human error exploitation"
+        ],
+        "b_concepts": [
+          "有限理性適配策略"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E7",
+        "a_concepts": [
+          "棄兵開局"
+        ],
+        "b_concepts": [
+          "loss_aversion"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E8",
+        "a_concepts": [
+          "兵型與典型計畫"
+        ],
+        "b_concepts": [
+          "組塊化記憶"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E9",
+        "a_concepts": [
+          "生理反應重評估"
+        ],
+        "b_concepts": [
+          "看法中介性"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E10",
+        "a_concepts": [
+          "成長型心態"
+        ],
+        "b_concepts": [
+          "愛命運"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E11",
+        "a_concepts": [
+          "兵型與典型計畫"
+        ],
+        "b_concepts": [
+          "實踐智慧"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      },
+      {
+        "id": "E12",
+        "a_concepts": [
+          "預想逆境"
+        ],
+        "b_concepts": [
+          "minimax theorem"
+        ],
+        "both_grown": true,
+        "shown_together": null,
+        "linked": false
+      }
+    ],
+    "answers": [
+      {
+        "id": "Q1",
+        "cited_regions": [],
+        "notes_regions": []
+      },
+      {
+        "id": "Q2",
+        "cited_regions": [],
+        "notes_regions": []
+      },
+      {
+        "id": "Q3",
+        "cited_regions": [],
+        "notes_regions": []
+      },
+      {
+        "id": "Q4",
+        "cited_regions": [],
+        "notes_regions": []
+      },
+      {
+        "id": "Q5",
+        "cited_regions": [],
+        "notes_regions": []
+      }
+    ],
+    "verdict": {
+      "mean_regions": 0.0,
+      "answers_multi_region": 0,
+      "region_counts": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checks": {
+        "precision": false,
+        "recall": false,
+        "regions": false
+      },
+      "pass": false
+    },
+    "usage": {
+      "growth": {
+        "calls": 12,
+        "prompt_tokens": 13158,
+        "completion_tokens": 17019,
+        "embed_calls": 0,
+        "embed_tokens": 0,
+        "retries": 0
+      },
+      "answer": {
+        "calls": 5,
+        "prompt_tokens": 657,
+        "completion_tokens": 1441,
+        "embed_calls": 0,
+        "embed_tokens": 0,
+        "retries": 0
+      }
+    },
+    "usage_total": {
+      "calls": 17,
+      "prompt_tokens": 13815,
+      "completion_tokens": 18460,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "retries": 0
+    },
+    "per_source": {
+      "calls": 1.4,
+      "prompt_tokens": 1151.2,
+      "completion_tokens": 1538.3,
+      "embed_calls": 0.0,
+      "embed_tokens": 0.0,
+      "retries": 0.0
+    }
+  },
+  "candidate": {
+    "model": "qwen-plus-2025-12-01",
+    "links": {
+      "relations_total": 29,
+      "cross_total": 19,
+      "cross_grounded": 19,
+      "cross_hypotheses": 0,
+      "cross_correct": 7,
+      "cross_unjudged": 0,
+      "violations": 0,
+      "precision": 0.368,
+      "expected_found": [
+        "E3",
+        "E7",
+        "E9"
+      ],
+      "recall": 0.25
+    },
+    "rows": [
+      {
+        "id": "cand_2e2715e8c07a",
+        "source": "cand_5062c20bf26e",
+        "target": "cand_1b44003bc4ce",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "中道原則主張德性位於過與不及之間的動態平衡點；控制二分法 likewise 在‘全然掌控’與‘完全放棄’之間確立一動態界限——只專注於真正可控者，既非盲目干預亦非消極宿命。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "中道原則",
+        "b": "控制二分法",
+        "a_region": "stoic",
+        "b_region": "stoic",
+        "a_passage": "stoic-3#P3",
+        "b_passage": "stoic-1#P1",
+        "a_quote": "勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。",
+        "b_quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_9199cf4bd273",
+        "source": "cand_d872a774433a",
+        "target": "cand_33036845f7a9",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "德性即習慣強調透過重複合宜行動內化穩定傾向；過程導向正是將‘合宜行動’（如專注當下判斷）反覆練習，使斯多葛品質成為自動化反應。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "德性即習慣",
+        "b": "過程導向",
+        "a_region": "stoic",
+        "b_region": "stoic",
+        "a_passage": "stoic-3#P2",
+        "b_passage": "stoic-1#P3",
+        "a_quote": "德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。",
+        "b_quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_ed27c4fe983f",
+        "source": "cand_7b59faefdc50",
+        "target": "cand_340b0745abf4",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "實踐智慧依賴經驗養成的情境辨識力，正是彌補有限層級思考所遺漏的‘隱性模式直覺’，使決策者能在k=1或2的推理限制下仍做出適切判斷。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "實踐智慧",
+        "b": "有限層級思考",
+        "a_region": "stoic",
+        "b_region": "game",
+        "a_passage": "stoic-3#P1",
+        "b_passage": "game-3#P3",
+        "a_quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "b_quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "有限理性的段落沒有提供支持實踐智慧的內容，兩段只是都談「真實情況」。"
+      },
+      {
+        "id": "cand_61c1790023a8",
+        "source": "cand_7b59faefdc50",
+        "target": "cand_7894dd550c61",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "實踐智慧要求在具體情境中辨識適切行動，而非套用抽象最優解；人為錯誤導向策略 likewise 放棄客觀最優，轉而選擇能誘發對手認知失誤的、情境適配的行動。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "實踐智慧",
+        "b": "人為錯誤導向策略",
+        "a_region": "stoic",
+        "b_region": "chess",
+        "a_passage": "stoic-3#P1",
+        "b_passage": "chess-3#P3",
+        "a_quote": "亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。",
+        "b_quote": "面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": true,
+        "judgment": "「最客觀的一步不一定最實用」與「規則無法涵蓋每個情況，要在具體情境中判斷」是同一種思路。"
+      },
+      {
+        "id": "cand_d449520dab65",
+        "source": "cand_431d30568f4d",
+        "target": "cand_a20db6b71fee",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "代價信號通過真實成本篩選出可信行為者，構成名聲價值的生成機制——只有持續承擔成本者才能累積守信名聲。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "代價信號",
+        "b": "名聲價值",
+        "a_region": "game",
+        "b_region": "game",
+        "a_passage": "game-3#P2",
+        "b_passage": "game-2#P3",
+        "a_quote": "一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。",
+        "b_quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_1a7439e9f64f",
+        "source": "cand_02fdc15423ad",
+        "target": "cand_8112049c089c",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "可信威脅透過自限選擇強化主動權，使威脅不可撤回，從而鞏固「提出威脅、迫使對手回應」的戰略地位。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "可信威脅",
+        "b": "主動權",
+        "a_region": "game",
+        "b_region": "chess",
+        "a_passage": "game-3#P1",
+        "b_passage": "chess-1#P1",
+        "a_quote": "謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。",
+        "b_quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "只共用「威脅」一詞。可信承諾與主動權是不同的機制。"
+      },
+      {
+        "id": "cand_6ce400f5827d",
+        "source": "cand_340b0745abf4",
+        "target": "cand_a031cfd09bf0",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "有限層級思考與時間壓力效應均導致決策者僅能進行一到兩層的推理，忽略遠端威脅或深層互動。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "有限層級思考",
+        "b": "時間壓力效應",
+        "a_region": "game",
+        "b_region": "chess",
+        "a_passage": "game-3#P3",
+        "b_passage": "chess-2#P1",
+        "a_quote": "真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。",
+        "b_quote": "在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": true,
+        "judgment": "兩段都說人實際只往前想一到兩步，類比成立。"
+      },
+      {
+        "id": "cand_9c0001b38dee",
+        "source": "cand_d9f78566c6a6",
+        "target": "cand_03b7be86b751",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "極小化極大算法專門用於零和賽局的決策，因其假設對手收益與己方損失嚴格相抵。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "極小化極大",
+        "b": "零和賽局",
+        "a_region": "chess",
+        "b_region": "game",
+        "a_passage": "chess-3#P2",
+        "b_passage": "game-1#P1",
+        "a_quote": "下棋引擎用極小化極大的方法搜尋：每一步都假設對手會回出最強的應著，再選對自己最壞情況最好的那一步。",
+        "b_quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": true,
+        "judgment": "引擎的極小化極大搜尋用在零和的西洋棋，關係成立（預期清單把它接到 game-1#P2，這條接到零和的定義段）。"
+      },
+      {
+        "id": "cand_306c9fb79818",
+        "source": "cand_23639d2676ea",
+        "target": "cand_4e5cae5dc7e1",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "預想逆境與局面重置策略皆透過主觀時間操作（預演未來／切斷過去）來重設心理參照點，恢復理性決策空間。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "預想逆境",
+        "b": "局面重置策略",
+        "a_region": "stoic",
+        "b_region": "chess",
+        "a_passage": "stoic-2#P1",
+        "b_passage": "chess-2#P3",
+        "a_quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "b_quote": "犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "一個是事前想像最壞情況，一個是事後把局面當新局面看，方向相反。"
+      },
+      {
+        "id": "cand_67edf44d3d6d",
+        "source": "cand_9dc02d149506",
+        "target": "cand_a7681cec07d4",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "愛命運是看法中介效應的一種高階形式：它不只改變對事件的詮釋，更將逆境主動重構為德性成長的必要材料。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "愛命運",
+        "b": "看法中介效應",
+        "a_region": "stoic",
+        "b_region": "stoic",
+        "a_passage": "stoic-2#P3",
+        "b_passage": "stoic-1#P2",
+        "a_quote": "「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。",
+        "b_quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_1911fb91bb78",
+        "source": "cand_6261f197448c",
+        "target": "cand_33036845f7a9",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "簡樸體驗透過刻意接觸不適，將注意力從舒適結果轉向承受過程本身，強化對可控行動品質的專注。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "簡樸體驗",
+        "b": "過程導向",
+        "a_region": "stoic",
+        "b_region": "stoic",
+        "a_passage": "stoic-2#P2",
+        "b_passage": "stoic-1#P3",
+        "a_quote": "偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。",
+        "b_quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_995663e828aa",
+        "source": "cand_23639d2676ea",
+        "target": "cand_1b44003bc4ce",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "預想逆境是控制二分法的實踐延伸：透過預演不可控之事（如災禍、損失），強化對可控之物（判斷、準備、行動）的專注。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "預想逆境",
+        "b": "控制二分法",
+        "a_region": "stoic",
+        "b_region": "stoic",
+        "a_passage": "stoic-2#P1",
+        "b_passage": "stoic-1#P1",
+        "a_quote": "塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。",
+        "b_quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_8aed24f7fb0e",
+        "source": "cand_442d22606699",
+        "target": "cand_4e5cae5dc7e1",
+        "type": "CONTRADICTS",
+        "status": "HYPOTHESIZED",
+        "notes": "以牙還牙策略依賴歷史記憶（模仿對方上一步），而局面重置策略要求主動遺忘歷史、只關注當前局面。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "以牙還牙策略",
+        "b": "局面重置策略",
+        "a_region": "game",
+        "b_region": "chess",
+        "a_passage": "game-2#P2",
+        "b_passage": "chess-2#P3",
+        "a_quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "b_quote": "犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "以牙還牙「記得上一步」與棋盤「不記得過去」談的是不同對象，不構成矛盾。"
+      },
+      {
+        "id": "cand_bfdee483999f",
+        "source": "cand_a20db6b71fee",
+        "target": "cand_90f0d9c73be1",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "名聲價值在非零和賽局中發揮作用，因為守信名聲能降低他人合作疑慮，使雙贏結果更易達成。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "名聲價值",
+        "b": "非零和賽局",
+        "a_region": "game",
+        "b_region": "game",
+        "a_passage": "game-2#P3",
+        "b_passage": "game-1#P3",
+        "a_quote": "在重複互動中，名聲有價值。一個守信用的名聲，會讓別人願意先和你合作。",
+        "b_quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_6efc92cea12e",
+        "source": "cand_442d22606699",
+        "target": "cand_90f0d9c73be1",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "以牙還牙策略在非零和賽局中能促進合作，因其允許雙方從重複互動中累積共同收益。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "以牙還牙策略",
+        "b": "非零和賽局",
+        "a_region": "game",
+        "b_region": "game",
+        "a_passage": "game-2#P2",
+        "b_passage": "game-1#P3",
+        "a_quote": "如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。",
+        "b_quote": "現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_8f00200496d0",
+        "source": "cand_c955ddf3f9d2",
+        "target": "cand_a7681cec07d4",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "生理反應重解讀正是通過改變對緊張事件的主觀詮釋（從‘焦慮’到‘興奮’）來改變情緒與表現，直接體現看法中介效應的作用機制。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "生理反應重解讀",
+        "b": "看法中介效應",
+        "a_region": "psych",
+        "b_region": "stoic",
+        "a_passage": "psych-2#P3",
+        "b_passage": "stoic-1#P2",
+        "a_quote": "研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。",
+        "b_quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "expected:E9",
+        "correct": true
+      },
+      {
+        "id": "cand_306f85d44713",
+        "source": "cand_03d26b37374b",
+        "target": "cand_1b44003bc4ce",
+        "type": "SPECIALIZES",
+        "status": "HYPOTHESIZED",
+        "notes": "失常源於對已自動化動作進行有意识監控，即錯誤地將注意力轉向不可控的結果或內部狀態（如「我是否做對了？」），違背控制二分法。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "失常",
+        "b": "控制二分法",
+        "a_region": "psych",
+        "b_region": "stoic",
+        "a_passage": "psych-2#P2",
+        "b_passage": "stoic-1#P1",
+        "a_quote": "有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。",
+        "b_quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "失常是有意識檢查自動化動作，不是控制二分法的特例。"
+      },
+      {
+        "id": "cand_0ee1d9087e66",
+        "source": "cand_9eb8aebccfa7",
+        "target": "cand_33036845f7a9",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "注意力窄化使人聚焦於眼前最明顯的線索，與過程導向所強調的將注意力放在可控的當下行動一致。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "注意力窄化",
+        "b": "過程導向",
+        "a_region": "psych",
+        "b_region": "stoic",
+        "a_passage": "psych-2#P1",
+        "b_passage": "stoic-1#P3",
+        "a_quote": "在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。",
+        "b_quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "注意力窄化的段落沒有支持「注重過程」。"
+      },
+      {
+        "id": "cand_899fbe211905",
+        "source": "cand_4e5cae5dc7e1",
+        "target": "cand_1b44003bc4ce",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "局面重置策略要求忽略已發生之事（歷史負擔），專注於當前可控的判斷與行動，與控制二分法中區分可控/不可控並聚焦前者高度一致。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "局面重置策略",
+        "b": "控制二分法",
+        "a_region": "chess",
+        "b_region": "stoic",
+        "a_passage": "chess-2#P3",
+        "b_passage": "stoic-1#P1",
+        "a_quote": "犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。",
+        "b_quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "expected:E3",
+        "correct": true
+      },
+      {
+        "id": "cand_bc547476df20",
+        "source": "cand_e67582af5cae",
+        "target": "cand_a7681cec07d4",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "連續失誤鏈的起點是對初始錯誤的情緒化詮釋（如「我搞砸了」），而非錯誤本身，進而觸發補救行為，驗證看法中介效應的核心主張。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "連續失誤鏈",
+        "b": "看法中介效應",
+        "a_region": "chess",
+        "b_region": "stoic",
+        "a_passage": "chess-2#P2",
+        "b_passage": "stoic-1#P2",
+        "a_quote": "犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。",
+        "b_quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "棋的段落講急著搶回子力（損失），沒有談看法；它對應的是 psych-1#P2。"
+      },
+      {
+        "id": "cand_09c6f91deb9b",
+        "source": "cand_a031cfd09bf0",
+        "target": "cand_553b34574f37",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "時間壓力效應導致決策者忽略遠端威脅，專注於立即挽救（如搶回一子），這正是損失趨避在認知資源受限下的行為表現。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "時間壓力效應",
+        "b": "損失趨避",
+        "a_region": "chess",
+        "b_region": "psych",
+        "a_passage": "chess-2#P1",
+        "b_passage": "psych-1#P1",
+        "a_quote": "在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。",
+        "b_quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "時間壓力下的錯棋與損失趨避無關。"
+      },
+      {
+        "id": "cand_303d1a89841a",
+        "source": "cand_33036845f7a9",
+        "target": "cand_8112049c089c",
+        "type": "APPLIES_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "過程導向原則可直接應用於主動權的實踐：專注於連續提出有效威脅（可控過程），而非執著於單一威脅是否被化解（不可控結果），從而維持主動權流動性。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "過程導向",
+        "b": "主動權",
+        "a_region": "stoic",
+        "b_region": "chess",
+        "a_passage": "stoic-1#P3",
+        "b_passage": "chess-1#P1",
+        "a_quote": "斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。",
+        "b_quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "主動權與注重過程無關。"
+      },
+      {
+        "id": "cand_5e46bf85e69f",
+        "source": "cand_a7681cec07d4",
+        "target": "cand_cba623eff160",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "看法中介效應解釋了框架效應的心理機制：同一事件因表述差異觸發不同認知框架，進而改變主觀詮釋，最終影響情緒與行為反應。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "看法中介效應",
+        "b": "框架效應",
+        "a_region": "stoic",
+        "b_region": "psych",
+        "a_passage": "stoic-1#P2",
+        "b_passage": "psych-1#P3",
+        "a_quote": "讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。",
+        "b_quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": true,
+        "judgment": "框架效應顯示同一件事的呈現方式改變反應，支持「困擾來自看法」。類型偏強，但兩段確實相互支持。"
+      },
+      {
+        "id": "cand_cd4225bb6a23",
+        "source": "cand_1b44003bc4ce",
+        "target": "cand_03ee4f00f0ca",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "控制二分法如同棋手依賴兵型與典型計畫——二者皆建立穩定的認知框架，用以在不確定環境中區辨可控要素（如自身判斷/當前兵形）與不可控變量（如他人想法/對手即時應手），從而引導決策。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "控制二分法",
+        "b": "兵型與典型計畫",
+        "a_region": "stoic",
+        "b_region": "chess",
+        "a_passage": "stoic-1#P1",
+        "b_passage": "chess-1#P3",
+        "a_quote": "愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。",
+        "b_quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "記兵型與控制二分法無關。"
+      },
+      {
+        "id": "cand_850ed6630aca",
+        "source": "cand_03b7be86b751",
+        "target": "cand_cba623eff160",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "零和賽局中收益與損失的嚴格對應，類似框架效應中同一客觀結果因表述為「獲益」或「損失」而引發截然不同的認知權重。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "零和賽局",
+        "b": "框架效應",
+        "a_region": "game",
+        "b_region": "psych",
+        "a_passage": "game-1#P1",
+        "b_passage": "psych-1#P3",
+        "a_quote": "零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。",
+        "b_quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "零和的定義與框架效應無關。"
+      },
+      {
+        "id": "cand_51c9a1c90e3a",
+        "source": "cand_cba623eff160",
+        "target": "cand_03ee4f00f0ca",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "框架效應說明為何同一兵型可被描述為‘穩固結構’或‘靈活性缺失’而引導不同計畫，凸顯兵型理解依賴於認知框架而非純客觀特徵。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "框架效應",
+        "b": "兵型與典型計畫",
+        "a_region": "psych",
+        "b_region": "chess",
+        "a_passage": "psych-1#P3",
+        "b_passage": "chess-1#P3",
+        "a_quote": "同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。",
+        "b_quote": "強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "judged",
+        "correct": false,
+        "judgment": "框架效應不支持記兵型與計畫。"
+      },
+      {
+        "id": "cand_859be8e7746a",
+        "source": "cand_553b34574f37",
+        "target": "cand_1e1b827bc34b",
+        "type": "ANALOGOUS_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "損失趨避解釋為何棋手可能抗拒棄兵開局——即使棄兵能換取無形優勢，但‘失去一兵’的負面感受強度遠超‘獲得時間與結構優勢’的正面感受。",
+        "quote": "",
+        "origin": "ASSISTANT_INFERENCE",
+        "by": "link",
+        "a": "損失趨避",
+        "b": "棄兵開局",
+        "a_region": "psych",
+        "b_region": "chess",
+        "a_passage": "psych-1#P1",
+        "b_passage": "chess-1#P2",
+        "a_quote": "損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。",
+        "b_quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "cross": true,
+        "grounded": true,
+        "verdict": "expected:E7",
+        "correct": true
+      },
+      {
+        "id": "cand_e655b95e3ce1",
+        "source": "concept.棄兵開局",
+        "target": "concept.開局目標",
+        "type": "SUPPORTS",
+        "status": "HYPOTHESIZED",
+        "notes": "棄兵 is a means to accelerate development and seize initiative — directly serving two core opening goals.",
+        "quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth",
+        "a": "棄兵開局",
+        "b": "開局目標",
+        "a_region": "chess",
+        "b_region": "chess",
+        "a_passage": "chess-1#P2",
+        "b_passage": "chess-1#P1",
+        "a_quote": "棄兵開局是先送出一個兵，換取更快的出子和攻勢。",
+        "b_quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      },
+      {
+        "id": "cand_7577cdc1734f",
+        "source": "concept.開局目標",
+        "target": "concept.主動權",
+        "type": "RELATED_TO",
+        "status": "HYPOTHESIZED",
+        "notes": "主動權是開局目標之一， and its attainment is measured by forcing responses.",
+        "quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "origin": "SOURCE_GROUNDED",
+        "by": "growth",
+        "a": "開局目標",
+        "b": "主動權",
+        "a_region": "chess",
+        "b_region": "chess",
+        "a_passage": "chess-1#P1",
+        "b_passage": "chess-1#P1",
+        "a_quote": "開局的目標是盡快出子、控制中心，並取得主動權。",
+        "b_quote": "主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。",
+        "cross": false,
+        "grounded": true,
+        "verdict": "unjudged",
+        "correct": null,
+        "judgment": null
+      }
+    ],
+    "funnel": [
+      {
+        "id": "E1",
+        "a_concepts": [
+          "連續失誤鏈"
+        ],
+        "b_concepts": [],
+        "both_grown": false,
+        "shown_together": false,
+        "linked": false
+      },
+      {
+        "id": "E2",
+        "a_concepts": [
+          "時間壓力效應"
+        ],
+        "b_concepts": [
+          "注意力窄化"
+        ],
+        "both_grown": true,
+        "shown_together": true,
+        "linked": false
+      },
+      {
+        "id": "E3",
+        "a_concepts": [
+          "局面重置策略"
+        ],
+        "b_concepts": [
+          "控制二分法"
+        ],
+        "both_grown": true,
+        "shown_together": true,
+        "linked": true
+      },
+      {
+        "id": "E4",
+        "a_concepts": [],
+        "b_concepts": [
+          "零和賽局"
+        ],
+        "both_grown": false,
+        "shown_together": false,
+        "linked": false
+      },
+      {
+        "id": "E5",
+        "a_concepts": [
+          "極小化極大"
+        ],
+        "b_concepts": [],
+        "both_grown": false,
+        "shown_together": false,
+        "linked": false
+      },
+      {
+        "id": "E6",
+        "a_concepts": [
+          "人為錯誤導向策略"
+        ],
+        "b_concepts": [
+          "有限層級思考"
+        ],
+        "both_grown": true,
+        "shown_together": true,
+        "linked": false
+      },
+      {
+        "id": "E7",
+        "a_concepts": [
+          "棄兵開局"
+        ],
+        "b_concepts": [
+          "損失趨避"
+        ],
+        "both_grown": true,
+        "shown_together": true,
+        "linked": true
+      },
+      {
+        "id": "E8",
+        "a_concepts": [
+          "兵型與典型計畫"
+        ],
+        "b_concepts": [],
+        "both_grown": false,
+        "shown_together": false,
+        "linked": false
+      },
+      {
+        "id": "E9",
+        "a_concepts": [
+          "生理反應重解讀"
+        ],
+        "b_concepts": [
+          "看法中介效應"
+        ],
+        "both_grown": true,
+        "shown_together": true,
+        "linked": true
+      },
+      {
+        "id": "E10",
+        "a_concepts": [],
+        "b_concepts": [
+          "愛命運"
+        ],
+        "both_grown": false,
+        "shown_together": false,
+        "linked": false
+      },
+      {
+        "id": "E11",
+        "a_concepts": [
+          "兵型與典型計畫"
+        ],
+        "b_concepts": [
+          "實踐智慧"
+        ],
+        "both_grown": true,
+        "shown_together": false,
+        "linked": false
+      },
+      {
+        "id": "E12",
+        "a_concepts": [
+          "預想逆境"
+        ],
+        "b_concepts": [],
+        "both_grown": false,
+        "shown_together": false,
+        "linked": false
+      }
+    ],
+    "answers": [
+      {
+        "id": "Q1",
+        "cited_regions": [
+          "chess",
+          "stoic"
+        ],
+        "notes_regions": [
+          "chess",
+          "game",
+          "stoic"
+        ]
+      },
+      {
+        "id": "Q2",
+        "cited_regions": [
+          "chess",
+          "psych"
+        ],
+        "notes_regions": [
+          "chess",
+          "psych",
+          "stoic"
+        ]
+      },
+      {
+        "id": "Q3",
+        "cited_regions": [
+          "chess",
+          "game",
+          "stoic"
+        ],
+        "notes_regions": [
+          "chess",
+          "game",
+          "psych",
+          "stoic"
+        ]
+      },
+      {
+        "id": "Q4",
+        "cited_regions": [
+          "chess",
+          "psych",
+          "stoic"
+        ],
+        "notes_regions": [
+          "chess",
+          "game",
+          "psych",
+          "stoic"
+        ]
+      },
+      {
+        "id": "Q5",
+        "cited_regions": [
+          "chess",
+          "psych",
+          "stoic"
+        ],
+        "notes_regions": [
+          "chess",
+          "game",
+          "psych",
+          "stoic"
+        ]
+      }
+    ],
+    "verdict": {
+      "mean_regions": 2.6,
+      "answers_multi_region": 5,
+      "region_counts": [
+        2,
+        2,
+        3,
+        3,
+        3
+      ],
+      "checks": {
+        "precision": false,
+        "recall": false,
+        "regions": true
+      },
+      "pass": false
+    },
+    "usage": {
+      "growth": {
+        "calls": 12,
+        "prompt_tokens": 16587,
+        "completion_tokens": 14532,
+        "embed_calls": 0,
+        "embed_tokens": 0
+      },
+      "link": {
+        "calls": 10,
+        "prompt_tokens": 10513,
+        "completion_tokens": 3651,
+        "embed_calls": 11,
+        "embed_tokens": 2127
+      },
+      "answer": {
+        "calls": 5,
+        "prompt_tokens": 5476,
+        "completion_tokens": 1299,
+        "embed_calls": 5,
+        "embed_tokens": 72
+      }
+    },
+    "usage_total": {
+      "calls": 27,
+      "prompt_tokens": 32576,
+      "completion_tokens": 19482,
+      "embed_calls": 16,
+      "embed_tokens": 2199,
+      "retries": 0
+    },
+    "per_source": {
+      "calls": 2.2,
+      "prompt_tokens": 2714.7,
+      "completion_tokens": 1623.5,
+      "embed_calls": 1.3,
+      "embed_tokens": 183.2,
+      "retries": 0.0
+    }
+  }
+}
