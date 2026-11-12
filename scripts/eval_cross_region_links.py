@@ -55,6 +55,10 @@ SEEDS = 4
 WALK_STEPS = 2
 NOTES_MAX = 12
 
+#: Waits before retrying a failed call (rate limits, a resting route). A used-up quota never retries.
+RETRY_WAITS = (20, 60, 120)
+STOP_CODES = frozenset({"QUOTA_EXHAUSTED", "BILLING", "AUTH", "AUTHENTICATION", "INVALID_MODEL"})
+
 THRESHOLDS = {"precision": 0.70, "max_violations": 1, "recall": 0.50, "mean_regions": 2.0, "answers_multi_region": 4}
 
 LINK_SYSTEM = """You connect NEW concepts, just grown from one source, to EXISTING concepts grown from other sources.
@@ -288,14 +292,15 @@ class Meter:
         self.rows: dict[str, dict[str, int]] = {}
 
     def add(self, *, calls: int = 0, prompt: int = 0, completion: int = 0, embed_tokens: int = 0,
-            embed_calls: int = 0) -> None:
+            embed_calls: int = 0, retries: int = 0) -> None:
         row = self.rows.setdefault(self.phase, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
-                                                "embed_calls": 0, "embed_tokens": 0})
+                                                "embed_calls": 0, "embed_tokens": 0, "retries": 0})
         row["calls"] += calls
         row["prompt_tokens"] += prompt
         row["completion_tokens"] += completion
         row["embed_calls"] += embed_calls
         row["embed_tokens"] += embed_tokens
+        row["retries"] += retries
 
 
 def counted_router(meter: Meter) -> Any:
@@ -305,13 +310,26 @@ def counted_router(meter: Meter) -> Any:
     original = router.generate_request
 
     def generate_request(*args: Any, **kwargs: Any) -> Any:
-        response = original(*args, **kwargs)
-        usage = getattr(response, "usage", None) or {}
-        meter.add(calls=1, prompt=int(usage.get("prompt_tokens") or 0),
-                  completion=int(usage.get("completion_tokens") or 0))
-        if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None):
-            raise SystemExit(f"provider failed ({meter.phase}): {getattr(response, 'error_code', '')} "
-                             f"{getattr(response, 'error', '')}")
+        for wait in (*RETRY_WAITS, None):
+            response = original(*args, **kwargs)
+            usage = getattr(response, "usage", None) or {}
+            meter.add(calls=1, prompt=int(usage.get("prompt_tokens") or 0),
+                      completion=int(usage.get("completion_tokens") or 0))
+            if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None):
+                return response
+            code = str(getattr(response, "error_code", "") or "")
+            # A used-up quota stops the run: the Owner allows Qwen's free quota only.
+            if code in STOP_CODES or wait is None:
+                raise SystemExit(f"provider failed ({meter.phase}): {code} {getattr(response, 'error', '')}")
+            meter.add(retries=1)
+            print(f"  retry in {wait}s after {code}: {str(getattr(response, 'error', ''))[:160]} "
+                  f"{json.dumps(getattr(response, 'metadata', None) or {}, ensure_ascii=False, default=str)[:300]}",
+                  flush=True)
+            time.sleep(wait)
+            # The router rests a route after an error; the retry is the recheck (as check_route does).
+            state = router.health.get(PROVIDER, kwargs.get("model"))
+            if state is not None:
+                state.cooldown_until = None
         return response
 
     router.generate_request = generate_request
@@ -489,6 +507,25 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any]) -> dict[st
     return result
 
 
+def funnel(result: dict[str, Any], links: dict[str, Any], corpus: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per expected link, how far it got: a grounded concept on each passage, the pair
+    shown together in one link-pass prompt (candidate only), linked."""
+    by_passage: dict[str, list[dict[str, Any]]] = {}
+    for c in {c["id"]: c for c in result["graph"]["concepts"].values()}.values():
+        if c.get("passage"):
+            by_passage.setdefault(c["passage"], []).append(c)
+    prompts = [p["link"]["prompt"] for p in result["passes"] if (p.get("link") or {}).get("prompt")]
+    rows = []
+    for e in corpus["expected_links"]:
+        ca, cb = by_passage.get(e["a"], []), by_passage.get(e["b"], [])
+        shown = any(any(f"— {x['name']}：" in p for x in ca) and any(f"— {y['name']}：" in p for y in cb)
+                    for p in prompts) if prompts else None
+        rows.append({"id": e["id"], "a_concepts": [c["name"] for c in ca], "b_concepts": [c["name"] for c in cb],
+                     "both_grown": bool(ca and cb), "shown_together": shown,
+                     "linked": e["id"] in links["expected_found"]})
+    return rows
+
+
 def score(out: Path, corpus: dict[str, Any], judgments_path: Optional[Path]) -> dict[str, Any]:
     judgments = yaml.safe_load(judgments_path.read_text(encoding="utf-8")) if judgments_path else {}
     summary = {}
@@ -503,10 +540,10 @@ def score(out: Path, corpus: dict[str, Any], judgments_path: Optional[Path]) -> 
                    for a in result["answers"]]
         usage = result["usage"]
         total = {k: sum(row.get(k, 0) for row in usage.values()) for k in
-                 ("calls", "prompt_tokens", "completion_tokens", "embed_calls", "embed_tokens")}
+                 ("calls", "prompt_tokens", "completion_tokens", "embed_calls", "embed_tokens", "retries")}
         summary[approach] = {
             "model": result["model"], "links": {k: v for k, v in links.items() if k != "rows"},
-            "rows": links["rows"], "answers": answers, "verdict": verdict(links, answers),
+            "rows": links["rows"], "funnel": funnel(result, links, corpus), "answers": answers, "verdict": verdict(links, answers),
             "usage": usage, "usage_total": total,
             "per_source": {k: round(v / result["sources"], 1) for k, v in total.items()},
         }
@@ -525,6 +562,9 @@ def print_summary(summary: dict[str, Any]) -> None:
         print(f"  regions per answer {v['region_counts']} mean {v['mean_regions']}  checks {v['checks']} "
               f"pass={v['pass']}")
         print(f"  usage {s['usage_total']}  per source {s['per_source']}")
+        for f in s["funnel"]:
+            print(f"    {f['id']}: grown {f['a_concepts']} / {f['b_concepts']} shown_together={f['shown_together']} "
+                  f"linked={f['linked']}")
         for r in s["rows"]:
             if r["cross"]:
                 print(f"    [{r['verdict']}] {r['a']} ({r['a_passage']}) -{r['type']}-> {r['b']} ({r['b_passage']})")
