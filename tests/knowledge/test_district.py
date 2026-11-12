@@ -142,7 +142,7 @@ def test_snapshot_rows_without_a_date_or_with_bad_domains_are_skipped(tmp_path):
     assert districts(core, now=NOW)["d1"]["month"]["sources_added"] is not None
 
 
-def test_opens_list_challenged_concepts_unanswered_questions_and_unconfirmed_claims_only(tmp_path):
+def test_opens_list_challenged_concepts_and_unanswered_questions_only(tmp_path):
     core = _core(tmp_path)
     t = core.conversations.create_thread(workspace_id="ws1").id
     for _ in range(2):
@@ -151,13 +151,13 @@ def test_opens_list_challenged_concepts_unanswered_questions_and_unconfirmed_cla
     d = districts(core, now=NOW)
     opens = d["d1"]["opens"]
     assert [(o["k"], o["title"]) for o in opens] == [
-        ("red", "配速"), ("ask", "長距離的配速要怎麼抓"), ("pen", "每週一次長跑")]
+        ("red", "配速"), ("ask", "長距離的配速要怎麼抓")]
     assert opens[0]["n"] == 1 and opens[1]["n"] == 2 and d["d1"]["opens_more"] == 0
     assert d["d2"]["opens"] == []
 
 
 def test_opens_are_capped_and_the_rest_is_counted(tmp_path):
-    nodes = [{"id": f"c{i}", "title": f"主張{i:02d}", "kind": "CLAIM", "lifecycle": "PROVISIONAL", "growth_history": []} for i in range(9)]
+    nodes = [{"id": f"c{i}", "title": f"概念{i:02d}", "kind": "CONCEPT", "lifecycle": "PROVISIONAL", "growth_history": [{"kind": "challenged"}]} for i in range(9)]
     graph = {"domains": [{"id": "d1", "label": "甲"}], "knowledge_nodes": nodes,
              "placements": [{"domain_ref": "d1", "knowledge_ref": n["id"], "support_refs": []} for n in nodes]}
     d = districts(_core(tmp_path, graph), now=NOW)["d1"]

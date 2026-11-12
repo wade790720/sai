@@ -276,7 +276,6 @@
     "openRed_other": "「{{title}}」被挑戰過 {{count}} 次",
     "openAsk_one": "問過 {{count}} 次，沒有找到來源：{{title}}",
     "openAsk_other": "問過 {{count}} 次，沒有找到來源：{{title}}",
-    "openPen": "主張「{{title}}」還沒確認",
     "daysAgo_one": "{{count}} 天前",
     "daysAgo_other": "{{count}} 天前",
     "monthsAgo_one": "{{count}} 個月前",

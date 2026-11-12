@@ -26,7 +26,7 @@ interface Item {
 export interface Cluster { id: PartId; label: string; total: number; items: Item[]; /** a small count on the part: skills waiting for review */ badge?: number }
 
 const ORDER: PartId[] = ['knowledge', 'sources', 'memory', 'experience', 'projects', 'skills']
-const KNOWLEDGE_KINDS = ['CONCEPT', 'CLAIM', 'RELATION', 'EVIDENCE']
+const KNOWLEDGE_KINDS = ['CONCEPT', 'RELATION', 'EVIDENCE']
 const MEMORY_CATEGORIES = ['PROFILE', 'PREFERENCE', 'VALUE', 'GOAL', 'INTEREST', 'CONSTRAINT', 'LANGUAGE']
 const SECTOR = (52 * Math.PI) / 180
 /** Amber: the person's highlights, the same color everywhere on the page. */

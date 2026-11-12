@@ -429,8 +429,8 @@ function hlBridge(id){starMode();$$('.bridge,.blab').forEach(x=>x.classList.togg
 function spark(arr,left,right){const W=272,H=48,m=Math.max(1,...arr),bw=W/arr.length;
  return `<svg class="spark" viewBox="0 0 ${W} ${H}">${arr.map((v,i)=>{const h=Math.max(2,(v/m)*(H-8));return `<rect x="${(i*bw+4).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${i===arr.length-1?'cur':''}"/>`}).join('')}</svg><div class="sparkx"><span>${left}</span><span>${right||T('district.thisMonth')}</span></div>`}
 const AUTO_KEYS=['suggest','tell','do'];
-const OPEN_TXT={red:o=>T('district.openRed',{title:o.title,count:o.n}),ask:o=>T('district.openAsk',{title:o.title,count:o.n}),pen:o=>T('district.openPen',{title:o.title})};
-const OPEN_CLS={red:'red',ask:'attn',pen:'pen'};
+const OPEN_TXT={red:o=>T('district.openRed',{title:o.title,count:o.n}),ask:o=>T('district.openAsk',{title:o.title,count:o.n})};
+const OPEN_CLS={red:'red',ask:'attn'};
 const dayNo=t=>Math.floor(new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime()/864e5+.5);
 function agoText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=dayNo(new Date())-dayNo(t);return n<1?T('docName.today'):n<31?T('district.daysAgo',{count:n}):T('district.monthsAgo',{count:Math.floor(n/30)})}
 function monthsText(iso){const t=new Date(iso);if(isNaN(t))return '';const n=Math.floor((dayNo(new Date())-dayNo(t))/30);return n<1?T('district.startedThisMonth'):T('district.forMonths',{count:n})}

@@ -323,7 +323,7 @@ describe('區域頁 with stored facts', () => {
       ...one,
       districts: { d1: district({
         goals: ['一個目標'],
-        opens: [{ k: 'red', title: '第一個概念', n: 2, ref: 'c1' }, { k: 'ask', title: '一個沒答案的問題', n: 3 }, { k: 'pen', title: '另一個主張', ref: 'gone' }],
+        opens: [{ k: 'red', title: '第一個概念', n: 2, ref: 'c1' }, { k: 'ask', title: '一個沒答案的問題', n: 3 }],
         opens_more: 4,
       }) },
     })
@@ -333,7 +333,6 @@ describe('區域頁 with stored facts', () => {
     expect(side).toContain('一個目標')
     expect(side).toContain('「第一個概念」被挑戰過 2 次')
     expect(side).toContain('問過 3 次，沒有找到來源：一個沒答案的問題')
-    expect(side).toContain('主張「另一個主張」還沒確認')
     expect(side).toContain('還有 4 件')
     expect(Array.from(root.querySelectorAll('#mapside .opens [data-go]')).map((e) => e.getAttribute('data-go'))).toEqual(['topic:rc_c1'])
   })

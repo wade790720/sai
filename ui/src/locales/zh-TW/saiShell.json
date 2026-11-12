@@ -95,7 +95,6 @@
   },
   "kind": {
     "CONCEPT": "概念",
-    "CLAIM": "主張",
     "RELATION": "關係",
     "EVIDENCE": "證據"
   },

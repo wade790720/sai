@@ -81,7 +81,7 @@ describe('buildKnowledgeIndex', () => {
     expect(ix.domain.has('d2')).toBe(false)
   })
 
-  it('resolves refs by payload id and builds the claim -> evidence chain', () => {
+  it('resolves refs by payload id and ignores a universe CLAIM row', () => {
     const ix = build({
       universe: {
         candidates: [
@@ -96,13 +96,17 @@ describe('buildKnowledgeIndex', () => {
       },
     })
     expect(ix.relationsOf.get('a')!.map((r) => r.id)).toEqual(['rel'])
-    expect(ix.claimsOf.get('a')!.map((c) => c.id)).toEqual(['cl'])
-    expect(ix.evidenceOf.get('cl')!.map((e) => e.id)).toEqual(['ev'])
+    expect(ix.claim.size).toBe(0)
+    expect(ix.claimsOf.size).toBe(0)
+    expect(ix.looseClaims).toEqual([])
+    expect(ix.evidenceOf.has('cl')).toBe(false)
     expect(ix.evidenceOf.get('b')!.map((e) => e.id)).toEqual(['ev2'])
-    expect(ix.looseClaims.map((c) => c.id)).toEqual(['loose'])
-    expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 2, claims: 2, evidence: 2 })
+    expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 2, claims: 0, evidence: 1 })
     const l2 = sceneConcept(ix, 'a', more)
-    expect(l2.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(['cl', 'ev', 'src:thread:1', 'src:https://example.org/x', 'b']))
+    expect(l2.nodes.filter((n) => n.kind === 'claim')).toEqual([])
+    expect(l2.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(['b']))
+    expect(l2.nodes.map((n) => n.id)).not.toContain('cl')
+    expect(l2.nodes.map((n) => n.id)).not.toContain('ev')
   })
 
   it('counts highlights per concept and per domain, and the rest as unfiled', () => {
@@ -194,16 +198,18 @@ describe('aggregation at scale', () => {
     expect(l0.nodes.find((n) => n.id === MORE_DOMAINS)!.label).toBe(`+${60 - CAP.domains + 1}`)
   })
 
-  it('caps claims, evidence and sources at L2', () => {
+  it('caps evidence and sources at L2, and a universe CLAIM row adds no claim', () => {
     const claims = Array.from({ length: 30 }, (_, i) => cand(`cl${i}`, 'CLAIM', { payload: { statement: `claim ${i}`, sources: [{ cite_id: `s${i}`, url: `https://s${i}.org` }] } }))
-    const ties = claims.map((c) => cand(`t-${c.id}`, 'RELATION', { payload: { source_ref: c.id, target_ref: 'a' } }))
-    const evs = Array.from({ length: 20 }, (_, i) => cand(`e${i}`, 'EVIDENCE', { payload: { target_ref: 'cl0', stance: 'SUPPORTS', summary: `e${i}` } }))
-    const ix = build({ universe: { candidates: [concept('a'), ...claims, ...ties, ...evs] } })
+    const evs = Array.from({ length: 20 }, (_, i) => cand(`e${i}`, 'EVIDENCE', {
+      payload: { target_ref: 'a', stance: 'SUPPORTS', summary: `e${i}` }, source_refs: [`src:${i}a`, `src:${i}b`],
+    }))
+    const ix = build({ universe: { candidates: [concept('a'), ...claims, ...evs] } })
+    expect(ix.totals.claims).toBe(0)
     const l2 = sceneConcept(ix, 'a', more)
-    expect(l2.nodes.filter((n) => n.kind === 'claim').length).toBe(CAP.claims)
+    expect(l2.nodes.filter((n) => n.kind === 'claim')).toEqual([])
     expect(l2.nodes.filter((n) => n.kind === 'evidence').length).toBe(CAP.evidence)
     expect(l2.nodes.filter((n) => n.kind === 'source').length).toBe(CAP.sources - 1)
-    expect(l2.nodes.filter((n) => n.kind === 'more').length).toBe(3)
+    expect(l2.nodes.filter((n) => n.kind === 'more').length).toBe(2)
   })
 })
 
