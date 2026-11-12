@@ -1439,10 +1439,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             reorg.router = getattr(core, "router", None)
             if method == "GET" and path == "/v1/library/reorganize/preview":
                 self._json(200, reorg.preview())
-            elif method == "POST" and path == "/v1/library/reorganize":
-                # ADR-081: the consent names purpose, provider and source set, from the preview the Owner saw.
-                result = reorg.reorganize(consent=data.get("consent"))
-                self._json(409 if result.get("error") == "consent_mismatch" else 200, result)
             elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
                 self._library_jobs_route(core, method, path, data)
             elif method == "POST" and path == "/v1/library/activate-growth/preview":

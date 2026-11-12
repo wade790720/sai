@@ -151,14 +151,18 @@ class LibraryReorg:
     # -- the catalogue and the model call -----------------------------------------
 
     def catalogue(self, ids: Optional[list[str]] = None) -> list[dict[str, Any]]:
-        """One organise run: at most MAX_CATALOGUE sources, unplaced ones first. A source the Owner placed never
-        enters, and neither does one with a pending suggestion, so pressing organise again covers only the rest.
+        """One organise run: at most MAX_CATALOGUE sources. Sources never asked about come first, then unplaced
+        ones. A source the Owner placed never enters, and neither does one with a pending suggestion, so pressing
+        organise again covers only the rest; sources already asked (rejected, refused, left out) go last, so they
+        never hold back sources that were not sent yet.
         With `ids`: today's rows for those sources (a batch of a run), Owner-placed ones left out."""
         owner = self.library.region_index().owner_placement
         if ids is None:
             waiting = {row["source_id"] for row in self.pending()}
+            asked = self.asked()
             items = [item for item in self.library.list_sources() if item["id"] not in owner and item["id"] not in waiting]
-            items.sort(key=lambda item: item["primary_region"] is not None)  # stable: arrival order within each group
+            # stable: arrival order within each group
+            items.sort(key=lambda item: (item["id"] in asked, item["primary_region"] is not None))
             items = items[:MAX_CATALOGUE]
         else:
             wanted = set(ids)
@@ -169,6 +173,18 @@ class LibraryReorg:
             "head": self.library._text(item["id"]).strip()[:HEAD_CHARS],
             "region_id": (item["primary_region"] or {}).get("id"),
         } for item in items]
+
+    def asked(self) -> set[str]:
+        """Sources a model was already asked about: any suggestion row, or a finished batch of an organise job
+        (jobs.jsonl, written by LibraryJobs next to proposals.jsonl)."""
+        out = {str(row.get("source_id")) for row in self._current().values() if row.get("source_id")}
+        rows, _stats = read_jsonl_safe(self.file.parent / "jobs.jsonl")
+        for job in rows:
+            if isinstance(job, dict) and job.get("kind") == PURPOSE and job.get("workspace_id") == self.library.workspace_id:
+                for batch in job.get("batches") or []:
+                    if batch.get("status") in ("done", "failed"):
+                        out.update(batch.get("source_ids") or [])
+        return out
 
     @staticmethod
     def batches(source_ids: list[str]) -> list[list[str]]:
@@ -226,48 +242,6 @@ class LibraryReorg:
                 "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids),
                 "batch_size": BATCH_SIZE, "batches": batches, "retries_per_batch": RETRIES_PER_BATCH,
                 "max_calls": batches * (1 + RETRIES_PER_BATCH)}
-
-    def reorganize(self, *, consent: Any) -> dict[str, Any]:
-        """One bounded model call for the run's first batch, under a consent for this purpose, this source set
-        and this provider. The organise button does not use this route: it runs every batch as a job (library_jobs).
-
-        The consent is per request and never stored. If the catalogue or the provider changed
-        since the preview, nothing is sent (consent_mismatch). Only the named provider is ever
-        tried. No model, an error or a reply that is not JSON: nothing is written.
-        """
-        if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
-            return {"ok": False, "error": "consent_required", "proposals": []}
-        rows = self.catalogue()
-        if not rows:
-            return {"ok": True, "error": None, "proposals": [], "counts": {"catalogue": 0}}
-        provider, model = self.route()
-        if provider is None:
-            return {"ok": False, "error": "no_model", "proposals": []}
-        if consent.get("provider") != provider or consent.get("scope") != self.scope([r["id"] for r in rows]):
-            return {"ok": False, "error": "consent_mismatch", "proposals": []}
-        models = consented_models(consent, model, self.chain(provider))
-        if models is None:
-            return {"ok": False, "error": "consent_mismatch", "proposals": []}  # the engine changed since the preview
-        request = self.build_request(rows[:BATCH_SIZE], self.run_titles([r["id"] for r in rows]))
-        from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, used_up, walk_json
-
-        try:
-            response, attempts, stop, parsed = walk_json(
-                self.router, request, provider=provider, models=models, task_type=PURPOSE, parse_fn=parse,
-            )
-        except Exception:  # noqa: BLE001 — a model problem is a refusal, not a crash
-            return {"ok": False, "error": "no_model", "proposals": []}
-        if stop == NOT_JSON or (parsed is None and attempts and attempts[-1].get("error_code") == NOT_JSON):
-            return {"ok": False, "error": NOT_JSON, "proposals": [], "attempts": attempts}
-        if getattr(response, "status", "ok") != "ok":
-            return {"ok": False, "error": CHAIN_USED_UP if used_up(response, attempts) else "no_model",
-                    "proposals": [], "attempts": attempts}
-        if getattr(response, "provider", provider) != provider:
-            return {"ok": False, "error": "provider_mismatch", "proposals": []}  # never used, never written
-        if parsed is None:
-            return {"ok": False, "error": NOT_JSON, "proposals": [], "attempts": attempts}
-        return self._write(parsed, rows, model=str(getattr(response, "model", "") or ""),
-                           provider=provider, scope=consent["scope"])
 
     def build_request(self, rows: list[dict[str, Any]], run_titles: Optional[list[str]] = None) -> Any:
         """The organize request for these catalogue rows (one batch), with the titles of the whole run."""

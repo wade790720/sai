@@ -20,6 +20,7 @@ from sai.knowledge.library_reorg import LibraryReorg
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import essence
+from tests.knowledge.organise_path import organise
 
 WS = "workspace.local-default"
 CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
@@ -113,7 +114,7 @@ def test_the_preview_names_the_provider_and_lists_its_chain(tmp_path):
     grant = jobs.grant(consent=_consent(reorg, chain=view["chain"]))
     assert grant["chain"] == CHAIN and grant["model"] is None
     other = _consent(reorg, chain=["qwen-a"])
-    assert reorg.reorganize(consent=other)["error"] == "consent_mismatch"
+    assert organise(reorg, other)["error"] == "consent_mismatch"
 
 
 # -- moving along the chain -----------------------------------------------------------
@@ -122,7 +123,7 @@ def test_the_preview_names_the_provider_and_lists_its_chain(tmp_path):
 def test_quota_moves_to_the_next_model_of_the_same_provider(tmp_path):
     r = _router({"qwen-a": "QUOTA_EXHAUSTED"})
     _jobs, reorg = _setup(tmp_path, r)
-    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
+    out = organise(reorg, _consent(reorg, chain=CHAIN))
     assert out["ok"] and len(out["proposals"]) == 2
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"]
     assert {p["model"] for p in out["proposals"]} == {"qwen-b"}  # the model that answered is recorded
@@ -157,15 +158,6 @@ def test_a_used_up_chain_fails_with_its_reason_and_never_reaches_another_provide
     assert reorg.pending() == []
     # The next preview names the provider that can answer now: a new consent, never a silent switch.
     assert reorg.preview()["provider"] == "local_openai_compatible"
-
-
-def test_a_used_up_chain_in_a_direct_call_says_so(tmp_path):
-    r = _router({m: "QUOTA_EXHAUSTED" for m in CHAIN})
-    _jobs, reorg = _setup(tmp_path, r)
-    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
-    assert out["ok"] is False and out["error"] == "model_chain_used_up" and out["proposals"] == []
-    assert r.providers["qwen"].calls == CHAIN
-    _others_untouched(r)
 
 
 def test_another_error_ends_the_walk(tmp_path):

@@ -137,15 +137,6 @@ def test_whole_chain_not_json_fails_and_charges(tmp_path):
     assert reorg.pending() == []
 
 
-def test_direct_reorganize_retries_then_succeeds(tmp_path):
-    r = _router()
-    _jobs, reorg, ids, good = _setup(tmp_path, r)
-    r.providers["qwen"].replies = ["plain text", good]
-    out = reorg.reorganize(consent=_consent(reorg, chain=CHAIN))
-    assert out["ok"] and len(out["proposals"]) == 2
-    assert r.providers["qwen"].calls == ["qwen-a", "qwen-a"]
-
-
 def test_timeout_still_does_not_switch_model(tmp_path):
     """Existing ADR-087 contract: TIMEOUT ends the walk; no next model."""
     r = _router(script={"qwen-a": "TIMEOUT"})

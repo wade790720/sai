@@ -577,20 +577,25 @@ describe('reorganize', () => {
     const calls: Call[] = []
     const failed: LibraryJob = {
       id: 'job_1', v: 2, state: 'PARTIAL', reason: 'batches_failed', grant_id: 'grant_1', result: null,
-      batches: [{ source_ids: ['a'], status: 'failed', reason: 'timed_out', calls: 1 }, { source_ids: ['b'], status: 'done', reason: null, calls: 1, missing: [] }],
+      batches: [{ source_ids: ['a'], status: 'failed', reason: 'timed_out', calls: 1 }, { source_ids: ['b'], status: 'done', reason: null, calls: 1, missing: [] },
+        { source_ids: ['c'], status: 'failed', reason: 'provider_error', error_code: 'AUTH_FAILED', calls: 1 }],
     }
     stub(calls, { job: failed })
     const el = await draw({ view: 'reorg' }, store())
     expect(el.querySelector('[data-testid="v85-reorg-plan"]')?.getAttribute('data-max-calls')).toBe('3')
-    expect(el.querySelector('[data-testid="v85-reorg-plan"]')?.textContent).toContain('最多呼叫模型 3 次')
+    expect(el.querySelector('[data-testid="v85-reorg-plan"]')?.textContent).toContain('最多 3 次計費的模型呼叫')
     const agree = el.querySelector<HTMLInputElement>('[data-testid="v85-reorg-agree"]')
     await click(agree)
     await click(el.querySelector('[data-testid="v85-reorg-go"]'))
     expect(calls.find((c) => c.url.endsWith('/v1/library/grants'))?.body).toMatchObject({ max_calls: 3 })
-    expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-done')).toBe('2')
+    expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-done')).toBe('3')
     const row = el.querySelector('[data-testid="v85-reorg-without"] li')
     expect(row?.getAttribute('data-reason')).toBe('timed_out')
     expect(row?.textContent).toContain('模型逾時')
+    // A provider error keeps its code, and a key or payment error points to Settings.
+    const failedRow = el.querySelector('[data-testid="v85-reorg-without"] li[data-code="AUTH_FAILED"]')
+    expect(failedRow?.textContent).toContain('金鑰被拒絕（AUTH_FAILED）')
+    expect(el.querySelector('[data-testid="v85-reorg-settings-hint"]')?.textContent).toContain('設定')
   })
 })
 

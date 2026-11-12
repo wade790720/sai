@@ -268,3 +268,87 @@ def test_a_job_row_from_before_batches_still_loads(tmp_path, old):
     with pytest.raises(ReorgError) as err:
         jobs.retry("ljob_old")
     assert err.value.code == "outdated_job"
+
+
+# -- review fixes --------------------------------------------------------------------------
+
+
+def test_the_benchmark_presses_the_button_and_covers_every_source(monkeypatch, tmp_path):
+    """The direct route is gone (404); the benchmark's press goes through grant and job and covers all sources,
+    not the first batch only."""
+    import sys
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from sai.runtime import server as srv
+    from sai.runtime.core import SaiCore
+    from tests.test_runtime_settings_002 import _post
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import library_benchmark as lb
+
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    cid = core.collections.create(WS, "c")["id"]
+    for i in range(10):
+        data = _html(f"doc{i:02d}", f"{SUBJECTS[i % len(SUBJECTS)]} 第 {i} 份")
+        core.collections.add_file(cid, WS, f"d/doc{i:02d}.html", lambda sink, d=data: (sink(d), len(d))[1])
+    core.collections.inventory(cid, WS)
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    core.router = _router(sim)
+    monkeypatch.setattr(srv, "_CORE", core)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        assert _post(f"{base}/v1/library/reorganize", {"consent": {}})[0] == 404
+        press = lb.press_organise(lb.Runtime(base), poll=0.1)
+    finally:
+        httpd.shutdown()
+    assert press["state"] == SUCCEEDED and press["catalogue"] == 10 and press["planned_batches"] == 2
+    assert press["proposals"] == 10 and press["used_calls"] == 2 == len(sim.calls)
+
+
+def test_a_second_press_while_a_run_moves_gets_that_run_and_pays_nothing(tmp_path):
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    jobs, reorg = _library(tmp_path, 20, _router(sim))
+    view = reorg.preview()
+    consent = {"purpose": view["purpose"], "provider": view["provider"], "chain": view["chain"],
+               "scope": view["scope"]}
+    first, second = (jobs.grant(consent=consent, max_calls=view["max_calls"]) for _ in range(2))
+    job = jobs.create(first["id"])
+    assert jobs.create(second["id"])["id"] == job["id"]  # the same run, not a second one
+    done = jobs.process(job["id"])
+    assert done["state"] == SUCCEEDED and len(sim.calls) == 3
+    assert jobs.get_grant(second["id"])["used_calls"] == 0
+    assert len([j for j in jobs.list() if j.get("kind") == "library_reorg"]) == 1
+
+
+def test_sources_already_asked_go_behind_sources_never_sent(monkeypatch, tmp_path):
+    from sai.knowledge import library_reorg
+
+    monkeypatch.setattr(library_reorg, "MAX_CATALOGUE", 3)
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    jobs, reorg = _library(tmp_path, 5, _router(sim))
+    first = reorg.preview()["source_ids"]
+    assert _press_organise(jobs, reorg)["state"] == SUCCEEDED
+    for proposal in reorg.pending():
+        reorg.reject(proposal["id"])  # the Owner says no to all three
+    again = reorg.preview()["source_ids"]
+    assert [sid for sid in again if sid not in first] == again[:2]  # the two never sent come first
+    assert again[2] in first  # an already-asked source only fills what is left
+
+
+def test_retry_keeps_an_answered_batch_and_does_not_pay_for_it_again(tmp_path):
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    jobs, reorg = _library(tmp_path, 10, _router(sim))
+    done = _press_organise(jobs, reorg)
+    assert done["state"] == SUCCEEDED and len(sim.calls) == 2
+    # As if the run stopped after the second answer was kept but before it was written.
+    batches = [done["batches"][0], {**done["batches"][1], "status": "answered"}]
+    jobs._save(done, state=FAILED, reason="batches_failed", batches=batches)
+    paid = jobs.get_grant(done["grant_id"])["used_calls"]
+    retried = jobs.retry(done["id"])
+    assert [b["status"] for b in retried["batches"]] == ["done", "answered"]
+    again = jobs.process(done["id"])
+    assert again["state"] == SUCCEEDED and len(sim.calls) == 2  # no new call
+    assert jobs.get_grant(done["grant_id"])["used_calls"] == paid and len(reorg.pending()) == 10

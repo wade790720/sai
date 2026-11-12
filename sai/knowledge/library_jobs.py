@@ -582,6 +582,13 @@ class LibraryJobs:
         if not plan:
             raise ReorgError("outdated_grant", 409)  # a one-call grant from before batches: consent again
         ids = [s["id"] for s in grant["sources"]]
+        with self._lock:
+            for job in self.list(limit=10_000):
+                # A second press (another tab, a double click) while a run moves over the same sources would pay
+                # for them twice: it gets the running job instead, and its own grant pays nothing.
+                if job.get("kind") == PURPOSE and job["state"] in (PENDING, RUNNING) and \
+                        set(ids) & {s["id"] for s in job["inputs"]["sources"]}:
+                    return job
         job = {
             "v": REORG_JOB_VERSION,
             "id": f"ljob_{uuid4().hex[:12]}",
@@ -682,9 +689,10 @@ class LibraryJobs:
                 if grant["scope"] != job["inputs"]["scope"]:
                     raise ReorgError("consent_mismatch", 409)
                 job = {**job, "grant_id": grant_id}
-            # Finished batches keep their suggestions; every other batch runs again and pays again.
-            batches = [b if b["status"] == BATCH_DONE else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0}
-                       for b in job["batches"]]
+            # Finished batches keep their suggestions, and an answered batch is written from its checkpoint
+            # without a new call; every other batch runs again and pays again.
+            batches = [b if b["status"] in (BATCH_DONE, ANSWERED)
+                       else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0} for b in job["batches"]]
             return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
 
     def _retry_domain_report(self, job: dict[str, Any], grant_id: Optional[str]) -> dict[str, Any]:

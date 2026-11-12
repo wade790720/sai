@@ -705,12 +705,6 @@ function libraryConsent(preview: ReorgPreview) {
   return { purpose: preview.purpose, provider: preview.provider, ...engine, scope: preview.scope }
 }
 
-/** The consent names the purpose, the provider and the exact source set the Owner saw. A 409 means it changed. */
-export async function runtimeLibraryReorganize(preview: ReorgPreview): Promise<{ ok: boolean; error?: string | null; proposals: LibraryProposal[] }> {
-  const consent = libraryConsent(preview)
-  return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
-}
-
 /** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw: exactly the calls it named. */
 export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
   const consent = libraryConsent(preview)

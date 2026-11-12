@@ -233,35 +233,6 @@ def _keep_library_timeout(tune):
     return tuned
 
 
-def _press_organise(rt) -> dict:
-    """The 整理 button: preview, a grant for exactly the calls the preview names, a background job, polled."""
-    _, view = rt.call("GET", "/v1/library/reorganize/preview")
-    if not view.get("count") or not view.get("provider"):
-        return {"preview_error": view.get("error"), "catalogue": view.get("count")}
-    consent = {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"],
-               **({"chain": view["chain"]} if view.get("chain") else {"model": view.get("model")})}
-    start = time.perf_counter()
-    status, made = rt.call("POST", "/v1/library/grants", {"consent": consent, "max_calls": view["max_calls"],
-                                                          "ttl_hours": 24})
-    if status != 201:
-        return {"grant_error": made.get("error"), "catalogue": view["count"]}
-    grant = made["grant"]
-    _, made = rt.call("POST", "/v1/library/jobs", {"grant_id": grant["id"]})
-    job = made["job"]
-    while job["state"] in ("PENDING", "RUNNING"):
-        time.sleep(3)
-        _, got = rt.call("GET", f"/v1/library/jobs/{job['id']}")
-        job = got["job"]
-    _, grant = rt.call("GET", f"/v1/library/grants/{grant['id']}")
-    return {"seconds": round(time.perf_counter() - start, 1), "catalogue": view["count"],
-            "planned_batches": view["batches"], "max_calls": view["max_calls"],
-            "used_calls": grant["grant"]["used_calls"], "state": job["state"], "reason": job["reason"],
-            "result": job.get("result"),
-            "batches": [{k: b.get(k) for k in ("status", "reason", "error_code", "model", "calls", "seconds",
-                                                "proposals", "missing", "skipped")} | {"sources": len(b["source_ids"])}
-                        for b in job["batches"]]}
-
-
 def test_organise_under_default_limits(tmp_path, monkeypatch):
     """SAI-408: the product path. Each press is the button (grant for the planned calls, background job, the
     shipped 120 s per-call timeout); accept-all after it is the measuring device. Press again while sources
@@ -285,7 +256,7 @@ def test_organise_under_default_limits(tmp_path, monkeypatch):
 
         def organise() -> None:
             for _ in range(4):
-                press = _press_organise(rt)
+                press = lb.press_organise(rt)
                 presses.append(press)
                 if "batches" not in press:
                     break

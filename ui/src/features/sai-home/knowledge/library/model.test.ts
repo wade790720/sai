@@ -3,7 +3,9 @@ import {
   batchProgress,
   jobActive,
   jobReasonKey,
+  needsSettings,
   parseLibraryTree,
+  providerErrorKey,
   sourcesWithoutSuggestion,
   type ReorgBatch,
   proposalChanges,
@@ -123,6 +125,16 @@ describe('library jobs (LIBRARY-JOBS-001)', () => {
     expect(sourcesWithoutSuggestion(job)).toEqual([
       { id: 'b', reason: 'no_answer' }, { id: 'c', reason: 'timed_out' }, { id: 'd', reason: 'calls_used_up' }])
     expect(sourcesWithoutSuggestion({ reason: null, batches: [batch('pending', ['d'])] })).toEqual([{ id: 'd', reason: 'not_run' }])
+    expect(sourcesWithoutSuggestion({ reason: 'batches_failed', batches: [batch('failed', ['e'], { reason: 'provider_error', error_code: 'BILLING_REQUIRED' })] }))
+      .toEqual([{ id: 'e', reason: 'provider_error', code: 'BILLING_REQUIRED' }])
+  })
+
+  it('names a known provider error and sends key or payment errors to Settings', () => {
+    expect(providerErrorKey('AUTH_FAILED')).toBe('AUTH_FAILED')
+    expect(providerErrorKey('SOMETHING_NEW')).toBe('UNKNOWN')
+    expect(providerErrorKey(undefined)).toBe('UNKNOWN')
+    expect(needsSettings('BILLING_REQUIRED') && needsSettings('AUTH_FAILED')).toBe(true)
+    expect(needsSettings('TIMEOUT')).toBe(false)
   })
 })
 

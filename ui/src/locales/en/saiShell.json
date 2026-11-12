@@ -373,7 +373,7 @@
       }
     },
     "job": {
-      "grantNote": "This creates an authorization for this one organize run: it goes only to the service named above, makes at most {{calls}} calls, lasts 24 hours, and you can cancel any time.",
+      "grantNote": "This creates an authorization for this one organize run: it goes only to the service named above, makes at most {{calls}} billed calls, lasts 24 hours, and you can cancel any time.",
       "state": {
         "PENDING": "Queued",
         "RUNNING": "Organizing",
@@ -417,12 +417,26 @@
         "source_changed": "it changed after your consent, so it was not sent",
         "not_run": "not reached yet",
         "ambiguous": "the request got no answer; it may have been charged and is not resent",
-        "provider_error": "the model service returned an error",
+        "provider_error": "the model service returned an error: {{detail}} ({{code}})",
         "model_chain_used_up": "no model of this service can answer",
         "grant_revoked": "the authorization was revoked",
         "grant_expired": "the authorization expired",
         "cancelled": "you cancelled the run",
         "other": "another reason"
+      },
+      "settingsHint": "This is a key or payment problem only you can fix. Check this service in Settings.",
+      "errorCode": {
+        "BILLING_REQUIRED": "the account needs payment or credit",
+        "AUTH_FAILED": "the key was refused",
+        "QUOTA_EXHAUSTED": "the quota is used up",
+        "RATE_LIMITED": "too many requests",
+        "INVALID_MODEL": "the model name does not exist or cannot be used",
+        "TIMEOUT": "no answer in time",
+        "NETWORK": "cannot reach the service",
+        "PROVIDER_ERROR": "an error on the service side",
+        "MALFORMED": "the reply was malformed",
+        "NOT_CONFIGURED": "no key is set",
+        "UNKNOWN": "unknown reason"
       }
     },
     "rename": "Rename",
@@ -832,7 +846,7 @@
       "sourcesHeading": "Sources",
       "noSources": "No source here."
     },
-    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. The authorization is for exactly this many calls, never more."
+    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more."
   },
   "growthConsent": {
     "title": "Grow Knowledge from these sources?",

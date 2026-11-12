@@ -373,7 +373,7 @@
       }
     },
     "job": {
-      "grantNote": "按下去會建立一個只給這次整理用的授權：只送到上面寫的服務，最多呼叫 {{calls}} 次，24 小時內有效，你可以隨時取消。",
+      "grantNote": "按下去會建立一個只給這次整理用的授權：只送到上面寫的服務，最多 {{calls}} 次計費呼叫，24 小時內有效，你可以隨時取消。",
       "state": {
         "PENDING": "排隊中",
         "RUNNING": "整理中",
@@ -417,12 +417,26 @@
         "source_changed": "來源在你同意之後變了，沒有送出",
         "not_run": "還沒有輪到",
         "ambiguous": "請求送出後沒有回應，可能已經計費，不會自動再送",
-        "provider_error": "模型服務回了錯誤",
+        "provider_error": "模型服務回了錯誤：{{detail}}（{{code}}）",
         "model_chain_used_up": "這個服務的模型都不能用",
         "grant_revoked": "授權已撤銷",
         "grant_expired": "授權已過期",
         "cancelled": "你取消了整理",
         "other": "其他原因"
+      },
+      "settingsHint": "這是金鑰或付款的問題，只有你能處理。請到「設定」檢查這個服務。",
+      "errorCode": {
+        "BILLING_REQUIRED": "帳戶需要付款或儲值",
+        "AUTH_FAILED": "金鑰被拒絕",
+        "QUOTA_EXHAUSTED": "額度用完了",
+        "RATE_LIMITED": "請求太頻繁",
+        "INVALID_MODEL": "模型名稱不存在或不能用",
+        "TIMEOUT": "太久沒有回答",
+        "NETWORK": "連不上這個服務",
+        "PROVIDER_ERROR": "服務那邊發生錯誤",
+        "MALFORMED": "回覆的格式不對",
+        "NOT_CONFIGURED": "沒有設定金鑰",
+        "UNKNOWN": "原因不明"
       }
     },
     "rename": "改名稱",
@@ -832,7 +846,7 @@
       "sourcesHeading": "來源",
       "noSources": "這裡沒有來源。"
     },
-    "reorgPlan": "這次分成 {{batches}} 批，每批最多 {{size}} 份。最多呼叫模型 {{calls}} 次：每批一次，回答看不懂時每批最多再試 {{retries}} 次。授權就是這個次數，不會多用。"
+    "reorgPlan": "這次分成 {{batches}} 批，每批最多 {{size}} 份。最多 {{calls}} 次計費的模型呼叫：每批一次，回答看不懂時每批最多再試 {{retries}} 次。模型因額度或流量限制拒絕、改由同一服務的下一個模型回答時，被拒絕的那次不計費，也不算在次數裡。授權就是這個次數，不會多用。"
   },
   "growthConsent": {
     "title": "要從這些來源長出知識嗎？",

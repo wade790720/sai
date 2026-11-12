@@ -253,8 +253,8 @@ export function jobReasonKey(reason: string | null | undefined): string {
 
 /** Every source of a run that has no suggestion yet, with why: its batch failed or did not run,
  * the answer left it out, or it changed after the consent. Pressing organise again covers them. */
-export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string }[] {
-  const out: { id: string; reason: string }[] = []
+export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string; code?: string }[] {
+  const out: { id: string; reason: string; code?: string }[] = []
   for (const b of job.batches ?? []) {
     if (b.status === 'done') {
       for (const id of b.missing ?? []) out.push({ id, reason: 'no_answer' })
@@ -263,10 +263,23 @@ export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reas
       // A batch that never ran carries the reason the run stopped, or none while the run is still moving.
       const why = b.status === 'failed' || b.status === 'ambiguous' ? b.reason : job.reason
       const reason = why ? jobReasonKey(why) : 'not_run'
-      for (const id of b.source_ids) out.push({ id, reason })
+      for (const id of b.source_ids) out.push(b.error_code ? { id, reason, code: b.error_code } : { id, reason })
     }
   }
   return out
+}
+
+const PROVIDER_ERRORS = ['BILLING_REQUIRED', 'AUTH_FAILED', 'QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_MODEL',
+  'TIMEOUT', 'NETWORK', 'PROVIDER_ERROR', 'MALFORMED', 'NOT_CONFIGURED']
+
+/** The provider's error code as a translation key under library.job.errorCode. */
+export function providerErrorKey(code: string | null | undefined): string {
+  return code && PROVIDER_ERRORS.includes(code) ? code : 'UNKNOWN'
+}
+
+/** Errors only the Owner can fix in Settings: the key or the account. */
+export function needsSettings(code: string | null | undefined): boolean {
+  return code === 'AUTH_FAILED' || code === 'BILLING_REQUIRED'
 }
 
 /** Where a placement suggestion starts or ends. region_id null with no new_region: no fitting region. */

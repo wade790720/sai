@@ -12,7 +12,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
-  batchProgress, grownLabel, jobActive, jobReasonKey, proposalChanges,
+  batchProgress, grownLabel, jobActive, jobReasonKey, needsSettings, proposalChanges, providerErrorKey,
   quoteLocator, reasonKey, searchQuery, sourcesWithoutSuggestion,
   type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
 } from '../../sai-home/knowledge/library/model'
@@ -1110,10 +1110,13 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
         <div className="lerr" data-testid="v85-reorg-without">
           <p>{t('library.job.without', { count: without.length })}</p>
           <ul>
-            {without.map(({ id, reason }) => (
-              <li key={id} data-source-id={id} data-reason={reason}>{lib.source(id)?.title ?? id}：{t(`library.job.why.${reason}`, { defaultValue: t('library.job.why.other') })}</li>
+            {without.map(({ id, reason, code }) => (
+              <li key={id} data-source-id={id} data-reason={reason} data-code={code ?? ''}>{lib.source(id)?.title ?? id}：{reason === 'provider_error'
+                ? t('library.job.why.provider_error', { detail: t(`library.job.errorCode.${providerErrorKey(code)}`), code: code || '—' })
+                : t(`library.job.why.${reason}`, { defaultValue: t('library.job.why.other') })}</li>
             ))}
           </ul>
+          {without.some((w) => needsSettings(w.code)) && <p data-testid="v85-reorg-settings-hint">{t('library.job.settingsHint')}</p>}
         </div>
       )}
       {active && <div className="opts opts--before"><button type="button" className="opt" onClick={() => void cancel()}>{t('library.job.cancel')}</button></div>}
