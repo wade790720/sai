@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,7 @@ from sai.runtime.daily import DailyStore
 from sai.runtime.excerpts import ExcerptStore
 from sai.runtime.skills import SkillStore
 from tests.test_capture_m5 import _web
+from tests.timing import LINEAR_8X, growth
 from tests.test_daily_m4 import ANCHOR, DAY, WS
 
 
@@ -64,9 +64,10 @@ def test_format_block_keeps_each_highlight_on_one_line():
 
 @pytest.mark.parametrize("unit,count", [("[", 50_000), ("[a](", 15_000), ("![](", 15_000)])
 def test_link_regex_is_linear_on_bracket_runs(unit, count):
-    start = time.perf_counter()
-    excerpts_mod.match_text(unit * count)
-    assert time.perf_counter() - start < 0.5
+    # Ten calls per timed run: one call on the small input takes well under a millisecond.
+    ratio, small, large = growth(lambda t: [excerpts_mod.match_text(t) for _ in range(10)],
+                                 unit * (count // 8), unit * count)
+    assert ratio < LINEAR_8X, f"{small:.4f}s -> {large:.4f}s (x{ratio:.1f})"
 
 
 def test_link_regex_still_strips_links():

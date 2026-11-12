@@ -6,14 +6,14 @@ The fifth verifier's checks as repository tests. Mock routers only.
 from __future__ import annotations
 
 import json
-import time
 
 import pytest
 
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
 from tests.knowledge.test_long_document_understanding import _long_source
-from tests.knowledge.test_understand_round5 import _mapper
+from tests.knowledge.test_understand_round5 import _fresh, _mapper
+from tests.timing import LINEAR_8X, growth
 
 
 def _claim(cid, text):
@@ -30,11 +30,10 @@ def _concept(cid, definition):
 # -- the tokenizer ---------------------------------------------------------------------------------------
 
 def test_padded_digits_are_fast():
-    text = ("1" + " " * 300) * 700
-    start = time.perf_counter()
-    numbers.tokens(text[:200_000])
-    numbers.missing(text[:200_000], text[:200_000])
-    assert time.perf_counter() - start < 1
+    text = (("1" + " " * 300) * 700)[:200_000]
+    read = _fresh(lambda t: (numbers.tokens(t), numbers.missing(t, t)))
+    ratio, small, large = growth(read, text[:len(text) // 8], text)
+    assert ratio < LINEAR_8X, f"{small:.3f}s -> {large:.3f}s (x{ratio:.1f})"
 
 
 def test_a_long_numeral_definition_never_raises(tmp_path):
