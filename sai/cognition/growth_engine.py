@@ -787,34 +787,39 @@ def _bounded(
     return rows[:limit]
 
 
-def _shown_names(existing: list[dict[str, Any]]) -> dict[str, set[str]]:
-    """Normalized name or alias -> ids, for the existing rows the prompt showed.
+def _shown_names(existing: list[dict[str, Any]]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """(names, aliases): normalized text -> ids, for the rows the prompt showed.
 
-    Only the shown rows: the extractor can name only what it was given.
+    Only the shown rows: the extractor can name only what it was given. The
+    printed label ("name (STATUS)") counts as a name, because models copy it.
     """
     names: dict[str, set[str]] = {}
+    aliases: dict[str, set[str]] = {}
     for row in existing[:MAX_EXISTING_SHOWN]:
         ref = _text(row.get("id"))
-        for name in [row.get("name") or row.get("label"), *(row.get("aliases") or [])]:
-            if ref and _text(name):
-                names.setdefault(_norm(name), set()).add(ref)
-    return names
+        if not ref:
+            continue
+        for text in {_text(row.get("name")), _text(row.get("label"))} - {""}:
+            names.setdefault(_norm(text), set()).add(ref)
+        for text in row.get("aliases") or []:
+            if _text(text):
+                aliases.setdefault(_norm(text), set()).add(ref)
+    return names, aliases
 
 
-# The prompt lists a candidate as "name (STATUS)"; models sometimes copy the suffix.
-_STATUS_SUFFIX = re.compile(r"\s*\([A-Z_]+\)\s*$")
+def _resolver(created: dict[str, str], shown: tuple[dict[str, set[str]], dict[str, set[str]]]):
+    """ref -> (id, problem). A name of this response wins, then a shown name,
+    then a shown alias.
 
-
-def _resolver(created: dict[str, str], shown: dict[str, set[str]]):
-    """ref -> (id, problem). A name of this response wins, then a shown name.
-
-    The prompt asks for ids, but models answer with names. A name that matches
-    two shown concepts is refused, never resolved to the first one.
+    The prompt asks for ids, but models answer with names. Two shown concepts
+    with the same name (or, without a name match, the same alias) are refused,
+    never resolved to the first one.
     """
     def resolve(ref: str) -> tuple[str, Optional[str]]:
-        if _norm(ref) in created:
-            return created[_norm(ref)], None
-        ids = shown.get(_norm(ref)) or shown.get(_norm(_STATUS_SUFFIX.sub("", ref))) or set()
+        key = _norm(ref)
+        if key in created:
+            return created[key], None
+        ids = next((table[key] for table in shown if table.get(key)), set())
         if len(ids) > 1:
             return ref, f"ambiguous name {ref!r}: matches {', '.join(sorted(ids))}"
         return (next(iter(ids)) if ids else ref), None

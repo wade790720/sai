@@ -61,24 +61,65 @@ def test_the_prompt_lists_every_relation_type() -> None:
 @pytest.mark.parametrize("ref", ["Attention Narrowing", "tunnel vision", "Attention Narrowing (CANDIDATE)"])
 def test_an_existing_concept_named_by_name_alias_or_label_resolves(tmp_path: Path, ref: str) -> None:
     store = _store(tmp_path)
-    seed = _seed(tmp_path, store, "Attention Narrowing")
-    store = _store(tmp_path)
-    seed = store.get(seed.id)
-    seed.payload["aliases"] = ["Tunnel Vision"]
+    seed = _seed_with_alias(tmp_path, store)
     outcome = _grow(tmp_path, store, _link(ref), [_row(seed)])
     assert outcome.rejected == []
-    assert outcome.delta.relations_added == 1
+    [new] = [c for c in outcome.created if c.kind.value == "CONCEPT"]
     [relation] = [c for c in outcome.created if c.kind.value == "RELATION"]
-    assert seed.id in {relation.payload.get("source_ref"), relation.payload.get("source")} or \
-        seed.payload["id"] in str(relation.payload)
+    assert relation.payload["source_ref"] == seed.id
+    assert relation.payload["target_ref"] == new.payload["id"]
 
 
-def test_a_name_that_matches_two_existing_concepts_is_rejected(tmp_path: Path) -> None:
+def test_only_the_printed_status_is_stripped(tmp_path: Path) -> None:
+    """"Model (ML)" is another concept, not the shown "Model"."""
+    store = _store(tmp_path)
+    seed = _seed(tmp_path, store, "Model")
+    outcome = _grow(tmp_path, store, _link("Model (ML)"), [_row(seed)])
+    assert outcome.delta.relations_added == 0
+    assert "does not exist" in outcome.rejected[0]["reason"]
+
+
+def test_an_exact_name_wins_over_another_concepts_alias(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    focus = _seed(tmp_path, store, "Focus")
+    other = _seed(tmp_path, store, "Concentration")
+    outcome = _grow(tmp_path, store, _link("focus"), [_row(focus), {**_row(other), "aliases": ["Focus"]}])
+    assert outcome.rejected == []
+    [relation] = [c for c in outcome.created if c.kind.value == "RELATION"]
+    assert relation.payload["source_ref"] == focus.id
+
+
+def test_a_self_relation_and_repeats_are_not_written(tmp_path: Path) -> None:
     store = _store(tmp_path)
     a = _seed(tmp_path, store, "Attention Narrowing")
     b = _seed(tmp_path, store, "Focus")
-    rows = [_row(a), {**_row(b), "aliases": ["Attention Narrowing"]}]
-    outcome = _grow(tmp_path, store, _link("Attention Narrowing"), rows)
+    rows = [_row(a), _row(b)]
+    rel = lambda src, tgt: {"source": src, "target": tgt, "relation_type": "SPECIALIZES",
+                            "origin": "USER_STATEMENT", "rationale": "x"}
+    payload = proposal(relations=[
+        rel("Attention Narrowing", a.id),
+        rel("Attention Narrowing", "Focus"),
+        rel(a.id, b.id),
+        rel(a.payload["id"], b.payload["id"]),
+    ])
+    outcome = _engine(tmp_path, payload, store).grow(conversation(), existing=rows)
+    assert outcome.delta.relations_added == 1
+    reasons = [r["reason"] for r in outcome.rejected]
+    assert len(reasons) == 3
+    assert "to itself" in reasons[0]
+    assert all("duplicate relation" in r for r in reasons[1:])
+
+
+@pytest.mark.parametrize("field", ["name", "aliases"])
+def test_a_name_that_matches_two_existing_concepts_is_rejected(tmp_path: Path, field: str) -> None:
+    """Two shown names collide, or two aliases collide with no name match."""
+    store = _store(tmp_path)
+    a = _seed(tmp_path, store, "Attention Narrowing")
+    b = _seed(tmp_path, store, "Focus")
+    same = "Tunnel Vision"
+    value = same if field == "name" else [same]
+    rows = [{**_row(a), field: value}, {**_row(b), field: value}]
+    outcome = _grow(tmp_path, store, _link(same), rows)
     assert outcome.delta.relations_added == 0
     [reason] = [r["reason"] for r in outcome.rejected if r["kind"] == "relation"]
     assert "ambiguous" in reason and a.id in reason and b.id in reason
