@@ -105,7 +105,7 @@ B 到 E 的回答都和 SAI-392 的候選做法相同：用向量找最接近問
 
 ## 6. 執行
 
-第 1 到 5 節在 `68bd1948` 提交，harness 在 `c645d7b6` 提交，之後才開始執行（雜湊是 rebase 到 main 之後的值）。執行方式與事先寫下的相同，沒有偏離。
+第 1 到 5 節的提交（「SAI-403: pre-register arms, run count, median rule, blind judging, quota plan」）早於 harness 的提交（「SAI-403: harness arms for mechanism prompt and rerank filter, …」），兩者都早於任何執行。分支 rebase 過，所以這裡不寫雜湊。執行方式與事先寫下的相同，沒有偏離。
 
 指令（在 worktree 根目錄；金鑰從主 checkout 的 `.env.local` 讀進行程環境，不寫進任何檔案）：
 
