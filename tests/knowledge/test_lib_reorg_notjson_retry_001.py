@@ -86,7 +86,7 @@ def _setup(tmp_path, r: ModelRouter):
         service.add_file(cid, WS, path, lambda sink, d=data: (sink(d), len(d))[1])
     ids = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
     good = json.dumps({"proposals": [
-        {"source_id": sid, "domain": "醫學", "topic": "護理", "title": f"T{i}"} for i, sid in enumerate(ids)
+        {"source_id": sid, "new_region": "醫學", "title": f"T{i}"} for i, sid in enumerate(ids)
     ]}, ensure_ascii=False)
     return LibraryJobs(LibraryReorg(library, router=r)), LibraryReorg(library, router=r), ids, good
 

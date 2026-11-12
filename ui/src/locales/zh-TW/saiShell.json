@@ -338,7 +338,7 @@
     "reorgStart": "送出並取得提議",
     "reorgRunning": "整理中…",
     "reorgNone": "沒有需要整理的地方。",
-    "reorgOverLimit": "有 {{count}} 筆建議要開新的領域或主題，但已經超過上限，所以沒有列出。領域最多 8 個，每個領域的主題最多 9 個。",
+    "reorgOverLimit": "有 {{count}} 筆建議要開新的區域，但區域已經滿了，所以沒有列出。區域最多 8 個。",
     "reorgFailed": "這次沒有取得提議，沒有寫入任何東西。",
     "reorgConsentNeeded": "要先同意送出，才能取得提議。",
     "reorgChanged": "來源清單或模型服務在你同意之後變了，所以沒有送出。請看過新的說明，再同意一次。",
@@ -348,7 +348,7 @@
     "reorgAccept": "接受",
     "reorgSkip": "略過",
     "reorgAcceptAll": "全部接受",
-    "reorgStale": "這筆提議過時了：架位在提議之後改過，所以沒有套用。",
+    "reorgStale": "這筆建議過時了：來源的區域或名稱在建議之後改過，所以沒有套用。",
     "reorgClose": "關閉整理提議",
     "reorgCount": "{{count}} 筆待決定",
     "sameBytes": "這份和另一份來源是同一個檔案，算作同一個出處。",
@@ -375,8 +375,7 @@
     "placeFailed": "沒有換到那個書架。請再試一次。",
     "moveTooLong": "移架沒有完成。領域和主題名稱最多 20 字。",
     "noCode": {
-      "domain_full": "沒有套用。領域已經滿了：最多 8 個。請改用已有的領域，或略過這筆。",
-      "topic_full": "沒有套用。這個領域的主題已經滿了：最多 9 個。請改用已有的主題，或略過這筆。"
+      "region_full": "沒有套用。區域已經滿了：最多 8 個。請略過這筆，或把來源移到已有的區域。"
     },
     "ask": "問這份",
     "askDraft": "我想問這份：{{title}}",
@@ -682,6 +681,9 @@
       "heading_one": "提議 · {{count}} 筆待決定",
       "heading_other": "提議 · {{count}} 筆待決定",
       "renamed": "{{from}} 改名為「{{to}}」",
+      "unplaced": "未歸屬",
+      "newRegion": "新區域：{{name}}",
+      "noFit": "沒有合適的區域，留在未歸屬。",
       "accepted": "已接受",
       "skipped": "已略過"
     },

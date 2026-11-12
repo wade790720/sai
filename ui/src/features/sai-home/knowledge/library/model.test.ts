@@ -81,23 +81,22 @@ describe('library catalog', () => {
   })
 })
 
-describe('reorganize proposals (LIBRARY-REORG-001)', () => {
-  const proposal = (id: string, from: [string, string, string], to: [string, string, string]): LibraryProposal => ({
-    id,
-    source_id: `source.ingest.${id}`,
-    from: { domain: from[0], topic: from[1], title: from[2] },
-    to: { domain: to[0], topic: to[1], title: to[2] },
-    reason: '',
-    status: 'PENDING',
+describe('placement suggestions (ADR-126)', () => {
+  const spot = (region_id: string | null, title: string, new_region: string | null = null) =>
+    ({ region_id, region_name: region_id ? `name ${region_id}` : null, new_region, title })
+  const proposal = (id: string, from: ReturnType<typeof spot>, to: ReturnType<typeof spot>): LibraryProposal => ({
+    id, source_id: `source.ingest.${id}`, from, to, reason: '', status: 'PENDING',
   })
 
   it('names only what changes', () => {
-    expect(proposalChanges(proposal('a', ['未分類', '檔案', 'note'], ['醫學', '護理', 'note']))).toEqual({ shelf: true, title: false })
-    expect(proposalChanges(proposal('b', ['醫學', '護理', 'note'], ['醫學', '護理', '護理筆記']))).toEqual({ shelf: false, title: true })
+    expect(proposalChanges(proposal('a', spot(null, 'note'), spot('dom_1', 'note')))).toEqual({ region: true, title: false })
+    expect(proposalChanges(proposal('b', spot(null, 'note'), spot(null, 'note', '醫學')))).toEqual({ region: true, title: false })
+    expect(proposalChanges(proposal('c', spot('dom_1', 'note'), spot('dom_1', '護理筆記')))).toEqual({ region: false, title: true })
+    expect(proposalChanges(proposal('d', spot(null, 'note'), spot(null, 'note')))).toEqual({ region: false, title: false })
   })
 
   it('drops decided rows and keeps the rest in order', () => {
-    const list = [proposal('a', ['x', 'y', 'z'], ['p', 'q', 'r']), proposal('b', ['x', 'y', 'z'], ['p', 'q', 'r'])]
+    const list = [proposal('a', spot(null, 'z'), spot('dom_1', 'r')), proposal('b', spot(null, 'z'), spot('dom_1', 'r'))]
     expect(withoutDecided(list, new Set(['a'])).map((item) => item.id)).toEqual(['b'])
   })
 

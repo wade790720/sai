@@ -61,12 +61,19 @@ def scripted_librarian(prompt: str) -> str:
 
 
 def scripted_reorg(prompt: str) -> str:
-    """MOCK: shelves every catalogue source on 示範 / its topic and marks the new name as MOCK."""
+    """MOCK: suggests the first region for every catalogue source not in it, or the new region 示範 when
+    none exists, with a MOCK display name. The last source gets "no fitting region"."""
     import json
 
-    rows = [json.loads(r) for r in _CATALOGUE_ROW.findall(prompt.split("CATALOGUE:", 1)[-1])]
-    proposals = [{"source_id": r["id"], "domain": "示範", "topic": (r["topic"] if r["topic"] != "檔案" else "示範主題")[:20],
-                  "title": f"{r['title'][:60]}（MOCK 整理）", "reason": "MOCK 示範：沒有呼叫模型。"} for r in rows]
+    head, _sep, catalogue = prompt.partition("\n\nNEW REGION SLOTS:")
+    regions = json.loads(head.split("\n", 1)[-1] or "[]")
+    rows = [json.loads(r) for r in _CATALOGUE_ROW.findall(catalogue.split("CATALOGUE:", 1)[-1])]
+    first = regions[0]["id"] if regions else None
+    proposals = [{"source_id": r["id"], "region_id": first, "new_region": None if first else "示範",
+                  "title": f"{r['title'][:60]}（MOCK 整理）", "reason": "MOCK 示範：沒有呼叫模型。"}
+                 for r in rows if r.get("region_id") != first or first is None]
+    if len(proposals) > 1:
+        proposals[-1].update(region_id=None, new_region=None, title=None, reason="MOCK 示範：沒有合適的區域。")
     return json.dumps({"proposals": proposals}, ensure_ascii=False)
 
 

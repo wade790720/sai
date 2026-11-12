@@ -108,7 +108,7 @@ def is_archived(signal: DomainSignal) -> bool:
 
 
 # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth writes domain signals as candidates, never formal domains.
-# Callers: domain_formation.evaluate_source_growth, library_reorg needs_shelf marking,
+# Callers: domain_formation.evaluate_source_growth,
 # tests/test_lib_growth_domain_candidates_001.py. Extends this existing store (not a new file).
 # JSONL rows keep created_at/updated_at as ISO-8601 UTC seconds; metadata adds kind/origin/status.
 GROWTH_CANDIDATE_KIND = "candidate"

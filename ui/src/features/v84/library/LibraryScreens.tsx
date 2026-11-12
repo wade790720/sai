@@ -1079,8 +1079,8 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       setDecided((list) => [...list, { p, v }])
       if (v === 'accept') refresh()
     } catch (err) {
-      // 409: the shelf changed after the suggestion, or the live cap is full; the server applied nothing.
-      const why = err instanceof RuntimeHttpError && (err.code === 'domain_full' || err.code === 'topic_full') ? err.code : 'stale'
+      // 409: the source changed after the suggestion, or the region cap is full; the server applied nothing.
+      const why = err instanceof RuntimeHttpError && err.code === 'region_full' ? err.code : 'stale'
       setBlocked((prev) => ({ ...prev, [p.id]: why }))
     }
   }
@@ -1152,8 +1152,8 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           {jobRetryable(job) && <button type="button" className="opt" disabled={busy || !consent} onClick={() => void retry()}>{t('library.job.retry')}</button>}
         </div>
       )}
-      {job?.state === 'SUCCEEDED' && (job.result?.counts?.over_limit ?? 0) > 0 && (
-        <p className="lerr">{t('library.reorgOverLimit', { count: job.result?.counts?.over_limit })}</p>
+      {job?.state === 'SUCCEEDED' && (job.result?.counts?.region_full ?? 0) > 0 && (
+        <p className="lerr">{t('library.reorgOverLimit', { count: job.result?.counts?.region_full })}</p>
       )}
       {job && disclosure && <details className="lsent2"><summary>{t('library.rp.sent')}</summary><p>{disclosure} {t('library.job.grantNote')}</p></details>}
       {note === 'failed' && <p className="lerr" role="alert">{t('library.reorgFailed')}</p>}
@@ -1179,7 +1179,11 @@ function Proposal({ p, blocked, done, onDecide }: { p: LibraryProposal; blocked?
     <div className={`prop${done ? ' done' : ''}`} data-testid="v85-proposal" data-proposal-id={p.id}>
       <div className="pt">
         <b>{changes.title ? t('library.rp.renamed', { from: p.from.title, to: p.to.title }) : p.from.title}</b>
-        {changes.shelf && <p className="pmv"><span>{p.from.domain} / {p.from.topic}</span><i>→</i><span className="to">{p.to.domain} / {p.to.topic}</span></p>}
+        <p className="pmv" data-testid="v85-proposal-target">
+          {changes.region
+            ? <><span>{p.from.region_name ?? t('library.rp.unplaced')}</span><i>→</i><span className="to">{p.to.new_region ? t('library.rp.newRegion', { name: p.to.new_region }) : p.to.region_name}</span></>
+            : !p.to.region_id && <span>{t('library.rp.noFit')}</span>}
+        </p>
         {p.reason && <small>{t('library.reorgReason', { reason: p.reason })}</small>}
         {blocked && <p className="lerr" data-testid="v85-proposal-blocked" data-reason={blocked}>{t(blocked === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked}`)}</p>}
       </div>

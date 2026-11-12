@@ -289,27 +289,6 @@ class Library:
         self._publish_archive()
         return result
 
-    def place(self, source_id: str, *, domain: str, topic: str, title: str, reason: str) -> Optional[dict[str, Any]]:
-        """An Owner-approved reorg proposal: display name in one owner row. The original is untouched.
-
-        shortcut: the row still carries the proposal's `domain` and `topic`, read only by the reorg
-        flow's own view (library_reorg.shelf_rows); the library ignores them. Delete with that flow (SAI-396).
-        """
-        label_domain, label_topic, label_title = _one_label(domain), _one_label(topic), _one_label(title)
-        if not label_domain or not label_topic:
-            raise ValueError("domain_and_topic_required")
-        with self._lock:
-            if not self._visible(source_id):
-                return None
-            row = self._append(source_id, by="owner", reason=reason, title=label_title or None,
-                               legacy={"domain": label_domain, "topic": label_topic})
-            record_change(
-                LIBRARY_RESTRUCTURED, subject_kind="source", subject_id=source_id,
-                summary=f"Moved to {label_domain} / {label_topic}", tenant_id=self.workspace_id,
-            )
-        self._publish_archive()
-        return row
-
     def display_title(self, source_id: str, source: Any = None, titles: Optional[dict[str, Any]] = None) -> str:
         """The last Owner-approved display name, else the source title. Later moves keep it."""
         titles = self._owner_titles() if titles is None else titles
@@ -835,11 +814,10 @@ class Library:
         return latest
 
     def _append(self, source_id: str, *, by: str, reason: str, title: Optional[str] = None,
-                withdrawn: bool = False, legacy: Optional[dict[str, str]] = None) -> dict[str, Any]:
+                withdrawn: bool = False) -> dict[str, Any]:
         row = {
             "v": SHELF_VERSION,
             "source_id": source_id,
-            **(legacy or {}),
             "by": by,
             "at": _now(),
             "reason": " ".join(str(reason or "").split()),

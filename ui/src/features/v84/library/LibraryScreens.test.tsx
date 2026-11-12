@@ -340,19 +340,23 @@ describe('reorganize', () => {
     const calls: Call[] = []
     const proposal: LibraryProposal = {
       id: 'p1', source_id: 'a', status: 'PENDING', reason: '在講 LOG 的分工。',
-      from: { domain: '系統', topic: '邊界', title: '對話 10/19' }, to: { domain: '系統', topic: '活文件', title: '對話 10/19' },
+      from: { region_id: null, region_name: null, title: '對話 10/19' },
+      to: { region_id: 'dom_1', region_name: '系統', new_region: null, title: '對話 10/19' },
     }
+    const fresh: LibraryProposal = { ...proposal, id: 'p2', to: { region_id: null, region_name: null, new_region: '活文件', title: '對話 10/19' } }
+    const none: LibraryProposal = { ...proposal, id: 'p3', to: { region_id: null, region_name: null, new_region: null, title: '對話 10/19' } }
     stub(calls)
-    const lib = store({ proposals: [proposal] })
+    const lib = store({ proposals: [proposal, fresh, none] })
     const el = await draw({ view: 'reorg' }, lib)
     expect(el.querySelector('[data-testid="v85-reorg-disclosure"]')?.getAttribute('data-provider')).toBe('qwen')
     expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')?.disabled).toBe(true)
     expect(calls.some((c) => c.url.endsWith('/v1/library/grants'))).toBe(false)
+    const targets = [...el.querySelectorAll('[data-testid="v85-proposal-target"]')].map((n) => n.textContent)
+    expect(targets).toEqual(['未歸屬→系統', '未歸屬→新區域：活文件', '沒有合適的區域，留在未歸屬。'])
     const row = el.querySelector('[data-testid="v85-proposal"]')
-    expect(row?.textContent).toContain('系統 / 邊界→系統 / 活文件')
     await click(row?.querySelector('[data-testid="v85-proposal-accept"]'))
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/proposals/p1/accept'))).toBe(true)
-    expect(lib.setProposals).toHaveBeenCalledWith([])
+    expect(lib.setProposals).toHaveBeenCalledWith([fresh, none])
   })
 })
 

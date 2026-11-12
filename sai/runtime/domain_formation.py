@@ -82,6 +82,9 @@ STRONG_SELF_CATEGORIES = frozenset({"PROJECT", "GOAL", "INTEREST"})
 MAX_KNOWLEDGE_SCAN = 200
 #: LIB-GROWTH-DOMAIN-CAP-001: how many domains and signals a new label is compared with.
 MAX_DOMAIN_SCAN = 500
+#: ADR-126 point 11: at most this many active regions in a Workspace. Formation and the accepted
+#: placement suggestion (library_reorg) both stop here.
+MAX_DOMAINS = 8
 #: The signal reason of a Concept that found no close domain while every domain slot was taken.
 #: Kept for conversation-path CAP-001 behaviour; source growth no longer forms domains.
 NEEDS_SHELF_REASON = "needs a shelf: no close domain, and the domain limit is reached"
@@ -91,6 +94,15 @@ NEEDS_SHELF_REASON = "needs a shelf: no close domain, and the domain limit is re
 CANDIDATE_KIND = GROWTH_CANDIDATE_KIND
 CANDIDATE_STATUS_OPEN = _SIGNAL_OPEN
 CANDIDATE_STATUS_NEEDS_SHELF = _SIGNAL_NEEDS_SHELF
+
+
+def regions_full(store: DomainCandidateStore, workspace_id: str, label: str) -> bool:
+    """True when this label is no active region yet and every region slot (MAX_DOMAINS) is taken."""
+    norm = normalize_label(label)
+    active = store.list_active(workspace_id=workspace_id, limit=MAX_DOMAIN_SCAN)
+    if any(d.normalized_label == norm or norm in {normalize_label(a) for a in d.aliases} for d in active):
+        return False
+    return len(active) >= MAX_DOMAINS
 
 
 @dataclass
@@ -217,9 +229,9 @@ class DomainFormationService:
 
         LIB-GROWTH-DOMAIN-CANDIDATES-001: source growth never forms a formal
         DomainCandidate and never writes a placement. It only records a
-        DomainSignal marked kind=candidate / origin=growth. Formal domains
-        (within MAX_DOMAINS) are decided by library reorg; growth supplies
-        material. Labels still join existing domains or open signals via
+        DomainSignal marked kind=candidate / origin=growth. A source gets a
+        region and a placement when the Owner accepts a placement suggestion
+        (library_reorg, ADR-126 point 12). Labels still join existing domains or open signals via
         existing_domain_label (CAP-001 lexical rules unchanged).
         """
         result = FormationResult()
@@ -532,14 +544,7 @@ class DomainFormationService:
         return label
 
     def _tree_full(self, label: str) -> bool:
-        """True when this label is no active domain yet and every domain slot (MAX_DOMAINS) is taken."""
-        from sai.knowledge.library_reorg import MAX_DOMAINS
-
-        norm = normalize_label(label)
-        active = self.domain_candidates.list_active(workspace_id=self.workspace_id, limit=MAX_DOMAIN_SCAN)
-        if any(d.normalized_label == norm or norm in {normalize_label(a) for a in d.aliases} for d in active):
-            return False
-        return len(active) >= MAX_DOMAINS
+        return regions_full(self.domain_candidates, self.workspace_id, label)
 
     def _member_titles(self, domain: DomainCandidate) -> list[str]:
         """Titles of the Concepts that already support this domain: its words grow with its members."""
@@ -581,6 +586,7 @@ class DomainFormationService:
 __all__ = [
     "DomainFormationService",
     "FormationResult",
+    "MAX_DOMAINS",
     "STRONG_SELF_CATEGORIES",
     "CANDIDATE_KIND",
     "CANDIDATE_STATUS_OPEN",

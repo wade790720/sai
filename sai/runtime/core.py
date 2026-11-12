@@ -454,7 +454,6 @@ class SaiCore:
         from sai.knowledge.library import Library
 
         # Callers: server._build_core, CLI, tests constructing SaiCore. Existing SaiCore wiring.
-        # Wires library.domain_signals so LibraryReorg can list growth candidates (no new schema).
         self.library = Library(
             self.workspace_id,
             root=self.knowledge.root,
@@ -478,8 +477,6 @@ class SaiCore:
 
         # ADR-116: optional copy of originals. Off until Settings turns it on.
         self.library.archive_export = ArchiveExport(self.library, _archive_upload)
-        # LIB-GROWTH-DOMAIN-CANDIDATES-001: reorg reads growth domain signals as material.
-        self.library.domain_signals = self.world.domain_signals
         # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
         self.domain_formation.key_resolver = self.key_resolver
         self.world_graph.key_resolver = self.key_resolver
@@ -488,12 +485,8 @@ class SaiCore:
             self.growth.key_resolver = self.key_resolver
         from sai.knowledge.library_reorg import LibraryReorg
 
-        # LIBRARY-REORG-001: proposals only; the Owner accepts.
-        self.library_reorg = LibraryReorg(
-            self.library,
-            router=getattr(self, "router", None),
-            domain_signals=self.world.domain_signals,
-        )
+        # LIBRARY-REORG-001 (ADR-126 point 12): placement suggestions only; the Owner accepts.
+        self.library_reorg = LibraryReorg(self.library, router=getattr(self, "router", None))
         from sai.knowledge.library_jobs import LibraryJobs
 
         # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;

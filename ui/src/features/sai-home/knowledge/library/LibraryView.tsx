@@ -123,7 +123,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
   const [preview, setPreview] = useState<ReorgPreview | null>(null)
   // LIBRARY-JOBS-001: the organize run is a job under a grant; the panel follows it.
   const [job, setJob] = useState<LibraryJob | null>(null)
-  // Proposals that were not applied, with why: 'stale', domain_full, or topic_full.
+  // Suggestions that were not applied, with why: 'stale' or region_full.
   const [blocked, setBlocked] = useState<Record<string, string>>({})
   // Changes with every shelf or page switch, so a late answer for an old view is dropped.
   const viewTicket = useRef(0)
@@ -428,7 +428,7 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
       if (decision === 'accept') refresh()
     } catch (err) {
       // 409: the shelf changed after the suggestion, or the live cap is full; the server applied nothing.
-      const why = err instanceof RuntimeHttpError && (err.code === 'domain_full' || err.code === 'topic_full') ? err.code : 'stale'
+      const why = err instanceof RuntimeHttpError && err.code === 'region_full' ? err.code : 'stale'
       setBlocked((prev) => ({ ...prev, [id]: why }))
     }
   }
@@ -606,9 +606,9 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 </div>
               </div>
             )}
-            {job?.state === 'SUCCEEDED' && (job.result?.counts?.over_limit ?? 0) > 0 && (
+            {job?.state === 'SUCCEEDED' && (job.result?.counts?.region_full ?? 0) > 0 && (
               <p className="sn-lib-err" data-testid="lib-reorg-over-limit">
-                {t('library.reorgOverLimit', { count: job.result?.counts?.over_limit })}
+                {t('library.reorgOverLimit', { count: job.result?.counts?.region_full })}
               </p>
             )}
             {reorgNote === 'none' && <p className="sn-lib-note">{t('library.reorgNone')}</p>}
@@ -618,7 +618,8 @@ export function LibraryView({ closeToken, onDrawer, onAsk }: {
                 return (
                   <li key={item.id} data-testid="lib-proposal" data-proposal-id={item.id}>
                     <p className="sn-lib-ai">{t('library.reorgSuggested')}</p>
-                    {changes.shelf && <p><s>{item.from.domain} / {item.from.topic}</s>{' → '}<strong>{item.to.domain} / {item.to.topic}</strong></p>}
+                    {changes.region && <p><s>{item.from.region_name ?? t('library.rp.unplaced')}</s>{' → '}<strong>{item.to.new_region ? t('library.rp.newRegion', { name: item.to.new_region }) : item.to.region_name}</strong></p>}
+                    {!changes.region && !item.to.region_id && <p>{t('library.rp.noFit')}</p>}
                     {changes.title && <p><s>{item.from.title}</s>{' → '}<strong>{item.to.title}</strong></p>}
                     {item.reason && <p className="sn-lib-note">{t('library.reorgReason', { reason: item.reason })}</p>}
                     {blocked[item.id] && (

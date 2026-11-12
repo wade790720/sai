@@ -252,26 +252,29 @@ export function jobNeedsNewRun(job: (Pick<LibraryJob, 'state'> & { reason?: stri
   return job !== null && job.state === 'WAITING_APPROVAL' && job.reason === 'sources_changed'
 }
 
-export interface ShelfSpot {
-  domain: string
-  topic: string
+/** Where a placement suggestion starts or ends. region_id null with no new_region: no fitting region. */
+export interface PlacementSpot {
+  region_id: string | null
+  region_name: string | null
+  /** Only on `to`: a region Sai would form on accept. */
+  new_region?: string | null
   title: string
 }
 
-/** A Sai suggestion (LIBRARY-REORG-001). It changes nothing until the Owner accepts it. */
+/** A Sai placement suggestion (ADR-126). It changes nothing until the Owner accepts it. */
 export interface LibraryProposal {
   id: string
   source_id: string
-  from: ShelfSpot
-  to: ShelfSpot
+  from: PlacementSpot
+  to: PlacementSpot
   reason: string
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
 }
 
-/** What a proposal changes, so the row says only that: the shelf, the name, or both. */
-export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>): { shelf: boolean; title: boolean } {
+/** What a suggestion changes, so the row says only that: the region, the name, or both. */
+export function proposalChanges(proposal: Pick<LibraryProposal, 'from' | 'to'>): { region: boolean; title: boolean } {
   return {
-    shelf: proposal.from.domain !== proposal.to.domain || proposal.from.topic !== proposal.to.topic,
+    region: Boolean(proposal.to.new_region) || (proposal.to.region_id !== null && proposal.to.region_id !== proposal.from.region_id),
     title: proposal.from.title !== proposal.to.title,
   }
 }
