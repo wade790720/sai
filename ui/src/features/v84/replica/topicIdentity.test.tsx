@@ -443,3 +443,88 @@ describe('topic shelf address and registry id', () => {
     expect(page.host.textContent).toContain(CLAIM_TEXT)
   }, 20_000)
 })
+
+describe('the + control enters the same node a click opens', () => {
+  const level = () => mapRoot.querySelector('#stage')?.className ?? ''
+  async function until(ok: () => boolean) {
+    for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 50))
+  }
+  async function backToDomain() {
+    await handle?.go('district:r_0')
+    await until(() => level() === 'lv-district')
+    await settle()
+    mounted = null
+    conceptAsked = []
+  }
+  function plus() {
+    mapRoot.querySelector<HTMLElement>('#zin')?.click()
+  }
+  const conceptShown = () => (mapRoot.querySelector('#tdoc')?.textContent ?? '').includes('概念正文')
+
+  it('opens the Library shelf for a topic node and the concept page for a same-named concept node', async () => {
+    const { tree, sources } = world(TOPIC, false)
+    const key = shelfKey(DOMAIN, TOPIC)
+    start(project(tree, sources))
+    await backToDomain()
+
+    row('rs_', TOPIC)?.click()
+    await until(() => mounted !== null)
+    expect(mounted).toMatchObject({ view: 'shelf', shelf: key })
+
+    await backToDomain()
+    plus()
+    await until(() => mounted !== null || level() === 'lv-topic')
+    expect(level()).not.toBe('lv-topic')
+    expect(mounted).toMatchObject({ view: 'shelf', shelf: key })
+    expect(conceptAsked).toEqual([])
+
+    await backToDomain()
+    row('rc_', TOPIC)?.click()
+    await until(conceptShown)
+    expect(conceptAsked).toContain(CONCEPT)
+
+    await backToDomain()
+    plus()
+    await until(() => level() === 'lv-topic' && conceptShown())
+    expect(level()).toBe('lv-topic')
+    expect(conceptAsked).toContain(CONCEPT)
+    expect(mounted).toBeNull()
+  }, 20_000)
+
+  it('does not pick the first node when nothing is picked in a domain with many nodes', async () => {
+    const { tree, sources } = world(TOPIC, false)
+    start(project(tree, sources))
+    await backToDomain()
+    expect(mapRoot.querySelectorAll('#map .top.ft')).toHaveLength(0)
+    plus()
+    await settle()
+    await settle()
+    expect(level()).toBe('lv-district')
+    expect(mounted).toBeNull()
+    expect(conceptAsked).toEqual([])
+  }, 20_000)
+
+  it('enters the only node of a one-node domain', async () => {
+    const { tree, sources } = world(TOPIC, false)
+    const only = project(tree, sources).map((d) => ({ ...d, concepts: d.concepts.filter((c) => c.kind === 'topic' && c.label === TOPIC) }))
+    start(only)
+    await backToDomain()
+    plus()
+    await until(() => mounted !== null)
+    expect(mounted).toMatchObject({ view: 'shelf', shelf: shelfKey(DOMAIN, TOPIC) })
+  }, 20_000)
+
+  it('goes back to the domain, not a topic page, when - is pressed on a shelf opened from the map', async () => {
+    const { tree, sources } = world(TOPIC, false)
+    start(project(tree, sources))
+    await backToDomain()
+    row('rs_', TOPIC)?.click()
+    await until(() => mounted !== null && level() === 'lv-doc')
+    // The map-to-page transition holds the engine busy for about 620 ms.
+    await new Promise((r) => setTimeout(r, 800))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }))
+    await until(() => level() !== 'lv-doc')
+    await settle()
+    expect(level()).toBe('lv-district')
+  }, 20_000)
+})
