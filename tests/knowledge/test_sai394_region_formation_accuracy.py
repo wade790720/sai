@@ -169,6 +169,13 @@ def test_accepted_placement_suggestions_accuracy(tmp_path):
         # import, activate, then suggestions accepted all (do_classify); no other stage
         result = bench.run(prepare=True, phases={"classify"})
         shelves = bench._shelves()
+        # The list hides same-bytes copies (LIB-IDEAL-002); read each copy's own page for the 98-source view.
+        every = dict(shelves)
+        for doc, sid in bench.source_of.items():
+            if doc not in every:
+                _, page = rt.call("GET", f"/v1/library/sources/{sid}")
+                region = ((page.get("source") or {}).get("primary_region") or {}).get("name")
+                every[doc] = {"id": sid, "domain": region or lb.UNPLACED, "hidden_copy": True}
     finally:
         proc.terminate()
         proc.wait(timeout=30)
@@ -183,12 +190,14 @@ def test_accepted_placement_suggestions_accuracy(tmp_path):
         "placements": _rows(root, "domain_placements.jsonl"),
         "proposals": _rows(root, "proposals.jsonl"),
         "source_of": bench.source_of,
+        "all_sources": _score(bench, corpus, every),
     }
     Path(os.environ.get("SAI396_OUT") or tmp_path / "sai396.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     verdict = "PASS" if out["domain_accuracy"] >= SAI396_BAR else "FAIL"
     print(f"\nSAI-396 domain accuracy {out['domain_accuracy']:.1%} over {out['shelved']} sources "
-          f"(bar {SAI396_BAR:.1%}: {verdict}); unplaced {len(out['unplaced'])}; regions {len(out['regions'])}; "
+          f"(bar {SAI396_BAR:.1%}: {verdict}); with hidden copies {out['all_sources']['domain_accuracy']:.1%} over "
+          f"{out['all_sources']['shelved']}; unplaced {len(out['unplaced'])}; regions {len(out['regions'])}; "
           f"rounds {[(r.get('proposals'), r.get('placed'), r.get('error')) for r in out['rounds'] or []]}")
     # A run where no suggestion came back measures nothing.
     assert any(r.get("proposals") for r in out["rounds"] or []), out["rounds"]

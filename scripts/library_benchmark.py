@@ -677,8 +677,12 @@ def tune_config(root: Path) -> dict[str, Any]:
     qwen = cfg["providers"]["qwen"]
     before = qwen.get("timeout_seconds")
     qwen["timeout_seconds"] = QWEN_TIMEOUT
+    # The library-call floor (120 s) caps reorganize too: one 40-source answer passed it on a real run.
+    library_before = cfg.get("library_call_timeout_seconds")
+    cfg["library_call_timeout_seconds"] = QWEN_TIMEOUT
     path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    return {"timeout_before": before, "timeout_after": QWEN_TIMEOUT, "chain": qwen.get("model_chain")}
+    return {"timeout_before": before, "timeout_after": QWEN_TIMEOUT, "chain": qwen.get("model_chain"),
+            "library_timeout_before": library_before}
 
 
 def restore_config(root: Path) -> None:
