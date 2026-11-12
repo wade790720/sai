@@ -58,7 +58,7 @@
     "area": "Area",
     "detailsFailed": "Could not read this domain's details. Refresh and try again.",
     "originals": "Originals",
-    "seeShelf": "See this domain's shelf in the archive",
+    "seeShelf": "See this region's sources in the archive",
     "shelfCount": "{{count}} →",
     "conceptsHeading": "Concepts",
     "topicsHeading": "Topics",
@@ -85,8 +85,8 @@
     "noSources": "No sources",
     "versions": "Your understanding · Versions and claims",
     "libraryLoading": "Still reading the archive. Open this page again in a moment.",
-    "versionsOn": "Versions and claims are kept on these archive topic pages:",
-    "noShelf": "This concept's sources are not on any archive topic, so it has no versions or claims yet. Put a source on a topic shelf in the archive, then extract its essence.",
+    "versionsOn": "Versions and claims are kept on these archive region pages:",
+    "noShelf": "This concept's sources have no region yet, so it has no versions or claims. Move a source to a region in the archive, then extract its essence.",
     "basisNote": "<b>Based on</b> ",
     "overEmpty": "Area · Concept",
     "areaEmpty": "This area has no concepts yet.",
@@ -172,7 +172,7 @@
     "review": "Weekly review",
     "self": "About you",
     "lib": "Archive",
-    "shelf": "Shelf",
+    "shelf": "Region",
     "src": "Source",
     "intake": "New sources",
     "reorg": "Reorganize proposals"
@@ -240,8 +240,8 @@
   "note": {
     "libsearch": "Searches titles and full text. I also try synonyms and other languages.",
     "libneed": "What the archive needs you to decide is only here. No red dots will rush you.",
-    "lshelves": "Each thin line is one source. The taller it is, the more often answers cite it. A dashed line is a source not activated yet.<br><br>The archive holds the originals. The star map holds the understanding you grew from them.",
-    "less": "<b>Essence</b>  I wrote this after reading every source on this shelf. Each sentence shows its basis: quoted, inferred, or not enough evidence.<br>\"Quoted\" only means the sentence can be found in a source. It does not mean the content is right.<br>Click a sentence to see where the quote is.",
+    "lshelves": "Each region lists its sources, with the same regions as the star map. Sources without a region are last, in Unplaced, grouped by source folder.<br><br>The archive holds the originals. The star map holds the understanding you grew from them.",
+    "less": "<b>Essence</b>  I wrote this after reading every source in this region. Each sentence shows its basis: quoted, inferred, or not enough evidence.<br>\"Quoted\" only means the sentence can be found in a source. It does not mean the content is right.<br>Click a sentence to see where the quote is.",
     "lconf": "<b>Contradiction</b>  Two sources say opposite things. I do not pick a side for you.",
     "lsrcs": "A source marked \"not activated\" is stored, but I will not use it in answers yet.",
     "lacts": "\"Open original\" uses an app on this computer. I read a copy and never change the original.",
@@ -320,7 +320,7 @@
     "frontier": "The fog at the edge is what you asked and I cannot answer well yet. Open it to see how we can move forward.",
     "first": "First time here",
     "gotIt": "Got it",
-    "lib": "The archive holds the originals. The star map holds the understanding you grew from them. You can find a topic in both."
+    "lib": "The archive holds the originals. The star map holds the understanding you grew from them. Both use the same regions."
   },
   "frontier": {
     "why_one": "You asked {{count}} time, and my answer cited no source.",
