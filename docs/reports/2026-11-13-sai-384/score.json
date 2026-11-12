@@ -1,0 +1,1901 @@
+{
+ "primary": {
+  "runs": {
+   "chat_recall": [
+    {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": null,
+     "relevance": null,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r1"
+    },
+    {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": null,
+     "relevance": null,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r2"
+    },
+    {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": null,
+     "relevance": null,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 1,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r3"
+    }
+   ],
+   "semantic_walk": [
+    {
+     "recall": 0.583,
+     "concept_recall": 0.514,
+     "claim_recall": 0.521,
+     "integrity": 1.0,
+     "relevance": 0.435,
+     "mean_regions": 3.4,
+     "multi_region": 5,
+     "unrelated_with_notes": 12,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.5,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.667,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.333,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.714,
+       "concept_recall": 0.571,
+       "claim_recall": 0.571,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.615,
+       "regions": [
+        "chess",
+        "game",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.833,
+       "concept_recall": 0.833,
+       "claim_recall": 0.667,
+       "evidence": 14,
+       "integrity": 1.0,
+       "relevance": 0.643,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.2,
+       "concept_recall": 0.0,
+       "claim_recall": 0.2,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.083,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r1"
+    },
+    {
+     "recall": 0.464,
+     "concept_recall": 0.295,
+     "claim_recall": 0.402,
+     "integrity": 1.0,
+     "relevance": 0.314,
+     "mean_regions": 3.2,
+     "multi_region": 5,
+     "unrelated_with_notes": 11,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.667,
+       "concept_recall": 0.5,
+       "claim_recall": 0.667,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.583,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.333,
+       "claim_recall": 0.667,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.25,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.286,
+       "concept_recall": 0.143,
+       "claim_recall": 0.143,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.154,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.333,
+       "evidence": 10,
+       "integrity": 1.0,
+       "relevance": 0.5,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 17,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.2,
+       "concept_recall": 0.0,
+       "claim_recall": 0.2,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.083,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r2"
+    },
+    {
+     "recall": 0.454,
+     "concept_recall": 0.386,
+     "claim_recall": 0.392,
+     "integrity": 1.0,
+     "relevance": 0.361,
+     "mean_regions": 3.0,
+     "multi_region": 5,
+     "unrelated_with_notes": 11,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.154,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.571,
+       "concept_recall": 0.429,
+       "claim_recall": 0.429,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.5,
+       "evidence": 11,
+       "integrity": 1.0,
+       "relevance": 0.636,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 17,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.2,
+       "concept_recall": 0.0,
+       "claim_recall": 0.2,
+       "evidence": 11,
+       "integrity": 1.0,
+       "relevance": 0.091,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 17,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r3"
+    }
+   ],
+   "semantic_walk_strict": [
+    {
+     "recall": 0.543,
+     "concept_recall": 0.514,
+     "claim_recall": 0.51,
+     "integrity": 1.0,
+     "relevance": 0.445,
+     "mean_regions": 3.4,
+     "multi_region": 5,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.5,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.667,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.333,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.714,
+       "concept_recall": 0.571,
+       "claim_recall": 0.714,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.75,
+       "regions": [
+        "chess",
+        "game",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.833,
+       "concept_recall": 0.833,
+       "claim_recall": 0.667,
+       "evidence": 14,
+       "integrity": 1.0,
+       "relevance": 0.643,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r1"
+    },
+    {
+     "recall": 0.391,
+     "concept_recall": 0.262,
+     "claim_recall": 0.357,
+     "integrity": 1.0,
+     "relevance": 0.267,
+     "mean_regions": 2.8,
+     "multi_region": 4,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.667,
+       "concept_recall": 0.5,
+       "claim_recall": 0.667,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.583,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.333,
+       "claim_recall": 0.667,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.25,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.286,
+       "concept_recall": 0.143,
+       "claim_recall": 0.286,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.25,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.167,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.25,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 1,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess"
+       ],
+       "notes": 1,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r2"
+    },
+    {
+     "recall": 0.414,
+     "concept_recall": 0.386,
+     "claim_recall": 0.352,
+     "integrity": 1.0,
+     "relevance": 0.343,
+     "mean_regions": 3.0,
+     "multi_region": 5,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.154,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.571,
+       "concept_recall": 0.429,
+       "claim_recall": 0.429,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.5,
+       "evidence": 11,
+       "integrity": 1.0,
+       "relevance": 0.636,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 17,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 10,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 16,
+       "id": "Q5"
+      }
+     ],
+     "graph": "candidate-r3"
+    }
+   ]
+  },
+  "arms": {
+   "chat_recall": {
+    "runs": 3,
+    "median": {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": 0,
+     "relevance": 0,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0
+    },
+    "range": {
+     "recall": [
+      0,
+      0
+     ],
+     "concept_recall": [
+      0,
+      0
+     ],
+     "claim_recall": [
+      0,
+      0
+     ],
+     "integrity": [
+      0,
+      0
+     ],
+     "relevance": [
+      0,
+      0
+     ],
+     "mean_regions": [
+      0,
+      0
+     ],
+     "multi_region": [
+      0,
+      0
+     ],
+     "unrelated_with_notes": [
+      0,
+      0
+     ],
+     "violations": [
+      0,
+      0
+     ]
+    },
+    "checks": {
+     "recall": false,
+     "integrity": false,
+     "relevance": false,
+     "regions": false,
+     "unrelated": true,
+     "gate": true
+    },
+    "pass": false,
+    "blocked": false
+   },
+   "semantic_walk": {
+    "runs": 3,
+    "median": {
+     "recall": 0.464,
+     "concept_recall": 0.386,
+     "claim_recall": 0.402,
+     "integrity": 1.0,
+     "relevance": 0.361,
+     "mean_regions": 3.2,
+     "multi_region": 5,
+     "unrelated_with_notes": 11,
+     "violations": 0
+    },
+    "range": {
+     "recall": [
+      0.454,
+      0.583
+     ],
+     "concept_recall": [
+      0.295,
+      0.514
+     ],
+     "claim_recall": [
+      0.392,
+      0.521
+     ],
+     "integrity": [
+      1.0,
+      1.0
+     ],
+     "relevance": [
+      0.314,
+      0.435
+     ],
+     "mean_regions": [
+      3.0,
+      3.4
+     ],
+     "multi_region": [
+      5,
+      5
+     ],
+     "unrelated_with_notes": [
+      11,
+      12
+     ],
+     "violations": [
+      0,
+      0
+     ]
+    },
+    "checks": {
+     "recall": false,
+     "integrity": true,
+     "relevance": false,
+     "regions": true,
+     "unrelated": false,
+     "gate": true
+    },
+    "pass": false,
+    "blocked": false
+   },
+   "semantic_walk_strict": {
+    "runs": 3,
+    "median": {
+     "recall": 0.414,
+     "concept_recall": 0.386,
+     "claim_recall": 0.357,
+     "integrity": 1.0,
+     "relevance": 0.343,
+     "mean_regions": 3.0,
+     "multi_region": 5,
+     "unrelated_with_notes": 0,
+     "violations": 0
+    },
+    "range": {
+     "recall": [
+      0.391,
+      0.543
+     ],
+     "concept_recall": [
+      0.262,
+      0.514
+     ],
+     "claim_recall": [
+      0.352,
+      0.51
+     ],
+     "integrity": [
+      1.0,
+      1.0
+     ],
+     "relevance": [
+      0.267,
+      0.445
+     ],
+     "mean_regions": [
+      2.8,
+      3.4
+     ],
+     "multi_region": [
+      4,
+      5
+     ],
+     "unrelated_with_notes": [
+      0,
+      0
+     ],
+     "violations": [
+      0,
+      0
+     ]
+    },
+    "checks": {
+     "recall": false,
+     "integrity": true,
+     "relevance": false,
+     "regions": true,
+     "unrelated": true,
+     "gate": true
+    },
+    "pass": false,
+    "blocked": false
+   }
+  },
+  "decision": {
+   "go": false,
+   "arm": null
+  }
+ },
+ "secondary": {
+  "runs": {
+   "chat_recall": [
+    {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": null,
+     "relevance": null,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r1"
+    },
+    {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": null,
+     "relevance": null,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r2"
+    },
+    {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": null,
+     "relevance": null,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 0,
+       "integrity": null,
+       "relevance": null,
+       "regions": [],
+       "notes": 0,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r3"
+    }
+   ],
+   "semantic_walk": [
+    {
+     "recall": 0.39,
+     "concept_recall": 0.362,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.244,
+     "mean_regions": 3.0,
+     "multi_region": 5,
+     "unrelated_with_notes": 11,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.333,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 17,
+       "id": "Q1"
+      },
+      {
+       "recall": 1.0,
+       "concept_recall": 1.0,
+       "claim_recall": 1.0,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.5,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 16,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.286,
+       "concept_recall": 0.143,
+       "claim_recall": 0.143,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.154,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.167,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.231,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r1"
+    },
+    {
+     "recall": 0.386,
+     "concept_recall": 0.357,
+     "claim_recall": 0.386,
+     "integrity": 1.0,
+     "relevance": 0.382,
+     "mean_regions": 3.2,
+     "multi_region": 5,
+     "unrelated_with_notes": 11,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.308,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.667,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.308,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.429,
+       "concept_recall": 0.286,
+       "claim_recall": 0.429,
+       "evidence": 6,
+       "integrity": 1.0,
+       "relevance": 0.833,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 7,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r2"
+    },
+    {
+     "recall": 0.357,
+     "concept_recall": 0.357,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.4,
+     "mean_regions": 2.2,
+     "multi_region": 4,
+     "unrelated_with_notes": 11,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 4,
+       "integrity": 1.0,
+       "relevance": 1.0,
+       "regions": [
+        "chess"
+       ],
+       "notes": 4,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.667,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.308,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.286,
+       "concept_recall": 0.286,
+       "claim_recall": 0.143,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.231,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 18,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 16,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r3"
+    }
+   ],
+   "semantic_walk_strict": [
+    {
+     "recall": 0.39,
+     "concept_recall": 0.362,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.246,
+     "mean_regions": 3.0,
+     "multi_region": 5,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.333,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 17,
+       "id": "Q1"
+      },
+      {
+       "recall": 1.0,
+       "concept_recall": 1.0,
+       "claim_recall": 1.0,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.5,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 16,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.286,
+       "concept_recall": 0.143,
+       "claim_recall": 0.143,
+       "evidence": 12,
+       "integrity": 1.0,
+       "relevance": 0.167,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 17,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.167,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.231,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "game"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r1"
+    },
+    {
+     "recall": 0.329,
+     "concept_recall": 0.3,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.416,
+     "mean_regions": 3.0,
+     "multi_region": 4,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.308,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.667,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.308,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.143,
+       "concept_recall": 0.0,
+       "claim_recall": 0.143,
+       "evidence": 1,
+       "integrity": 1.0,
+       "relevance": 1.0,
+       "regions": [
+        "chess"
+       ],
+       "notes": 1,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess",
+        "game",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r2"
+    },
+    {
+     "recall": 0.329,
+     "concept_recall": 0.3,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.394,
+     "mean_regions": 1.8,
+     "multi_region": 2,
+     "unrelated_with_notes": 0,
+     "violations": 0,
+     "violation_lines": [],
+     "per_question": [
+      {
+       "recall": 0.333,
+       "concept_recall": 0.333,
+       "claim_recall": 0.333,
+       "evidence": 4,
+       "integrity": 1.0,
+       "relevance": 1.0,
+       "regions": [
+        "chess"
+       ],
+       "notes": 4,
+       "id": "Q1"
+      },
+      {
+       "recall": 0.667,
+       "concept_recall": 0.667,
+       "claim_recall": 0.667,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.308,
+       "regions": [
+        "chess",
+        "game",
+        "psych"
+       ],
+       "notes": 18,
+       "id": "Q2"
+      },
+      {
+       "recall": 0.143,
+       "concept_recall": 0.0,
+       "claim_recall": 0.143,
+       "evidence": 5,
+       "integrity": 1.0,
+       "relevance": 0.2,
+       "regions": [
+        "chess"
+       ],
+       "notes": 5,
+       "id": "Q3"
+      },
+      {
+       "recall": 0.5,
+       "concept_recall": 0.5,
+       "claim_recall": 0.5,
+       "evidence": 13,
+       "integrity": 1.0,
+       "relevance": 0.462,
+       "regions": [
+        "chess",
+        "psych",
+        "stoic"
+       ],
+       "notes": 18,
+       "id": "Q4"
+      },
+      {
+       "recall": 0.0,
+       "concept_recall": 0.0,
+       "claim_recall": 0.0,
+       "evidence": 3,
+       "integrity": 1.0,
+       "relevance": 0.0,
+       "regions": [
+        "chess"
+       ],
+       "notes": 3,
+       "id": "Q5"
+      }
+     ],
+     "graph": "baseline-r3"
+    }
+   ]
+  },
+  "arms": {
+   "chat_recall": {
+    "runs": 3,
+    "median": {
+     "recall": 0.0,
+     "concept_recall": 0.0,
+     "claim_recall": 0.0,
+     "integrity": 0,
+     "relevance": 0,
+     "mean_regions": 0.0,
+     "multi_region": 0,
+     "unrelated_with_notes": 0,
+     "violations": 0
+    },
+    "range": {
+     "recall": [
+      0,
+      0
+     ],
+     "concept_recall": [
+      0,
+      0
+     ],
+     "claim_recall": [
+      0,
+      0
+     ],
+     "integrity": [
+      0,
+      0
+     ],
+     "relevance": [
+      0,
+      0
+     ],
+     "mean_regions": [
+      0,
+      0
+     ],
+     "multi_region": [
+      0,
+      0
+     ],
+     "unrelated_with_notes": [
+      0,
+      0
+     ],
+     "violations": [
+      0,
+      0
+     ]
+    },
+    "checks": {
+     "recall": false,
+     "integrity": false,
+     "relevance": false,
+     "regions": false,
+     "unrelated": true,
+     "gate": true
+    },
+    "pass": false,
+    "blocked": false
+   },
+   "semantic_walk": {
+    "runs": 3,
+    "median": {
+     "recall": 0.386,
+     "concept_recall": 0.357,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.382,
+     "mean_regions": 3.0,
+     "multi_region": 5,
+     "unrelated_with_notes": 11,
+     "violations": 0
+    },
+    "range": {
+     "recall": [
+      0.357,
+      0.39
+     ],
+     "concept_recall": [
+      0.357,
+      0.362
+     ],
+     "claim_recall": [
+      0.329,
+      0.386
+     ],
+     "integrity": [
+      1.0,
+      1.0
+     ],
+     "relevance": [
+      0.244,
+      0.4
+     ],
+     "mean_regions": [
+      2.2,
+      3.2
+     ],
+     "multi_region": [
+      4,
+      5
+     ],
+     "unrelated_with_notes": [
+      11,
+      11
+     ],
+     "violations": [
+      0,
+      0
+     ]
+    },
+    "checks": {
+     "recall": false,
+     "integrity": true,
+     "relevance": false,
+     "regions": true,
+     "unrelated": false,
+     "gate": true
+    },
+    "pass": false,
+    "blocked": false
+   },
+   "semantic_walk_strict": {
+    "runs": 3,
+    "median": {
+     "recall": 0.329,
+     "concept_recall": 0.3,
+     "claim_recall": 0.329,
+     "integrity": 1.0,
+     "relevance": 0.394,
+     "mean_regions": 3.0,
+     "multi_region": 4,
+     "unrelated_with_notes": 0,
+     "violations": 0
+    },
+    "range": {
+     "recall": [
+      0.329,
+      0.39
+     ],
+     "concept_recall": [
+      0.3,
+      0.362
+     ],
+     "claim_recall": [
+      0.329,
+      0.329
+     ],
+     "integrity": [
+      1.0,
+      1.0
+     ],
+     "relevance": [
+      0.246,
+      0.416
+     ],
+     "mean_regions": [
+      1.8,
+      3.0
+     ],
+     "multi_region": [
+      2,
+      5
+     ],
+     "unrelated_with_notes": [
+      0,
+      0
+     ],
+     "violations": [
+      0,
+      0
+     ]
+    },
+    "checks": {
+     "recall": false,
+     "integrity": true,
+     "relevance": false,
+     "regions": true,
+     "unrelated": true,
+     "gate": true
+    },
+    "pass": false,
+    "blocked": false
+   }
+  },
+  "decision": {
+   "go": false,
+   "arm": null
+  }
+ }
+}

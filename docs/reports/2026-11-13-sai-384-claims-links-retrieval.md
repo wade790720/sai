@@ -35,7 +35,7 @@
 | ③ 接主張 | 主張庫：證據段落與走到的概念的原文段落相同 | `ClaimStore` 的讀取形狀（`EvidenceView`）；主張的區域依 ADR-126 由證據來源推出 | 主張筆記，最多 6 條 |
 | ④ 狀態閘門 | 主張的 `status`、`review`；連結的 `status`；證據來源的種類 | 本單新寫的純函式（第 3 節） | 每條筆記一個 `role`（證據或線索）與 `stance`；被擋下的放進 `excluded` 並寫原因 |
 | ⑤ 證據 | 概念的原文、主張的證據引文 | `sai.cognition.grounding.segment_id_for_quote`（與成長的原文檢查同一個折疊規則） | 證據列：來源、段落、引文、獨立性鍵 |
-| ⑥ 版本驗證 | 證據的 `source_rev`；圖書館的來源與修訂鏈 | `sai.knowledge.claims.derive_source_check`（SAI-388） | 每條證據的 `source_check {state, reason}` |
+| ⑥ 版本驗證 | 證據的 `source_rev`；檔案庫的來源與修訂鏈 | `sai.knowledge.claims.derive_source_check`（SAI-388） | 每條證據的 `source_check {state, reason}` |
 
 ### 2.2 輸出的資料形狀
 
@@ -65,7 +65,7 @@ regions: [psych, stoic]             # 證據筆記的區域
 1. **已確認的主張不等於真。** `confirmed` 的 `stance` 是 `owner_adopted`，不是「真」。輸出裡沒有任何「真」或「已驗證」的欄位。
 2. **有爭議的主張要把矛盾帶給回答。** `confirmed` 且 `review = disputed` 的主張，`stance` 是 `disputed`，`counters` 帶著反方引文。反方引文不能被丟掉。
 3. **候選不冒充已確認。** `candidate` 的主張與所有概念（都是 `CANDIDATE`）的 `stance` 是 `unconfirmed`。
-4. **被拒絕或撤下來源的主張不作正向結論。** `rejected`、`retired`、`archived` 的主張不進 `notes`，放進 `excluded`。撤下的來源不在圖書館裡，它的證據被拿掉；拿掉後沒有支持證據的主張也放進 `excluded`（原因 `withdrawn_source`）。概念同理：原文來自撤下來源的概念不當證據。
+4. **被拒絕或撤下來源的主張不作正向結論。** `rejected`、`retired`、`archived` 的主張不進 `notes`，放進 `excluded`。撤下的來源不在檔案庫裡，它的證據被拿掉；拿掉後沒有支持證據的主張也放進 `excluded`（原因 `withdrawn_source`）。概念同理：原文來自撤下來源的概念不當證據。
 5. **假設的連結只能當線索。** `HYPOTHESIZED` 的連結 `role` 一律是 `clue`，沒有 `evidence`。它可以帶路走到另一個概念，但那個概念要靠自己的原文當證據。
 6. **Sai 自己的提煉稿不是獨立來源。** 來源種類是 `refined` 的證據保留給回答看，但 `independence_key` 為空，不增加獨立來源數，也不增加區域。只有提煉稿支持的主張放進 `excluded`（原因 `sai_refined_only`）。
 
@@ -74,9 +74,9 @@ regions: [psych, stoic]             # 證據筆記的區域
 ## 4. 與正式程式的關係
 
 - **本單不改正式程式。** 對話召回（`candidate_recall.retrieve_candidates`）、回答路由與主張的寫入契約都不動。harness 只讀。
-- **正式功能會接在哪裡：** `ContextAssembler.build` 裡 `self.growth.recall(request.input)` 那一段（候選知識區塊）。圖書館來源仍走混合檢索（CHAT-KNOWLEDGE-ALWAYS-001、ADR-110），本設計不重做。
+- **正式功能會接在哪裡：** `ContextAssembler.build` 裡 `self.growth.recall(request.input)` 那一段（候選知識區塊）。檔案庫來源仍走混合檢索（CHAT-KNOWLEDGE-ALWAYS-001、ADR-110），本設計不重做。
 - **規格衝突要先處理。** `claims.yaml` 寫明「Chat never reads claims」（ADR-057、ADR-064、ADR-110）。若做正式功能，要 Owner 先決定讓主張進對話，並改 SPEC 與 ADR。本單只量，不改。
-- **隱私：** 只讀圖書館範圍的主張（`scope=library`）。個人脈絡的主張（`personal_context`）不進這條路。個人脈絡仍走原本的選擇器。
+- **隱私：** 只讀檔案庫範圍的主張（`scope=library`）。個人脈絡的主張（`personal_context`）不進這條路。個人脈絡仍走原本的選擇器。
 - **字面召回保留為備援。** 沒有向量供應者、或 Library 授權不允許時，退回 `retrieve_candidates`，與混合檢索的做法相同。
 
 ## 5. 實驗設計（事先登記）

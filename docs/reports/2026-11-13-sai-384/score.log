@@ -1,0 +1,28 @@
+# primary
+  chat_recall            candidate-r1  recall 0.0 (concept 0.0, claim 0.0) integrity None relevance None regions 0.0/0 unrelated 0 violations 0
+  chat_recall            candidate-r2  recall 0.0 (concept 0.0, claim 0.0) integrity None relevance None regions 0.0/0 unrelated 0 violations 0
+  chat_recall            candidate-r3  recall 0.0 (concept 0.0, claim 0.0) integrity None relevance None regions 0.0/0 unrelated 0 violations 0
+  semantic_walk          candidate-r1  recall 0.583 (concept 0.514, claim 0.521) integrity 1.0 relevance 0.435 regions 3.4/5 unrelated 12 violations 0
+  semantic_walk          candidate-r2  recall 0.464 (concept 0.295, claim 0.402) integrity 1.0 relevance 0.314 regions 3.2/5 unrelated 11 violations 0
+  semantic_walk          candidate-r3  recall 0.454 (concept 0.386, claim 0.392) integrity 1.0 relevance 0.361 regions 3.0/5 unrelated 11 violations 0
+  semantic_walk_strict   candidate-r1  recall 0.543 (concept 0.514, claim 0.51) integrity 1.0 relevance 0.445 regions 3.4/5 unrelated 0 violations 0
+  semantic_walk_strict   candidate-r2  recall 0.391 (concept 0.262, claim 0.357) integrity 1.0 relevance 0.267 regions 2.8/4 unrelated 0 violations 0
+  semantic_walk_strict   candidate-r3  recall 0.414 (concept 0.386, claim 0.352) integrity 1.0 relevance 0.343 regions 3.0/5 unrelated 0 violations 0
+  ## chat_recall: runs 3 median {'recall': 0.0, 'concept_recall': 0.0, 'claim_recall': 0.0, 'integrity': 0, 'relevance': 0, 'mean_regions': 0.0, 'multi_region': 0, 'unrelated_with_notes': 0, 'violations': 0} checks {'recall': False, 'integrity': False, 'relevance': False, 'regions': False, 'unrelated': True, 'gate': True} pass=False
+  ## semantic_walk: runs 3 median {'recall': 0.464, 'concept_recall': 0.386, 'claim_recall': 0.402, 'integrity': 1.0, 'relevance': 0.361, 'mean_regions': 3.2, 'multi_region': 5, 'unrelated_with_notes': 11, 'violations': 0} checks {'recall': False, 'integrity': True, 'relevance': False, 'regions': True, 'unrelated': False, 'gate': True} pass=False
+  ## semantic_walk_strict: runs 3 median {'recall': 0.414, 'concept_recall': 0.386, 'claim_recall': 0.357, 'integrity': 1.0, 'relevance': 0.343, 'mean_regions': 3.0, 'multi_region': 5, 'unrelated_with_notes': 0, 'violations': 0} checks {'recall': False, 'integrity': True, 'relevance': False, 'regions': True, 'unrelated': True, 'gate': True} pass=False
+  decision {'go': False, 'arm': None}
+# secondary
+  chat_recall            baseline-r1   recall 0.0 (concept 0.0, claim 0.0) integrity None relevance None regions 0.0/0 unrelated 0 violations 0
+  chat_recall            baseline-r2   recall 0.0 (concept 0.0, claim 0.0) integrity None relevance None regions 0.0/0 unrelated 0 violations 0
+  chat_recall            baseline-r3   recall 0.0 (concept 0.0, claim 0.0) integrity None relevance None regions 0.0/0 unrelated 0 violations 0
+  semantic_walk          baseline-r1   recall 0.39 (concept 0.362, claim 0.329) integrity 1.0 relevance 0.244 regions 3.0/5 unrelated 11 violations 0
+  semantic_walk          baseline-r2   recall 0.386 (concept 0.357, claim 0.386) integrity 1.0 relevance 0.382 regions 3.2/5 unrelated 11 violations 0
+  semantic_walk          baseline-r3   recall 0.357 (concept 0.357, claim 0.329) integrity 1.0 relevance 0.4 regions 2.2/4 unrelated 11 violations 0
+  semantic_walk_strict   baseline-r1   recall 0.39 (concept 0.362, claim 0.329) integrity 1.0 relevance 0.246 regions 3.0/5 unrelated 0 violations 0
+  semantic_walk_strict   baseline-r2   recall 0.329 (concept 0.3, claim 0.329) integrity 1.0 relevance 0.416 regions 3.0/4 unrelated 0 violations 0
+  semantic_walk_strict   baseline-r3   recall 0.329 (concept 0.3, claim 0.329) integrity 1.0 relevance 0.394 regions 1.8/2 unrelated 0 violations 0
+  ## chat_recall: runs 3 median {'recall': 0.0, 'concept_recall': 0.0, 'claim_recall': 0.0, 'integrity': 0, 'relevance': 0, 'mean_regions': 0.0, 'multi_region': 0, 'unrelated_with_notes': 0, 'violations': 0} checks {'recall': False, 'integrity': False, 'relevance': False, 'regions': False, 'unrelated': True, 'gate': True} pass=False
+  ## semantic_walk: runs 3 median {'recall': 0.386, 'concept_recall': 0.357, 'claim_recall': 0.329, 'integrity': 1.0, 'relevance': 0.382, 'mean_regions': 3.0, 'multi_region': 5, 'unrelated_with_notes': 11, 'violations': 0} checks {'recall': False, 'integrity': True, 'relevance': False, 'regions': True, 'unrelated': False, 'gate': True} pass=False
+  ## semantic_walk_strict: runs 3 median {'recall': 0.329, 'concept_recall': 0.3, 'claim_recall': 0.329, 'integrity': 1.0, 'relevance': 0.394, 'mean_regions': 3.0, 'multi_region': 4, 'unrelated_with_notes': 0, 'violations': 0} checks {'recall': False, 'integrity': True, 'relevance': False, 'regions': True, 'unrelated': True, 'gate': True} pass=False
+  decision {'go': False, 'arm': None}
