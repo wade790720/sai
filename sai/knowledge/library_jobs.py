@@ -23,6 +23,12 @@ Rules that make a job safe to leave running:
 - A revoked or expired grant stops the job before any later provider call.
 - Cancel is checked before each phase and before the call; an answer that
   arrives after a cancel is thrown away.
+
+An organise job (library_reorg, version 2) is a run of batches. Each batch is a
+few sources, one model call plus at most RETRIES_PER_BATCH billable retries,
+and a result: suggestions for its sources, or a recorded reason. The grant
+covers the whole run: batches x (1 + RETRIES_PER_BATCH) calls, as the consent
+screen says. A batch that fails leaves the others' suggestions in place.
 """
 
 from __future__ import annotations
@@ -31,6 +37,7 @@ import json
 import math
 import os
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 from urllib.parse import urlparse
@@ -38,16 +45,23 @@ from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge import activate_growth
-from sai.knowledge.library_reorg import PIPELINE_VERSION, PURPOSE, ReorgError, consented_models, parse
-from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, used_up, walk_json
+from sai.knowledge.library_reorg import (
+    PIPELINE_VERSION, PURPOSE, RETRIES_PER_BATCH, ReorgError, consented_models, parse,
+)
+from sai.models.provider_chain import CHAIN_USED_UP, NOT_JSON, order_models_for_library_walk, used_up, walk_json
 
 PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
 SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
 TERMINAL = frozenset({SUCCEEDED, FAILED, CANCELLED})
-PHASES = ("catalogue", "provider_call", "write_proposals")
 NOT_SENT, SENT, ANSWERED, AMBIGUOUS = "not_sent", "sent", "answered", "ambiguous"
-#: ADR-087: every model of the chain refused before answering. Nothing was served; a retry resends.
-EXHAUSTED = "exhausted"
+#: A batch's status: pending, sent (request out), answered (answer kept, not yet written), done or failed.
+BATCH_PENDING, BATCH_DONE, BATCH_FAILED = "pending", "done", "failed"
+#: Version of an organise job row. A row without `v` (one provider call, before SAI-408) still loads; it is
+#: never run or retried again (outdated_job): the Owner starts a new run.
+REORG_JOB_VERSION = 2
+#: Batch reasons the screen explains. Each stops only its batch, except NO_FREE_QUOTA and grant problems,
+#: which stop the run (later batches would meet the same refusal).
+TIMED_OUT, NO_FREE_QUOTA = "timed_out", "no_free_quota"
 
 #: DOMAIN-REPORT-P0-001 (ADR-096): a report job runs under its own grant purpose.
 DOMAIN_REPORT = "domain_report"
@@ -62,9 +76,10 @@ RETRIEVAL_DEFAULT_TOKENS = 20_000_000
 RETRIEVAL_GRANT_VERSION = 2
 
 MAX_TTL_HOURS = 24
-MAX_CALLS = 3
-DEFAULT_MAX_TOKENS = 30_000
 LOCAL_RETRIES = 3
+#: Answer allowance per call on top of the prompt, for the grant's token estimate when the Owner names no cap;
+#: it also leaves room for the suggested-names line growing during the run.
+PROMPT_SLACK = 2_000
 
 
 def _now() -> datetime:
@@ -175,8 +190,6 @@ class LibraryJobs:
                                                price_per_mtok_usd=price_per_mtok_usd)
         if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
             raise ReorgError("consent_required")
-        max_calls = 1 if max_calls is None else max_calls
-        max_tokens = DEFAULT_MAX_TOKENS if max_tokens is None else max_tokens
         self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         preview = self.reorg.preview()
         if not preview.get("provider"):
@@ -198,6 +211,12 @@ class LibraryJobs:
         for sid in preview["source_ids"]:
             page = self.library.page(sid) or {}
             sources.append({"id": sid, "content_hash": page.get("content_hash")})
+        # The consent screen named preview["max_calls"]: the grant is that, or less if the Owner asks, never more.
+        plan_calls = int(preview["max_calls"])
+        if max_tokens is None:
+            per_call = max(estimate_tokens(self.reorg.build_request(self.reorg.catalogue(ids)))
+                           for ids in self.reorg.batches(preview["source_ids"])) + PROMPT_SLACK
+            max_tokens = plan_calls * per_call
         row = {
             "id": f"grant_{uuid4().hex[:12]}",
             "purpose": PURPOSE,
@@ -208,8 +227,10 @@ class LibraryJobs:
             "model": models[0] if len(models) == 1 else None,
             "chain": models,
             "egress_host": egress_host(router, preview["provider"]),
-            "max_calls": min(max(int(max_calls or 1), 1), MAX_CALLS),
-            "max_tokens": max(int(max_tokens or DEFAULT_MAX_TOKENS), 1),
+            "max_calls": min(int(max_calls or plan_calls), plan_calls),
+            "max_tokens": max(int(max_tokens), 1),
+            "plan": {"batch_size": preview["batch_size"], "batches": preview["batches"],
+                     "retries_per_batch": preview["retries_per_batch"]},
             "max_cost_usd": max_cost_usd,
             "price_per_mtok_usd": price_per_mtok_usd,
             "expires_at": _iso(_now() + timedelta(hours=hours)),
@@ -556,19 +577,24 @@ class LibraryJobs:
         problem = self.grant_problem(grant)
         if problem:
             raise ReorgError(problem, 409)
+        plan = grant.get("plan") or {}
+        if not plan:
+            raise ReorgError("outdated_grant", 409)  # a one-call grant from before batches: consent again
+        ids = [s["id"] for s in grant["sources"]]
         job = {
+            "v": REORG_JOB_VERSION,
             "id": f"ljob_{uuid4().hex[:12]}",
             "workspace_id": self.library.workspace_id,
             "kind": PURPOSE,
             "grant_id": grant_id,
-            "inputs": {"sources": grant["sources"], "scope": grant["scope"]},
+            "inputs": {"sources": grant["sources"], "scope": grant["scope"], **plan},
             "pipeline_version": PIPELINE_VERSION,
             "state": PENDING,
             "reason": None,
-            "phases": {name: {"status": PENDING, "attempts": 0, "error": None} for name in PHASES},
-            "provider_call": {"status": NOT_SENT, "request_id": None, "provider": grant["provider"],
-                              "model": grant["model"], "tokens_est": None},
-            "checkpoint": {},
+            "provider": grant["provider"],
+            "batches": [{"source_ids": chunk, "status": BATCH_PENDING, "reason": None, "calls": 0}
+                        for chunk in [ids[i:i + plan["batch_size"]] for i in range(0, len(ids), plan["batch_size"])]],
+            "checkpoint": {"answers": {}},
             "cancel_requested_at": None,
             "result": None,
             "created_at": _iso(),
@@ -642,10 +668,10 @@ class LibraryJobs:
                 raise ReorgError("not_retryable", 409)
             # Its grant covers the old source set, and a grant for the new set has another scope:
             # no retry can work. The Owner starts a new job under fresh consent (ADR-083).
-            if job.get("reason") == "sources_changed":
-                raise ReorgError("sources_changed_new_job", 409)
             if job.get("kind") == DOMAIN_REPORT:
                 return self._retry_domain_report(job, grant_id)
+            if job.get("v") != REORG_JOB_VERSION:
+                raise ReorgError("outdated_job", 409)  # one call, before batches: the Owner starts a new run
             if grant_id is not None:
                 grant = self.get_grant(grant_id)
                 if grant is None:
@@ -654,16 +680,11 @@ class LibraryJobs:
                     raise ReorgError("grant_wrong_purpose", 409)
                 if grant["scope"] != job["inputs"]["scope"]:
                     raise ReorgError("consent_mismatch", 409)
-                job = {**job, "grant_id": grant_id,
-                       "provider_call": {**job["provider_call"], "provider": grant["provider"], "model": grant["model"]}}
-            phases = dict(job["phases"])
-            call = dict(job["provider_call"])
-            if call["status"] != ANSWERED or job.get("reason") in ("provider_error", "provider_mismatch", CHAIN_USED_UP):
-                call.update(status=NOT_SENT, request_id=None)
-                phases["provider_call"] = {**phases["provider_call"], "status": PENDING, "error": None}
-            phases["write_proposals"] = {**phases["write_proposals"], "status": PENDING, "error": None}
-            return self._save(job, state=PENDING, reason=None, phases=phases, provider_call=call,
-                              cancel_requested_at=None)
+                job = {**job, "grant_id": grant_id}
+            # Finished batches keep their suggestions; every other batch runs again and pays again.
+            batches = [b if b["status"] == BATCH_DONE else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0}
+                       for b in job["batches"]]
+            return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
 
     def _retry_domain_report(self, job: dict[str, Any], grant_id: Optional[str]) -> dict[str, Any]:
         """The Owner's retry continues from the last answered step. A step that was sent with no
@@ -696,9 +717,9 @@ class LibraryJobs:
                         self._save(job, state=PENDING, reason="resumed_after_restart")
                     changed.append(job["id"])
                     continue
-                if job["provider_call"]["status"] == SENT:
-                    call = {**job["provider_call"], "status": AMBIGUOUS}
-                    self._save(job, state=PARTIAL, provider_call=call,
+                sent = [i for i, b in enumerate(job.get("batches") or []) if b["status"] == SENT]
+                if sent:
+                    self._save(job, state=PARTIAL, batches=self._ambiguous(job, sent[0]),
                                reason="request_sent_no_answer: it may have been charged; not resent")
                 else:
                     self._save(job, state=PENDING, reason="resumed_after_restart")
@@ -706,11 +727,6 @@ class LibraryJobs:
         return changed
 
     # -- running ---------------------------------------------------------------------
-
-    def _phase(self, job: dict[str, Any], name: str, **values: Any) -> dict[str, Any]:
-        phases = dict(job["phases"])
-        phases[name] = {**phases[name], **values}
-        return self._save(job, phases=phases)
 
     def _stop_if_cancelled(self, job: dict[str, Any]) -> Optional[dict[str, Any]]:
         fresh = self.get(job["id"]) or job
@@ -722,6 +738,16 @@ class LibraryJobs:
     def _wait(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
         return self._save(job, state=WAITING_APPROVAL, reason=reason)
 
+    @staticmethod
+    def _ambiguous(job: dict[str, Any], i: int) -> list[dict[str, Any]]:
+        return [{**b, "status": AMBIGUOUS, "reason": "ambiguous"} if n == i else b
+                for n, b in enumerate(job["batches"])]
+
+    def _batch(self, job: dict[str, Any], i: int, **values: Any) -> dict[str, Any]:
+        batches = list(job["batches"])
+        batches[i] = {**batches[i], **values}
+        return self._save(job, batches=batches)
+
     def process(self, job_id: str) -> dict[str, Any]:
         """Run one job from its last checkpoint. Never sends a request twice on its own."""
         job = self.get(job_id)
@@ -731,151 +757,182 @@ class LibraryJobs:
             return job
         if job.get("cancel_requested_at"):
             return self._save(job, state=CANCELLED, reason="cancelled")
+        if job.get("kind") != DOMAIN_REPORT and job.get("v") != REORG_JOB_VERSION:
+            return self._save(job, state=FAILED, reason="outdated_job")
         job = self._save(job, state=RUNNING, reason=None)
         if job.get("kind") == DOMAIN_REPORT:
             if self.domain_reports is None:
                 return self._save(job, state=FAILED, reason="not_available")
             return self.domain_reports.run(job)
-
-        # 1. catalogue: the sources must still be the versions the grant covers.
-        rows = self.reorg.catalogue()
-        now_sources = [{"id": r["id"], "content_hash": (self.library.page(r["id"]) or {}).get("content_hash")}
-                       for r in rows]
-        if self.reorg.scope([r["id"] for r in rows]) != job["inputs"]["scope"] or \
-                sorted(now_sources, key=lambda s: s["id"]) != sorted(job["inputs"]["sources"], key=lambda s: s["id"]):
-            return self._wait(job, "sources_changed")
-        job = self._phase(job, "catalogue", status=SUCCEEDED, attempts=job["phases"]["catalogue"]["attempts"] + 1)
-        if (stopped := self._stop_if_cancelled(job)) is not None:
-            return stopped
-
-        # 2. provider_call: every check runs before the request leaves.
-        call = job["provider_call"]
-        parsed = None
-        if call["status"] in (SENT, AMBIGUOUS):
-            return self._save(job, state=PARTIAL, provider_call={**call, "status": AMBIGUOUS},
-                              reason="request_sent_no_answer: it may have been charged; not resent")
-        if call["status"] != ANSWERED:
-            with self._lock:
-                grant = self.get_grant(job["grant_id"])
-                problem = self.grant_problem(grant)
-                if problem:
-                    return self._wait(job, problem)
-                router = self.reorg.router
-                provider, models = grant["provider"], grant_models(grant)
-                eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
-                if provider not in (eligible or []):
-                    return self._wait(job, "provider_unavailable")
-                if egress_host(router, provider) != grant["egress_host"]:
-                    return self._wait(job, "egress_host_changed")
-                request = self.reorg.build_request(rows)
-                tokens = estimate_tokens(request)
-                left = int(grant["max_tokens"]) - int(grant["used_tokens_est"])
-                if tokens > left:
-                    return self._wait(job, f"token_budget: needs about {tokens}, {left} left")
-                if grant.get("max_cost_usd") is not None:
-                    # The cap is for the whole grant: what earlier calls used plus this one.
-                    cost = (int(grant["used_tokens_est"]) + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
-                    if cost > float(grant["max_cost_usd"]):
-                        return self._wait(job, f"cost_budget: about {cost:.4f} USD")
-                # SENT first, then the charge: a crash between them recovers as AMBIGUOUS
-                # and the Owner's retry pays once. Both are written before the request leaves.
-                job = self._save(job, provider_call={**call, "status": SENT, "request_id": f"req_{uuid4().hex[:12]}",
-                                                     "tokens_est": tokens, "sent_at": _iso()})
-                self._append(self.grants_file, {**grant, "used_calls": int(grant["used_calls"]) + 1,
-                                                "used_tokens_est": int(grant["used_tokens_est"]) + tokens,
-                                                "at": _iso()})
-                job = self._phase(job, "provider_call", status=RUNNING,
-                                  attempts=job["phases"]["provider_call"]["attempts"] + 1)
-            started = []
-            parsed = None
-
-            def before(_model: Optional[str]) -> Optional[str]:
-                # ADR-087: the grant is read again before every next model of the chain.
-                if not started:
-                    started.append(True)
-                    return None
-                return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
-
-            def charge() -> Optional[str]:
-                # LIB-REORG-NOTJSON-RETRY-001: each not_json retry / next-model call pays again.
-                with self._lock:
-                    g = self.get_grant(job["grant_id"])
-                    problem = self.grant_problem(g)
-                    if problem:
-                        return problem
-                    left = int(g["max_tokens"]) - int(g["used_tokens_est"])
-                    if tokens > left:
-                        return f"token_budget: needs about {tokens}, {left} left"
-                    if g.get("max_cost_usd") is not None:
-                        cost = (int(g["used_tokens_est"]) + tokens) / 1_000_000 * float(g["price_per_mtok_usd"])
-                        if cost > float(g["max_cost_usd"]):
-                            return f"cost_budget: about {cost:.4f} USD"
-                    self._append(self.grants_file, {**g, "used_calls": int(g["used_calls"]) + 1,
-                                                    "used_tokens_est": int(g["used_tokens_est"]) + tokens,
-                                                    "at": _iso()})
-                return None
-
-            try:
-                response, attempts, stop, parsed = walk_json(
-                    router, request, provider=provider, models=models, task_type=PURPOSE,
-                    parse_fn=parse, before=before, charge=charge,
-                )
-            except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
-                return self._save(job, state=PARTIAL, provider_call={**job["provider_call"], "status": AMBIGUOUS},
-                                  reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
-            if stop == NOT_JSON:
-                call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso(), "attempts": attempts,
-                        "model": getattr(response, "model", None) or job["provider_call"].get("model")}
-                job = self._save(job, provider_call=call,
-                                 checkpoint={**job["checkpoint"], "answer": getattr(response, "text", "") or ""})
-                job = self._phase(job, "provider_call", status=SUCCEEDED)
-                job = self._phase(job, "write_proposals", status=FAILED, error=NOT_JSON)
-                return self._save(job, state=FAILED, reason=NOT_JSON)
-            if stop:
-                # Every model so far refused before answering: nothing was served.
-                return self._save(job, state=WAITING_APPROVAL, reason=stop,
-                                  provider_call={**job["provider_call"], "status": NOT_SENT, "attempts": attempts})
-            # The model that answered, or the last one tried (ADR-087).
-            call = {**job["provider_call"], "status": ANSWERED, "answered_at": _iso(), "attempts": attempts,
-                    "model": getattr(response, "model", None) or job["provider_call"].get("model")}
-            if used_up(response, attempts):
-                # Every model refused before answering: no answer arrived, so the call is exhausted.
-                job = self._phase(job, "provider_call", status=FAILED, error=str(getattr(response, "error_code", "")))
-                return self._save(job, state=FAILED, provider_call={**call, "status": EXHAUSTED, "answered_at": None},
-                                  reason=CHAIN_USED_UP)
-            if getattr(response, "status", "ok") != "ok":
-                job = self._phase(job, "provider_call", status=FAILED,
-                                  error=str(getattr(response, "error_code", None) or getattr(response, "error", "")))
-                return self._save(job, state=FAILED, provider_call=call, reason="provider_error")
-            if getattr(response, "provider", provider) != provider:
-                return self._save(job, state=FAILED, provider_call=call, reason="provider_mismatch")
-            job = self._save(job, provider_call=call,
-                             checkpoint={**job["checkpoint"], "answer": getattr(response, "text", "") or ""})
-            job = self._phase(job, "provider_call", status=SUCCEEDED)
+        for i in range(len(job["batches"])):
+            status = job["batches"][i]["status"]
+            if status in (BATCH_DONE, BATCH_FAILED):
+                continue
+            if status in (SENT, AMBIGUOUS):
+                return self._save(job, state=PARTIAL, batches=self._ambiguous(job, i),
+                                  reason="request_sent_no_answer: it may have been charged; not resent")
             if (stopped := self._stop_if_cancelled(job)) is not None:
-                return stopped  # the answer is thrown away
+                return stopped
+            job, stop = self._run_batch(job, i)
+            if stop is not None:
+                return stop
+        return self._finish(job)
 
-        # 3. write_proposals: idempotent per job, bounded local retries.
+    def _finish(self, job: dict[str, Any]) -> dict[str, Any]:
+        done = [b for b in job["batches"] if b["status"] == BATCH_DONE]
+        counts: dict[str, int] = {}
+        for b in done:
+            for key, value in (b.get("counts") or {}).items():
+                counts[key] = counts.get(key, 0) + int(value)
+        result = {"proposals": sum(int(b.get("proposals") or 0) for b in done), "counts": counts,
+                  "batches_done": len(done), "batches_failed": len(job["batches"]) - len(done)}
+        if len(done) == len(job["batches"]):
+            return self._save(job, state=SUCCEEDED, reason=None, result=result)
+        # Some batches have no suggestions: the screen lists their sources and reasons; organise again covers them.
+        return self._save(job, state=PARTIAL if done else FAILED, reason="batches_failed", result=result)
+
+    def _covered_rows(self, job: dict[str, Any], ids: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+        """Today's catalogue rows for these sources, only where the content is the version the grant covers.
+        A source changed, gone or placed by the Owner since the consent is not sent (skipped)."""
+        granted = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}
+        rows = [r for r in self.reorg.catalogue(ids)
+                if (self.library.page(r["id"]) or {}).get("content_hash") == granted.get(r["id"])]
+        sent = {r["id"] for r in rows}
+        return rows, [sid for sid in ids if sid not in sent]
+
+    def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
+        """One batch: (job, None) to go on with the next batch, or (job, stopped job) when the run stops."""
+        batch = job["batches"][i]
+        rows, skipped = self._covered_rows(job, batch["source_ids"])
+        if batch["status"] == ANSWERED:
+            return self._write_batch(job, i, rows, skipped)
+        if not rows:
+            return self._batch(job, i, status=BATCH_DONE, skipped=skipped, proposals=0, missing=[]), None
+        router = self.reorg.router
+        with self._lock:
+            grant = self.get_grant(job["grant_id"])
+            problem = self.grant_problem(grant)
+            if problem:
+                return job, self._wait(job, problem)
+            provider, models = grant["provider"], grant_models(grant)
+            eligible = router.eligible_providers(task_type=PURPOSE) if router is not None else []
+            if provider not in (eligible or []):
+                return job, self._wait(job, "provider_unavailable")
+            if egress_host(router, provider) != grant["egress_host"]:
+                return job, self._wait(job, "egress_host_changed")
+            refused = [router.route_refusal(provider, m) for m in models] if hasattr(router, "route_refusal") else []
+            if models and refused and all(refused):
+                # Every model is cooling down or refused: nothing would be sent, so nothing is charged.
+                reason = TIMED_OUT if "TIMEOUT" in refused else \
+                    NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
+                job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0], calls=0)
+                return job, (None if reason == TIMED_OUT else self._wait(job, reason))
+            request = self.reorg.build_request(rows)
+            tokens = estimate_tokens(request)
+            problem = self._budget_problem(grant, tokens)
+            if problem:
+                return job, self._wait(job, problem)
+            # SENT first, then the charge: a crash between them recovers as AMBIGUOUS and pays once.
+            job = self._batch(job, i, status=SENT, request_id=f"req_{uuid4().hex[:12]}", tokens_est=tokens,
+                              sent_at=_iso(), calls=1, skipped=skipped)
+            self._charge(grant, tokens)
+        calls = [1]
+        started: list[bool] = []
+
+        def before(_model: Optional[str]) -> Optional[str]:
+            # ADR-087: the grant is read again before every next model of the chain.
+            if not started:
+                started.append(True)
+                return None
+            return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
+
+        def charge() -> Optional[str]:
+            # A not_json retry or the next model after not_json pays again, within this batch's share.
+            with self._lock:
+                if calls[0] >= 1 + RETRIES_PER_BATCH:
+                    return "calls_used_up"
+                g = self.get_grant(job["grant_id"])
+                problem = self.grant_problem(g) or self._budget_problem(g, tokens)
+                if problem:
+                    return problem
+                self._charge(g, tokens)
+                calls[0] += 1
+            return None
+
+        # A model that timed out earlier in this run is cooling down: it goes last, never first, for a new batch.
+        # The request that timed out is never resent (JOB-RETRY-TIMEOUT-001); this is the next batch's request.
+        models = order_models_for_library_walk(router, provider, models) or models
+        clock = time.perf_counter()
+        try:
+            response, attempts, stop, parsed = walk_json(
+                router, request, provider=provider, models=models, task_type=PURPOSE,
+                parse_fn=parse, before=before, charge=charge,
+            )
+        except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
+            job = self._save(job, batches=self._ambiguous(job, i))
+            return job, self._save(job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
+        seen = {"calls": calls[0], "seconds": round(time.perf_counter() - clock, 1), "attempts": attempts,
+                "model": getattr(response, "model", None)}
+        if stop == NOT_JSON:
+            return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON, **seen), None
+        if stop:
+            # The grant stopped the walk (revoked, expired, used up): the run stops here.
+            job = self._batch(job, i, status=BATCH_FAILED, reason=stop.split(":")[0], **seen)
+            return job, self._wait(job, stop)
+        code = str(getattr(response, "error_code", "") or "")
+        if used_up(response, attempts) or code == "QUOTA_EXHAUSTED":
+            reason = NO_FREE_QUOTA if any(a.get("error_code") == "QUOTA_EXHAUSTED" for a in attempts) \
+                else CHAIN_USED_UP
+            job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=code, **seen)
+            return job, self._wait(job, reason)
+        if getattr(response, "status", "ok") != "ok":
+            reason = TIMED_OUT if code == "TIMEOUT" else "provider_error"
+            return self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=code, **seen), None
+        if getattr(response, "provider", provider) != provider:
+            return self._batch(job, i, status=BATCH_FAILED, reason="provider_mismatch", **seen), None
+        answers = {**(job.get("checkpoint") or {}).get("answers", {}), str(i): getattr(response, "text", "") or ""}
+        job = self._save(job, checkpoint={**job.get("checkpoint", {}), "answers": answers})
+        job = self._batch(job, i, status=ANSWERED, **seen)
+        if (stopped := self._stop_if_cancelled(job)) is not None:
+            return job, stopped  # the answer is thrown away
+        return self._write_batch(job, i, rows, skipped)
+
+    def _write_batch(self, job: dict[str, Any], i: int, rows: list[dict[str, Any]],
+                     skipped: list[str]) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
+        """Idempotent per (job, source): a rerun after a crash finds what it wrote and adds nothing."""
+        parsed = parse((job.get("checkpoint") or {}).get("answers", {}).get(str(i), ""))
         if parsed is None:
-            parsed = parse(job["checkpoint"].get("answer", ""))
-        if parsed is None:
-            job = self._phase(job, "write_proposals", status=FAILED, error="not_json")
-            return self._save(job, state=FAILED, reason="not_json")
-        result: dict[str, Any] = {}
+            return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON), None
+        batch = job["batches"][i]
         for attempt in range(1, LOCAL_RETRIES + 1):
             try:
-                result = self.reorg._write(parsed, rows, model=job["provider_call"]["model"],
-                                           provider=job["provider_call"]["provider"],
+                result = self.reorg._write(parsed, rows, model=batch.get("model") or "", provider=job["provider"],
                                            scope=job["inputs"]["scope"], job_id=job["id"])
                 break
-            except OSError as exc:
-                job = self._phase(job, "write_proposals", attempts=attempt, error=type(exc).__name__)
+            except OSError:
                 if attempt == LOCAL_RETRIES:
-                    return self._save(job, state=FAILED, reason="write_failed")
-        job = self._phase(job, "write_proposals", status=SUCCEEDED,
-                          attempts=job["phases"]["write_proposals"]["attempts"] + 1)
-        return self._save(job, state=SUCCEEDED, reason=None,
-                          result={"proposals": len(result["proposals"]), "counts": result["counts"]})
+                    job = self._batch(job, i, status=BATCH_FAILED, reason="write_failed")
+                    return job, None
+        got = {p["source_id"] for p in result["proposals"]}
+        # A source the answer left out, or whose suggestion failed validation, has no suggestion: the screen says so.
+        missing = [r["id"] for r in rows if r["id"] not in got]
+        return self._batch(job, i, status=BATCH_DONE, proposals=len(result["proposals"]),
+                           counts=result["counts"], missing=missing, skipped=skipped), None
+
+    def _budget_problem(self, grant: dict[str, Any], tokens: int) -> Optional[str]:
+        left = int(grant["max_tokens"]) - int(grant["used_tokens_est"])
+        if tokens > left:
+            return f"token_budget: needs about {tokens}, {left} left"
+        if grant.get("max_cost_usd") is not None:
+            # The cap is for the whole grant: what earlier calls used plus this one.
+            cost = (int(grant["used_tokens_est"]) + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
+            if cost > float(grant["max_cost_usd"]):
+                return f"cost_budget: about {cost:.4f} USD"
+        return None
+
+    def _charge(self, grant: dict[str, Any], tokens: int) -> None:
+        self._append(self.grants_file, {**grant, "used_calls": int(grant["used_calls"]) + 1,
+                                        "used_tokens_est": int(grant["used_tokens_est"]) + tokens, "at": _iso()})
 
     # -- worker ------------------------------------------------------------------------
 

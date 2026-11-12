@@ -9,7 +9,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
-import type { LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
+import type { LibraryJob, LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import { ShowMockContext } from '../mock'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
 import { routeKey, type LibraryRoute } from './model'
@@ -49,7 +49,7 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string } = {}) {
+function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -59,11 +59,11 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?
       return json({ essence: opts.essenceFor && id in opts.essenceFor ? opts.essenceFor[id] : opts.essence ?? null })
     }
     if (url.includes('/v1/essence') && method === 'POST') return json({ ...saved, at: '2026-11-07T00:00:00Z' })
-    if (url.includes('/v1/library/reorganize/preview')) return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's' })
+    if (url.includes('/v1/library/reorganize/preview')) return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, max_calls: 3 })
     if (url.endsWith('/v1/library/retrieval')) return json({ ok: false, error: 'not_available' }, 404)
     if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: [] })
     if (url.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
-    if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: { id: 'job_1', state: 'RUNNING', reason: null, grant_id: 'grant_1', phases: {}, provider_call: { status: 'pending', provider: 'qwen', model: '' }, result: null } })
+    if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: opts.job ?? { id: 'job_1', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_1', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null } })
     if (url.includes('/v1/library/proposals/') && url.endsWith('/accept')) return json({ ok: true })
     if (url.includes('/v1/library/proposals')) return json({ proposals: opts.proposals ?? [] })
     if (url.includes('/v1/library/sources?')) return json({ sources: [sources[0]], search: { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true } })
@@ -572,6 +572,25 @@ describe('reorganize', () => {
     await click(row?.querySelector('[data-testid="v85-proposal-accept"]'))
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/proposals/p1/accept'))).toBe(true)
     expect(lib.setProposals).toHaveBeenCalledWith([fresh, none])
+  })
+  it('names the most model calls, grants exactly that, and lists the sources a failed run left without a suggestion', async () => {
+    const calls: Call[] = []
+    const failed: LibraryJob = {
+      id: 'job_1', v: 2, state: 'PARTIAL', reason: 'batches_failed', grant_id: 'grant_1', result: null,
+      batches: [{ source_ids: ['a'], status: 'failed', reason: 'timed_out', calls: 1 }, { source_ids: ['b'], status: 'done', reason: null, calls: 1, missing: [] }],
+    }
+    stub(calls, { job: failed })
+    const el = await draw({ view: 'reorg' }, store())
+    expect(el.querySelector('[data-testid="v85-reorg-plan"]')?.getAttribute('data-max-calls')).toBe('3')
+    expect(el.querySelector('[data-testid="v85-reorg-plan"]')?.textContent).toContain('最多呼叫模型 3 次')
+    const agree = el.querySelector<HTMLInputElement>('[data-testid="v85-reorg-agree"]')
+    await click(agree)
+    await click(el.querySelector('[data-testid="v85-reorg-go"]'))
+    expect(calls.find((c) => c.url.endsWith('/v1/library/grants'))?.body).toMatchObject({ max_calls: 3 })
+    expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-done')).toBe('2')
+    const row = el.querySelector('[data-testid="v85-reorg-without"] li')
+    expect(row?.getAttribute('data-reason')).toBe('timed_out')
+    expect(row?.textContent).toContain('模型逾時')
   })
 })
 

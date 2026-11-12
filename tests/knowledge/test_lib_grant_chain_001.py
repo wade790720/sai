@@ -135,10 +135,11 @@ def test_a_rate_limited_job_moves_on_records_the_model_and_pays_once(tmp_path):
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=1)
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == SUCCEEDED
-    assert done["provider_call"]["model"] == "qwen-b"
-    assert [a["model"] for a in done["provider_call"]["attempts"]] == ["qwen-a", "qwen-b"]
+    batch = done["batches"][0]
+    assert batch["model"] == "qwen-b"
+    assert [a["model"] for a in batch["attempts"]] == ["qwen-a", "qwen-b"]
     paid = jobs.get_grant(grant["id"])
-    assert paid["used_calls"] == 1 and paid["used_tokens_est"] == done["provider_call"]["tokens_est"]
+    assert paid["used_calls"] == 1 and paid["used_tokens_est"] == batch["tokens_est"]
     assert {p["model"] for p in reorg.pending()} == {"qwen-b"}
     _others_untouched(r)
 
@@ -148,8 +149,9 @@ def test_a_used_up_chain_fails_with_its_reason_and_never_reaches_another_provide
     jobs, reorg = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "model_chain_used_up"
-    assert done["provider_call"]["status"] == "exhausted"  # no answer arrived
+    # Every model refused before answering (no free quota): the run stops and says so.
+    assert done["state"] == WAITING_APPROVAL and done["reason"] == "no_free_quota"
+    assert done["batches"][0]["reason"] == "no_free_quota"
     assert r.providers["qwen"].calls == CHAIN
     _others_untouched(r)
     assert reorg.pending() == []
@@ -172,7 +174,7 @@ def test_another_error_ends_the_walk(tmp_path):
     jobs, reorg = _setup(tmp_path, r)
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "provider_error"
+    assert done["state"] == FAILED and done["batches"][0]["reason"] == "timed_out"
     assert r.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(r)
 
@@ -188,7 +190,7 @@ def test_the_grant_is_read_again_before_each_next_model(tmp_path):
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "grant_revoked"
     assert r.providers["qwen"].calls == ["qwen-a"]  # qwen-b never sent
-    assert done["provider_call"]["status"] == "not_sent"
+    assert done["batches"][0]["reason"] == "grant_revoked"
     _others_untouched(r)
 
 
@@ -202,7 +204,7 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=2, max_tokens=tokens + 10,
                        max_cost_usd=tokens * 1.5 / 1_000_000, price_per_mtok_usd=1.0)
     first = jobs.process(jobs.create(grant["id"])["id"])
-    assert first["state"] == SUCCEEDED and first["provider_call"]["model"] == "qwen-c"
+    assert first["state"] == SUCCEEDED and first["batches"][0]["model"] == "qwen-c"
     paid = jobs.get_grant(grant["id"])
     assert (paid["used_calls"], paid["used_tokens_est"]) == (1, tokens)
     second = jobs.process(jobs.create(grant["id"])["id"])
@@ -223,7 +225,7 @@ def test_a_one_model_grant_keeps_its_one_model(tmp_path):
     legacy = {k: v for k, v in grant.items() if k != "chain"}  # a row written before ADR-087
     jobs._append(jobs.grants_file, legacy)
     done = jobs.process(jobs.create(grant["id"])["id"])
-    assert done["state"] == FAILED and done["reason"] == "provider_error"
+    assert done["state"] == WAITING_APPROVAL and done["reason"] == "no_free_quota"
     assert r.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(r)
 

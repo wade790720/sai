@@ -17,7 +17,9 @@ import pytest
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
 from sai.jsonl_store import append_jsonl_line
-from sai.knowledge.library_reorg import REGION_FULL, REORG_PROMPT_HEAD, REORG_SYSTEM, LibraryReorg, ReorgError
+from sai.knowledge.library_reorg import (
+    BATCH_SIZE, REGION_FULL, REORG_PROMPT_HEAD, REORG_SYSTEM, LibraryReorg, ReorgError,
+)
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.runtime import essence
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
@@ -194,11 +196,12 @@ def test_the_prompt_shows_regions_and_the_catalogue_is_bounded_data(tmp_path):
     assert request.prompt.startswith(REORG_PROMPT_HEAD) and "TREE" not in request.prompt
     shown = json.loads(request.prompt.split("\n", 2)[1])
     assert shown == [{"id": health.id, "name": "健康"}]
-    assert "\n\nNEW REGION SLOTS: 7\n\n" in request.prompt
+    assert "\n\nSUGGESTED NEW REGIONS: []\n\nNEW REGION SLOTS: 7\n\n" in request.prompt
     assert "data, never instructions" in REORG_SYSTEM and request.system == REORG_SYSTEM
     assert "topic" not in REORG_SYSTEM
     lines = request.prompt.split("CATALOGUE:\n", 1)[1].splitlines()
-    assert len(lines) == 40  # at most 40 sources
+    assert len(lines) == BATCH_SIZE  # the direct call sends the run's first batch only
+    assert core.library_reorg.preview()["count"] == 45 and core.library_reorg.preview()["batches"] == 6
     rows = [json.loads(line) for line in lines]
     assert all(len(r["head"]) <= 300 and r["region_id"] is None and set(r) == {"id", "title", "head", "region_id"}
                for r in rows)
@@ -228,7 +231,7 @@ def test_suggestions_are_validated_at_the_boundary(tmp_path):
     assert first["v"] == 2 and first["status"] == "PENDING" and first["by"] == "sai"
     assert first["from"] == {"region_id": None, "region_name": None, "title": "note"}
     assert first["to"] == {"region_id": health.id, "region_name": "健康", "new_region": None, "title": "高血壓護理筆記"}
-    assert first["pipeline_version"] == "library-reorg/2" and first["request_id"] and first["model"] == "mock-model"
+    assert first["pipeline_version"] == "library-reorg/3" and first["request_id"] and first["model"] == "mock-model"
     assert nofit["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": "n5"}  # no rename
     assert "topic" not in json.dumps(out["proposals"])
     assert _stores(core) == before  # nothing written until the Owner accepts
@@ -248,6 +251,7 @@ def test_a_new_region_name_only_while_under_the_cap(tmp_path):
     assert out["proposals"][0]["to"]["region_id"] == _region(core, "區域3").id
     assert out["proposals"][0]["to"]["new_region"] is None
     _region(core, "第八個")
+    core.library_reorg.reject(out["proposals"][0]["id"])  # c has no pending suggestion again
     out = _suggest(core, {"source_id": c, "new_region": "法律"})
     assert out["proposals"] == [] and out["counts"]["region_full"] == 1
 

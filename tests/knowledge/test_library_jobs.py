@@ -121,7 +121,7 @@ def test_a_job_runs_once_to_the_named_provider_and_model(tmp_path):
     grant, job = _job(jobs, reorg)
     done = jobs.process(job["id"])
     assert done["state"] == SUCCEEDED and done["result"]["proposals"] == 2
-    assert [p["status"] for p in done["phases"].values()] == [SUCCEEDED] * 3
+    assert [b["status"] for b in done["batches"]] == ["done"] and done["v"] == 2
     assert len(router.calls) == 1
     assert router.calls[0]["provider"] == "fakeprov" and router.calls[0]["model"] == "fake-model"
     assert router.calls[0]["only_providers"] == frozenset({"fakeprov"}) and router.calls[0]["allow_fallback"] is False
@@ -137,8 +137,7 @@ def test_writing_proposals_again_adds_no_duplicates(tmp_path):
     _grant, job = _job(jobs, reorg)
     done = jobs.process(job["id"])
     # As if the process stopped after the proposals were written but before the job said so.
-    jobs._save(done, state=PENDING, phases={**done["phases"], "write_proposals": {"status": PENDING, "attempts": 1,
-                                                                                    "error": None}})
+    jobs._save(done, state=PENDING, batches=[{**done["batches"][0], "status": "answered"}])
     again = jobs.process(job["id"])
     assert again["state"] == SUCCEEDED and len(router.calls) == 1  # the answer came from the checkpoint
     assert len(reorg.pending()) == 2
@@ -150,15 +149,15 @@ def test_writing_proposals_again_adds_no_duplicates(tmp_path):
 def test_a_crash_while_the_request_is_out_is_never_resent(tmp_path):
     router = FakeRouter(raises=Crash())
     jobs, reorg, _s, ids = _setup(tmp_path, router)
-    _grant, job = _job(jobs, reorg)
+    _grant, job = _job(jobs, reorg, max_calls=1)
     with pytest.raises(Crash):
         jobs.process(job["id"])
-    assert jobs.get(job["id"])["state"] == RUNNING and jobs.get(job["id"])["provider_call"]["status"] == "sent"
+    assert jobs.get(job["id"])["state"] == RUNNING and jobs.get(job["id"])["batches"][0]["status"] == "sent"
     # Restart: a new store over the same files.
     restarted = LibraryJobs(LibraryReorg(reorg.library, router=FakeRouter(_reply(ids))))
     assert restarted.recover() == [job["id"]]
     after = restarted.get(job["id"])
-    assert after["state"] == PARTIAL and after["provider_call"]["status"] == AMBIGUOUS
+    assert after["state"] == PARTIAL and after["batches"][0]["status"] == AMBIGUOUS
     assert "may have been charged" in after["reason"]
     assert restarted.process(job["id"])["state"] == PARTIAL
     assert restarted.reorg.router.calls == []  # nothing resent on its own
@@ -178,7 +177,7 @@ def test_an_exception_from_the_call_is_ambiguous_not_retried(tmp_path):
     jobs, reorg, _s, _ids = _setup(tmp_path, router)
     _grant, job = _job(jobs, reorg, max_calls=3)
     after = jobs.process(job["id"])
-    assert after["state"] == PARTIAL and after["provider_call"]["status"] == AMBIGUOUS
+    assert after["state"] == PARTIAL and after["batches"][0]["status"] == AMBIGUOUS
     assert jobs.process(job["id"])["state"] == PARTIAL
     assert len(router.calls) == 1
 
@@ -188,8 +187,8 @@ def test_a_provider_error_fails_and_keeps_its_reason(tmp_path):
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     _grant, job = _job(jobs, reorg, max_calls=2)
     after = jobs.process(job["id"])
-    assert after["state"] == FAILED and after["reason"] == "provider_error"
-    assert after["phases"]["provider_call"]["error"] == "RATE_LIMITED"
+    assert after["state"] == FAILED and after["reason"] == "batches_failed"
+    assert (after["batches"][0]["reason"], after["batches"][0]["error_code"]) == ("provider_error", "RATE_LIMITED")
     router.status, router.reply = "ok", _reply(ids)
     jobs.retry(job["id"])
     assert jobs.process(job["id"])["state"] == SUCCEEDED and len(router.calls) == 2
@@ -199,7 +198,8 @@ def test_a_reply_that_is_not_json_fails_and_writes_nothing(tmp_path):
     router = FakeRouter("no json here")
     jobs, reorg, _s, _ids = _setup(tmp_path, router)
     _grant, job = _job(jobs, reorg)
-    assert jobs.process(job["id"])["reason"] == "not_json"
+    done = jobs.process(job["id"])
+    assert done["reason"] == "batches_failed" and done["batches"][0]["reason"] == "not_json"
     assert reorg.pending() == []
 
 
@@ -255,38 +255,19 @@ def test_budgets_are_checked_before_the_call(tmp_path):
     assert router.calls == [] and jobs.get_grant(grant["id"])["used_calls"] == 0
 
 
-def test_changed_sources_need_a_new_grant(tmp_path):
+def test_a_run_sends_only_the_sources_and_versions_the_grant_covers(tmp_path):
+    """A source added after the consent is not part of the run; a source gone since is skipped, not sent."""
     router = FakeRouter()
-    jobs, reorg, service, _ids = _setup(tmp_path, router)
+    jobs, reorg, service, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
     _grant, job = _job(jobs, reorg)
     cid = service.create(WS, "later")["id"]
     service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
     service.inventory(cid, WS)
-    assert jobs.process(job["id"])["reason"] == "sources_changed"
-    assert router.calls == []
-
-
-def test_a_job_stopped_for_changed_sources_offers_a_new_job_not_a_dead_retry(tmp_path):
-    """Independent acceptance 2026-10-29: retry of a sources_changed job could never succeed.
-    The old grant covers the old source set and a new grant has another scope (ADR-083)."""
-    router = FakeRouter()
-    jobs, reorg, service, _ids = _setup(tmp_path, router)
-    _grant, job = _job(jobs, reorg)
-    cid = service.create(WS, "later")["id"]
-    service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
-    new_ids = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
-    stopped = jobs.process(job["id"])
-    assert (stopped["state"], stopped["reason"]) == (WAITING_APPROVAL, "sources_changed")
-    fresh = jobs.grant(consent=_consent(reorg))
-    for grant_id in (None, fresh["id"]):  # neither the old grant nor a fresh one can revive this job
-        with pytest.raises(ReorgError) as err:
-            jobs.retry(job["id"], grant_id=grant_id)
-        assert err.value.code == "sources_changed_new_job"
-    assert jobs.get(job["id"])["state"] == WAITING_APPROVAL and router.calls == []
-    # The way out: a new job under the fresh grant, for the new source set. Nothing is resent on its own.
-    router.reply = _reply(_ids + new_ids)
-    done = jobs.process(jobs.create(fresh["id"])["id"])
-    assert done["state"] == SUCCEEDED and len(router.calls) == 1
+    reorg.library.withdraw(ids[1], reason="test")
+    done = jobs.process(job["id"])
+    assert done["state"] == SUCCEEDED and done["batches"][0]["skipped"] == [ids[1]]
+    assert [p["source_id"] for p in reorg.pending()] == [ids[0]] and len(router.calls) == 1
 
 
 def test_a_changed_egress_host_stops_the_call(tmp_path):
@@ -335,7 +316,7 @@ def test_only_the_grant_route_writes_grants(tmp_path):
     jobs.process(job["id"])
     rows = [json.loads(line) for line in jobs.grants_file.read_text(encoding="utf-8").splitlines()]
     assert {r["id"] for r in rows} == {grant["id"]}
-    assert all(r["max_calls"] == 1 and r["max_tokens"] == grant["max_tokens"] for r in rows)
+    assert all(r["max_calls"] == grant["max_calls"] and r["max_tokens"] == grant["max_tokens"] for r in rows)
 
 
 def test_the_worker_runs_pending_jobs_and_stops_when_idle(tmp_path):
@@ -445,7 +426,7 @@ def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
 
     def crash_on_the_second_of_the_pair(path, row):
         charge = path == jobs.grants_file and row.get("used_calls")
-        sent = path == jobs.jobs_file and (row.get("provider_call") or {}).get("status") == "sent"
+        sent = path == jobs.jobs_file and any(b.get("status") == "sent" for b in row.get("batches") or [])
         if charge or sent:
             pair.append(path)
             if len(pair) == 2:
@@ -458,7 +439,7 @@ def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
     restarted = LibraryJobs(LibraryReorg(reorg.library, router=router))
     assert restarted.recover() == [job["id"]]
     after = restarted.get(job["id"])
-    assert after["state"] == PARTIAL and after["provider_call"]["status"] == AMBIGUOUS
+    assert after["state"] == PARTIAL and after["batches"][0]["status"] == AMBIGUOUS
     restarted.retry(job["id"])
     assert restarted.process(job["id"])["state"] == SUCCEEDED
     assert restarted.get_grant(grant["id"])["used_calls"] == 1

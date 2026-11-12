@@ -65,7 +65,7 @@ def scripted_reorg(prompt: str) -> str:
     none exists, with a MOCK display name. The last source gets "no fitting region"."""
     import json
 
-    head, _sep, catalogue = prompt.partition("\n\nNEW REGION SLOTS:")
+    head, _sep, catalogue = prompt.partition("\n\nSUGGESTED NEW REGIONS:")
     regions = json.loads(head.split("\n", 1)[-1] or "[]")
     rows = [json.loads(r) for r in _CATALOGUE_ROW.findall(catalogue.split("CATALOGUE:", 1)[-1])]
     first = regions[0]["id"] if regions else None

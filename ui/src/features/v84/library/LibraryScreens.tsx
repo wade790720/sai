@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
-  runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobRetry, runtimeLibraryJobs,
+  runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs,
   runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
   runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
@@ -12,8 +12,8 @@ import {
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
-  JOB_PHASES, grownLabel, jobActive, jobNeedsNewRun, jobPhase, jobReasonKey, jobRetryable, proposalChanges, providerErrorKey,
-  quoteLocator, reasonKey, searchQuery,
+  batchProgress, grownLabel, jobActive, jobReasonKey, proposalChanges,
+  quoteLocator, reasonKey, searchQuery, sourcesWithoutSuggestion,
   type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
 } from '../../sai-home/knowledge/library/model'
 import { OriginalBody } from './OriginalMarkdown'
@@ -990,45 +990,48 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     }
   }, [])
   useEffect(() => { void loadPreview() }, [loadPreview])
-  // The latest job comes back when the page opens (for example after a reload).
+  // The latest organise run comes back when the page opens (for example after a reload). Older one-call jobs do not.
   useEffect(() => {
     let gone = false
     runtimeLibraryJobs()
-      .then((jobs) => { if (!gone && jobs[0] && (jobActive(jobs[0]) || jobRetryable(jobs[0]) || jobNeedsNewRun(jobs[0]))) setJob(jobs[0]) })
+      .then((jobs) => {
+        const last = jobs.find((j) => j.v === 2)
+        if (!gone && last && (jobActive(last) || sourcesWithoutSuggestion(last).length > 0)) setJob(last)
+      })
       .catch(() => undefined)
     return () => { gone = true }
   }, [])
-  const needsNewRun = jobNeedsNewRun(job)
-  useEffect(() => { if (needsNewRun) void loadPreview() }, [needsNewRun, loadPreview])
-  // Follow a moving job; when it finishes, show its suggestions.
+  // Follow a moving run. Each finished batch shows its suggestions; when the run ends, the next press covers the rest.
+  const finished = job ? batchProgress(job).done : 0
+  useEffect(() => {
+    if (!job || finished === 0) return
+    runtimeLibraryProposals().then(setProposals).catch(() => undefined)
+  }, [job?.id, finished, setProposals]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!job || !jobActive(job)) return
     const id = window.setTimeout(() => {
       runtimeLibraryJob(job.id).then(async (next) => {
         setJob(next)
-        if (next.state === 'SUCCEEDED') {
-          const rows = await runtimeLibraryProposals()
-          setProposals(rows)
-          setBlocked({})
-          if (rows.length === 0) setNote('none')
-        }
+        if (jobActive(next)) return
+        const rows = await runtimeLibraryProposals()
+        setProposals(rows)
+        setBlocked({})
+        if (rows.length === 0 && next.state === 'SUCCEEDED') setNote('none')
+        await loadPreview()
       }).catch(() => setNote('failed'))
     }, 800)
     return () => window.clearTimeout(id)
-  }, [job, setProposals])
+  }, [job, setProposals, loadPreview])
 
-  const consentMismatch = async (err: unknown) => {
-    if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); await loadPreview() } else setNote('failed')
-  }
   const reorganize = async () => {
     if (!consent || !preview) { setNote('consent'); return }
     setBusy(true); setNote(null)
-    try { const grant = await runtimeLibraryGrant(preview); setJob(await runtimeLibraryJobStart(grant.id)) } catch (err) { await consentMismatch(err) } finally { setBusy(false) }
-  }
-  const retry = async () => {
-    if (!job || !consent || !preview) { setNote('consent'); return }
-    setBusy(true)
-    try { const grant = await runtimeLibraryGrant(preview); setJob(await runtimeLibraryJobRetry(job.id, grant.id)) } catch (err) { await consentMismatch(err) } finally { setBusy(false) }
+    try {
+      const grant = await runtimeLibraryGrant(preview)
+      setJob(await runtimeLibraryJobStart(grant.id))
+    } catch (err) {
+      if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); await loadPreview() } else setNote('failed')
+    } finally { setBusy(false) }
   }
   const cancel = async () => {
     if (!job) return
@@ -1064,7 +1067,12 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       : preview.model ? `${preview.provider} · ${preview.model}` : preview.provider
     : ''
   const disclosure = preview && preview.provider && preview.count > 0 ? t('library.reorgDisclosure', { count: preview.count, provider: engine }) : null
-  const phase = job && jobActive(job) ? jobPhase(job) : null
+  const plan = preview && preview.provider && preview.count > 0
+    ? t('library.reorgPlan', { batches: preview.batches, size: preview.batch_size, calls: preview.max_calls, retries: preview.retries_per_batch })
+    : null
+  const active = jobActive(job)
+  const progress = job ? batchProgress(job) : null
+  const without = job && !active ? sourcesWithoutSuggestion(job) : []
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
       <small>{t('library.consentLeaves')}</small>
@@ -1072,12 +1080,13 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {preview === null && note !== 'failed' && <p>{t('library.rp.checking')}</p>}
       {preview && preview.count === 0 && <p>{t('library.reorgNone')}</p>}
       {disclosure && <p data-testid="v85-reorg-disclosure" data-provider={preview?.provider ?? ''} data-count={preview?.count ?? 0}>{disclosure}</p>}
+      {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}</p>}
       <label className="tg"><input type="checkbox" data-testid="v85-reorg-agree" checked={consent} disabled={!preview?.provider || !preview.count}
         onChange={(e) => { setConsent(e.target.checked); setNote(null) }} /> {t('library.reorgConsent')}</label>
-      {preview && preview.count > 0 && !job && <p className="why">{t('library.job.grantNote')}</p>}
+      {preview && preview.count > 0 && !active && <p className="why">{t('library.job.grantNote', { calls: preview.max_calls })}</p>}
       <div className="opts">
-        <button type="button" className="opt pri" data-testid="v85-reorg-go" disabled={busy || jobActive(job) || !consent || !preview?.provider || !preview.count}
-          onClick={() => void reorganize()}>{busy ? t('library.reorgRunning') : needsNewRun ? t('library.job.newRun') : t('library.reorgStart')}</button>
+        <button type="button" className="opt pri" data-testid="v85-reorg-go" disabled={busy || active || !consent || !preview?.provider || !preview.count}
+          onClick={() => void reorganize()}>{busy ? t('library.reorgRunning') : without.length ? t('library.job.rest') : t('library.reorgStart')}</button>
       </div>
     </div>
   )
@@ -1087,43 +1096,37 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       <div className="dateline">{t('library.paneLibrary')} · {t('library.crumb.reorg')}</div>
       <h1 className="greet">{t('library.rp.title')}</h1>
       <p className="sub">{proposals.length ? t('library.rp.subPending') : decided.length ? t('library.rp.subDecided') : t('library.rp.subNone')}</p>
-      {job && (
-        <div className="ljob" data-n="ljob" data-testid="v85-reorg-job" data-state={job.state} data-reason={job.reason ?? ''}>
-          {JOB_PHASES.map((name, i) => {
-            const status = job.phases?.[name]?.status
-            const cls = status === 'SUCCEEDED' ? 'done' : name === phase ? 'run' : 'wait'
-            return <span key={name} className="lphase">{i > 0 && <b />}<span className={`ph ${cls}`}><i />{t(`library.job.phase.${name}`)}</span></span>
-          })}
-          <em>{t(`library.job.state.${job.state}`)}{job.provider_call?.status === 'answered' && job.provider_call.model ? ` · ${[job.provider_call.provider, job.provider_call.model].join(' · ')}` : ''}</em>
+      {job && progress && (
+        <div className="ljob" data-n="ljob" data-testid="v85-reorg-job" data-state={job.state} data-reason={job.reason ?? ''}
+          data-done={progress.done} data-total={progress.total}>
+          <span className="lphase"><span className={`ph ${active ? 'run' : 'done'}`}><i />{t('library.job.progress', progress)}</span></span>
+          <em>{t(`library.job.state.${job.state}`)}</em>
         </div>
       )}
-      {job && !jobActive(job) && job.state !== 'SUCCEEDED' && (
-        <p className={job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">
-          {jobReasonKey(job) === 'provider_error'
-            ? t('library.job.providerError', {
-              engine: [job.provider_call?.provider, job.provider_call?.model].filter(Boolean).join(' · '),
-              detail: t(`library.job.errorCode.${providerErrorKey(job.phases?.provider_call?.error ?? null)}`),
-              code: job.phases?.provider_call?.error || '—',
-            })
-            : t(`library.job.reason.${jobReasonKey(job)}`)}
-        </p>
+      {job && !active && job.state !== 'SUCCEEDED' && (
+        <p className={job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
       )}
-      {job && (jobActive(job) || jobRetryable(job)) && (
-        <div className="opts opts--before">
-          {jobActive(job) && <button type="button" className="opt" onClick={() => void cancel()}>{t('library.job.cancel')}</button>}
-          {jobRetryable(job) && <button type="button" className="opt" disabled={busy || !consent} onClick={() => void retry()}>{t('library.job.retry')}</button>}
+      {without.length > 0 && (
+        <div className="lerr" data-testid="v85-reorg-without">
+          <p>{t('library.job.without', { count: without.length })}</p>
+          <ul>
+            {without.map(({ id, reason }) => (
+              <li key={id} data-source-id={id} data-reason={reason}>{lib.source(id)?.title ?? id}：{t(`library.job.why.${reason}`, { defaultValue: t('library.job.why.other') })}</li>
+            ))}
+          </ul>
         </div>
       )}
+      {active && <div className="opts opts--before"><button type="button" className="opt" onClick={() => void cancel()}>{t('library.job.cancel')}</button></div>}
       {job?.state === 'SUCCEEDED' && (job.result?.counts?.region_full ?? 0) > 0 && (
         <p className="lerr">{t('library.reorgOverLimit', { count: job.result?.counts?.region_full })}</p>
       )}
-      {job && disclosure && <details className="lsent2"><summary>{t('library.rp.sent')}</summary><p>{disclosure} {t('library.job.grantNote')}</p></details>}
+      {job && disclosure && <details className="lsent2"><summary>{t('library.rp.sent')}</summary><p>{disclosure} {plan}</p></details>}
       {note === 'failed' && <p className="lerr" role="alert">{t('library.reorgFailed')}</p>}
       {note === 'consent' && <p className="lerr" role="alert">{t('library.reorgConsentNeeded')}</p>}
       {note === 'changed' && <p className="lerr" role="alert">{t('library.reorgChanged')}</p>}
       {note === 'nomodel' && <p className="lerr" role="alert">{t('library.reorgNoModel')}</p>}
       {note === 'none' && <p className="why">{t('library.reorgNone')}</p>}
-      {proposals.length === 0 || needsNewRun || jobRetryable(job)
+      {proposals.length === 0 || without.length > 0
         ? start
         : <details className="lsent2"><summary>{t('library.rp.again')}</summary>{start}</details>}
       {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">{t('library.rp.heading', { count: proposals.length })}</h3>}

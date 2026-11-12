@@ -199,58 +199,74 @@ export function reasonKey(reason: string | null): string {
   return 'other'
 }
 
+/** One batch of an organise run: a few sources, one model call plus bounded retries, and its result. */
+export interface ReorgBatch {
+  source_ids: string[]
+  status: 'pending' | 'sent' | 'answered' | 'done' | 'failed' | 'ambiguous'
+  reason: string | null
+  calls: number
+  model?: string | null
+  seconds?: number
+  error_code?: string
+  /** Sources the answer left out or whose suggestion failed validation. */
+  missing?: string[]
+  /** Sources that changed or were placed by the Owner after the consent, so they were not sent. */
+  skipped?: string[]
+}
+
 /** LIBRARY-JOBS-001. A job as the runtime shows it (the model's raw answer is not sent). */
 export interface LibraryJob {
   id: string
   state: 'PENDING' | 'RUNNING' | 'WAITING_APPROVAL' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'CANCELLED'
   reason: string | null
   grant_id: string
-  phases: Record<string, { status: string; attempts: number; error: string | null }>
-  provider_call: { status: string; provider: string; model: string }
-  result: { proposals: number; counts?: Record<string, number> } | null
+  /** Domain reports keep phases; an organise run (v 2) keeps batches. */
+  phases?: Record<string, { status: string; attempts: number; error: string | null }>
+  provider_call?: { status: string; provider: string; model: string }
+  v?: number
+  batches?: ReorgBatch[]
+  result: { proposals: number; counts?: Record<string, number>; batches_done?: number; batches_failed?: number } | null
 }
-
-export const JOB_PHASES = ['catalogue', 'provider_call', 'write_proposals'] as const
 
 /** A job that is still moving: the screen polls it. */
 export function jobActive(job: Pick<LibraryJob, 'state'> | null): boolean {
   return job !== null && (job.state === 'PENDING' || job.state === 'RUNNING')
 }
 
-/** The phase a running job is in, for the progress line. */
-export function jobPhase(job: Pick<LibraryJob, 'phases'>): string {
-  return JOB_PHASES.find((name) => job.phases[name]?.status !== 'SUCCEEDED') ?? 'write_proposals'
+/** Batches finished (done or failed) out of all batches of an organise run. */
+export function batchProgress(job: Pick<LibraryJob, 'batches'>): { done: number; total: number } {
+  const batches = job.batches ?? []
+  return { done: batches.filter((b) => b.status === 'done' || b.status === 'failed').length, total: batches.length }
 }
 
-const JOB_REASONS = ['grant_revoked', 'grant_expired', 'calls_used_up', 'sources_changed', 'provider_unavailable',
+const JOB_REASONS = ['grant_revoked', 'grant_expired', 'calls_used_up', 'provider_unavailable',
   'egress_host_changed', 'token_budget', 'cost_budget', 'provider_error', 'provider_mismatch', 'not_json',
-  'write_failed', 'cancelled', 'model_chain_used_up']
+  'write_failed', 'cancelled', 'model_chain_used_up', 'timed_out', 'no_free_quota', 'batches_failed', 'outdated_job',
+  'request_sent_no_answer', 'request_outcome_unknown']
 
-/** The job's reason as a translation key under library.job.reason. */
-export function jobReasonKey(job: Pick<LibraryJob, 'reason' | 'provider_call'>): string {
-  if (job.provider_call?.status === 'ambiguous') return 'ambiguous'
-  const reason = job.reason ?? ''
-  return JOB_REASONS.find((key) => reason === key || reason.startsWith(`${key}:`)) ?? 'other'
+/** A job's or a batch's reason as a translation key under library.job.reason. */
+export function jobReasonKey(reason: string | null | undefined): string {
+  const text = reason ?? ''
+  if (text.startsWith('request_sent_no_answer') || text.startsWith('request_outcome_unknown') || text === 'ambiguous') return 'ambiguous'
+  return JOB_REASONS.find((key) => text === key || text.startsWith(`${key}:`)) ?? 'other'
 }
 
-const PROVIDER_ERRORS = ['BILLING_REQUIRED', 'AUTH_FAILED', 'QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_MODEL',
-  'TIMEOUT', 'NETWORK', 'PROVIDER_ERROR', 'MALFORMED', 'NOT_CONFIGURED']
-
-/** The provider's error code as a translation key under library.job.errorCode. */
-export function providerErrorKey(code: string | null): string {
-  return code && PROVIDER_ERRORS.includes(code) ? code : 'UNKNOWN'
-}
-
-/** Retry is offered when the Owner can do something: a failed, waiting or uncertain job. */
-export function jobRetryable(job: (Pick<LibraryJob, 'state'> & { reason?: string | null }) | null): boolean {
-  return job !== null && (job.state === 'FAILED' || job.state === 'PARTIAL' || job.state === 'WAITING_APPROVAL')
-    && !jobNeedsNewRun(job)
-}
-
-/** Stopped because the sources changed after consent. Its grant covers the old sources, so no retry
- * can work (ADR-083); the Owner agrees again and starts a new job. */
-export function jobNeedsNewRun(job: (Pick<LibraryJob, 'state'> & { reason?: string | null }) | null): boolean {
-  return job !== null && job.state === 'WAITING_APPROVAL' && job.reason === 'sources_changed'
+/** Every source of a run that has no suggestion yet, with why: its batch failed or did not run,
+ * the answer left it out, or it changed after the consent. Pressing organise again covers them. */
+export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string }[] {
+  const out: { id: string; reason: string }[] = []
+  for (const b of job.batches ?? []) {
+    if (b.status === 'done') {
+      for (const id of b.missing ?? []) out.push({ id, reason: 'no_answer' })
+      for (const id of b.skipped ?? []) out.push({ id, reason: 'source_changed' })
+    } else {
+      // A batch that never ran carries the reason the run stopped, or none while the run is still moving.
+      const why = b.status === 'failed' || b.status === 'ambiguous' ? b.reason : job.reason
+      const reason = why ? jobReasonKey(why) : 'not_run'
+      for (const id of b.source_ids) out.push({ id, reason })
+    }
+  }
+  return out
 }
 
 /** Where a placement suggestion starts or ends. region_id null with no new_region: no fitting region. */

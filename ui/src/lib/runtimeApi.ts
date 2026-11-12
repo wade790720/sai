@@ -687,6 +687,12 @@ export interface ReorgPreview {
   count: number
   head_chars: number
   scope: string
+  /** One run is cut into batches of batch_size sources; each batch is one model call plus up to retries_per_batch. */
+  batch_size: number
+  batches: number
+  retries_per_batch: number
+  /** The most model calls this run may make: batches x (1 + retries_per_batch). The grant is made for exactly this. */
+  max_calls: number
 }
 
 export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
@@ -705,11 +711,11 @@ export async function runtimeLibraryReorganize(preview: ReorgPreview): Promise<{
   return fetchJson('/v1/library/reorganize', { method: 'POST', body: JSON.stringify({ consent }) })
 }
 
-/** LIBRARY-JOBS-001: an Owner grant for one organize job, from the preview the Owner saw. */
+/** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw: exactly the calls it named. */
 export async function runtimeLibraryGrant(preview: ReorgPreview): Promise<{ id: string }> {
   const consent = libraryConsent(preview)
   const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
-    method: 'POST', body: JSON.stringify({ consent, max_calls: 1, ttl_hours: 24 }),
+    method: 'POST', body: JSON.stringify({ consent, max_calls: preview.max_calls, ttl_hours: 24 }),
   })
   return body.grant
 }
