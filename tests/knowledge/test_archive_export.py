@@ -1001,3 +1001,106 @@ def test_ledger_and_file_writes_are_forced_to_disk_before_replace(tmp_path: Path
     export.update(enabled=True, path=str(tmp_path / "out"))
     assert any(call.endswith(":a.txt") for call in calls) and any(call.endswith(":archive.json") for call in calls)
     assert all(int(call.split(":")[0]) >= index + 1 for index, call in enumerate(calls))
+
+
+def test_an_unreachable_old_root_keeps_the_staged_items_until_it_returns(tmp_path: Path):
+    """Review-5 repro: the old root disappears (an unplugged drive) while a batch is pending."""
+    before, after = _PLANS["swap"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    unplugged = tmp_path / "out-unplugged"  # the export root is gone; the ledger beside the library stays
+    root.rename(unplugged)
+    new_root = tmp_path / "other"
+    status = export.update(path=str(new_root))
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert saved["moving"] == {} and len(saved["orphans"]) == 2
+    assert len(status["interrupted"]) == 2 and "無法移動" in status["last_error"]
+    export.sync()
+    assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"]) == 2
+    unplugged.rename(root)
+    status = export.update(path=str(root))
+    saved = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    assert saved["orphans"] == {} and not _leftovers(root)
+    files = _all_files(root)
+    assert files["搬移中斷/A/s-a.txt"] == b"edited s-a" and files["搬移中斷/A/mine-A.txt"] == b"mine A"
+    assert files["B/s-b.txt"] == b"edited s-b" and files["B/mine-B.txt"] == b"mine B"
+    assert status["interrupted"] == [str(root / "搬移中斷" / "A")] and "搬移中斷" in status["last_error"]
+
+
+def test_an_orphan_waiting_for_its_root_is_picked_up_by_a_sync_while_export_is_off(tmp_path: Path):
+    before, after = _PLANS["swap"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    root.rename(tmp_path / "away")
+    export.update(enabled=False)
+    assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"]) == 2
+    (tmp_path / "away").rename(root)
+    export.sync()
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"] == {}
+    assert _all_files(root)["搬移中斷/A/s-a.txt"] == b"edited s-a" and not _leftovers(root)
+
+
+def test_a_failed_move_into_interrupted_is_plain_and_retried(tmp_path: Path, monkeypatch):
+    before, after = _PLANS["swap"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 1)
+    real = Path.rename
+
+    def refuse(self, target):
+        if "搬移中斷" in Path(target).parts:
+            raise PermissionError(5, "Access is denied", str(self))
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", refuse)
+    status = export.update(enabled=False)
+    assert "Access" not in status["last_error"] and "WinError" not in status["last_error"]
+    assert "重新開啟匯出時再試" in status["last_error"]
+    assert len(json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"]) == 1  # the one staged row
+    monkeypatch.setattr(Path, "rename", real)
+    export.update(enabled=True)
+    assert json.loads(export.ledger_path.read_text(encoding="utf-8"))["orphans"] == {}
+    assert _all_files(root)["搬移中斷/A/s-a.txt"] == b"edited s-a"
+
+
+def test_a_reused_interrupted_name_is_listed_once(tmp_path: Path):
+    root = tmp_path / "out"
+    (root / ".sai-move-0123abcd-0").mkdir(parents=True)
+    dest = str(root / "搬移中斷" / "A")
+    state = {"orphans": {str(root / ".sai-move-0123abcd-0"): "A"}, "interrupted": [dest]}
+    archive_module._uncover(state, [])
+    assert state == {"orphans": {}, "interrupted": [dest]}
+
+
+def test_the_stop_message_names_the_way_out(tmp_path: Path):
+    before, after = _PLANS["two"]
+    export, root, _edited = _start(tmp_path, before)
+    export.plan, export.version = after, 1
+    _crash_after(export, 2)
+    (root / "A2").mkdir()
+    export.sync()
+    error = export.status()["last_error"]
+    assert "已停止同步" in error and "關閉再開啟匯出" in error and "選擇另一個資料夾" in error
+
+
+@pytest.mark.parametrize("calls", [
+    [{"path": ""}, {"enabled": True}],
+    [{"enabled": True, "path": "   "}],
+    [{"path": "   "}, {"enabled": True, "path": ""}],
+])
+def test_a_blank_path_does_not_clear_needs_path(tmp_path: Path, monkeypatch, calls):
+    fallback = tmp_path / "default-must-stay-empty"
+    monkeypatch.setattr(archive_module, "default_archive_path", lambda: fallback)
+    _library, export, _blobs = _open(tmp_path)
+    export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
+    status = export.status()
+    assert status["needs_path"] is True and status["path"] == "" and status["path_is_default"] is False
+    for call in calls:
+        status = export.update(**call)
+    assert status["enabled"] is False and status["needs_path"] is True and status["path"] == ""
+    assert not fallback.exists()
+    status = export.update(enabled=True, path=str(tmp_path / "chosen"))
+    assert status["enabled"] is True and status["needs_path"] is False and status["path"] == str(tmp_path / "chosen")

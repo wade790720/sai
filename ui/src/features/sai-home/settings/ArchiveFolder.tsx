@@ -54,7 +54,8 @@ export function ArchiveFolder() {
   }
 
   const on = status?.enabled ?? false
-  const pathDirty = status !== null && path !== status.path
+  const needsPath = status?.needs_path ?? false
+  const pathDirty = status !== null && path !== status.path && (!needsPath || path.trim() !== '')
   const modified = status?.modified ?? []
   const blocked = status?.blocked ?? []
 
@@ -73,12 +74,13 @@ export function ArchiveFolder() {
           aria-checked={on}
           aria-label={t('archive.toggle')}
           className={`sn-set-switch${on ? ' is-on' : ''}`}
-          disabled={status === null || busy}
+          disabled={status === null || busy || needsPath}
           onClick={() => void apply({ enabled: !on })}
         >
           <i aria-hidden />
         </button>
       </div>
+      {needsPath && <p className="sn-set-reason" role="alert">{t('archive.needsPath')}</p>}
       <form className="sn-set-key__form" onSubmit={(event) => { event.preventDefault(); if (pathDirty) void apply({ path }) }}>
         <input
           value={path}

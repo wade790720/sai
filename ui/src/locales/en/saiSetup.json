@@ -225,7 +225,8 @@
     "download": "Download all originals (zip)",
     "modified": "You changed these files, so they were not overwritten or deleted:",
     "blocked": "Something else is already at these paths, so nothing was written:",
-    "unread": "The archive settings could not be read."
+    "unread": "The archive settings could not be read.",
+    "needsPath": "Choose the export folder again. The archive record was damaged and its folder could not be read; save a folder before turning export on."
   },
   "extension": {
     "title": "Browser extension",

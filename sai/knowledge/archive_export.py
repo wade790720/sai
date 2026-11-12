@@ -254,18 +254,24 @@ class ArchiveExport:
         default = str(default_archive_path())
         stored = str(state.get("path") or "")
         held = [row for row in state.get("held") or [] if isinstance(row, dict)]
-        interrupted = [path for path in state["interrupted"] if Path(path).exists()]
+        uncovered = [path for path in dict.fromkeys(state["interrupted"]) if Path(path).exists()]
+        waiting = sorted(state["orphans"])
         error = str(state.get("last_error") or "")
-        if interrupted:
-            error = (f"{error} 上次搬移沒有完成：{len(interrupted)} 個項目移到「{_INTERRUPTED}」資料夾，名稱不變"
-                     f"（{interrupted[0]}）。看過後可以自行搬走或刪除。").strip()
+        if uncovered:
+            error = (f"{error} 上次搬移沒有完成：{len(uncovered)} 個項目移到「{_INTERRUPTED}」資料夾，名稱不變"
+                     f"（{uncovered[0]}）。看過後可以自行搬走或刪除。").strip()
+        if waiting:
+            error = (f"{error} 上次搬移沒有完成：{len(waiting)} 個搬到一半的項目還在 {Path(waiting[0]).parent}，"
+                     f"現在無法移動（資料夾找不到或被占用）。資料夾可以使用時，Sai 會把它們移到「{_INTERRUPTED}」。").strip()
+        needs_path = bool(state.get("needs_path"))
         return {
             "enabled": bool(state.get("enabled")),
-            "path": stored or default,
+            # No folder is shown while the person must choose one, so the default never looks like their choice.
+            "path": "" if needs_path else stored or default,
             "default_path": default,
-            "path_is_default": not stored,
-            "needs_path": bool(state.get("needs_path")),
-            "interrupted": interrupted,
+            "path_is_default": not stored and not needs_path,
+            "needs_path": needs_path,
+            "interrupted": uncovered + waiting,
             "last_error": error,
             "modified": [str(row.get("rel") or "") for row in held if row.get("reason") == "modified" and row.get("rel")],
             "blocked": [str(row.get("rel") or "") for row in held if row.get("reason") == "occupied" and row.get("rel")],
@@ -276,21 +282,23 @@ class ArchiveExport:
             state = self._load()
             old_root = _root_of(state)
             if path is not None:
-                state["path"] = _clean_root(path)
-                state["needs_path"] = False
+                cleaned = _clean_root(path)
+                # A blank path means "the default", which is not a choice while the folder must be chosen again.
+                if cleaned or not state.get("needs_path"):
+                    state["path"] = cleaned
+                    state["needs_path"] = False
             if enabled is not None:
                 state["enabled"] = bool(enabled)
             if state["enabled"] and state.get("needs_path"):
                 state["enabled"] = False
                 state["last_error"] = "檔案庫紀錄損壞，看不出原本的匯出資料夾。請重新選擇匯出資料夾。"
-            abandon = bool(state["moving"]) and (not state["enabled"] or _root_of(state) != old_root)
-            if abandon:
+            if state["moving"] and (not state["enabled"] or _root_of(state) != old_root):
                 # The person's way out of a batch that cannot finish: what it staged becomes visible.
                 for row in state["moving"]["rows"]:
                     state["orphans"][str(old_root / row["tmp"])] = row["src"]
                 state["moving"] = {}
             self._save(state)
-            if abandon:
+            if state["orphans"]:
                 errors: list[str] = []
                 _uncover(state, errors)
                 if errors:
@@ -326,6 +334,13 @@ class ArchiveExport:
                 except OSError:
                     pass
         state = self._load()
+        uncover_errors: list[str] = []
+        if state["orphans"]:
+            # Staged items from an abandoned batch, wherever their root is; also while export is off.
+            _uncover(state, uncover_errors)
+            if not state.get("enabled") and uncover_errors:
+                state["last_error"] = uncover_errors[0]
+            self._save(state)
         if not state.get("enabled"):
             return
         root = _root_of(state)
@@ -348,7 +363,7 @@ class ArchiveExport:
             return
         ledger = _entries(state)
         held: list[dict[str, str]] = []
-        errors: list[str] = []
+        errors: list[str] = list(uncover_errors)
 
         def save() -> None:
             # Journal and ledger paths live in one file and are written together.
@@ -701,9 +716,15 @@ def _free_name(folder: Path, name: str) -> Path:
 
 def _uncover(state: dict[str, Any], errors: list[str]) -> None:
     """Move each staged item in `state["orphans"]` (absolute staging path -> its source, or "") into a
-    visible 搬移中斷 folder beside it, under its source's last name, and list it in `interrupted`."""
+    visible 搬移中斷 folder beside it, under its source's last name, and list it in `interrupted`.
+
+    A row stays while its export root is unreachable (an unplugged drive) or the move fails; it is
+    tried again on every sync and settings change. It is dropped only when its root is there and the
+    staging name is not (that row never staged, or was already uncovered)."""
     for tmp, src in sorted(state["orphans"].items()):
         path = Path(tmp)
+        if not path.parent.is_dir():
+            continue
         if path.is_symlink() or not path.exists():
             state["orphans"].pop(tmp)
             continue
@@ -714,11 +735,14 @@ def _uncover(state: dict[str, Any], errors: list[str]) -> None:
         try:
             folder.mkdir(exist_ok=True)
             path.rename(dest)
-        except OSError as exc:
-            errors.append(str(exc))
+        except OSError:
+            log.warning("archive export: could not uncover %s", path, exc_info=True)
+            errors.append(f"上次沒有完成的搬移，有項目沒能移到「{_INTERRUPTED}」（{path.parent}）。"
+                          "Sai 會在下次同步或重新開啟匯出時再試。")
             continue
         state["orphans"].pop(tmp)
-        state["interrupted"].append(str(dest))
+        if str(dest) not in state["interrupted"]:
+            state["interrupted"].append(str(dest))
 
 
 def _folder_moves(root: Path, ledger: dict[str, dict[str, str]], planned: dict[str, tuple[str, bytes]]) -> list[tuple[str, str]]:
@@ -847,7 +871,8 @@ def _run_batch(root: Path, state: dict[str, Any], ledger: dict[str, dict[str, st
     rows = batch["rows"]
 
     def stop(row: dict[str, Any], what: str) -> bool:
-        errors.append(f"檔案庫資料夾的搬移紀錄和磁碟不一致（{row['src']} → {row['dst']}：{what}），已停止同步。")
+        errors.append(f"檔案庫資料夾的搬移紀錄和磁碟不一致（{row['src']} → {row['dst']}：{what}），已停止同步。"
+                      f"要結束這次搬移，請關閉再開啟匯出，或選擇另一個資料夾；搬到一半的項目會移到「{_INTERRUPTED}」，名稱不變。")
         save()
         return False
 
