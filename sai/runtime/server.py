@@ -3319,7 +3319,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             from sai.runtime.essence import respond
 
             result = respond(core, data or {})
-            status = 400 if result.get("error") == "target_required" else 200
+            status = 400 if result.get("error") in ("target_required", "topic_retired") else 200
             self._json(status, result)
             return
 

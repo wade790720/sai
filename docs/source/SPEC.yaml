@@ -81,7 +81,6 @@ sections:
 - spec/semantic_support.yaml
 - spec/essence_evidence.yaml
 - spec/claims.yaml
-- spec/topics.yaml
 - spec/library_jobs.yaml
 - spec/domain_report.yaml
 - spec/refined_documents.yaml
@@ -97,3 +96,4 @@ retired:
 - {"key": "four_models", "title": "The four models: knowledge, world, self, goal (designed, never built)", "retired_on": "2026-11-01", "replaced_by": "nothing"}
 - {"key": "core_modules", "title": "The list of v0.1 core modules", "retired_on": "2026-11-01", "replaced_by": "nothing"}
 - {"key": "memory", "title": "The list of memory types: working, episodic, semantic, procedural, personal model", "retired_on": "2026-11-01", "replaced_by": "nothing"}
+- {"key": "topics", "title": "Topic registry (topics.jsonl)", "retired_on": "2026-11-13", "replaced_by": "ADR-126 regions; claims derive region_ids (SPEC claims)"}

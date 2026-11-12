@@ -614,7 +614,7 @@ def respond(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     question = str(body.get("question") or "").strip()
     has_ids = isinstance(raw_ids, list) and any(str(item or "").strip() for item in raw_ids)
     if not has_ids and not region_id:
-        return _empty("target_required", [])
+        return _empty("topic_retired" if str(body.get("topic") or "").strip() else "target_required", [])
     if raw_ids is not None and not isinstance(raw_ids, list):
         return _empty("target_required", [])
 

@@ -217,7 +217,7 @@ def test_merge_alias_and_essence_over_http(world):
     status, empty = _call(f"{base}/v1/essence", {})
     assert status == 400 and empty["error"] == "target_required"
     status, retired = _call(f"{base}/v1/essence", {"topic": "定價"})
-    assert status == 400 and retired["error"] == "target_required"
+    assert status == 400 and retired["error"] == "topic_retired"
     status, nine = _call(f"{base}/v1/essence", {"source_ids": every + [f"source.x{i}" for i in range(6)]})
     assert status == 200 and nine["truncated"] is True and nine["used"] == every
 

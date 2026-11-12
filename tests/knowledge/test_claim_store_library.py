@@ -147,7 +147,22 @@ def test_an_essence_saved_under_an_old_topic_key_is_history_only(tmp_path):
     old = essence.saved(core, {"topic": "drop", "language": "zh-TW"})
     assert old["summary"] == "舊的" and old["stale"] is True and old["stale_reason"] == "topic_retired"
     assert essence.saved(core, {"region_id": rid, "language": "zh-TW"}) is None  # never re-attached
-    assert essence.respond(core, {"topic": "drop"})["error"] == "target_required"
+    assert essence.respond(core, {"topic": "drop"})["error"] == "topic_retired"
+    assert essence.respond(core, {})["error"] == "target_required"
+
+
+def test_an_old_topics_file_on_disk_is_ignored(tmp_path):
+    """The registry is deleted (SAI-383). A workspace that still has topics.jsonl loads as before."""
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    old = library.file.parent / "topics.jsonl"
+    row = {"format": 1, "id": "tpc_000000000001", "tenant_id": WS, "domain": "舊", "name": "T", "aliases": [], "by": "sai",
+           "at": "2026-11-01T00:00:00+00:00"}
+    old.write_text(json.dumps(row, ensure_ascii=False) + "\n{torn", encoding="utf-8")
+    before = old.read_bytes()
+    claim = _claim_on(library, "評估血壓很重要", ids["note.html"])
+    assert [c.id for c in ClaimStore.for_library(library).list()] == [claim.id]
+    assert library.tree()["groups"] and ClaimStore.for_library(library).verify()["ok"]
+    assert old.read_bytes() == before
 
 
 def test_backfill_proposes_the_claims_a_saved_essence_should_have_made(tmp_path, monkeypatch):
