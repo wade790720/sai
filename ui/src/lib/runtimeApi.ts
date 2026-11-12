@@ -408,7 +408,22 @@ export interface LibraryRetrieval {
 }
 
 export async function runtimeLibraryRetrieval(): Promise<LibraryRetrieval> {
-  return fetchJson<LibraryRetrieval>('/v1/library/retrieval')
+  return parseLibraryRetrieval(await fetchJson<unknown>('/v1/library/retrieval'))
+}
+
+/** Throws on a shape the consent card cannot show, so the card says it could not read instead of crashing. */
+export function parseLibraryRetrieval(body: unknown): LibraryRetrieval {
+  const rec = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {})
+  const str = (v: unknown) => typeof v === 'string'
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+  const b = rec(body), scope = rec(b.scope), index = rec(b.index), g = rec(b.grant)
+  const ok = str(b.purpose) && str(b.provider) && str(b.egress_host)
+    && Array.isArray(b.models) && b.models.length >= 2 && b.models.every(str)
+    && num(scope.passages) && num(scope.chars) && num(index.rows) && num(index.pending)
+    && (b.problem === null || str(b.problem))
+    && (b.grant === null || (str(g.id) && str(g.expires_at) && num(g.max_tokens) && num(g.used_tokens_est)))
+  if (!ok) throw new Error('library retrieval: unexpected shape')
+  return b as unknown as LibraryRetrieval
 }
 
 /** The consent is exactly what the preview showed; a 409 consent_mismatch means the service changed since. */

@@ -137,7 +137,7 @@ export interface LibraryPage extends SourcePlace {
   summary: string
   /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */
   /** `markdown`: the stored upload is .md or .markdown, so the page can render it. */
-  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | null; file?: boolean; inline?: boolean; markdown?: boolean }
+  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; inline?: boolean; markdown?: boolean }
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
   citation_count: number

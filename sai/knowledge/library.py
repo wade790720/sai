@@ -422,6 +422,8 @@ class Library:
         raw_uri = getattr(source, "uri", None) if source is not None else None
         url = safe_url(raw_uri)
         meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
+        envelope = meta.get("source_envelope")
+        from_chat = isinstance(envelope, dict) and envelope.get("provider") == "CONVERSATION"
         return {
             "id": source_id,
             "title": self.display_title(source_id, source),
@@ -443,7 +445,8 @@ class Library:
             "summary": text[:400],
             "original": {
                 "uri": url,
-                "location": ("WEB" if url else "LOCAL_FILE") if raw_uri else None,
+                # Where the original came from, read from the source itself, never from the shelf row.
+                "location": "CONVERSATION" if from_chat else ("WEB" if url else "LOCAL_FILE") if raw_uri else None,
             },
             "concepts": concepts,
             "candidates": candidates,
