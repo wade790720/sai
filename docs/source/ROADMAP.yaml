@@ -1263,6 +1263,15 @@ nodes:
       - SAI-397
       - SAI-398
       - SAI-399
+      - SAI-404
+      - SAI-406
+      - SAI-407
+      - SAI-408
+      - SAI-410
+      - SAI-411
+      - SAI-412
+      - SAI-413
+      - SAI-414
     depends_on:
       - knowledge-library
       - hypothesis-contract
@@ -1275,10 +1284,14 @@ nodes:
   - id: knowledge-links
     title: 知識自己長大：概念之間的連結
     layer: knowledge
-    status: planned
+    status: in_progress
     horizon: v2
     tickets:
       - SAI-392
+      - SAI-400
+      - SAI-401
+      - SAI-403
+      - SAI-409
     depends_on:
       - knowledge-relations
       - personal-world
