@@ -560,6 +560,7 @@
       "removeRefinedAsk": "刪除這份提煉稿？原件不會動。刪除後星圖和檔案庫都不再顯示它。",
       "removeRefinedYes": "確定刪除",
       "removeRefinedFailed": "沒有刪除成功，請再試一次。",
+      "removedRefined": "這份提煉稿已刪除。原件沒有改動。",
       "regionKeepAsIs": "這個區域全部不需提煉（{{count}} 份）",
       "regionKeepAsIsDone": "已標記 {{count}} 份不需提煉。",
       "regionToggle": "收合或展開「{{name}}」",

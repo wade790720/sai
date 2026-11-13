@@ -10,13 +10,23 @@
 .v84r .libneed{margin:var(--sai-space-2) 0 var(--sai-space-8)}
 .v84r .libneed .pin.c-pen::before{background:none;border:1.5px dashed var(--t3);width:5px;height:5px}
 .v84r .ldom{margin:var(--sai-space-4) 0 var(--sai-space-26)}
-.v84r .ldh{display:flex;align-items:baseline;gap:var(--sai-space-10);padding:0 var(--sai-space-4) var(--sai-space-8);border-bottom:1px solid var(--line)}
-.v84r .ldh b{font-weight:500;font-size:var(--sai-fs-16)}
+.v84r .ldh{display:flex;align-items:center;gap:var(--sai-space-10);padding:var(--sai-space-10) var(--sai-space-14);border-radius:var(--sai-radius-12);background:var(--surface);border:1px solid var(--line2)}
+.v84r .ldh b{font-weight:600;font-size:var(--sai-fs-16)}
 .v84r .ldh .n{color:var(--t3);font-size:var(--sai-fs-13);margin-left:auto}
 .v84r .ldh .lnk{font-size:var(--sai-fs-13);margin:0}
 .v84r .ldh .nm{cursor:pointer;color:inherit;text-decoration:none}
-.v84r .ldh .nm:hover b{color:var(--accent-2)}
-.v84r .ldom>.lnk{display:inline-block;margin:var(--sai-space-8) var(--sai-space-4) 0;font-size:var(--sai-fs-13)}
+.v84r .ldh .nm:hover b{color:var(--accent-2);text-decoration:underline;text-underline-offset:3px}
+.v84r .ltog{all:unset;cursor:pointer;display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:var(--sai-radius-round);color:var(--t3)}
+.v84r .ltog svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;transition:transform .15s ease}
+.v84r .ltog[aria-expanded=false] svg{transform:rotate(-90deg)}
+.v84r .ltog:hover{color:var(--t1)}
+.v84r .ltog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.v84r .ldb{margin:var(--sai-space-4) 0 0 var(--sai-space-18);padding-left:var(--sai-space-14);border-left:1px solid var(--line2)}
+.v84r .lacts,.v84r .lkeep{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-8)}
+.v84r .lstale .opts{flex-wrap:wrap;justify-content:flex-end;margin:0}
+.v84r .lask{flex-basis:100%;justify-content:flex-end}
+.v84r .lstale:has(.lask){flex-direction:column;align-items:stretch}
+.v84r .ldb>.lnk{display:inline-block;margin:var(--sai-space-8) var(--sai-space-4) 0;font-size:var(--sai-fs-13)}
 .v84r .lfolder .dom{margin:var(--sai-space-14) var(--sai-space-4) var(--sai-space-6);font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .lfolder .dom .n{color:var(--t3);margin-left:var(--sai-space-6)}
 .v84r .lrow-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
