@@ -15,6 +15,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from sai.runtime import search as S
 from sai.runtime.core import SaiCore
@@ -51,9 +52,19 @@ class Wire:
 # ------------------------------------------------------------------ config / key loading
 
 
-def test_repo_defaults_select_tavily_off_and_keep_brave() -> None:
-    cfg = S.search_config()  # the repo's config/sai.yaml
-    assert cfg["enabled"] is False and cfg["provider"] == "tavily" and cfg["egress_host"] == "api.tavily.com"
+def _sandbox_config_with_search(enabled: bool) -> dict:
+    """The sandbox copy of config/sai.yaml with the search gate set by the test.
+    Whether the shipped file has search on or off is the Owner's choice, not a contract."""
+    path = Path(os.environ["SAI_ROOT"]) / "config" / "sai.yaml"
+    raw = yaml.safe_load(path.read_text("utf-8")) or {}
+    raw.setdefault("research", {}).setdefault("search", {})["enabled"] = enabled
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+    return S.search_config()
+
+
+def test_repo_defaults_select_tavily_and_keep_brave() -> None:
+    cfg = S.search_config()  # the repo's config/sai.yaml; its on/off gate is not asserted here
+    assert cfg["provider"] == "tavily" and cfg["egress_host"] == "api.tavily.com"
     assert cfg["key_env"] == "TAVILY_API_KEY" and cfg["budget_unit"] == "credits"
     assert cfg["cost_per_search"] == 1 and cfg["monthly_budget"] == 1000 and cfg["search_depth"] == "basic"
     assert isinstance(S.build_adapter(cfg), TavilySearchAdapter)
@@ -203,7 +214,7 @@ def test_brave_grant_does_not_open_tavily(tmp_path: Path, monkeypatch) -> None:
 
 
 @pytest.mark.parametrize("setup,reason", [
-    (dict(config=None, permit=True, key=True), "SEARCH_DISABLED"),     # the repo default: OFF
+    (dict(config=None, permit=True, key=True), "SEARCH_DISABLED"),     # config gate off
     (dict(permit=False), "WORKSPACE_NOT_PERMITTED"),
     (dict(key=False), "NOT_CONFIGURED"),
 ])
@@ -211,7 +222,7 @@ def test_tavily_stays_off_unless_every_gate_is_open(tmp_path: Path, monkeypatch,
     wire = Wire()
     kw = dict(setup)
     if "config" in kw and kw["config"] is None:
-        kw["config"] = S.search_config()  # config/sai.yaml as shipped
+        kw["config"] = _sandbox_config_with_search(False)
     if not kw.get("key", True):
         monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     core = _core(tmp_path, monkeypatch, wire=wire, plan=_plan({"query": "JEV Culex", "origin": "USER_ORIGIN"}), **kw)
