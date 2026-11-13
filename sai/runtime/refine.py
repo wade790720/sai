@@ -283,7 +283,8 @@ _PREFIXES = ("US$", "NT$", "$")
 #: First characters of common units and measure words. Used for one thing only: a number the source writes with
 #: an ordinary word after it (給他 600 我先付) may end a sentence in the block (轉了 600。); a number the source
 #: writes with one of these after it (600 元) may not drop it.
-_UNIT_START = set("元塊萬億人%％年月日天週周個次位份歲坪頁本題章台張度倍成項號晚帳班堂杯秒分克名件種段行遍盒箱瓶包公毫小")
+_UNIT_START = set("元塊萬億人%％年月日天週周個次位份歲坪頁本題章台張度倍成項號晚帳班堂杯秒分克名件種段行遍盒箱瓶包公毫小"
+                  "隻條斤碗雙罐輛美港")
 #: Set False to compare characters with no exception (measured in the SAI-419 report).
 _END_EXCEPTION = True
 
@@ -293,7 +294,12 @@ def _same_after(prefix: str, nxt: str, held: set[tuple[str, str]]) -> bool:
     after it. A block number at a sentence end also matches a source number followed by an ordinary word."""
     if (prefix, nxt) in held:
         return True
-    return _END_EXCEPTION and nxt == _END and any(p == prefix and h not in _UNIT_START for p, h in held)
+    return _END_EXCEPTION and nxt == _END and any(p == prefix and not _is_unit_start(h) for p, h in held)
+
+
+def _is_unit_start(ch: str) -> bool:
+    """A character that starts a unit after a number: one of _UNIT_START, or a Latin letter (5 km, 3 kg)."""
+    return ch in _UNIT_START or ("A" <= ch <= "Z" or "a" <= ch <= "z")
 
 
 def _numeral_runs(text: str) -> set[str]:
@@ -349,8 +355,10 @@ def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, 
     the unit. Here, after folding spaces, thousands commas and full-width digits, every number of the unit must be
     in the source text its quotes cover (all quotes together), whole (5 is not 15, 百萬 is not 三百萬), with the
     same character right after it (元 is not 美元, 15% is not 15; punctuation and the end of text count as one
-    such character, so a dropped unit fails) and the same currency sign right before it. A quote that failed for
-    any other reason stays failed; a stray numeral still fails."""
+    such character) and the same currency sign right before it. One exception: a number that ends a sentence in
+    the unit matches a source number followed by an ordinary word (給他 600 我 → 轉了 600。). A source number
+    followed by a unit (a character in _UNIT_START, or a Latin letter) has no such exception, so dropping that
+    unit fails. A quote that failed for any other reason stays failed; a stray numeral still fails."""
     held: dict[str, set[tuple[str, str]]] = {}
     for cite in checked:
         if not cite.get("quote") or not (cite.get("ok") or str(cite.get("reason") or "").startswith(_FIGURES)):

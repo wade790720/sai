@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from sai.runtime import refine
 from tests.knowledge.test_long_document_understanding import DOC as LONG
 from tests.knowledge.test_source_revisions import _drop, _setup, _sid
@@ -410,6 +412,18 @@ def test_a_number_at_a_sentence_end_matches_a_source_number_followed_by_a_word()
     assert label("怡君先轉了 600。") == "SUPPORTED"  # the source has a word after 600, not a unit
     assert label("怡君先轉了 600 元。") == "INSUFFICIENT"  # a unit the source does not write
     assert label("好市多 3480 由雅婷付。") == "INSUFFICIENT"  # two different words after it: stays strict
+
+
+@pytest.mark.parametrize("source, claim", [
+    ("家裡還有 3 罐，週末再買", "家裡還有 3。"),
+    ("報價是 10 美金，含運", "報價是 10。"),
+    ("每天跑 5 km，膝蓋還好", "每天跑 5。"),
+    ("停車場停了 2 輛，都是白色", "停車場停了 2。"),
+])
+def test_a_number_at_a_sentence_end_may_not_drop_a_unit(source: str, claim: str):
+    by_id = {"segment.0001": {"id": "segment.0001", "text": source}}
+    cite = [{"segment_id": "segment.0001", "quote": source}]
+    assert refine._checked(claim, cite, set(by_id), by_id)["label"] == "INSUFFICIENT"
 
 
 def test_a_verbatim_span_of_the_cited_segment_needs_no_quote_of_its_own():
