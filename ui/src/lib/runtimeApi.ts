@@ -622,8 +622,13 @@ export interface ArchiveStatus {
   path: string
   default_path: string
   path_is_default: boolean
+  /** The ledger was damaged and its folder could not be read: the person must choose a folder again. */
+  needs_path?: boolean
   last_error: string
+  /** Files the person changed at the path Sai uses now. */
   modified: string[]
+  /** Files the person changed that stay at an old path after their source moved or was withdrawn. */
+  kept?: string[]
   blocked: string[]
 }
 
