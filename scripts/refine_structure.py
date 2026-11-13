@@ -9,7 +9,7 @@ Counts come from the stored segments (what Sai keeps), not from the original fil
 - tables: a run of 2 or more lines starting with | that holds a separator row (|---|).
   Rows are the lines of that run minus the separator.
 
-SAI-419 moves `structure_counts` and `has_clear_structure` into the product code unchanged.
+SAI-419 moves `structure_counts`, `has_clear_structure`, `outline` and `skipped` into the product code unchanged.
 """
 
 from __future__ import annotations
@@ -78,14 +78,46 @@ def has_clear_structure(segments: list[Any]) -> bool:
     return counts["headings"] >= MIN_HEADINGS and sections_per_1k(counts) >= MIN_SECTIONS_PER_1K
 
 
+def outline(segments: list[Any]) -> list[dict[str, Any]]:
+    """The source's own headings in order, each pointing at the first segment under it. No model.
+
+    The text is the stored heading, copied as is, so there is nothing to check against a quote.
+    """
+    out: list[dict[str, Any]] = []
+    last: Any = None
+    for seg in segments:
+        heading = _field(seg, "heading")
+        if heading and heading != last:
+            out.append({"text": str(heading), "segment_id": _field(seg, "id"), "page": _field(seg, "page")})
+        last = heading
+    return out
+
+
+def skipped(segments: list[Any]) -> dict[str, Any] | None:
+    """The refine answer for a source that already has clear structure: no draft, no model call. None otherwise."""
+    counts = structure_counts(segments)
+    if not (counts["headings"] >= MIN_HEADINGS and sections_per_1k(counts) >= MIN_SECTIONS_PER_1K):
+        return None
+    return {
+        "mode": "skipped",
+        "reason": "clear_structure",
+        "rule": {"headings": counts["headings"], "tables": counts["tables"], "chars": counts["chars"],
+                 "sections_per_1k": sections_per_1k(counts),
+                 "min_headings": MIN_HEADINGS, "min_sections_per_1k": MIN_SECTIONS_PER_1K},
+        "outline": outline(segments),
+        "calls": [],
+    }
+
+
 def _self_check() -> None:
     segs = [
-        {"text": "標題", "heading": "標題"},
+        {"id": "segment.0001", "text": "標題", "heading": "標題"},
         {"text": "- 一\n- 二\n\n說明\n1. 甲", "heading": "標題"},
         {"text": "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |", "heading": "表"},
     ]
     got = structure_counts(segs)
     assert (got["headings"], got["lists"], got["list_items"], got["tables"], got["table_rows"]) == (2, 2, 3, 1, 3), got
+    assert [o["text"] for o in outline(segs)] == ["標題", "表"]
 
 
 _self_check()

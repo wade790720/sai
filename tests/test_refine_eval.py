@@ -61,3 +61,17 @@ def test_counts_tables_and_loose_lists():
             {"text": "| a | b |\n|---|---|\n| 1 | 2 |", "heading": "乙"}]
     got = structure_counts(segs)
     assert (got["headings"], got["lists"], got["list_items"], got["tables"], got["table_rows"]) == (2, 1, 2, 1, 2)
+
+
+def test_finished_fixtures_are_skipped_with_an_outline():
+    from scripts.refine_structure import skipped
+
+    for name, kind in ev.KINDS.items():
+        got = skipped(_segments(name))
+        if kind == "messy":
+            assert got is None, name
+            continue
+        assert got["mode"] == "skipped" and got["calls"] == [] and got["rule"]["sections_per_1k"] >= 1.0
+        source = structure_counts(_segments(name))
+        assert len(got["outline"]) == source["headings"] and all(o["segment_id"] for o in got["outline"])
+        assert ev.structure_kept(source, got)["pass"] and ev.key_points(got)["score"] == 2

@@ -1,36 +1,577 @@
 {
  "v": 1,
- "id": "ref_9cf1eff28ab36ba3",
+ "id": "ref_222384bc671a12e2",
  "sources": [
   {
-   "id": "source.ingest.col_912b4a257b07d8810338-0004",
+   "id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
    "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0"
   }
  ],
- "source_id": "source.ingest.col_912b4a257b07d8810338-0004",
+ "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
  "pipeline": "refine/1",
  "provider": "qwen",
- "model": "qwen-plus-2025-12-01",
+ "model": "qwen3.8-flash",
  "chain": [
-  "qwen-plus-2025-12-01"
+  "qwen3.8-flash"
  ],
- "at": "2026-11-13T12:42:26+00:00",
- "status": "FAILED",
- "ok": false,
+ "at": "2026-11-13T13:14:04+00:00",
+ "status": "PARTIAL",
+ "ok": true,
  "error": "windows_failed",
  "partial": true,
  "windows_failed": [
-  0,
-  1
+  0
  ],
  "body": {
-  "paragraphs": []
+  "paragraphs": [
+   {
+    "text": "小穎說不要做拉胚，做手捏就好；手捏的話桌子併起來，二十個人應該可以，就是會比較擠。 [1]",
+    "citations": [
+     1
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "手捏大概一個人一公斤，做一個杯子加一個小盤子；燒好以後兩到三週寄給他們，寄送他們出。 [2]",
+    "citations": [
+     2
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "燒窯的話二十個人的作品，大概要分兩窯，因為我們那台窯一次放不了那麼多。 [3]",
+    "citations": [
+     3
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "小穎查了一下別家，手捏體驗大概一個人一千二到一千八。 [4]",
+    "citations": [
+     4
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一下別家"
+   },
+   {
+    "text": "他們之前散客的手捏體驗是一千五；企業的話她想報一千六，因為要兩個老師帶。 [5]",
+    "citations": [
+     5
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "阿哲確認兩個老師是他跟小穎，小穎說那天下午剛好沒課。 [6][7]",
+    "citations": [
+     6,
+     7
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 兩個老師是"
+   },
+   {
+    "text": "主持人計算一千六乘二十就是三萬二。 [8]",
+    "citations": [
+     8
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "她扣掉土、釉、電、還有兩個人三小時，覺得可以；她也問要不要開發票，並說企業一定會要發票。 [9]",
+    "citations": [
+     9
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "小穎說他們有說要三聯式。 [10]",
+    "citations": [
+     10
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "主持人說這個她來處理，因為有統編；訂金要先收，收一半，一萬六。 [11]",
+    "citations": [
+     11
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "阿哲說上次社區大學的就是沒寫，最後人數少了一半，錢也少了一半。 [12]",
+    "citations": [
+     12
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "主持人說這次要寫：人數以二十人計費，少於二十人照二十人收。 [13]",
+    "citations": [
+     13
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "主持人說最多二十二個，因為空間只有這樣，多的照一千六加收。 [14]",
+    "citations": [
+     14
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "阿哲提醒企業班那天窯要先空出來，不然週四班重燒那批也要燒，會卡到。 [15]",
+    "citations": [
+     15
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "小穎說重燒那批這個月就燒完了吧？企業班是十二月。 [16]",
+    "citations": [
+     16
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "主持人整理企業班是十二月第二個禮拜五下午。 [17]",
+    "citations": [
+     17
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "企業班是二十人，手捏，一人一千六，兩個老師。 [18]",
+    "citations": [
+     18
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "收訂金一萬六，開三聯式發票。 [19]",
+    "citations": [
+     19
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "合約寫最低二十人、最多二十二人。 [20]",
+    "citations": [
+     20
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "主持人請小穎回信給他們；小穎說今天晚上回；阿哲認為企業班做得好以後可以多接一點，比散客穩定；主持人說這個方向她也想過，可是要看時間，先做這一次看看。 [21][22][23][24]",
+    "citations": [
+     21,
+     22,
+     23,
+     24
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一次看看, 一點"
+   },
+   {
+    "text": "阿哲說那個窯的溫控器最近怪怪的，上禮拜燒的那一窯有一半釉面起泡，已跟廠商約下禮拜二來看。 [25]",
+    "citations": [
+     25
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "小穎確認起泡那批是週四班作品，問要不要跟學員說；阿哲說要講，然後免費幫他們重燒；主持人說重燒的費用他們吸收，請小穎在群組講一下；小穎說好。 [26][27][28][29]",
+    "citations": [
+     26,
+     27,
+     28,
+     29
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一下, 四班作品"
+   },
+   {
+    "text": "主持人念待辦：跟房東談租金，目標四萬以內；阿哲問學弟能不能來當兼職老師，時薪八百；阿哲約窯的廠商下禮拜二來看溫控器。 [30]",
+    "citations": [
+     30
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "待辦也包括：小穎在群組跟週四班說明起泡的事，免費重燒；小穎回信給設計公司，報企業班；材料費拆出來的事下次開會定案；下次開會是兩個禮拜後同一個時間。 [31]",
+    "citations": [
+     31
+    ],
+    "label": "ok",
+    "reason": null
+   }
+  ]
  },
  "editor_notes": {
   "status": "empty"
  },
- "references": [],
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0055",
+   "text": "[00:06:42] 小穎：對，所以我想說不要做拉胚，做手捏就好。手捏的話桌子併起來，二十個人應該可以，就是會比較擠。",
+   "page": null,
+   "heading": null,
+   "quote": "做手捏就好。手捏的話桌子併起來，二十個人應該可以",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0057",
+   "text": "[00:06:54] 小穎：手捏大概一個人一公斤，做一個杯子加一個小盤子。燒好以後兩到三週寄給他們，寄送他們出。",
+   "page": null,
+   "heading": null,
+   "quote": "手捏大概一個人一公斤，做一個杯子加一個小盤子。燒好以後兩到三週寄給他們，寄送他們出",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0058",
+   "text": "[00:07:04] 阿哲：燒窯的話二十個人的作品，大概要分兩窯，因為我們那台窯一次放不了那麼多。",
+   "page": null,
+   "heading": null,
+   "quote": "燒窯的話二十個人的作品，大概要分兩窯，因為我們那台窯一次放不了那麼多",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0060",
+   "text": "[00:07:13] 小穎：我查了一下別家，手捏體驗大概一個人一千二到一千八。我們之前散客的手捏體驗是一千五。企業的話我想報一千六，因為要兩個老師帶。",
+   "page": null,
+   "heading": null,
+   "quote": "手捏體驗大概一個人一千二到一千八",
+   "ok": false,
+   "reason": "figures not in the source text: 一下別家"
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0060",
+   "text": "[00:07:13] 小穎：我查了一下別家，手捏體驗大概一個人一千二到一千八。我們之前散客的手捏體驗是一千五。企業的話我想報一千六，因為要兩個老師帶。",
+   "page": null,
+   "heading": null,
+   "quote": "我們之前散客的手捏體驗是一千五。企業的話我想報一千六，因為要兩個老師帶",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0061",
+   "text": "[00:07:27] 阿哲：兩個老師是我跟妳？",
+   "page": null,
+   "heading": null,
+   "quote": "兩個老師是我跟妳",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0062",
+   "text": "[00:07:29] 小穎：對，那天下午剛好沒課。",
+   "page": null,
+   "heading": null,
+   "quote": "對，那天下午剛好沒課",
+   "ok": false,
+   "reason": "figures not in the source text: 兩個老師是"
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0063",
+   "text": "[00:07:32] 主持人（佩君）：一千六乘二十就是三萬二。扣掉土、釉、電、還有兩個人三小時……我覺得可以。不過要不要開發票？企業一定會要發票。",
+   "page": null,
+   "heading": null,
+   "quote": "一千六乘二十就是三萬二",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0063",
+   "text": "[00:07:32] 主持人（佩君）：一千六乘二十就是三萬二。扣掉土、釉、電、還有兩個人三小時……我覺得可以。不過要不要開發票？企業一定會要發票。",
+   "page": null,
+   "heading": null,
+   "quote": "扣掉土、釉、電、還有兩個人三小時……我覺得可以。不過要不要開發票？企業一定會要發票",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0064",
+   "text": "[00:07:44] 小穎：他們有說要三聯式。",
+   "page": null,
+   "heading": null,
+   "quote": "他們有說要三聯式",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0065",
+   "text": "[00:07:46] 主持人（佩君）：那這個我來處理，我們有統編。然後訂金要先收，收一半，一萬六。",
+   "page": null,
+   "heading": null,
+   "quote": "那這個我來處理，我們有統編。然後訂金要先收，收一半，一萬六",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0066",
+   "text": "[00:07:53] 阿哲：要寫一個簡單的合約嗎？上次那個社區大學的就是沒寫，最後人數少了一半，錢也少了一半。",
+   "page": null,
+   "heading": null,
+   "quote": "上次那個社區大學的就是沒寫，最後人數少了一半，錢也少了一半",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0067",
+   "text": "[00:08:01] 主持人（佩君）：對，上次那個真的很慘。這次要寫：人數以二十人計費，少於二十人照二十人收。",
+   "page": null,
+   "heading": null,
+   "quote": "人數以二十人計費，少於二十人照二十人收",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0069",
+   "text": "[00:08:11] 主持人（佩君）：最多二十二個，因為空間只有這樣。多的照一千六加收。",
+   "page": null,
+   "heading": null,
+   "quote": "最多二十二個，因為空間只有這樣。多的照一千六加收",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0070",
+   "text": "[00:08:17] 阿哲：好，那還有，企業班那天我們的窯要先空出來，不然週四班重燒那批也要燒，會卡到。",
+   "page": null,
+   "heading": null,
+   "quote": "企業班那天我們的窯要先空出來，不然週四班重燒那批也要燒，會卡到",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0071",
+   "text": "[00:08:24] 小穎：重燒那批這個月就燒完了吧？企業班是十二月。",
+   "page": null,
+   "heading": null,
+   "quote": "重燒那批這個月就燒完了吧？企業班是十二月",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0073",
+   "text": "[00:08:31] 主持人（佩君）：好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們。",
+   "page": null,
+   "heading": null,
+   "quote": "十二月第二個禮拜五下午",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 18,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0073",
+   "text": "[00:08:31] 主持人（佩君）：好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們。",
+   "page": null,
+   "heading": null,
+   "quote": "企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 19,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0073",
+   "text": "[00:08:31] 主持人（佩君）：好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們。",
+   "page": null,
+   "heading": null,
+   "quote": "收訂金一萬六，開三聯式發票",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 20,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0073",
+   "text": "[00:08:31] 主持人（佩君）：好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們。",
+   "page": null,
+   "heading": null,
+   "quote": "合約寫最低二十人、最多二十二人",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 21,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0073",
+   "text": "[00:08:31] 主持人（佩君）：好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們。",
+   "page": null,
+   "heading": null,
+   "quote": "小穎妳回信給他們",
+   "ok": false,
+   "reason": "figures not in the source text: 一次看看, 一點"
+  },
+  {
+   "n": 22,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0074",
+   "text": "[00:08:49] 小穎：好，我今天晚上回。",
+   "page": null,
+   "heading": null,
+   "quote": "好，我今天晚上回",
+   "ok": false,
+   "reason": "figures not in the source text: 一次看看, 一點"
+  },
+  {
+   "n": 23,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0075",
+   "text": "[00:08:51] 阿哲：然後如果企業班做得好，以後可以多接一點，這個比散客穩定。",
+   "page": null,
+   "heading": null,
+   "quote": "然後如果企業班做得好，以後可以多接一點，這個比散客穩定",
+   "ok": false,
+   "reason": "figures not in the source text: 一次看看"
+  },
+  {
+   "n": 24,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0076",
+   "text": "[00:08:57] 主持人（佩君）：對，這個方向我也想過，可是要看我們的時間。先做這一次看看。",
+   "page": null,
+   "heading": null,
+   "quote": "對，這個方向我也想過，可是要看我們的時間。先做這一次看看",
+   "ok": false,
+   "reason": "figures not in the source text: 一點"
+  },
+  {
+   "n": 25,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0078",
+   "text": "[00:09:04] 阿哲：喔，有一個，那個窯的溫控器最近怪怪的，上禮拜燒的那一窯有一半釉面起泡。我想說是不是溫控器的問題，我已經跟廠商約了下禮拜二來看。",
+   "page": null,
+   "heading": null,
+   "quote": "那個窯的溫控器最近怪怪的，上禮拜燒的那一窯有一半釉面起泡。我想說是不是溫控器的問題，我已經跟廠商約了下禮拜二來看",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 26,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0079",
+   "text": "[00:09:18] 小穎：起泡那批是週四班的作品對不對？要不要跟學員說一聲？",
+   "page": null,
+   "heading": null,
+   "quote": "起泡那批是週四班的作品對不對？要不要跟學員說一聲",
+   "ok": false,
+   "reason": "figures not in the source text: 一下, 四班作品"
+  },
+  {
+   "n": 27,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0080",
+   "text": "[00:09:22] 阿哲：要，我覺得要講，然後免費幫他們重燒。",
+   "page": null,
+   "heading": null,
+   "quote": "要，我覺得要講，然後免費幫他們重燒",
+   "ok": false,
+   "reason": "figures not in the source text: 一下, 四班作品"
+  },
+  {
+   "n": 28,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0081",
+   "text": "[00:09:26] 主持人（佩君）：好，這個沒問題，重燒的費用我們吸收。小穎你幫忙在群組講一下。",
+   "page": null,
+   "heading": null,
+   "quote": "好，這個沒問題，重燒的費用我們吸收。小穎你幫忙在群組講一下",
+   "ok": false,
+   "reason": "figures not in the source text: 四班作品"
+  },
+  {
+   "n": 29,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0082",
+   "text": "[00:09:32] 小穎：好。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 30,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0083",
+   "text": "[00:09:33] 主持人（佩君）：那今天就先這樣。待辦我念一下：一，我去跟房東談租金，目標四萬以內。二，阿哲問學弟能不能來當兼職老師，時薪八百。三，阿哲約窯的廠商下禮拜二來看溫控器。四，小穎在群組跟週四班說明起泡的事，免費重燒。五，小穎回信給設計公司，報企業班。六，材料費拆出來的事下次開會定案。下次開會是兩個禮拜後同一個時間。",
+   "page": null,
+   "heading": null,
+   "quote": "目標四萬以內。二，阿哲問學弟能不能來當兼職老師，時薪八百。三，阿哲約窯的廠商下禮拜二來看溫控器",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 31,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0004",
+   "segment_id": "segment.0083",
+   "text": "[00:09:33] 主持人（佩君）：那今天就先這樣。待辦我念一下：一，我去跟房東談租金，目標四萬以內。二，阿哲問學弟能不能來當兼職老師，時薪八百。三，阿哲約窯的廠商下禮拜二來看溫控器。四，小穎在群組跟週四班說明起泡的事，免費重燒。五，小穎回信給設計公司，報企業班。六，材料費拆出來的事下次開會定案。下次開會是兩個禮拜後同一個時間。",
+   "page": null,
+   "heading": null,
+   "quote": "小穎在群組跟週四班說明起泡的事，免費重燒。五，小穎回信給設計公司，報企業班。六，材料費拆出來的事下次開會定案。下次開會是兩個禮拜後同一個時間",
+   "ok": true,
+   "reason": null
+  }
+ ],
  "omitted": [
   {
    "segment_id": "segment.0001",
@@ -357,26 +898,8 @@
    "heading": null
   },
   {
-   "segment_id": "segment.0055",
-   "text": "[00:06:42] 小穎：對，所以我想說不要做拉胚，做手捏就好。手捏的話桌子併起來，二十個人應該可以，就是會比較擠。",
-   "page": null,
-   "heading": null
-  },
-  {
    "segment_id": "segment.0056",
    "text": "[00:06:51] 主持人（佩君）：手捏的話一個人用多少土？",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0057",
-   "text": "[00:06:54] 小穎：手捏大概一個人一公斤，做一個杯子加一個小盤子。燒好以後兩到三週寄給他們，寄送他們出。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0058",
-   "text": "[00:07:04] 阿哲：燒窯的話二十個人的作品，大概要分兩窯，因為我們那台窯一次放不了那麼多。",
    "page": null,
    "heading": null
   },
@@ -387,74 +910,8 @@
    "heading": null
   },
   {
-   "segment_id": "segment.0060",
-   "text": "[00:07:13] 小穎：我查了一下別家，手捏體驗大概一個人一千二到一千八。我們之前散客的手捏體驗是一千五。企業的話我想報一千六，因為要兩個老師帶。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0061",
-   "text": "[00:07:27] 阿哲：兩個老師是我跟妳？",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0062",
-   "text": "[00:07:29] 小穎：對，那天下午剛好沒課。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0063",
-   "text": "[00:07:32] 主持人（佩君）：一千六乘二十就是三萬二。扣掉土、釉、電、還有兩個人三小時……我覺得可以。不過要不要開發票？企業一定會要發票。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0064",
-   "text": "[00:07:44] 小穎：他們有說要三聯式。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0065",
-   "text": "[00:07:46] 主持人（佩君）：那這個我來處理，我們有統編。然後訂金要先收，收一半，一萬六。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0066",
-   "text": "[00:07:53] 阿哲：要寫一個簡單的合約嗎？上次那個社區大學的就是沒寫，最後人數少了一半，錢也少了一半。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0067",
-   "text": "[00:08:01] 主持人（佩君）：對，上次那個真的很慘。這次要寫：人數以二十人計費，少於二十人照二十人收。",
-   "page": null,
-   "heading": null
-  },
-  {
    "segment_id": "segment.0068",
    "text": "[00:08:09] 小穎：那如果多於二十人呢？",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0069",
-   "text": "[00:08:11] 主持人（佩君）：最多二十二個，因為空間只有這樣。多的照一千六加收。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0070",
-   "text": "[00:08:17] 阿哲：好，那還有，企業班那天我們的窯要先空出來，不然週四班重燒那批也要燒，會卡到。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0071",
-   "text": "[00:08:24] 小穎：重燒那批這個月就燒完了吧？企業班是十二月。",
    "page": null,
    "heading": null
   },
@@ -465,68 +922,8 @@
    "heading": null
   },
   {
-   "segment_id": "segment.0073",
-   "text": "[00:08:31] 主持人（佩君）：好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0074",
-   "text": "[00:08:49] 小穎：好，我今天晚上回。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0075",
-   "text": "[00:08:51] 阿哲：然後如果企業班做得好，以後可以多接一點，這個比散客穩定。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0076",
-   "text": "[00:08:57] 主持人（佩君）：對，這個方向我也想過，可是要看我們的時間。先做這一次看看。",
-   "page": null,
-   "heading": null
-  },
-  {
    "segment_id": "segment.0077",
    "text": "[00:09:01] 主持人（佩君）：好，那最後還有沒有其他事情？",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0078",
-   "text": "[00:09:04] 阿哲：喔，有一個，那個窯的溫控器最近怪怪的，上禮拜燒的那一窯有一半釉面起泡。我想說是不是溫控器的問題，我已經跟廠商約了下禮拜二來看。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0079",
-   "text": "[00:09:18] 小穎：起泡那批是週四班的作品對不對？要不要跟學員說一聲？",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0080",
-   "text": "[00:09:22] 阿哲：要，我覺得要講，然後免費幫他們重燒。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0081",
-   "text": "[00:09:26] 主持人（佩君）：好，這個沒問題，重燒的費用我們吸收。小穎你幫忙在群組講一下。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0082",
-   "text": "[00:09:32] 小穎：好。",
-   "page": null,
-   "heading": null
-  },
-  {
-   "segment_id": "segment.0083",
-   "text": "[00:09:33] 主持人（佩君）：那今天就先這樣。待辦我念一下：一，我去跟房東談租金，目標四萬以內。二，阿哲問學弟能不能來當兼職老師，時薪八百。三，阿哲約窯的廠商下禮拜二來看溫控器。四，小穎在群組跟週四班說明起泡的事，免費重燒。五，小穎回信給設計公司，報企業班。六，材料費拆出來的事下次開會定案。下次開會是兩個禮拜後同一個時間。",
    "page": null,
    "heading": null
   },
@@ -545,36 +942,49 @@
  ],
  "counts": {
   "windows": 2,
-  "windows_failed": 2,
-  "paragraphs": 0,
-  "references": 0,
-  "omitted": 85,
-  "insufficient": 0
+  "windows_failed": 1,
+  "paragraphs": 24,
+  "references": 31,
+  "omitted": 61,
+  "insufficient": 4
  },
  "calls": [
   {
    "phase": "window:0",
    "cached": false,
-   "error": "provider_error",
+   "error": "not_json",
    "attempts": [
     {
-     "model": "qwen-plus-2025-12-01",
+     "model": "qwen3.8-flash",
      "ok": false,
-     "error_code": "QUOTA_EXHAUSTED"
+     "error_code": "not_json"
+    },
+    {
+     "model": "qwen3.8-flash",
+     "ok": false,
+     "error_code": "not_json"
     }
    ]
   },
   {
    "phase": "window:1",
    "cached": false,
-   "error": "provider_error",
-   "attempts": [
-    {
-     "model": "qwen-plus-2025-12-01",
-     "ok": false,
-     "error_code": "QUOTA_EXHAUSTED"
+   "usage": {
+    "prompt_tokens": 1690,
+    "total_tokens": 27172,
+    "completion_tokens": 25482,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "text_tokens": 1690
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 22901,
+     "text_tokens": 25482
     }
-   ]
+   },
+   "latency_ms": 355746.62539999554,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
   }
  ],
  "stale": false,

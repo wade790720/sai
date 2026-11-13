@@ -1,12 +1,12 @@
 {
  "pipeline": "refine/1",
  "provider": "qwen",
- "model": "qwen-plus-2025-12-01",
+ "model": "qwen3.8-flash",
  "mock": false,
  "fixtures": {
   "transcript_meeting.txt": {
    "kind": "messy",
-   "status": "FAILED",
+   "status": "PARTIAL",
    "pipeline": "refine/1",
    "source": {
     "chars": 4075,
@@ -22,14 +22,13 @@
    "windows": 2,
    "calls": 2,
    "errors": [
-    "provider_error",
-    "provider_error"
+    "not_json"
    ],
-   "input_tokens": 0,
-   "output_tokens": 0,
-   "paragraphs": 0,
-   "insufficient": 0,
-   "omitted": 85,
+   "input_tokens": 1690,
+   "output_tokens": 25482,
+   "paragraphs": 24,
+   "insufficient": 4,
+   "omitted": 61,
    "R1_structure_kept": {
     "pass": true,
     "short": [],
@@ -51,11 +50,12 @@
     "numbers": [],
     "latin": [],
     "quoted": []
-   }
+   },
+   "refine2_mode": "rebuild"
   },
   "chat_log.txt": {
    "kind": "messy",
-   "status": "FAILED",
+   "status": "PARTIAL",
    "pipeline": "refine/1",
    "source": {
     "chars": 3724,
@@ -71,14 +71,13 @@
    "windows": 2,
    "calls": 2,
    "errors": [
-    "provider_error",
-    "provider_error"
+    "not_json"
    ],
-   "input_tokens": 0,
-   "output_tokens": 0,
-   "paragraphs": 0,
+   "input_tokens": 719,
+   "output_tokens": 6629,
+   "paragraphs": 23,
    "insufficient": 0,
-   "omitted": 13,
+   "omitted": 11,
    "R1_structure_kept": {
     "pass": true,
     "short": [],
@@ -100,11 +99,12 @@
     "numbers": [],
     "latin": [],
     "quoted": []
-   }
+   },
+   "refine2_mode": "rebuild"
   },
   "loose_notes.md": {
    "kind": "messy",
-   "status": "FAILED",
+   "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
     "chars": 668,
@@ -119,14 +119,12 @@
    },
    "windows": 1,
    "calls": 1,
-   "errors": [
-    "provider_error"
-   ],
-   "input_tokens": 0,
-   "output_tokens": 0,
-   "paragraphs": 0,
-   "insufficient": 0,
-   "omitted": 15,
+   "errors": [],
+   "input_tokens": 893,
+   "output_tokens": 12432,
+   "paragraphs": 14,
+   "insufficient": 9,
+   "omitted": 1,
    "R1_structure_kept": {
     "pass": false,
     "short": [
@@ -150,11 +148,12 @@
     "numbers": [],
     "latin": [],
     "quoted": []
-   }
+   },
+   "refine2_mode": "rebuild"
   },
   "finished_memo.md": {
    "kind": "finished",
-   "status": "FAILED",
+   "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
     "chars": 1278,
@@ -169,14 +168,12 @@
    },
    "windows": 1,
    "calls": 1,
-   "errors": [
-    "provider_error"
-   ],
-   "input_tokens": 0,
-   "output_tokens": 0,
-   "paragraphs": 0,
+   "errors": [],
+   "input_tokens": 1552,
+   "output_tokens": 12380,
+   "paragraphs": 16,
    "insufficient": 0,
-   "omitted": 19,
+   "omitted": 3,
    "R1_structure_kept": {
     "pass": false,
     "short": [
@@ -186,8 +183,8 @@
     ],
     "draft": {
      "headings": 0,
-     "lists": 0,
-     "list_items": 0,
+     "lists": 4,
+     "list_items": 5,
      "tables": 0,
      "table_rows": 0
     }
@@ -202,11 +199,12 @@
     "numbers": [],
     "latin": [],
     "quoted": []
-   }
+   },
+   "refine2_mode": "skipped"
   },
   "finished_guide.md": {
    "kind": "finished",
-   "status": "FAILED",
+   "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
     "chars": 673,
@@ -221,14 +219,12 @@
    },
    "windows": 1,
    "calls": 1,
-   "errors": [
-    "provider_error"
-   ],
-   "input_tokens": 0,
-   "output_tokens": 0,
-   "paragraphs": 0,
+   "errors": [],
+   "input_tokens": 907,
+   "output_tokens": 16573,
+   "paragraphs": 24,
    "insufficient": 0,
-   "omitted": 8,
+   "omitted": 0,
    "R1_structure_kept": {
     "pass": false,
     "short": [
@@ -254,7 +250,8 @@
     "numbers": [],
     "latin": [],
     "quoted": []
-   }
+   },
+   "refine2_mode": "skipped"
   }
  }
 }

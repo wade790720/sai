@@ -1,16 +1,17 @@
 # SAI-418：提煉 refine/2 的設計與量測基準
 
 日期：2026-11-13
-狀態：**Blocked**。設計、規則、測試資料、評分表與腳本已完成。`refine/1` 的基準分數沒有跑出來：唯一允許的模型 `qwen-plus-2025-12-01` 免費額度已用完（見〈基準〉）。
+狀態：Review。設計、規則、測試資料、評分表、腳本與 `refine/1` 基準都已完成。基準模型是 `qwen3.8-flash`。
 
 ## 結論
 
 - 提煉稿改成「節 → 區塊」。區塊有三種：段落、清單、表格。每個區塊照舊帶引用，照舊做引文與數字檢查。最上方加 3 到 5 個重點，每個都有引用。
 - 在呼叫模型之前，先用一條純函式判斷來源是不是已經有清楚結構。規則：**至少 3 個標題，而且每 1000 字至少 1.0 個「標題＋表格」**。
 - Owner 檔案庫的 21 份來源全部在門檻之上（2.14 到 4.52），5 份測試資料中 2 份完成的文件在門檻之上（11.89、12.52），3 份雜亂的來源都是 0。
-- 有清楚結構的來源走「保留」：標題、清單、表格由本機從分段直接帶入，模型只整理段落並寫重點。其餘走「重建」：模型自己分節。
-- 模型呼叫次數不變：每個視窗一次。SAI-420 若加整份大綱，再多 1 次。
-- `refine/1` 在兩份完成的文件上，R1 結構保留由程式碼就可以確定不通過，R2 重點一定是 0 分。R3、R4 需要模型輸出，這次沒有。
+- **決定：有清楚結構的來源不提煉。** 它不產生提煉稿，模型呼叫 0 次。回應說明原因（規則的數字），並附上來源自己的標題大綱，每一項指向它的分段，不用模型。這是比較小的選擇。
+- 其餘來源走「重建」：模型自己分節，三種區塊都可以用。呼叫次數不變，每個視窗一次。SAI-420 若加整份大綱，再多 1 次。
+- `refine/1` 基準（`qwen3.8-flash`）：5 份稿子都沒有重點，閱讀順序盲評 2 到 3 分。兩份完成的文件結構保留不通過，閱讀順序都是 2 分。兩份雜亂來源跨 2 個視窗，第 1 個視窗都失敗（`not_json`），稿子只有後半段。
+- **SAI-419 與 SAI-420 必須用同一個模型 `qwen3.8-flash` 跑同一組測試資料，分數才能比較。**
 
 ## 一、匯入後留下哪些結構
 
@@ -95,7 +96,7 @@ def has_clear_structure(segments: list[Any]) -> bool:
   "error": null,
   "partial": false,
   "windows_failed": [],
-  "mode": "keep",
+  "mode": "rebuild",
   "structure": {
     "source": {"chars": 5146, "headings": 15, "lists": 8, "list_items": 33, "tables": 4, "table_rows": 25,
                "sections_per_1k": 3.69, "clear_structure": true},
@@ -141,10 +142,10 @@ def has_clear_structure(segments: list[Any]) -> bool:
 新的部分：
 
 - `body.sections` 取代 `body.paragraphs`。節是平的一層，沒有層級，因為分段不存標題層級。
-- 每個節有 `heading` 與 `heading_from`（`source`：來自分段的 `heading`；`editor`：模型在重建模式寫的短標題）。
+- 每個節有 `heading` 與 `heading_from`（`source`：來自分段的 `heading`；`editor`：模型寫的短標題）。
 - 區塊 `kind` 是 `paragraph`、`list`、`table` 三者之一。
 - `key_points`：3 到 5 個，格式和段落相同。
-- `mode`：`keep` 或 `rebuild`，就是 `has_clear_structure` 的結果。
+- `mode`：提煉稿一定是 `rebuild`。有清楚結構的來源不存提煉稿，只回 `skipped` 回應（見下）。
 - `structure`：來源與稿子的計數，R1 直接用它。
 
 ### 引用怎麼掛
@@ -169,7 +170,7 @@ def has_clear_structure(segments: list[Any]) -> bool:
 ```json
 {
   "sections": [
-    {"heading": "<保留模式：分段的 heading 原文；重建模式：短標題>",
+    {"heading": "<短標題>",
      "continues": false,
      "blocks": [
        {"kind": "paragraph", "text": "…", "citations": [{"segment_id": "segment.0007", "quote": "…"}]},
@@ -183,39 +184,54 @@ def has_clear_structure(segments: list[Any]) -> bool:
 
 提示要改的地方（相對 `refine/1` 的 SYSTEM）：
 
-- 刪掉「標題可以省略」。保留模式要逐一回傳給定的標題。
+- 刪掉「標題可以省略」。每一節都要有短標題。
 - 清單與表格要用 `list`、`table` 區塊，不可寫成一句話。
 - 每個視窗最多回 `ceil(5 / 視窗數)` 個重點候選（1 個視窗是 5 個）。
-- 「不要捏造部分之間的橋接」保留。重建模式可以寫短標題，但標題不可帶來源沒有的事實。
+- 「不要捏造部分之間的橋接」保留。短標題不可帶來源沒有的事實。
 
-### 兩種模式
+### 兩種結果
 
-**保留（`has_clear_structure` 為真）**：
+**不提煉（`has_clear_structure` 為真）**：
 
-1. 呼叫模型之前，本機先依分段的 `heading` 排出節的骨架。
-2. 本機把表格分段解析成 `table` 區塊、把清單行解析成 `list` 區塊。每列、每項的引文就是它自己的原文，所以檢查一定通過，也不花模型輸出。
-3. 模型只收到段落分段，回傳每個標題底下的段落區塊與重點候選。
-4. 模型沒有回到的標題，節仍然保留；它的段落分段列進 `omitted`。
+在呼叫模型之前判斷。成立就不呼叫模型、不存提煉稿，回應如下：
 
-**重建（其餘）**：模型依每個視窗的內容自己分節、寫短標題，三種區塊都可以用。
+```json
+{
+  "ok": true,
+  "mode": "skipped",
+  "reason": "clear_structure",
+  "rule": {"headings": 15, "tables": 4, "chars": 5146, "sections_per_1k": 3.69,
+           "min_headings": 3, "min_sections_per_1k": 1.0},
+  "outline": [
+    {"text": "一、結論先講", "segment_id": "segment.0002", "page": null}
+  ],
+  "calls": []
+}
+```
 
-保留模式是小的那個選擇：結構一定保留，模型輸出變少，引用一定能對回原文。代價是完成文件的表格與清單原樣照抄，不會被「改寫」。依 Owner 的回報，完成文件原樣比改寫好讀，所以我選它。
+- `outline` 是來源自己的標題，依序列出，每一項指向該標題底下第一個分段。文字就是存下的 `heading`，原樣複製，所以不需要引文檢查。
+- 畫面用白話說明：「這份來源已經有清楚的結構（15 個標題、4 個表格），直接讀原文比較好。」並只提供大綱。數字來自 `rule`。
+- 參考實作：`scripts/refine_structure.py` 的 `skipped(segments)` 與 `outline(segments)`。
+
+這是比較小的選擇：不改寫完成的文件，0 次呼叫，也不會產生新的事實。依 Owner 的回報，完成文件的原文比改寫好讀。
+
+**重建（其餘）**：模型依每個視窗的內容自己分節、寫短標題，三種區塊都可以用，產生提煉稿。
 
 ### 視窗怎麼接成節（SAI-419，沒有大綱）
 
 1. 照視窗順序把各視窗的節接起來。
 2. 下一個視窗的第一節若 `continues: true`，或標題和上一節相同，就把區塊併進上一節。
-3. 保留模式不會有這個問題：節的骨架來自本機，模型回傳只依標題放進對應的節。
-4. 重點：各視窗的候選輪流取（第 1 視窗第 1 個、第 2 視窗第 1 個…），只取引用通過的，最多 5 個。少於 3 個就不顯示重點，`counts.key_points` 為 0。
-5. 已知缺口：視窗多時，輪流取會偏向前面的視窗；重建模式也可能在兩個視窗各開一個意思相同的節。這兩點留給 SAI-420 的整份大綱判斷。
+3. 重點：各視窗的候選輪流取（第 1 視窗第 1 個、第 2 視窗第 1 個…），只取引用通過的，最多 5 個。少於 3 個就不顯示重點，`counts.key_points` 為 0。
+4. 已知缺口：視窗多時，輪流取會偏向前面的視窗；也可能在兩個視窗各開一個意思相同的節。這兩點留給 SAI-420 的整份大綱判斷。
 
 ### 模型呼叫次數
 
 | 版本 | 每份來源的呼叫數 |
 |---|---|
 | `refine/1` | 視窗數 |
-| `refine/2`（SAI-419） | 視窗數；保留模式中，只有標題、清單、表格的視窗可以 0 次 |
-| `refine/2`＋大綱（SAI-420） | 視窗數＋1 |
+| `refine/2`（SAI-419），有清楚結構的來源 | 0 |
+| `refine/2`（SAI-419），其餘 | 視窗數 |
+| `refine/2`＋大綱（SAI-420），其餘 | 視窗數＋1 |
 
 ## 四、測試資料
 
@@ -232,7 +248,7 @@ def has_clear_structure(segments: list[Any]) -> bool:
 - 兩份雜亂來源跨 2 個視窗，SAI-420 可以用它們判斷大綱有沒有幫助。
 - 數字都可以對帳（例如備忘的營收合計、對話裡的分帳），方便抓新增或算錯的數字。
 - 發現：對話紀錄若整天沒有空行，一整天會是一個分段。一個分段再長也自成一個視窗。這份測試資料用空行分開每天。
-- `finished_memo.md` 只有 1 個視窗；Owner 的案例是 2 個。完成文件跨視窗的情況由保留模式處理，骨架不靠模型，所以沒有另做一份。
+- `finished_memo.md` 只有 1 個視窗；Owner 的案例是 2 個。完成的文件在 `refine/2` 不呼叫模型，視窗數不影響它，所以沒有另做一份。
 
 `tests/test_refine_eval.py` 把規則釘在這些測試資料上：完成的判為有結構、雜亂的判為沒有，而且至少兩份雜亂來源跨 2 個視窗。
 
@@ -260,67 +276,79 @@ python scripts/refine_eval.py --spawn --env-file <Owner 的 .env.local> --out <�
 
 - `--spawn` 在子行程跑：`SAI_ROOT` 指向新的暫存資料夾（複製 `config/`、空的 `data/`），`SAI_REQUIRE_ISOLATED_ROOT=1`，移除所有 `*_API_KEY`，只從檔案帶入 `DASHSCOPE_API_KEY`。金鑰不寫檔、不印出。不開伺服器，不碰 8787。
 - 只呼叫 `--model` 指定的一個模型，沒有後備鏈。
+- `--call-timeout`：只改暫存設定裡的 `library_call_timeout_seconds`，儲存庫的 120 秒不變。
+- `--rescore`：重新匯入測試資料，對已存的 `runs/*.json` 重新評分，不呼叫模型。
 - 走正常程式路徑：`CollectionService` 匯入 → `library.segments` → `refine.extract`。
 - 輸出：`runs/<測試資料>.json`（存下的結果）、`drafts/<測試資料>.md`（讀者看到的稿，沒有流程標籤）、`scores.json`。
 - `render_body` 與評分函式同時認得 `refine/1`（`paragraphs`）和 `refine/2`（`sections`），SAI-419 可以直接比較。
 
 ## 七、基準
 
-### 這次的執行
-
-2026-11-13，`python scripts/refine_eval.py --spawn --env-file … --out docs/reports/2026-11-13-sai-418-refine2-design/refine1`：
-
-| 測試資料 | 視窗 | 呼叫 | 結果 | 錯誤 |
-|---|---|---|---|---|
-| `transcript_meeting.txt` | 2 | 2 | FAILED | QUOTA_EXHAUSTED ×2 |
-| `chat_log.txt` | 2 | 2 | FAILED | QUOTA_EXHAUSTED ×2 |
-| `loose_notes.md` | 1 | 1 | FAILED | QUOTA_EXHAUSTED |
-| `finished_memo.md` | 1 | 1 | FAILED | QUOTA_EXHAUSTED |
-| `finished_guide.md` | 1 | 1 | FAILED | QUOTA_EXHAUSTED |
-
-共 7 次呼叫，0 個 token。我另外單獨探測一次，供應者回的訊息是免費額度已用完、要付費才能繼續。依工單限制，我停下，沒有改用其他模型或付費供應者。原始結果在 `refine1/runs/` 與 `refine1/scores.json`。因為沒有稿子，也沒有啟動盲評子代理。
-
-### 不靠模型就能確定的部分
-
-以下由 `refine.py` 的程式碼推得，與模型無關：
-
-| 測試資料 | R1 結構保留 | R2 程式分數 | 理由 |
-|---|---|---|---|
-| `finished_memo.md` | 不通過 | 0 | 輸出只有段落；`parse_window` 壓掉換行，沒有標題，也不可能有表格（來源 12 個標題、4 個表格） |
-| `finished_guide.md` | 不通過 | 0 | 同上（來源 6 個標題、2 個表格） |
-| `loose_notes.md` | 幾乎一定不通過 | 0 | 來源 2 個清單；輸出段落沒有換行，最多只有段落開頭碰巧是「- 」 |
-| `transcript_meeting.txt` | 通過（來源是 0） | 0 | 沒有 `key_points` 欄位 |
-| `chat_log.txt` | 通過（來源是 0） | 0 | 同上 |
-
-R3、R4 需要模型輸出，這次沒有分數。
-
-### 補跑
-
-額度恢復，或 Owner 指定另一個免費模型後，跑：
+### 怎麼跑的
 
 ```bash
-python scripts/refine_eval.py --spawn --env-file C:\Users\Wade_TPE\Documents\Sai\.env.local --model <模型> --out docs/reports/2026-11-13-sai-418-refine2-design/refine1
+python scripts/refine_eval.py --spawn --env-file C:/Users/Wade_TPE/Documents/Sai/.env.local --model qwen3.8-flash --call-timeout 600 --out docs/reports/2026-11-13-sai-418-refine2-design/refine1
 ```
 
-再依 `rubric.md` 開一個只讀來源與 `drafts/` 的 Opus 5.5 子代理做盲評。預計 7 次呼叫。
+- 2026-11-13，供應者 `qwen`，模型 `qwen3.8-flash`，只用免費額度。中途沒有用完，5 份都用這個模型。
+- 第一次嘗試用 `qwen-plus-2025-12-01`：7 次呼叫全部 `QUOTA_EXHAUSTED`。
+- 第二次用 `qwen3.8-flash`、預設 120 秒：7 次全部 `TIMEOUT`。這個模型預設會先思考，`refine/1` 沒有關掉思考，一個視窗要 71 到 356 秒。所以只在暫存設定把時限放寬到 600 秒，產品設定不變。
+- 這是 `refine/1` 現在的樣子，完成的文件也照跑。原始結果：`refine1/runs/`、`refine1/drafts/`、`refine1/scores.json`、`refine1/blind_review.json`。
+
+### 分數
+
+R1、R2 程式分數、R3 程式部分：`scores.json`。R2 盲評、R3 盲評、R4：`blind_review.json`。
+
+| 測試資料 | 結果 | R1 結構保留 | R2 程式 | R2 盲評 | R3 程式 | R3 盲評 | R4 閱讀順序 |
+|---|---|---|---|---|---|---|---|
+| `transcript_meeting.txt` | PARTIAL（視窗 1 失敗） | 通過（來源 0） | 0 | 無重點 | 通過 | 不通過（1 處，邊界） | 2 |
+| `chat_log.txt` | PARTIAL（視窗 1 失敗） | 通過（來源 0） | 0 | 無重點 | 通過 | 通過 | 3 |
+| `loose_notes.md` | SUCCEEDED | 不通過（清單 0／2） | 0 | 無重點 | 通過 | 不通過（4 處） | 3 |
+| `finished_memo.md` | SUCCEEDED | 不通過（標題 0／12、清單 4／5、表格 0／4） | 0 | 無重點 | 通過 | 通過 | 2 |
+| `finished_guide.md` | SUCCEEDED | 不通過（標題 0／6、清單 0／3、表格 0／2） | 0 | 無重點 | 通過 | 通過 | 2 |
+
+盲評者的重點意見（全文在 `blind_review.json`）：
+
+- 兩份完成的文件：標題全刪，表格變成一行字串或一句一段，比原文難讀。這和 Owner 的回報相同。
+- 逐字稿：只有後半段；搬家、課程、學費的討論都不見了。另把「我來處理」「我們有統編」寫成因果。
+- 對話紀錄：只有最後兩天，照原聊天格式，算錢的段落沒有整理。
+- 零散筆記：疑問句被改成肯定句（「其實不大？」→「其實不大」），筆記作者的待辦被寫成書作者的話。這是 R3 抓到最多的一份，數字檢查抓不到這種事。
+
+### 呼叫、token、時間
+
+| 測試資料 | 視窗 | 模型請求 | 輸入 token | 輸出 token（其中思考） | 時間 |
+|---|---|---|---|---|---|
+| `transcript_meeting.txt` | 2 | 3（視窗 1：2 次 `not_json`；視窗 2：1） | 1690 | 25482（22901） | 356 秒＋失敗的 2 次 |
+| `chat_log.txt` | 2 | 3（同上） | 719 | 6629（4624） | 71 秒＋失敗的 2 次 |
+| `loose_notes.md` | 1 | 1 | 893 | 12432（10357） | 115 秒 |
+| `finished_memo.md` | 1 | 1 | 1552 | 12380（9757） | 184 秒 |
+| `finished_guide.md` | 1 | 1 | 907 | 16573（14442） | 294 秒 |
+
+- token 只算成功的請求；`not_json` 的請求沒有記下用量。
+- 失敗的兩個視窗都是第 1 個、分段最多的視窗。`MAX_OUTPUT_TOKENS = 4000`，加上思考，回答可能被截斷而不是合法 JSON。沒有查證是哪一個原因。
+- 在 `refine/2`，兩份完成的文件會走「不提煉」，呼叫 0 次（`scores.json` 的 `refine2_mode` 是 `skipped`）。
+
+### 其他發現
+
+- `refine/1` 的數字檢查在中文上誤判很多。數字範圍會吃進旁邊的字（「一下別家」「什麼畫」「三章說」），所以改寫過的句子對不上原文。零散筆記 14 段有 9 段是 INSUFFICIENT，逐字稿 24 段有 4 段，多數是這個原因，不是數字錯了。SAI-419 的重建模式會遇到同樣的問題。
+- 評分腳本的 R3 程式檢查一開始也有同樣的誤判。現在改成：數字範圍對不上時，再比對範圍裡的數字字元本身。72 對 71 仍然會被抓到（`tests/test_refine_eval.py`）。
 
 ## 八、做了、沒做、需要決定
 
 做了：
 
-- `refine/2` 的形狀、每個視窗的回傳、接成節的方法、兩種模式。
+- `refine/2` 的形狀、每個視窗的回傳、接成節的方法，以及有清楚結構時的「不提煉」回應與大綱。
 - 結構計數與「有清楚結構」規則（`scripts/refine_structure.py`），用 Owner 21 份來源、8 頁手冊、12 份報告定門檻。
-- 5 份測試資料、評分表、評分腳本、5 個測試。
+- 5 份測試資料、評分表、評分腳本、6 個測試。
+- `refine/1` 在 `qwen3.8-flash` 上的基準，包括 Opus 5.5 子代理的盲評。
 
 沒做：
 
-- `refine/1` 的實際基準分數（R3、R4、盲評）：免費額度用完。
 - 沒有改產品程式（`sai/`、`ui/`）。
 - 沒有查證 Owner 案例的第 5 個表格。
+- 沒有查證兩個 `not_json` 視窗是被截斷還是格式錯；回答原文沒有存下。
+- 盲評只有一位審查者、一輪，沒有量評分者之間的一致性。
 
-需要 Owner 決定：
-
-- 用哪個免費模型補跑基準。`qwen-plus-2025-12-01` 已用完。
-- 保留模式把完成文件的表格與清單原樣帶入、不讓模型改寫：同意嗎？
+需要決定：無。模型已由協調者指定為 `qwen3.8-flash`。
 
 測試指引：無

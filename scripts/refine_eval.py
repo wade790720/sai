@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.refine_structure import has_clear_structure, sections_per_1k, structure_counts  # noqa: E402
+from scripts.refine_structure import has_clear_structure, sections_per_1k, skipped, structure_counts  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "refine"
 WS = "workspace.local-default"
@@ -117,7 +117,11 @@ def _segments_of_markdown(text: str) -> list[dict[str, Any]]:
 
 
 def structure_kept(source_counts: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
-    """R1: headings, lists and tables of the draft body are not fewer than the source's (pass/fail)."""
+    """R1: headings, lists and tables of the draft body are not fewer than the source's (pass/fail).
+
+    A skipped source has no draft: the reader sees the original, so nothing is lost."""
+    if result.get("mode") == "skipped":
+        return {"pass": True, "short": [], "draft": None, "skipped": True}
     draft = structure_counts(_segments_of_markdown(render_body(result)))
     short = [k for k in ("headings", "lists", "tables") if draft[k] < source_counts[k]]
     return {"pass": not short, "short": short,
@@ -125,7 +129,14 @@ def structure_kept(source_counts: dict[str, Any], result: dict[str, Any]) -> dic
 
 
 def key_points(result: dict[str, Any]) -> dict[str, Any]:
-    """R2 scripted part: 2 = 3 to 5 key points, each with a passing citation; 1 = some, not all of that; 0 = none."""
+    """R2 scripted part: 2 = 3 to 5 key points, each with a passing citation; 1 = some, not all of that; 0 = none.
+
+    A skipped source shows its outline instead: 2 when every stored heading is there, in order, each with a segment."""
+    if result.get("mode") == "skipped":
+        items = result.get("outline") or []
+        ok = bool(items) and all(i.get("segment_id") for i in items)
+        return {"score": 2 if ok else 0, "count": len(items), "cited_ok": sum(1 for i in items if i.get("segment_id")),
+                "outline": True}
     points = result.get("key_points") or []
     if not points:
         return {"score": 0, "count": 0, "cited_ok": 0}
@@ -141,7 +152,9 @@ def new_facts(source_text: str, draft_text: str) -> dict[str, Any]:
 
     text = MARKER.sub(" ", draft_text)
     held = set(numbers.tokens(source_text))
-    nums = sorted({t for t in numbers.tokens(text) if t not in held})
+    # A span may carry neighbouring words (第三章說 vs 第三章：); its numerals alone found in the source is enough.
+    nums = sorted({t for t in numbers.tokens(text)
+                   if t not in held and "".join(c for c in t if numbers.is_numeral(c)) not in source_text})
     lower = source_text.lower()
     latin = sorted({w for w in LATIN.findall(text) if w.lower() not in lower})
     flat = normalize(source_text)
@@ -180,6 +193,7 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
         "R1_structure_kept": structure_kept(counts, result),
         "R2_key_points": key_points(result),
         "R3_new_facts_script": new_facts(source_text, draft_text_all(result)),
+        "refine2_mode": "skipped" if skipped(segments) else "rebuild",
     }
 
 
@@ -222,14 +236,14 @@ def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
     return library, ids
 
 
-def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None) -> dict[str, Any]:
+def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, rescore: bool = False) -> dict[str, Any]:
     from sai.runtime import refine
 
     names = [n for n in KINDS if not only or n in only]
     work = Path(tempfile.mkdtemp(prefix="sai418-"))
     try:
         library, ids = ingest(work, names)
-        if mock:
+        if mock or rescore:
             router, provider, models = MockRouter(), "mock", ["mock-a"]
         else:
             from sai.models.routing import ModelRouter
@@ -245,8 +259,12 @@ def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None) -
                 scores["fixtures"][name] = {"error": "not_ingested"}
                 continue
             segments = list(library.segments(sid))
-            result = refine.extract(library, router, sid, provider=provider, models=models, force=True)
             stem = Path(name).stem
+            if rescore:  # score the stored run again; no model call
+                result = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
+                scores.update(provider=result.get("provider"), model=result.get("model"), mock=False)
+            else:
+                result = refine.extract(library, router, sid, provider=provider, models=models, force=True)
             (out / "runs" / f"{stem}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
             (out / "drafts" / f"{stem}.md").write_text(render_draft(result), encoding="utf-8")
             scores["fixtures"][name] = score(name, segments, result)
@@ -256,9 +274,17 @@ def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None) -
         shutil.rmtree(work, ignore_errors=True)
 
 
-def spawn(argv: list[str], env_file: Optional[Path]) -> int:
+def spawn(argv: list[str], env_file: Optional[Path], call_timeout: Optional[float] = None) -> int:
     root = Path(tempfile.mkdtemp(prefix="sai418-root-"))
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
+    if call_timeout:
+        import yaml
+
+        # Only the temporary copy changes: the repository config keeps its 120 s library floor.
+        path = root / "config" / "models.yaml"
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        cfg["library_call_timeout_seconds"] = call_timeout
+        path.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (root / "data").mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
@@ -287,11 +313,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--only", default="", help="comma-separated fixture file names")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--rescore", action="store_true", help="score DIR/runs/*.json again, no model call")
+    parser.add_argument("--call-timeout", type=float, help="seconds per library call; only in the --spawn copy of config/")
     args = parser.parse_args(argv)
     if args.spawn:
-        return spawn(argv, args.env_file)
+        return spawn(argv, args.env_file, args.call_timeout)
     only = {n for n in args.only.split(",") if n} or None
-    scores = run(args.out.resolve(), mock=args.mock, model=args.model, only=only)
+    scores = run(args.out.resolve(), mock=args.mock, model=args.model, only=only, rescore=args.rescore)
     print(json.dumps({n: {k: s.get(k) for k in ("status", "windows", "calls", "errors")}
                       for n, s in scores["fixtures"].items()}, ensure_ascii=False, indent=1))
     return 0
