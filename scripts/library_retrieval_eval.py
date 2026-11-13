@@ -34,24 +34,53 @@ FLOORS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", required=True, help="a SAI_ROOT made by library_benchmark.py --prepare")
-    parser.add_argument("--env-file", required=True, help="dotenv file with DASHSCOPE_API_KEY")
+    parser.add_argument("--env-file", default="", help="dotenv file with DASHSCOPE_API_KEY (cloud path)")
     parser.add_argument("--out", default="", help="write the per-question rows to this JSON file")
+    parser.add_argument("--base-url", default="",
+                        help="OpenAI-compatible embed host (spike). When set, skips models.yaml retrieval.")
+    parser.add_argument("--api-key", default="local", help="Bearer token for --base-url (default local)")
+    parser.add_argument("--embedding-model", default="", help="embedding model id for --base-url")
+    parser.add_argument("--rerank-model", default="", help="rerank model id for --base-url")
+    parser.add_argument("--embedding-dim", type=int, default=0, help="vector size for --base-url")
+    parser.add_argument("--rerank-path", default="/v1/reranks", help="rerank path under --base-url")
+    parser.add_argument("--timeout-seconds", type=float, default=60.0, help="HTTP timeout for --base-url")
     args = parser.parse_args()
     root = Path(args.root)
     state = json.loads((root / STATE_FILE).read_text(encoding="utf-8"))
     doc_of = {source: doc for doc, source in state["source_of"].items()}
 
-    from dotenv import dotenv_values
-
-    os.environ["DASHSCOPE_API_KEY"] = dotenv_values(args.env_file).get("DASHSCOPE_API_KEY") or ""
     from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
     from sai.models import embedding
-    from sai.models.routing import ModelRouter
+    from sai.models.embedding import OpenAICompatibleEmbedding
     from sai.runtime.hybrid_retriever import RELEVANCE_MIN, HybridRetriever
     from sai.runtime.knowledge_retriever import KnowledgeRetriever
     from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
 
-    embedder = embedding.from_router(ModelRouter())
+    if args.base_url:
+        if not (args.embedding_model and args.rerank_model and args.embedding_dim > 0):
+            raise SystemExit("--base-url needs --embedding-model, --rerank-model and --embedding-dim")
+        base = args.base_url.rstrip("/")
+        # Accept either .../v1 or a bare host; embeddings always under /v1/embeddings.
+        if base.endswith("/v1"):
+            embed_base = base
+            host_base = base[: -len("/v1")] or base
+        else:
+            embed_base = f"{base}/v1"
+            host_base = base
+        rerank_url = f"{host_base.rstrip('/')}{args.rerank_path}"
+        embedder = OpenAICompatibleEmbedding(
+            name="local_spike", base_url=embed_base, api_key=args.api_key,
+            embedding_model=args.embedding_model, dim=args.embedding_dim,
+            rerank_model=args.rerank_model, rerank_url=rerank_url, timeout=args.timeout_seconds,
+        )
+    else:
+        if not args.env_file:
+            raise SystemExit("give --env-file for cloud retrieval, or --base-url for a local spike")
+        from dotenv import dotenv_values
+        from sai.models.routing import ModelRouter
+
+        os.environ["DASHSCOPE_API_KEY"] = dotenv_values(args.env_file).get("DASHSCOPE_API_KEY") or ""
+        embedder = embedding.from_router(ModelRouter())
     if embedder is None:
         raise SystemExit("no embedding provider: check config/models.yaml retrieval and the key")
     lexical = KnowledgeRetriever(WorkspaceKnowledgeStore(persist_dir=root / "data" / "knowledge" / "workspace"))
