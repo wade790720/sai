@@ -1,0 +1,394 @@
+{
+ "v": 1,
+ "id": "ref_427ef9fce603e714",
+ "sources": [
+  {
+   "id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "content_hash": "42d8bbe1cab7cc194e5a1b7b2c780d587bb5621e72addc3379f52dce0f5ad941"
+  }
+ ],
+ "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+ "content_hash": "42d8bbe1cab7cc194e5a1b7b2c780d587bb5621e72addc3379f52dce0f5ad941",
+ "pipeline": "refine/1",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "chain": [
+  "qwen3.8-flash"
+ ],
+ "at": "2026-11-13T13:28:43+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "body": {
+  "paragraphs": [
+   {
+    "text": "我們建議在 2027 年 1 月推出「選書會員」。會員每月付 450 元，每月收到一本店主選的書和一張手寫選書卡。目標是第一年 180 位會員。這個方案不取代門市，而是把我們最強的能力——選書——直接賣出去。 [1]",
+    "citations": [
+     1
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "理由有三個： [2]",
+    "citations": [
+     2
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "- 門市營收連續三年下滑，靠更多活動已經救不回來。 - 熟客最常說的一句話是「你們選的書不會讓我失望」。 - 會員制讓現金流可以預測，對進貨和排班都有幫助。 [3]",
+    "citations": [
+     3
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "門市營收三年少了 71 萬元。活動營收增加了 18 萬元，但補不回門市的缺口。 [4]",
+    "citations": [
+     4
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "| 年度 | 門市營收（萬元） | 活動營收（萬元） | 合計（萬元） | |---|---|---|---| | 2023 | 412 | 38 | 450 | | 2024 | 377 | 51 | 428 | | 2025 | 341 | 56 | 397 | [5]",
+    "citations": [
+     5
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "我們在 2026 年 9 月請 212 位結帳的客人回答一題：「你今天為什麼來？」 [6]",
+    "citations": [
+     6
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "四成的客人是為了推薦而來。找特定書的客人只有一成，這部分我們本來就打不過網路書店。 [7]",
+    "citations": [
+     7
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "| 原因 | 人數 | 比例 | |---|---|---| | 想看店主推薦 | 87 | 41% | | 路過 | 64 | 30% | | 參加活動 | 38 | 18% | | 找特定的書 | 23 | 11% | [8]",
+    "citations": [
+     8
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "1. 每月一本書，由三位合夥人輪流選。 2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。 3. 門市購書九折。 4. 每季一次會員限定的讀書會。 [9]",
+    "citations": [
+     9
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "| 項目 | 每月成本（元） | |---|---| | 書（平均進價） | 245 | | 選書卡與包材 | 30 | | 寄送 | 65 | | 合計 | 340 | [10]",
+    "citations": [
+     10
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "會費 450 元，每位會員每月毛利 110 元。180 位會員一年毛利約 23.8 萬元。這筆錢不大，但它是固定的，而且會員來門市時還會買其他書。 [11]",
+    "citations": [
+     11
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "- 不做電子書會員。我們的強項是實體選書和手寫卡。 - 不讓會員自選書目。自選就變回一般網路書店。 - 第一年不擴大到其他城市。 [12]",
+    "citations": [
+     12
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "| 風險 | 可能性 | 處理方式 | |---|---|---| | 會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬 | | 合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿 | | 寄送破損 | 低 | 改用硬紙盒，成本已算進包材 | [13]",
+    "citations": [
+     13
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "最大的風險是時間。三位合夥人現在每週已經工作超過 55 小時。如果選書卡寫不出來，這個方案就沒有意義。 [14]",
+    "citations": [
+     14
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "- 2026 年 11 月：合夥人會議表決。 - 2026 年 12 月：開放預購，先向 600 位熟客名單發信。 - 2027 年 1 月：第一批會員收到書。 - 2027 年 6 月：檢討。會員少於 90 位就停止。 [15]",
+    "citations": [
+     15
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "1. 是否同意推出選書會員。 2. 會費定 450 元，還是先用 399 元的早鳥價。 3. 檢討門檻用 90 位會員是否合理。 [16]",
+    "citations": [
+     16
+    ],
+    "label": "ok",
+    "reason": null
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0002",
+   "text": "我們建議在 2027 年 1 月推出「選書會員」。會員每月付 450 元，每月收到一本店主選的書和一張手寫選書卡。目標是第一年 180 位會員。這個方案不取代門市，而是把我們最強的能力——選書——直接賣出去。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "我們建議在 2027 年 1 月推出「選書會員」。會員每月付 450 元，每月收到一本店主選的書和一張手寫選書卡。目標是第一年 180 位會員。這個方案不取代門市，而是把我們最強的能力——選書——直接賣出去",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0003",
+   "text": "理由有三個：",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "理由有三個",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0004",
+   "text": "- 門市營收連續三年下滑，靠更多活動已經救不回來。\n- 熟客最常說的一句話是「你們選的書不會讓我失望」。\n- 會員制讓現金流可以預測，對進貨和排班都有幫助。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "門市營收連續三年下滑，靠更多活動已經救不回來。\n- 熟客最常說的一句話是「你們選的書不會讓我失望」。\n- 會員制讓現金流可以預測，對進貨和排班都有幫助",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0007",
+   "text": "門市營收三年少了 71 萬元。活動營收增加了 18 萬元，但補不回門市的缺口。",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "門市營收三年少了 71 萬元。活動營收增加了 18 萬元，但補不回門市的缺口",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0006",
+   "text": "| 年度 | 門市營收（萬元） | 活動營收（萬元） | 合計（萬元） |\n|---|---|---|---|\n| 2023 | 412 | 38 | 450 |\n| 2024 | 377 | 51 | 428 |\n| 2025 | 341 | 56 | 397 |",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "年度 | 門市營收（萬元） | 活動營收（萬元） | 合計（萬元） |\n|---|---|---|---|\n| 2023 | 412 | 38 | 450 |\n| 2024 | 377 | 51 | 428 |\n| 2025 | 341 | 56 | 397",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0008",
+   "text": "我們在 2026 年 9 月請 212 位結帳的客人回答一題：「你今天為什麼來？」",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "我們在 2026 年 9 月請 212 位結帳的客人回答一題：「你今天為什麼來",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0010",
+   "text": "四成的客人是為了推薦而來。找特定書的客人只有一成，這部分我們本來就打不過網路書店。",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "四成的客人是為了推薦而來。找特定書的客人只有一成，這部分我們本來就打不過網路書店",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0009",
+   "text": "| 原因 | 人數 | 比例 |\n|---|---|---|\n| 想看店主推薦 | 87 | 41% |\n| 路過 | 64 | 30% |\n| 參加活動 | 38 | 18% |\n| 找特定的書 | 23 | 11% |",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "原因 | 人數 | 比例 |\n|---|---|---|\n| 想看店主推薦 | 87 | 41% |\n| 路過 | 64 | 30% |\n| 參加活動 | 38 | 18% |\n| 找特定的書 | 23 | 11",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0012",
+   "text": "1. 每月一本書，由三位合夥人輪流選。\n2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。\n3. 門市購書九折。\n4. 每季一次會員限定的讀書會。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "1. 每月一本書，由三位合夥人輪流選。\n2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。\n3. 門市購書九折。\n4. 每季一次會員限定的讀書會",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0013",
+   "text": "| 項目 | 每月成本（元） |\n|---|---|\n| 書（平均進價） | 245 |\n| 選書卡與包材 | 30 |\n| 寄送 | 65 |\n| 合計 | 340 |",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "項目 | 每月成本（元） |\n|---|---|\n| 書（平均進價） | 245 |\n| 選書卡與包材 | 30 |\n| 寄送 | 65 |\n| 合計 | 340",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0014",
+   "text": "會費 450 元，每位會員每月毛利 110 元。180 位會員一年毛利約 23.8 萬元。這筆錢不大，但它是固定的，而且會員來門市時還會買其他書。",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "會費 450 元，每位會員每月毛利 110 元。180 位會員一年毛利約 23.8 萬元。這筆錢不大，但它是固定的，而且會員來門市時還會買其他書",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0015",
+   "text": "- 不做電子書會員。我們的強項是實體選書和手寫卡。\n- 不讓會員自選書目。自選就變回一般網路書店。\n- 第一年不擴大到其他城市。",
+   "page": null,
+   "heading": "3.3 不做的事",
+   "quote": "不做電子書會員。我們的強項是實體選書和手寫卡。\n- 不讓會員自選書目。自選就變回一般網路書店。\n- 第一年不擴大到其他城市",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0016",
+   "text": "| 風險 | 可能性 | 處理方式 |\n|---|---|---|\n| 會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬 |\n| 合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿 |\n| 寄送破損 | 低 | 改用硬紙盒，成本已算進包材 |",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "風險 | 可能性 | 處理方式 |\n|---|---|---|\n| 會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬 |\n| 合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿 |\n| 寄送破損 | 低 | 改用硬紙盒，成本已算進包材",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0017",
+   "text": "最大的風險是時間。三位合夥人現在每週已經工作超過 55 小時。如果選書卡寫不出來，這個方案就沒有意義。",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "最大的風險是時間。三位合夥人現在每週已經工作超過 55 小時。如果選書卡寫不出來，這個方案就沒有意義",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0018",
+   "text": "- 2026 年 11 月：合夥人會議表決。\n- 2026 年 12 月：開放預購，先向 600 位熟客名單發信。\n- 2027 年 1 月：第一批會員收到書。\n- 2027 年 6 月：檢討。會員少於 90 位就停止。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "2026 年 11 月：合夥人會議表決。\n- 2026 年 12 月：開放預購，先向 600 位熟客名單發信。\n- 2027 年 1 月：第一批會員收到書。\n- 2027 年 6 月：檢討。會員少於 90 位就停止",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_bafcc2c43b1aa96bee59-0002",
+   "segment_id": "segment.0019",
+   "text": "1. 是否同意推出選書會員。\n2. 會費定 450 元，還是先用 399 元的早鳥價。\n3. 檢討門檻用 90 位會員是否合理。",
+   "page": null,
+   "heading": "六、需要決定的事",
+   "quote": "1. 是否同意推出選書會員。\n2. 會費定 450 元，還是先用 399 元的早鳥價。\n3. 檢討門檻用 90 位會員是否合理",
+   "ok": true,
+   "reason": null
+  }
+ ],
+ "omitted": [
+  {
+   "segment_id": "segment.0001",
+   "text": "日期：2026 年 10 月 20 日\n對象：書店合夥人三人\n狀態：定稿，待 11 月合夥人會議表決",
+   "page": null,
+   "heading": "策略備忘：從賣書到賣選書"
+  },
+  {
+   "segment_id": "segment.0005",
+   "text": "二、現況",
+   "page": null,
+   "heading": "二、現況"
+  },
+  {
+   "segment_id": "segment.0011",
+   "text": "三、方案內容",
+   "page": null,
+   "heading": "三、方案內容"
+  }
+ ],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 0,
+  "paragraphs": 16,
+  "references": 16,
+  "omitted": 3,
+  "insufficient": 0
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "prompt_tokens": 1552,
+    "total_tokens": 13932,
+    "completion_tokens": 12380,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "text_tokens": 1552
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 9757,
+     "text_tokens": 12380
+    }
+   },
+   "latency_ms": 183742.98669999553,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": false,
+  "call_timeout": 600.0,
+  "recorded": "added after the run from the command that made it"
+ }
+}

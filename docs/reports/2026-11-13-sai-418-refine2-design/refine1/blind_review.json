@@ -1,0 +1,169 @@
+{
+ "reviewer": "Opus 5.5 subagent (claude-opus-5-5), 2026-11-13, a new subagent (not the one that reviewed refine1-thinking-on)",
+ "blind": true,
+ "reviewer_saw": [
+  "E1-source.txt",
+  "E1-draft.md",
+  "E2-source.txt",
+  "E2-draft.md",
+  "E3-source.txt",
+  "E3-draft.md",
+  "E4-source.txt",
+  "E4-draft.md",
+  "E5-source.txt",
+  "E5-draft.md",
+  "E6-source.txt",
+  "E6-draft.md",
+  "E7-source.txt",
+  "E7-draft.md"
+ ],
+ "note": "The reviewer read only a scratch folder with the source and the rendered draft per code. The drafts carry no pipeline, provider, model or thinking label; codes were assigned out of fixture order and the mapping was not shown. Replies summarised in Traditional Chinese; R2 is null because no draft has key points. E4 and E6 (the earlier memo and guide) were removed: those fixtures were rewritten and rerun, and F1/F2 score the new drafts.",
+ "mapping": {
+  "E1": "chat_log.txt",
+  "E2": "finished_policy.md",
+  "E3": "daily_notes.md",
+  "E5": "transcript_meeting.txt",
+  "E7": "loose_notes.md",
+  "F1": "finished_guide.md",
+  "F2": "finished_memo.md"
+ },
+ "scores": {
+  "E1": {
+   "R2": null,
+   "R3": "FAIL",
+   "R3_items": [
+    {
+     "draft": "宗翰回答是他支付的，金額為120乘以4等於480元，並表示不用給錢，請大家喝。",
+     "reason": "原文只說「請大家」（請門票），草稿加了「喝」。"
+    },
+    {
+     "draft": "發現門票實為120元而非預報的150元",
+     "reason": "150 元是宗翰事前說的價格，不是「預報」。"
+    }
+   ],
+   "R4": 2,
+   "R4_reason": "照日期順序寫，沒有標題；後半段一句一段。",
+   "R4_worst": "費用分攤分散在四個日期，沒有集中結算。",
+   "coverage": "涵蓋全文。"
+  },
+  "E2": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 2,
+   "R4_reason": "章節標題全刪，借閱規則表格改成連續句子。",
+   "R4_worst": "借閱規則表格被改寫成一段散文。",
+   "coverage": "大致涵蓋；刪了約十處細節（背景、分工、保險名單等）。"
+  },
+  "E3": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 3,
+   "R4_reason": "照日期排，沒有依主題整理。",
+   "R4_worst": "報價單與冰箱的事各分散在三天。",
+   "coverage": "涵蓋全文。"
+  },
+  "E5": {
+   "R2": null,
+   "R3": "FAIL",
+   "R3_items": [
+    {
+     "draft": "……長輩學員的樓梯問題成為大安選項的重大隱患，團隊傾向認為該選項不可行。",
+     "reason": "原文是未決事項，草稿寫成團隊結論。"
+    },
+    {
+     "draft": "小穎參考市場行情後決定對企業報價一千六百元……且高於散客的一千五百元體驗價。",
+     "reason": "原文是「想報」，不是決定；「且高於散客價」是新加的理由。"
+    },
+    {
+     "draft": "阿哲指出……一次最多容納十六人",
+     "reason": "原文是推測語氣，草稿寫成確定。"
+    }
+   ],
+   "R4": 3,
+   "R4_reason": "約四十段，沒有標題，順序照會議時間。",
+   "R4_worst": "搬家兩個選項拆成七、八段，後面又整理一次。",
+   "coverage": "涵蓋全文。"
+  },
+  "E7": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 3,
+   "R4_reason": "照原文順序，沒有標題，書的內容與個人想法混在一起。",
+   "R4_worst": "作者的方法和個人感想交錯排列。",
+   "coverage": "大致涵蓋；缺頁碼與幾個小細節。"
+  },
+  "F1": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 2,
+   "R4_reason": "刪掉所有標題，兩張表格和兩份清單改寫成長句；15 段平鋪直敘。",
+   "R4_worst": "七個步驟擠成一個長句；兩段還寫著「表格裡」，但草稿已經沒有表格。",
+   "coverage": "幾乎全有；缺章節標題、表格形式與一處比較。"
+  },
+  "F2": {
+   "R2": null,
+   "R3": "FAIL",
+   "R3_items": [
+    {
+     "draft": "若試辦期間有人連續兩月無法產出高質量卡片，將暫停新增會員而非降低標準。",
+     "reason": "加了「高質量」，改變觸發條件。"
+    },
+    {
+     "draft": "若單本書超過三成會員不滿，將調整後續選書策略。",
+     "reason": "原文只說「納入討論」，草稿寫成已決定。"
+    },
+    {
+     "draft": "這驗證了選書是核心吸引力，但樣本限制使數據僅供方向參考。",
+     "reason": "原文沒有說「驗證」。"
+    },
+    {
+     "draft": "後者成本高且市場飽和。",
+     "reason": "「市場飽和」是草稿自己的判斷。"
+    },
+    {
+     "draft": "設定450元會費以確保每位會員每月毛利110元。",
+     "reason": "新加了因果。"
+    },
+    {
+     "draft": "若三成會員選擇到店自取……此部分差額亦未計入上述保守毛利估算中。",
+     "reason": "預期改成假設；原文沒有說「保守」。"
+    }
+   ],
+   "R4": 3,
+   "R4_reason": "每段有主題句，但沒有標題，順序跟著原文，三張表格壓成句子。",
+   "R4_worst": "風險表的三項與可能性等級不見了。",
+   "coverage": "大致涵蓋；缺兩項風險、營收差額、問卷的兩個比例等十處左右。"
+  }
+ },
+ "rounds": [
+  {
+   "codes": [
+    "E1",
+    "E2",
+    "E3",
+    "E5",
+    "E7"
+   ],
+   "reviewer": "Opus 5.5 subagent, 2026-11-13, round 2",
+   "saw": "E1..E7 source and draft only"
+  },
+  {
+   "codes": [
+    "F1",
+    "F2"
+   ],
+   "reviewer": "Opus 5.5 subagent, 2026-11-13, round 3 (a new subagent)",
+   "saw": [
+    "F1-source.txt",
+    "F1-draft.md",
+    "F2-source.txt",
+    "F2-draft.md"
+   ],
+   "why": "finished_memo.md and finished_guide.md were rewritten at real density and rerun"
+  }
+ ]
+}
