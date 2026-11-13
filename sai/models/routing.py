@@ -186,7 +186,9 @@ class ModelRouter:
         """Seconds for one library-purpose provider call, else None (keep adapter default).
 
         LIB-LIBRARY-TIMEOUT-001: config `library_call_timeout_seconds` (default 120).
-        Only LIBRARY_USES purposes (library, essence, reorg, …) get the floor; chat and
+        Only LIBRARY_USES purposes (library, essence, reorg, …) get the floor; growth
+        extraction (`knowledge_extraction`, conversation and source activation) gets
+        `growth_call_timeout_seconds` (default 180) and domain reports their own; chat and
         Settings「測試連線」keep each provider's own timeout_seconds.
         """
         from sai.models.provider_chain import routing_task_type
@@ -194,6 +196,9 @@ class ModelRouter:
         if task_type == "domain_report":
             # A report article is one long answer (up to 8,000 tokens); 120 s timed out on a real run.
             raw = self.config.get("domain_report_call_timeout_seconds", 300)
+        elif task_type == "knowledge_extraction":
+            # One growth call on a thinking model took about 96 s (4.5k answer tokens); 60 s voided every run.
+            raw = self.config.get("growth_call_timeout_seconds", 180)
         elif not task_type or routing_task_type(task_type) != "library":
             return None
         else:

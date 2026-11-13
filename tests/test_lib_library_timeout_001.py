@@ -92,3 +92,60 @@ def test_domain_report_calls_get_their_own_floor() -> None:
     r.generate_request(ModelRequest(prompt="hi"), task_type="domain_report", provider="qwen",
                        allow_fallback=False, only_providers=frozenset({"qwen"}))
     assert spy.timeouts == [300.0]
+
+
+class SlowThinker(CaptureTimeout):
+    """A thinking model that answers after 96 s (one measured qwen3.8-max growth call). No sleep."""
+
+    ANSWER_AFTER_S = 96.0
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.timeout = 60.0  # the adapter default: qwen timeout_seconds in config/models.yaml
+
+    def generate_request(self, req: ModelRequest, **kwargs: Any) -> ModelResponse:
+        self.timeouts.append(kwargs.get("timeout"))
+        waited = kwargs.get("timeout") or self.timeout
+        if waited < self.ANSWER_AFTER_S:
+            return ModelResponse(text="", provider=self.name, model=kwargs.get("model") or self.model,
+                                 status="error", error="timed out", error_code="TIMEOUT")
+        return ModelResponse(text="{}", provider=self.name, model=kwargs.get("model") or self.model,
+                             status="ok", latency_ms=self.ANSWER_AFTER_S * 1000)
+
+
+def _growth_router() -> tuple[ModelRouter, SlowThinker]:
+    r, _ = _router(routing_rules={"library": ["qwen", "mock"], "knowledge_extraction": ["qwen", "mock"],
+                                  "default": ["qwen", "mock"]})
+    slow = SlowThinker()
+    r.providers["qwen"] = slow
+    return r, slow
+
+
+@pytest.mark.parametrize("origin", ["CONVERSATION", "ACTIVATED_SOURCE"])
+@pytest.mark.parametrize("bound", [True, False])
+def test_growth_extraction_waits_for_a_thinking_model(origin: str, bound: bool) -> None:
+    # Source-activation growth (grant-bound) and conversation growth (bound to the answering
+    # provider) share one engine; a 96 s answer must not die at the 60 s chat timeout.
+    from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine
+
+    r, slow = _growth_router()
+    engine = KnowledgeGrowthEngine(None, router=r, provider="qwen" if bound else None,
+                                   models=["qwen-a"] if bound else None)
+    response = engine._extract(GrowthInput(origin=GrowthOrigin(origin), text="一段文字", reference="t1"), [])
+    assert slow.timeouts == [180.0]
+    assert response.status == "ok"
+
+
+def test_growth_floor_leaves_chat_and_library_alone() -> None:
+    r, _ = _growth_router()
+    assert r.library_call_timeout_seconds("knowledge_extraction") == 180.0
+    assert r.library_call_timeout_seconds("library") == 120.0
+    assert r.library_call_timeout_seconds("essence") == 120.0
+    # The chat answer keeps qwen's own 60 s.
+    assert r.library_call_timeout_seconds("default") is None
+    assert r.library_call_timeout_seconds("chat") is None
+    slow = SlowThinker()
+    r.providers["qwen"] = slow
+    r.generate_request(ModelRequest(prompt="hi"), task_type="default", provider="qwen",
+                       allow_fallback=False, only_providers=frozenset({"qwen"}))
+    assert slow.timeouts == [None] and slow.timeout == 60.0
