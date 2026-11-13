@@ -8,7 +8,8 @@
    "kind": "finished",
    "settings": {
     "thinking_off": true,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",
@@ -70,7 +71,8 @@
    "kind": "finished",
    "settings": {
     "thinking_off": true,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",
@@ -92,8 +94,8 @@
    "input_tokens": 2336,
    "output_tokens": 5035,
    "seconds": 63.0,
-   "units": 41,
-   "key_point_count": 5,
+   "units": 40,
+   "key_point_count": 4,
    "carried": 0,
    "insufficient": 0,
    "omitted": 0,
@@ -117,8 +119,8 @@
    },
    "R2_key_points": {
     "score": 2,
-    "count": 5,
-    "cited_ok": 5
+    "count": 4,
+    "cited_ok": 4
    },
    "R3_new_facts_script": {
     "pass": true,
@@ -132,7 +134,8 @@
    "kind": "finished",
    "settings": {
     "thinking_off": true,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",

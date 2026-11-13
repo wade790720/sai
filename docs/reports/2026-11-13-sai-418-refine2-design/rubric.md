@@ -25,8 +25,8 @@
 
 ## R1 結構保留（程式）
 
-- 來源的數法：從 Sai 存下的分段數，不從原始檔數。規則在 `sai/runtime/refine_structure.py` 的 `structure_counts`（SAI-419 從 `scripts/` 搬入產品程式）。
-- 稿子的數法：`refine/1` 把稿子正文（不含重點）轉成 markdown，再用同一套分段與同一個函式數。`refine/2` 用存下的 `structure.draft`，以區塊數（設計報告第三節）；轉成 markdown 的數字另記在 `markdown`，相鄰的兩個清單在 markdown 會算成一個。
+- 來源的數法：從 Sai 存下的分段數，不從原始檔數。規則在 `scripts/refine_structure.py` 的 `structure_counts`。
+- 稿子的數法：把稿子正文（不含重點）轉成 markdown，再用同一套分段與同一個函式數。
 - 通過條件：稿子的標題數、清單數、表格數，三項都不少於來源。
 - 雜亂來源的三項通常是 0，所以 R1 對它們幾乎一定通過。R1 是用來抓「完成的文件被打平」。
 

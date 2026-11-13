@@ -263,23 +263,57 @@ def _numeral_runs(text: str) -> set[str]:
     return runs
 
 
+#: Units and measure words a number can carry. Longest first, so 分鐘 is read before 分.
+_UNITS = sorted("""小時 分鐘 公斤 公克 公里 公尺 毫升 元 塊 萬 億 人 % ％ 年 月 日 天 週 周 個 次 位 份 歲 坪 頁 本 題 章
+台 張 度 倍 成 項 號 晚 帳 班 堂 杯 秒 分 克 名 件 種 段 行 遍""".split(), key=len, reverse=True)
+
+
+def _unit_pairs(text: str) -> set[tuple[str, str]]:
+    """(number, unit) for every number directly followed by a unit, spaces between ignored: 7200 元 → (7200, 元).
+    A number keeps an inner . or , between numerals (7.2, 1,205)."""
+    pairs: set[tuple[str, str]] = set()
+    i, n = 0, len(text)
+    while i < n:
+        if not numbers.is_numeral(text[i]):
+            i += 1
+            continue
+        j = i
+        while j < n and (numbers.is_numeral(text[j]) or (text[j] in ".," and j + 1 < n and numbers.is_numeral(text[j + 1])
+                                                         and j > i)):
+            j += 1
+        k = j
+        while k < n and text[k] in " 　":
+            k += 1
+        unit = next((u for u in _UNITS if text.startswith(u, k)), None)
+        if unit:
+            pairs.add((text[i:j], unit))
+        i = j
+    return pairs
+
+
 def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, Any]) -> None:
     """Second reading of a figure check that understand._cite failed, for a rearranged unit.
 
     understand's spans carry up to four words after a number (7200元全由其), so any rewording of those words fails
     the unit. Here every whole numeral run of the unit (7200; 5 is not 15; 百萬 is not 三百萬) must be among the
-    numeral runs of the source spans its quotes cover, all quotes together. The unit words after a number are no
-    longer compared. A quote that failed for any other reason stays failed; a stray numeral still fails."""
+    numeral runs of the source spans its quotes cover, all quotes together. A number the unit writes with a unit or
+    measure word right after it (7200 元) must appear with that same unit in the covered source text: 7200 人 for
+    7200元 fails. Other words after a number are not compared. A quote that failed for any other reason stays
+    failed; a stray numeral still fails."""
     held: set[str] = set()
+    held_pairs: set[tuple[str, str]] = set()
     for cite in checked:
         if not cite.get("quote") or not (cite.get("ok") or str(cite.get("reason") or "").startswith(_FIGURES)):
             continue
         seg_text = str(_field(by_id.get(str(cite.get("segment_id"))), "text") or "")
         covered = understand._source_range(seg_text, cite["quote"])
         if covered is not None:
-            held |= _numeral_runs(" ".join(numbers.spans_in(seg_text, *covered)))
+            spans = numbers.spans_in(seg_text, *covered)
+            held |= _numeral_runs(" ".join(spans))
+            # A separator no unit starts with, so a span never borrows the next span's first word as its unit.
+            held_pairs |= _unit_pairs("|".join(spans)) | _unit_pairs(seg_text[covered[0]:covered[1]])
     need = _numeral_runs(" ".join(numbers.tokens(text)))
-    if numbers.stray(text) or not need <= held:
+    if numbers.stray(text) or not need <= held or not _unit_pairs(text) <= held_pairs:
         return
     for cite in checked:
         if str(cite.get("reason") or "").startswith(_FIGURES):

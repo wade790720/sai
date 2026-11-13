@@ -376,6 +376,20 @@ def test_figure_check_compares_whole_numerals_not_the_words_after_them():
         assert refine._checked(wrong, cite, set(by_id), by_id)["label"] == "INSUFFICIENT", wrong
 
 
+def test_a_number_with_a_unit_keeps_that_unit():
+    by_id = {"segment.0001": {"id": "segment.0001", "text": "營地費用7200元全由宗翰先付，共15人報名，備註 42 號。"}}
+    cite = [{"segment_id": "segment.0001", "quote": "營地費用7200元全由宗翰先付，共15人報名，備註 42 號"}]
+
+    def label(text: str) -> str:
+        return refine._checked(text, cite, set(by_id), by_id)["label"]
+
+    assert label("營地費用 7200 元，由宗翰先墊。") == "SUPPORTED"  # same unit, space between
+    assert label("營地費用 7200人，由宗翰先墊。") == "INSUFFICIENT"  # 元 became 人
+    assert label("報名的有 5 人，由宗翰先墊。") == "INSUFFICIENT"  # 15 became 5
+    assert label("備註寫了 42，由宗翰先墊。") == "SUPPORTED"  # a bare number, no unit after it
+    assert refine._unit_pairs("7.2 題、1,205元、三小時") == {("7.2", "題"), ("1,205", "元"), ("三", "小時")}
+
+
 def test_prompt_asks_for_structure_key_points_first_and_holds_an_example():
     text = refine.system_prompt(3)
     assert "key_points come first" in text and "conclusion or decision first" in text

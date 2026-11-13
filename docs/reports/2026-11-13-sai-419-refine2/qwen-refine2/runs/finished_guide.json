@@ -46,17 +46,18 @@
  ],
  "calls": [],
  "ok": true,
- "source_id": "source.ingest.col_59e2a92305d493e7293b-0002",
+ "source_id": "source.ingest.col_bce7d9f3105454adfd09-0002",
  "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459",
  "pipeline": "refine/2",
  "sources": [
   {
-   "id": "source.ingest.col_59e2a92305d493e7293b-0002",
+   "id": "source.ingest.col_bce7d9f3105454adfd09-0002",
    "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459"
   }
  ],
  "eval": {
   "thinking_off": true,
-  "call_timeout": 120.0
+  "call_timeout": 120.0,
+  "replayed": true
  }
 }

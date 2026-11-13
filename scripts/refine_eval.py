@@ -247,6 +247,23 @@ class MockRouter:
                                usage={"input_tokens": 0, "output_tokens": 0})
 
 
+class ReplayRouter:
+    """No model. Answers each window with the model answer a run stored (answers/<fixture>.json), with its usage
+    and latency, so the product's checks can be run again on the same answers."""
+
+    def __init__(self, answers: list[dict[str, Any]]) -> None:
+        self.providers: dict[str, Any] = {}
+        self._by_part = {int(str(a.get("phase", "")).split(":")[-1]): a for a in answers
+                         if str(a.get("phase", "")).startswith("window:")}
+
+    def generate_request(self, request, **kw):
+        part = int(re.search(r"PART (\d+) OF", request.prompt).group(1)) - 1
+        row = self._by_part[part]
+        return SimpleNamespace(status="ok", text=row["text"], provider=kw.get("provider"),
+                               model=row.get("answered_model"), usage=row.get("usage"),
+                               latency_ms=row.get("latency_ms"))
+
+
 def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
     from sai.knowledge.ingestion.collection import CollectionService
     from sai.knowledge.library import Library
@@ -268,14 +285,14 @@ def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
 
 
 def run(out: Path, *, mock: bool, model: str, provider: str = "qwen", only: Optional[set[str]] = None,
-        rescore: bool = False, override: bool = False) -> dict[str, Any]:
+        rescore: bool = False, override: bool = False, replay: bool = False) -> dict[str, Any]:
     from sai.runtime import refine
 
     names = [n for n in KINDS if not only or n in only]
     work = Path(tempfile.mkdtemp(prefix="sai418-"))
     try:
         library, ids = ingest(work, names)
-        if mock or rescore:
+        if mock or rescore or replay:
             router, provider, models = MockRouter(), "mock", ["mock-a"]
         else:
             from sai.models.routing import ModelRouter
@@ -296,6 +313,16 @@ def run(out: Path, *, mock: bool, model: str, provider: str = "qwen", only: Opti
                 result = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
                 scores.update(pipeline=result.get("pipeline"), provider=result.get("provider"), model=result.get("model"),
                               mock=False)
+            elif replay:  # the stored answers through today's product checks; no model call
+                stored = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
+                path = out / "answers" / f"{stem}.json"
+                answers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+                result = refine.extract(library, ReplayRouter(answers), sid, provider=str(stored.get("provider") or ""),
+                                        models=list(stored.get("chain") or []), force=True,
+                                        override=bool(stored.get("override")))
+                result["eval"] = {**(stored.get("eval") or {}), "replayed": True}
+                scores.update(pipeline=result.get("pipeline"), provider=stored.get("provider") or scores["provider"],
+                              model=stored.get("model") or scores["model"], mock=False)
             else:
                 result = refine.extract(library, router, sid, provider=provider, models=models, force=True,
                                         override=override)
@@ -364,6 +391,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--provider", default="qwen", choices=PROVIDERS)
     parser.add_argument("--fixtures", type=Path, help="fixture folder (default tests/fixtures/refine); for an old run")
     parser.add_argument("--rescore", action="store_true", help="score DIR/runs/*.json again, no model call")
+    parser.add_argument("--replay", action="store_true",
+                        help="run DIR/answers through the product checks again (refine.extract), no model call")
     parser.add_argument("--override", action="store_true", help="「仍要提煉」: refine a source the gate would skip")
     parser.add_argument("--call-timeout", type=float, help="seconds per library call; only in the --spawn copy of config/")
     args = parser.parse_args(argv)
@@ -374,7 +403,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         global FIXTURES
         FIXTURES = args.fixtures.resolve()
     scores = run(args.out.resolve(), mock=args.mock, model=args.model, provider=args.provider, only=only,
-                 rescore=args.rescore, override=args.override)
+                 rescore=args.rescore, override=args.override, replay=args.replay)
     print(json.dumps({n: {k: s.get(k) for k in ("status", "windows", "calls", "errors")}
                       for n, s in scores["fixtures"].items()}, ensure_ascii=False, indent=1))
     return 0

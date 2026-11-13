@@ -8,7 +8,8 @@
    "kind": "messy",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",
@@ -70,7 +71,8 @@
    "kind": "messy",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",
@@ -132,7 +134,8 @@
    "kind": "messy",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",
@@ -194,7 +197,8 @@
    "kind": "messy",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": "SUCCEEDED",
    "pipeline": "refine/2",
@@ -256,7 +260,8 @@
    "kind": "finished",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": null,
    "pipeline": "refine/2",
@@ -307,7 +312,8 @@
    "kind": "finished",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": null,
    "pipeline": "refine/2",
@@ -358,7 +364,8 @@
    "kind": "finished",
    "settings": {
     "thinking_off": false,
-    "call_timeout": 120.0
+    "call_timeout": 120.0,
+    "replayed": true
    },
    "status": null,
    "pipeline": "refine/2",
