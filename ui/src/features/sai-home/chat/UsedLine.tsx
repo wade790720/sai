@@ -9,6 +9,7 @@ import { useHighlights } from '../highlight/HighlightStore'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { Feedback } from './Feedback'
 import { RelatedBlock } from './RelatedBlock'
+import { retrievalFallback } from '../../../lib/retrievalFallback'
 import { relateOf } from './relate'
 
 /** Workspace Knowledge citations, one per note. A link Sai read this turn
@@ -77,11 +78,17 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const discovery = Array.isArray(message.metadata?.discovery)
     ? (message.metadata.discovery as { source_id?: string; title?: string; domain?: string }[])
     : []
-  if (!highlights.length && !notes.length && !reads.length && !skills.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate) return null
+  const fallback = retrievalFallback(message.metadata?.retrieval)
+  if (!highlights.length && !notes.length && !reads.length && !skills.length && !aboutYou && !portrait && !message.run_id && !discovery.length && !relate && !fallback) return null
   const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
 
   return (
     <div className="sn-chat-used">
+      {fallback && (
+        <p className="sn-chat-retrieval-fallback" role="status" data-testid="retrieval-fallback" data-reason={fallback.reason}>
+          {t(`retrievalFallback.${fallback.reason}`)}
+        </p>
+      )}
       {relate && <RelatedBlock raw={message.metadata?.relate} />}
       {discovery.length > 0 && (
         <div className="sn-chat-used-row" data-testid="discovery">

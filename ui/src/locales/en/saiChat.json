@@ -73,6 +73,11 @@
     "maybe": "Maybe related",
     "portrait": "Used “As Sai knows you”"
   },
+  "retrievalFallback": {
+    "quota_exhausted": "This turn searched the Archive by words only, not by meaning. The embedding or ranking quota is used up. Check this service in Settings, or ask again after the quota returns.",
+    "missing_key": "This turn searched the Archive by words only, not by meaning. The embedding service has no usable key. Add the key in Settings, restart Sai, then ask again.",
+    "timeout": "This turn searched the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment."
+  },
   "switch": {
     "line": "{{from}}: {{reason}}. Switched to {{to}}",
     "QUOTA_EXHAUSTED": "quota used up",

@@ -84,6 +84,27 @@ describe('用語意找資料', () => {
     expect(q(el, 'open')).toBeNull()
   })
 
+  it.each([
+    ['quota_exhausted', '額度用完了', '到「設定」看這個服務'],
+    ['missing_key', '沒有可用的金鑰', '重新啟動 Sai'],
+    ['timeout', '超過 10 秒沒有回應', '稍後再問一次'],
+  ])('while the grant stays on, %s says the search used words, why, and what to do', async (reason, why, action) => {
+    const el = await draw([{ ...offer, grant, fallback: reason, index: { rows: 673, pending: 0 } }], [])
+    const line = q(el, 'fallback')
+    expect(line?.getAttribute('data-reason')).toBe(reason)
+    expect(line?.textContent).toContain('只用字面比對')
+    expect(line?.textContent).toContain(why)
+    expect(line?.textContent).toContain(action)
+    expect(line?.textContent).not.toContain(reason)
+    expect(q(el, 'on')?.textContent).toContain('已開啟')
+  })
+
+  it('a hybrid grant with no fallback adds no extra line', async () => {
+    const el = await draw([{ ...offer, grant, fallback: null, index: { rows: 673, pending: 0 } }], [])
+    expect(q(el, 'fallback')).toBeNull()
+    expect(q(el, 'on')?.textContent).toContain('已開啟')
+  })
+
   it('under a valid grant shows on, the expiry day, the use, and revokes through the route when turned off', async () => {
     const calls: Call[] = []
     const el = await draw([{ ...offer, grant, index: { rows: 673, pending: 0 } }, offer], calls)

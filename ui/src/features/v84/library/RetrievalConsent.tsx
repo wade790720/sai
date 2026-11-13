@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   RuntimeHttpError, runtimeLibraryGrantRevoke, runtimeLibraryRetrieval, runtimeLibraryRetrievalGrant, type LibraryRetrieval,
 } from '../../../lib/runtimeApi'
+import { asRetrievalFallback } from '../../../lib/retrievalFallback'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'provider_not_allowed']
@@ -65,6 +66,7 @@ export function RetrievalConsent() {
   const n = (value: number) => value.toLocaleString(i18n.language)
   const grant = preview?.grant ?? null
   const problem = preview?.problem ? (PROBLEMS.includes(preview.problem) ? preview.problem : 'other') : null
+  const fallback = asRetrievalFallback(preview?.fallback)
   const state = on ? 'on' : preview ? (problem ? 'lapsed' : 'off') : String(view)
 
   return (
@@ -83,6 +85,7 @@ export function RetrievalConsent() {
         </p>
         <p>{t('library.retrieval.notSent')}</p>
         <p data-testid="v85-retrieval-index">{t('library.retrieval.index', { rows: n(preview.index.rows), pending: n(preview.index.pending) })}</p>
+        {fallback && <p className="lerr" role="status" data-testid="v85-retrieval-fallback" data-reason={fallback}>{t(`library.retrieval.fallback.${fallback}`)}</p>}
         {problem && <p className="lerr" role="alert" data-testid="v85-retrieval-problem" data-problem={preview.problem}>{t(`library.retrieval.problem.${problem}`, { provider: preview.provider })}</p>}
         {on && grant && <>
           <p data-testid="v85-retrieval-on">{t('library.retrieval.on', {
