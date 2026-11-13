@@ -63,24 +63,32 @@ for (const text of ['- >     code', '- >	x', '1. >	quote', '* >	- a', '- >		deep
 }
 
 // Linear time, judged by growth (tests/timing.py on the runtime side): 8x the input must cost far under the
-// ~64x a quadratic scan costs. Process CPU time, best of 3 interleaved runs of at least 100 ms each, so a busy
-// machine does not decide the verdict; a fixed millisecond cap did. (Windows counts CPU time in ~16 ms steps,
-// hence 100 ms runs; the run length is set from the wall clock.)
+// ~64x a quadratic scan costs. Wall clock (performance.now): process.cpuUsage moves in ~16 ms steps on Windows and
+// read 0 for short batches. Each batch runs at least ~100 ms (the large input 1/8 as many calls); small and large
+// batches interleave, so a load spike hits both, and the best batch of each counts. At least 3 rounds; up to 7
+// while the ratio is still over the limit. Counting work instead does not fit: most of it is inside regex matchAll.
 const LINEAR_8X = 24
-const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000 }
 function growth(fn, small, large) {
-  let t0 = performance.now()
-  fn(small)
-  const calls = Math.max(1, Math.ceil(100 / Math.max(performance.now() - t0, 0.01)))
+  let calls = 1
+  let ms = 0
+  for (;;) {
+    const t0 = performance.now()
+    for (let c = 0; c < calls; c++) fn(small)
+    ms = performance.now() - t0
+    if (ms >= 25) break
+    calls *= 2
+  }
+  calls = Math.ceil((calls * 100) / ms)
+  const runs = [[small, calls], [large, Math.ceil(calls / 8)]]
   const best = [Infinity, Infinity]
-  for (let r = 0; r < 3; r++) {
-    for (const [k, arg] of [small, large].entries()) {
-      t0 = cpuMs()
-      for (let c = 0; c < calls; c++) fn(arg)
-      best[k] = Math.min(best[k], (cpuMs() - t0) / calls)
+  for (let r = 0; r < 7 && (r < 3 || best[1] / best[0] >= LINEAR_8X); r++) {
+    for (const [k, [arg, n]] of runs.entries()) {
+      const t0 = performance.now()
+      for (let c = 0; c < n; c++) fn(arg)
+      best[k] = Math.min(best[k], (performance.now() - t0) / n)
     }
   }
-  return { ratio: best[1] / Math.max(best[0], 1e-3), small: best[0], large: best[1] }
+  return { ratio: best[1] / best[0], small: best[0], large: best[1] }
 }
 const pathological = (N) => ({
   'distinct unmatched tick runs': Array.from({ length: Math.floor(Math.sqrt(2 * N)) + 1 }, (_, k) => '`'.repeat(k + 1) + 'a').join(''),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+import timeit
 
 import pytest
 
@@ -64,6 +65,9 @@ def test_status_answers_at_once_while_probes_sleep():
         for _, p in slow:
             assert p.entered.wait(10), "the probes do not run in parallel"
         assert not any(p.done.is_set() for _, p in slow)
+        # A gate cannot see a fixed delay inside status itself. The probes are in flight, so these calls start no
+        # new ones; the best of 5 is far under 0.2 s even on a busy machine.
+        assert min(timeit.repeat(core.safe_status, number=1, repeat=5)) < 0.2
     finally:
         gate.set()
     for _, p in slow:

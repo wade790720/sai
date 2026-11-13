@@ -146,19 +146,20 @@ def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
     concepts = _starters(800)
     for cached in (numbers._analyse, numbers._spans, understand._norm_name):
         cached.cache_clear()
+    texts = len({c["name"] for c in concepts} | {c["definition"] for c in concepts})
     reads = {"scan": 0, "normalize": 0}
 
     def counted(name, fn):
         def wrapper(*a, **k):
             reads[name] += 1
+            # Fail at the first read too many: a lost cache would otherwise run for many minutes first.
+            assert reads[name] <= texts, f"{name} read more than {texts} texts: the cache is lost"
             return fn(*a, **k)
         return wrapper
 
     monkeypatch.setattr(numbers, "_scan", counted("scan", numbers._scan))
     monkeypatch.setattr(grounding, "normalize", counted("normalize", grounding.normalize))
     assert len(_merge(concepts, understand._concepts_fit)) == 800
-    texts = len({c["name"] for c in concepts} | {c["definition"] for c in concepts})
-    assert reads["scan"] <= texts and reads["normalize"] <= texts, reads
 
 
 def test_a_merge_pair_check_costs_a_few_cache_lookups():
