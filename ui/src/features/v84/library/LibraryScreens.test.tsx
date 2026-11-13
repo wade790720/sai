@@ -12,7 +12,7 @@ import type { EssenceResult } from '../../../lib/runtimeApi'
 import type { LibraryJob, LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import { ShowMockContext } from '../mock'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
-import { routeKey, type LibraryRoute } from './model'
+import { UNPLACED_KEY, routeKey, type LibraryRoute } from './model'
 import type { LibraryStore } from './useLibraryData'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -261,6 +261,36 @@ describe('library home', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 260)) })
     expect(calls.some((c) => c.url.includes('/v1/library/sources?q=Workspace'))).toBe(true)
     expect(el.querySelector('[data-testid="v85-lib-search-meta"]')?.textContent).toBe('找到 1 份 · 已用同義詞擴展搜尋：Workspace → 工作區')
+  })
+})
+
+describe('未歸屬 region page', () => {
+  it('offers 整理檔案庫 when no suggestion waits, and it opens the organise screen', async () => {
+    stub([])
+    const el = await draw({ view: 'shelf', shelf: UNPLACED_KEY }, store())
+    expect(el.querySelector('[data-testid="v85-lib-region-page"]')?.getAttribute('data-region-id')).toBe('')
+    const action = el.querySelector<HTMLElement>('[data-testid="v85-region-reorg-open"]')
+    expect(action?.textContent).toBe('整理檔案庫')
+    const routed: string[] = []
+    const onClick = (e: Event) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (go) routed.push(go) }
+    document.addEventListener('click', onClick)
+    await click(action)
+    document.removeEventListener('click', onClick)
+    expect(routed).toEqual(['doc:reorg'])
+  })
+
+  it('has no 整理檔案庫 while a suggestion waits, with no 未歸屬 source, or on a region page', async () => {
+    stub([])
+    let el = await draw({ view: 'shelf', shelf: UNPLACED_KEY }, store({ proposals: [{ id: 'p1' } as LibraryProposal] }))
+    expect(el.querySelector('[data-testid="v85-lib-region-page"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-region-reorg-open"]')).toBeNull()
+    act(() => root?.unmount()); host?.remove()
+    el = await draw({ view: 'shelf', shelf: UNPLACED_KEY }, store({ tree: { ...tree, unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: sources.slice(0, 2) }))
+    expect(el.querySelector('[data-testid="v85-lib-region-page"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-region-reorg-open"]')).toBeNull()
+    act(() => root?.unmount()); host?.remove()
+    el = await draw({ view: 'shelf', shelf: KEY }, store())
+    expect(el.querySelector('[data-testid="v85-region-reorg-open"]')).toBeNull()
   })
 })
 

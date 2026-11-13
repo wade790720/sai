@@ -62,6 +62,8 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
     crumbs: () => [],
     palette: () => [],
     staged: () => 0,
+    proposals: () => 0,
+    reorgLabel: () => '整理檔案庫',
   },
   self: { mount: () => undefined },
   you: [],
@@ -405,6 +407,35 @@ describe('Library regions on the star map', () => {
     root.querySelector<HTMLButtonElement>('#v84back')?.click()
     for (let i = 0; i < 40 && mountedShelf() !== 'dom_sai'; i++) await new Promise((r) => setTimeout(r, 50))
     expect(mounted).toEqual({ view: 'shelf', shelf: 'dom_sai' })
+  })
+
+  it('offers 整理檔案庫 on the 未歸屬 panel when no suggestion waits, and it opens the organise screen', async () => {
+    const h = start({ domains: mapSkeleton([], saiTree, null, '未歸屬') })
+    await h.go('district:r_1')
+    await settle()
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('未歸屬')
+    const action = root.querySelector<HTMLElement>('#mapside [data-go="doc:reorg"]')
+    expect(action?.textContent).toBe('整理檔案庫→')
+    action?.click()
+    for (let i = 0; i < 40 && mounted?.view !== 'reorg'; i++) await new Promise((r) => setTimeout(r, 50))
+    expect(mounted).toEqual({ view: 'reorg', shelf: null })
+  })
+
+  it('has no 整理檔案庫 on 未歸屬 while a suggestion waits, nor on a region panel', async () => {
+    let waiting = 1
+    const h = start({ domains: mapSkeleton([], saiTree, null, '未歸屬'), library: { ...adapter().library, proposals: () => waiting } })
+    await h.go('district:r_1')
+    await settle()
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('未歸屬')
+    expect(root.querySelector('#mapside [data-go="shelf:unplaced"]')).toBeTruthy()
+    expect(root.querySelector('#mapside [data-go="doc:reorg"]')).toBeNull()
+    waiting = 0
+    h.redrawTimeline()
+    expect(root.querySelector('#mapside [data-go="doc:reorg"]')).toBeTruthy()
+    await h.go('district:r_0')
+    await settle()
+    expect(root.querySelector('#mapside h2')?.textContent).toBe('Sai')
+    expect(root.querySelector('#mapside [data-go="doc:reorg"]')).toBeNull()
   })
 
   it('keeps the empty state when the library and the concepts are both empty', async () => {

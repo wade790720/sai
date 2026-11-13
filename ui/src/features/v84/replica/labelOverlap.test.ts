@@ -17,7 +17,7 @@ const adapter = (domains: ReplicaAdapter['domains'], you: YouClaim[] = []): Repl
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0 },
+  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫' },
   self: { mount: () => undefined },
   you,
   together: null,

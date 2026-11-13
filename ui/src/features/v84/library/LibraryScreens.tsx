@@ -305,6 +305,8 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
       {place.region && atlas.has(place.region.id) && <div className="libacts"><button type="button" className="lnk" data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</button></div>}
       {place.region && <Essence regionId={place.region.id} count={list.length} ctx={ctx} />}
       {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
+      {/* Pending suggestions already lead to the organise screen through 「需要你」. */}
+      {!place.region && list.length > 0 && lib.proposals.length === 0 && <div className="libacts"><button type="button" className="lnk" data-testid="v85-region-reorg-open" data-go="doc:reorg">{t('library.reorg')}</button></div>}
       {!place.region && <p className="why" data-testid="v85-unplaced-no-record">{t('library.region.unplacedNoRecord')}</p>}
       <section className="sec" data-n="lsrcs">
         <h3>{t('library.region.sourcesHeading')}</h3>
