@@ -432,12 +432,14 @@ def _write_refined(library: Any, source_ids: list[str], moments: list[datetime])
         old = made % 5 == 4
         content_hash = "fixture-older-text" if old else library.content_hash(sid)
         result = {
-            "v": 1, "id": refine._new_id(sid, content_hash), "sources": [{"id": sid, "content_hash": content_hash}],
+            "v": 2, "id": refine._new_id(sid, content_hash), "sources": [{"id": sid, "content_hash": content_hash}],
             "source_id": sid, "content_hash": content_hash, "pipeline": refine.PIPELINE_VERSION, "provider": None,
             "model": FIXTURE_MODEL, "chain": [FIXTURE_MODEL], "at": refine._now(), "status": "SUCCEEDED", "ok": True,
             "error": None, "partial": False, "windows_failed": [],
-            "body": {"paragraphs": [{"text": f"測試提煉稿 {i}：這份來源的重點。", "citations": [], "label": "ok"}]},
-            "editor_notes": {"status": "empty"}, "references": [], "omitted": [], "counts": {"paragraphs": 1}, "calls": 0,
+            "mode": "rebuild", "key_points": [],
+            "body": {"sections": [{"heading": None, "blocks": [
+                {"kind": "paragraph", "text": f"測試提煉稿 {i}：這份來源的重點。", "citations": [], "label": "ok"}]}]},
+            "editor_notes": {"status": "empty"}, "references": [], "omitted": [], "counts": {"sections": 1, "units": 1}, "calls": [],
         }
         refine._append(library, {"type": "result", "source_id": sid, "content_hash": content_hash,
                                  "pipeline": refine.PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})

@@ -229,7 +229,8 @@ def _marked(marker: str) -> RefineRouter:
     def wrapped(request, **kw):
         response = real(request, **kw)
         data = json.loads(response.text)
-        data["paragraphs"][0]["text"] = marker + data["paragraphs"][0]["text"]
+        block = data["sections"][0]["blocks"][0]
+        block["text"] = marker + block["text"]
         response.text = json.dumps(data)
         return response
 
@@ -253,9 +254,9 @@ def test_two_refines_in_the_same_second_share_one_id(tmp_path: Path, monkeypatch
     assert first["ok"] and second["ok"] and first["id"] == second["id"]
     same = [row for row in _result_rows(world.refined_path) if row["id"] == first["id"]]
     assert len(same) == 2
-    assert same[0]["body"]["paragraphs"][0]["text"].startswith("EARLY ")
-    assert same[1]["body"]["paragraphs"][0]["text"].startswith("LATER ")
-    assert refine.by_id(world.library, first["id"])["body"]["paragraphs"][0]["text"].startswith("LATER ")
+    assert same[0]["body"]["sections"][0]["blocks"][0]["text"].startswith("EARLY ")
+    assert same[1]["body"]["sections"][0]["blocks"][0]["text"].startswith("LATER ")
+    assert refine.by_id(world.library, first["id"])["body"]["sections"][0]["blocks"][0]["text"].startswith("LATER ")
     assert refine.by_id(world.library, world.refined_id)["id"] == world.refined_id
 
 

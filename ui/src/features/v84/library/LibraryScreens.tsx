@@ -8,7 +8,7 @@ import {
   runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
   runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
-  type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type ReorgPreview,
+  type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type RefinedParagraph, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
@@ -503,6 +503,8 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [refineBusy, setRefineBusy] = useState(false)
   const [refineError, setRefineError] = useState<string | null>(null)
   const [refineAgree, setRefineAgree] = useState(false)
+  // 「仍要提煉」: the person overrides the clear-structure default; the consent then names the full call count.
+  const [refineOverride, setRefineOverride] = useState(false)
   // Delete: the impact preview is read first; nothing is written until the Owner confirms.
   const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -675,7 +677,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</button>
         <button type="button" className="opt" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</button>
         <button type="button" className="opt" data-testid="v85-refine-open" disabled={refineBusy}
-          onClick={() => { setRefineOpen(true); setRefineAgree(false); setRefineError(null) }}>{t('library.src.refine')}</button>
+          onClick={() => { setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false) }}>{t('library.src.refine')}</button>
         {refineResult && !refineResult.stale && (
           <button type="button" className="opt" data-testid="v85-open-refined" data-go={`refined:${refineResult.id}`}>{t('library.src.openRefined')}</button>
         )}
@@ -701,13 +703,34 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       )}
       {deleteFailed && <p className="lerr" role="alert">{t('library.src.deleteFailed')}</p>}
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
-      {refineOpen && refinePreview && (
+      {refineOpen && refinePreview && refinePreview.mode === 'skipped' && !refineOverride && (
+        <section className="lconsent" data-testid="v85-refine-skip">
+          <h4>{t('library.src.refineSkipTitle')}</h4>
+          <p>{t('library.src.refineSkipWhy', {
+            headings: refinePreview.rule?.headings ?? 0,
+            tables: refinePreview.rule?.tables ?? 0,
+            chars: refinePreview.rule?.chars ?? 0,
+          })}</p>
+          <h4>{t('library.src.outline')}</h4>
+          <ol className="lrev" data-testid="v85-refine-outline">
+            {(refinePreview.outline ?? []).map((o) => <li key={o.segment_id} data-segment-id={o.segment_id}><span>{o.text}</span></li>)}
+          </ol>
+          <p>{t('library.src.refineOverrideNote')}</p>
+          <div className="opts">
+            <button type="button" className="opt" data-testid="v85-refine-override"
+              disabled={!refinePreview.provider || !refinePreview.windows}
+              onClick={() => { setRefineOverride(true); setRefineAgree(false); setRefineError(null) }}>{t('library.src.refineOverride')}</button>
+            <button type="button" className="opt quiet" onClick={() => setRefineOpen(false)}>{t('library.cancel')}</button>
+          </div>
+        </section>
+      )}
+      {refineOpen && refinePreview && (refinePreview.mode !== 'skipped' || refineOverride) && (
         <div className="lconsent" data-testid="v85-refine-consent">
           <p>{t('library.src.refineConsent', {
             title: refinePreview.title || page.title,
             provider: refinePreview.provider || '—',
             chain: (refinePreview.chain || []).join(t('library.listSep')) || (refinePreview.model || '—'),
-            calls: refinePreview.calls,
+            calls: refineOverride ? refinePreview.override_calls ?? refinePreview.windows : refinePreview.calls,
           })}</p>
           <label className="tg">
             <input type="checkbox" checked={refineAgree} onChange={(e) => setRefineAgree(e.target.checked)} data-testid="v85-refine-agree" />
@@ -715,12 +738,20 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           </label>
           {refineError && <p className="lerr" role="alert">{t(`library.src.refineError.${refineError}`, { defaultValue: t('library.src.refineFailed') })}</p>}
           <div className="opts">
-            <button type="button" className="opt pri" data-testid="v85-refine-send" disabled={!refineAgree || refineBusy || !refinePreview.ok}
+            <button type="button" className="opt pri" data-testid="v85-refine-send"
+              disabled={!refineAgree || refineBusy || !(refineOverride ? refinePreview.provider && refinePreview.windows : refinePreview.ok)}
               onClick={() => {
                 if (!id || !refinePreview) return
                 setRefineBusy(true); setRefineError(null)
-                void runtimeLibraryRefine(id, refinePreview).then((doc) => {
-                  setRefineResult(doc); setRefineOpen(false); setRefineBusy(false); lib.refresh()
+                void runtimeLibraryRefine(id, refinePreview, refineOverride).then((doc) => {
+                  setRefineBusy(false)
+                  // A skip reply makes no draft: the skip panel stays, with what the server just reported.
+                  if (doc.mode === 'skipped') {
+                    setRefinePreview({ ...refinePreview, mode: 'skipped', calls: 0, override_calls: refinePreview.windows, rule: doc.rule, outline: doc.outline })
+                    setRefineOverride(false)
+                    return
+                  }
+                  setRefineResult(doc); setRefineOpen(false); lib.refresh()
                 }, (err) => {
                   const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'
                   setRefineError(code); setRefineBusy(false)
@@ -851,9 +882,22 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
 
   const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
-  const paras = doc.body?.paragraphs ?? []
+  const sections = doc.body?.sections ?? []
+  const paras = doc.body?.paragraphs ?? []  // a refine/1 draft (stale) still reads
+  const points = doc.key_points ?? []
   const refs = doc.references ?? []
   const omitted = doc.omitted ?? []
+  const cite = (n: number) => (
+    <button key={`c${n}`} type="button" className="lnk" data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</button>
+  )
+  const marked = (text: string) => text.split(/(\[\d+\])/g).map((part, j) => {
+    const m = /^\[(\d+)\]$/.exec(part)
+    return m ? <span key={j}>{cite(Number(m[1]))}</span> : <span key={j}>{part}</span>
+  })
+  const insuf = (label?: string) => label === 'INSUFFICIENT' && <em> {t('library.src.insufficient')}</em>
+  const unit = (u: RefinedParagraph, key: number) => (
+    <li key={key} className={u.label === 'INSUFFICIENT' ? 'insuf' : undefined}>{u.text} {u.citations.map(cite)}{insuf(u.label)}</li>
+  )
 
   return (
     <div data-testid="v85-refined-page" data-refined-id={doc.id}>
@@ -871,21 +915,46 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           </button>
         )}
       </div>
+      {points.length > 0 && (
+        <section className="sec" data-testid="v85-refined-points">
+          <h3>{t('library.src.keyPoints')}</h3>
+          <ul className="rlist">{points.map(unit)}</ul>
+        </section>
+      )}
       <section className="sec" data-testid="v85-refined-body">
         <h3>{t('library.src.refinedBody')}</h3>
-        {paras.map((p, i) => (
-          <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>
-            {p.text.split(/(\[\d+\])/g).map((part, j) => {
-              const m = /^\[(\d+)\]$/.exec(part)
-              if (!m) return <span key={j}>{part}</span>
-              const n = Number(m[1])
-              return (
-                <button key={j} type="button" className="lnk" data-testid={`v85-cite-${n}`}
-                  onClick={() => setOpenRef(n)}>{part}</button>
-              )
+        {!sections.length && !paras.length && <p className="lnone">{t('library.src.refinedEmpty')}</p>}
+        {sections.map((s, i) => (
+          <div key={i} className="rsec" data-testid="v85-refined-section">
+            {s.heading && <h4>{s.heading}{insuf(s.label)}</h4>}
+            {s.blocks.map((b, j) => {
+              if (b.kind === 'list') {
+                const items = b.items.map(unit)
+                return b.ordered
+                  ? <ol key={j} className="rlist" data-testid="v85-refined-list">{items}</ol>
+                  : <ul key={j} className="rlist" data-testid="v85-refined-list">{items}</ul>
+              }
+              if (b.kind === 'table') {
+                const row = (r: (typeof b.rows)[number], k: number, Cell: 'th' | 'td') => (
+                  <tr key={k} className={r.label === 'INSUFFICIENT' ? 'insuf' : undefined}>
+                    {r.cells.map((c, x) => <Cell key={x}>{c}{x === r.cells.length - 1 && <> {r.citations.map(cite)}{insuf(r.label)}</>}</Cell>)}
+                  </tr>
+                )
+                return (
+                  <div key={j} className="rtable">
+                    <table data-testid="v85-refined-table">
+                      {b.header_rows > 0 && <thead>{b.rows.slice(0, b.header_rows).map((r, k) => row(r, k, 'th'))}</thead>}
+                      <tbody>{b.rows.slice(b.header_rows).map((r, k) => row(r, k, 'td'))}</tbody>
+                    </table>
+                  </div>
+                )
+              }
+              return <p key={j} className={b.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(b.text)}{insuf(b.label)}</p>
             })}
-            {p.label === 'INSUFFICIENT' && <em> {t('library.src.insufficient')}</em>}
-          </p>
+          </div>
+        ))}
+        {paras.map((p, i) => (
+          <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(p.text)}{insuf(p.label)}</p>
         ))}
       </section>
       <section className="sec" data-testid="v85-refined-notes">

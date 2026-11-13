@@ -49,7 +49,33 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob } = {}) {
+// A refine/2 draft with every block kind; the sparse and empty tests thin it out.
+const HEAVY = {
+  v: 2, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/2', mode: 'rebuild',
+  provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED',
+  key_points: [
+    { text: '重點一。', citations: [1], label: 'ok' },
+    { text: '重點二。', citations: [2], label: 'ok' },
+    { text: '重點三。', citations: [3], label: 'INSUFFICIENT', reason: 'figures not in the source text: 9' },
+  ],
+  body: { sections: [
+    { heading: '現況', heading_from: 'editor', blocks: [
+      { kind: 'paragraph', text: '重排後的一句。[1]', citations: [1], label: 'ok' },
+      { kind: 'list', ordered: false, items: [{ text: '清單一項', citations: [2], label: 'ok' }, { text: '清單二項', citations: [2], label: 'ok' }] },
+    ] },
+    { heading: '數字', heading_from: 'source', blocks: [
+      { kind: 'table', header_rows: 1, rows: [
+        { cells: ['年度', '合計'], citations: [3], label: 'ok' },
+        { cells: ['2023', '450'], citations: [3], label: 'ok' },
+      ] },
+    ] },
+  ] },
+  editor_notes: { status: 'empty' },
+  references: [1, 2, 3].map((n) => ({ n, source_id: 'a', segment_id: `segment.000${n}`, text: `原文 ${n}` })),
+  omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
+}
+
+function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown> } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -83,14 +109,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
     if (url.includes('/v1/library/refined/')) {
       return json({
         ok: true,
-        refined: {
-          v: 1, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/1',
-          provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED',
-          body: { paragraphs: [{ text: '重排後的一句。[1]', citations: [1], label: 'ok' }] },
-          editor_notes: { status: 'empty' },
-          references: [{ n: 1, source_id: 'a', segment_id: 'segment.0001', text: '開頭' }],
-          omitted: [{ segment_id: 'segment.0002', text: '省略的一段' }],
-        },
+        refined: opts.refined ?? HEAVY,
       })
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'GET') {
@@ -99,20 +118,14 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
         preview: {
           ok: true, purpose: 'library_refine', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'],
           source_id: 'a', title: 'SPEC.yaml', content_hash: 'h1', windows: 1, chars: 40, calls: 1,
-          scope: 'scope-a', sources: [{ id: 'a', content_hash: 'h1' }],
+          scope: 'scope-a', sources: [{ id: 'a', content_hash: 'h1' }], mode: 'rebuild',
+          ...opts.refinePreview,
         },
         result: null,
       })
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'POST') {
-      return json({
-        v: 1, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/1',
-        provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED', ok: true,
-        body: { paragraphs: [{ text: '重排後的一句。[1]', citations: [1], label: 'ok' }] },
-        editor_notes: { status: 'empty' },
-        references: [{ n: 1, source_id: 'a', segment_id: 'segment.0001', text: '開頭' }],
-        omitted: [],
-      })
+      return json({ ...HEAVY, ok: true, omitted: [] })
     }
     if (url.endsWith('/delete')) {
       return json(method === 'POST'
@@ -493,6 +506,34 @@ describe('source page', () => {
     expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', provider: 'qwen' } })
     expect(el.querySelector('[data-testid="v85-open-refined"]')?.getAttribute('data-go')).toBe('refined:ref_1')
   })
+
+  it('skips a source with clear structure: plain reason, its outline, and 仍要提煉 with the call count', async () => {
+    const calls: Call[] = []
+    stub(calls, { refinePreview: {
+      mode: 'skipped', calls: 0, override_calls: 2, windows: 2,
+      rule: { headings: 12, tables: 4, chars: 2869, sections_per_1k: 5.58 },
+      outline: [{ text: '一、結論先講', segment_id: 'segment.0002' }, { text: '二、現況', segment_id: 'segment.0005' }],
+    } })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    const skip = el.querySelector('[data-testid="v85-refine-skip"]')
+    expect(skip?.textContent).toContain('這份來源不需要提煉')
+    expect(skip?.textContent).toContain('12 個標題、4 個表格')
+    expect([...el.querySelectorAll('[data-testid="v85-refine-outline"] li')].map((li) => li.getAttribute('data-segment-id')))
+      .toEqual(['segment.0002', 'segment.0005'])
+    expect(el.querySelector('[data-testid="v85-refine-consent"]')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/refine'))).toBe(false)
+    const override = el.querySelector('[data-testid="v85-refine-override"]')
+    expect(override?.textContent).toBe('仍要提煉')
+    await click(override)
+    expect(el.querySelector('[data-testid="v85-refine-consent"]')?.textContent).toContain('最多呼叫 2 次')
+    await act(async () => { el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!.click() })
+    await click(el.querySelector('[data-testid="v85-refine-send"]'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    const post = calls.find((c) => c.method === 'POST' && c.url.includes('/refine'))
+    expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', override: true, calls: 2 } })
+  })
 })
 
 describe('deleting a source', () => {
@@ -542,15 +583,50 @@ describe('deleting a source', () => {
 })
 
 describe('refined page', () => {
-  it('shows body citations, empty editor notes, omitted segments and 看原文', async () => {
-    stub([])
+  async function page(refined?: Record<string, unknown>) {
+    stub([], { refined })
     const el = await draw({ view: 'refined', refined: 'ref_1' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    return el
+  }
+
+  it('heavy: shows key points, section headings, a list and a table, each unit cited', async () => {
+    const el = await page()
     expect(el.querySelector('[data-testid="v85-refined-page"]')).toBeTruthy()
+    const points = el.querySelector('[data-testid="v85-refined-points"]')
+    expect(points?.querySelector('h3')?.textContent).toBe('重點')
+    expect(points?.querySelectorAll('li').length).toBe(3)
+    expect(points?.textContent).toContain('證據不足')
+    const headings = [...el.querySelectorAll('[data-testid="v85-refined-section"] h4')].map((h) => h.textContent)
+    expect(headings).toEqual(['現況', '數字'])
     expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('重排後的一句')
+    expect(el.querySelectorAll('[data-testid="v85-refined-list"] li').length).toBe(2)
+    const table = el.querySelector('[data-testid="v85-refined-table"]')
+    expect([...table!.querySelectorAll('th')].map((c) => c.textContent?.trim())).toEqual(['年度', '合計 [3]'])
+    expect(table?.querySelectorAll('tbody tr').length).toBe(1)
     expect(el.querySelector('[data-testid="v85-refined-notes"]')?.textContent).toContain('還沒有補充')
     expect(el.querySelector('[data-testid="v85-refined-omitted"]')?.textContent).toContain('省略的一段')
     expect(el.querySelector('[data-testid="v85-refined-see-original"]')?.getAttribute('data-go')).toBe('src:a')
+  })
+
+  it('sparse: one paragraph, no key points section, no omitted', async () => {
+    const el = await page({ ...HEAVY, key_points: [], omitted: [],
+      body: { sections: [{ heading: null, blocks: [{ kind: 'paragraph', text: '只有一句。[1]', citations: [1], label: 'ok' }] }] } })
+    expect(el.querySelector('[data-testid="v85-refined-points"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-refined-section"] h4')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('只有一句')
+    expect(el.querySelector('[data-testid="v85-refined-omitted"]')?.textContent).toContain('沒有省略的段落')
+  })
+
+  it('empty: says the draft has no body', async () => {
+    const el = await page({ ...HEAVY, key_points: [], body: { sections: [] }, references: [], omitted: [] })
+    expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('這份提煉稿沒有正文。')
+  })
+
+  it('an old refine/1 draft still reads its paragraphs', async () => {
+    const el = await page({ ...HEAVY, v: 1, pipeline: 'refine/1', stale: true, key_points: undefined,
+      body: { paragraphs: [{ text: '舊的一段。[1]', citations: [1], label: 'ok' }] } })
+    expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('舊的一段')
   })
 })
 

@@ -486,6 +486,18 @@ export interface RefinePreview {
   calls: number
   scope: string
   sources: { id: string; content_hash: string | null }[]
+  /** skipped: the source already has clear structure, so no draft and no call unless the person overrides. */
+  mode?: 'rebuild' | 'skipped'
+  override?: boolean
+  override_calls?: number
+  rule?: { headings: number; tables: number; chars: number; sections_per_1k: number }
+  outline?: RefineOutlineItem[]
+}
+
+export interface RefineOutlineItem {
+  text: string
+  segment_id: string
+  page?: number | null
 }
 
 export interface RefinedParagraph {
@@ -493,6 +505,19 @@ export interface RefinedParagraph {
   citations: number[]
   label: 'ok' | 'INSUFFICIENT'
   reason?: string | null
+}
+
+export type RefinedBlock =
+  | ({ kind: 'paragraph' } & RefinedParagraph)
+  | { kind: 'list'; ordered: boolean; items: RefinedParagraph[] }
+  | { kind: 'table'; header_rows: number; rows: (Omit<RefinedParagraph, 'text'> & { cells: string[] })[] }
+
+export interface RefinedSection {
+  heading: string | null
+  heading_from?: 'source' | 'editor' | null
+  label?: 'INSUFFICIENT'
+  reason?: string | null
+  blocks: RefinedBlock[]
 }
 
 export interface RefinedDocument {
@@ -509,8 +534,14 @@ export interface RefinedDocument {
   status: string
   ok?: boolean
   partial?: boolean
-  body: { paragraphs: RefinedParagraph[] }
-  editor_notes: { status: string }
+  /** skipped: no draft was made (clear structure); the reply then carries rule and outline only. */
+  mode?: 'rebuild' | 'skipped'
+  rule?: RefinePreview['rule']
+  outline?: RefineOutlineItem[]
+  key_points?: RefinedParagraph[]
+  /** refine/2: sections. refine/1 rows (stale) keep paragraphs. */
+  body?: { sections?: RefinedSection[]; paragraphs?: RefinedParagraph[] }
+  editor_notes?: { status: string }
   references: { n: number; source_id: string; segment_id: string; text: string; page?: number | null; heading?: string | null }[]
   omitted: { segment_id: string; text: string; page?: number | null; heading?: string | null }[]
   stale?: boolean
@@ -525,7 +556,8 @@ export async function runtimeLibraryRefineGet(id: string): Promise<{ preview: Re
   return { preview: body.preview, result: body.result ?? null }
 }
 
-export async function runtimeLibraryRefine(id: string, preview: RefinePreview): Promise<RefinedDocument> {
+/** `override`: 「仍要提煉」 on a source the gate skipped; the consent then names the full call count. */
+export async function runtimeLibraryRefine(id: string, preview: RefinePreview, override = false): Promise<RefinedDocument> {
   const consent = {
     purpose: preview.purpose,
     provider: preview.provider,
@@ -533,8 +565,9 @@ export async function runtimeLibraryRefine(id: string, preview: RefinePreview): 
     chain: preview.chain,
     scope: preview.scope,
     windows: preview.windows,
-    calls: preview.calls,
+    calls: override ? preview.override_calls ?? preview.windows : preview.calls,
     sources: preview.sources,
+    ...(override ? { override: true } : {}),
   }
   return fetchJson<RefinedDocument>(`/v1/library/sources/${encodeURIComponent(id)}/refine`, {
     method: 'POST',
