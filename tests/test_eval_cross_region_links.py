@@ -230,6 +230,40 @@ def test_the_verified_arm_writes_only_relations_that_pass_the_strict_check(monke
     assert out["verify"]["passed"] == 2
 
 
+def test_an_unreadable_link_answer_is_asked_once_more_then_the_source_is_marked_failed(monkeypatch, corpus):
+    import json
+    import types
+
+    import sai.cognition.capabilities as caps
+
+    concepts = {f"c{i}": {"id": f"c{i}", "name": f"c{i}", "description": "", "quote": f"原文{i}。",
+                          "passage": "chess-1#P1", "region": "chess"} for i in range(3)}
+    monkeypatch.setattr(h, "snapshot", lambda *_a: {"concepts": concepts, "relations": []})
+    written = []
+    monkeypatch.setattr(caps, "CognitivePlane", lambda *_a, **_k: types.SimpleNamespace(
+        propose_relation=lambda **kw: written.append(kw)))
+    good = json.dumps({"relations": [{"source": "N1", "target": "X1", "relation_type": "SUPPORTS",
+                                      "notes": "n", "rationale": "r"}]})
+    two_objects = '{"relations": []} {"relations": []}'  # the SAI-409 G-r1 answer: "Extra data"
+    emb = types.SimpleNamespace(vectors=lambda texts: [[1.0, float(i)] for i, _t in enumerate(texts)])
+    service = types.SimpleNamespace(candidates=None, ref=None, growth=None)
+
+    def link(replies, arm):
+        it = iter(replies)
+        monkeypatch.setattr(h, "chat", lambda *_a, **_k: next(it))
+        return h.link_pass(service, None, "m", emb, corpus, "chess-9", ["c0"], h.APPROACHES[arm])
+
+    out = link(["not json", good], "candidate")  # the retry reads: written as usual
+    assert out["written"] == 1 and out["parse_retries"] == ["not json"] and "link_failed" not in out
+    out = link([two_objects, "still not json"], "candidate")
+    assert out["link_failed"] == "proposal" and out["written"] == 0 and len(written) == 1
+    checks = json.dumps({"checks": [{"id": "V1", "mechanism": "m", "source_quote": "原文0", "target_quote": "原文1"}]})
+    out = link([good, "bad", "bad again"], "verified")  # the verify answer fails twice
+    assert out["link_failed"] == "verify" and out["written"] == 0 and len(written) == 1
+    out = link([good, "bad", checks], "verified")
+    assert out["written"] == 1 and out["verify"]["parse_retries"] == ["bad"]
+
+
 @pytest.mark.real_provider
 def test_the_baseline_runs_on_qwen(tmp_path):
     """Runs the production path on the corpus with Qwen. Needs SAI_TEST_REAL_PROVIDERS=1 and
