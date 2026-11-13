@@ -1,0 +1,38 @@
+== candidate-r1 (qwen3.7-max)
+  relations 71 {'growth': 22, 'link': 49}, cross-region 42 (grounded 42, hypotheses 0, unjudged 0, violations 0)
+  precision 0.452  recall 0.5 ['E1', 'E2', 'E3', 'E4', 'E8', 'E9']
+  regions per answer [3, 3, 3, 3, 3] mean 3.0  checks {'precision': False, 'recall': True, 'regions': True}
+  rejections {'growth': {'relation: quote not in segment': 4, 'concept: quote not in segment': 1, 'evidence: does not exist': 1}, 'link': {}}
+  usage {'calls': 28, 'prompt_tokens': 30522, 'completion_tokens': 20424, 'reasoning_tokens': 0, 'embed_calls': 17, 'embed_tokens': 2240, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 2543.5, 'completion_tokens': 1702.0, 'reasoning_tokens': 0.0, 'embed_calls': 1.4, 'embed_tokens': 186.7, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+== candidate-r2 (qwen3.7-max)
+  relations 72 {'growth': 23, 'link': 49}, cross-region 41 (grounded 41, hypotheses 0, unjudged 0, violations 1)
+  precision 0.415  recall 0.417 ['E1', 'E2', 'E3', 'E7', 'E9']
+  regions per answer [4, 3, 3, 3, 4] mean 3.4  checks {'precision': False, 'recall': False, 'regions': True}
+  rejections {'growth': {'concept: quote not in segment': 1, 'relation: quote not in segment': 1, 'relation: does not exist': 1, 'evidence: does not exist': 1, 'evidence: quote not in segment': 1}, 'link': {}}
+  usage {'calls': 27, 'prompt_tokens': 30070, 'completion_tokens': 19940, 'reasoning_tokens': 0, 'embed_calls': 16, 'embed_tokens': 2112, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.2, 'prompt_tokens': 2505.8, 'completion_tokens': 1661.7, 'reasoning_tokens': 0.0, 'embed_calls': 1.3, 'embed_tokens': 176.0, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+== candidate-r3 (qwen3.7-max)
+  relations 71 {'growth': 22, 'link': 49}, cross-region 43 (grounded 43, hypotheses 0, unjudged 0, violations 1)
+  precision 0.488  recall 0.583 ['E1', 'E2', 'E3', 'E4', 'E6', 'E8', 'E9']
+  regions per answer [2, 3, 3, 3, 3] mean 2.8  checks {'precision': False, 'recall': True, 'regions': True}
+  rejections {'growth': {'concept: quote not in segment': 2, 'relation: does not exist': 2, 'evidence: does not exist': 3, 'relation: quote not in segment': 2}, 'link': {}}
+  usage {'calls': 28, 'prompt_tokens': 30988, 'completion_tokens': 20478, 'reasoning_tokens': 0, 'embed_calls': 17, 'embed_tokens': 2236, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 2582.3, 'completion_tokens': 1706.5, 'reasoning_tokens': 0.0, 'embed_calls': 1.4, 'embed_tokens': 186.3, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+== link_only-r1 (qwen3.7-max)
+  relations 71 {'growth': 18, 'link': 53}, cross-region 41 (grounded 41, hypotheses 0, unjudged 0, violations 0)
+  precision 0.463  recall 0.583 ['E1', 'E2', 'E3', 'E4', 'E6', 'E8', 'E9']
+  regions per answer [3, 3, 3, 3, 3] mean 3.0  checks {'precision': False, 'recall': True, 'regions': True}
+  rejections {'growth': {'concept: quote not in segment': 1, 'relation: does not exist': 1, 'evidence: does not exist': 1, 'relation: quote not in segment': 3, 'evidence: quote not in segment': 1}, 'link': {}}
+  usage {'calls': 29, 'prompt_tokens': 30076, 'completion_tokens': 20513, 'reasoning_tokens': 0, 'embed_calls': 17, 'embed_tokens': 2190, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 1}  per source {'calls': 2.4, 'prompt_tokens': 2506.3, 'completion_tokens': 1709.4, 'reasoning_tokens': 0.0, 'embed_calls': 1.4, 'embed_tokens': 182.5, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.1}
+== link_only-r2 (qwen3.7-max)
+  relations 67 {'growth': 17, 'link': 50}, cross-region 42 (grounded 42, hypotheses 0, unjudged 0, violations 0)
+  precision 0.476  recall 0.5 ['E1', 'E2', 'E3', 'E4', 'E6', 'E9']
+  regions per answer [4, 2, 3, 3, 3] mean 3.0  checks {'precision': False, 'recall': True, 'regions': True}
+  rejections {'growth': {'relation: quote not in segment': 3}, 'link': {'relation: unknown type': 1}}
+  usage {'calls': 31, 'prompt_tokens': 31174, 'completion_tokens': 20014, 'reasoning_tokens': 0, 'embed_calls': 17, 'embed_tokens': 2306, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 3}  per source {'calls': 2.6, 'prompt_tokens': 2597.8, 'completion_tokens': 1667.8, 'reasoning_tokens': 0.0, 'embed_calls': 1.4, 'embed_tokens': 192.2, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.2}
+== link_only-r3 (qwen3.7-max)
+  relations 74 {'growth': 21, 'link': 53}, cross-region 43 (grounded 43, hypotheses 0, unjudged 0, violations 0)
+  precision 0.465  recall 0.5 ['E1', 'E2', 'E3', 'E6', 'E8', 'E9']
+  regions per answer [3, 3, 3, 3, 3] mean 3.0  checks {'precision': False, 'recall': True, 'regions': True}
+  rejections {'growth': {'concept: quote not in segment': 1, 'relation: does not exist': 1, 'evidence: does not exist': 1, 'relation: quote not in segment': 1, 'evidence: quote not in segment': 2}, 'link': {}}
+  usage {'calls': 28, 'prompt_tokens': 31249, 'completion_tokens': 20412, 'reasoning_tokens': 0, 'embed_calls': 17, 'embed_tokens': 2295, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 2604.1, 'completion_tokens': 1701.0, 'reasoning_tokens': 0.0, 'embed_calls': 1.4, 'embed_tokens': 191.2, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+## candidate: runs 3 median {'precision': 0.452, 'violations': 1, 'recall': 0.5, 'mean_regions': 3.0, 'answers_multi_region': 5} range {'precision': [0.415, 0.488], 'violations': [0, 1], 'recall': [0.417, 0.583], 'mean_regions': [2.8, 3.4], 'answers_multi_region': [5, 5]} checks {'precision': False, 'recall': True, 'regions': True} unjudged 0 pass=False
+## link_only: runs 3 median {'precision': 0.465, 'violations': 0, 'recall': 0.5, 'mean_regions': 3.0, 'answers_multi_region': 5} range {'precision': [0.463, 0.476], 'violations': [0, 0], 'recall': [0.5, 0.583], 'mean_regions': [3.0, 3.0], 'answers_multi_region': [5, 5]} checks {'precision': False, 'recall': True, 'regions': True} unjudged 0 pass=False
