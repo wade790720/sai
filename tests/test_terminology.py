@@ -86,7 +86,7 @@ def _ui_source_files():
 
 def test_glossary_has_the_retired_terms_list():
     terms = retired_terms()
-    assert {"圖書館", "領域", "主題", "星系"} <= {t for t, _, _ in terms}
+    assert {"圖書館", "領域", "主題", "星系", "架位", "移架"} <= {t for t, _, _ in terms}
     assert {s for _, _, s in terms} == {SCOPE_ALL, SCOPE_LOCALES, SCOPE_STRINGS}
 
 

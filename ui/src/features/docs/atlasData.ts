@@ -14,7 +14,7 @@ export const atlasSystems: AtlasSystem[] = [
     capabilities:['core-loop','conversation','answer-then-relate','conversation-memory','contextual-recall','task-continuity','goal-recommendations'], pages:['cognitive-loop','overview'], code:["sai/runtime/core.py", "sai/runtime/context.py", "sai/runtime/cognition_worker.py", "sai/runtime/librarian.py", "tests/test_runtime_durability_001.py"],
     guards:atlasGuards['atlas.runtime'] },
   { id:'atlas.sources', name:'Sources / Archive', title:['可理解、可溯源、可維護的檔案庫','An understandable, traceable, maintainable archive'],
-    what:['保存原件、出處、修訂與架位，產生有界衍生理解。','Keep originals, provenance, revisions and shelves, with bounded derived understanding.'],
+    what:['保存原件、出處、修訂與歸屬，產生有界衍生理解。','Keep originals, provenance, revisions and placements, with bounded derived understanding.'],
     how:['匯入、分段與修訂辨識 → 整理提案 → Essence/檢索；外送前通過用途專屬授權。','Import, segment and identify revisions → organization proposals → essence and retrieval; purpose-specific consent precedes egress.'],
     why:['讓收藏能回到實際工作，並能回溯到當時使用的來源。','Reuse collected material in real work and trace the source version used.'],
     capabilities:['knowledge-intake','knowledge-library','source-alias-ui','essence-synthesis','semantic-extraction'], pages:['sources-library','knowledge'], code:["sai/knowledge/library.py", "sai/knowledge/library_jobs.py", "sai/runtime/essence.py", "sai/knowledge/ingestion/pipeline.py", "sai/knowledge/library_reorg.py", "tests/knowledge/test_library_reorg.py", "tests/knowledge/test_essence.py", "tests/knowledge/test_source_revisions.py", "tests/knowledge/test_lib_ideal_002_r3_independent.py"],
@@ -66,7 +66,7 @@ export const atlasSystems: AtlasSystem[] = [
 export const libraryStages: {name:string; text:LocalText; capability:string}[] = [
   {name:'Capture',text:['保留原件、修訂、來源與 PDF 頁碼。','Keep originals, revisions, provenance and PDF pages.'],capability:'knowledge-intake'},
   {name:'Understand',text:['有界萃取與彙整；長文件與語意品質需量測。','Bounded extraction and synthesis; measure long-document and semantic quality.'],capability:'essence-synthesis'},
-  {name:'Classify',text:['架位、別名與整理提案，保留人的位置選擇。','Shelves, aliases and organization proposals preserve human placement choices.'],capability:'knowledge-library'},
+  {name:'Classify',text:['歸屬、別名與整理提案，保留人的位置選擇。','Placements, aliases and organization proposals preserve human placement choices.'],capability:'knowledge-library'},
   {name:'Connect',text:['支持、反例與條件差異；由真實問題觸發。','Support, counterexamples and conditional differences, triggered by real questions.'],capability:'triggered-discovery'},
   {name:'Govern',text:['貫穿全程的 scope、同意、採納與撤銷。','Scope, consent, adoption and revocation across all stages.'],capability:'runtime-safety'},
   {name:'Retrieve',text:['詞彙、別名、改寫及跨語言再利用；以基準選方法。','Lexical search, aliases, rewrites and cross-language reuse; choose methods by evaluation.'],capability:'knowledge-retrieval'},
@@ -90,7 +90,7 @@ export const understandingLayers: {name:string;title:LocalText;intent:'foundatio
 
 /** V3's reading backbone. These describe responsibilities, never completion or acceptance. */
 export const atlasProcess: {intent:'foundation'|'design'|'future';title:LocalText;body:LocalText;systems:string[];capabilities:string[];prefix?:string}[] = [
-  {intent:'foundation',title:['取得與整理','Acquire and organize'],body:['保存原件與出處；提供架位、名稱、候選及有依據的萃取。','Preserve originals and provenance; provide shelves, names, candidates and grounded extraction.'],systems:['atlas.sources'],capabilities:['knowledge-intake','knowledge-library','essence-synthesis']},
+  {intent:'foundation',title:['取得與整理','Acquire and organize'],body:['保存原件與出處；提供歸屬、名稱、候選及有依據的萃取。','Preserve originals and provenance; provide placements, names, candidates and grounded extraction.'],systems:['atlas.sources'],capabilities:['knowledge-intake','knowledge-library','essence-synthesis']},
   {intent:'design',title:['理解情境與形成建議','Understand context and recommend'],body:['結合目標、限制、知識與經驗，形成可檢查的選項與取捨。','Combine goals, constraints, knowledge and experience into inspectable options and trade-offs.'],systems:['atlas.runtime','atlas.self','atlas.knowledge','atlas.memory'],capabilities:['core-loop','personal-context','hypothesis-contract','goal-recommendations']},
   {intent:'future',title:['受治理行動','Governed action'],body:['授權內執行任務；有上限、有收據，遇到不確定或超出範圍時停止。','Act within explicit grants and limits, retain receipts, and stop on uncertainty or out-of-scope work.'],systems:['atlas.agency','atlas.models'],capabilities:['grant-primitive','tool-loop','action-receipts']},
   {intent:'design',title:['結果回訪與修正','Revisit outcomes and revise'],body:['區分有用、正確與預測成功；依真實結果和反例修正理解與做法。','Separate usefulness, correctness and predictive success; revise understanding and methods using outcomes and counterexamples.'],systems:['atlas.memory','atlas.self','atlas.knowledge'],capabilities:['outcome-learning','self-review-loop','epistemic-engine'],prefix:'Outcome'},
