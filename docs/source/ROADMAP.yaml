@@ -1035,6 +1035,10 @@ nodes:
       - LIB-GROWTH-DOMAIN-CAP-001
       - LIB-ACTIVATE-GROWTH-GRANT-001
       - LIB-GROWTH-DOMAIN-CANDIDATES-001
+      - SAI-424
+      - SAI-425
+      - SAI-426
+      - SAI-368
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
@@ -1278,6 +1282,7 @@ nodes:
       - SAI-418
       - SAI-419
       - SAI-420
+      - SAI-423
     depends_on:
       - knowledge-library
       - hypothesis-contract
@@ -1299,6 +1304,7 @@ nodes:
       - SAI-403
       - SAI-409
       - SAI-421
+      - SAI-422
     depends_on:
       - knowledge-relations
       - personal-world
