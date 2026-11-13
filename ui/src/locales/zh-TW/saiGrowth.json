@@ -138,8 +138,8 @@
     "CONTEXT_ISSUE": {
       "observation_one": "有 {{count}} 次{{capability}}的沒用或失敗結果，沒有取用個人脈絡、工作區知識或學到的經驗。",
       "observation_other": "有 {{count}} 次{{capability}}的沒用或失敗結果，沒有取用個人脈絡、工作區知識或學到的經驗。",
-      "change": "查明為什麼{{capability}}拿不到相關的個人脈絡或知識。可以考慮補上脈絡，或為它匯入知識。",
-      "risk": "脈絡變多，提示會變長，成本也會變高。"
+      "change": "查明為什麼{{capability}}拿不到相關的個人脈絡或知識。可以考慮補上個人脈絡，或為它匯入知識。",
+      "risk": "帶進的內容變多，提示會變長，成本也會變高。"
     },
     "WORKFLOW_PATTERN": {
       "observation_one": "有 {{count}} 次{{capability}}的有用或成功結果，用的是同一種做法。",
@@ -151,7 +151,7 @@
   "scope": {
     "RUNTIME_ROUTING": "模型路由",
     "PROMPT_POLICY": "提示規則",
-    "CONTEXT_SELECTION": "脈絡選取",
+    "CONTEXT_SELECTION": "情境選取",
     "KNOWLEDGE_RETRIEVAL": "知識取用",
     "WORKFLOW": "做法",
     "UI_BEHAVIOR": "介面行為",

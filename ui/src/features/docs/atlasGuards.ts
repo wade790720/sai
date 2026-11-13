@@ -288,7 +288,7 @@ export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?
   "atlas.surface": [
     {
       "rule": [
-        "九個系統、四模型、個人理解四層與圖書館七環節是不同問題的視角，須提供對照而非強制同一分類。",
+        "九個系統、四模型、個人理解四層與檔案庫七環節是不同問題的視角，須提供對照而非強制同一分類。",
         "Nine systems, four models, four understanding responsibilities and seven Library stages are complementary views, not one forced classification."
       ],
       "evidence": []

@@ -1,18 +1,18 @@
 {
   "label": "知識地圖",
   "levels": {
-    "universe": "宇宙",
-    "domain": "領域",
+    "universe": "星圖",
+    "domain": "區域",
     "concept": "概念"
   },
   "rings": {
     "universe": "你的知識"
   },
-  "unplaced": "尚未歸入領域",
+  "unplaced": "未歸屬",
   "more_one": "另有 {{count}} 筆",
   "more_other": "另有 {{count}} 筆",
-  "moreDomains_one": "另有 {{count}} 個領域",
-  "moreDomains_other": "另有 {{count}} 個領域",
+  "moreDomains_one": "另有 {{count}} 個區域",
+  "moreDomains_other": "另有 {{count}} 個區域",
   "empty": {
     "title": "這裡還沒有知識",
     "body": "在對話中分享想法、匯入來源，或確認 Sai 提出的知識之後，它會在這裡慢慢成形。",
@@ -22,17 +22,17 @@
   "states": {
     "confirmed": "你已確認",
     "candidate": "候選，尚未確認",
-    "unplaced": "還沒有領域"
+    "unplaced": "還沒有區域"
   },
   "legend": {
     "highlights_one": "你的重點 · {{count}}",
     "highlights_other": "你的重點 · {{count}}",
-    "hint": "琥珀點放在重點歸檔的概念上，或放在該概念的領域上。點一下就能閱讀。",
+    "hint": "琥珀點放在重點歸檔的概念上，或放在該概念的區域上。點一下就能閱讀。",
     "unfiled_one": "未歸檔 · {{count}}",
     "unfiled_other": "未歸檔 · {{count}}"
   },
   "counts": {
-    "domains": "領域",
+    "domains": "區域",
     "concepts": "概念",
     "claims": "主張",
     "evidence": "證據",
@@ -41,7 +41,7 @@
     "sources": "來源"
   },
   "kinds": {
-    "domain": "領域",
+    "domain": "區域",
     "concept": "概念",
     "claim": "主張",
     "evidence": "證據",
@@ -73,8 +73,8 @@
   },
   "insp": {
     "origin": "來源",
-    "fromDomain": "由這個工作區裡重複或明確的訊號形成的領域。",
-    "fromUnplaced": "還沒有任何領域收納的知識。",
+    "fromDomain": "由這個工作區裡重複或明確的訊號形成的區域。",
+    "fromUnplaced": "還沒有任何區域收納的知識。",
     "fromRuntime": "這個工作區裡的一筆知識。",
     "fromSource": "旁邊的證據或主張引用了它。",
     "candidateHint": "這是 Sai 提出的，你還沒有確認。",
@@ -86,7 +86,7 @@
     "noCredibility": "來源可信度不評分。",
     "loose": "沒有連到概念的主張",
     "hidden": "地圖上沒有畫出",
-    "core": "你的知識的中心。周圍每個領域，都是你反覆回來的一個主題。",
+    "core": "你的知識的中心。周圍每個區域，都是你反覆回來的一件事。",
     "shown": "地圖上顯示的",
     "renameFailed": "改名失敗。請確認 Sai 正在執行，然後再試一次。",
     "mergeFailed": "合併失敗。請確認 Sai 正在執行，然後再試一次。",
@@ -96,14 +96,14 @@
     "pickName": "點一個名稱，就用它。你也可以按鉛筆自己取名。",
     "noNames": "Sai 這次沒有想到名稱。你可以按鉛筆自己取名。",
     "namesFailed": "沒有拿到名稱，也沒有改任何東西。請確認 Sai 正在執行，然後再試一次。",
-    "namesOff": "要請 Sai 提議白話名稱，先在設定裡打開「領域白話名稱」。你也可以按鉛筆自己取名。"
+    "namesOff": "要請 Sai 提議白話名稱，先在設定裡打開「區域白話名稱」。你也可以按鉛筆自己取名。"
   },
   "actions": {
     "open": "打開",
     "close": "關閉",
-    "focus": "打開領域",
+    "focus": "打開區域",
     "rename": "改名",
-    "moveTo": "移到領域…",
+    "moveTo": "移到區域…",
     "mergeInto": "合併到…"
   },
   "hint": "點一下打開 · 滾輪縮放 · 拖曳平移 · Esc 回上一層",
@@ -116,7 +116,7 @@
   "notice": {
     "cappedKnowledge": "只顯示前 {{count}} 筆知識。數量只計算顯示的部分。",
     "cappedHighlights": "只顯示前 {{count}} 則重點。",
-    "noPlacement": "無法載入領域，所以全部顯示在「尚未歸入領域」。"
+    "noPlacement": "無法載入區域，所以全部顯示在「未歸屬」。"
   },
   "move": {
     "title": "移動概念",
@@ -127,7 +127,7 @@
   },
   "report": {
     "title": "研究報告",
-    "none": "這個領域還沒有研究報告。",
+    "none": "這個區域還沒有研究報告。",
     "start": "產生研究報告",
     "again": "產生新版本",
     "question": "想研究的問題（選填）",

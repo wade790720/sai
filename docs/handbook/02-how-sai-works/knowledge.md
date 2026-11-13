@@ -36,7 +36,7 @@ flowchart LR
   SRC[你啟用的資料] --> GE[growth_engine 提議]
   CONV[一般對話] -.->|growth.conversation 預設 false| GE
   GE --> CP[CognitivePlane：唯一寫入者]
-  CP --> CAND[Candidate<br/>概念 / 領域 / 關聯]
+  CP --> CAND[Candidate<br/>概念 / 區域 / 連結]
   CAND -->|你確認| KO[Workspace Knowledge 物件]
   CAND -->|你拒絕| X[捨棄]
   CAND -.->|提示裡自己一區，不混進 Knowledge| PR[提示]

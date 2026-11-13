@@ -72,7 +72,7 @@
   "state": {
     "idle": "待機",
     "reasoning": "思考中",
-    "using_context": "取用脈絡",
+    "using_context": "取用個人脈絡",
     "outcome": "有結果",
     "needs_approval": "等你決定"
   },
@@ -106,11 +106,11 @@
     "refresh": "重新讀取",
     "noPersonalKnowledge": "未使用個人脈絡或知識庫",
     "noKnowledgeSources": "未載入知識來源",
-    "conversationCount": "對話脈絡 {{n}}",
+    "conversationCount": "對話紀錄 {{n}}",
     "memoryCount": "經驗 {{n}}",
     "sequence": "已記錄的事件序號 {{n}}",
     "recordedStep": "Sai 已記錄這個步驟。",
-    "factNotice": "這裡只呈現已記錄的執行事實，不顯示提示詞、私人脈絡內容或模型隱藏推理。新增項目仍是候選或其他背景項目，不代表知識已驗證。",
+    "factNotice": "這裡只呈現已記錄的執行事實，不顯示提示詞、個人脈絡內容或模型隱藏推理。新增項目仍是候選或其他背景項目，不代表知識已驗證。",
     "modelAttempts": "已記錄的模型嘗試",
     "showDiagnostic": "3D 診斷視圖",
     "hideDiagnostic": "關閉 3D 視圖",
@@ -142,8 +142,8 @@
     "count": {
       "knowledgeAdded": "已記錄新增 {{n}} 筆項目（非驗證知識）",
       "self": "關於你 {{n}}",
-      "signals": "領域訊號 {{n}}",
-      "domains": "形成領域 {{n}}",
+      "signals": "區域訊號 {{n}}",
+      "domains": "形成區域 {{n}}",
       "placements": "放置 {{n}}",
       "researchSources": "已取得來源 {{n}}",
       "searches": "搜尋請求 {{n}}",
@@ -163,7 +163,7 @@
     "seconds": "{{s}} 秒",
     "addedKnowledge": "新增 {{n}} 筆項目（非驗證知識）",
     "nothingNew": "沒有新增",
-    "worldCounts": "關於你 {{self}} · 領域訊號 {{signals}}",
+    "worldCounts": "關於你 {{self}} · 區域訊號 {{signals}}",
     "domainCounts": "形成 {{formed}} · 放置 {{placed}}",
     "afterAnswer": "回答之後",
     "queued": "排隊中",
@@ -562,7 +562,7 @@
       "update": "更新預覽",
       "origin": {
         "SOURCE_GROUNDED": "來源：本次研究中已核對引文的來源",
-        "USER_STATEMENT": "改寫後成為你的說法；原引文只保留為歷史脈絡，不再算支持",
+        "USER_STATEMENT": "改寫後成為你的說法；原引文只保留為歷史紀錄，不再算支持",
         "MODEL_INFERENCE": "沒有可用的來源，只是 Sai 的推論"
       },
       "lineage": "原始主張：{{claim}}",
@@ -575,11 +575,11 @@
       "blocked": {
         "KNOWLEDGE_UNAVAILABLE": "知識庫目前無法使用，暫時不能儲存。"
       },
-      "originalEvidence": "以下狀態與支持/質疑數是原始主張的，只保留為歷史脈絡，不算是你新說法的支持。",
+      "originalEvidence": "以下狀態與支持/質疑數是原始主張的，只保留為歷史紀錄，不算是你新說法的支持。",
       "save": "存為知識候選",
-      "saved": "已存為知識候選（尚未確認）。可到知識宇宙確認、修改或拒絕。",
+      "saved": "已存為知識候選（尚未確認）。可到星圖確認、修改或拒絕。",
       "savedExisting": "這個說法已經是知識候選了，不會重複建立。",
-      "countsOriginal": "原始主張的歷史脈絡：支持 {{s}} 則 · 質疑 {{c}} 則（不是你新說法的支持）"
+      "countsOriginal": "原始主張的歷史紀錄：支持 {{s}} 則 · 質疑 {{c}} 則（不是你新說法的支持）"
     }
   }
 }

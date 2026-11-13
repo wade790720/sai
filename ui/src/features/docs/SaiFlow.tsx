@@ -11,7 +11,7 @@ export function SaiFlow({ kind, english }: { kind: FlowKind; english: boolean })
     { icon: UploadCloud, title: pick('使用者匯入文件', 'Import your documents'), detail: 'PDF / HTML / Collection' },
     { icon: BrainCircuit, title: pick('Sai 自主理解、分類、建立關聯', 'Sai understands, classifies and connects'), detail: '02 Understand + 03 Classify + 04 Connect' },
     { icon: ShieldCheck, title: pick('資訊治理與授權檢查', 'Information governance and consent'), detail: pick('05 Govern — 貫穿整個流程', '05 Govern — across the entire flow'), boundary: true },
-    { icon: Library, title: pick('產生整理好的智慧圖書館', 'An organized intelligent library'), detail: pick('架位、文件、主題、證據與知識關聯', 'Shelves, documents, topics, evidence and knowledge links') },
+    { icon: Library, title: pick('產生整理好的智慧檔案庫', 'An organized intelligent archive'), detail: pick('區域、文件、證據與知識連結', 'Regions, documents, evidence and knowledge links') },
   ] : [
     { icon: MessagesSquare, title: pick('長期對話與真實回饋', 'Long-term interaction and real feedback'), detail: pick('表達、選擇、否定、修正、經歷', 'Statements, choices, objections, corrections and experience') },
     { icon: Search, title: pick('Evidence Layer|證據層', 'Evidence Layer'), detail: pick('記錄來源、日期、情境、原始內容', 'Record sources, dates, context and original content'), boundary: true },

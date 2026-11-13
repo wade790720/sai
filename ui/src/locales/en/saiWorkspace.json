@@ -54,7 +54,7 @@
     "now": "Now",
     "areas_one": "{{count}} area",
     "areas_other": "{{count}} areas",
-    "noAreas": "The star map has no areas yet.",
+    "noAreas": "The star map has no regions yet.",
     "importFirst": "Import your first source in the archive →",
     "linksHeading": "Lines between regions",
     "sharedSince_one": "{{count}} shared · since {{when}}",
@@ -63,7 +63,7 @@
     "connectsTo": "It connects to",
     "shared_one": "{{count}} shared concept",
     "shared_other": "{{count}} shared concepts",
-    "enter": "Enter this area +",
+    "enter": "Enter this region +",
     "back": "← Back to the star map",
     "area": "Area",
     "detailsFailed": "Could not read this region's details. Refresh and try again.",
@@ -93,7 +93,7 @@
     "untitled": "Untitled conversation"
   },
   "topic": {
-    "over": "{{domain}} area · Concept",
+    "over": "{{domain}} region · Concept",
     "confirmed": "You confirmed this",
     "candidate": "Candidate, not confirmed yet",
     "sources_one": "{{count}} source",
@@ -107,7 +107,7 @@
     "versionsOn": "Versions and claims are kept on these archive region pages:",
     "noShelf": "This concept's sources have no region yet, so it has no versions or claims. Move a source to a region in the archive, then extract its essence.",
     "basisNote": "<b>Based on</b> ",
-    "overEmpty": "Area · Concept",
+    "overEmpty": "Region · Concept",
     "areaEmpty": "This area has no concepts yet.",
     "areaImport": "Import a source in the archive. Concepts grow once Sai has read it →",
     "youAreHere": "You are here: ",
@@ -125,15 +125,15 @@
     "row": {
       "lib": {
         "title": "Archive",
-        "desc": "Originals, shelves, search, and what needs you. Shelf and source pages each have unfinished slots"
+        "desc": "Originals, regions, search, and what needs you. Region and source pages each have unfinished slots"
       },
       "intake": {
         "title": "New sources",
-        "desc": "Sources not activated yet and activation consent. Shelf suggestions and routing are MOCK"
+        "desc": "Sources not activated yet and activation consent. Region suggestions and routing are MOCK"
       },
       "reorg": {
         "title": "Reorganize proposals",
-        "desc": "Moves, new topics, and renames. Nothing changes until you accept"
+        "desc": "Moves, new regions, and renames. Nothing changes until you accept"
       },
       "knowledge": {
         "title": "Knowledge map",
@@ -161,10 +161,10 @@
       },
       "city": {
         "title": "Full star map",
-        "desc": "Areas, concepts, links, the timeline, unreached places, orbit distance and terrain are real data. The progress arc is still MOCK"
+        "desc": "Regions, concepts, links, the timeline, unreached places, orbit distance and terrain are real data. The progress arc is still MOCK"
       },
       "district": {
-        "title": "Area page",
+        "title": "Region page",
         "desc": "Growth, goals, unsettled items, and links are real data. Automation only saves your choice and does not act yet"
       },
       "topic": {
@@ -214,9 +214,9 @@
     "concepts_merged": "Merged concepts",
     "library_restructured": "Reorganized the archive",
     "summary_revised": "Rewrote an understanding",
-    "domain_created": "Proposed an area",
-    "domain_accepted": "Adopted an area",
-    "domain_rejected": "Rejected an area",
+    "domain_created": "Proposed a region",
+    "domain_accepted": "Adopted a region",
+    "domain_rejected": "Rejected a region",
     "personal_context_changed": "Changed personal context",
     "claim_changed": "Changed a claim"
   },
@@ -267,7 +267,7 @@
     "lgrow": "Solid means a concept you confirmed. Dashed means a candidate, which does not count until you agree.",
     "lrev": "When a source updates, the old version stays. An answer cites the version it used at the time.",
     "lcite": "The more it is cited, the more often it helps answer your questions.",
-    "i_health": "This looks like your own record, so I suggest the \"you\" side, not a shelf. Anything on a shelf is used as general knowledge.",
+    "i_health": "This looks like your own record, so I suggest the \"you\" side, not a region in the archive. Anything in a region is used as general knowledge.",
     "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
     "lgrowc": "This is the only step that sends content off this computer, so I always ask first. Activating without growing Knowledge is fine too.",
     "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
@@ -333,9 +333,9 @@
     "about": "About: {{name}}"
   },
   "hint": {
-    "select": "One click only selects, and its story is on the right. Double-click, press +, or choose Enter this area to zoom in.",
+    "select": "One click only selects, and its story is on the right. Double-click, press +, or choose Enter this region to zoom in.",
     "pick": "Click a node to open it. + enters the node you opened last, or the only node here.",
-    "bridge": "A white line shows where two areas share a concept. It appears only when you select one of them.",
+    "bridge": "A white line shows where two regions share a concept. It appears only when you select one of them.",
     "frontier": "The fog at the edge is what you asked and I cannot answer well yet. Open it to see how we can move forward.",
     "first": "First time here",
     "gotIt": "Got it",
@@ -403,8 +403,8 @@
     "merged_other": "Merged {{count}} sets of concepts",
     "context_one": "Updated {{count}} personal context item",
     "context_other": "Updated {{count}} personal context items",
-    "shelves_one": "Tidied the shelves {{count}} time",
-    "shelves_other": "Tidied the shelves {{count}} times",
+    "shelves_one": "Tidied the regions {{count}} time",
+    "shelves_other": "Tidied the regions {{count}} times",
     "importNext": "Import a source and tomorrow's letter will have content.",
     "contradictions_one": "{{count}} contradiction",
     "contradictions_other": "{{count}} contradictions",
@@ -421,7 +421,7 @@
     "saveFailed": "Not saved. Please try again.",
     "loading": "Reading the letter…",
     "failed": "Could not read it. Check that Sai is running.",
-    "seeContradiction": "See both sides on the archive's topic page.",
+    "seeContradiction": "See both sides on the archive's region page.",
     "nothingToday": "Nothing new to write a letter about today.",
     "noChangeSince": "Nothing has changed since the last letter.",
     "noChangeYet": "Sai has not recorded any change yet.",
@@ -481,7 +481,7 @@
     "tour": "▶ Tour"
   },
   "mini": {
-    "title": "Zoom out to the area"
+    "title": "Zoom out to the region"
   },
   "zoom": {
     "in": "Zoom in (+)",
@@ -509,18 +509,18 @@
     "teal": "Teal dashes",
     "tealDesc": "Places not reached yet",
     "white": "White line",
-    "whiteDesc": "You thought about two areas together",
+    "whiteDesc": "You thought about two regions together",
     "pen": "Dashed base",
     "penDesc": "Sai inferred it and you have not confirmed",
     "whenTitle": "When things appear",
-    "starWhen": "With the first area",
+    "starWhen": "With the first region",
     "links": "Link lines",
-    "linksWhen": "The first time you think about two areas together",
+    "linksWhen": "The first time you think about two regions together",
     "redConflict": "Red contradictions",
     "redWhen": "The first time two sources disagree",
     "reviewWhen": "After a full week",
     "selfWhen": "Always in the sidebar. As Sai knows you: personal context you wrote or Sai noted. As you know yourself: a note you write",
-    "terrainWhen": "I suggest it past 20 areas",
+    "terrainWhen": "I suggest it past 20 regions",
     "mockTitle": "MOCK marks",
     "mockBody": "Unfinished parts say only \"Not built yet\" by default. Turn on Show MOCK at the top to see demo content with a dashed frame and \"MOCK · to do\". The dashed frame stays only on unfinished parts, and finished features show real data with the switch on or off. The full list is in All screens.",
     "reduceMotion": "Reduce motion",

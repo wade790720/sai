@@ -56,7 +56,7 @@ sections:
         title: 知識
         path: 02-how-sai-works/knowledge.md
       - id: sources-library
-        title: 圖書館
+        title: 檔案庫
         path: 02-how-sai-works/sources-library.md
       - id: memory-learning
         title: 記憶與學習
@@ -113,7 +113,7 @@ sections:
         title: 怎麼用這些指引
         path: 05-tester/how-to-test.md
       - id: tester-library
-        title: 圖書館：匯入、整理、工作、本質
+        title: 檔案庫：匯入、整理、工作、本質
         path: 05-tester/library.md
       - id: tester-intake
         title: 匯入一條線

@@ -274,7 +274,7 @@ Personal Context、Knowledge 檢索、對話連續性（conversation continuity�
 
 **長期方向（尚未實作，不得宣稱已完成）**：
 
-- 大規模個人圖書館
+- 大規模個人檔案庫
 - 成熟的情境式喚回
 - 跨領域綜合
 - Principle / Skill 演化

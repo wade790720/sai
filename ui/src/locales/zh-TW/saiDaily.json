@@ -86,7 +86,7 @@
     "more": "多",
     "restDay": "休息日",
     "attention": "你的注意力去了哪裡",
-    "attentionNote": "歸檔在你知識各領域下的重點數。",
+    "attentionNote": "歸檔在你知識各區域下的重點數。",
     "learned": "Sai 從你的回顧學到的",
     "learnedEmpty": "還沒有。寫滿四篇回顧後，Sai 可能會注意到一個模式，並連同來源顯示在這裡。",
     "fromReviews_one": "來自 {{count}} 篇回顧",

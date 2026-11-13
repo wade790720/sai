@@ -472,7 +472,7 @@ describe('source page', () => {
     expect(byText(el, '.lc', 'Spec')).toBeTruthy()
   })
 
-  it('opens 整編 consent listing provider and chain, then saves a refined draft', async () => {
+  it('opens 提煉 consent listing provider and chain, then saves a refined draft', async () => {
     const calls: Call[] = []
     stub(calls)
     const el = await draw({ view: 'src', source: 'a' }, store())
