@@ -2,19 +2,19 @@
 
 # 運作總覽
 
-想從全貌逐層看到系統、實際旅程與證據，可以先看 [Sai 全貌 / Architecture Atlas](./architecture-atlas.md)。本頁原有分層與對話流程保留。
+想從全貌逐層看到系統、實際旅程與證據，可以先看 [Sai 全貌 / Architecture Atlas](architecture-atlas.md)。本頁原有分層與對話流程保留。
 
 Sai 的能力分成七層。前六層是能力，第七層是介面。分層來源是 `docs/source/ROADMAP.yaml`（v3：七層之外還有六個目標，每個節點寫它服務哪個目標；規則見 ADR-078、ADR-079）。
 
 | 層 | 做什麼 | 本手冊的頁面 |
 |----|--------|--------------|
 | 入口與感知 intake | 對話、附件、Read-Now、連接器 | — |
-| 對話與推理 reasoning | 分類問題、組裝情境、選模型 | [認知迴圈](./cognitive-loop.md)、[Model Router](./model-router.md) |
-| 知識與治理 knowledge | 匯入、檢索、成長、引用 | [Knowledge](./knowledge.md) |
-| 自我與記憶 self | Personal Context、自我文件、每日 | [Personal Context](./personal-context.md) |
-| 成長與行動 growth | Outcome、CASE/PATTERN、提案 | [Memory / Learning](./memory-learning.md)、[Self Review](./self-review.md) |
-| 平台 platform | 事件、完整性、Workspace 邊界 | [資料邊界](../03-architecture/data-boundaries.md) |
-| 介面 surface | V4 殼 `/next`、地圖、設定、文件入口 | [Legacy 路徑](../03-architecture/legacy.md) |
+| 對話與推理 reasoning | 分類問題、組裝情境、選模型 | [認知迴圈](cognitive-loop.md)、[Model Router](model-router.md) |
+| 知識與治理 knowledge | 匯入、檢索、成長、引用 | [Knowledge](knowledge.md) |
+| 自我與記憶 self | Personal Context、自我文件、每日 | [Personal Context](personal-context.md) |
+| 成長與行動 growth | Outcome、CASE/PATTERN、提案 | [Memory / Learning](memory-learning.md)、[Self Review](self-review.md) |
+| 平台 platform | 事件、完整性、Workspace 邊界 | [資料邊界](../architecture/data-boundaries.md) |
+| 介面 surface | V4 殼 `/next`、地圖、設定、文件入口 | [Legacy 路徑](../architecture/legacy.md) |
 
 ## 一次對話經過哪裡
 

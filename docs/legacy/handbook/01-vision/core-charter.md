@@ -67,13 +67,13 @@ Know me → Use knowledge → Help me → Remember → Learn → Improve
 
 差別不在儲存多少，而在**知識有沒有真的參與思考**。
 
-**模型可以換，你的脈絡、知識與經驗屬於你，不屬於任何一家模型。** 這是產品定義的基本前提，不是差異化。比較表見 [Sai 是什麼？](../00-start-here/what-is-sai.md)。
+**模型可以換，你的脈絡、知識與經驗屬於你，不屬於任何一家模型。** 這是產品定義的基本前提，不是差異化。比較表見 [Sai 是什麼？](../../../handbook/what-is-sai.md)。
 
 ---
 
 ## 3. 核心信念
 
-信念全文只寫在一處：[為什麼需要 Sai？](../00-start-here/why-sai-exists.md) 的「核心信念」。包括：記憶屬於 Sai、模型可換、建設性反對、可以說「我不知道」、從結果學習、提案要人批准。
+信念全文只寫在一處：[為什麼需要 Sai？](../../../handbook/what-is-sai.md) 的「核心信念」。包括：記憶屬於 Sai、模型可換、建設性反對、可以說「我不知道」、從結果學習、提案要人批准。
 
 這裡只補兩條憲章層級的方向：
 
@@ -93,6 +93,8 @@ Know me → Use knowledge → Help me → Remember → Learn → Improve
 | E | **反思／挑戰** | 協助揭露盲點、矛盾、風險與其他解釋方式 |
 | F | **持續陪伴** | 打開 Sai 應該像回到「我的認知世界」，而不是打開一個用完即丟的聊天頁 |
 | G | **收錄** | 在閱讀或對話中畫重點、寫心得；Sai 負責歸檔建議、連結與在對的時機喚回 |
+
+展開敘事 → [使用情境](../../../handbook/usage-scenarios.md)
 
 ---
 
@@ -318,8 +320,8 @@ flowchart TB
 
 ## 相關文件
 
-- [Sai 是什麼？](../00-start-here/what-is-sai.md)
-- [為什麼需要 Sai？](../00-start-here/why-sai-exists.md)（含核心信念全文）
-- [產品原則](./product-principles.md)
-- [產品策略與定位](./strategy.md)：受眾、定位、差異化與商業風險
+- [Sai 是什麼？](../../../handbook/what-is-sai.md)
+- [為什麼需要 Sai？](../../../handbook/what-is-sai.md)（含核心信念全文）
+- [產品原則](../../../handbook/core-charter.md)
+- [產品策略與定位](strategy.md)：受眾、定位、差異化與商業風險
 - 機器真相：`docs/source/SPEC.yaml`、`docs/source/CURRENT_STATE.json`、`docs/source/DECISIONS.json`

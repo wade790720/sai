@@ -10,7 +10,7 @@
 
 Backups go to SAI_BACKUP_DIR, else ~/SaiBackups (outside the repository).
 Schedule `create` daily with Windows Task Scheduler; see
-docs/handbook/04-developer/data-safety.md.
+docs/handbook/reference/developer/data-safety.md.
 """
 
 from __future__ import annotations

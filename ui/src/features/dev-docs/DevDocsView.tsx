@@ -68,7 +68,7 @@ export function DevDocsView() {
 }
 
 const VIEWS = ['spec', 'decisions', 'state', 'development', 'learning', 'packages'] as const
-// The architecture entry is the roadmap map; the architecture diagrams live in the handbook (03-architecture/architecture.md).
+// The architecture entry is the roadmap map; the architecture diagrams live in the handbook (reference/architecture/architecture.md).
 const VIEW_LABEL: Partial<Record<(typeof VIEWS)[number], string>> = { development: 'docs:reading.views.development' }
 
 function DevDocsLayout() {

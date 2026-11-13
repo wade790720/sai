@@ -2,7 +2,7 @@
 
 # 產品原則
 
-來源是 `docs/source/SPEC.yaml` 的 `principles`。完整原文以 SPEC 為準。原則背後的「為什麼」，見 [核心憲章 Core Charter](./core-charter.md)。
+來源是 `docs/source/SPEC.yaml` 的 `principles`。完整原文以 SPEC 為準。原則背後的「為什麼」，見 [核心憲章 Core Charter](../../../handbook/core-charter.md)。
 
 每條原則都是規範。「現況」欄說明它今天在程式裡怎麼成立。
 

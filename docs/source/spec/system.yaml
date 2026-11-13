@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.51"
+  version: "0.52"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-13 (DOCS-COMPACT-HANDBOOK, ADR-094 amended): version 0.52. The
+    core layer is the eight pages directly in docs/handbook/ (handbook v0.3,
+    scenarios S01-S08). Pages that explain the current system moved to
+    docs/handbook/reference/; replaced pages moved to docs/legacy/. No
+    product behavior changed. Entries below are history.
     2026-11-12 (SAI-393, ADR-126): version 0.51. One classification: the
     region (DomainCandidate) and the placement (DomainPlacement). The library
     stores no domain and no topic; a source's primary region is derived when

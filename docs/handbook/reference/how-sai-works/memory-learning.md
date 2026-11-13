@@ -18,7 +18,7 @@
 
 - 「相似」是同一 Workspace、同一結果類型、同一能力。不用 embeddings。
 - 「獨立」看來源 run。同一個 run 的兩筆 CASE 只算一次。
-- 只有 Runtime History 是 COMPLETE 時才學習。見 [信任與完整性](../03-architecture/trust-integrity.md)。
+- 只有 Runtime History 是 COMPLETE 時才學習。見 [信任與完整性](../architecture/trust-integrity.md)。
 - 只有你能把 PATTERN 或 PROCEDURE 改成 CONFIRMED 或 REJECTED（`PATCH /v1/memory/{id}`）。
 
 圖：三條流怎麼變成經驗。只有可信的 run 才學習；自動產生的最多到 PATTERN 候選，確認永遠是你。
@@ -67,7 +67,7 @@ PERSONAL 問題的提示有一個 Learned Experience 區塊。它最多帶 3 筆
 
 ## Legacy
 
-舊的 `LearningEngine` 與 `MemoryManager`（`sai/core/`）不在 runtime 路徑上。見 [Legacy 路徑](../03-architecture/legacy.md)。
+舊的 `LearningEngine` 與 `MemoryManager`（`sai/core/`）不在 runtime 路徑上。見 [Legacy 路徑](../architecture/legacy.md)。
 
 ## 技術細節
 

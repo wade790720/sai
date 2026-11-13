@@ -73,7 +73,7 @@ source_connectors:
       module: sai/connectors/gdrive/
       source_task: LIVING-002B
       decision: ADR-072
-      setup_guide: docs/handbook/04-developer/google-drive-setup.md
+      setup_guide: docs/handbook/reference/developer/google-drive-setup.md
       mode: READ_ONLY
       scope: https://www.googleapis.com/auth/drive.file (only files the person picks in Google Picker)
       authentication:

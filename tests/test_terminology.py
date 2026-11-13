@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GLOSSARY = ROOT / "docs" / "handbook" / "00-start-here" / "glossary.md"
+GLOSSARY = ROOT / "docs" / "handbook" / "glossary.md"
 LOCALES = ROOT / "ui" / "src" / "locales"
 UI_SRC = ROOT / "ui" / "src"
 HANDBOOK = ROOT / "docs" / "handbook"
@@ -103,7 +103,7 @@ def test_no_retired_terms_in_ui_or_handbook():
     for p in sorted(HANDBOOK.rglob("*")):
         if p.is_file() and p != GLOSSARY and p.suffix in {".md", ".yaml", ".yml"}:
             found += scan(p, everywhere, allowed)
-    assert not found, "停用名詞仍在使用（名詞表：docs/handbook/00-start-here/glossary.md）：\n" + "\n".join(found)
+    assert not found, "停用名詞仍在使用（名詞表：docs/handbook/glossary.md）：\n" + "\n".join(found)
 
 
 def test_scan_flags_a_planted_term_with_file_line_and_replacement(tmp_path, monkeypatch):

@@ -69,5 +69,5 @@ flowchart TD
 
 ## 下一步
 
-- [核心憲章](../01-vision/core-charter.md)：初衷、邊界、現況與長期方向
-- [產品原則](../01-vision/product-principles.md)：每條原則今天在程式裡怎麼成立
+- [核心憲章](../../../handbook/core-charter.md)：初衷、邊界、現況與長期方向
+- [產品原則](../../../handbook/core-charter.md)：每條原則今天在程式裡怎麼成立

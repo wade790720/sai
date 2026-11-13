@@ -1,0 +1,154 @@
+[
+  {
+    "path": "index.yaml",
+    "sha256": "53b25a3b8b3152c3d94080b004efeed872148649c157f776a5dcae793c0f2ed3"
+  },
+  {
+    "path": "00-start-here/glossary.md",
+    "sha256": "b0318c95fdc7e67c6ec71fdb3b084f3cb4a8ad214cb1466e6450f37948251a77"
+  },
+  {
+    "path": "00-start-here/what-is-sai.md",
+    "sha256": "a1328d9fb4c1d2067437ea34dce41cba2429aabb1b9cdb4613009657a1de67f3"
+  },
+  {
+    "path": "00-start-here/why-sai-exists.md",
+    "sha256": "5f2026af533ad3ebce1a2828506507729ace3c1276e4edcd3f718306d075d50d"
+  },
+  {
+    "path": "01-vision/core-charter.md",
+    "sha256": "ba0ca460ab20dd043f273d4416e5d59f8b708513f32016a6e8264b9198aa6c57"
+  },
+  {
+    "path": "01-vision/product-principles.md",
+    "sha256": "6033530e99eefd643871b8f976ea1c9864d8d36cfa508531883ad16c093b7075"
+  },
+  {
+    "path": "01-vision/roadmap.md",
+    "sha256": "1cb0f1682e99b548625a61ac77e84f1099d6a3ccc944db0bced5816d7545a42c"
+  },
+  {
+    "path": "01-vision/strategy.md",
+    "sha256": "f30c04e5161f5900157f4016fc71b3523187cddc9dca4f124b94d2f2022b4ff8"
+  },
+  {
+    "path": "01-vision/usage-scenarios.md",
+    "sha256": "c49723afa14fddc1880e2dab65207014e1fb15ac7394170ff8b206f3a7e99111"
+  },
+  {
+    "path": "02-how-sai-works/architecture-atlas.md",
+    "sha256": "7918669b802964f10089f4a01092fed8200721f5d7b11cb2d23eb586c03f80c4"
+  },
+  {
+    "path": "02-how-sai-works/cognitive-loop.md",
+    "sha256": "5623e390e5e4c2ad0989e06a17499e0edd4947bdee2128662fbcaad845463045"
+  },
+  {
+    "path": "02-how-sai-works/knowledge.md",
+    "sha256": "b7a2486acd70eb3c537e5ba67d5ad44e5d3a0a9e622435b2c6fcdadcb42f96a7"
+  },
+  {
+    "path": "02-how-sai-works/memory-learning.md",
+    "sha256": "3b5ad27e743435cffd271639924e5b4de865dbc42e8969ef07b9b5191bb14184"
+  },
+  {
+    "path": "02-how-sai-works/model-router.md",
+    "sha256": "1cea9b01689e1f6373c66c42c296b3f5023a80e07a50cc3c716a01a0f38fb1dc"
+  },
+  {
+    "path": "02-how-sai-works/overview.md",
+    "sha256": "9d71af3c154ce7940ae19be24ccc0a21c3bd2ea9e397e9a17352a1231356c1d2"
+  },
+  {
+    "path": "02-how-sai-works/personal-context.md",
+    "sha256": "db455c91f65b3457bf5ecedde4fbe0aade05d59aa3b7dd4f2833fbc815e5ed1d"
+  },
+  {
+    "path": "02-how-sai-works/self-review.md",
+    "sha256": "3e9c30afe72fee0f54783abbb2655cc044eb1699a2bb31cc8a30f4ef6e7e6f73"
+  },
+  {
+    "path": "02-how-sai-works/sources-library.md",
+    "sha256": "35907522eca147724f9066889a86828a05f09d2a179cdd69d57241ca23a301ca"
+  },
+  {
+    "path": "03-architecture/architecture.md",
+    "sha256": "428b1965c16164dd589fb8708a353b8834a128e9520c47ef6a90c269c82e24df"
+  },
+  {
+    "path": "03-architecture/data-boundaries.md",
+    "sha256": "83b94f869c8c44ba8f44c3bcb036c0f466333cb5e53c81a354412a6e3ad7cc7a"
+  },
+  {
+    "path": "03-architecture/legacy.md",
+    "sha256": "da954bceb462f57c3a93eba7dc40901bfd2bce2bbec6425b59f6b4fdbf244e12"
+  },
+  {
+    "path": "03-architecture/trust-integrity.md",
+    "sha256": "beb457a95e5aff4fb8f70f450cbf9e36ded99140e2f6178f8d3aa97e7d371391"
+  },
+  {
+    "path": "04-developer/agent-reference.md",
+    "sha256": "104dfaecf1eba8ca0181cdd94f04cf3a5fa4f6b1323ccc13908979b965a5cfc5"
+  },
+  {
+    "path": "04-developer/data-safety.md",
+    "sha256": "11455882ebfedf80372dcd10094fb012a865cdc14dcd800bf9c508808eb85848"
+  },
+  {
+    "path": "04-developer/getting-started.md",
+    "sha256": "6acf990830f56232be090f991114f8f85904422d59ecae323ef0726c0f88211e"
+  },
+  {
+    "path": "04-developer/google-drive-setup.md",
+    "sha256": "dbbfbf2c99eb67288d798ee9b6814dd9c6f113f6e8732b22f769db15b16b2153"
+  },
+  {
+    "path": "04-developer/repository-map.md",
+    "sha256": "c9cc0e0086127928811fa22f960bce4ed7d39ec47ff36af7415e649474f6fe57"
+  },
+  {
+    "path": "04-developer/working-with-docs.md",
+    "sha256": "b77fb127c3970cb5cf7f837583cb4ec2615695021616d6debf2c095db6d82dbc"
+  },
+  {
+    "path": "05-tester/home-knowledge.md",
+    "sha256": "2ffb72bf4b580255e5e0ccfe501ecf8a44b64bf3e2d9bd14c123d3327bcc3427"
+  },
+  {
+    "path": "05-tester/how-to-test.md",
+    "sha256": "4fd39b6c2f98fc1c2f4cfe757b33939165d46d91b72c3512e1119c23161de19d"
+  },
+  {
+    "path": "05-tester/intake.md",
+    "sha256": "e52222d0ffa875765cca01a4a4f9ae46495cc894c05d330c66fe5c8de68915fc"
+  },
+  {
+    "path": "05-tester/library.md",
+    "sha256": "be78a8627098863118b6e83263609ff83370c9e86b0cd1d0e8a2b894409b5f8f"
+  },
+  {
+    "path": "05-tester/providers.md",
+    "sha256": "d15012c0c90f5a1ecf6d5b6e9be80cc1b4b6e4d19b2db24694c95788a9f97986"
+  },
+  {
+    "path": "05-tester/reflex.md",
+    "sha256": "c9c32ffbfb675f6d09d9ee2d7b875f2b935df203cbbd01f3b7c768587f3ada70"
+  },
+  {
+    "path": "05-tester/research.md",
+    "sha256": "5225bc78fab622f9700eaa47060e9493900ba1db801355b3cf84437088d36e04"
+  },
+  {
+    "path": "en/architecture-atlas.md",
+    "sha256": "01e1181893d7a32f62a7e91e96f064b4bbf9e2f17eefed5a0e12e32b291135e7"
+  },
+  {
+    "path": "en/personal-context.md",
+    "sha256": "165db2fe675b3f4374071bc6816b3ca85aa45c3187876c6df32333678efaa759"
+  },
+  {
+    "path": "en/sources-library.md",
+    "sha256": "92033dffc8eefd4788cbd970a15925bc80a3deb1179404f93382711d73f7eaee"
+  }
+]

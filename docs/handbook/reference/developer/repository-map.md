@@ -11,7 +11,7 @@
 | `ui/` | React 介面 |
 | `docs/source/` | **Canonical** 機器文件 |
 | `docs/handbook/` | 人類可讀手冊（本目錄） |
-| `docs/reports/` | 工作報告、設計稿、計畫；證據不放這裡（見[如何改文件](./working-with-docs.md)） |
+| `docs/reports/` | 工作報告、設計稿、計畫；證據不放這裡（見[如何改文件](working-with-docs.md)） |
 | `scripts/` | validate / bundle / devlog / ingest… |
 | `tests/` | pytest |
 

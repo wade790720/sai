@@ -31,4 +31,4 @@ ADR-084／085 已是 accepted 設計，相關能力仍依 Roadmap 顯示未完�
 
 ## 繼續閱讀
 
-[運作總覽](./overview.md) · [Personal Context](./personal-context.md) · [Library](./sources-library.md) · [Memory](./memory-learning.md) · [版本路線](../01-vision/roadmap.md) · [Legacy 路徑](../03-architecture/legacy.md)
+[運作總覽](../../how-sai-works.md) · [Personal Context](personal-context.md) · [Library](sources-library.md) · [Memory](memory-learning.md) · [版本路線](../../../legacy/handbook/01-vision/roadmap.md) · [Legacy 路徑](../architecture/legacy.md)

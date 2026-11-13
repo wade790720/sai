@@ -4,25 +4,10 @@
 
 ## 一句話
 
-Sai 是一套 **個人認知作業系統**（Personal Cognitive Operating System）。
+Sai 是一套 **個人認知成長系統**（Personal Cognitive OS）。
 
-一個會逐漸理解你、記住你的經驗、連結你的知識，並協助你做出更好決策與採取行動的個人 AI 系統。
-
-## 用比喻理解
-
-| | 第二大腦（Second Brain） | 認知作業系統（Cognitive OS） |
-|--|--|--|
-| 做什麼 | 儲存你知道的事 | **使用**你知道的事來思考與決策 |
-| 獲得什麼 | 精美筆記庫 | 跟著你一起成長的個人世界 |
-| 換模型時 | 往往要重來 | **記憶與身份留在 Sai** |
-
-品牌承諾：
-
-> **The AI that grows with you.** 一個隨著你持續成長的 AI。
-
-核心承諾：
-
-> **Remember more. Recall at the right time. Synthesize what you know. Evolve how you think.**  
+一個會逐漸理解你、記住你的經驗、連結你的知識，
+基於你的知識點拓展你未知的領域，並協助你做出更好決策與採取行動的個人 AI 系統。
 
 
 ## Sai 真正想實現的是四件事：
@@ -50,5 +35,5 @@ flowchart LR
 
 ## 下一步
 
-- 為什麼需要它？→ [why-sai-exists](./why-sai-exists.md)
-- 初衷、邊界與現況：[核心憲章](../01-vision/core-charter.md)
+- 為什麼需要它？→ [why-sai-exists](../../../handbook/what-is-sai.md)
+- 初衷、邊界與現況：[核心憲章](../../../handbook/core-charter.md)

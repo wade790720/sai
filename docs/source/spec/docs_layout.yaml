@@ -8,11 +8,19 @@ docs_layout:
     are stored one part per file so a task reads the part it names instead of
     the whole document.
   authority_layers:
-    decision: ADR-094 (Owner 2026-11-01)
+    decision: ADR-094 (Owner 2026-11-01; amended 2026-11-13)
     core: >
-      docs/handbook/00-start-here/, 01-vision/, 02-how-sai-works/: product
-      direction (why Sai exists, what it is, how it works, what must not be
-      done). Changes rarely and only by the Owner; protected paths.
+      The pages directly in docs/handbook/ (README, core-charter, what-is-sai,
+      who-sai-serves, usage-scenarios, trust-and-boundaries, how-sai-works,
+      glossary): product direction (why Sai exists, what it is, whom it
+      serves, the S01-S08 scenarios, what must not be done). Changes rarely
+      and only by the Owner; protected paths. glossary.md is the one source
+      of terms.
+    reference: >
+      docs/handbook/reference/ (how-sai-works, architecture, developer,
+      tester, en): pages that explain the current system. They never
+      override the core layer or SPEC. docs/legacy/ holds replaced pages for
+      the Owner to compare; nothing reads it as authority.
     contract: >
       SPEC (docs/source/spec/): the implementation contract per capability.
       Changes with features; must serve the core layer.
@@ -89,7 +97,7 @@ docs_layout:
       Exemptions are listed with a reason in sai.docs_source.BUDGET_EXEMPT.
     enforced_by: scripts/validate_docs.py
   agent_reference: >
-    docs/handbook/04-developer/agent-reference.md holds the detail moved out of
+    docs/handbook/reference/developer/agent-reference.md holds the detail moved out of
     AGENTS.md, unchanged. AGENTS.md keeps the short form of every rule.
   search: >
     .cursorindexingignore keeps docs/reports/, LOG.jsonl, data/dev/executions.jsonl
