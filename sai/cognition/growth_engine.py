@@ -380,7 +380,13 @@ class KnowledgeGrowthEngine:
         # GROWTH-PROVIDER-BIND-001: only the bound provider's chain; never another provider or mock.
         from sai.models.provider_chain import CHAIN_USED_UP, provider_chain, used_up, walk
 
+        from sai.runtime.understand import thinking_off
+
         models = self.models or provider_chain(self.router, self.provider, request.capability)
+        # SAI-428 (Owner 2026-11-14): growth turns thinking off, the same switch as understand.
+        # One request serves the whole chain; the field is harmless on a Qwen model without thinking.
+        if any(thinking_off(self.provider, m, self.router) for m in (models or [None])):
+            request.metadata = {**(request.metadata or {}), "extra_body": {"enable_thinking": False}}
         response, attempts, _stop = walk(self.router, request, provider=self.provider, models=models,
                                          task_type="knowledge_extraction")
         if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None):
