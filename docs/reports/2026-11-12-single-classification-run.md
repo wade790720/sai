@@ -251,3 +251,4 @@ Owner 要重開機，協調在這裡停下。重開機後從這裡接續。
 - 尚未同步：Notion 的 SAI-398 與 SAI-404 仍是 Review；Atlas 卡片的項目（`g`）沒有更新，只更新了工單狀態；#211 合併前，ROADMAP 與 Atlas 的改動都還不在 main。
 - 待 Owner 決定：見上方「待 Owner 決定」的 8 項。
 - 沒有刪除任何 worktree 或分支。
+- 補記：#210 的差異審查在停下前得到初步結論「未過」，只做了一次注入。在 `ui/src/features/home/citationText.ts:264` 讓解析變成平方時間，`check-citations.mjs` 的成長檢查仍然通過（37 秒，exit 0）。另外兩個注入沒有執行：round8 的 20 倍、status 的 0.3 秒等待。接續時要用更強的注入重做，再決定是檢查太寬，還是注入太弱。審查的 worktree `Sai-wt-review-404b` 留著。
