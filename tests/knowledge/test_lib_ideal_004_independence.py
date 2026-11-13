@@ -19,6 +19,7 @@ from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.discovery import _keys_by_source
 from sai.runtime.epistemics import group_independence
 from sai.runtime.growth_service import GrowthService
+from sai.runtime.world_router import WorldRouterOutcome
 from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
@@ -105,7 +106,7 @@ def _formation():
 
 
 def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
-    # LIB-GROWTH-DOMAIN-CANDIDATES-001: ADR-086 at form_from_growth_candidate (not growth).
+    # Source growth only records candidates; a conversation turn naming the label counts its sources.
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
@@ -114,10 +115,10 @@ def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
     formation, domains, outcome = _formation()
     for n, item in enumerate((v1, v2, copy)):
         formation.evaluate_source_growth(outcome, source_ref=_key(library, item), run_id=f"r{n}")
-    assert formation.form_from_growth_candidate("季報") is None
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed == []
     assert domains.list_active(workspace_id=WS) == []
     formation.evaluate_source_growth(outcome, source_ref=_key(library, other), run_id="r9")
-    assert formation.form_from_growth_candidate("季報") is not None
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed
     assert len(domains.list_active(workspace_id=WS)) == 1
 
 
@@ -138,7 +139,7 @@ def test_domain_formation_old_signal_folder_key_plus_new_version_counts_once():
     formation.key_resolver = lambda: KeyResolver(sources)
     formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old")
     formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
-    assert formation.form_from_growth_candidate("季報") is None
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed == []
     assert domains.list_active(workspace_id=WS) == []
 
 
@@ -203,18 +204,18 @@ def test_reject_response_counts_one_document_once():
 def test_domain_groups_are_served_resolved_and_stored_raw():
     """A domain formed before LIB-IDEAL-004 from A (folder key) and G; A's v2 then adds A's root.
 
-    LIB-GROWTH-DOMAIN-CANDIDATES-001: promote via form_from_growth_candidate (ADR-086 layer).
-    Form once without the resolver (stores raw OLD+G1), then reinforce after A's v2 with the resolver.
+    A conversation turn naming the label forms it once without the resolver (stores raw OLD+G1),
+    then reinforces it after A's v2 with the resolver.
     """
     G1 = "source.ingest.g1"
     sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1), _src(G1)]
     formation, domains, outcome = _formation()
     formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old-a")  # no resolver: as before the change
     formation.evaluate_source_growth(outcome, source_ref=G1, run_id="old-g")
-    assert formation.form_from_growth_candidate("季報") is not None  # stores raw OLD + G1
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed  # stores raw OLD + G1
     formation.key_resolver = lambda: KeyResolver(sources)
     formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
-    assert formation.form_from_growth_candidate("季報") is not None  # reinforces with resolved A1
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed  # reinforces with resolved A1
     [domain] = domains.list_active(workspace_id=WS)
     assert len(domain.independence_groups) == 3  # the stored row is not rewritten
     assert domain.to_safe_dict(KeyResolver(sources))["independence_groups"] == [A1, G1]

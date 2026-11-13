@@ -182,13 +182,13 @@ def test_similar_but_non_identical_labels_are_not_merged() -> None:
 
 
 def test_source_only_single_run_insufficient() -> None:
-    # ADR-086 at form_from_growth_candidate (growth only records the candidate signal).
+    # Source growth only records the candidate signal; a conversation turn naming it counts its sources.
     _context, signals, domains, formation = _service()
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept("法規縫隙創業")])
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vid1", run_id="run_a")
 
     assert result.formed == []
-    assert formation.form_from_growth_candidate("法規縫隙創業") is None
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "法規縫隙創業"}])).formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == []
 
 
@@ -202,12 +202,12 @@ def test_two_transcript_variants_of_same_video_stay_one_independence_group() -> 
 
     signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
     assert len(set(signal.independence_keys)) == 1, "two variants of one video = one independence group"
-    assert formation.form_from_growth_candidate("法規縫隙創業") is None
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "法規縫隙創業"}])).formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == [], "one independence group is not enough alone"
 
 
 def test_two_genuinely_independent_source_runs_are_eligible() -> None:
-    # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth writes the candidate; promotion forms the domain.
+    # Growth writes the candidate; a conversation turn naming the label forms the domain.
     from sai.runtime.domain_signal import is_growth_candidate
 
     _context, signals, domains, formation = _service()
@@ -221,8 +221,8 @@ def test_two_genuinely_independent_source_runs_are_eligible() -> None:
     signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
     assert is_growth_candidate(signal)
     assert set(signal.independence_keys) == {"youtube:vidA", "youtube:vidB"}
-    formed = formation.form_from_growth_candidate("法規縫隙創業")
-    assert formed is not None
+    formed = formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "法規縫隙創業"}])).formed
+    assert formed
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
     assert set(candidate.independence_groups) == {"youtube:vidA", "youtube:vidB"}
 

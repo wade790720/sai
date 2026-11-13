@@ -12,10 +12,13 @@ FORMATION POLICY (deterministic, no fake scores):
 2. REPEATED INFERRED / MIXED — otherwise, a signal needs >= 2 distinct
    conversation-turn observations (DomainSignal.source_run_ids), OR one
    conversation observation plus separate durable Self/Knowledge support.
-3. SOURCE-ONLY — a signal backed only by source-growth needs >= 2 distinct
-   independence groups (DomainSignal.independence_keys — KNOWLEDGE-TRUST-001
-   semantics: two transcript variants of one video are ONE group), OR one
-   independent source plus separate conversation/Self/Knowledge support.
+3. SOURCE SUPPORT — when a conversation turn evaluates a signal that source
+   growth also recorded, >= 2 distinct independence groups
+   (DomainSignal.independence_keys — KNOWLEDGE-TRUST-001 semantics: two
+   transcript variants of one video are ONE group), OR one independent source
+   plus separate conversation/Self/Knowledge support, qualifies. Source growth
+   itself never forms a region: regions come from the organize flow and from
+   conversation formation.
 4. NO AUTO-CONFIRM — every formed candidate starts and stays CANDIDATE
    (PROVISIONAL) until a human governs it (WORLD-001D).
 5. REJECTION IS PERMANENT — DomainCandidateStore.form_or_reinforce() refuses
@@ -27,15 +30,9 @@ FORMATION POLICY (deterministic, no fake scores):
 CALL COST (WORLD-001B's own constraint — report this, do not hide it):
 this module makes ZERO additional model calls. Conversation-driven
 formation is a deterministic consumer of DomainSignalStore, itself already
-populated by WORLD-001A's existing single per-turn routing call. Source-
-driven formation (see `signals_from_growth_outcome`) derives signals
-deterministically from `GrowthOutcome.created` CONCEPT titles — no model
-call at all, not even the one the ticket allows ("a source activation may
-use one bounded world/domain extraction call if needed"). The tradeoff is
-reported in the WORLD-001B report: a source's own CONCEPT titles can be
-more specific/noisier than a dedicated domain-extraction call would
-produce, which the source-only formation threshold (rule 3) already guards
-against — one noisy source alone cannot become a durable candidate.
+populated by WORLD-001A's existing single per-turn routing call. Source
+growth (evaluate_source_growth) only records DomainSignal candidates from
+`GrowthOutcome.created` CONCEPT titles, with no model call.
 """
 
 from __future__ import annotations
@@ -65,7 +62,6 @@ from sai.runtime.domain_signal import (
     DomainSignal,
     DomainSignalStore,
     is_archived,
-    is_growth_candidate,
 )
 from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
 from sai.runtime.lexical_bridge import core_overlap, core_tokens, tokenize
@@ -277,28 +273,6 @@ class DomainFormationService:
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
 
-    def form_from_growth_candidate(
-        self,
-        label: str,
-        *,
-        source_knowledge_ref: Optional[str] = None,
-    ) -> Optional[DomainCandidate]:
-        """LIB-GROWTH-DOMAIN-CANDIDATES-001 / ADR-086: candidate → formal DomainCandidate.
-
-        Growth only records DomainSignal candidates. Formal DomainCandidates form
-        here (the candidate/reorg promotion layer): independence keys are resolved
-        so one document's versions count once, and two independent sources are
-        required unless other support legs qualify via ``_evaluate_signal``.
-        """
-        if not self.enabled or not label:
-            return None
-        signal = self.domain_signals.find_by_label(workspace_id=self.workspace_id, label=label)
-        if signal is None or not is_growth_candidate(signal):
-            return None
-        return self._evaluate_signal(
-            signal, strong_self_ref=None, source_knowledge_ref=source_knowledge_ref
-        )
-
     def shadow_place(self, created: Optional[list[KnowledgeCandidate]], result: FormationResult, *,
                      run_id: Optional[str]) -> None:
         """ADR-074: Jev's placement for each new Concept, logged beside the
@@ -377,7 +351,6 @@ class DomainFormationService:
         signal: DomainSignal,
         *,
         strong_self_ref: Optional[str],
-        source_knowledge_ref: Optional[str] = None,
     ) -> Optional[DomainCandidate]:
         explicit = signal.origin == SIGNAL_USER_NAMED
 
@@ -394,11 +367,8 @@ class DomainFormationService:
             )
 
         self_ref = self._matching_self_ref(signal.label)
-        # `source_knowledge_ref` (the CONCEPT that IS this very source signal)
-        # must never count as its own "separate" corroborating support — only
-        # OTHER, pre-existing Knowledge is a genuine second, independent leg.
-        other_knowledge_ref = self._matching_knowledge_ref(signal.label, exclude_id=source_knowledge_ref)
-        has_extra_support = bool(self_ref or other_knowledge_ref)
+        knowledge_ref = self._matching_knowledge_ref(signal.label)
+        has_extra_support = bool(self_ref or knowledge_ref)
 
         keys = self._resolve(signal.independence_keys)
         qualifies, reason = self._qualifies(signal, keys, has_extra_support=has_extra_support)
@@ -416,7 +386,7 @@ class DomainFormationService:
             support_kind=support_kind,
             explicit=explicit,
             self_ref=self_ref,
-            knowledge_ref=source_knowledge_ref or other_knowledge_ref,
+            knowledge_ref=knowledge_ref,
             reason=reason,
             independence_keys=keys,
         )
@@ -567,7 +537,7 @@ class DomainFormationService:
                 return item.id
         return None
 
-    def _matching_knowledge_ref(self, label: str, *, exclude_id: Optional[str] = None) -> Optional[str]:
+    def _matching_knowledge_ref(self, label: str) -> Optional[str]:
         if self.knowledge_candidates is None:
             return None
         label_tokens = tokenize(label)
@@ -575,8 +545,6 @@ class DomainFormationService:
             return None
         ref = UniverseRef.for_workspace(self.workspace_id)
         for candidate in self.knowledge_candidates.list(owner=ref, kind=CandidateKind.CONCEPT, limit=MAX_KNOWLEDGE_SCAN):
-            if candidate.id == exclude_id:
-                continue
             title_tokens = tokenize(str(candidate.title or ""))
             if label_tokens & title_tokens:
                 return candidate.id
