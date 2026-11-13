@@ -391,11 +391,11 @@ def test_next_sync_removes_the_unmodified_export_and_keeps_a_modified_one(tmp_pa
     _put(library, _source("s-b", "乙"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    (root / "01_Sai" / "a.txt").write_bytes(b"user")
+    (root / "Sai" / "a.txt").write_bytes(b"user")
     library.delete("s-a")
     library.delete("s-b")
     export.sync()
-    assert _files(root) == {"01_Sai/a.txt": b"user"}
+    assert _files(root) == {"Sai/a.txt": b"user"}
 
 
 def _serve(monkeypatch, core):

@@ -1,19 +1,28 @@
-"""One-way originals folder and zip, one folder per region group. The library row never stores a serial."""
+"""One-way originals folder and zip: <region>/<source folder>/<file>, one plan for both.
+
+Sai never renames or moves anything in the folder. It deletes or overwrites a file only while the
+file's hash equals the ledger hash for that path; every other file is the person's.
+"""
 
 from __future__ import annotations
 
-import hashlib
 import io
 import json
+import os
+import random
+import shutil
 import threading
 import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from sai.knowledge.archive_export import ArchiveExport, assign_names, default_archive_path
+from sai.knowledge import archive_export as archive_module
+from sai.knowledge.archive_export import (ArchiveExport, assign_names, fits, plan_paths, sanitize_filename,
+                                          units)
 from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
@@ -21,6 +30,32 @@ from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservat
 
 WS = "workspace.local-default"
 OTHER = "workspace.other"
+
+
+@pytest.fixture(autouse=True)
+def _guard_default_folder(tmp_path_factory, monkeypatch):
+    """The default folder is the person's real Documents folder: every test here points it at a guard."""
+    guard = tmp_path_factory.mktemp("guard") / "Sai 檔案庫"
+    monkeypatch.setattr(archive_module, "default_archive_path", lambda: guard)
+    yield
+    assert not guard.exists()
+
+
+@pytest.fixture(autouse=True)
+def _never_moves(monkeypatch):
+    """Inside an export folder (named `out` here) the only replace is Sai's temporary file onto its
+    target. Nothing is renamed or moved."""
+    real = os.replace
+
+    def replace(src, dst):
+        if "out" in Path(dst).parts or "out" in Path(src).parts:
+            assert Path(src).name == Path(dst).name + ".sai-tmp", (src, dst)
+        return real(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(os, "rename", lambda *a: pytest.fail("os.rename"))
+    monkeypatch.setattr(shutil, "move", lambda *a: pytest.fail("shutil.move"))
+    monkeypatch.setattr(Path, "rename", lambda *a: pytest.fail("Path.rename"))
 
 
 def _source(source_id: str, title: str, **kwargs) -> Source:
@@ -62,29 +97,50 @@ def _files(root: Path) -> dict[str, bytes]:
     return found
 
 
+def _all_files(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def _in(source_id: str, title: str, folder: str = "") -> Source:
+    meta = {"collection_path": f"{folder}/{source_id}.txt"} if folder else {}
+    return _source(source_id, title, metadata=meta)
+
+
+def _snapshot(root: Path, export: ArchiveExport) -> tuple[dict[str, bytes], str]:
+    return _all_files(root), export.ledger_path.read_text(encoding="utf-8")
+
+
+# --- Settings, names and the zip ---
+
+
 def test_export_is_off_until_turned_on_and_defaults_under_documents(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("note.pdf", b"%PDF-1.4 note")
     _put(library, _source("s-a", "筆記"), "Sai")
-    assert export.status()["enabled"] is False
-    assert export.status()["path_is_default"] is True
-    assert export.status()["default_path"].endswith("Sai 檔案庫")
-    assert Path(export.status()["default_path"]) == default_archive_path()
+    status = export.status()
+    assert status["enabled"] is False and status["path_is_default"] is True
+    assert Path(status["default_path"]) == archive_module.default_archive_path()
+    assert status["kept"] == [] and status["modified"] == [] and status["blocked"] == []
     assert not (tmp_path / "out").exists()
 
 
-def test_a_region_move_moves_the_file_and_a_renamed_title_keeps_the_original_name(tmp_path: Path):
+def test_the_real_default_is_documents_plus_the_archive_name(monkeypatch):
+    monkeypatch.undo()
+    assert archive_module.default_archive_path() == Path.home() / "Documents" / "Sai 檔案庫"
+
+
+def test_a_region_move_writes_a_new_copy_and_removes_the_unchanged_old_one(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     blobs["s-a"] = ("note.pdf", b"same-bytes")
     _put(library, _source("s-a", "舊名"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     library.rename("s-a", "新名字")
-    assert (root / "01_Sai" / "note.pdf").read_bytes() == b"same-bytes"
-    assert not list((root / "01_Sai").glob("*新*"))
+    assert _files(root) == {"Sai/note.pdf": b"same-bytes"}
     library.move_to_region("s-a", _region(library, "Other"))
-    assert (root / "01_Other" / "note.pdf").read_bytes() == b"same-bytes"
-    assert not (root / "01_Sai").exists()
+    assert _files(root) == {"Other/note.pdf": b"same-bytes"}
+    assert not (root / "Sai").exists()
+    assert export.status()["kept"] == []
 
 
 def test_a_source_with_no_bytes_is_a_markdown_header(tmp_path: Path):
@@ -92,11 +148,10 @@ def test_a_source_with_no_bytes_is_a_markdown_header(tmp_path: Path):
     _put(library, _source("s-url", "一篇網頁", uri="https://example.com/a", retrieved_at="2026-01-02T03:04:05+00:00"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    text = (root / "01_Sai" / "一篇網頁.md").read_text(encoding="utf-8")
+    text = (root / "Sai" / "一篇網頁.md").read_text(encoding="utf-8")
     assert text == "來源：https://example.com/a\n匯入時間：2026-01-02T03:04:05+00:00\n"
     library.rename("s-url", "改名")
-    assert (root / "01_Sai" / "改名.md").read_text(encoding="utf-8") == text
-    assert not (root / "01_Sai" / "一篇網頁.md").exists()
+    assert _files(root) == {"Sai/改名.md": text.encode("utf-8")}
 
 
 def test_withdraw_removes_only_an_unedited_file_sai_wrote(tmp_path: Path):
@@ -107,18 +162,19 @@ def test_withdraw_removes_only_an_unedited_file_sai_wrote(tmp_path: Path):
     _put(library, _source("s-b", "乙"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    edited = root / "01_Sai" / "a.txt"
+    edited = root / "Sai" / "a.txt"
     edited.write_bytes(b"user")
-    stray = root / "01_Sai" / "stray.txt"
-    stray.write_text("leave", encoding="utf-8")
+    (root / "Sai" / "stray.txt").write_text("leave", encoding="utf-8")
     export.sync()
-    assert edited.read_bytes() == b"user"
-    assert "01_Sai/a.txt" in export.status()["modified"]
+    assert export.status()["modified"] == ["Sai/a.txt"]
     library.withdraw("s-a", reason="off")
     library.withdraw("s-b", reason="off")
-    assert edited.read_bytes() == b"user"
-    assert stray.read_text(encoding="utf-8") == "leave"
-    assert not (root / "01_Sai" / "b.txt").exists()
+    assert _files(root) == {"Sai/a.txt": b"user", "Sai/stray.txt": b"leave"}
+    status = export.status()
+    assert status["kept"] == ["Sai/a.txt"] and status["modified"] == []
+    edited.unlink()
+    export.sync()
+    assert export.status()["kept"] == []
 
 
 def test_same_name_suffix_is_stable(tmp_path: Path):
@@ -131,11 +187,10 @@ def test_same_name_suffix_is_stable(tmp_path: Path):
     _put(library, _source("a", "甲"), "Sai")
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
-    first = _files(root)
+    first = _snapshot(root, export)
     export.sync()
-    assert _files(root) == first
-    assert first["01_Sai/note.txt"] == b"aye"
-    assert first["01_Sai/note (2).txt"] == b"bee"
+    assert _snapshot(root, export) == first
+    assert first[0] == {"Sai/note.txt": b"aye", "Sai/note (2).txt": b"bee"}
 
 
 def test_names_cannot_leave_the_root(tmp_path: Path):
@@ -155,8 +210,7 @@ def test_names_cannot_leave_the_root(tmp_path: Path):
     assert not (tmp_path / "outside").exists()
     assert all(".." not in Path(name).parts for name in files)
     folder = next(root.rglob("*CON*"))
-    assert folder.is_dir()
-    assert folder.name != "CON"
+    assert folder.is_dir() and folder.name != "CON"
     long_library, long_export, long_blobs = _open(tmp_path / "long")
     long_blobs["s-long"] = ("x.txt", b"x")
     _put(long_library, _source("s-long", "長"), "A" * 300)
@@ -176,7 +230,7 @@ def test_a_symlink_inside_the_root_is_not_followed(tmp_path: Path):
     outside.mkdir()
     root.mkdir()
     try:
-        (root / "01_Sai").symlink_to(outside, target_is_directory=True)
+        (root / "Sai").symlink_to(outside, target_is_directory=True)
     except OSError:
         pytest.skip("this process cannot create a directory symlink")
     export.update(enabled=True, path=str(root))
@@ -214,10 +268,9 @@ def test_zip_matches_the_folder_and_omits_withdrawn_and_other_workspaces(tmp_pat
     other = Library(OTHER, root=tmp_path / "other-knowledge", staging_root=tmp_path / "other-staging")
     other.add(_source("s-z", "別處"))
     with zipfile.ZipFile(io.BytesIO(export.zip_bytes())) as archive:
-        names = archive.namelist()
-        assert names == ["01_Sai/a.txt"]
-        assert archive.read("01_Sai/a.txt") == b"aaa"
-    assert _files(root) == {"01_Sai/a.txt": b"aaa"}
+        assert archive.namelist() == ["Sai/a.txt"]
+        assert archive.read("Sai/a.txt") == b"aaa"
+    assert _files(root) == {"Sai/a.txt": b"aaa"}
 
 
 def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: Path):
@@ -233,6 +286,7 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
     try:
         status, body = _post(f"{base}/v1/library/archive", {})
         assert status == 200 and body["enabled"] is False and body["path_is_default"] is True
+        assert body["kept"] == []
         status, turned = _post(f"{base}/v1/library/archive", {"enabled": True, "path": str(tmp_path / "out")})
         assert status == 200 and turned["enabled"] is True and turned["last_error"] == ""
         status, refused = _post(f"{base}/v1/library/archive", {"path": "not-absolute"})
@@ -247,3 +301,578 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         httpd.shutdown()
 
 
+def test_plan_names_are_safe_on_windows_and_keep_folder_levels():
+    names = {"dom_a": 'A<b>:"c"|?*', "dom_b": "trail. ", "dom_c": "NUL", "dom_d": "x/y\\z", "dom_e": "COM1"}
+    paths = plan_paths([
+        ("s1", "dom_a", "", "f.txt"),
+        ("s2", "dom_b", "", "f.txt"),
+        ("s3", "dom_c", "", "f.txt"),
+        ("s4", "dom_d", "", "f.txt"),
+        ("s5", "dom_e", "lpt1/AUX/./../ok.", "f.txt"),
+        ("s6", None, "a/b/c", "f.txt"),
+        ("s7", None, "a\\b", "g.txt"),
+    ], names)
+    assert paths == {
+        "s1": "A_b___c____/f.txt",
+        "s2": "trail/f.txt",
+        "s3": "_NUL/f.txt",
+        "s4": "x_y_z/f.txt",
+        "s5": "_COM1/_lpt1/_AUX/ok/f.txt",
+        "s6": "未歸屬/a/b/c/f.txt",
+        "s7": "未歸屬/a/b/g.txt",
+    }
+
+
+def test_plan_measures_utf16_units_with_the_root_and_drops_deep_levels():
+    deep = "/".join(["L" * 60] * 6)
+    rel = plan_paths([("s1", "dom_a", deep, "x" * 76 + ".txt")], {"dom_a": "R" * 300})["s1"]
+    assert rel == "R" * 60 + "/" + "L" * 60 + "/" + "x" * 76 + ".txt"
+    assert plan_paths([("s1", "dom_a", deep, "f.txt")], {"dom_a": "R"})["s1"] == "R/" + "/".join(["L" * 60] * 3) + "/f.txt"
+    emoji = "/".join(["\U0001F600" * 60] * 4)
+    levels = []
+    for root_units in (0, 40, 80):
+        rel = plan_paths([("s1", "dom_a", emoji, "\U0001F600" * 20 + ".txt")], {"dom_a": "\U0001F600" * 10},
+                         root_units)["s1"]
+        assert fits(root_units, rel)
+        assert root_units + 1 + units(rel) <= 259
+        levels.append(rel.count("/") - 1)
+    assert levels == [1, 1, 0]  # a 60-emoji level is 120 UTF-16 units, not 60
+    assert units("\U0001F600") == 2
+
+
+def test_a_path_that_cannot_fit_under_the_root_is_an_error_not_a_partial_write(tmp_path: Path):
+    pad = 190 - units(str(tmp_path.absolute())) - 1
+    if pad < 1:
+        pytest.skip("the temporary folder is already too deep")
+    library, export, blobs = _open(tmp_path)
+    blobs["s-long"] = ("y" * 76 + ".txt", b"long")
+    blobs["s-ok"] = ("a.txt", b"ok")
+    _put(library, _in("s-long", "長"), "R" * 60)
+    _put(library, _in("s-ok", "短"), "S")
+    root = tmp_path / ("d" * pad)
+    export.update(enabled=True, path=str(root))
+    assert "路徑太長" in export.status()["last_error"]
+    assert _files(root) == {"S/a.txt": b"ok"}
+
+
+def test_reserved_device_names_are_checked_before_the_first_dot():
+    names = {"dom_1": "CON.txt", "dom_2": "COM¹", "dom_3": "conin$", "dom_4": "CONOUT$.log", "dom_5": "Console"}
+    paths = plan_paths([
+        ("s1", "dom_1", "aux.txt/lpt².d", "nul.tar.gz"),
+        ("s2", "dom_2", "", "con.tar.gz"),
+        ("s3", "dom_3", "", "CONIN$"),
+        ("s4", "dom_4", "", "prn .txt"),
+        ("s5", "dom_5", "", "con_ok.txt"),
+    ], names)
+    assert paths == {
+        "s1": "_CON.txt/_aux.txt/_lpt².d/nul.tar.gz",
+        "s2": "_COM¹/con.tar.gz",
+        "s3": "_conin$/CONIN$",
+        "s4": "_CONOUT$.log/prn .txt",
+        "s5": "Console/con_ok.txt",
+    }
+    assert [sanitize_filename(n) for n in ("nul.tar.gz", "con.tar.gz", "CONIN$", "prn .txt", "AUX")] == [
+        "_nul.tar.gz", "_con.tar.gz", "_CONIN$", "_prn.txt", "_AUX"]
+    assert [sanitize_filename(n) for n in ("COM0.txt", "lpt0", "COM10.txt")] == ["_COM0.txt", "_lpt0", "COM10.txt"]
+
+
+def test_a_very_long_extension_is_cut_to_the_file_limit():
+    name = sanitize_filename("a." + "e" * 120)
+    assert len(name) == 80 and name.startswith("a.e")
+
+
+def test_a_deduplicated_name_stays_within_the_limit():
+    long = "N" * 70
+    folders = plan_paths([("s1", "dom_a", "", "a.txt"), ("s2", "dom_b", "", "a.txt")], {"dom_a": long, "dom_b": long})
+    second = folders["s2"].split("/")[0]
+    assert len(second) == 60 and second.endswith(" (2)")
+    stem = "f" * 76
+    names = assign_names([("a", stem + ".txt"), ("b", stem + ".txt")])
+    assert len(names["b"]) == 80 and names["b"].endswith(" (2).txt")
+
+
+def test_plan_same_region_names_and_unplaced_do_not_merge():
+    names = {"dom_old": "設計", "dom_new": "設計", "dom_u": "未歸屬", "dom_case": "DESIGN", "dom_low": "design"}
+    paths = plan_paths([
+        ("s1", "dom_old", "", "a.txt"),
+        ("s2", "dom_new", "", "a.txt"),
+        ("s3", "dom_u", "", "a.txt"),
+        ("s4", None, "", "a.txt"),
+        ("s5", "dom_case", "", "a.txt"),
+        ("s6", "dom_low", "", "a.txt"),
+    ], names)
+    assert paths == {
+        "s1": "設計/a.txt",
+        "s2": "設計 (2)/a.txt",
+        "s3": "未歸屬 (2)/a.txt",
+        "s4": "未歸屬/a.txt",
+        "s5": "DESIGN/a.txt",
+        "s6": "design (2)/a.txt",
+    }
+
+
+def test_plan_two_sources_on_one_path_both_survive_and_are_stable():
+    entries = [("s2", None, "Notes", "a.txt"), ("s1", None, "notes", "A.txt"), ("s3", None, "", "notes")]
+    first = plan_paths(entries, {})
+    assert first == {"s1": "未歸屬/notes/A.txt", "s2": "未歸屬/notes/a (2).txt", "s3": "未歸屬/notes (2)"}
+    assert plan_paths(list(reversed(entries)), {}) == first
+    assert len({rel.lower() for rel in first.values()}) == 3
+
+
+def test_layout_is_region_then_source_folder_and_zip_reads_the_same_plan(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    blobs["s-b"] = ("b.txt", b"bbb")
+    blobs["s-c"] = ("c.txt", b"ccc")
+    _put(library, _in("s-a", "甲", "inbox/2026"), "Sai")
+    _put(library, _in("s-b", "乙"), "Sai")
+    library.add(_in("s-c", "丙", "loose"))
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    files = _files(root)
+    assert files == {"Sai/inbox/2026/a.txt": b"aaa", "Sai/b.txt": b"bbb", "未歸屬/loose/c.txt": b"ccc"}
+    with zipfile.ZipFile(io.BytesIO(export.zip_bytes())) as archive:
+        assert {name: archive.read(name) for name in archive.namelist()} == files
+
+
+# --- Layout changes: write the new copy, record it, delete the old copy only if it is still Sai's ---
+
+
+def test_a_region_rename_keeps_edited_and_added_files_where_they_are_and_lists_them(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    for sid in ("s-a", "s-b", "s-c"):
+        blobs[sid] = (f"{sid}.txt", sid.encode())
+    _put(library, _in("s-a", "甲", "inbox"), "Sai")
+    _put(library, _in("s-b", "乙", "inbox"), "Sai")
+    _put(library, _in("s-c", "丙"), "Other")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "Sai" / "inbox" / "s-b.txt").write_bytes(b"user edit")
+    (root / "Sai" / "mine.txt").write_bytes(b"user file")
+    library.domains.set_display_name(library.region_index().primary["s-a"], name="Sai 新名")
+    export.sync()
+    assert _files(root) == {"Sai 新名/inbox/s-a.txt": b"s-a", "Sai 新名/inbox/s-b.txt": b"s-b",
+                            "Sai/inbox/s-b.txt": b"user edit", "Sai/mine.txt": b"user file",
+                            "Other/s-c.txt": b"s-c"}
+    status = export.status()
+    assert status["kept"] == ["Sai/inbox/s-b.txt"] and status["modified"] == []
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+def test_an_edit_at_the_current_path_is_never_overwritten_when_the_original_changes(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"v1")
+    blobs["s-b"] = ("b.txt", b"v1")
+    _put(library, _in("s-a", "甲"), "Sai")
+    _put(library, _in("s-b", "乙"), "Sai")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "Sai" / "a.txt").write_bytes(b"mine")
+    blobs["s-a"] = ("a.txt", b"v2")
+    blobs["s-b"] = ("b.txt", b"v2")
+    export.sync()
+    assert _files(root) == {"Sai/a.txt": b"mine", "Sai/b.txt": b"v2"}
+    assert export.status()["modified"] == ["Sai/a.txt"]
+
+
+def test_a_new_source_does_not_overwrite_a_file_sai_never_wrote(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    root = tmp_path / "out"
+    (root / "Sai").mkdir(parents=True)
+    (root / "Sai" / "a.txt").write_bytes(b"person")
+    export.update(enabled=True, path=str(root))
+    blobs["s-a"] = ("a.txt", b"sai")
+    _put(library, _in("s-a", "甲"), "Sai")
+    assert _files(root) == {"Sai/a.txt": b"person"}
+    assert export.status()["blocked"] == ["Sai/a.txt"]
+
+
+def test_files_that_swap_paths_converge_in_one_sync(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("x.txt", b"a")
+    blobs["s-b"] = ("x.txt", b"b")
+    _put(library, _in("s-a", "甲"), "A")
+    _put(library, _in("s-b", "乙"), "B")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    library.move_to_region("s-a", _region(library, "B"))
+    library.move_to_region("s-b", _region(library, "A"))
+    assert _files(root) == {"A/x.txt": b"b", "B/x.txt": b"a"}
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+def test_the_numbered_layout_of_an_older_ledger_converts_without_duplicates(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    blobs["s-b"] = ("b.txt", b"bbb")
+    root = tmp_path / "out"
+    (root / "01_Sai").mkdir(parents=True)
+    (root / "01_Sai" / "a.txt").write_bytes(b"aaa")
+    (root / "01_Sai" / "b.txt").write_bytes(b"person changed b")
+    sha = archive_module._sha
+    # The ledger as the released version wrote it: no cleanup, no kept, no needs_path.
+    export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    export.ledger_path.write_text(json.dumps({
+        "v": 1, "enabled": True, "path": str(root), "last_error": "", "held": [],
+        "entries": {"s-a": {"rel": "01_Sai/a.txt", "sha256": sha(b"aaa")},
+                    "s-b": {"rel": "01_Sai/b.txt", "sha256": sha(b"bbb")}}}), encoding="utf-8")
+    _put(library, _in("s-a", "甲"), "Sai")
+    _put(library, _in("s-b", "乙"), "Sai")
+    assert _files(root) == {"Sai/a.txt": b"aaa", "Sai/b.txt": b"bbb", "01_Sai/b.txt": b"person changed b"}
+    assert export.status()["kept"] == ["01_Sai/b.txt"]
+
+
+def test_an_old_folder_is_removed_only_when_empty(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲", "deep/er"), "Sai")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "Sai" / "deep" / "mine").mkdir()
+    (root / "elsewhere").mkdir()
+    library.move_to_region("s-a", _region(library, "Other"))
+    assert not (root / "Sai" / "deep" / "er").exists()
+    assert (root / "Sai" / "deep" / "mine").is_dir() and (root / "elsewhere").is_dir()
+
+
+# --- Crash safety: each write, delete and ledger write is a stop point ---
+
+
+class _Crash(BaseException):
+    pass
+
+
+class _PlanExport(ArchiveExport):
+    """The export with a fixed plan, so a case is a pair of layouts and no library work."""
+
+    def __init__(self, base: Path) -> None:
+        super().__init__(SimpleNamespace(file=base / "lib" / "shelves.jsonl"), lambda _source: None)
+        self.plan: dict[str, str] = {}
+        self.data: dict[str, bytes] = {}
+
+    def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
+        return [(sid, rel, self.data.get(sid, f"sai {sid}".encode())) for sid, rel in sorted(self.plan.items())]
+
+
+def _start(base: Path, plan: dict[str, str]) -> tuple[_PlanExport, Path]:
+    export = _PlanExport(base)
+    export.plan = dict(plan)
+    root = base / "out"
+    export.update(enabled=True, path=str(root))
+    return export, root
+
+
+def _sync_crashing(monkeypatch, export: ArchiveExport, stop: int) -> int:
+    """Sync, raising after the `stop`-th completed write, delete or ledger write. Returns the steps done."""
+    steps = [0]
+    real_replace, real_unlink = archive_module._replace_durably, Path.unlink
+
+    def tick():
+        steps[0] += 1
+        if steps[0] == stop:
+            raise _Crash()
+
+    def replace(tmp, data, dest):
+        real_replace(tmp, data, dest)
+        tick()
+
+    def unlink(self, *a, **k):
+        real_unlink(self, *a, **k)
+        tick()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(archive_module, "_replace_durably", replace)
+        patch.setattr(Path, "unlink", unlink)
+        try:
+            export.sync()
+        except _Crash:
+            pass
+    return steps[0]
+
+
+# Each case: the layout before, the layout after, and what the person did in between.
+_CRASH_CASES = {
+    "region": ({"a": "R/F/a.txt", "b": "R/F/b.txt", "c": "R/c.txt"},
+               {"a": "S/F/a.txt", "b": "S/F/b.txt", "c": "S/c.txt"}),
+    "folder": ({"a": "R/F/a.txt", "b": "R/F/b.txt"}, {"a": "R/G/a.txt", "b": "R/G/b.txt"}),
+    "swap": ({"a": "A/x.txt", "b": "B/x.txt"}, {"a": "B/x.txt", "b": "A/x.txt"}),
+    # The person's edit is on a file that stays, so both swapped copies are Sai's.
+    "swap-unedited": ({"0": "0/k.txt", "a": "A/x.txt", "b": "B/x.txt"},
+                      {"0": "0/k.txt", "a": "B/x.txt", "b": "A/x.txt"}),
+    "chain": ({"a": "A/x.txt", "b": "B/x.txt", "c": "C/x.txt"}, {"a": "B/x.txt", "b": "C/x.txt", "c": "D/x.txt"}),
+    "withdraw": ({"a": "A/x.txt", "b": "A/y.txt"}, {}),
+}
+
+
+def _person(root: Path, before: dict[str, str]) -> dict[str, bytes]:
+    """The person edits the first exported file and adds a file in every folder."""
+    mine: dict[str, bytes] = {}
+    first = sorted(before.values())[0]
+    mine[first] = b"person edit"
+    for rel in before.values():
+        folder = rel.rsplit("/", 1)[0]
+        mine[f"{folder}/person.txt"] = b"person added"
+    for rel, data in mine.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(data)
+    return mine
+
+
+def _check(root: Path, export: _PlanExport, mine: dict[str, bytes]) -> None:
+    files = _all_files(root)
+    for rel, data in mine.items():
+        assert files.get(rel) == data, rel
+    status = export.status()
+    for sid, rel in export.plan.items():
+        expected = export.data.get(sid, f"sai {sid}".encode())
+        assert files.get(rel) == expected or rel in status["blocked"] + status["modified"], sid
+    ledger = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    sai = {row["rel"] for row in ledger["entries"].values()}
+    assert set(files) <= set(mine) | sai, "a copy nobody records"
+    assert ledger["cleanup"] == []
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+def _crash_case(base: Path, monkeypatch, case: str, stop: int) -> int:
+    before, after = _CRASH_CASES[case]
+    export, root = _start(base, before)
+    mine = _person(root, before)
+    export.plan = dict(after)
+    steps = _sync_crashing(monkeypatch, export, stop)
+    export.sync()
+    _check(root, export, mine)
+    return steps
+
+
+@pytest.mark.slow
+def test_the_crash_matrix_is_small_and_every_stop_converges(tmp_path: Path, monkeypatch):
+    sizes = {}
+    for case in _CRASH_CASES:
+        total = _crash_case(tmp_path / case / "clean", monkeypatch, case, stop=0)
+        for stop in range(1, total + 1):
+            _crash_case(tmp_path / case / str(stop), monkeypatch, case, stop)
+        sizes[case] = total
+    # The whole matrix: one stop point per write, delete and ledger write of each case.
+    assert sum(sizes.values()) <= 60, sizes
+
+
+def test_a_crash_while_writing_leaves_a_temp_file_that_the_next_sync_removes(tmp_path: Path, monkeypatch):
+    export, root = _start(tmp_path, {"a": "A/a.txt"})
+    export.plan = {"a": "B/a.txt"}
+    with monkeypatch.context() as patch:
+        patch.setattr(archive_module.os, "fsync", lambda fd: (_ for _ in ()).throw(_Crash()))
+        with pytest.raises(_Crash):
+            export.sync()
+    assert (root / "B" / "a.txt.sai-tmp").exists()
+    export.sync()
+    assert _all_files(root) == {"B/a.txt": b"sai a"}
+
+
+# --- Property: random layout changes with person edits and additions in every folder ---
+
+
+def _random_plan(rng: random.Random, plan: dict[str, str], next_id: list[int]) -> dict[str, str]:
+    plan = dict(plan)
+    kind = rng.choice(["region", "folder", "chain", "swap", "withdraw", "add"])
+    sids = sorted(plan)
+    if kind == "region" and plan:
+        old = rng.choice(sorted({rel.split("/")[0] for rel in plan.values()}))
+        new = rng.choice(["R0", "R1", "R2", "R3", "R4"])
+        moved = {sid: new + rel[len(old):] for sid, rel in plan.items() if rel.split("/")[0] == old}
+        others = {sid: rel for sid, rel in plan.items() if sid not in moved}
+        if new == old or {rel.lower() for rel in moved.values()} & {rel.lower() for rel in others.values()}:
+            return plan
+        plan = {**others, **moved}
+    elif kind == "folder" and plan:
+        sid = rng.choice(sids)
+        parts = plan[sid].split("/")
+        folder = "/".join(parts[:-1])
+        new = rng.choice(["F0", "F1", "F1/G"])
+        for other, rel in list(plan.items()):
+            if rel.rsplit("/", 1)[0] == folder:
+                plan[other] = f"{parts[0]}/{new}/{rel.rsplit('/', 1)[1]}"
+    elif kind == "chain" and len(plan) >= 2:
+        chain = rng.sample(sids, min(len(sids), rng.randint(2, 3)))
+        paths = [plan[sid] for sid in chain]
+        for sid, rel in zip(chain, paths[1:]):
+            plan[sid] = rel
+        plan[chain[-1]] = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/n{next_id[0]}.txt"
+        next_id[0] += 1
+    elif kind == "swap" and len(plan) >= 2:
+        a, b = rng.sample(sids, 2)
+        plan[a], plan[b] = plan[b], plan[a]
+    elif kind == "withdraw" and plan:
+        plan.pop(rng.choice(sids))
+    else:
+        plan[f"s{next_id[0]}"] = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/n{next_id[0]}.txt"
+        next_id[0] += 1
+    if len({rel.lower() for rel in plan.values()}) != len(plan):
+        return {}  # never reached with these moves; a plan always has distinct paths
+    return plan
+
+
+def _person_acts(rng: random.Random, root: Path, export: _PlanExport, mine: dict[str, bytes], round_: int) -> None:
+    ledger = json.loads(export.ledger_path.read_text(encoding="utf-8"))["entries"]
+    for row in ledger.values():
+        if rng.random() < 0.3:
+            mine[row["rel"]] = f"edit {round_} {row['rel']}".encode()
+    for folder in sorted({p.parent for p in root.rglob("*") if p.is_file()}):
+        rel = (folder / f"person{round_}.txt").relative_to(root).as_posix()
+        mine[rel] = b"added"
+    # Sometimes the person takes a name a source may want later.
+    guess = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/n{rng.randint(0, 12)}.txt"
+    if not (root / guess).exists():
+        mine[guess] = b"taken"
+    for rel, data in mine.items():
+        path = root / rel
+        if not path.exists() or path.read_bytes() != data:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", range(40))
+def test_random_layout_changes_never_touch_a_person_file(tmp_path: Path, seed: int):
+    rng = random.Random(seed)
+    plan = {f"s{i}": f"R{i % 3}/F{i % 2}/n{i}.txt" for i in range(6)}
+    export, root = _start(tmp_path, plan)
+    mine: dict[str, bytes] = {}
+    next_id = [6]
+    for round_ in range(6):
+        _person_acts(rng, root, export, mine, round_)
+        new = _random_plan(rng, export.plan, next_id)
+        export.plan = new or export.plan
+        if rng.random() < 0.3 and export.plan:
+            export.data[rng.choice(sorted(export.plan))] = f"changed {round_}".encode()
+        export.sync()
+        _check(root, export, mine)
+
+
+# --- Restore: an older copy of the folder comes back ---
+
+
+def test_putting_back_an_older_copy_of_the_folder_loses_no_person_file(tmp_path: Path):
+    export, root = _start(tmp_path, {"a": "R/a.txt", "b": "R/b.txt", "c": "R/F/c.txt"})
+    (root / "R" / "a.txt").write_bytes(b"person edit")
+    (root / "R" / "mine.txt").write_bytes(b"person added")
+    backup = tmp_path / "backup"
+    shutil.copytree(root, backup)
+    export.plan = {"a": "S/a.txt", "b": "S/b.txt", "c": "S/F/c.txt"}
+    export.sync()
+    assert _all_files(root) == {"S/a.txt": b"sai a", "S/b.txt": b"sai b", "S/F/c.txt": b"sai c",
+                                "R/a.txt": b"person edit", "R/mine.txt": b"person added"}
+    (root / "S" / "b.txt").write_bytes(b"person edit at the new path")
+    shutil.copytree(backup / "R", root / "R", dirs_exist_ok=True)
+    export.sync()
+    files = _all_files(root)
+    assert files == {"S/a.txt": b"sai a", "S/b.txt": b"person edit at the new path", "S/F/c.txt": b"sai c",
+                     "R/a.txt": b"person edit", "R/mine.txt": b"person added",
+                     "R/b.txt": b"sai b", "R/F/c.txt": b"sai c"}  # the restored copies are the person's now
+    # The whole folder replaced by the older copy: missing files are written again, the rest is the person's.
+    shutil.rmtree(root)
+    shutil.copytree(backup, root)
+    export.sync()
+    assert _all_files(root) == {"S/a.txt": b"sai a", "S/b.txt": b"sai b", "S/F/c.txt": b"sai c",
+                                "R/a.txt": b"person edit", "R/mine.txt": b"person added",
+                                "R/b.txt": b"sai b", "R/F/c.txt": b"sai c"}
+    before = _snapshot(root, export)
+    export.sync()
+    assert _snapshot(root, export) == before
+
+
+# --- The ledger ---
+
+
+def test_a_damaged_ledger_stops_export_visibly_and_is_kept(tmp_path: Path):
+    library, export, blobs = _open(tmp_path)
+    blobs["s-a"] = ("a.txt", b"aaa")
+    _put(library, _in("s-a", "甲"), "A")
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "A" / "a.txt").write_bytes(b"edited")
+    export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
+    status = export.status()
+    assert status["enabled"] is False and "無法讀取" in status["last_error"]
+    copies = list(export.ledger_path.parent.glob("archive.damaged-*.json"))
+    assert [c.read_text(encoding="utf-8") for c in copies] == ['{"v": 1, "enabled": tr']
+    export.sync()
+    assert (root / "A" / "a.txt").read_bytes() == b"edited"
+    export.update(enabled=True, path=str(root))
+    assert (root / "A" / "a.txt").read_bytes() == b"edited"
+    assert export.status()["blocked"] == ["A/a.txt"]
+
+
+def test_an_empty_ledger_never_deletes_or_overwrites(tmp_path: Path):
+    export, root = _start(tmp_path, {"a": "A/a.txt", "b": "A/b.txt"})
+    (root / "A" / "b.txt").write_bytes(b"person")
+    export.ledger_path.write_text("not json", encoding="utf-8")
+    export.plan = {"a": "B/a.txt", "b": "A/b.txt"}
+    export.data["b"] = b"new bytes"
+    export.update(enabled=True, path=str(root))
+    assert _all_files(root) == {"A/a.txt": b"sai a", "A/b.txt": b"person", "B/a.txt": b"sai a"}
+    assert export.status()["blocked"] == ["A/b.txt"]
+
+
+def test_a_torn_ledger_keeps_the_chosen_folder(tmp_path: Path):
+    export, root = _start(tmp_path, {"a": "A/a.txt"})
+    text = export.ledger_path.read_text(encoding="utf-8")
+    export.ledger_path.write_text(text[: text.index('"path"') + 8 + len(json.dumps(str(root)))] + ", ", encoding="utf-8")
+    status = export.status()
+    assert status["enabled"] is False and status["path"] == str(root) and status["needs_path"] is False
+
+
+def test_a_torn_ledger_without_a_readable_folder_asks_for_one(tmp_path: Path):
+    _library, export, _blobs = _open(tmp_path)
+    export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
+    assert export.status()["needs_path"] is True
+    status = export.update(enabled=True)
+    assert status["enabled"] is False and "重新選擇" in status["last_error"]
+    assert export.update(enabled=True, path="")["enabled"] is False
+    assert export.update(enabled=True, path=str(tmp_path / "chosen"))["enabled"] is True
+
+
+def test_sai_temp_files_are_cleaned_and_the_person_s_look_alikes_are_not(tmp_path: Path):
+    export, root = _start(tmp_path, {"a": "A/a.txt"})
+    leftover = export.ledger_path.with_name("archive.99999.tmp")
+    leftover.write_text("{", encoding="utf-8")
+    (root / "A" / "a.txt.sai-tmp").write_bytes(b"half")
+    (root / "A" / "notes.sai-tmp").write_bytes(b"person")
+    (root / "A" / "empty-mine").mkdir()
+    (root / "mine-empty").mkdir()
+    export.plan = {"a": "A2/a.txt"}
+    export.sync()
+    assert not leftover.exists()
+    assert _all_files(root) == {"A2/a.txt": b"sai a", "A/notes.sai-tmp": b"person"}
+    assert (root / "A" / "empty-mine").is_dir() and (root / "mine-empty").is_dir()
+
+
+def test_ledger_and_file_writes_are_forced_to_disk_before_replace(tmp_path: Path, monkeypatch):
+    synced: list[int] = []
+    real = os.fsync
+    monkeypatch.setattr(archive_module.os, "fsync", lambda fd: (synced.append(fd), real(fd)))
+    calls: list[str] = []
+    checked = archive_module.os.replace
+
+    def replace(src, dst):
+        calls.append(f"{len(synced)}:{Path(dst).name}")
+        return checked(src, dst)
+
+    monkeypatch.setattr(archive_module.os, "replace", replace)
+    _start(tmp_path, {"a": "A/a.txt"})
+    assert any(call.endswith(":a.txt") for call in calls) and any(call.endswith(":archive.json") for call in calls)
+    assert all(int(call.split(":")[0]) >= index + 1 for index, call in enumerate(calls))
+
+
+def test_a_sync_that_changes_nothing_writes_nothing(tmp_path: Path, monkeypatch):
+    export, root = _start(tmp_path, {"a": "A/a.txt", "b": "B/b.txt"})
+    writes: list[str] = []
+    monkeypatch.setattr(archive_module, "_replace_durably", lambda tmp, data, dest: writes.append(str(dest)))
+    export.sync()
+    assert writes == []
