@@ -132,8 +132,8 @@ read_now:
 # person's explicit "Allow web search this run" choice for each research run.
 research:
   search:
-    enabled: false
-    provider: tavily               # tavily | brave (the Brave adapter is kept)
+    enabled: true
+    provider: tavily              # tavily | brave (the Brave adapter is kept)
     max_searches_per_run: 5        # total per ResearchRun, retries included
     results_per_query: 5
     timeout_seconds: 10
