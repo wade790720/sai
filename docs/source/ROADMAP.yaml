@@ -1272,6 +1272,8 @@ nodes:
       - SAI-412
       - SAI-413
       - SAI-414
+      - SAI-415
+      - SAI-416
     depends_on:
       - knowledge-library
       - hypothesis-contract
