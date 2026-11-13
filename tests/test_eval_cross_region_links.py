@@ -151,6 +151,85 @@ def test_an_arm_passes_on_the_median_of_three_runs(tmp_path, corpus):
         "growth": {"relation: unknown type": 1}, "link": {"relation: source quote not in passage": 1}}
 
 
+def test_the_sheet_order_is_fixed_and_hides_prompt_ids(tmp_path, corpus):
+    g = _graph()
+    g["relations"].append({"id": "r6", "source": "d", "target": "f", "type": "SUPPORTS",
+                           "notes": "X1 與 N2 共享同一機制，V3 亦然；NX12 不是編號", "status": "HYPOTHESIZED"})
+    _write_runs(tmp_path, [_run("verified", "r1", g)])
+    rows = h.judging_sheet(tmp_path, corpus)
+    assert rows == h.judging_sheet(tmp_path, corpus)  # SHEET_SEED, not a fresh shuffle
+    statement = next(s for r in rows for s in r["statements"] if "SUPPORTS" in s)
+    assert statement.endswith("該概念 與 該概念 共享同一機制，該概念 亦然；NX12 不是編號")
+
+
+class _Store:
+    """The bits of KnowledgeCandidateStore that drop_growth_cross touches."""
+
+    def __init__(self, ids):
+        import threading
+        self._lock, self._by_id, self._order = threading.Lock(), dict.fromkeys(ids), list(ids)
+
+
+def test_growth_cross_region_relations_leave_the_store(monkeypatch, corpus):
+    g = _graph()
+    monkeypatch.setattr(h, "snapshot", lambda *_a: g)
+    store = _Store([r["id"] for r in g["relations"]])
+    # r1 (chess-psych) and r3 (chess-game, one end without a passage) are cross-region; r5 is not;
+    # r2 is cross-region but was not written by this growth pass.
+    dropped = h.drop_growth_cross(store, None, corpus, ["r1", "r3", "r5"])
+    assert [d["id"] for d in dropped] == ["r1", "r3"]
+    assert store._order == ["r2", "r4", "r5"] and set(store._by_id) == {"r2", "r4", "r5"}
+
+
+def test_the_verified_arm_writes_only_relations_that_pass_the_strict_check(monkeypatch, corpus):
+    import json
+    import types
+
+    import sai.cognition.capabilities as caps
+
+    concepts = {f"c{i}": {"id": f"c{i}", "name": f"c{i}", "description": "", "quote": f"原文{i}。",
+                          "passage": "chess-1#P1", "region": "chess"} for i in range(13)}
+    monkeypatch.setattr(h, "snapshot", lambda *_a: {"concepts": concepts, "relations": []})
+    written = []
+
+    class Plane:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def propose_relation(self, **kw):
+            written.append(kw)
+
+    monkeypatch.setattr(caps, "CognitivePlane", Plane)
+    replies = iter([
+        json.dumps({"relations": [
+            {"source": "N1", "target": f"X{i}", "relation_type": "SUPPORTS", "notes": "proposer", "rationale": "r"}
+            for i in range(1, 6)] + [{"source": "N1", "target": "X99", "rationale": "r"}]}),
+        json.dumps({"checks": [
+            {"id": "V1", "mechanism": "同一機制", "source_quote": "原文0", "target_quote": "原文1"},
+            {"id": "V2", "mechanism": "", "source_quote": "原文0", "target_quote": "原文2"},
+            {"id": "V3", "mechanism": "m", "source_quote": "原文0", "target_quote": "不在原文"},
+            {"id": "V4", "mechanism": "m", "source_quote": "原文0", "target_quote": "原文4"}]}),
+    ])
+    prompts = []
+
+    def chat(_router, _model, system, prompt, **_k):
+        prompts.append((system, prompt))
+        return next(replies)
+
+    monkeypatch.setattr(h, "chat", chat)
+    emb = types.SimpleNamespace(vectors=lambda texts: [[1.0, float(i)] for i, _t in enumerate(texts)])
+    service = types.SimpleNamespace(candidates=None, ref=None, growth=None)
+    out = h.link_pass(service, None, "m", emb, corpus, "chess-9", ["c0"], h.APPROACHES["verified"])
+    assert out["shown"] == 10  # the verified arm's pool, not the candidate's 5
+    assert prompts[0][0] == h.LINK_SYSTEM and prompts[1][0] == h.VERIFY_SYSTEM
+    assert "proposer" not in prompts[1][1]  # the verifier never sees the proposer's notes
+    assert [w["notes"] for w in written] == ["同一機制", "m"]
+    assert sorted(r["reason"] for r in out["rejected"]) == [
+        "unknown id or no rationale", "verify: no mechanism", "verify: no verify entry",
+        "verify: target quote not in passage"]
+    assert out["verify"]["passed"] == 2
+
+
 @pytest.mark.real_provider
 def test_the_baseline_runs_on_qwen(tmp_path):
     """Runs the production path on the corpus with Qwen. Needs SAI_TEST_REAL_PROVIDERS=1 and
@@ -161,3 +240,36 @@ def test_the_baseline_runs_on_qwen(tmp_path):
     assert h.main(["run", "--approach", "baseline", "--env-file", env_file, "--out", str(tmp_path)]) == 0
     summary = h.score(tmp_path, h.load_corpus(), None)
     assert summary["runs"]["baseline"]["usage_total"]["calls"] >= len(h.load_corpus()["order"])
+
+
+def test_a_run_stopped_by_the_provider_keeps_the_sources_it_grew(monkeypatch, tmp_path, corpus):
+    import types
+
+    import sai.runtime.growth_service as gs
+
+    stop_at = corpus["order"][2]
+
+    class Service:
+        def __init__(self, **_k):
+            self.candidates = self.ref = None
+
+        def existing_context(self, _text):
+            return []
+
+        def from_activated_source(self, *, run_id, **_k):
+            if run_id.endswith(stop_at):
+                raise SystemExit("provider failed (growth): QUOTA_EXHAUSTED")
+            return types.SimpleNamespace(ok=True, ran=True, created=[], model="m", rejected=[], downgraded=[])
+
+    monkeypatch.setattr(gs, "GrowthService", Service)
+    monkeypatch.setattr(h, "counted_router", lambda _m: None)
+    monkeypatch.setattr(h, "snapshot", lambda *_a: {"concepts": {}, "relations": []})
+    with pytest.raises(SystemExit):
+        h.run("baseline", "m", tmp_path, corpus, "r1")
+    import json
+
+    partial = json.loads((tmp_path / "baseline-r1.partial.json").read_text(encoding="utf-8"))
+    assert partial["complete"] is False and partial["model"] == "m"
+    assert [p["source"] for p in partial["passes"]] == corpus["order"][:2]
+    assert not (tmp_path / "baseline-r1.json").exists()
+    assert h.run_files(tmp_path) == []  # scoring never reads a partial run

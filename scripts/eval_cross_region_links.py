@@ -24,6 +24,10 @@ for the candidate). It works in a scratch SAI_ROOT and never touches data/.
   rejected.
 - rerank: the candidate, but the nearest concepts pass a rerank floor first.
 - mechanism_rerank: both.
+- link_only: the candidate, but growth's own cross-region relations are dropped from
+  the store after each growth pass, so only the link pass writes cross-region links.
+- verified: link_only, with a pool of 10 nearest concepts; every relation the link
+  pass proposes is checked again with the mechanism rules and written only if it passes.
 
 `sheet` writes every distinct link that needs a hand judgment, from every run in
 --out, shuffled and without the approach or run, for a blind judge.
@@ -65,11 +69,20 @@ LINK_SHOWN_MAX = 16
 #: The floor is production's RELEVANCE_MIN for qwen3-rerank (hybrid_retriever.py), not tuned here.
 RERANK_POOL = 10
 RERANK_MIN = 0.5
-#: approach -> (mechanism prompt, rerank filter); None is the production baseline.
-APPROACHES: dict[str, Optional[tuple[bool, bool]]] = {
-    "baseline": None, "candidate": (False, False), "mechanism": (True, False),
-    "rerank": (False, True), "mechanism_rerank": (True, True),
+#: approach -> how its link pass runs; None is the production baseline.
+#: mechanism: the mechanism prompt; rerank: the rerank floor; drop_growth_cross: growth's
+#: cross-region relations leave the store; verify: a second, strict call checks each
+#: proposed relation; neighbours / shown_max: the embedding pool per new concept and the cap.
+_ARM = {"mechanism": False, "rerank": False, "drop_growth_cross": False, "verify": False,
+        "neighbours": LINK_NEIGHBOURS, "shown_max": LINK_SHOWN_MAX}
+APPROACHES: dict[str, Optional[dict[str, Any]]] = {
+    "baseline": None, "candidate": _ARM, "mechanism": {**_ARM, "mechanism": True},
+    "rerank": {**_ARM, "rerank": True}, "mechanism_rerank": {**_ARM, "mechanism": True, "rerank": True},
+    "link_only": {**_ARM, "drop_growth_cross": True},
+    "verified": {**_ARM, "drop_growth_cross": True, "verify": True, "neighbours": 10, "shown_max": 30},
 }
+#: The judging sheet is shuffled with this seed, so it can be rebuilt in the same order.
+SHEET_SEED = 409
 #: An arm passes on the median of at least this many runs.
 MIN_RUNS = 3
 #: Answer notes: start points (the production recall budget), then the walk.
@@ -107,6 +120,16 @@ RULES
 - relation_type is one of: SUPPORTS, CONTRADICTS, QUALIFIES, USES, PART_OF, GENERALIZES, SPECIALIZES, APPLIES_TO, ANALOGOUS_TO, RELATED_TO.
 - "rationale" says why the link will matter later.
 - Returning {"relations": []} is a normal result. At most 8 relations."""
+
+VERIFY_SYSTEM = """You check relations another step proposed between concepts grown from different sources. Be strict.
+
+Return ONLY a JSON object: {"checks": [{"id": "V1", "mechanism": "", "source_quote": "", "target_quote": ""}]}
+
+RULES
+- Check every relation V1, V2, ... on its own. Return one entry per id.
+- Keep a relation only when both passages describe the same mechanism and the relation type fits it. A shared word or a shared broad topic is not a reason.
+- "mechanism" names, in one sentence in the language of the passages, the mechanism both passages describe. If you cannot name one, or the type does not fit, return "mechanism": "" for that id.
+- "source_quote" is one sentence copied exactly from the source concept's passage, and "target_quote" one sentence copied exactly from the target concept's passage. Each must show the mechanism on its side."""
 
 ANSWER_SYSTEM = """你是 Sai。用繁體中文回答使用者的問題。
 下面的筆記是 Sai 從使用者讀過的來源長出的知識。
@@ -427,15 +450,36 @@ def quote_problem(item: dict[str, Any], src: dict[str, Any], tgt: dict[str, Any]
     return None
 
 
+def concept_line(key: str, c: dict[str, Any]) -> str:
+    return f"{key} — {c['name']}：{c['description']}\n    passage: 「{c.get('quote') or '(none)'}」"
+
+
+def verify_prompt(items: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]) -> str:
+    """One block per proposed relation, V1..Vn: both concepts and the type, not the proposer's notes."""
+    return "\n\n".join(
+        "\n".join([f"V{n}", concept_line("  SOURCE", src),
+                   f"  RELATION: {item.get('relation_type') or 'RELATED_TO'}", concept_line("  TARGET", tgt)])
+        for n, (item, src, tgt) in enumerate(items, start=1))
+
+
+def verify_checks(raw: str, count: int) -> list[Optional[dict[str, Any]]]:
+    """The verifier's entry for V1..V<count>, None where it gave none."""
+    from sai.cognition.growth_engine import parse_proposal
+
+    by_id = {str(c.get("id")): c for c in (parse_proposal(raw).get("checks") or []) if isinstance(c, dict)}
+    return [by_id.get(f"V{n}") for n in range(1, count + 1)]
+
+
 def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: dict[str, Any],
-              source_id: str, new_ids: list[str], *, mechanism: bool = False,
-              rerank: bool = False) -> dict[str, Any]:
+              source_id: str, new_ids: list[str], arm: dict[str, Any]) -> dict[str, Any]:
     """Compare each new concept with every concept grown before, by embedding, and let
     the model name the relation type. Writes through CognitivePlane.propose_relation.
     `rerank` sends each new concept's embedding pool through the reranker and keeps the
-    ones over the floor; `mechanism` asks for the shared mechanism and a quote per side."""
+    ones over the floor; `mechanism` asks for the shared mechanism and a quote per side;
+    `verify` sends every proposed relation to a second call with the mechanism rules."""
     from sai.cognition.capabilities import CognitivePlane, CognitiveProvenance, ProvenanceOrigin
 
+    mechanism, rerank = arm["mechanism"], arm["rerank"]
     graph = snapshot(service.candidates, service.ref, corpus)
     unique = {c["id"]: c for c in graph["concepts"].values()}
     new = [unique[i] for i in new_ids if i in unique]
@@ -449,35 +493,30 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
     for nc, nv in zip(new, new_vecs):
         ranked = sorted(((cosine(nv, ov), c["id"]) for ov, c in zip(old_vecs, old)), reverse=True)
         if not rerank:
-            for score, cid in ranked[:LINK_NEIGHBOURS]:
+            for score, cid in ranked[:arm["neighbours"]]:
                 picked[cid] = max(picked.get(cid, 0.0), score)
             continue
         pool = [unique[cid] for _s, cid in ranked[:RERANK_POOL]]
         kept = 0
         for i, score in emb.rerank(concept_text(nc), [concept_text(c) for c in pool]):
-            keep = score >= RERANK_MIN and kept < LINK_NEIGHBOURS
+            keep = score >= RERANK_MIN and kept < arm["neighbours"]
             reranked.append({"new": nc["id"], "old": pool[i]["id"], "score": round(score, 3), "kept": keep})
             if keep:
                 kept += 1
                 picked[pool[i]["id"]] = max(picked.get(pool[i]["id"], 0.0), score)
-    shown = [unique[cid] for cid in sorted(picked, key=lambda k: -picked[k])[:LINK_SHOWN_MAX]]
+    shown = [unique[cid] for cid in sorted(picked, key=lambda k: -picked[k])[:arm["shown_max"]]]
     if not shown:  # the reranker kept nothing: no model call
         return {"shown": 0, "proposed": 0, "written": 0, "rejected": [], "reranked": reranked}
     ids = {f"N{i}": c for i, c in enumerate(new, start=1)} | {f"X{i}": c for i, c in enumerate(shown, start=1)}
-
-    def line(key: str, c: dict[str, Any]) -> str:
-        return f"{key} — {c['name']}：{c['description']}\n    passage: 「{c.get('quote') or '(none)'}」"
-
-    prompt = "\n".join(["NEW CONCEPTS:"] + [line(k, c) for k, c in ids.items() if k[0] == "N"]
-                       + ["", "EXISTING CONCEPTS:"] + [line(k, c) for k, c in ids.items() if k[0] == "X"])
+    prompt = "\n".join(["NEW CONCEPTS:"] + [concept_line(k, c) for k, c in ids.items() if k[0] == "N"]
+                       + ["", "EXISTING CONCEPTS:"] + [concept_line(k, c) for k, c in ids.items() if k[0] == "X"])
     from sai.cognition.growth_engine import parse_proposal
 
     raw = chat(router, model, MECHANISM_SYSTEM if mechanism else LINK_SYSTEM, prompt,
                task_type="knowledge_extraction")
     proposal = parse_proposal(raw)
-    plane = CognitivePlane(service.ref, candidates=service.candidates, growth=service.growth,
-                           run_id=f"link-{source_id}")
-    written, rejected = 0, []
+    rejected: list[dict[str, Any]] = []
+    valid: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
     for item in (proposal.get("relations") or [])[:8]:
         src, tgt = ids.get(str(item.get("source"))), ids.get(str(item.get("target")))
         if not src or not tgt or not str(item.get("rationale") or "").strip():
@@ -487,9 +526,28 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
         if problem:
             rejected.append({"item": item, "reason": problem})
             continue
-        # The mechanism arm's notes carry the mechanism only, so the judging sheet reads
-        # the same for every arm; its quotes stay in the run file (raw).
-        notes = str(item.get("mechanism") if mechanism else item.get("notes") or "").strip()
+        valid.append((item, src, tgt))
+    verify: dict[str, Any] = {}
+    if arm["verify"] and valid:
+        verify["prompt"] = verify_prompt(valid)
+        verify["raw"] = chat(router, model, VERIFY_SYSTEM, verify["prompt"], task_type="knowledge_extraction")
+        checked = []
+        for (item, src, tgt), check in zip(valid, verify_checks(verify["raw"], len(valid))):
+            problem = "no verify entry" if check is None else quote_problem(check, src, tgt)
+            if problem:
+                rejected.append({"item": item, "check": check, "reason": f"verify: {problem}"})
+                continue
+            checked.append(({**item, "mechanism": check["mechanism"], "source_quote": check.get("source_quote"),
+                             "target_quote": check.get("target_quote")}, src, tgt))
+        verify["passed"] = len(checked)
+        valid = checked
+    plane = CognitivePlane(service.ref, candidates=service.candidates, growth=service.growth,
+                           run_id=f"link-{source_id}")
+    written = 0
+    for item, src, tgt in valid:
+        # The mechanism and verified arms' notes carry the mechanism only, so the judging sheet
+        # reads the same for every arm; quotes and the proposer's notes stay in the run file.
+        notes = str(item.get("mechanism") if mechanism or arm["verify"] else item.get("notes") or "").strip()
         try:
             plane.propose_relation(
                 source_ref=src["id"], target_ref=tgt["id"],
@@ -504,7 +562,28 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
             rejected.append({"item": item, "reason": f"{type(exc).__name__}: {exc}"})
     return {"shown": len(shown), "shown_regions": [c.get("region") for c in shown],
             "proposed": len(proposal.get("relations") or []), "written": written,
-            "rejected": rejected, "reranked": reranked, "prompt": prompt, "raw": raw}
+            "rejected": rejected, "reranked": reranked, "prompt": prompt, "raw": raw,
+            **({"verify": verify} if verify else {})}
+
+
+def drop_growth_cross(store: Any, owner: Any, corpus: dict[str, Any],
+                      created_ids: list[str]) -> list[dict[str, Any]]:
+    """Take the cross-region relations one growth pass wrote out of the store, so they are
+    neither scored nor shown to later growth passes. Returns what was dropped."""
+    graph = snapshot(store, owner, corpus)
+    created, dropped = set(created_ids), []
+    for rel in graph["relations"]:
+        a, b = graph["concepts"].get(str(rel["source"])), graph["concepts"].get(str(rel["target"]))
+        ra, rb = (a or {}).get("region"), (b or {}).get("region")
+        if rel["id"] in created and ra and rb and ra != rb:
+            dropped.append({**rel, "a": a["name"], "b": b["name"], "a_passage": a.get("passage"),
+                            "b_passage": b.get("passage")})
+    # shortcut: the store is append-only with no delete; this works only on the harness's in-memory store.
+    with store._lock:
+        for rel in dropped:
+            store._by_id.pop(rel["id"], None)
+            store._order.remove(rel["id"])
+    return dropped
 
 
 # -- run ---------------------------------------------------------------------
@@ -527,6 +606,11 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
     service = GrowthService(workspace_id=f"sai392-{approach}", router=router, enabled=True,
                             conversation_enabled=False)
     grant = {"provider": PROVIDER, "chain": [model]}
+    name = f"{approach}{'-' + tag if tag else ''}"
+    partial = out / f"{name}.partial.json"
+    header = {"approach": approach, "run": tag, "provider": PROVIDER, "model": model,
+              "embedding_model": getattr(emb.embedder, "embedding_model", None) if emb else None,
+              "sources": len(corpus["order"])}
     passes = []
     for sid in corpus["order"]:
         src = corpus["by_source"][sid]
@@ -542,20 +626,26 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
         if not outcome.ok or not outcome.ran:
             raise SystemExit(f"growth failed on {sid}: {outcome.error or outcome.no_change_reason}")
         new_ids = [c.id for c in outcome.created if c.kind is CandidateKind.CONCEPT]
+        dropped = (drop_growth_cross(service.candidates, service.ref, corpus,
+                                     [c.id for c in outcome.created if c.kind is CandidateKind.RELATION])
+                   if arm is not None and arm["drop_growth_cross"] else None)
         row = {"source": sid, "seconds": round(time.perf_counter() - started, 1), "model": outcome.model,
                "created": [{"kind": c.kind.value, "title": c.title} for c in outcome.created],
                "rejected": outcome.rejected, "downgraded": outcome.downgraded,
                "existing_shown": len(shown),
                "existing_shown_other_region": sum(1 for c in shown if c.get("region") not in (None, src["region"])),
                "other_region_concepts": len(other)}
+        if dropped is not None:
+            row["growth_cross_dropped"] = dropped
         if emb is not None:
             meter.phase = "link"
-            row["link"] = link_pass(service, router, model, emb, corpus, sid, new_ids,
-                                    mechanism=arm[0], rerank=arm[1])
+            row["link"] = link_pass(service, router, model, emb, corpus, sid, new_ids, arm)
         passes.append(row)
         print(f"[{approach}] {sid}: {len(new_ids)} concepts, "
               f"{sum(1 for c in outcome.created if c.kind is CandidateKind.RELATION)} relations"
+              + (f" ({len(dropped)} cross-region dropped)" if dropped is not None else "")
               + (f", link pass wrote {row['link']['written']}" if emb else ""), flush=True)
+        save(partial, {**header, "complete": False, "passes": passes, "usage": meter.rows})
 
     graph = snapshot(service.candidates, service.ref, corpus)
     answers = []
@@ -581,13 +671,17 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
         answers.append({"id": q["id"], "question": q["text"], "notes": notes, "prompt": prompt, "answer": text})
         print(f"[{approach}] {q['id']}: {len(notes)} notes", flush=True)
 
-    result = {"approach": approach, "run": tag, "provider": PROVIDER, "model": model,
-              "embedding_model": getattr(emb.embedder, "embedding_model", None) if emb else None,
-              "passes": passes, "graph": graph, "answers": answers, "usage": meter.rows,
-              "sources": len(corpus["order"])}
-    out.mkdir(parents=True, exist_ok=True)
-    (out / f"{approach}{'-' + tag if tag else ''}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = {**header, "passes": passes, "graph": graph, "answers": answers, "usage": meter.rows}
+    save(out / f"{name}.json", result)
+    partial.unlink(missing_ok=True)
     return result
+
+
+def save(path: Path, data: dict[str, Any]) -> None:
+    """Writes a run file. run() saves <name>.partial.json after every source, so a run
+    stopped by the provider (a used-up quota) keeps what it grew; scoring skips partials."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def funnel(result: dict[str, Any], links: dict[str, Any], corpus: dict[str, Any]) -> list[dict[str, Any]]:
@@ -630,7 +724,8 @@ def rejection_counts(result: dict[str, Any]) -> dict[str, dict[str, int]]:
 
 def run_files(out: Path) -> list[Path]:
     """Run outputs in --out: every <approach>[-<run>].json."""
-    return sorted(p for p in out.glob("*.json") if p.stem.split("-", 1)[0] in APPROACHES)
+    return sorted(p for p in out.glob("*.json")
+                  if p.stem.split("-", 1)[0] in APPROACHES and not p.name.endswith(".partial.json"))
 
 
 def judge_key(row: dict[str, Any]) -> str:
@@ -638,7 +733,11 @@ def judge_key(row: dict[str, Any]) -> str:
     return f"{link_key(row['a_passage'], row['b_passage'])}|{row['type']}"
 
 
-def judging_sheet(out: Path, corpus: dict[str, Any], seed: Optional[int] = None) -> list[dict[str, Any]]:
+#: Ids the link-pass prompts use (N1, X3, V2); in a note they tell a judge which step wrote the link.
+PROMPT_ID = re.compile(r"(?<![A-Za-z0-9])[NXV]\d+(?![0-9])")
+
+
+def judging_sheet(out: Path, corpus: dict[str, Any], seed: Optional[int] = SHEET_SEED) -> list[dict[str, Any]]:
     """Every distinct link that needs a hand judgment, from every run in `out`, shuffled.
     An item says nothing about the approach or run it came from: two passages, the type,
     and the distinct statements the model wrote for it."""
@@ -656,7 +755,7 @@ def judging_sheet(out: Path, corpus: dict[str, Any], seed: Optional[int] = None)
                                           "passage_2": {"id": second, "text": text[second]},
                                           "statements": set()})
             item["statements"].add(f"{row['a']} ({row['a_passage']}) -{row['type']}-> {row['b']} "
-                                   f"({row['b_passage']}): {row['notes']}")
+                                   f"({row['b_passage']}): {PROMPT_ID.sub('該概念', row['notes'])}")
     rows = [dict(i, statements=sorted(i["statements"])) for i in items.values()]
     random.Random(seed).shuffle(rows)
     for n, row in enumerate(rows, start=1):

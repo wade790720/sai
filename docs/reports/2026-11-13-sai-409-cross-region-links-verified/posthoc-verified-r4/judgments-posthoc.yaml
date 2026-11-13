@@ -1,0 +1,4 @@
+"chess-1#P3|stoic-1#P1|QUALIFIES": {sheet_id: PJ018, correct: false, why: "背譜限制與控制二分法無限定關係。"}
+"psych-1#P3|stoic-1#P2|SUPPORTS": {sheet_id: PJ036, correct: true, why: "框架效應與看法決定困擾的主張彼此支持。"}
+"chess-2#P2|stoic-2#P3|APPLIES_TO": {sheet_id: PJ094, correct: false, why: "錯誤連鎖段落沒有轉化逆境的內容。"}
+"chess-2#P3|stoic-1#P2|SUPPORTS": {sheet_id: PJ108, correct: true, why: "教練用改變看法消除錯誤的干擾，支持看法決定困擾。"}
