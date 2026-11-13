@@ -293,6 +293,12 @@ class _State:
         return rows[-1] if rows else None
 
 
+def awaits_model(checks: list[dict[str, Any]], model_label: Optional[str]) -> bool:
+    """True while a model may still judge this quote: no model label yet and no firm local failure. The one
+    condition behind the 「還沒檢查意思」 count and the list the support check asks about."""
+    return model_label is None and not support.firm(checks)
+
+
 class ClaimStore:
     def __init__(self, path: Path, tenant_id: str, *, library: Any = None) -> None:
         self.file = Path(path)
@@ -371,16 +377,19 @@ class ClaimStore:
         for sup in op.claim_support:
             state.support.setdefault(sup.evidence_id, []).append((idx, sup))
 
-    def _label(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> tuple[str, Optional[str], bool]:
-        """(support_label, set_by, uncertain). Local checks from an older SUPPORT_VERSION run again in memory."""
+    def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> list[dict[str, Any]]:
+        """The local checks of this evidence. Checks from an older SUPPORT_VERSION run again in memory."""
         checks = list(sup.checks) if sup else []
-        model_label = sup.model_label if sup else None
         if sup and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
+        return checks
+
+    def _label(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: _State) -> tuple[str, Optional[str], bool]:
+        """(support_label, set_by, open): open is awaits_model on the same checks."""
+        checks = self._checks(ev, sup, state)
+        model_label = sup.model_label if sup else None
         label, by = support.combine(checks, model_label)
-        uncertain = (label == support.NEUTRAL and model_label is None
-                     and any(c.get("check") == by and c.get("uncertain") for c in checks))
-        return label, by, uncertain
+        return label, by, awaits_model(checks, model_label)
 
     @staticmethod
     def _local_checks(ev: ClaimEvidence, state: _State) -> Optional[list[dict[str, Any]]]:
@@ -389,7 +398,7 @@ class ClaimStore:
                         if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
         return None if wording is None else support.local_checks(wording, ev.ref.quote, ev.ref.context)
 
-    def _bucket(self, ev: ClaimEvidence, label: str, uncertain: bool) -> Optional[str]:
+    def _bucket(self, ev: ClaimEvidence, label: str, open_: bool) -> Optional[str]:
         if str(ev.quote_check.get("label")) != SUPPORTED:
             return None
         if label == support.CONTRADICTED:
@@ -398,7 +407,7 @@ class ClaimStore:
             return None
         if label == support.ENTAILED:
             return "support"
-        if label == support.UNCHECKED or (label == support.NEUTRAL and uncertain):
+        if label in (support.UNCHECKED, support.NEUTRAL) and open_:
             return "quote_only"
         return "mismatch"
 
@@ -409,8 +418,8 @@ class ClaimStore:
                 continue
             if upto is not None and state.evidence_op[ev.id] > upto:
                 continue
-            label, _by, uncertain = self._label(ev, state.latest_support(ev.id, upto), state)
-            if self._bucket(ev, label, uncertain) == "counter":
+            label, _by, open_ = self._label(ev, state.latest_support(ev.id, upto), state)
+            if self._bucket(ev, label, open_) == "counter":
                 out.add(ev.id)
         return out
 
@@ -442,9 +451,9 @@ class ClaimStore:
         buckets: dict[str, set[str]] = {"support": set(), "quote_only": set(), "mismatch": set(), "counter": set()}
         for ev in state.evidence_of.get(claim_id, []):
             sup = state.latest_support(ev.id)
-            label, by, uncertain = self._label(ev, sup, state)
+            label, by, open_ = self._label(ev, sup, state)
             current = (ev.text_key, ev.guard_key) == keys
-            bucket = self._bucket(ev, label, uncertain) if current else None
+            bucket = self._bucket(ev, label, open_) if current else None
             if bucket:
                 buckets[bucket].add(ev.ref.independence_key)
             views.append(EvidenceView(
@@ -492,8 +501,8 @@ class ClaimStore:
             return [v.text for rows in self._load().versions.values() for v in rows]
 
     def to_check(self, region_id: str) -> list[dict[str, Any]]:
-        """The evidence a consented model may label now, in support.model_check's shape: on a claim of this
-        region, current wording, quote check passed, still quote-only, no model label yet, kept by support.to_ask."""
+        """The evidence the support check asks about: on a claim of this region, current wording, counted
+        quote_only. That bucket is awaits_model, so the card's 「還沒檢查意思」 count and this list never differ."""
         regions = self._regions()
         with self._lock:
             state = self._load()
@@ -502,11 +511,11 @@ class ClaimStore:
             rows = []
             for c in claims:
                 for ev in c.support:
-                    if ev.current and ev.counted == "quote_only" and ev.model_label is None:
-                        sup = state.latest_support(ev.id)
-                        rows.append({"id": ev.id, "text": c.text, "citations": [{"quote": ev.ref.quote}],
-                                     "support": {"checks": list(sup.checks) if sup else []}})
-        return support.to_ask(rows)
+                    if ev.counted == "quote_only" and ev.ref.quote:
+                        checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state)
+                        rows.append({"id": ev.id, "claim_id": c.id, "text": c.text,
+                                     "citations": [{"quote": ev.ref.quote}], "support": {"checks": checks}})
+        return rows
 
     def integrity(self) -> dict[str, int]:
         with self._lock:
@@ -892,7 +901,7 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
     return personal_context_get(store, workspace_id, claim_id)
 
 
-__all__ = ["ACTIONS", "Claim", "ClaimError", "ClaimEvidence", "ClaimGuard", "ClaimOp", "ClaimStore", "ClaimSupport",
+__all__ = ["ACTIONS", "awaits_model", "Claim", "ClaimError", "ClaimEvidence", "ClaimGuard", "ClaimOp", "ClaimStore", "ClaimSupport",
            "ClaimTopic", "ClaimVersion", "EvidenceRef", "EvidenceView", "FILE_NAME", "PERSONAL_SCOPE", "claim_keys",
            "counter_quote_check",
            "personal_context_act", "personal_context_claim_ids", "personal_context_claims", "personal_context_get"]

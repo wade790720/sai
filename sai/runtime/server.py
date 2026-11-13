@@ -1021,9 +1021,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         parts = [p for p in path.split("/") if p]  # ['v1', 'claims', id, action]
         zero = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         try:
-            if len(parts) == 3 and parts[2] in ("support-check", "contradiction-check"):
+            if len(parts) in (3, 4, 5) and parts[2] in ("support-check", "contradiction-check"):
                 kind = "support" if parts[2] == "support-check" else "contradictions"
-                self._claims_support_check(core, method, (qs.get("region_id") or [""])[0].strip(), data or {}, kind)
+                self._claims_support_check(core, method, (qs.get("region_id") or [""])[0].strip(), data or {}, kind,
+                                           parts[3:])
                 return
             if method == "GET" and len(parts) == 2:
                 region_id = (qs.get("region_id") or [""])[0].strip()
@@ -1088,9 +1089,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except PersistenceError as exc:
             self._json(500, {"ok": False, "error": str(exc), "durable": False})
 
-    def _claims_support_check(self, core: Any, method: str, region_id: str, body: dict[str, Any], kind: str) -> None:
-        """GET: what a semantic or contradiction check of this region would send (no model call). POST: run it under
-        that consent."""
+    def _claims_support_check(self, core: Any, method: str, region_id: str, body: dict[str, Any], kind: str,
+                              rest: list[str] = ()) -> None:
+        """GET: what a semantic or contradiction check of this region would send (no model call), the last finished
+        check and a running job. POST: run it under that consent. POST .../jobs: the same run as a job, 202;
+        GET .../jobs/{id}: its status."""
         from sai.knowledge import claim_check
         from sai.knowledge.claims import ClaimStore
 
@@ -1100,8 +1103,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             reorg.router = getattr(core, "router", None)
         route = reorg.route() if reorg is not None else (None, None)  # the engine answering now, as understand uses
         router = getattr(reorg, "router", None)
-        if method == "GET":
-            self._json(200, {"ok": True, "preview": claim_check.preview(store, router, route, region_id, kind)})
+        if list(rest) == ["jobs"] and method == "POST":
+            self._json(202, {"ok": True, "job": claim_check.start(store, router, route, body, kind)})
+        elif len(rest) == 2 and rest[0] == "jobs" and method == "GET":
+            found = claim_check.job(store, rest[1])
+            if found is None or found["kind"] != kind:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "job": found})
+        elif rest:
+            self._json(404, {"ok": False, "error": "not_found"})
+        elif method == "GET":
+            self._json(200, {"ok": True, "preview": claim_check.preview(store, router, route, region_id, kind),
+                             "last": claim_check.last(store, region_id, kind) if region_id else None,
+                             "job": claim_check.running(store, region_id, kind)})
         else:
             self._json(200, claim_check.run(store, router, route, body, kind))
 

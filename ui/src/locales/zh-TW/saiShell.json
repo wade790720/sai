@@ -732,7 +732,9 @@
         "old": "寫給舊的寫法，不再計數",
         "quoteFailed": "引文檢查沒有通過，不計數",
         "modelNotCounter": "模型檢查過，不算反例",
-        "none": "不計數"
+        "none": "不計數",
+        "mismatchModel": "模型說資訊不足，不會再問",
+        "mismatchLocal": "本機比對已有結論，不會再問模型"
       },
       "sourceRev": "來源版本 {{rev}}",
       "freshness": {
@@ -809,27 +811,34 @@
       "support": {
         "ask": "檢查語意支持…",
         "title": "檢查語意支持",
-        "done_one": "檢查了 {{count}} 段引文，{{got}} 段有結果。",
-        "done_other": "檢查了 {{count}} 段引文，{{got}} 段有結果。",
         "what_one": "Sai 會把 {{count}} 段引文和它們的主張，送給 {{to}}，問引文的意思是否支持主張。只用在這一次檢查。",
         "what_other": "Sai 會把 {{count}} 段引文和它們的主張，送給 {{to}}，問引文的意思是否支持主張。只用在這一次檢查。",
-        "none": "沒有要檢查的引文：每一段都檢查過了，或本機檢查已經有結論。"
+        "none": "沒有要檢查的引文：每一段都檢查過了，或本機檢查已經有結論。",
+        "askN_one": "檢查語意支持（{{count}} 段）",
+        "askN_other": "檢查語意支持（{{count}} 段）",
+        "explain": "問模型：引文的意思有沒有支持這句主張。",
+        "unit_one": "段",
+        "unit_other": "段"
       },
       "contradiction": {
         "ask": "請模型找可能的矛盾…",
         "title": "找可能的矛盾",
-        "done_one": "檢查了 {{count}} 組，{{got}} 組有結果。",
-        "done_other": "檢查了 {{count}} 組，{{got}} 組有結果。",
         "what_one": "Sai 會把 {{count}} 組「主張和另一份來源的引文」送給 {{to}}，問兩邊是否互相矛盾。只用在這一次檢查。",
         "what_other": "Sai 會把 {{count}} 組「主張和另一份來源的引文」送給 {{to}}，問兩邊是否互相矛盾。只用在這一次檢查。",
-        "none": "沒有要檢查的配對：相關的主張都檢查過了，或本機檢查已經有結論。"
+        "none": "沒有要檢查的配對：相關的主張都檢查過了，或本機檢查已經有結論。",
+        "askN_one": "找可能的矛盾（{{count}} 組）",
+        "askN_other": "找可能的矛盾（{{count}} 組）",
+        "explain": "問模型：另一份來源有沒有說相反的話。",
+        "unit_one": "組",
+        "unit_other": "組",
+        "noneFound": "沒有找到矛盾。"
       },
       "error": {
         "model_failed": "模型沒有回答，標籤維持原樣。可以稍後再試。",
         "consent_mismatch": "預覽之後內容變了。我重新整理了預覽，請再看一次。",
-        "failed": "沒有完成檢查。請再試一次。"
+        "failed": "沒有完成檢查。請再試一次。",
+        "check_running": "這個檢查已經在跑。我改成顯示它的進度。"
       },
-      "used": "用 {{provider}}/{{model}} {{summary}}",
       "preparing": "正在準備預覽⋯",
       "previewFailed": "讀取預覽失敗。請確認 Sai 已啟動。",
       "noModel": "現在沒有可以回答的模型服務，所以不能檢查。到「設定 → 模型」加上一個服務商的金鑰，再回來這裡。",
@@ -838,7 +847,21 @@
       "defaultModel": "{{provider}} 的預設模型",
       "agree": "我同意把上面寫的內容送給 {{provider}}",
       "checking": "檢查中⋯",
-      "send": "送出並檢查"
+      "send": "送出並檢查",
+      "allDone": "都檢查過了",
+      "progress": "第 {{n}}／{{total}} 次 · 已經過 {{seconds}} 秒",
+      "last": "上次檢查：{{when}}。問了 {{count}} {{unit}}：{{list}}。",
+      "lastNone": "上次檢查：{{when}}。沒有問到任何一{{unit}}。",
+      "stopped": "這次檢查在第 {{n}}／{{total}} 次呼叫失敗，停在那裡。前面的結果已經寫入。",
+      "jumpHint": "點一列，可以捲到那句主張。",
+      "outcomeN": "{{label}} {{count}}",
+      "outcome": {
+        "supports": "支持",
+        "not_supported": "不支持",
+        "opposite": "相反",
+        "unclear": "資訊不足",
+        "no_answer": "模型沒有回答"
+      }
     },
     "unplaced": "未歸屬",
     "noFolder": "沒有來源資料夾",
