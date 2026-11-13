@@ -1,0 +1,217 @@
+{
+  "approach": "link_only",
+  "run": "r3",
+  "provider": "qwen",
+  "model": "qwen3.8-max-0902",
+  "embedding_model": "text-embedding-v4",
+  "sources": 12,
+  "complete": false,
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 166.3,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "開局目標"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動權"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "先手"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "棄兵開局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "兵型與典型計畫"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.主動權 PART_OF concept.開局目標"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.先手 RELATED_TO concept.主動權"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "開局階段的核心目標包括出子、控制中心與取得主動權。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "主動權的操作性定義是提出威脅，迫使對手回應。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "先手指的是多走一步有用的棋。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "棄兵開局以兵換取更快出子與攻勢，但業餘常因物質損失可見而忽視時間補償。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "強棋手依賴兵型與典型計畫來處理沒見過的走法。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0,
+      "growth_cross_dropped": [],
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": []
+      }
+    },
+    {
+      "source": "psych-1",
+      "seconds": 119.0,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "損失趨避"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "確定損失下的風險尋求"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "框架效應"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "損失造成的痛苦約為同等收穫快樂的兩倍，因此人會為避免損失付出更高代價。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "面對確定損失時，人會更願意冒險；賭徒輸錢後加大賭注是例子。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "同一選擇用保住或失去的方式表述，會改變人的決定，這稱為框架效應。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 5,
+      "growth_cross_dropped": [],
+      "link": {
+        "shown": 5,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 4,
+        "written": 4,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 損失趨避：損失帶來的痛苦強於同等收穫帶來的快樂，因此人會為了避免損失而付出更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nN2 — 確定損失下的風險尋求：當損失已經確定時，人反而可能願意承擔更大風險，試圖挽回損失。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nN3 — 框架效應：同一個選擇因表述方式不同，例如保住或失去，會導致人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\n\nEXISTING CONCEPTS:\nX1 — 先手：多走一步有用的棋所形成的時間或步數優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX2 — 主動權：一方提出威脅，使對手只能被動回應的局面狀態。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。」\nX3 — 棄兵開局：先犧牲兵以換取更快出子與攻勢的開局策略；其時間補償常被業餘棋手忽視。\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。」\nX4 — 開局目標：開局階段要盡快出子、控制中心並爭取主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX5 — 兵型與典型計畫：開局理解與記憶的核心，幫助在對手脫離棋譜時仍能判斷方向。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X3\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"損失趨避使業餘棋手對看得見的少一個兵過度敏感，而忽視看不見的時間補償。\",\n      \"rationale\": \"這能解釋為何明顯有補償的棄兵仍常被拒絕，並預測何時會出現非理性保守。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X2\",\n      \"relation_type\": \"SUPPORTS\",\n      \"notes\": \"威脅會迫使對手被動回應，因為對手對可能損失的恐懼強於對等好處。\",\n      \"rationale\": \"把主動權的棋盤效果建立在損失趨避心理上，說明威脅為何能控制對手選擇。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X3\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"把同一個棄兵選擇說成失去一個兵或換取更快出子與攻勢，會影響業餘棋手的決定。\",\n      \"rationale\": \"可用重新框架讓時間補償更顯著，改善棄兵教學與決策。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X2\",\n      \"relation_type\": \"RELATED_TO\",\n      \"notes\": \"當損失已經確定時，棋手可能願意冒更大風險製造威脅，以爭取主動權試圖挽回局面。\",\n      \"rationale\": \"這連結劣勢下的風險尋求與主動權，解釋為何落後時常選擇複雜化而非穩健防守。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "game-1",
+      "seconds": 87.5,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "零和賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "極小化極大定理"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "非零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.極小化極大定理 APPLIES_TO concept.零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.非零和賽局 RELATED_TO concept.零和賽局"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "零和賽局中所有參與者收益總和恆為零，一方多得即另一方少得。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源陳述馮紐曼極小化極大定理在兩人零和賽局中的作用。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出現實中多數互動不是零和，合作可讓雙方都變好。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 6,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 8,
+      "growth_cross_dropped": [],
+      "link": {
+        "shown": 6,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "psych",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 5,
+        "written": 5,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 零和賽局：一種賽局，其中所有參與者的收益總和恆為零；一方所得即另一方所失。\n    passage: 「零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。」\nN2 — 極小化極大定理：在兩人零和賽局中，每一方都可選擇一個策略，使自己在最壞情況下的收益最大化。\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\nN3 — 非零和賽局：參與者收益總和不固定為零的互動；合作可能使雙方都變得更好，例如交易與分工。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\n\nEXISTING CONCEPTS:\nX1 — 確定損失下的風險尋求：當損失已經確定時，人反而可能願意承擔更大風險，試圖挽回損失。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX2 — 損失趨避：損失帶來的痛苦強於同等收穫帶來的快樂，因此人會為了避免損失而付出更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX3 — 框架效應：同一個選擇因表述方式不同，例如保住或失去，會導致人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX4 — 開局目標：開局階段要盡快出子、控制中心並爭取主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX5 — 先手：多走一步有用的棋所形成的時間或步數優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX6 — 兵型與典型計畫：開局理解與記憶的核心，幫助在對手脫離棋譜時仍能判斷方向。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X1\",\n      \"relation_type\": \"RELATED_TO\",\n      \"notes\": \"零和賽局中輸家面對的是對方所得即自己所失，容易形成確定損失情境，進而觸發加大賭注、想扳回的風險尋求。\",\n      \"rationale\": \"可把零和競爭與損失情境下的非理性冒險連結，解釋劣勢方升級行為。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X2\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"極小化極大定理重視避免最壞損失，與損失趨避把損失看得比同等收穫更重的心理加權相似。\",\n      \"rationale\": \"有助於理解理性避損策略與行為偏誤之間的共同機制。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X2\",\n      \"relation_type\": \"RELATED_TO\",\n      \"notes\": \"非零和互動雖可透過交易與分工讓雙方變好，但損失趨避可能使人為了避免損失而拒絕合作。\",\n      \"rationale\": \"提醒合作收益不只取決於客觀非零和結構，也受損失敏感影響。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X4\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"在兩人零和棋局中，開局盡快出子、控制中心並爭取主動權，可視為提高最壞情況下局勢保障的策略目標。\",\n      \"rationale\": \"把抽象的極小化極大原則落到開局實戰，連接賽局理論與棋藝。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X6\",\n      \"relation_type\": \"RELATED_TO\",\n      \"notes\": \"當無法窮舉對手變化時，兵型與典型計畫能為極小化極大式的判斷提供方向。\",\n      \"rationale\": \"可把正式定理與專家啟發式連結，說明複雜賽局中模式識別的價值。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 3,
+      "prompt_tokens": 3523,
+      "completion_tokens": 16266,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    },
+    "link": {
+      "calls": 2,
+      "prompt_tokens": 1614,
+      "completion_tokens": 11003,
+      "embed_calls": 3,
+      "embed_tokens": 668,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  }
+}

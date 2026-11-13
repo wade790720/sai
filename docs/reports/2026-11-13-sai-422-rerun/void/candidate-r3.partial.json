@@ -1,0 +1,606 @@
+{
+  "approach": "candidate",
+  "run": "r3",
+  "provider": "qwen",
+  "model": "qwen3.8-max-0902",
+  "embedding_model": "text-embedding-v4",
+  "sources": 12,
+  "complete": false,
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 179.8,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "開局目標"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動權"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "先手"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "棄兵開局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "兵型與典型計畫"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.主動權 PART_OF concept.開局目標"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "開局要盡快出子、控制中心並取得主動權。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "主動權的定義是提出威脅，使對手只能回應。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "先手指多走一步有用的棋所形成的優勢。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "棄兵開局以犧牲兵換取更快出子與攻勢。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "業餘棋手常因看得見少兵、看不見時間補償而拒絕棄兵。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "強的棋手靠兵型與典型計畫判斷沒見過的走法。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": []
+      }
+    },
+    {
+      "source": "psych-1",
+      "seconds": 310.5,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "損失趨避"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "確定損失下的風險尋求"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "框架效應"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源直接說明損失帶來的痛苦約為同等收穫快樂的兩倍，並因此使人願付出更高代價避免損失。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源以賭徒輸錢後加大賭注為例，說明面對確定損失時人會更願冒險。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源直接定義框架效應：同一選擇因表述方式不同而影響決定。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 5,
+      "link": {
+        "shown": 5,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 4,
+        "written": 4,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 損失趨避：損失造成的痛苦大約是同等大小收穫所帶來快樂的兩倍，因此人會為了避免損失而付出比獲得更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nN2 — 確定損失下的風險尋求：面對確定的損失時，人反而可能願意承擔更大風險，例如賭徒輸錢後加大賭注。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nN3 — 框架效應：同一個選擇用不同方式表述，例如「保住兩百人」或「失去四百人」，會使人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\n\nEXISTING CONCEPTS:\nX1 — 先手：多走一步有用的棋所獲得的時間或節奏優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX2 — 主動權：一方持續提出威脅，迫使對手只能回應的局面。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。」\nX3 — 開局目標：開局階段應盡快出子、控制中心並取得主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX4 — 棄兵開局：先犧牲一個兵，換取更快出子與攻勢的開局策略。\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\nX5 — 兵型與典型計畫：強者記憶開局時依賴的兵型與計畫，而非僅背誦變化。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X2\",\n      \"relation_type\": \"SUPPORTS\",\n      \"notes\": \"損失趨避使對手面對威脅時更急於避免損失，因此只能回應，符合主動權的局面。\",\n      \"rationale\": \"Provides a psychological mechanism for why threats can force an opponent to respond.\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X4\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"因為損失帶來的痛苦更大，棋手可能不願先送出一個兵，即使棄兵能換取更快出子與攻勢。\",\n      \"rationale\": \"Explains why players may psychologically undervalue gambits despite their strategic compensation.\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X2\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"面對確定損失時願意冒更大風險，可表現為主動提出威脅、搶回主動權。\",\n      \"rationale\": \"Links loss-induced risk seeking to practical counterplay through the initiative.\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X4\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"輸錢後加大賭注與棄兵先送一個兵換取攻勢，都是接受損失以尋求扳回局勢。\",\n      \"rationale\": \"Highlights a shared mechanism of accepting loss to create a chance of recovery.\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "game-1",
+      "seconds": 78.4,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "零和賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "非零和賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "極小化極大定理"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "合作"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.極小化極大定理 APPLIES_TO concept.零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.非零和賽局 RELATED_TO concept.零和賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.合作 RELATED_TO concept.非零和賽局"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源定義零和賽局為所有參與者收益總和永遠為零的賽局。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源陳述馮紐曼的極小化極大定理適用於兩人零和賽局。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出現實生活中大多數互動不是零和的。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出合作可以讓雙方都變好，例如交易和分工。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 6,
+      "existing_shown_other_region": 4,
+      "other_region_concepts": 8,
+      "link": {
+        "shown": 7,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "psych",
+          "chess",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 5,
+        "written": 5,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 零和賽局：所有參與者的收益加起來恆為零的賽局；一方多得多少，另一方就少得多少。\n    passage: 「零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。」\nN2 — 非零和賽局：參與者的收益總和不恆為零的賽局；合作可能讓雙方都變好。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nN3 — 極小化極大定理：馮紐曼提出的定理：在兩人零和賽局中，每一方都可以選擇一個策略，保證自己在最壞情況下的收益最大。\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\nN4 — 合作：透過交易、分工等方式使參與雙方都能變好的互動行為。\n    passage: 「合作可以讓雙方都變好，例如交易和分工。」\n\nEXISTING CONCEPTS:\nX1 — 確定損失下的風險尋求：面對確定的損失時，人反而可能願意承擔更大風險，例如賭徒輸錢後加大賭注。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX2 — 損失趨避：損失造成的痛苦大約是同等大小收穫所帶來快樂的兩倍，因此人會為了避免損失而付出比獲得更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX3 — 框架效應：同一個選擇用不同方式表述，例如「保住兩百人」或「失去四百人」，會使人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX4 — 開局目標：開局階段應盡快出子、控制中心並取得主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX5 — 先手：多走一步有用的棋所獲得的時間或節奏優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX6 — 兵型與典型計畫：強者記憶開局時依賴的兵型與計畫，而非僅背誦變化。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX7 — 主動權：一方持續提出威脅，迫使對手只能回應的局面。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N3\",\n      \"target\": \"X2\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"極小化極大定理以最壞情況下的損失控制為核心，與損失趨避對損失的過度重視在機制上相似。\",\n      \"rationale\": \"這能把理性決策模型與行為偏誤連結，之後可討論最壞情況思維何時合理、何時變成過度避損。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X4\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"在兩人零和棋局中，開局盡快出子、控制中心與取得主動權可視為提高最壞情況下保障的策略原則。\",\n      \"rationale\": \"這把抽象的極小化極大定理落到棋局開局，說明為什麼這些開局目標具有穩健性。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X7\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"爭取主動權就是透過持續威脅限制對手選擇，符合零和賽局中保障自身最壞情況收益的策略思維。\",\n      \"rationale\": \"這讓極小化極大定理與棋盤上的主動權互通，便於用賽局理論解釋戰術壓力。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X5\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"零和賽局中一方多得即另一方少得，可用來理解先手這種多走一步有用棋所形成的相對優勢。\",\n      \"rationale\": \"這把零和收益結構與棋局中的時間優勢連結，之後可分析先手如何轉化為實際收益。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X2\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"非零和賽局指出合作可讓雙方變好，因此損失趨避若只聚焦避免損失，可能低估合作帶來的共同收益。\",\n      \"rationale\": \"這能提醒損失趨避在合作情境中的限制，避免把避損當成唯一決策標準。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "stoic-1",
+      "seconds": 172.8,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "控制二分法"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "認知評價"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "過程導向"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "斯多葛主義"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.斯多葛主義 USES concept.過程導向"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.控制二分法 APPLIES_TO concept.認知評價"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.認知評價 ANALOGOUS_TO cand_96813d863b79"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源明確指出有些事在我們控制之內，有些事不在，並把可控之處指向自己現在的判斷和行動。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出困擾不是來自事情本身，而是來自對事情的看法，且改變看法會改變困擾。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源說明斯多葛主義者把注意力放在做好過程，而非執著結果，並平靜接受結果好壞。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源把專注過程、接受結果歸為斯多葛主義者的做法。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 7,
+      "existing_shown_other_region": 3,
+      "other_region_concepts": 12,
+      "link": {
+        "shown": 9,
+        "shown_regions": [
+          "psych",
+          "psych",
+          "psych",
+          "chess",
+          "chess",
+          "chess",
+          "chess",
+          "game",
+          "game"
+        ],
+        "proposed": 6,
+        "written": 6,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 控制二分法：區分哪些事在我們控制之內、哪些不在：已發生的事、別人的想法與結果通常不可控；自己現在的判斷與行動可控。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\nN2 — 認知評價：對事情的看法或評價會直接影響困擾；改變對事情的評價，困擾也可能隨之改變。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nN3 — 過程導向：把注意力放在做好過程，而不是執著於結果；對結果的好壞保持平靜接受。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nN4 — 斯多葛主義：一種哲學取向，主張把注意力放在可控的判斷、行動與過程上，並平靜接受不可控的結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\n\nEXISTING CONCEPTS:\nX1 — 框架效應：同一個選擇用不同方式表述，例如「保住兩百人」或「失去四百人」，會使人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX2 — 損失趨避：損失造成的痛苦大約是同等大小收穫所帶來快樂的兩倍，因此人會為了避免損失而付出比獲得更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX3 — 確定損失下的風險尋求：面對確定的損失時，人反而可能願意承擔更大風險，例如賭徒輸錢後加大賭注。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX4 — 兵型與典型計畫：強者記憶開局時依賴的兵型與計畫，而非僅背誦變化。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX5 — 開局目標：開局階段應盡快出子、控制中心並取得主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX6 — 先手：多走一步有用的棋所獲得的時間或節奏優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX7 — 主動權：一方持續提出威脅，迫使對手只能回應的局面。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。」\nX8 — 合作：透過交易、分工等方式使參與雙方都能變好的互動行為。\n    passage: 「合作可以讓雙方都變好，例如交易和分工。」\nX9 — 非零和賽局：參與者的收益總和不恆為零的賽局；合作可能讓雙方都變好。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N2\",\n      \"target\": \"X1\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"認知評價與框架效應都顯示，同一事實的表述或評價改變時，人的反應也會改變。\",\n      \"rationale\": \"這能把斯多葛式的情緒調節與行為經濟學中的決策偏差連起來，日後可用改變評價來解釋或干預框架效應。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X3\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"控制二分法提醒面對確定損失時，與其冒險扳回不可控結果，不如回到可控的判斷與行動。\",\n      \"rationale\": \"這提供一個規範性工具，用來抑制賭徒式加大賭注的風險尋求行為。\"\n    },\n    {\n      \"source\": \"N4\",\n      \"target\": \"X2\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"斯多葛主義主張平靜接受不可控結果，可限制損失趨避導致為避免損失付出過高代價的傾向。\",\n      \"rationale\": \"這把哲學修養當作對損失趨避的矯正，說明接受不可控結果可降低過度避損的代價。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X5\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"過程導向可落實為開局時專注出子、控制中心與取得主動權等可控過程，而非執著最終勝負。\",\n      \"rationale\": \"這把斯多葛主義的過程焦點轉化為棋局策略，幫助把注意力放在可執行的開局任務。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X4\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"過程導向與兵型、典型計畫都強調掌握可遷移的過程結構，而非死記具體變化或執著單一結果。\",\n      \"rationale\": \"這能把專注過程的哲學原則遷移到棋藝學習與專家記憶，說明結構化理解比背誦結果更穩健。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X2\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"認知評價指出改變對損失的看法可減輕痛苦，因此可緩和損失趨避帶來的過度反應。\",\n      \"rationale\": \"這提供認知重評作為調節損失趨避的機制，之後可與框架效應或風險決策連結。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "chess-2",
+      "seconds": 176.0,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "時間壓力"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "連續失誤"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "當前局面評估"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.當前局面評估 SPECIALIZES cand_29a1b4a7d106"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.當前局面評估 RELATED_TO cand_96813d863b79"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "時間接近耗盡時，即使特級大師也會因只看近步而錯過遠處威脅。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "大錯之後急於搶回損失會促使棋手冒險，進而造成第二個錯誤。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "教練建議犯錯後重新把盤面當成全新局面，只從眼前景況找最佳一步。"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_29a1b4a7d106"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 16,
+      "existing_shown_other_region": 5,
+      "other_region_concepts": 11,
+      "link": {
+        "shown": 8,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "psych",
+          "chess",
+          "stoic",
+          "psych",
+          "chess",
+          "psych"
+        ],
+        "proposed": 5,
+        "written": 5,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 時間壓力：剩餘時間不足時，棋手傾向只計算最直接的一兩步，因而更容易忽略稍遠的威脅並走出錯棋。\n    passage: 「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」\nN2 — 連續失誤：犯下大錯後，棋手因急於挽回損失而選擇冒險著法，常導致第二個錯誤並把劣勢擴大為敗局。\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nN3 — 當前局面評估：犯錯後不把先前失誤當成負擔，而是把盤面視為全新局面，只從目前形勢尋找最佳著法。\n    passage: 「再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\n\nEXISTING CONCEPTS:\nX1 — 兵型與典型計畫：強者記憶開局時依賴的兵型與計畫，而非僅背誦變化。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX2 — 先手：多走一步有用的棋所獲得的時間或節奏優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX3 — 確定損失下的風險尋求：面對確定的損失時，人反而可能願意承擔更大風險，例如賭徒輸錢後加大賭注。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX4 — 開局目標：開局階段應盡快出子、控制中心並取得主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX5 — 認知評價：對事情的看法或評價會直接影響困擾；改變對事情的評價，困擾也可能隨之改變。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX6 — 損失趨避：損失造成的痛苦大約是同等大小收穫所帶來快樂的兩倍，因此人會為了避免損失而付出比獲得更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX7 — 棄兵開局：先犧牲一個兵，換取更快出子與攻勢的開局策略。\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\nX8 — 框架效應：同一個選擇用不同方式表述，例如「保住兩百人」或「失去四百人」，會使人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N2\",\n      \"target\": \"X3\",\n      \"relation_type\": \"SPECIALIZES\",\n      \"notes\": \"棋手在丟子後急於搶回而走出冒險著法，是確定損失下風險尋求在棋局中的具體例子。\",\n      \"rationale\": \"把連續失誤接到既有的風險尋求偏誤，之後可用同一套決策干預來防止劣勢擴大。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X5\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"把失誤後的盤面當成全新局面，是透過改變對局面的看法來減少先前失誤造成的困擾。\",\n      \"rationale\": \"將認知評價原則應用到棋局，說明重評當前形勢能改善犯錯後的決策。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X8\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"把同一盤面從背負失誤改框為全新局面，會使棋手後續的選擇不同。\",\n      \"rationale\": \"把框架效應具體化為棋局中的重框策略，之後可討論如何避免被損失框架牽制。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X3\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"若把盤面視為全新局面而非確定損失，可能減弱急於挽回損失而加大冒險的傾向。\",\n      \"rationale\": \"指出確定損失下的風險尋求可被當前局面評估所調節，為防止連續失誤提供條件。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X1\",\n      \"relation_type\": \"RELATED_TO\",\n      \"notes\": \"時間壓力下只能計算最直接一兩步時，兵型與典型計畫可成為不需深算的判斷依據。\",\n      \"rationale\": \"把時間壓力造成的錯棋與模式記憶連結，之後可用典型計畫訓練來降低時間恐慌的影響。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "psych-2",
+      "seconds": 169.9,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "注意力窄化"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "失常"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "生理喚起再評價"
+        },
+        {
+          "kind": "RELATION",
+          "title": "cand_a9720ae20840 RELATED_TO concept.注意力窄化"
+        },
+        {
+          "kind": "RELATION",
+          "title": "cand_a9720ae20840 RELATED_TO concept.失常"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.生理喚起再評價 SPECIALIZES cand_29a1b4a7d106"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "高壓下工作記憶容量會變小，人會依賴習慣與直覺，只注意眼前最明顯線索。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "專家在壓力下表現失常，可能源於對已自動化動作進行有意識檢查。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "把緊張的生理反應解讀為興奮而非焦慮可改善表現；身體反應未變，改變的是對它的解讀。"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_a9720ae20840"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_29a1b4a7d106"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 20,
+      "existing_shown_other_region": 7,
+      "other_region_concepts": 16,
+      "link": {
+        "shown": 9,
+        "shown_regions": [
+          "stoic",
+          "stoic",
+          "chess",
+          "psych",
+          "psych",
+          "chess",
+          "stoic",
+          "stoic",
+          "chess"
+        ],
+        "proposed": 5,
+        "written": 5,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 注意力窄化：在高壓下，工作記憶容量縮小，個體依賴習慣與直覺，只注意眼前最明顯的線索。\n    passage: 「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」\nN2 — 失常：專家在壓力下因有意識地檢查原本已自動化的動作，反而導致表現下降的現象。\n    passage: 「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\nN3 — 生理喚起再評價：將緊張或壓力下的生理反應重新解讀為興奮而非焦慮，藉此改善表現；生理反應本身未變，改變的是對其解讀。\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\n\nEXISTING CONCEPTS:\nX1 — 認知評價：對事情的看法或評價會直接影響困擾；改變對事情的評價，困擾也可能隨之改變。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX2 — 過程導向：把注意力放在做好過程，而不是執著於結果；對結果的好壞保持平靜接受。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX3 — 時間壓力：剩餘時間不足時，棋手傾向只計算最直接的一兩步，因而更容易忽略稍遠的威脅並走出錯棋。\n    passage: 「在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。」\nX4 — 框架效應：同一個選擇用不同方式表述，例如「保住兩百人」或「失去四百人」，會使人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX5 — 確定損失下的風險尋求：面對確定的損失時，人反而可能願意承擔更大風險，例如賭徒輸錢後加大賭注。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX6 — 連續失誤：犯下大錯後，棋手因急於挽回損失而選擇冒險著法，常導致第二個錯誤並把劣勢擴大為敗局。\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nX7 — 斯多葛主義：一種哲學取向，主張把注意力放在可控的判斷、行動與過程上，並平靜接受不可控的結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX8 — 控制二分法：區分哪些事在我們控制之內、哪些不在：已發生的事、別人的想法與結果通常不可控；自己現在的判斷與行動可控。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\nX9 — 當前局面評估：犯錯後不把先前失誤當成負擔，而是把盤面視為全新局面，只從目前形勢尋找最佳著法。\n    passage: 「再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X3\",\n      \"relation_type\": \"GENERALIZES\",\n      \"notes\": \"注意力窄化說明時間壓力下棋手只算最直接一兩步、忽略較遠威脅的機制。\",\n      \"rationale\": \"把棋盤上的時間壓力錯誤連結到一般高壓認知機制，之後可用於解釋其他壓力下的失誤。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X2\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"過程導向若變成對已自動化動作的有意識檢查，反而可能造成專家失常。\",\n      \"rationale\": \"提醒『專注過程』需要區分可控策略與過度監控，避免把良好原則誤用為表現干擾。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X1\",\n      \"relation_type\": \"SPECIALIZES\",\n      \"notes\": \"把緊張生理反應解讀為興奮是改變評價以改變困擾與表現的具體例子。\",\n      \"rationale\": \"將一般認知評價原則延伸到壓力生理反應與表現領域，提供可操作的應用。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X4\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"將同一生理反應標示為興奮或焦慮，類似同一選擇用不同框架表述而改變反應。\",\n      \"rationale\": \"顯示框架效應不只影響決策，也可解釋自我對話與情緒調節如何改變表現。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X8\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"生理反應本身未變，可改變的是目前對它的解讀，這符合控制二分法中專注可控判斷。\",\n      \"rationale\": \"把斯多葛控制原則轉化為具體心理技巧，利於在壓力下實踐。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "game-2",
+      "seconds": 380.3,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "囚徒困境"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "重複賽局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "以牙還牙"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "名聲"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.囚徒困境 RELATED_TO cand_1a9eda1c4b6f"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.以牙還牙 APPLIES_TO concept.重複賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.重複賽局 SUPPORTS cand_1a9eda1c4b6f"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.以牙還牙 SUPPORTS cand_1a9eda1c4b6f"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.名聲 RELATED_TO concept.重複賽局"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.名聲 SUPPORTS cand_1a9eda1c4b6f"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "囚徒困境中，各自背叛是理性選擇，但結果比雙方合作更差。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "以牙還牙是先合作、之後模仿對方上一步的策略，在重複賽局中表現很好。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "重複賽局可讓合作自己長出來。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "守信用的名聲會讓別人願意先和你合作。"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_1a9eda1c4b6f"
+        },
+        {
+          "kind": "REINFORCEMENT",
+          "title": "reinforced: cand_1a9eda1c4b6f"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 24,
+      "existing_shown_other_region": 6,
+      "other_region_concepts": 18,
+      "link": {
+        "shown": 12,
+        "shown_regions": [
+          "game",
+          "game",
+          "game",
+          "psych",
+          "chess",
+          "psych",
+          "chess",
+          "game",
+          "chess",
+          "chess",
+          "stoic",
+          "psych"
+        ],
+        "proposed": 6,
+        "written": 6,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 囚徒困境：一種兩人賽局：各自背叛在個體理性上可被選擇，但結果比雙方合作更差。\n    passage: 「在囚徒困境裡，兩個人各自背叛都是理性的選擇，但結果比雙方合作還差。」\nN2 — 重複賽局：同樣賽局被重複進行多次的情境，使參與者能依據過去互動調整策略。\n    passage: 「如果同樣的賽局重複很多次」\nN3 — 以牙還牙：先合作，之後模仿對方上一步的策略；在重複賽局中表現良好。\n    passage: 「以牙還牙的策略表現很好：先合作，之後模仿對方上一步。」\nN4 — 名聲：在重複互動中形成的可信度印象，會影響他人是否願意率先合作。\n    passage: 「在重複互動中，名聲有價值。」\n\nEXISTING CONCEPTS:\nX1 — 非零和賽局：參與者的收益總和不恆為零的賽局；合作可能讓雙方都變好。\n    passage: 「現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。」\nX2 — 零和賽局：所有參與者的收益加起來恆為零的賽局；一方多得多少，另一方就少得多少。\n    passage: 「零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。」\nX3 — 合作：透過交易、分工等方式使參與雙方都能變好的互動行為。\n    passage: 「合作可以讓雙方都變好，例如交易和分工。」\nX4 — 框架效應：同一個選擇用不同方式表述，例如「保住兩百人」或「失去四百人」，會使人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\nX5 — 連續失誤：犯下大錯後，棋手因急於挽回損失而選擇冒險著法，常導致第二個錯誤並把劣勢擴大為敗局。\n    passage: 「犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。」\nX6 — 確定損失下的風險尋求：面對確定的損失時，人反而可能願意承擔更大風險，例如賭徒輸錢後加大賭注。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nX7 — 棄兵開局：先犧牲一個兵，換取更快出子與攻勢的開局策略。\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」\nX8 — 極小化極大定理：馮紐曼提出的定理：在兩人零和賽局中，每一方都可以選擇一個策略，保證自己在最壞情況下的收益最大。\n    passage: 「馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。」\nX9 — 兵型與典型計畫：強者記憶開局時依賴的兵型與計畫，而非僅背誦變化。\n    passage: 「強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX10 — 先手：多走一步有用的棋所獲得的時間或節奏優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX11 — 認知評價：對事情的看法或評價會直接影響困擾；改變對事情的評價，困擾也可能隨之改變。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX12 — 注意力窄化：在高壓下，工作記憶容量縮小，個體依賴習慣與直覺，只注意眼前最明顯的線索。\n    passage: 「在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X1\",\n      \"relation_type\": \"SPECIALIZES\",\n      \"notes\": \"囚徒困境是一種雙方合作可比互相背叛更好、但個體理性可能選擇背叛的非零和互動。\",\n      \"rationale\": \"把囚徒困境放入非零和賽局的脈絡，說明合作收益與誘因衝突可以同時存在。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X3\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"合作雖然可讓雙方變好，但囚徒困境顯示個體理性選擇背叛時，合作結果未必出現。\",\n      \"rationale\": \"提醒合作的好處需要機制或重複互動來實現，避免把合作收益當成必然結果。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X3\",\n      \"relation_type\": \"SUPPORTS\",\n      \"notes\": \"重複賽局讓參與者能依據過去互動調整策略，為雙方都能變好的合作創造條件。\",\n      \"rationale\": \"重複互動是把合作從理想結果變成可執行策略的重要背景。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X3\",\n      \"relation_type\": \"SUPPORTS\",\n      \"notes\": \"以牙還牙先合作並模仿對方上一步，是一種在重複賽局中維持互惠合作的策略。\",\n      \"rationale\": \"提供合作如何透過可預測的回報與懲罰而穩定的具體機制。\"\n    },\n    {\n      \"source\": \"N4\",\n      \"target\": \"X3\",\n      \"relation_type\": \"SUPPORTS\",\n      \"notes\": \"名聲在重複互動中有價值，會影響他人是否願意率先合作。\",\n      \"rationale\": \"名聲是促成合作啟動與維持的社會機制，特別在重複互動中降低先行合作的風險。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X1\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"以牙還牙適用於合作可讓雙方變好的非零和重複互動。\",\n      \"rationale\": \"指出此策略的有效領域，是把合作收益轉化為實際行為規則的橋樑。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    },
+    {
+      "source": "stoic-2",
+      "seconds": 114.4,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "預想逆境"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "自願簡樸練習"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "愛命運"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "塞內卡主張預先想像最壞情況可避免被擊倒並準備應對。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出主動過簡樸生活能減少對失去舒適的恐懼。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源定義愛命運為接受發生的事，並把它當成成為更好的人的材料。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 24,
+      "existing_shown_other_region": 5,
+      "other_region_concepts": 22,
+      "link": {
+        "shown": 9,
+        "shown_regions": [
+          "stoic",
+          "stoic",
+          "psych",
+          "psych",
+          "chess",
+          "stoic",
+          "stoic",
+          "psych",
+          "chess"
+        ],
+        "proposed": 8,
+        "written": 8,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 預想逆境：事先想像可能發生的最壞情況，以降低真正發生時的衝擊，並預先準備應對。\n    passage: 「塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。」\nN2 — 自願簡樸練習：偶爾主動過簡樸生活，例如穿粗衣、吃粗食，以減少對失去舒適的恐懼。\n    passage: 「偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。」\nN3 — 愛命運：不只接受發生的事，還把它當成材料，用來成為更好的人。\n    passage: 「「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。」\n\nEXISTING CONCEPTS:\nX1 — 認知評價：對事情的看法或評價會直接影響困擾；改變對事情的評價，困擾也可能隨之改變。\n    passage: 「讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。」\nX2 — 控制二分法：區分哪些事在我們控制之內、哪些不在：已發生的事、別人的想法與結果通常不可控；自己現在的判斷與行動可控。\n    passage: 「愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。」\nX3 — 生理喚起再評價：將緊張或壓力下的生理反應重新解讀為興奮而非焦慮，藉此改善表現；生理反應本身未變，改變的是對其解讀。\n    passage: 「研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。」\nX4 — 損失趨避：損失造成的痛苦大約是同等大小收穫所帶來快樂的兩倍，因此人會為了避免損失而付出比獲得更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nX5 — 當前局面評估：犯錯後不把先前失誤當成負擔，而是把盤面視為全新局面，只從目前形勢尋找最佳著法。\n    passage: 「再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。」\nX6 — 斯多葛主義：一種哲學取向，主張把注意力放在可控的判斷、行動與過程上，並平靜接受不可控的結果。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX7 — 過程導向：把注意力放在做好過程，而不是執著於結果；對結果的好壞保持平靜接受。\n    passage: 「斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。」\nX8 — 失常：專家在壓力下因有意識地檢查原本已自動化的動作，反而導致表現下降的現象。\n    passage: 「有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。」\nX9 — 主動權：一方持續提出威脅，迫使對手只能回應的局面。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X6\",\n      \"relation_type\": \"PART_OF\",\n      \"notes\": \"預想逆境是斯多葛主義中面對不可控結果的一種心理準備方式。\",\n      \"rationale\": \"把這個練習歸入斯多葛主義，可之後整理同一哲學下的不同實踐方法。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X1\",\n      \"relation_type\": \"USES\",\n      \"notes\": \"預想逆境透過事先改變對壞事的評價，降低真正發生時的情緒衝擊。\",\n      \"rationale\": \"這顯示認知評價不只可用於當下困擾，也可提前用於未來壓力。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X2\",\n      \"relation_type\": \"USES\",\n      \"notes\": \"預想逆境把不可控的壞結果先想過，並把注意力轉向可控的應對準備。\",\n      \"rationale\": \"這連結了想像最壞情況與控制二分法，說明預備不是擔心，而是聚焦可控行動。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X6\",\n      \"relation_type\": \"PART_OF\",\n      \"notes\": \"自願簡樸練習是斯多葛主義訓練自己接受可能失去舒適的一種方式。\",\n      \"rationale\": \"這可把簡樸練習視為斯多葛主義的具體修煉，而非单纯生活方式。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X4\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"自願簡樸練習可減弱損失趨避所帶來的「害怕失去舒適」。\",\n      \"rationale\": \"這提供一個對抗損失趨避的方法：先主動經歷小損失，降低其情緒威力。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X6\",\n      \"relation_type\": \"PART_OF\",\n      \"notes\": \"愛命運是斯多葛主義平靜接受結果、並把它轉為成長材料的一種態度。\",\n      \"rationale\": \"這能把接受命運與斯多葛主義的過程導向態度連結起來。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X2\",\n      \"relation_type\": \"USES\",\n      \"notes\": \"愛命運接受已發生的不可控之事，再用自己可控的判斷與行動把它變成材料。\",\n      \"rationale\": \"這說明愛命運不是被動認命，而是以控制二分法為基礎的主動轉化。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X1\",\n      \"relation_type\": \"USES\",\n      \"notes\": \"愛命運透過改變對發生之事的評價，把它從打擊轉為成長材料。\",\n      \"rationale\": \"這強化了認知評價的應用範圍：不只是減少困擾，還能把逆境轉為資源。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 10,
+      "prompt_tokens": 12697,
+      "completion_tokens": 53798,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 2
+    },
+    "link": {
+      "calls": 7,
+      "prompt_tokens": 7236,
+      "completion_tokens": 36647,
+      "embed_calls": 8,
+      "embed_tokens": 1753,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  }
+}
