@@ -126,7 +126,7 @@ read_now:
   # (MODEL_DERIVED, uses GEMINI_API_KEY quota, can take a minute).
   youtube_model_transcript: true
 
-# LIVING-004C (ADR-054, provider ADR-055): governed web search inside a ResearchRun. OFF by default.
+# LIVING-004C (ADR-054, provider ADR-055): governed web search inside a ResearchRun. ON as shipped (Owner 2026-11-14).
 # Search also needs: this Workspace's permission (Settings > General > Web search),
 # the provider's key in .env / .env.local (never here), link reading on, and the
 # person's explicit "Allow web search this run" choice for each research run.

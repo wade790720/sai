@@ -243,5 +243,12 @@ def test_brave_key_is_stripped_in_normal_tests() -> None:
 
 
 def test_search_is_off_unless_configured() -> None:
+    import os
+
     assert S.DEFAULTS["enabled"] is False
-    assert S.search_config()["enabled"] is False  # repo config/sai.yaml ships search off
+    # The test writes its own config: what config/sai.yaml ships is the Owner's choice, not a contract.
+    cfg = Path(os.environ["SAI_ROOT"]) / "config" / "sai.yaml"
+    cfg.write_text("{}\n", encoding="utf-8")
+    assert S.search_config()["enabled"] is False
+    cfg.write_text("research:\n  search:\n    enabled: true\n", encoding="utf-8")
+    assert S.search_config()["enabled"] is True
