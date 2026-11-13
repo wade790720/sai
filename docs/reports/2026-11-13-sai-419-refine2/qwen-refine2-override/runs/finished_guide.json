@@ -1,0 +1,998 @@
+{
+ "v": 2,
+ "id": "ref_438ba99a97c01673",
+ "sources": [
+  {
+   "id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459"
+  }
+ ],
+ "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+ "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459",
+ "pipeline": "refine/2",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "chain": [
+  "qwen3.8-flash"
+ ],
+ "at": "2026-11-13T15:51:28+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "mode": "rebuild",
+ "override": true,
+ "structure": {
+  "source": {
+   "chars": 1577,
+   "body_chars": 1577,
+   "segments": 15,
+   "headings": 6,
+   "lists": 3,
+   "list_items": 16,
+   "tables": 2,
+   "table_rows": 10,
+   "sections_per_1k": 5.07,
+   "clear_structure": true
+  },
+  "draft": {
+   "headings": 6,
+   "lists": 3,
+   "list_items": 16,
+   "tables": 2,
+   "table_rows": 10
+  }
+ },
+ "carried": [],
+ "key_points": [
+  {
+   "text": "指南提供固定做法，讓初學者能在十五分鐘內沖出穩定的咖啡。",
+   "citations": [
+    1
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "基本比例建議使用 15 公克咖啡粉配 240 毫升熱水，水溫 90 到 93 度。",
+   "citations": [
+    2
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "剛開始最值得投資的器材是磨豆機和細口壺，其他可用現有物品代替。",
+   "citations": [
+    3,
+    4
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "調整味道時每次只改一個變數，並記錄數據以找出規律。",
+   "citations": [
+    5
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "咖啡豆應在兩到四週內喝完，且不要放冰箱保存。",
+   "citations": [
+    6,
+    7
+   ],
+   "label": "ok",
+   "reason": null
+  }
+ ],
+ "body": {
+  "sections": [
+   {
+    "heading": "家用咖啡手沖入門指南",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "這份指南給第一次在家手沖咖啡的人。照著做，十五分鐘內可以沖出一杯穩定的咖啡。手沖的好處是每個變數都看得見：粉多少、水多熱、倒多快，都由你決定。壞處也一樣，任何一項差一點，味道就會不同。所以這份指南先給一組固定的做法，讓你沖出一杯不會出錯的咖啡，再告訴你味道不對時要改哪裡。 [8]",
+      "citations": [
+       8
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "需要的器材",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "手沖壺：細口，容量 600 毫升以上。",
+        "citations": [
+         9
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "濾杯與濾紙：先用最常見的錐形濾杯。",
+        "citations": [
+         10
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "磨豆機：刀片式也可以，但磨盤式的粉比較均勻。",
+        "citations": [
+         11
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "電子秤：精度到 0.1 公克。",
+        "citations": [
+         12
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "溫度計：如果手沖壺沒有溫度顯示。",
+        "citations": [
+         13
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "剛開始不需要買貴的器材。最值得花錢的是磨豆機，因為粉的粗細是否一致，對味道的影響最大。電子秤可以用廚房現有的，只要能歸零、能顯示到 0.1 公克就好。細口壺很重要，一般的熱水壺水流太大，很難控制倒水的速度。 [14]",
+      "citations": [
+       14
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "如果預算有限，可以先買磨豆機和細口壺，其他用家裡現有的東西代替。濾杯和濾紙最便宜，也最容易在超市買到。等你確定自己會每天沖，再考慮換更好的器材。 [15]",
+      "citations": [
+       15
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "基本比例",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "table",
+      "header_rows": 1,
+      "rows": [
+       {
+        "cells": [
+         "項目",
+         "建議值"
+        ],
+        "citations": [
+         16
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "咖啡粉",
+         "15 公克"
+        ],
+        "citations": [
+         17
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "熱水",
+         "240 毫升"
+        ],
+        "citations": [
+         18
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "粉水比",
+         "1:16"
+        ],
+        "citations": [
+         19
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "水溫",
+         "90 到 93 度"
+        ],
+        "citations": [
+         20
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "總時間",
+         "2 分 30 秒到 3 分鐘"
+        ],
+        "citations": [
+         21
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "先照這個比例沖一週。熟悉以後，再一次只改一個變數。這組數字是大多數中焙豆子都適用的起點，不是唯一的正確答案。深焙的豆子可以把水溫降到 88 度左右，淺焙的豆子可以提高到 94 度。但在你能穩定沖出同一個味道之前，先不要改它。 [22]",
+      "citations": [
+       22
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "粉水比的意思是一份咖啡粉配幾份水。1:16 就是 15 公克的粉配 240 毫升的水。想要濃一點，可以改成 1:15；想要淡一點，可以改成 1:17。改比例時，總時間也會跟著變，這是正常的。 [23]",
+      "citations": [
+       23
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "步驟",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+       {
+        "text": "把水煮滾，倒入手沖壺，等溫度降到 92 度左右。",
+        "citations": [
+         24
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。",
+        "citations": [
+         25
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "磨 15 公克咖啡豆，粗細像砂糖。",
+        "citations": [
+         26
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "把粉倒入濾杯，輕拍讓表面變平。",
+        "citations": [
+         27
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。",
+        "citations": [
+         28
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "從中心往外繞圈，分兩到三次倒完剩下的水。",
+        "citations": [
+         29
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "水全部流完後，移開濾杯。",
+        "citations": [
+         30
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "第二步沖濕濾紙，是為了去掉紙的味道，也讓杯子先熱起來。第五步的悶蒸會讓粉膨脹、冒出小泡泡，這是新鮮豆子釋放氣體的樣子。如果粉沒有膨脹，通常表示豆子放太久了。第六步倒水時不要沖到濾紙邊緣，水會直接從紙邊流下去，沒有經過咖啡粉。 [31]",
+      "citations": [
+       31
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "總時間從第五步開始倒水時算起，到第七步水流完為止。如果時間比表格裡的短很多，通常是粉太粗；如果長很多，通常是粉太細。先用時間判斷粗細，再用味道確認。 [32]",
+      "citations": [
+       32
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "味道不對時",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "table",
+      "header_rows": 1,
+      "rows": [
+       {
+        "cells": [
+         "味道",
+         "可能原因",
+         "調整方式"
+        ],
+        "citations": [
+         33
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "太酸、太淡",
+         "萃取不足",
+         "磨細一點，或水溫提高 2 度"
+        ],
+        "citations": [
+         34
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "太苦、太澀",
+         "萃取過度",
+         "磨粗一點，或縮短總時間"
+        ],
+        "citations": [
+         35
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "水流很慢",
+         "粉太細",
+         "磨粗一點"
+        ],
+        "citations": [
+         36
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "每次只改一項。同時改兩項，就不知道是哪一項造成的。表格裡寫的是最常見的原因，不是唯一的原因。例如太酸也可能是豆子本身就是酸味明顯的品種，這時候改粗細不會有太大差別。建議準備一本小筆記，記下每次的粉量、水溫、粗細和味道，一週後回頭看，比較容易找出規律。 [37]",
+      "citations": [
+       37
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "換了新的豆子時，先用基本比例沖一杯，當作這包豆子的起點。不同產地、不同烘焙程度的豆子，適合的粗細和水溫都不一樣，同一組設定不一定適用每一包豆子。 [38]",
+      "citations": [
+       38
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "保存咖啡豆",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "豆子買回來後，兩到四週內喝完最好。",
+        "citations": [
+         6
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "放在不透光、可以密封的罐子裡。",
+        "citations": [
+         39
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "不要放冰箱。冰箱的濕氣和味道會進入豆子。",
+        "citations": [
+         40
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+        "citations": [
+         41
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "一次不要買太多。一個人每天喝一杯，每杯 15 公克，兩週大約用掉 210 公克，買 250 公克一包剛好。如果買的是有單向排氣閥的袋子，可以直接用原本的袋子保存，把空氣擠出來再封好。 [42]",
+      "citations": [
+       42
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0001",
+   "text": "這份指南給第一次在家手沖咖啡的人。照著做，十五分鐘內可以沖出一杯穩定的咖啡。手沖的好處是每個變數都看得見：粉多少、水多熱、倒多快，都由你決定。壞處也一樣，任何一項差一點，味道就會不同。所以這份指南先給一組固定的做法，讓你沖出一杯不會出錯的咖啡，再告訴你味道不對時要改哪裡。",
+   "page": null,
+   "heading": "家用咖啡手沖入門指南",
+   "quote": "照著做，十五分鐘內可以沖出一杯穩定的咖啡",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0003",
+   "text": "剛開始不需要買貴的器材。最值得花錢的是磨豆機，因為粉的粗細是否一致，對味道的影響最大。電子秤可以用廚房現有的，只要能歸零、能顯示到 0.1 公克就好。細口壺很重要，一般的熱水壺水流太大，很難控制倒水的速度。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "最值得花錢的是磨豆機",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0004",
+   "text": "如果預算有限，可以先買磨豆機和細口壺，其他用家裡現有的東西代替。濾杯和濾紙最便宜，也最容易在超市買到。等你確定自己會每天沖，再考慮換更好的器材。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "可以先買磨豆機和細口壺，其他用家裡現有的東西代替",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0012",
+   "text": "每次只改一項。同時改兩項，就不知道是哪一項造成的。表格裡寫的是最常見的原因，不是唯一的原因。例如太酸也可能是豆子本身就是酸味明顯的品種，這時候改粗細不會有太大差別。建議準備一本小筆記，記下每次的粉量、水溫、粗細和味道，一週後回頭看，比較容易找出規律。",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "每次只改一項",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0014",
+   "text": "- 豆子買回來後，兩到四週內喝完最好。\n- 放在不透光、可以密封的罐子裡。\n- 不要放冰箱。冰箱的濕氣和味道會進入豆子。\n- 要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+   "page": null,
+   "heading": "保存咖啡豆",
+   "quote": "豆子買回來後，兩到四週內喝完最好",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0014",
+   "text": "- 豆子買回來後，兩到四週內喝完最好。\n- 放在不透光、可以密封的罐子裡。\n- 不要放冰箱。冰箱的濕氣和味道會進入豆子。\n- 要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+   "page": null,
+   "heading": "保存咖啡豆",
+   "quote": "不要放冰箱",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0001",
+   "text": "這份指南給第一次在家手沖咖啡的人。照著做，十五分鐘內可以沖出一杯穩定的咖啡。手沖的好處是每個變數都看得見：粉多少、水多熱、倒多快，都由你決定。壞處也一樣，任何一項差一點，味道就會不同。所以這份指南先給一組固定的做法，讓你沖出一杯不會出錯的咖啡，再告訴你味道不對時要改哪裡。",
+   "page": null,
+   "heading": "家用咖啡手沖入門指南",
+   "quote": "這份指南給第一次在家手沖咖啡的人。照著做，十五分鐘內可以沖出一杯穩定的咖啡。手沖的好處是每個變數都看得見：粉多少、水多熱、倒多快，都由你決定。壞處也一樣，任何一項差一點，味道就會不同。所以這份指南先給一組固定的做法，讓你沖出一杯不會出錯的咖啡，再告訴你味道不對時要改哪裡",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0002",
+   "text": "- 手沖壺：細口，容量 600 毫升以上。\n- 濾杯與濾紙：先用最常見的錐形濾杯。\n- 磨豆機：刀片式也可以，但磨盤式的粉比較均勻。\n- 電子秤：精度到 0.1 公克。\n- 溫度計：如果手沖壺沒有溫度顯示。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "手沖壺：細口，容量 600 毫升以上",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0002",
+   "text": "- 手沖壺：細口，容量 600 毫升以上。\n- 濾杯與濾紙：先用最常見的錐形濾杯。\n- 磨豆機：刀片式也可以，但磨盤式的粉比較均勻。\n- 電子秤：精度到 0.1 公克。\n- 溫度計：如果手沖壺沒有溫度顯示。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "濾杯與濾紙：先用最常見的錐形濾杯",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0002",
+   "text": "- 手沖壺：細口，容量 600 毫升以上。\n- 濾杯與濾紙：先用最常見的錐形濾杯。\n- 磨豆機：刀片式也可以，但磨盤式的粉比較均勻。\n- 電子秤：精度到 0.1 公克。\n- 溫度計：如果手沖壺沒有溫度顯示。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "磨豆機：刀片式也可以，但磨盤式的粉比較均勻",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0002",
+   "text": "- 手沖壺：細口，容量 600 毫升以上。\n- 濾杯與濾紙：先用最常見的錐形濾杯。\n- 磨豆機：刀片式也可以，但磨盤式的粉比較均勻。\n- 電子秤：精度到 0.1 公克。\n- 溫度計：如果手沖壺沒有溫度顯示。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "電子秤：精度到 0.1 公克",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0002",
+   "text": "- 手沖壺：細口，容量 600 毫升以上。\n- 濾杯與濾紙：先用最常見的錐形濾杯。\n- 磨豆機：刀片式也可以，但磨盤式的粉比較均勻。\n- 電子秤：精度到 0.1 公克。\n- 溫度計：如果手沖壺沒有溫度顯示。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "溫度計：如果手沖壺沒有溫度顯示",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0003",
+   "text": "剛開始不需要買貴的器材。最值得花錢的是磨豆機，因為粉的粗細是否一致，對味道的影響最大。電子秤可以用廚房現有的，只要能歸零、能顯示到 0.1 公克就好。細口壺很重要，一般的熱水壺水流太大，很難控制倒水的速度。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "剛開始不需要買貴的器材。最值得花錢的是磨豆機，因為粉的粗細是否一致，對味道的影響最大。電子秤可以用廚房現有的，只要能歸零、能顯示到 0.1 公克就好。細口壺很重要，一般的熱水壺水流太大，很難控制倒水的速度",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0004",
+   "text": "如果預算有限，可以先買磨豆機和細口壺，其他用家裡現有的東西代替。濾杯和濾紙最便宜，也最容易在超市買到。等你確定自己會每天沖，再考慮換更好的器材。",
+   "page": null,
+   "heading": "需要的器材",
+   "quote": "如果預算有限，可以先買磨豆機和細口壺，其他用家裡現有的東西代替。濾杯和濾紙最便宜，也最容易在超市買到。等你確定自己會每天沖，再考慮換更好的器材",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "項目 | 建議值",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "咖啡粉 | 15 公克",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 18,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "熱水 | 240 毫升",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 19,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "粉水比 | 1:16",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 20,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "水溫 | 90 到 93 度",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 21,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0005",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "總時間 | 2 分 30 秒到 3 分鐘",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 22,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0006",
+   "text": "先照這個比例沖一週。熟悉以後，再一次只改一個變數。這組數字是大多數中焙豆子都適用的起點，不是唯一的正確答案。深焙的豆子可以把水溫降到 88 度左右，淺焙的豆子可以提高到 94 度。但在你能穩定沖出同一個味道之前，先不要改它。",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "先照這個比例沖一週。熟悉以後，再一次只改一個變數。這組數字是大多數中焙豆子都適用的起點，不是唯一的正確答案。深焙的豆子可以把水溫降到 88 度左右，淺焙的豆子可以提高到 94 度。但在你能穩定沖出同一個味道之前，先不要改它",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 23,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0007",
+   "text": "粉水比的意思是一份咖啡粉配幾份水。1:16 就是 15 公克的粉配 240 毫升的水。想要濃一點，可以改成 1:15；想要淡一點，可以改成 1:17。改比例時，總時間也會跟著變，這是正常的。",
+   "page": null,
+   "heading": "基本比例",
+   "quote": "粉水比的意思是一份咖啡粉配幾份水。1:16 就是 15 公克的粉配 240 毫升的水。想要濃一點，可以改成 1:15；想要淡一點，可以改成 1:17。改比例時，總時間也會跟著變，這是正常的",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 24,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 25,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 26,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "3. 磨 15 公克咖啡豆，粗細像砂糖",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 27,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "4. 把粉倒入濾杯，輕拍讓表面變平",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 28,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 29,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "6. 從中心往外繞圈，分兩到三次倒完剩下的水",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 30,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0008",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "7. 水全部流完後，移開濾杯",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 31,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0009",
+   "text": "第二步沖濕濾紙，是為了去掉紙的味道，也讓杯子先熱起來。第五步的悶蒸會讓粉膨脹、冒出小泡泡，這是新鮮豆子釋放氣體的樣子。如果粉沒有膨脹，通常表示豆子放太久了。第六步倒水時不要沖到濾紙邊緣，水會直接從紙邊流下去，沒有經過咖啡粉。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "第二步沖濕濾紙，是為了去掉紙的味道，也讓杯子先熱起來。第五步的悶蒸會讓粉膨脹、冒出小泡泡，這是新鮮豆子釋放氣體的樣子。如果粉沒有膨脹，通常表示豆子放太久了。第六步倒水時不要沖到濾紙邊緣，水會直接從紙邊流下去，沒有經過咖啡粉",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 32,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0010",
+   "text": "總時間從第五步開始倒水時算起，到第七步水流完為止。如果時間比表格裡的短很多，通常是粉太粗；如果長很多，通常是粉太細。先用時間判斷粗細，再用味道確認。",
+   "page": null,
+   "heading": "步驟",
+   "quote": "總時間從第五步開始倒水時算起，到第七步水流完為止。如果時間比表格裡的短很多，通常是粉太粗；如果長很多，通常是粉太細。先用時間判斷粗細，再用味道確認",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 33,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0011",
+   "text": "| 味道 | 可能原因 | 調整方式 |\n|---|---|---|\n| 太酸、太淡 | 萃取不足 | 磨細一點，或水溫提高 2 度 |\n| 太苦、太澀 | 萃取過度 | 磨粗一點，或縮短總時間 |\n| 水流很慢 | 粉太細 | 磨粗一點 |",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "味道 | 可能原因 | 調整方式",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 34,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0011",
+   "text": "| 味道 | 可能原因 | 調整方式 |\n|---|---|---|\n| 太酸、太淡 | 萃取不足 | 磨細一點，或水溫提高 2 度 |\n| 太苦、太澀 | 萃取過度 | 磨粗一點，或縮短總時間 |\n| 水流很慢 | 粉太細 | 磨粗一點 |",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "太酸、太淡 | 萃取不足 | 磨細一點，或水溫提高 2 度",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 35,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0011",
+   "text": "| 味道 | 可能原因 | 調整方式 |\n|---|---|---|\n| 太酸、太淡 | 萃取不足 | 磨細一點，或水溫提高 2 度 |\n| 太苦、太澀 | 萃取過度 | 磨粗一點，或縮短總時間 |\n| 水流很慢 | 粉太細 | 磨粗一點 |",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "太苦、太澀 | 萃取過度 | 磨粗一點，或縮短總時間",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 36,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0011",
+   "text": "| 味道 | 可能原因 | 調整方式 |\n|---|---|---|\n| 太酸、太淡 | 萃取不足 | 磨細一點，或水溫提高 2 度 |\n| 太苦、太澀 | 萃取過度 | 磨粗一點，或縮短總時間 |\n| 水流很慢 | 粉太細 | 磨粗一點 |",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "水流很慢 | 粉太細 | 磨粗一點",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 37,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0012",
+   "text": "每次只改一項。同時改兩項，就不知道是哪一項造成的。表格裡寫的是最常見的原因，不是唯一的原因。例如太酸也可能是豆子本身就是酸味明顯的品種，這時候改粗細不會有太大差別。建議準備一本小筆記，記下每次的粉量、水溫、粗細和味道，一週後回頭看，比較容易找出規律。",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "每次只改一項。同時改兩項，就不知道是哪一項造成的。表格裡寫的是最常見的原因，不是唯一的原因。例如太酸也可能是豆子本身就是酸味明顯的品種，這時候改粗細不會有太大差別。建議準備一本小筆記，記下每次的粉量、水溫、粗細和味道，一週後回頭看，比較容易找出規律",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 38,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0013",
+   "text": "換了新的豆子時，先用基本比例沖一杯，當作這包豆子的起點。不同產地、不同烘焙程度的豆子，適合的粗細和水溫都不一樣，同一組設定不一定適用每一包豆子。",
+   "page": null,
+   "heading": "味道不對時",
+   "quote": "換了新的豆子時，先用基本比例沖一杯，當作這包豆子的起點。不同產地、不同烘焙程度的豆子，適合的粗細和水溫都不一樣，同一組設定不一定適用每一包豆子",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 39,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0014",
+   "text": "- 豆子買回來後，兩到四週內喝完最好。\n- 放在不透光、可以密封的罐子裡。\n- 不要放冰箱。冰箱的濕氣和味道會進入豆子。\n- 要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+   "page": null,
+   "heading": "保存咖啡豆",
+   "quote": "放在不透光、可以密封的罐子裡",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 40,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0014",
+   "text": "- 豆子買回來後，兩到四週內喝完最好。\n- 放在不透光、可以密封的罐子裡。\n- 不要放冰箱。冰箱的濕氣和味道會進入豆子。\n- 要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+   "page": null,
+   "heading": "保存咖啡豆",
+   "quote": "不要放冰箱。冰箱的濕氣和味道會進入豆子",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 41,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0014",
+   "text": "- 豆子買回來後，兩到四週內喝完最好。\n- 放在不透光、可以密封的罐子裡。\n- 不要放冰箱。冰箱的濕氣和味道會進入豆子。\n- 要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+   "page": null,
+   "heading": "保存咖啡豆",
+   "quote": "要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 42,
+   "source_id": "source.ingest.col_0a5dc17cec3059a68e77-0000",
+   "segment_id": "segment.0015",
+   "text": "一次不要買太多。一個人每天喝一杯，每杯 15 公克，兩週大約用掉 210 公克，買 250 公克一包剛好。如果買的是有單向排氣閥的袋子，可以直接用原本的袋子保存，把空氣擠出來再封好。",
+   "page": null,
+   "heading": "保存咖啡豆",
+   "quote": "一次不要買太多。一個人每天喝一杯，每杯 15 公克，兩週大約用掉 210 公克，買 250 公克一包剛好。如果買的是有單向排氣閥的袋子，可以直接用原本的袋子保存，把空氣擠出來再封好",
+   "ok": true,
+   "reason": null
+  }
+ ],
+ "omitted": [],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 0,
+  "sections": 6,
+  "blocks": 15,
+  "units": 41,
+  "key_points": 5,
+  "references": 42,
+  "omitted": 0,
+  "carried": 0,
+  "insufficient": 0
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "prompt_tokens": 2336,
+    "total_tokens": 7371,
+    "completion_tokens": 5035,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "text_tokens": 2336
+    }
+   },
+   "latency_ms": 63028.998200003116,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": true,
+  "call_timeout": 120.0
+ }
+}

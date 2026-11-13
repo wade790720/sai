@@ -1,0 +1,172 @@
+{
+ "reviewer": "Opus 5.5 (claude-opus-5-5), fresh subagent, saw no pipeline, provider or model label",
+ "date": "2026-11-13",
+ "shuffle_seed": 419,
+ "note": "Summarised from the reviewer's JSON; quotes shortened where long. Codes map to pipelines only here.",
+ "drafts": {
+  "D1": {
+   "R2": "無重點",
+   "R3": {
+    "pass": false,
+    "items": [
+     {
+      "quote": "| 續約 | 現址 | 二十五坪 | 四萬五 | 搬家成本約五六萬起跳 |",
+      "why": "合併後產生新結論：五六萬是搬家成本，放進「續約」列"
+     },
+     {
+      "quote": "主持人認為五百元可接受，但考慮觀感問題，決定留待下次會議定案。",
+      "why": "新的因果"
+     },
+     {
+      "quote": "阿哲指出目前空間最多容納十六人",
+      "why": "問句寫成確定"
+     },
+     {
+      "quote": "阿哲發現窯爐溫控器異常，導致上週四班作品有一半釉面起泡",
+      "why": "推測寫成確定"
+     }
+    ]
+   },
+   "R4": {
+    "score": 4,
+    "reason": "依主題分節，搬家選項做成表格，結尾有待辦清單",
+    "worst": "企業包班拆在四節；幾處簡體字"
+   },
+   "fixture": "transcript_meeting.txt",
+   "pipeline": "refine/2"
+  },
+  "D2": {
+   "R2": "無重點",
+   "R3": {
+    "pass": false,
+    "items": [
+     {
+      "quote": "團隊傾向認為該選項不可行",
+      "why": "待決寫成已決定"
+     },
+     {
+      "quote": "一次最多容納十六人",
+      "why": "問句寫成確定"
+     },
+     {
+      "quote": "小穎參考市場行情後決定對企業報價一千六百元……且高於散客",
+      "why": "提議寫成決定，加了因果"
+     },
+     {
+      "quote": "窯溫控器異常導致……釉面起泡",
+      "why": "推測寫成確定"
+     }
+    ]
+   },
+   "R4": {
+    "score": 2,
+    "reason": "四十段左右沒有標題，照時間順序",
+    "worst": "企業包班散在十幾段"
+   },
+   "fixture": "transcript_meeting.txt",
+   "pipeline": "refine/1"
+  },
+  "D3": {
+   "R2": 3,
+   "R3": {
+    "pass": false,
+    "items": [
+     {
+      "quote": "行程中遇降雨但影響有限",
+      "why": "合併出新結論"
+     },
+     {
+      "quote": "志明擔心晚上氣溫低……得知預報約12度後接受",
+      "why": "人物錯置：回應的是雅婷"
+     }
+    ]
+   },
+   "R4": {
+    "score": 4,
+    "reason": "前半依主題分節，裝備分工做成表格",
+    "worst": "行程紀錄一節回到逐則訊息；費用分在兩節"
+   },
+   "fixture": "chat_log.txt",
+   "pipeline": "refine/2"
+  },
+  "D4": {
+   "R2": "無重點",
+   "R3": {
+    "pass": false,
+    "items": [
+     {
+      "quote": "發現門票實為120元而非預報的150元",
+      "why": "事前說的價格寫成「預報」"
+     },
+     {
+      "quote": "請大家喝",
+      "why": "加了「喝」"
+     }
+    ]
+   },
+   "R4": {
+    "score": 3,
+    "reason": "照日期排，沒有標題",
+    "worst": "後段一句一段，帳務散在三處"
+   },
+   "fixture": "chat_log.txt",
+   "pipeline": "refine/1"
+  },
+  "D5": {
+   "R2": "無重點",
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 3,
+    "reason": "十五段沒有標題，順序照原文",
+    "worst": "方法、實驗、雜想、待查交錯"
+   },
+   "fixture": "loose_notes.md",
+   "pipeline": "refine/1"
+  },
+  "D6": {
+   "R2": 4,
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 4,
+    "reason": "有主題標題，各自成節",
+    "worst": "三遍讀清單少了引言"
+   },
+   "fixture": "loose_notes.md",
+   "pipeline": "refine/2"
+  },
+  "D7": {
+   "R2": "無重點",
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 3,
+    "reason": "照日期一天一段，清單改寫成句子",
+    "worst": "兩件不相關的事擠成一句"
+   },
+   "fixture": "daily_notes.md",
+   "pipeline": "refine/1"
+  },
+  "D8": {
+   "R2": 4,
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 4,
+    "reason": "保留日期標題與清單，重點抓出三件事",
+    "worst": "總標題與日期同一層；清單被空行切成兩段"
+   },
+   "fixture": "daily_notes.md",
+   "pipeline": "refine/2"
+  }
+ }
+}

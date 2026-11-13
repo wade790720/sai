@@ -1,0 +1,57 @@
+{
+ "mode": "skipped",
+ "reason": "clear_structure",
+ "rule": {
+  "headings": 5,
+  "tables": 1,
+  "chars": 1724,
+  "sections_per_1k": 3.48,
+  "body_per_heading": 344.8,
+  "min_headings": 3,
+  "min_sections_per_1k": 1.0,
+  "max_sections_per_1k": 8.0,
+  "min_body_per_heading": 150
+ },
+ "outline": [
+  {
+   "text": "社區圖書室借閱與志工排班辦法",
+   "segment_id": "segment.0001",
+   "page": null
+  },
+  {
+   "text": "一、誰可以借書",
+   "segment_id": "segment.0003",
+   "page": null
+  },
+  {
+   "text": "二、借閱規則",
+   "segment_id": "segment.0005",
+   "page": null
+  },
+  {
+   "text": "三、志工排班",
+   "segment_id": "segment.0008",
+   "page": null
+  },
+  {
+   "text": "四、檢討與修改",
+   "segment_id": "segment.0010",
+   "page": null
+  }
+ ],
+ "calls": [],
+ "ok": true,
+ "source_id": "source.ingest.col_8972657affcd2befbf5e-0004",
+ "content_hash": "6e6c07f86274948bf3a6b6218b1ec27725372bdbf2d0473bb1e0429209b43e86",
+ "pipeline": "refine/2",
+ "sources": [
+  {
+   "id": "source.ingest.col_8972657affcd2befbf5e-0004",
+   "content_hash": "6e6c07f86274948bf3a6b6218b1ec27725372bdbf2d0473bb1e0429209b43e86"
+  }
+ ],
+ "eval": {
+  "thinking_off": false,
+  "call_timeout": 120.0
+ }
+}

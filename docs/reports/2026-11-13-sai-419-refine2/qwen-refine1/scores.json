@@ -1,0 +1,485 @@
+{
+ "pipeline": "refine/1",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "mock": false,
+ "fixtures": {
+  "transcript_meeting.txt": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 4075,
+    "body_chars": 4075,
+    "segments": 85,
+    "headings": 0,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 2,
+   "calls": 2,
+   "errors": [],
+   "input_tokens": 4414,
+   "output_tokens": 5436,
+   "seconds": 52.4,
+   "units": 37,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 34,
+   "omitted": 16,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "一千五百",
+     "一千六百",
+     "一萬六千",
+     "三萬二千",
+     "八萬四千",
+     "半"
+    ],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "chat_log.txt": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 3724,
+    "body_chars": 3724,
+    "segments": 13,
+    "headings": 0,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 2,
+   "calls": 2,
+   "errors": [],
+   "input_tokens": 3802,
+   "output_tokens": 5086,
+   "seconds": 52.2,
+   "units": 25,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 21,
+   "omitted": 1,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "1",
+     "8",
+     "一半1200",
+     "二十五",
+     "十一",
+     "十二",
+     "四十八"
+    ],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "loose_notes.md": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 668,
+    "body_chars": 668,
+    "segments": 15,
+    "headings": 0,
+    "lists": 2,
+    "list_items": 6,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 857,
+   "output_tokens": 1696,
+   "seconds": 18.9,
+   "units": 15,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 11,
+   "omitted": 0,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "lists"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "兩"
+    ],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "daily_notes.md": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 246,
+    "body_chars": 239,
+    "segments": 12,
+    "headings": 12,
+    "lists": 5,
+    "list_items": 9,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 48.78,
+    "clear_structure": false
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 618,
+   "output_tokens": 1123,
+   "seconds": 12.3,
+   "units": 11,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 11,
+   "omitted": 1,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "headings",
+     "lists"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "finished_memo.md": {
+   "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 2869,
+    "body_chars": 2869,
+    "segments": 33,
+    "headings": 12,
+    "lists": 5,
+    "list_items": 17,
+    "tables": 4,
+    "table_rows": 18,
+    "sections_per_1k": 5.58,
+    "clear_structure": true
+   },
+   "windows": 2,
+   "calls": 2,
+   "errors": [],
+   "input_tokens": 3018,
+   "output_tokens": 2890,
+   "seconds": 34.5,
+   "units": 17,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 12,
+   "omitted": 8,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "headings",
+     "lists",
+     "tables"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "341萬",
+     "412萬",
+     "56萬",
+     "8萬"
+    ],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  },
+  "finished_guide.md": {
+   "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 1577,
+    "body_chars": 1577,
+    "segments": 15,
+    "headings": 6,
+    "lists": 3,
+    "list_items": 16,
+    "tables": 2,
+    "table_rows": 10,
+    "sections_per_1k": 5.07,
+    "clear_structure": true
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 1600,
+   "output_tokens": 2925,
+   "seconds": 36.8,
+   "units": 15,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 3,
+   "omitted": 0,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "headings",
+     "lists",
+     "tables"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  },
+  "finished_policy.md": {
+   "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 1724,
+    "body_chars": 1724,
+    "segments": 11,
+    "headings": 5,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 1,
+    "table_rows": 6,
+    "sections_per_1k": 3.48,
+    "clear_structure": true
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 1633,
+   "output_tokens": 2475,
+   "seconds": 35.1,
+   "units": 11,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": 11,
+   "omitted": 1,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "headings",
+     "tables"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  }
+ }
+}

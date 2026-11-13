@@ -1,0 +1,355 @@
+{
+ "v": 1,
+ "id": "ref_fe7519f4a650b5d5",
+ "sources": [
+  {
+   "id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "content_hash": "2286f8be36915c2722b514f554db259928aa169df9e821d7d867b3e242bf51f4"
+  }
+ ],
+ "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+ "content_hash": "2286f8be36915c2722b514f554db259928aa169df9e821d7d867b3e242bf51f4",
+ "pipeline": "refine/1",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "chain": [
+  "qwen3.8-flash"
+ ],
+ "at": "2026-11-13T14:24:46+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "body": {
+  "paragraphs": [
+   {
+    "text": "11月3日早上跑步5公里，膝蓋有點緊，並回覆小陳的信（報價單）。 [1][2]",
+    "citations": [
+     1,
+     2
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 3日早上跑"
+   },
+   {
+    "text": "11月4日下雨沒跑，整天在改簡報，第7頁的圖還是不對。 [3]",
+    "citations": [
+     3
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 4日下雨沒"
+   },
+   {
+    "text": "11月5日14:30去看牙醫，買貓砂，晚上看了半部電影後太睏。 [4][5][6]",
+    "citations": [
+     4,
+     5,
+     6
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 14:30去看牙醫, 5日, 半部電影後"
+   },
+   {
+    "text": "11月6日小陳說報價單要再便宜一成，決定先不回。 [7]",
+    "citations": [
+     7
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 6日小陳說"
+   },
+   {
+    "text": "11月7日跑步6公里，膝蓋OK，並訂下週高鐵。 [8][9]",
+    "citations": [
+     8,
+     9
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 7日跑步"
+   },
+   {
+    "text": "11月8日週末去媽家吃飯，她說冰箱怪怪的。 [10]",
+    "citations": [
+     10
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 8日週末去"
+   },
+   {
+    "text": "11月9日幫媽查冰箱型號，好像是2015年的，並洗衣服。 [11][12]",
+    "citations": [
+     11,
+     12
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 9日幫媽查"
+   },
+   {
+    "text": "11月10日簡報第7頁終於改好，改成兩欄。 [13]",
+    "citations": [
+     13
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 10日簡報第, 11月"
+   },
+   {
+    "text": "11月11日小陳又來信，說可以照原價，但要月底前簽。 [14]",
+    "citations": [
+     14
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11日小陳又, 11月"
+   },
+   {
+    "text": "11月12日跑步5公里，冰箱維修師傅週五來，出車費600。 [15][16]",
+    "citations": [
+     15,
+     16
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月, 12日跑步, 600, 五來"
+   },
+   {
+    "text": "11月13日累，早睡。 [17]",
+    "citations": [
+     17
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "the quote is not in this document"
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0002",
+   "text": "- 早上跑步 5 公里，膝蓋有點緊\n- 回小陳的信（報價單）",
+   "page": null,
+   "heading": "11/3",
+   "quote": "早上跑步 5 公里，膝蓋有點緊",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 3日早上跑"
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0002",
+   "text": "- 早上跑步 5 公里，膝蓋有點緊\n- 回小陳的信（報價單）",
+   "page": null,
+   "heading": "11/3",
+   "quote": "回小陳的信（報價單",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 3日早上跑, 5公里"
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0003",
+   "text": "下雨，沒跑。整天在改簡報，第 7 頁的圖還是不對。",
+   "page": null,
+   "heading": "11/4",
+   "quote": "下雨，沒跑。整天在改簡報，第 7 頁的圖還是不對",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 4日下雨沒"
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0004",
+   "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。",
+   "page": null,
+   "heading": "11/5",
+   "quote": "牙醫 14:30",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 14:30去看牙醫, 5日, 半部電影後"
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0004",
+   "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。",
+   "page": null,
+   "heading": "11/5",
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0004",
+   "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。",
+   "page": null,
+   "heading": "11/5",
+   "quote": "晚上看了半部電影，太睏",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 14:30去看牙醫, 5日, 半部電影後"
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0005",
+   "text": "報價單小陳說要再便宜一成？先不回。",
+   "page": null,
+   "heading": "11/6",
+   "quote": "報價單小陳說要再便宜一成？先不回",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 6日小陳說"
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0006",
+   "text": "跑步 6 公里。膝蓋 OK。\n- 訂下週高鐵",
+   "page": null,
+   "heading": "11/7",
+   "quote": "跑步 6 公里。膝蓋 OK",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 7日跑步"
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0006",
+   "text": "跑步 6 公里。膝蓋 OK。\n- 訂下週高鐵",
+   "page": null,
+   "heading": "11/7",
+   "quote": "訂下週高鐵",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 6公里, 7日跑步"
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0007",
+   "text": "週末。去媽家吃飯，她說冰箱怪怪的。",
+   "page": null,
+   "heading": "11/8",
+   "quote": "週末。去媽家吃飯，她說冰箱怪怪的",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 8日週末去"
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0008",
+   "text": "- 幫媽查冰箱型號：好像是 2015 年的\n- 洗衣服",
+   "page": null,
+   "heading": "11/9",
+   "quote": "幫媽查冰箱型號：好像是 2015 年的",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 9日幫媽查"
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0008",
+   "text": "- 幫媽查冰箱型號：好像是 2015 年的\n- 洗衣服",
+   "page": null,
+   "heading": "11/9",
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0009",
+   "text": "簡報第 7 頁終於改好，改成兩欄。",
+   "page": null,
+   "heading": "11/10",
+   "quote": "簡報第 7 頁終於改好，改成兩欄",
+   "ok": false,
+   "reason": "figures not in the source text: 10日簡報第, 11月"
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0010",
+   "text": "小陳又來信，說可以照原價，但要月底前簽。",
+   "page": null,
+   "heading": "11/11",
+   "quote": "小陳又來信，說可以照原價，但要月底前簽",
+   "ok": false,
+   "reason": "figures not in the source text: 11日小陳又, 11月"
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0011",
+   "text": "- 跑步 5 公里\n- 冰箱：維修師傅週五來，出車費 600",
+   "page": null,
+   "heading": "11/12",
+   "quote": "跑步 5 公里",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 12日跑步, 600, 五來"
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0011",
+   "text": "- 跑步 5 公里\n- 冰箱：維修師傅週五來，出車費 600",
+   "page": null,
+   "heading": "11/12",
+   "quote": "冰箱：維修師傅週五來，出車費 600",
+   "ok": false,
+   "reason": "figures not in the source text: 11月, 12日跑步, 5公里"
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_caa4edb1c838c0770e56-0001",
+   "segment_id": "segment.0012",
+   "text": "累。早睡。",
+   "page": null,
+   "heading": "11/13",
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  }
+ ],
+ "omitted": [
+  {
+   "segment_id": "segment.0001",
+   "text": "11 月流水帳",
+   "page": null,
+   "heading": "11 月流水帳"
+  }
+ ],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 0,
+  "paragraphs": 11,
+  "references": 17,
+  "omitted": 1,
+  "insufficient": 11
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "prompt_tokens": 618,
+    "total_tokens": 1741,
+    "completion_tokens": 1123,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "text_tokens": 618
+    }
+   },
+   "latency_ms": 12281.245799997123,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": true,
+  "call_timeout": 120.0,
+  "recorded": "added after the run from the command that made it"
+ }
+}

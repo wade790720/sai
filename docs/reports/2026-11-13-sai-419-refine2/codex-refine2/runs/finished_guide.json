@@ -1,0 +1,62 @@
+{
+ "mode": "skipped",
+ "reason": "clear_structure",
+ "rule": {
+  "headings": 6,
+  "tables": 2,
+  "chars": 1577,
+  "sections_per_1k": 5.07,
+  "body_per_heading": 262.8,
+  "min_headings": 3,
+  "min_sections_per_1k": 1.0,
+  "max_sections_per_1k": 8.0,
+  "min_body_per_heading": 150
+ },
+ "outline": [
+  {
+   "text": "家用咖啡手沖入門指南",
+   "segment_id": "segment.0001",
+   "page": null
+  },
+  {
+   "text": "需要的器材",
+   "segment_id": "segment.0002",
+   "page": null
+  },
+  {
+   "text": "基本比例",
+   "segment_id": "segment.0005",
+   "page": null
+  },
+  {
+   "text": "步驟",
+   "segment_id": "segment.0008",
+   "page": null
+  },
+  {
+   "text": "味道不對時",
+   "segment_id": "segment.0011",
+   "page": null
+  },
+  {
+   "text": "保存咖啡豆",
+   "segment_id": "segment.0014",
+   "page": null
+  }
+ ],
+ "calls": [],
+ "ok": true,
+ "source_id": "source.ingest.col_8972657affcd2befbf5e-0002",
+ "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459",
+ "pipeline": "refine/2",
+ "sources": [
+  {
+   "id": "source.ingest.col_8972657affcd2befbf5e-0002",
+   "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459"
+  }
+ ],
+ "eval": {
+  "thinking_off": false,
+  "call_timeout": 120.0
+ }
+}

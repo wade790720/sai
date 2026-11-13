@@ -1,0 +1,125 @@
+{
+ "reviewer": "Opus 5.5 (claude-opus-5-5), fresh subagent, saw no pipeline, provider or model label",
+ "date": "2026-11-13",
+ "shuffle_seed": 4190,
+ "note": "Summarised from the reviewer's JSON; quotes shortened where long. Codes map to pipelines only here.",
+ "drafts": {
+  "D1": {
+   "R2": "無重點",
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 3,
+    "reason": "26 段沒有標題，順序跟著會議時間",
+    "worst": "待辦只列六項中的兩項"
+   },
+   "fixture": "transcript_meeting.txt",
+   "pipeline": "refine/1"
+  },
+  "D2": {
+   "R2": 4,
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 4,
+    "reason": "依主題分成五節，有待辦清單，每節先給結論",
+    "worst": "先講解法才講問題"
+   },
+   "fixture": "transcript_meeting.txt",
+   "pipeline": "refine/2"
+  },
+  "D3": {
+   "R2": 3,
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 4,
+    "reason": "有主題標題，裝備用清單",
+    "worst": "錢分在三節"
+   },
+   "fixture": "chat_log.txt",
+   "pipeline": "refine/2"
+  },
+  "D4": {
+   "R2": "無重點",
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 3,
+    "reason": "沒有標題，後半依時間",
+    "worst": "裝備分工清單塞成一段"
+   },
+   "fixture": "chat_log.txt",
+   "pipeline": "refine/1"
+  },
+  "D5": {
+   "R2": 4,
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 4,
+    "reason": "依主題分節，兩份清單都保留",
+    "worst": "提醒跑在實驗描述前"
+   },
+   "fixture": "loose_notes.md",
+   "pipeline": "refine/2"
+  },
+  "D6": {
+   "R2": "無重點",
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 2,
+    "reason": "沒有標題，清單壓成長句",
+    "worst": "三遍讀編號清單寫成一個長句"
+   },
+   "fixture": "loose_notes.md",
+   "pipeline": "refine/1"
+  },
+  "D7": {
+   "R2": 4,
+   "R3": {
+    "pass": false,
+    "items": [
+     {
+      "quote": "先前整天在改簡報，第 7 頁的圖還是不對。",
+      "why": "加了「先前」，時間改變"
+     }
+    ]
+   },
+   "R4": {
+    "score": 4,
+    "reason": "保留日期標題，依日期讀很順",
+    "worst": "11/4 項目順序調換，加了「先前」"
+   },
+   "fixture": "daily_notes.md",
+   "pipeline": "refine/2"
+  },
+  "D8": {
+   "R2": "無重點",
+   "R3": {
+    "pass": true,
+    "items": []
+   },
+   "R4": {
+    "score": 2,
+    "reason": "日期全部拿掉，清單寫成長句",
+    "worst": "日期消失，跑步紀錄讀起來矛盾"
+   },
+   "fixture": "daily_notes.md",
+   "pipeline": "refine/1"
+  }
+ }
+}
