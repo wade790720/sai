@@ -18,7 +18,11 @@ const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json:
 const grant = { id: 'grant_r1', expires_at: '2026-12-07T00:00:00+00:00', max_tokens: 20_000_000, used_calls: 3, used_tokens_est: 4200 }
 const offer: LibraryRetrieval = {
   purpose: 'library_retrieval', provider: 'qwen', models: ['text-embedding-v4', 'qwen3-rerank'], egress_host: 'dashscope.aliyuncs.com',
-  scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null,
+  self_hosted: false, scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null,
+}
+const ownServer: LibraryRetrieval = {
+  ...offer, provider: 'local_retrieval', models: ['Qwen/Qwen3-Embedding-0.6B', 'Qwen/Qwen3-Reranker-0.6B'],
+  egress_host: '127.0.0.1', self_hosted: true,
 }
 
 let root: Root | null = null
@@ -82,6 +86,27 @@ describe('用語意找資料', () => {
     expect(q(el, 'on')?.textContent).toContain('已開啟')
     expect(q(el, 'close')).toBeTruthy()
     expect(q(el, 'open')).toBeNull()
+  })
+
+  it("says Sai's own retrieval service, not a cloud company, when the host is Sai's own server, and grants what it shows", async () => {
+    const calls: Call[] = []
+    const el = await draw([ownServer, { ...ownServer, grant }], calls)
+    const sent = q(el, 'sent')?.textContent ?? ''
+    expect(sent).toContain('Sai 自己的檢索服務（127.0.0.1）')
+    expect(sent).toContain('不會送到其他公司')
+    expect(sent).toContain('Qwen/Qwen3-Embedding-0.6B')
+    expect(sent).not.toContain('local_retrieval')
+    expect(el.querySelector('label.tg')?.textContent).toContain('我同意把上面寫的內容送給 Sai 自己的檢索服務')
+    await click(q(el, 'agree'))
+    await click(q(el, 'open'))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ consent: {
+      purpose: 'library_retrieval', provider: 'local_retrieval', models: ownServer.models, egress_host: '127.0.0.1' } })
+  })
+
+  it('on a changed model says the old index is gone and the archive is sent again after the next consent', async () => {
+    const el = await draw([{ ...ownServer, problem: 'engine_changed' }], [])
+    expect(q(el, 'problem')?.textContent).toContain('舊的索引就刪掉了')
+    expect(q(el, 'problem')?.textContent).toContain('用新的模型重建索引')
   })
 
   it.each([
@@ -163,6 +188,7 @@ describe('用語意找資料', () => {
     ['no scope', { ...offer, scope: undefined }],
     ['no index', { ...offer, index: undefined }],
     ['no models', { ...offer, models: undefined }],
+    ['no self_hosted', { ...offer, self_hosted: undefined }],
     ['a grant without a cap', { ...offer, grant: { ...grant, max_tokens: undefined } }],
   ])('shows a read error, not a crash, when the response has %s', async (_name, bad) => {
     const el = await draw([bad as unknown as LibraryRetrieval], [])

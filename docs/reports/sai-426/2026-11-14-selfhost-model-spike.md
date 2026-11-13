@@ -121,3 +121,16 @@ python scripts/library_retrieval_eval.py --root <prepared> \
 ```
 
 測試指引：無。
+
+## 後續：SAI-368 接入產品（2026-11-14）
+
+SAI-368 把這組模型接成產品預設的檢索引擎 `local_retrieval`（ADR-108 第 3 點修訂）。上面的 `--base-url` 等參數已刪除；量測改用設定裡的引擎：
+
+```text
+# 另一個終端機：啟動 Sai 自架的檢索服務（讀 SAI_RETRIEVAL_BASE_URL，預設 http://127.0.0.1:8091/v1）
+python scripts/run_local_retrieval.py
+python scripts/run_local_retrieval.py --check   # 送一次向量、一次排序，確認 Sai 讀得懂
+
+# 量測：預設量自架服務；加 --env-file 改量雲端 Qwen
+python scripts/library_retrieval_eval.py --root <prepared> --out <rows.json>
+```

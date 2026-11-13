@@ -400,6 +400,8 @@ export interface LibraryRetrieval {
   provider: string
   models: string[]
   egress_host: string
+  /** The host is Sai's own retrieval server, not a model vendor. */
+  self_hosted: boolean
   scope: { passages: number; chars: number }
   index: { rows: number; pending: number }
   grant: RetrievalGrant | null
@@ -424,6 +426,7 @@ export function parseLibraryRetrieval(body: unknown): LibraryRetrieval {
     && num(scope.passages) && num(scope.chars) && num(index.rows) && num(index.pending)
     && (b.problem === null || str(b.problem))
     && (!('fallback' in b) || b.fallback === null || str(b.fallback))
+    && typeof b.self_hosted === 'boolean'
     && (b.grant === null || (str(g.id) && str(g.expires_at) && num(g.max_tokens) && num(g.used_tokens_est)))
   if (!ok) throw new Error('library retrieval: unexpected shape')
   return b as unknown as LibraryRetrieval

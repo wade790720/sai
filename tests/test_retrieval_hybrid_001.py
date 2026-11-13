@@ -281,8 +281,9 @@ def _retrieval_of(core: SaiCore, question: str) -> tuple[dict, list[str]]:
     return summary["retrieval"], summary["knowledge_sources_used"]
 
 
-def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_path: Path) -> None:
-    # The sandbox has no key, so SaiCore finds no embedding provider.
+def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_path: Path, monkeypatch) -> None:
+    # The cloud engine with no key in the sandbox: SaiCore finds no embedding provider.
+    monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", "qwen")
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store, workspace_id=WS)
     response = core.handle(SaiRequest(input="How often to replace running shoes?"))
@@ -576,17 +577,17 @@ def test_the_adapter_sends_the_openai_shape_and_reads_the_answer() -> None:
 
 
 class _Router:
-    def __init__(self, retrieval: dict, key: str = "k") -> None:
-        self.config = {"retrieval": retrieval}
+    def __init__(self, engine: dict, key: str = "k") -> None:
+        self.config = {"retrieval": {"provider": "qwen", "engines": {"qwen": engine}}}
         self.providers = {"qwen": type("P", (), {"base_url": "https://example.test/compatible-mode/v1", "api_key": key})()}
 
 
-RETRIEVAL = {"provider": "qwen", "embedding_model": "e", "rerank_model": "r", "rerank_path": "/compatible-api/v1/reranks"}
+RETRIEVAL = {"embedding_model": "e", "rerank_model": "r", "rerank_path": "/compatible-api/v1/reranks"}
 
 
 def test_the_configured_provider_uses_the_chat_provider_key_and_host() -> None:
     adapter = embedding.from_router(_Router(RETRIEVAL))
-    assert (adapter.name, adapter.host, adapter.dim) == ("qwen", "example.test", 512)
+    assert (adapter.name, adapter.host, adapter.dim, adapter.self_hosted) == ("qwen", "example.test", 512, False)
     assert adapter.rerank_url == "https://example.test/compatible-api/v1/reranks"
 
 

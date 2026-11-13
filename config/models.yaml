@@ -185,17 +185,32 @@ vision:
   max_pixels: 2400000
   max_payload_bytes: 3500000
 
-# RETRIEVAL-HYBRID-001: embedding and reranking for Library retrieval. `provider` names
-# a provider above; its key and base_url are used. `rerank_path` is on the same host.
-# The vector index is kept per embedding model and dimension: a change here starts a new one.
+# Embedding and reranking for Library retrieval. `provider` picks one engine below
+# (override: SAI_RETRIEVAL_PROVIDER). An engine with a base_url is Sai's own retrieval
+# server: no third-party key, and the consent says the text goes to Sai's server.
+# An engine without one uses the chat provider of the same name (its key and base_url).
+# `rerank_path` is on the engine's host. Engines are never mixed at runtime: a grant
+# names one host. The vector index is kept per engine, model and dimension, so switching
+# engines deletes the old index and the next grant embeds the library again.
 retrieval:
-  provider: qwen
-  embedding_model: "text-embedding-v4"
-  embedding_dim: 512
-  rerank_model: "qwen3-rerank"
-  rerank_path: "/compatible-api/v1/reranks"
+  provider: local_retrieval
   # A call takes under a second; a turn must not wait long for a provider that hangs.
   timeout_seconds: 10
+  engines:
+    # Run it with scripts/run_local_retrieval.py; the model weights never go in git.
+    local_retrieval:
+      base_url: "http://127.0.0.1:8091/v1"  # override: SAI_RETRIEVAL_BASE_URL
+      api_key_env: "SAI_RETRIEVAL_API_KEY"  # optional; the server needs no key by default
+      embedding_model: "Qwen/Qwen3-Embedding-0.6B"
+      embedding_dim: 1024
+      rerank_model: "Qwen/Qwen3-Reranker-0.6B"
+      rerank_path: "reranks"
+    # Cloud backup: Model Studio, with DASHSCOPE_API_KEY. Free quota ends 2026-12-14.
+    qwen:
+      embedding_model: "text-embedding-v4"
+      embedding_dim: 512
+      rerank_model: "qwen3-rerank"
+      rerank_path: "/compatible-api/v1/reranks"
 
 routing_rules:
   # task_type → preferred providers (fallback order)

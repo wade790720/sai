@@ -78,7 +78,7 @@ export function RetrievalConsent() {
       {preview && <>
         <p>{t('library.retrieval.lead')}</p>
         <p data-testid="v85-retrieval-sent" data-provider={preview.provider} data-host={preview.egress_host}>
-          {t('library.retrieval.sent', {
+          {t(preview.self_hosted ? 'library.retrieval.sentSelfHosted' : 'library.retrieval.sent', {
             provider: preview.provider, host: preview.egress_host, passages: n(preview.scope.passages), chars: n(preview.scope.chars),
             embed: preview.models[0], rerank: preview.models[1],
           })}
@@ -97,7 +97,7 @@ export function RetrievalConsent() {
       </>}
       {!on && (preview || view === 'missing') && <>
         <label className="tg"><input type="checkbox" data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
-          onChange={(e) => { setAgree(e.target.checked); setNote(null) }} /> {t('library.retrieval.agree', { provider: preview?.provider ?? '' })}</label>
+          onChange={(e) => { setAgree(e.target.checked); setNote(null) }} /> {preview?.self_hosted ? t('library.retrieval.agreeSelfHosted') : t('library.retrieval.agree', { provider: preview?.provider ?? '' })}</label>
         <div className="opts"><button type="button" className="opt pri" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>
           {busy ? t('library.retrieval.opening') : t('library.retrieval.open')}</button></div>
       </>}
