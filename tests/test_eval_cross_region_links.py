@@ -307,3 +307,42 @@ def test_a_run_stopped_by_the_provider_keeps_the_sources_it_grew(monkeypatch, tm
     assert [p["source"] for p in partial["passes"]] == corpus["order"][:2]
     assert not (tmp_path / "baseline-r1.json").exists()
     assert h.run_files(tmp_path) == []  # scoring never reads a partial run
+
+
+def test_the_thinking_switch_reaches_every_qwen_call_of_its_phase(monkeypatch):
+    import types
+
+    import sai.models.routing as routing
+    from sai.models.schema import ModelRequest, ModelResponse
+
+    sent = []
+
+    class Router:
+        health = types.SimpleNamespace(get=lambda *_a: None)
+
+        def generate_request(self, request, **_k):
+            sent.append((request.metadata or {}).get("extra_body"))
+            return ModelResponse(text="{}", provider="qwen", model="m", usage={
+                "completion_tokens": 9, "completion_tokens_details": {"reasoning_tokens": 7}})
+
+    monkeypatch.setattr(routing, "ModelRouter", Router)
+    monkeypatch.setattr(h, "THINKING", {"growth": True, "link": False, "answer": None})
+    meter = h.Meter()
+    router = h.counted_router(meter)
+    for phase in ("growth", "link", "answer"):
+        meter.phase = phase
+        router.generate_request(ModelRequest(prompt="p", metadata={"extra_body": {"enable_thinking": False}}))
+    # growth overrides production's off; link sends off; answer keeps what the caller sent
+    assert [e["enable_thinking"] for e in sent] == [True, False, False]
+    assert meter.rows["growth"]["reasoning_tokens"] == 7
+
+
+def test_one_sheet_covers_several_folders(tmp_path, corpus):
+    g = _graph()
+    for rel in g["relations"]:
+        rel["by"] = "link"
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    _write_runs(tmp_path / "b", [_run("candidate", "on-r1", g)])  # only the second folder has runs
+    rows = h.judging_sheet([tmp_path / "a", tmp_path / "b"], corpus, seed=1)
+    assert rows and rows == h.judging_sheet(tmp_path / "b", corpus, seed=1)

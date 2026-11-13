@@ -4,7 +4,8 @@ of different regions, and does an answer use them?
     python scripts/eval_cross_region_links.py run --approach baseline  --env-file <dotenv> --out <dir> [--run r1]
     python scripts/eval_cross_region_links.py run --approach candidate --env-file <dotenv> --out <dir> [--run r1]
     python scripts/eval_cross_region_links.py run --approach verified --provider codex_subscription --model gpt-6.1-sol ...
-    python scripts/eval_cross_region_links.py sheet --out <dir> [--seed 409]
+    python scripts/eval_cross_region_links.py run ... [--growth-thinking off] [--link-thinking off] [--answer-thinking on]
+    python scripts/eval_cross_region_links.py sheet --out <dir> [<dir> ...] [--seed 409]
     python scripts/eval_cross_region_links.py score --out <dir> [--judgments <yaml>]
 
 `run` reads tests/fixtures/cross_region/corpus.yaml in its fixed order into an
@@ -96,6 +97,10 @@ NOTES_MAX = 12
 #: Waits before retrying a failed call (rate limits, a resting route). A used-up quota never retries.
 RETRY_WAITS = (20, 60, 120)
 STOP_CODES = frozenset({"QUOTA_EXHAUSTED", "BILLING", "AUTH", "AUTHENTICATION", "INVALID_MODEL"})
+
+#: SAI-422/429: enable_thinking sent on every Qwen call of a phase ("growth", "link", "answer");
+#: None sends nothing extra, so the call keeps what production sends (growth: off since SAI-428).
+THINKING: dict[str, Optional[bool]] = {"growth": None, "link": None, "answer": None}
 
 THRESHOLDS = {"precision": 0.70, "max_violations": 1, "recall": 0.50, "mean_regions": 2.0, "answers_multi_region": 4}
 
@@ -353,11 +358,13 @@ class Meter:
         self.rows: dict[str, dict[str, int]] = {}
 
     def add(self, *, calls: int = 0, prompt: int = 0, completion: int = 0, embed_tokens: int = 0,
-            embed_calls: int = 0, rerank_calls: int = 0, rerank_tokens: int = 0, retries: int = 0) -> None:
+            embed_calls: int = 0, rerank_calls: int = 0, rerank_tokens: int = 0, retries: int = 0,
+            reasoning: int = 0) -> None:
         row = self.rows.setdefault(self.phase, dict.fromkeys(USAGE_KEYS, 0))
         row["calls"] += calls
         row["prompt_tokens"] += prompt
         row["completion_tokens"] += completion
+        row["reasoning_tokens"] += reasoning
         row["embed_calls"] += embed_calls
         row["embed_tokens"] += embed_tokens
         row["rerank_calls"] += rerank_calls
@@ -365,7 +372,7 @@ class Meter:
         row["retries"] += retries
 
 
-USAGE_KEYS = ("calls", "prompt_tokens", "completion_tokens", "embed_calls", "embed_tokens",
+USAGE_KEYS = ("calls", "prompt_tokens", "completion_tokens", "reasoning_tokens", "embed_calls", "embed_tokens",
               "rerank_calls", "rerank_tokens", "retries")
 
 
@@ -376,12 +383,19 @@ def counted_router(meter: Meter) -> Any:
     original = router.generate_request
 
     def generate_request(*args: Any, **kwargs: Any) -> Any:
+        want = THINKING.get(meter.phase)
+        if want is not None and PROVIDER == "qwen":
+            request = args[0] if args else kwargs["request"]
+            meta = dict(request.metadata or {})
+            meta["extra_body"] = {**(meta.get("extra_body") or {}), "enable_thinking": want}
+            request.metadata = meta
         for wait in (*RETRY_WAITS, None):
             response = original(*args, **kwargs)
             usage = getattr(response, "usage", None) or {}
             # Qwen reports prompt/completion tokens, the Codex CLI input/output tokens.
             meter.add(calls=1, prompt=int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0),
-                      completion=int(usage.get("completion_tokens") or usage.get("output_tokens") or 0))
+                      completion=int(usage.get("completion_tokens") or usage.get("output_tokens") or 0),
+                      reasoning=int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0))
             if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None):
                 return response
             code = str(getattr(response, "error_code", "") or "")
@@ -633,7 +647,7 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
     partial = out / f"{name}.partial.json"
     header = {"approach": approach, "run": tag, "provider": PROVIDER, "model": model,
               "embedding_model": getattr(emb.embedder, "embedding_model", None) if emb else None,
-              "sources": len(corpus["order"])}
+              "sources": len(corpus["order"]), "thinking": dict(THINKING)}
     passes = []
     for sid in corpus["order"]:
         src = corpus["by_source"][sid]
@@ -762,13 +776,14 @@ def judge_key(row: dict[str, Any]) -> str:
 PROMPT_ID = re.compile(r"(?<![A-Za-z0-9])[NXV]\d+(?![0-9])")
 
 
-def judging_sheet(out: Path, corpus: dict[str, Any], seed: Optional[int] = SHEET_SEED) -> list[dict[str, Any]]:
-    """Every distinct link that needs a hand judgment, from every run in `out`, shuffled.
-    An item says nothing about the approach or run it came from: two passages, the type,
-    and the distinct statements the model wrote for it."""
+def judging_sheet(out: Path | list[Path], corpus: dict[str, Any],
+                  seed: Optional[int] = SHEET_SEED) -> list[dict[str, Any]]:
+    """Every distinct link that needs a hand judgment, from every run in `out` (one folder or
+    several), shuffled. An item says nothing about the approach, run or folder it came from:
+    two passages, the type, and the distinct statements the model wrote for it."""
     text = {p["id"]: p["text"] for p in corpus["passages"]}
     items: dict[str, dict[str, Any]] = {}
-    for path in run_files(out):
+    for path in (p for o in ([out] if isinstance(out, Path) else out) for p in run_files(o)):
         result = json.loads(path.read_text(encoding="utf-8"))
         for row in score_links(result["graph"], corpus, {})["rows"]:
             if not row["cross"] or row["verdict"] != "unjudged":
@@ -887,8 +902,11 @@ def main(argv: Optional[list[str]] = None) -> int:
                        help="generation provider; embeddings stay on Qwen")
     p_run.add_argument("--out", required=True)
     p_run.add_argument("--run", default="", help="run label; the file is <approach>-<run>.json")
+    for phase in THINKING:
+        p_run.add_argument(f"--{phase}-thinking", choices=("on", "off"),
+                           help=f"send enable_thinking on every Qwen {phase} call; unset sends nothing extra")
     p_sheet = sub.add_parser("sheet")
-    p_sheet.add_argument("--out", required=True)
+    p_sheet.add_argument("--out", required=True, nargs="+", help="one sheet over every run in these folders")
     p_sheet.add_argument("--seed", type=int, default=SHEET_SEED)
     p_score = sub.add_parser("score")
     p_score.add_argument("--out", required=True)
@@ -908,11 +926,14 @@ def main(argv: Optional[list[str]] = None) -> int:
         PROVIDER = args.provider
         if PROVIDER == "codex_subscription":
             os.environ["SAI_CODEX_SUBSCRIPTION"] = "1"  # the route is off until switched on
+        for phase in THINKING:
+            value = getattr(args, f"{phase}_thinking")
+            THINKING[phase] = None if value is None else value == "on"
         run(args.approach, args.model, Path(args.out), corpus, args.run)
         return 0
     if args.cmd == "sheet":
-        rows = judging_sheet(Path(args.out), corpus, seed=args.seed)
-        path = Path(args.out) / "judging-sheet.yaml"
+        rows = judging_sheet([Path(o) for o in args.out], corpus, seed=args.seed)
+        path = Path(args.out[0]) / "judging-sheet.yaml"
         path.write_text(yaml.safe_dump(rows, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
         print(f"{len(rows)} links to judge: {path}")
         return 0
