@@ -3,13 +3,15 @@
  "provider": "qwen",
  "model": "qwen3.8-flash",
  "mock": false,
+ "thinking_off": true,
  "fixtures": {
   "transcript_meeting.txt": {
    "kind": "messy",
-   "status": "PARTIAL",
+   "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
     "chars": 4075,
+    "body_chars": 4075,
     "segments": 85,
     "headings": 0,
     "lists": 0,
@@ -21,14 +23,12 @@
    },
    "windows": 2,
    "calls": 2,
-   "errors": [
-    "not_json"
-   ],
-   "input_tokens": 1690,
-   "output_tokens": 25482,
-   "paragraphs": 24,
-   "insufficient": 4,
-   "omitted": 61,
+   "errors": [],
+   "input_tokens": 4414,
+   "output_tokens": 5436,
+   "paragraphs": 37,
+   "insufficient": 34,
+   "omitted": 16,
    "R1_structure_kept": {
     "pass": true,
     "short": [],
@@ -46,8 +46,14 @@
     "cited_ok": 0
    },
    "R3_new_facts_script": {
-    "pass": true,
-    "numbers": [],
+    "pass": false,
+    "numbers": [
+     "一千五百",
+     "一千六百",
+     "一萬六千",
+     "三萬二千",
+     "八萬四千"
+    ],
     "latin": [],
     "quoted": []
    },
@@ -55,10 +61,11 @@
   },
   "chat_log.txt": {
    "kind": "messy",
-   "status": "PARTIAL",
+   "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
     "chars": 3724,
+    "body_chars": 3724,
     "segments": 13,
     "headings": 0,
     "lists": 0,
@@ -70,14 +77,12 @@
    },
    "windows": 2,
    "calls": 2,
-   "errors": [
-    "not_json"
-   ],
-   "input_tokens": 719,
-   "output_tokens": 6629,
-   "paragraphs": 23,
-   "insufficient": 0,
-   "omitted": 11,
+   "errors": [],
+   "input_tokens": 3802,
+   "output_tokens": 5086,
+   "paragraphs": 25,
+   "insufficient": 21,
+   "omitted": 1,
    "R1_structure_kept": {
     "pass": true,
     "short": [],
@@ -95,8 +100,14 @@
     "cited_ok": 0
    },
    "R3_new_facts_script": {
-    "pass": true,
-    "numbers": [],
+    "pass": false,
+    "numbers": [
+     "一半1200",
+     "二十五",
+     "十一",
+     "十二",
+     "四十八"
+    ],
     "latin": [],
     "quoted": []
    },
@@ -108,6 +119,7 @@
    "pipeline": "refine/1",
    "source": {
     "chars": 668,
+    "body_chars": 668,
     "segments": 15,
     "headings": 0,
     "lists": 2,
@@ -120,14 +132,67 @@
    "windows": 1,
    "calls": 1,
    "errors": [],
-   "input_tokens": 893,
-   "output_tokens": 12432,
-   "paragraphs": 14,
-   "insufficient": 9,
+   "input_tokens": 857,
+   "output_tokens": 1696,
+   "paragraphs": 15,
+   "insufficient": 11,
+   "omitted": 0,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "lists"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "兩"
+    ],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "daily_notes.md": {
+   "kind": "messy",
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 246,
+    "body_chars": 239,
+    "segments": 12,
+    "headings": 12,
+    "lists": 5,
+    "list_items": 9,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 48.78,
+    "clear_structure": false
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 618,
+   "output_tokens": 1123,
+   "paragraphs": 11,
+   "insufficient": 11,
    "omitted": 1,
    "R1_structure_kept": {
     "pass": false,
     "short": [
+     "headings",
      "lists"
     ],
     "draft": {
@@ -157,6 +222,7 @@
    "pipeline": "refine/1",
    "source": {
     "chars": 1278,
+    "body_chars": 1268,
     "segments": 19,
     "headings": 12,
     "lists": 5,
@@ -169,10 +235,10 @@
    "windows": 1,
    "calls": 1,
    "errors": [],
-   "input_tokens": 1552,
-   "output_tokens": 12380,
-   "paragraphs": 16,
-   "insufficient": 0,
+   "input_tokens": 1516,
+   "output_tokens": 2241,
+   "paragraphs": 11,
+   "insufficient": 7,
    "omitted": 3,
    "R1_structure_kept": {
     "pass": false,
@@ -183,8 +249,8 @@
     ],
     "draft": {
      "headings": 0,
-     "lists": 4,
-     "list_items": 5,
+     "lists": 0,
+     "list_items": 0,
      "tables": 0,
      "table_rows": 0
     }
@@ -208,6 +274,7 @@
    "pipeline": "refine/1",
    "source": {
     "chars": 673,
+    "body_chars": 673,
     "segments": 8,
     "headings": 6,
     "lists": 3,
@@ -220,16 +287,67 @@
    "windows": 1,
    "calls": 1,
    "errors": [],
-   "input_tokens": 907,
-   "output_tokens": 16573,
-   "paragraphs": 24,
-   "insufficient": 0,
+   "input_tokens": 871,
+   "output_tokens": 1407,
+   "paragraphs": 9,
+   "insufficient": 4,
    "omitted": 0,
    "R1_structure_kept": {
     "pass": false,
     "short": [
      "headings",
      "lists",
+     "tables"
+    ],
+    "draft": {
+     "headings": 0,
+     "lists": 0,
+     "list_items": 0,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  },
+  "finished_policy.md": {
+   "kind": "finished",
+   "status": "SUCCEEDED",
+   "pipeline": "refine/1",
+   "source": {
+    "chars": 1724,
+    "body_chars": 1724,
+    "segments": 11,
+    "headings": 5,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 1,
+    "table_rows": 6,
+    "sections_per_1k": 3.48,
+    "clear_structure": true
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 1633,
+   "output_tokens": 2475,
+   "paragraphs": 11,
+   "insufficient": 11,
+   "omitted": 1,
+   "R1_structure_kept": {
+    "pass": false,
+    "short": [
+     "headings",
      "tables"
     ],
     "draft": {

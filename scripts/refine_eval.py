@@ -31,20 +31,23 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.refine_structure import has_clear_structure, sections_per_1k, skipped, structure_counts  # noqa: E402
+from scripts.refine_structure import _field, has_clear_structure, sections_per_1k, skipped, structure_counts  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "refine"
 WS = "workspace.local-default"
 KEY_NAME = "DASHSCOPE_API_KEY"
-DEFAULT_MODEL = "qwen-plus-2025-12-01"
+DEFAULT_MODEL = "qwen3.8-flash"
 #: fixture -> kind; messy sources get no structure, finished ones are the counter-examples.
 KINDS = {
     "transcript_meeting.txt": "messy",
     "chat_log.txt": "messy",
     "loose_notes.md": "messy",
+    "daily_notes.md": "messy",
     "finished_memo.md": "finished",
     "finished_guide.md": "finished",
+    "finished_policy.md": "finished",
 }
+FORMAL_NUMERALS = set("壹貳參肆伍陸柒捌玖拾佰仟")
 MARKER = re.compile(r"\[\d+\]|\[\?\]")
 LATIN = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*[A-Za-z0-9]|[A-Za-z]")
 QUOTED = re.compile(r"「([^」]{2,40})」")
@@ -145,16 +148,28 @@ def key_points(result: dict[str, Any]) -> dict[str, Any]:
     return {"score": score, "count": len(points), "cited_ok": ok}
 
 
+def _numeral_runs(text: str, is_numeral: Any) -> list[list[str]]:
+    runs: list[list[str]] = []
+    current: list[str] = []
+    for ch in text + " ":
+        if is_numeral(ch):
+            current.append(ch)
+        elif current:
+            runs.append(current)
+            current = []
+    return runs
+
+
 def new_facts(source_text: str, draft_text: str) -> dict[str, Any]:
     """R3 scripted part: numbers, Latin-letter names and 「」 terms of the draft that the source does not hold."""
     from sai.cognition.grounding import normalize
     from sai.runtime import understand_numbers as numbers
 
     text = MARKER.sub(" ", draft_text)
-    held = set(numbers.tokens(source_text))
-    # A span may carry neighbouring words (第三章說 vs 第三章：); its numerals alone found in the source is enough.
-    nums = sorted({t for t in numbers.tokens(text)
-                   if t not in held and "".join(c for c in t if numbers.is_numeral(c)) not in source_text})
+    # Numeral runs, not number spans: a span takes in neighbouring words (第三章說 vs 第三章：), and a lone
+    # formal numeral inside a word (參考, 隊伍, 收拾) is no number. A run the source does not hold is flagged.
+    runs = ["".join(r) for r in _numeral_runs(text, numbers.is_numeral)]
+    nums = sorted({r for r in runs if not (len(r) == 1 and r in FORMAL_NUMERALS) and r not in source_text})
     lower = source_text.lower()
     latin = sorted({w for w in LATIN.findall(text) if w.lower() not in lower})
     flat = normalize(source_text)
@@ -178,7 +193,8 @@ def _calls(result: dict[str, Any]) -> dict[str, Any]:
 
 def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, Any]:
     counts = structure_counts(segments)
-    source_text = "\n".join(str(s.get("text") if isinstance(s, dict) else s.text) for s in segments)
+    # Headings count as source text: a dated note keeps its date only in the heading (## 11/10).
+    source_text = "\n".join(f"{_field(s, 'heading') or ''}\n{_field(s, 'text') or ''}" for s in segments)
     counts_r = result.get("counts") or {}
     return {
         "kind": KINDS.get(name),
@@ -198,6 +214,29 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
 
 
 # -- running ---------------------------------------------------------------------------------
+
+
+class ThinkingOff:
+    """Adds enable_thinking: false to every request the way understand._call does, for a Qwen thinking model.
+
+    refine._call sends no extra_body; SAI-419 adds it. The baseline passes it here so the scores compare."""
+
+    def __init__(self, router: Any, provider: str, model: str) -> None:
+        from sai.runtime.understand import thinking_off
+
+        self._router, self.on = router, thinking_off(provider, model, router)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._router, name)
+
+    def generate_request(self, request, **kw):
+        if self.on:
+            from dataclasses import replace
+
+            meta = dict(request.metadata or {})
+            meta["extra_body"] = {**(meta.get("extra_body") or {}), "enable_thinking": False}
+            request = replace(request, metadata=meta)
+        return self._router.generate_request(request, **kw)
 
 
 class MockRouter:
@@ -236,7 +275,8 @@ def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
     return library, ids
 
 
-def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, rescore: bool = False) -> dict[str, Any]:
+def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, rescore: bool = False,
+        thinking: bool = False) -> dict[str, Any]:
     from sai.runtime import refine
 
     names = [n for n in KINDS if not only or n in only]
@@ -249,10 +289,12 @@ def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, r
             from sai.models.routing import ModelRouter
 
             router, provider, models = ModelRouter(), "qwen", [model]
+            if not thinking:
+                router = ThinkingOff(router, provider, model)
         (out / "runs").mkdir(parents=True, exist_ok=True)
         (out / "drafts").mkdir(parents=True, exist_ok=True)
         scores: dict[str, Any] = {"pipeline": refine.PIPELINE_VERSION, "provider": provider, "model": models[0],
-                                  "mock": mock, "fixtures": {}}
+                                  "mock": mock, "thinking_off": bool(getattr(router, "on", False)), "fixtures": {}}
         for name in names:
             sid = ids.get(name)
             if sid is None:
@@ -262,7 +304,9 @@ def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, r
             stem = Path(name).stem
             if rescore:  # score the stored run again; no model call
                 result = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
-                scores.update(provider=result.get("provider"), model=result.get("model"), mock=False)
+                prev = json.loads((out / "scores.json").read_text(encoding="utf-8")) if (out / "scores.json").is_file() else {}
+                scores.update(provider=result.get("provider"), model=result.get("model"), mock=False,
+                              thinking_off=prev.get("thinking_off"))
             else:
                 result = refine.extract(library, router, sid, provider=provider, models=models, force=True)
             (out / "runs" / f"{stem}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -313,13 +357,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--only", default="", help="comma-separated fixture file names")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--thinking", action="store_true", help="leave Qwen thinking on (refine/1 as shipped)")
     parser.add_argument("--rescore", action="store_true", help="score DIR/runs/*.json again, no model call")
     parser.add_argument("--call-timeout", type=float, help="seconds per library call; only in the --spawn copy of config/")
     args = parser.parse_args(argv)
     if args.spawn:
         return spawn(argv, args.env_file, args.call_timeout)
     only = {n for n in args.only.split(",") if n} or None
-    scores = run(args.out.resolve(), mock=args.mock, model=args.model, only=only, rescore=args.rescore)
+    scores = run(args.out.resolve(), mock=args.mock, model=args.model, only=only, rescore=args.rescore,
+                 thinking=args.thinking)
     print(json.dumps({n: {k: s.get(k) for k in ("status", "windows", "calls", "errors")}
                       for n, s in scores["fixtures"].items()}, ensure_ascii=False, indent=1))
     return 0

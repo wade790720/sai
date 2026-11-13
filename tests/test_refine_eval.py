@@ -75,3 +75,26 @@ def test_finished_fixtures_are_skipped_with_an_outline():
         source = structure_counts(_segments(name))
         assert len(got["outline"]) == source["headings"] and all(o["segment_id"] for o in got["outline"])
         assert ev.structure_kept(source, got)["pass"] and ev.key_points(got)["score"] == 2
+
+
+def _probe(text: str) -> list[dict]:
+    return [{"id": s.id, "text": s.text, "heading": s.heading} for s in segment_text(normalize_text(text), source_ref="p")]
+
+
+def test_short_headings_are_not_structure():
+    """Date, speaker and topic lines written as headings sit over a line or two: not a finished document."""
+    from scripts.refine_structure import skipped
+
+    daily = "\n\n".join(f"## 11/{d}\n\n- 買菜\n- 回信給阿明\n今天好累" for d in range(3, 12))
+    speakers = "\n\n".join(f"# {n} 10:0{i}\n\n嗯對，我覺得可以，下週再說。" for i, n in enumerate(["小王", "小李", "小王", "小陳", "小李", "小王"]))
+    chat = "\n\n".join(f"# 團購 {i}\n\n+1 我要兩盒" for i in range(8))
+    for text in (daily, speakers, chat):
+        assert not has_clear_structure(_probe(text)) and skipped(_probe(text)) is None
+    assert not has_clear_structure(_segments("daily_notes.md"))
+
+
+def test_a_finished_fixture_sits_in_the_real_density_range():
+    from scripts.refine_structure import sections_per_1k
+
+    density = sections_per_1k(structure_counts(_segments("finished_policy.md")))
+    assert 2.0 <= density <= 4.0 and has_clear_structure(_segments("finished_policy.md"))

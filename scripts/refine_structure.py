@@ -26,6 +26,9 @@ MIN_HEADINGS = 3
 #: ... and at least this many headings plus tables per 1000 characters of segment text.
 #: Lists are left out: loose notes and chat logs carry bullet lists too.
 MIN_SECTIONS_PER_1K = 1.0
+#: ... and at least this many body characters per heading. Date, speaker and topic lines written as
+#: headings (## 11/3, # 小王 10:00) sit over a line or two; a finished section carries a paragraph.
+MIN_BODY_PER_HEADING = 80
 
 
 def _field(seg: Any, name: str) -> Any:
@@ -33,14 +36,18 @@ def _field(seg: Any, name: str) -> Any:
 
 
 def structure_counts(segments: list[Any]) -> dict[str, Any]:
-    """{chars, segments, headings, lists, list_items, tables, table_rows} of one source's stored segments."""
-    headings = lists = items = tables = rows = chars = 0
+    """{chars, body_chars, segments, headings, lists, list_items, tables, table_rows} of one source's stored segments.
+
+    body_chars leaves out heading-only segments (their text is the heading itself)."""
+    headings = lists = items = tables = rows = chars = body = 0
     last_heading: Any = None
     in_list = False  # carried across segments: a loose list (blank line between items) is one list
     for seg in segments:
         text = str(_field(seg, "text") or "")
         heading = _field(seg, "heading")
         chars += len(text)
+        if not (heading and text == heading):
+            body += len(text)
         if heading and heading != last_heading:
             headings += 1
             in_list = False
@@ -63,7 +70,7 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
                 in_list = True
             elif line.strip():
                 in_list = False
-    return {"chars": chars, "segments": len(segments), "headings": headings, "lists": lists,
+    return {"chars": chars, "body_chars": body, "segments": len(segments), "headings": headings, "lists": lists,
             "list_items": items, "tables": tables, "table_rows": rows}
 
 
@@ -72,10 +79,16 @@ def sections_per_1k(counts: dict[str, Any]) -> float:
     return round((counts["headings"] + counts["tables"]) * 1000 / max(counts["chars"], 1), 2)
 
 
+def body_per_heading(counts: dict[str, Any]) -> float:
+    """Body characters per heading (all body characters when there is no heading)."""
+    return round(counts["body_chars"] / max(counts["headings"], 1), 1)
+
+
 def has_clear_structure(segments: list[Any]) -> bool:
-    """True when the source is already a finished, structured document: refine then keeps its sections."""
+    """True when the source is already a finished, structured document: refine then skips it."""
     counts = structure_counts(segments)
-    return counts["headings"] >= MIN_HEADINGS and sections_per_1k(counts) >= MIN_SECTIONS_PER_1K
+    return (counts["headings"] >= MIN_HEADINGS and sections_per_1k(counts) >= MIN_SECTIONS_PER_1K
+            and body_per_heading(counts) >= MIN_BODY_PER_HEADING)
 
 
 def outline(segments: list[Any]) -> list[dict[str, Any]]:
@@ -95,15 +108,16 @@ def outline(segments: list[Any]) -> list[dict[str, Any]]:
 
 def skipped(segments: list[Any]) -> dict[str, Any] | None:
     """The refine answer for a source that already has clear structure: no draft, no model call. None otherwise."""
-    counts = structure_counts(segments)
-    if not (counts["headings"] >= MIN_HEADINGS and sections_per_1k(counts) >= MIN_SECTIONS_PER_1K):
+    if not has_clear_structure(segments):
         return None
+    counts = structure_counts(segments)
     return {
         "mode": "skipped",
         "reason": "clear_structure",
         "rule": {"headings": counts["headings"], "tables": counts["tables"], "chars": counts["chars"],
-                 "sections_per_1k": sections_per_1k(counts),
-                 "min_headings": MIN_HEADINGS, "min_sections_per_1k": MIN_SECTIONS_PER_1K},
+                 "sections_per_1k": sections_per_1k(counts), "body_per_heading": body_per_heading(counts),
+                 "min_headings": MIN_HEADINGS, "min_sections_per_1k": MIN_SECTIONS_PER_1K,
+                 "min_body_per_heading": MIN_BODY_PER_HEADING},
         "outline": outline(segments),
         "calls": [],
     }

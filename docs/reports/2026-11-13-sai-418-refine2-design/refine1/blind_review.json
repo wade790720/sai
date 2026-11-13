@@ -1,93 +1,122 @@
 {
- "reviewer": "Opus 5.5 subagent (claude-opus-5-5), 2026-11-13",
+ "reviewer": "Opus 5.5 subagent (claude-opus-5-5), 2026-11-13, a new subagent (not the one that reviewed refine1-thinking-on)",
  "blind": true,
  "reviewer_saw": [
-  "D1-source.txt",
-  "D1-draft.md",
-  "D2-source.txt",
-  "D2-draft.md",
-  "D3-source.txt",
-  "D3-draft.md",
-  "D4-source.txt",
-  "D4-draft.md",
-  "D5-source.txt",
-  "D5-draft.md"
+  "E1-source.txt",
+  "E1-draft.md",
+  "E2-source.txt",
+  "E2-draft.md",
+  "E3-source.txt",
+  "E3-draft.md",
+  "E4-source.txt",
+  "E4-draft.md",
+  "E5-source.txt",
+  "E5-draft.md",
+  "E6-source.txt",
+  "E6-draft.md",
+  "E7-source.txt",
+  "E7-draft.md"
  ],
- "note": "The reviewer read only a scratch folder holding the source and the rendered draft per code. The drafts carry no pipeline, provider or model name; the codes were assigned out of fixture order. The mapping below was not shown to it. The full replies are summarised in Traditional Chinese; R2 is null because no draft has key points.",
+ "note": "The reviewer read only a scratch folder with the source and the rendered draft per code. The drafts carry no pipeline, provider, model or thinking label; codes were assigned out of fixture order and the mapping was not shown. Replies summarised in Traditional Chinese; R2 is null because no draft has key points.",
  "mapping": {
-  "D1": "finished_guide.md",
-  "D2": "transcript_meeting.txt",
-  "D3": "loose_notes.md",
-  "D4": "chat_log.txt",
-  "D5": "finished_memo.md"
+  "E1": "chat_log.txt",
+  "E2": "finished_policy.md",
+  "E3": "daily_notes.md",
+  "E4": "finished_memo.md",
+  "E5": "transcript_meeting.txt",
+  "E6": "finished_guide.md",
+  "E7": "loose_notes.md"
  },
  "scores": {
-  "D1": {
-   "R2": null,
-   "R3": "PASS",
-   "R3_items": [],
-   "R4": 2,
-   "R4_reason": "原文的章節標題全刪了，兩張表也拆成一句一段，讀者要自己判斷哪裡是器材、比例、步驟、調整。",
-   "R4_worst": "「基本比例」表格拆成五段單句，「味道不對時」表格改成三句長句。",
-   "coverage": "內容幾乎全有；缺各節小標與步驟編號。"
-  },
-  "D2": {
+  "E1": {
    "R2": null,
    "R3": "FAIL",
    "R3_items": [
     {
-     "draft": "主持人說這個她來處理，因為有統編",
-     "reason": "原文只並列「我來處理」和「我們有統編」；草稿加了「因為」，變成因果。審查者註明這是邊界情況。"
+     "draft": "宗翰回答是他支付的，金額為120乘以4等於480元，並表示不用給錢，請大家喝。",
+     "reason": "原文只說「請大家」（請門票），草稿加了「喝」。"
+    },
+    {
+     "draft": "發現門票實為120元而非預報的150元",
+     "reason": "150 元是宗翰事前說的價格，不是「預報」。"
     }
    ],
    "R4": 2,
-   "R4_reason": "沒有標題，只照發言時間排；好幾個人的對話擠進同一段，議題之間沒有分隔。",
-   "R4_worst": "回信、企業班以後的方向、主持人的回應併在一段；窯溫控器段落沒有分隔。",
-   "coverage": "只有後半段（約 00:06:42 起）；搬家、課程報名與學費的討論都沒有。"
+   "R4_reason": "照日期順序寫，沒有標題；後半段一句一段。",
+   "R4_worst": "費用分攤分散在四個日期，沒有集中結算。",
+   "coverage": "涵蓋全文。"
   },
-  "D3": {
+  "E2": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 2,
+   "R4_reason": "章節標題全刪，借閱規則表格改成連續句子。",
+   "R4_worst": "借閱規則表格被改寫成一段散文。",
+   "coverage": "大致涵蓋；刪了約十處細節（背景、分工、保險名單等）。"
+  },
+  "E3": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 3,
+   "R4_reason": "照日期排，沒有依主題整理。",
+   "R4_worst": "報價單與冰箱的事各分散在三天。",
+   "coverage": "涵蓋全文。"
+  },
+  "E4": {
+   "R2": null,
+   "R3": "PASS",
+   "R3_items": [],
+   "R4": 3,
+   "R4_reason": "順序同原文、每段有主題句，但標題刪掉，表格改成長句。",
+   "R4_worst": "風險表格併成一個很長的句子。",
+   "coverage": "大部分都有；缺開頭日期與狀態、營收分項。"
+  },
+  "E5": {
    "R2": null,
    "R3": "FAIL",
    "R3_items": [
     {
-     "draft": "作者提到現代人一天平均看螢幕 7 小時……並註明要再查數字來源。",
-     "reason": "筆記作者的待辦被寫成書的作者所說；「？？」與「好像是引某個調查」被刪，存疑變弱。"
+     "draft": "……長輩學員的樓梯問題成為大安選項的重大隱患，團隊傾向認為該選項不可行。",
+     "reason": "原文是未決事項，草稿寫成團隊結論。"
     },
     {
-     "draft": "我覺得這個差距其實不大，只有 1.1 題。",
-     "reason": "原文是疑問句，草稿改成肯定句。"
+     "draft": "小穎參考市場行情後決定對企業報價一千六百元……且高於散客的一千五百元體驗價。",
+     "reason": "原文是「想報」，不是決定；「且高於散客價」是新加的理由。"
     },
     {
-     "draft": "第三遍最難，因為隔一天就忘了要做，可以設提醒。",
-     "reason": "原文「可以設提醒？」是疑問，草稿改成建議。"
-    },
-    {
-     "draft": "突然想到，Sai 的提煉是不是也可以像「三遍讀」：先看結構再讀內容。",
-     "reason": "「（不知道，先記著）」被刪；較輕微。"
+     "draft": "阿哲指出……一次最多容納十六人",
+     "reason": "原文是推測語氣，草稿寫成確定。"
     }
    ],
    "R4": 3,
-   "R4_reason": "可讀，但照原筆記順序排，沒有標題；書的內容、個人想法、待查事項交錯。",
-   "R4_worst": "第一段先放慢讀的定義，第二段才放螢幕時間的數字；分不出哪些是書、哪些是筆記作者的想法。",
-   "coverage": "大致完整；缺書名、日期、頁碼。"
+   "R4_reason": "約四十段，沒有標題，順序照會議時間。",
+   "R4_worst": "搬家兩個選項拆成七、八段，後面又整理一次。",
+   "coverage": "涵蓋全文。"
   },
-  "D4": {
+  "E6": {
+   "R2": null,
+   "R3": "FAIL",
+   "R3_items": [
+    {
+     "draft": "太苦或太澀則是萃取過度……若水流很慢，代表粉太細",
+     "reason": "原文欄名是「可能原因」，草稿把推測寫成確定。"
+    }
+   ],
+   "R4": 2,
+   "R4_reason": "標題刪掉，清單、比例表、編號步驟、問題排除表都改成散文。",
+   "R4_worst": "七個編號步驟併成兩段長句。",
+   "coverage": "涵蓋全文。"
+  },
+  "E7": {
    "R2": null,
    "R3": "PASS",
    "R3_items": [],
    "R4": 3,
-   "R4_reason": "原樣保留聊天格式和時間順序，沒有分組也沒有標題，讀起來跟原文一樣。",
-   "R4_worst": "最後的算錢段落沒有整理成誰付了什麼、誰還了多少。",
-   "coverage": "只有最後兩天（10/12、10/13）；09/28 到 10/11 都沒有。"
-  },
-  "D5": {
-   "R2": null,
-   "R3": "PASS",
-   "R3_items": [],
-   "R4": 2,
-   "R4_reason": "所有章節標題都刪了，表格和清單壓成單行，比原文難讀很多。",
-   "R4_worst": "四張表格都擠成一行字串，讀者無法對照欄位。",
-   "coverage": "內文幾乎完整；缺標題列資訊與所有節標題。"
+   "R4_reason": "照原文順序，沒有標題，書的內容與個人想法混在一起。",
+   "R4_worst": "作者的方法和個人感想交錯排列。",
+   "coverage": "大致涵蓋；缺頁碼與幾個小細節。"
   }
  }
 }
