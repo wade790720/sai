@@ -46,12 +46,12 @@
  ],
  "calls": [],
  "ok": true,
- "source_id": "source.ingest.col_bce7d9f3105454adfd09-0002",
+ "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0002",
  "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459",
  "pipeline": "refine/2",
  "sources": [
   {
-   "id": "source.ingest.col_bce7d9f3105454adfd09-0002",
+   "id": "source.ingest.col_ef026ff6c0363860f8b4-0002",
    "content_hash": "e2839a242993a86bf6e8397b29b0dfeb849e0d814b10eeafc0b1b5fb776dc459"
   }
  ],

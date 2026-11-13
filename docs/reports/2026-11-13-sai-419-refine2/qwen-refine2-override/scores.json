@@ -157,8 +157,8 @@
    "input_tokens": 2369,
    "output_tokens": 4232,
    "seconds": 33.2,
-   "units": 20,
-   "key_point_count": 4,
+   "units": 19,
+   "key_point_count": 3,
    "carried": 0,
    "insufficient": 0,
    "omitted": 0,
@@ -182,8 +182,8 @@
    },
    "R2_key_points": {
     "score": 2,
-    "count": 4,
-    "cited_ok": 4
+    "count": 3,
+    "cited_ok": 3
    },
    "R3_new_facts_script": {
     "pass": true,

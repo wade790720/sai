@@ -1,13 +1,13 @@
 {
  "v": 2,
- "id": "ref_d5edfbe917fb2a78",
+ "id": "ref_33ab9182d33ff741",
  "sources": [
   {
-   "id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "content_hash": "2b6e4a64d75b488807bc0934532a9a5609e6d42acca7f6b271b4a0a25eab358b"
   }
  ],
- "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+ "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
  "content_hash": "2b6e4a64d75b488807bc0934532a9a5609e6d42acca7f6b271b4a0a25eab358b",
  "pipeline": "refine/2",
  "provider": "codex_subscription",
@@ -15,7 +15,7 @@
  "chain": [
   "gpt-6.1-sol"
  ],
- "at": "2026-11-13T15:59:26+00:00",
+ "at": "2026-11-13T16:19:35+00:00",
  "status": "SUCCEEDED",
  "ok": true,
  "error": null,
@@ -335,7 +335,7 @@
  "references": [
   {
    "n": 1,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0015",
    "text": "整體：值得讀前三章。後面可以不用。給三顆半星。",
    "page": null,
@@ -346,7 +346,7 @@
   },
   {
    "n": 2,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0003",
    "text": "慢讀≠讀很慢。是指讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。",
    "page": null,
@@ -357,7 +357,7 @@
   },
   {
    "n": 3,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0005",
    "text": "- 作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\n- 不要超過一句\n- 每章讀完寫三行摘要（不能抄原文）",
    "page": null,
@@ -368,7 +368,7 @@
   },
   {
    "n": 4,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0005",
    "text": "- 作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\n- 不要超過一句\n- 每章讀完寫三行摘要（不能抄原文）",
    "page": null,
@@ -379,7 +379,7 @@
   },
   {
    "n": 5,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0006",
    "text": "第二章講注意力，提到一個實驗：一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。但作者自己也說樣本只有 40 人，不要過度解讀。",
    "page": null,
@@ -390,7 +390,7 @@
   },
   {
    "n": 6,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0002",
    "text": "作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？（p.12，要再查數字來源，好像是引某個調查）",
    "page": null,
@@ -401,7 +401,7 @@
   },
   {
    "n": 7,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0003",
    "text": "慢讀≠讀很慢。是指讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。",
    "page": null,
@@ -412,7 +412,7 @@
   },
   {
    "n": 8,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0004",
    "text": "想到：我自己讀書都是畫線然後就沒有然後了。畫線比例大概一頁畫三四行，最後回去看根本不知道為什麼畫。",
    "page": null,
@@ -423,7 +423,7 @@
   },
   {
    "n": 9,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0005",
    "text": "- 作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\n- 不要超過一句\n- 每章讀完寫三行摘要（不能抄原文）",
    "page": null,
@@ -434,7 +434,7 @@
   },
   {
    "n": 10,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0002",
    "text": "作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？（p.12，要再查數字來源，好像是引某個調查）",
    "page": null,
@@ -445,7 +445,7 @@
   },
   {
    "n": 11,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0006",
    "text": "第二章講注意力，提到一個實驗：一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。但作者自己也說樣本只有 40 人，不要過度解讀。",
    "page": null,
@@ -456,7 +456,7 @@
   },
   {
    "n": 12,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0006",
    "text": "第二章講注意力，提到一個實驗：一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。但作者自己也說樣本只有 40 人，不要過度解讀。",
    "page": null,
@@ -467,7 +467,7 @@
   },
   {
    "n": 13,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0007",
    "text": "→ 我覺得這個差距其實不大？1.1 題。",
    "page": null,
@@ -478,7 +478,7 @@
   },
   {
    "n": 14,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0008",
    "text": "午餐跟 K 聊到這個，K 說她現在都用電子書但會開「專注模式」把通知全關。她說有差。",
    "page": null,
@@ -489,7 +489,7 @@
   },
   {
    "n": 15,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0009",
    "text": "第三章：「閱讀是一種對話」← 這句好像很多書都講過",
    "page": null,
@@ -500,7 +500,7 @@
   },
   {
    "n": 16,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0010",
    "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
    "page": null,
@@ -511,7 +511,7 @@
   },
   {
    "n": 17,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0010",
    "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
    "page": null,
@@ -522,7 +522,7 @@
   },
   {
    "n": 18,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0010",
    "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
    "page": null,
@@ -533,7 +533,7 @@
   },
   {
    "n": 19,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0010",
    "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
    "page": null,
@@ -544,7 +544,7 @@
   },
   {
    "n": 20,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0011",
    "text": "我覺得第三遍最難，因為隔一天就忘了要做。可以設提醒？",
    "page": null,
@@ -555,7 +555,7 @@
   },
   {
    "n": 21,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0013",
    "text": "突然想到：Sai 的提煉是不是也可以像「三遍讀」？先看結構再讀內容。（不知道，先記著）",
    "page": null,
@@ -566,7 +566,7 @@
   },
   {
    "n": 22,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0012",
    "text": "待查：\n作者是不是之前也寫過一本講寫作的書？\np.47 引用的那個哲學家是誰，名字沒寫全",
    "page": null,
@@ -577,7 +577,7 @@
   },
   {
    "n": 23,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0012",
    "text": "待查：\n作者是不是之前也寫過一本講寫作的書？\np.47 引用的那個哲學家是誰，名字沒寫全",
    "page": null,
@@ -588,7 +588,7 @@
   },
   {
    "n": 24,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0014",
    "text": "11/2 補：第四章沒什麼新東西，跳過。第五章講兒童閱讀，跟我比較無關，略讀。",
    "page": null,
@@ -599,7 +599,7 @@
   },
   {
    "n": 25,
-   "source_id": "source.ingest.col_335afd6a84ebc5e1ffce-0005",
+   "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0005",
    "segment_id": "segment.0014",
    "text": "11/2 補：第四章沒什麼新東西，跳過。第五章講兒童閱讀，跟我比較無關，略讀。",
    "page": null,

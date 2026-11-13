@@ -34,7 +34,7 @@
    "units": 32,
    "key_point_count": 0,
    "carried": 0,
-   "insufficient": 23,
+   "insufficient": 25,
    "omitted": 41,
    "R1_structure_kept": {
     "pass": true,
@@ -110,7 +110,7 @@
    "units": 37,
    "key_point_count": 0,
    "carried": 0,
-   "insufficient": 18,
+   "insufficient": 20,
    "omitted": 1,
    "R1_structure_kept": {
     "pass": true,
@@ -239,7 +239,7 @@
    "units": 21,
    "key_point_count": 3,
    "carried": 1,
-   "insufficient": 3,
+   "insufficient": 0,
    "omitted": 0,
    "R1_structure_kept": {
     "pass": true,

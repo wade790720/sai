@@ -53,6 +53,8 @@ class Router:
         for sid, chapter, text in usable:
             quote = "this quote is not in the source at all" if self.bad_quote else text[:60]
             claim = text + " It took 99 hours." if self.bad_figure else text
+            if self.bad_quote:  # reworded too: a verbatim span of the segment would need no quote
+                claim = "In short, " + claim
             cite = [{"segment_id": sid, "quote": quote}]
             if not sections or sections[-1]["heading"] != (chapter or "Part"):
                 sections.append({"heading": chapter or "Part", "continues": False, "blocks": []})
@@ -376,18 +378,55 @@ def test_figure_check_compares_whole_numerals_not_the_words_after_them():
         assert refine._checked(wrong, cite, set(by_id), by_id)["label"] == "INSUFFICIENT", wrong
 
 
-def test_a_number_with_a_unit_keeps_that_unit():
-    by_id = {"segment.0001": {"id": "segment.0001", "text": "營地費用7200元全由宗翰先付，共15人報名，備註 42 號。"}}
-    cite = [{"segment_id": "segment.0001", "quote": "營地費用7200元全由宗翰先付，共15人報名，備註 42 號"}]
+def test_a_number_keeps_the_character_after_it_and_its_currency_sign():
+    text = "營地費用7200元全由宗翰先付，共15人報名，營收成長了15%，備註是 42，訂了3 盒，報價 US$30，共1,205 位。"
+    by_id = {"segment.0001": {"id": "segment.0001", "text": text}}
+    cite = [{"segment_id": "segment.0001", "quote": text.rstrip("。")}]
 
-    def label(text: str) -> str:
-        return refine._checked(text, cite, set(by_id), by_id)["label"]
+    def label(claim: str) -> str:
+        return refine._checked(claim, cite, set(by_id), by_id)["label"]
 
-    assert label("營地費用 7200 元，由宗翰先墊。") == "SUPPORTED"  # same unit, space between
-    assert label("營地費用 7200人，由宗翰先墊。") == "INSUFFICIENT"  # 元 became 人
-    assert label("報名的有 5 人，由宗翰先墊。") == "INSUFFICIENT"  # 15 became 5
-    assert label("備註寫了 42，由宗翰先墊。") == "SUPPORTED"  # a bare number, no unit after it
-    assert refine._unit_pairs("7.2 題、1,205元、三小時") == {("7.2", "題"), ("1,205", "元"), ("三", "小時")}
+    assert label("營地費用 7200 元，由宗翰先墊。") == "SUPPORTED"  # same unit, space folded
+    assert label("營地費用 7200元。") == "SUPPORTED"
+    assert label("營地費用 7200美元。") == "INSUFFICIENT"  # a unit no list holds
+    assert label("營地費用 7200人。") == "INSUFFICIENT"
+    assert label("訂了 3 箱。") == "INSUFFICIENT"  # 盒 became 箱
+    assert label("共 15 人報名。") == "SUPPORTED"  # 15 人 and 15人 are the same
+    assert label("共15報名。") == "INSUFFICIENT"  # a dropped unit
+    assert label("營收成長了15。") == "INSUFFICIENT"  # a dropped percent sign
+    assert label("報名的有 5 人。") == "INSUFFICIENT"  # 15 became 5
+    assert label("備註是 42。") == "SUPPORTED"  # a bare number stays bare
+    assert label("報價 $30。") == "INSUFFICIENT"  # US$ became $
+    assert label("共１２０５位。") == "SUPPORTED"  # full-width digits, thousands comma folded
+
+
+def test_a_number_at_a_sentence_end_matches_a_source_number_followed_by_a_word():
+    by_id = {"segment.0001": {"id": "segment.0001", "text": "怡君：我那 600 我先轉給你，好市多 3480 我付的"}}
+    cite = [{"segment_id": "segment.0001", "quote": "怡君：我那 600 我先轉給你，好市多 3480 我付的"}]
+
+    def label(claim: str) -> str:
+        return refine._checked(claim, cite, set(by_id), by_id)["label"]
+
+    assert label("怡君先轉了 600。") == "SUPPORTED"  # the source has a word after 600, not a unit
+    assert label("怡君先轉了 600 元。") == "INSUFFICIENT"  # a unit the source does not write
+    assert label("好市多 3480 由雅婷付。") == "INSUFFICIENT"  # two different words after it: stays strict
+
+
+def test_a_verbatim_span_of_the_cited_segment_needs_no_quote_of_its_own():
+    by_id = {"segment.0001": {"id": "segment.0001", "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。"}}
+    short = refine._checked("買貓砂。", [{"segment_id": "segment.0001", "quote": "買貓砂"}], set(by_id), by_id)
+    assert short["label"] == "SUPPORTED" and short["citations"][0]["quote"] == "買貓砂"
+    not_there = refine._checked("買狗糧。", [{"segment_id": "segment.0001", "quote": "買狗糧"}], set(by_id), by_id)
+    assert not_there["label"] == "INSUFFICIENT"
+
+
+def test_override_consent_must_state_the_call_count(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    router = Router(omit_last=False)
+    body = _override(library, router, sid)
+    del body["consent"]["calls"]
+    got = refine.respond(library, router, ("mock", "mock-a"), sid, body)
+    assert got["error"] == "consent_mismatch" and got["reason"] == "calls_required" and router.calls == []
 
 
 def test_prompt_asks_for_structure_key_points_first_and_holds_an_example():

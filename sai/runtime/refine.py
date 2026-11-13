@@ -25,6 +25,8 @@ import json
 import math
 import re
 import threading
+import unicodedata
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -235,88 +237,150 @@ def _checked(text: str, cites_in: Any, allowed: set[str], by_id: dict[str, Any])
         sid = str(cite.get("segment_id") or "").strip()
         if allowed and sid and sid not in allowed and sid not in by_id:
             continue
-        checked.append(_cite(text, sid, cite.get("quote"), by_id))
+        got = _cite(text, sid, cite.get("quote"), by_id)
+        if not got.get("ok"):
+            got = _verbatim(text, sid, by_id) or got
+        checked.append(got)
     if not checked:
         checked = [{"segment_id": None, "page": None, "chapter": None, "quote": None,
                     "ok": False, "reason": "no supporting quote given"}]
-    if any(str(c.get("reason") or "").startswith(_FIGURES) for c in checked):
+    if _numbers_in(text) and any(c.get("quote") and (c.get("ok") or str(c.get("reason") or "").startswith(_FIGURES))
+                                 for c in checked):
         _figures_by_runs(text, checked, by_id)
     ok = all(c.get("ok") for c in checked)
     return {"citations": checked, "label": SUPPORTED if ok else INSUFFICIENT,
             "reason": None if ok else next((c.get("reason") for c in checked if not c.get("ok")), None)}
 
 
+def _verbatim(text: str, sid: str, by_id: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """A passing citation when the unit's text is itself a span of the cited segment (spaces, punctuation and width
+    folded the way quotes are found): the unit is the source's own words, so it needs no separate quote. Covers a
+    short copied line (買貓砂。) that is under the quote minimum. The span becomes the quote; figures are checked
+    on it as for any quote. None otherwise."""
+    seg = by_id.get(sid)
+    if seg is None or not text.strip():
+        return None
+    seg_text = str(_field(seg, "text") or "")
+    covered = understand._source_range(seg_text, text)
+    if covered is None:
+        return None
+    start, end = covered
+    need = Counter(numbers.tokens(text))
+    held = Counter(numbers.spans_in(seg_text, start, end))
+    if numbers.stray(text) or any(need[s] > held.get(s, 0) for s in need):
+        return None
+    page = _field(seg, "page")
+    return {"segment_id": sid, "page": page if isinstance(page, int) else None,
+            "chapter": _safe_text(_field(seg, "heading")) or None, "quote": _safe_text(seg_text[start:end])[:400],
+            "ok": True, "reason": None, "verbatim": True}
+
+
 _FIGURES = "figures not in the source text"
 #: A lone formal numeral inside a word (參考, 隊伍, 收拾) is no number.
 _FORMAL = set("壹貳參肆伍陸柒捌玖拾佰仟")
+_END = "∎"  # end of text or punctuation: a value the character after a number can take
+_PREFIXES = ("US$", "NT$", "$")
+#: First characters of common units and measure words. Used for one thing only: a number the source writes with
+#: an ordinary word after it (給他 600 我先付) may end a sentence in the block (轉了 600。); a number the source
+#: writes with one of these after it (600 元) may not drop it.
+_UNIT_START = set("元塊萬億人%％年月日天週周個次位份歲坪頁本題章台張度倍成項號晚帳班堂杯秒分克名件種段行遍盒箱瓶包公毫小")
+#: Set False to compare characters with no exception (measured in the SAI-419 report).
+_END_EXCEPTION = True
+
+
+def _same_after(prefix: str, nxt: str, held: set[tuple[str, str]]) -> bool:
+    """The block's number reads like one in the quoted source: same currency sign before it and same character
+    after it. A block number at a sentence end also matches a source number followed by an ordinary word."""
+    if (prefix, nxt) in held:
+        return True
+    return _END_EXCEPTION and nxt == _END and any(p == prefix and h not in _UNIT_START for p, h in held)
 
 
 def _numeral_runs(text: str) -> set[str]:
-    runs, current = set(), ""
-    for ch in text + " ":
-        if numbers.is_numeral(ch):
-            current += ch
-        elif current:
-            if not (len(current) == 1 and current in _FORMAL):
-                runs.add(current)
-            current = ""
-    return runs
+    return {n for n, _before, _after in _numbers_in(text)}
 
 
-#: Units and measure words a number can carry. Longest first, so 分鐘 is read before 分.
-_UNITS = sorted("""小時 分鐘 公斤 公克 公里 公尺 毫升 元 塊 萬 億 人 % ％ 年 月 日 天 週 周 個 次 位 份 歲 坪 頁 本 題 章
-台 張 度 倍 成 項 號 晚 帳 班 堂 杯 秒 分 克 名 件 種 段 行 遍""".split(), key=len, reverse=True)
+def _fold(text: str) -> str:
+    """Full-width digits to ASCII, a thousands comma between digits dropped (1,205 → 1205), and spaces dropped
+    unless they sit between two numerals (15 人 → 15人; 15 16 stays two numbers)."""
+    t = re.sub(r"(?<=\d),(?=\d{3})", "", unicodedata.normalize("NFKC", text or ""))
+    out: list[str] = []
+    for i, ch in enumerate(t):
+        if ch.isspace():
+            before = out[-1] if out else ""
+            after = next((c for c in t[i + 1:] if not c.isspace()), "")
+            if before and after and before != " " and numbers.is_numeral(before) and numbers.is_numeral(after):
+                out.append(" ")
+            continue
+        out.append(ch)
+    return "".join(out)
 
 
-def _unit_pairs(text: str) -> set[tuple[str, str]]:
-    """(number, unit) for every number directly followed by a unit, spaces between ignored: 7200 元 → (7200, 元).
-    A number keeps an inner . or , between numerals (7.2, 1,205)."""
-    pairs: set[tuple[str, str]] = set()
-    i, n = 0, len(text)
+def _numbers_in(text: str) -> list[tuple[str, str, str]]:
+    """(number, prefix, next) for every number in `text` after _fold. A number is a run of numerals with an inner
+    . between digits (7.2). `next` is the character right after it, or _END for punctuation and the end of text;
+    `prefix` is a currency sign right before it ($, US$, NT$) or ''."""
+    t = _fold(text)
+    out: list[tuple[str, str, str]] = []
+    i, n = 0, len(t)
     while i < n:
-        if not numbers.is_numeral(text[i]):
+        if not numbers.is_numeral(t[i]):
             i += 1
             continue
         j = i
-        while j < n and (numbers.is_numeral(text[j]) or (text[j] in ".," and j + 1 < n and numbers.is_numeral(text[j + 1])
-                                                         and j > i)):
+        while j < n and (numbers.is_numeral(t[j]) or (t[j] == "." and j > i and j + 1 < n and t[j + 1].isdigit())):
             j += 1
-        k = j
-        while k < n and text[k] in " 　":
-            k += 1
-        unit = next((u for u in _UNITS if text.startswith(u, k)), None)
-        if unit:
-            pairs.add((text[i:j], unit))
+        run = t[i:j]
+        if not (len(run) == 1 and run in _FORMAL):
+            nxt = t[j] if j < n else _END
+            cat = unicodedata.category(nxt) if nxt != _END else ""
+            if cat[:1] in ("P", "Z") or cat == "Sm":  # punctuation, space, | ~ = : all read as one boundary
+                nxt = _END if nxt not in "%％" else nxt
+            prefix = next((p for p in _PREFIXES if t.endswith(p, 0, i)), "")
+            out.append((run, prefix, nxt))
         i = j
-    return pairs
+    return out
 
 
 def _figures_by_runs(text: str, checked: list[dict[str, Any]], by_id: dict[str, Any]) -> None:
-    """Second reading of a figure check that understand._cite failed, for a rearranged unit.
+    """The figure reading for a rearranged unit, after understand._cite, on every unit that states a number.
 
     understand's spans carry up to four words after a number (7200元全由其), so any rewording of those words fails
-    the unit. Here every whole numeral run of the unit (7200; 5 is not 15; 百萬 is not 三百萬) must be among the
-    numeral runs of the source spans its quotes cover, all quotes together. A number the unit writes with a unit or
-    measure word right after it (7200 元) must appear with that same unit in the covered source text: 7200 人 for
-    7200元 fails. Other words after a number are not compared. A quote that failed for any other reason stays
-    failed; a stray numeral still fails."""
-    held: set[str] = set()
-    held_pairs: set[tuple[str, str]] = set()
+    the unit. Here, after folding spaces, thousands commas and full-width digits, every number of the unit must be
+    in the source text its quotes cover (all quotes together), whole (5 is not 15, 百萬 is not 三百萬), with the
+    same character right after it (元 is not 美元, 15% is not 15; punctuation and the end of text count as one
+    such character, so a dropped unit fails) and the same currency sign right before it. A quote that failed for
+    any other reason stays failed; a stray numeral still fails."""
+    held: dict[str, set[tuple[str, str]]] = {}
     for cite in checked:
         if not cite.get("quote") or not (cite.get("ok") or str(cite.get("reason") or "").startswith(_FIGURES)):
             continue
         seg_text = str(_field(by_id.get(str(cite.get("segment_id"))), "text") or "")
         covered = understand._source_range(seg_text, cite["quote"])
-        if covered is not None:
-            spans = numbers.spans_in(seg_text, *covered)
-            held |= _numeral_runs(" ".join(spans))
-            # A separator no unit starts with, so a span never borrows the next span's first word as its unit.
-            held_pairs |= _unit_pairs("|".join(spans)) | _unit_pairs(seg_text[covered[0]:covered[1]])
-    need = _numeral_runs(" ".join(numbers.tokens(text)))
-    if numbers.stray(text) or not need <= held or not _unit_pairs(text) <= held_pairs:
-        return
+        if covered is None:
+            continue
+        # Widened to whole number spans, plus the next characters, so the character after a number at the quote's
+        # edge is the source's own and a quote that starts inside 1,205 still reads 1205.
+        spans = [(f, la) for f, la, _s in numbers._analyse(seg_text)[0] if f < covered[1] and la >= covered[0]]
+        start = min([covered[0]] + [f for f, _ in spans])
+        end = max([covered[1]] + [la + 1 for _, la in spans])
+        while start > 0 and covered[0] - start < 3 and seg_text[start - 1] in "$USNT":  # a currency sign before
+            start -= 1
+        k = end
+        while k < len(seg_text) and seg_text[k].isspace():
+            k += 1
+        if k < len(seg_text) and not numbers.is_numeral(seg_text[k]):
+            end = k + 1  # the source's own next character, so a number at the quote's edge keeps its unit
+        for run, prefix, nxt in _numbers_in(seg_text[start:end]):
+            held.setdefault(run, set()).add((prefix, nxt))
+    absent = [f"{prefix}{run}{'' if nxt == _END else nxt}" for run, prefix, nxt in _numbers_in(text)
+              if not _same_after(prefix, nxt, held.get(run, set()))]
+    absent += [f"unread numeral {ch}" for ch in numbers.stray(text)]
     for cite in checked:
-        if str(cite.get("reason") or "").startswith(_FIGURES):
+        if absent and cite.get("ok") and not cite.get("verbatim"):
+            # understand's reading passed, this one did not (a currency sign): the stricter reading holds.
+            cite["ok"], cite["reason"] = False, f"{_FIGURES}: {', '.join(absent[:5])}"
+        elif not absent and str(cite.get("reason") or "").startswith(_FIGURES):
             cite["ok"], cite["reason"] = True, None
 
 
@@ -334,7 +398,7 @@ def _block(raw: dict[str, Any], allowed: set[str], by_id: dict[str, Any]) -> Opt
         for row in (raw.get("rows") or [])[:MAX_UNITS]:
             cells = [_flat(c, 200) for c in row.get("cells") or []] if isinstance(row.get("cells"), list) else []
             if any(cells):
-                rows.append({"cells": cells, **_checked(" ".join(cells), row.get("citations"), allowed, by_id)})
+                rows.append({"cells": cells, **_checked(" | ".join(cells), row.get("citations"), allowed, by_id)})
         head = raw.get("header_rows", 1)
         head = head if isinstance(head, int) and 0 <= head <= len(rows) else 1
         return {"kind": "table", "header_rows": head, "rows": rows} if rows else None
@@ -400,7 +464,8 @@ def draft_counts(sections: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def _copied(kind: str, lines: list[str], sid: str, by_id: dict[str, Any]) -> dict[str, Any]:
-    """A source list or table, copied from its segment line by line, each line cited to the segment."""
+    """A source list or table, copied from its segment line by line, each line cited to the segment.
+    Each line is a verbatim span of the segment, so a short one (買貓砂) passes without a quote of its own."""
     allowed = {sid}
     if kind == "list":
         items = []
@@ -408,18 +473,13 @@ def _copied(kind: str, lines: list[str], sid: str, by_id: dict[str, Any]) -> dic
             text = _flat(_ITEM_MARK.sub("", line, count=1))
             items.append({"text": text, **_checked(text, [{"segment_id": sid, "quote": text}], allowed, by_id)})
         return {"kind": "list", "ordered": bool((_ITEM_MARK.match(lines[0]) or [None, None])[1]), "items": items}
-    whole = "\n".join(lines)
     rows = []
     for line in lines:
         if structure.TABLE_SEP.match(line):
             continue
         cells = [_flat(c, 200) for c in line.strip().strip("|").split("|")]
-        joined = " ".join(cells)
-        # A short row ("| a | b |") is under the quote minimum; the whole table then stands as its quote.
-        unit = _checked(joined, [{"segment_id": sid, "quote": joined}], allowed, by_id)
-        if unit["label"] != SUPPORTED and len(whole) <= 400:
-            unit = _checked(joined, [{"segment_id": sid, "quote": whole}], allowed, by_id)
-        rows.append({"cells": cells, **unit})
+        joined = " | ".join(cells)  # a cell edge reads as a boundary after a number
+        rows.append({"cells": cells, **_checked(joined, [{"segment_id": sid, "quote": joined}], allowed, by_id)})
     head = 1 if len(lines) > 1 and structure.TABLE_SEP.match(lines[1]) else 0
     return {"kind": "table", "header_rows": head, "rows": rows}
 
@@ -962,6 +1022,9 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     models = consented_models(consent, shown.get("model"), list(shown.get("chain") or []))
     if models is None:
         return {"ok": False, "error": "consent_mismatch", "reason": "chain_changed"}
+    if override and "calls" not in consent:
+        # 「仍要提煉」 is consent to a stated number of calls; without that number nothing is sent.
+        return {"ok": False, "error": "consent_mismatch", "reason": "calls_required"}
     for field in ("windows", "calls"):
         if field in consent and consent.get(field) != shown[field]:
             return {"ok": False, "error": "consent_mismatch", "reason": f"{field}_changed",
