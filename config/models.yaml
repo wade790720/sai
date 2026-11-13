@@ -11,11 +11,16 @@
 # (the `vision` block) do not use chains.
 
 
-# LIB-LIBRARY-TIMEOUT-001: essence / reorg / understand / activate-growth are long
-# JSON jobs. Chat and Settings「測試連線」keep each provider's timeout_seconds;
+# LIB-LIBRARY-TIMEOUT-001: essence / reorg / understand are long JSON jobs.
+# Chat and Settings「測試連線」keep each provider's timeout_seconds;
 # library walks use at least this many seconds so a free-tier model that passes a
 # ping is less likely to die at 60s mid-extract.
 library_call_timeout_seconds: 120
+# Growth extraction (task knowledge_extraction: conversation growth and growth on
+# source activation) gets this many seconds per call. A thinking model took about 96 s
+# for one growth call (4.5k answer tokens, 2.5k of them thinking); 180 leaves about
+# 85% headroom for longer sources and slower hours. Chat answers keep timeout_seconds.
+growth_call_timeout_seconds: 180
 # DOMAIN-REPORT-P0-001: each step of a Domain report gets at least this many seconds.
 domain_report_call_timeout_seconds: 300
 # RUNTIME-CHAT-LATENCY-001: a stuck model must not hold a turn for minutes.
