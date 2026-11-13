@@ -1283,6 +1283,8 @@ nodes:
       - SAI-419
       - SAI-420
       - SAI-423
+      - SAI-427
+      - SAI-430
     depends_on:
       - knowledge-library
       - hypothesis-contract
@@ -1305,6 +1307,8 @@ nodes:
       - SAI-409
       - SAI-421
       - SAI-422
+      - SAI-428
+      - SAI-429
     depends_on:
       - knowledge-relations
       - personal-world
