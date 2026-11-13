@@ -2,7 +2,7 @@
   relations 67 {'growth': 18, 'link': 49}, cross-region 41 (grounded 41, hypotheses 0, unjudged 0, violations 1)
   precision 0.512  recall 0.75 ['E1', 'E2', 'E3', 'E4', 'E6', 'E7', 'E8', 'E9', 'E10']
   regions per answer [3, 3, 2, 2, 4] mean 2.8  checks {'precision': False, 'recall': True, 'regions': True}
-  rejections {'growth': {'relation: quote not in segment': 1, 'evidence: an assistant inference is not evidence ¡X': 1}, 'link': {}}
+  rejections {'growth': {'relation: quote not in segment': 1, 'evidence: an assistant inference is not evidence â€”': 1}, 'link': {}}
   usage {'calls': 28, 'prompt_tokens': 34758, 'completion_tokens': 62189, 'reasoning_tokens': 41869, 'embed_calls': 17, 'embed_tokens': 2289, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 2896.5, 'completion_tokens': 5182.4, 'reasoning_tokens': 3489.1, 'embed_calls': 1.4, 'embed_tokens': 190.8, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
 == candidate-r2 (qwen3.7-max)
   relations 76 {'growth': 23, 'link': 53}, cross-region 40 (grounded 40, hypotheses 0, unjudged 0, violations 1)
