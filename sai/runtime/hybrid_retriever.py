@@ -7,8 +7,9 @@ candidates, fused, then reranked.
 
 The lexical retriever stays as it is and is the fallback: with no embedding
 provider, no Library grant, a provider the privacy setting does not allow, an
-explicit selection, or a provider error, `retrieve` returns exactly what the
-lexical retriever returns and sends nothing.
+explicit selection, or a provider failure, `retrieve` returns exactly what the
+lexical retriever returns and sends nothing. A failure is quota_exhausted,
+missing_key, timeout, or provider_error.
 
 Provider-neutral like the lexical retriever: the embedding provider and the
 grant check are passed in.
@@ -57,6 +58,35 @@ PROVIDER_REST_SECONDS = 60
 log = logging.getLogger(__name__)
 
 
+#: Reasons a person can act on. Other lexical reasons stay off the chat turn and the library status.
+VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout"})
+
+_ERROR_REASON = {
+    "QUOTA_EXHAUSTED": "quota_exhausted",
+    "NOT_CONFIGURED": "missing_key",
+    "AUTH_FAILED": "missing_key",
+    "TIMEOUT": "timeout",
+}
+
+
+def fallback_reason(exc: BaseException) -> str:
+    """Map a provider exception onto a retrieval reason. Classification happened at the HTTP boundary."""
+    code = getattr(exc, "code", None)
+    if isinstance(code, str):
+        return _ERROR_REASON.get(code, "provider_error")
+    return "provider_error"
+
+
+def retrieval_notice(trace: Any) -> Optional[dict[str, str]]:
+    """What the chat turn shows, or None when this turn stays quiet."""
+    if not isinstance(trace, dict) or trace.get("mode") != "lexical":
+        return None
+    reason = trace.get("cause") if trace.get("reason") == "provider_resting" else trace.get("reason")
+    if reason not in VISIBLE_FALLBACK:
+        return None
+    return {"mode": "lexical", "reason": str(reason)}
+
+
 class Retrieved(list):
     """The retrieved items, with how they were found: {mode, reason?, ...}."""
 
@@ -87,6 +117,8 @@ class HybridRetriever:
         self._index_lock = threading.Lock()
         self._build_lock = threading.Lock()
         self._resting_until = 0.0
+        #: The last quota, missing-key, or timeout failure, until a turn retrieves with mode hybrid.
+        self._fallback_reason: Optional[str] = None
 
     # -- index --------------------------------------------------------------
     def index(self, workspace_id: str) -> VectorIndex:
@@ -129,6 +161,10 @@ class HybridRetriever:
                 return {"rows": len(self.index(workspace_id)), "embedded": None, "pending": None,
                         "stopped": "provider_error"}
 
+    def fallback_notice(self) -> Optional[str]:
+        """Why turns are on words until hybrid retrieval works again, or None."""
+        return self._fallback_reason
+
     def status(self, workspace_id: str = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
         """What a build would send, and what is indexed now. Sends nothing."""
         if self.embedder is None:
@@ -154,7 +190,11 @@ class HybridRetriever:
         limits = {"max_objects": max_objects, "max_sources": max_sources, "char_budget": char_budget}
 
         def lexical(reason: str) -> Retrieved:
-            return Retrieved(self.lexical.select(ranked, **limits), {"mode": "lexical", "reason": reason})
+            trace: dict[str, Any] = {"mode": "lexical", "reason": reason}
+            # provider_resting is the rest itself. The notice still needs the failure that started it.
+            if reason == "provider_resting" and self._fallback_reason:
+                trace["cause"] = self._fallback_reason
+            return Retrieved(self.lexical.select(ranked, **limits), trace)
 
         if explicit_ids or explicit_refs:
             return lexical("explicit_selection")
@@ -165,11 +205,14 @@ class HybridRetriever:
         except Exception as exc:  # noqa: BLE001 — a failed provider must not fail the turn
             log.warning("hybrid retrieval fell back to lexical: %s", exc)
             self._resting_until = time.monotonic() + PROVIDER_REST_SECONDS
-            return lexical("provider_error")
+            reason = fallback_reason(exc)
+            self._fallback_reason = reason if reason in VISIBLE_FALLBACK else None
+            return lexical(reason)
         if isinstance(scored, str):
             return lexical(scored)
         scored, pending = scored
         kept = [r for r in scored if r.score >= RELEVANCE_MIN]
+        self._fallback_reason = None
         return Retrieved(self.lexical.select(kept, **limits), {
             "mode": "hybrid", "pool": len(scored), "kept": len(kept),
             "top_score": round(scored[0].score, 3) if scored else None,

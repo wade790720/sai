@@ -18,6 +18,7 @@ import {
   modeKey,
 } from '../../lib/runtimeApi'
 import { getRuntimeReachability } from '../../lib/runtimeConnection'
+import { retrievalFallback } from '../../lib/retrievalFallback'
 import { useRuntimeCircuit } from '../runtime/useRuntimeCircuit'
 import { classifySendFailure, pendingSend, type PendingSend } from './attachments/model'
 import { useAttachmentsState } from './attachments/useAttachments'
@@ -80,6 +81,7 @@ function finishPostTurn(sent: PendingSend) {
 /** The metadata a just-answered reply keeps. A reloaded thread reads the same
  *  fields from the saved message, so a field missing here shows only after a reload. */
 export function replyMetadata(meta: Record<string, unknown> | undefined): Record<string, unknown> {
+  const retrieval = retrievalFallback(meta?.retrieval)
   return {
     truncated: Boolean(meta?.truncated),
     citations: Array.isArray(meta?.citations)
@@ -112,6 +114,8 @@ export function replyMetadata(meta: Record<string, unknown> | undefined): Record
     discovery: Array.isArray(meta?.discovery) ? meta.discovery : [],
     // SAI-307: what the cited sources add up to, and the questions to ask next.
     source_mix: meta?.source_mix,
+    // Quota, a missing key, or a timeout. Absent on a hybrid turn and on an explicit pick.
+    ...(retrieval ? { retrieval } : {}),
     follow_ups: Array.isArray(meta?.follow_ups) ? meta.follow_ups : [],
   }
 }

@@ -94,14 +94,20 @@ def _retry_after(r: httpx.Response) -> Optional[float]:
         return None
 
 
+def classify_response(r: httpx.Response) -> tuple[ProviderErrorCode, str]:
+    """(category, redacted message) for one HTTP error body."""
+    native, message = _native(r)
+    return classify(r.status_code, native, message), message or f"HTTP {r.status_code}"
+
+
 def http_error_response(
     r: httpx.Response, *, provider: str, model: str, latency_ms: float
 ) -> ModelResponse:
     """The normalized failure for any HTTP status >= 400. Keeps the native
     code and a redacted native message beside the category, because the
     category alone cannot answer "what exactly did the provider say"."""
-    native, message = _native(r)
-    code = classify(r.status_code, native, message)
+    code, message = classify_response(r)
+    native, _message = _native(r)
     meta: dict[str, Any] = {"http_status": r.status_code, "native_code": native or None}
     retry = _retry_after(r)
     if retry is not None:

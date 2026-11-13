@@ -403,6 +403,8 @@ export interface LibraryRetrieval {
   scope: { passages: number; chars: number }
   index: { rows: number; pending: number }
   grant: RetrievalGrant | null
+  /** quota_exhausted, missing_key, or timeout while hybrid retrieval is down. Null on a working hybrid grant. */
+  fallback?: string | null
   /** Why turns stay lexical although a grant was given (expired, spent, or the service changed); null otherwise. */
   problem: string | null
 }
@@ -421,6 +423,7 @@ export function parseLibraryRetrieval(body: unknown): LibraryRetrieval {
     && Array.isArray(b.models) && b.models.length >= 2 && b.models.every(str)
     && num(scope.passages) && num(scope.chars) && num(index.rows) && num(index.pending)
     && (b.problem === null || str(b.problem))
+    && (!('fallback' in b) || b.fallback === null || str(b.fallback))
     && (b.grant === null || (str(g.id) && str(g.expires_at) && num(g.max_tokens) && num(g.used_tokens_est)))
   if (!ok) throw new Error('library retrieval: unexpected shape')
   return b as unknown as LibraryRetrieval

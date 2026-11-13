@@ -17,7 +17,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models import embedding
 from sai.models.embedding import Embedded, EmbeddingError, EmbeddingProvider, OpenAICompatibleEmbedding, Reranked
 from sai.runtime.core import SaiCore
-from sai.runtime.hybrid_retriever import RELEVANCE_MIN, HybridRetriever
+from sai.runtime.hybrid_retriever import RELEVANCE_MIN, HybridRetriever, retrieval_notice
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.schema import SaiRequest
 from tests.test_living_004r1 import WS, build_workspace
@@ -39,9 +39,10 @@ class MockEmbedding(EmbeddingProvider):
 
     name, embedding_model, rerank_model, dim, host = "mock", "mock-embed", "mock-rerank", 4, "local"
 
-    def __init__(self, fail: bool = False) -> None:
+    def __init__(self, fail: bool = False, code: str = "PROVIDER_ERROR") -> None:
         self.sent: list[str] = []
         self.fail = fail
+        self.code = code
 
     def _vector(self, text: str) -> list[float]:
         vec = [0.0, 0.0, 0.0, 0.01]
@@ -53,11 +54,13 @@ class MockEmbedding(EmbeddingProvider):
     def embed(self, texts: list[str]) -> Embedded:
         self.sent += texts
         if self.fail:
-            raise EmbeddingError("mock provider is down")
+            raise EmbeddingError("mock provider is down", code=self.code)
         return Embedded([self._vector(t) for t in texts], sum(len(t) for t in texts))
 
     def rerank(self, query: str, documents: list[str]) -> Reranked:
         self.sent += [query, *documents]
+        if self.fail:
+            raise EmbeddingError("mock provider is down", code=self.code)
         q = self._vector(query)
         scores = [(i, 0.9 if any(a and b for a, b in zip(q[:3], self._vector(d)[:3])) else 0.05)
                   for i, d in enumerate(documents)]
@@ -121,6 +124,82 @@ def test_no_embedding_provider_is_lexical(tmp_path: Path) -> None:
 def test_a_provider_error_falls_back_to_lexical(tmp_path: Path) -> None:
     found = _hybrid(tmp_path, embedder=MockEmbedding(fail=True)).retrieve(request_text="running shoes", workspace_id=WS)
     assert _sources(found) == ["source.shoes"] and found.trace == {"mode": "lexical", "reason": "provider_error"}
+    assert retrieval_notice(found.trace) is None
+
+
+def _http_embedder(post) -> OpenAICompatibleEmbedding:
+    class Client:
+        def __init__(self, timeout: float = 10) -> None:
+            self.timeout = timeout
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> bool:
+            return False
+
+        def post(self, url, json=None, headers=None):
+            return post(url, json, headers)
+
+    return OpenAICompatibleEmbedding(
+        name="qwen", base_url="https://dashscope.example/compatible-mode/v1", api_key="test-key",
+        embedding_model="text-embedding-v4", dim=4, rerank_model="qwen3-rerank",
+        rerank_url="https://dashscope.example/compatible-mode/v1/reranks", timeout=10,
+        http_client_factory=Client,
+    )
+
+
+def test_quota_missing_key_and_timeout_are_named_and_a_hybrid_turn_is_not(tmp_path: Path) -> None:
+    def timed_out(url, body, headers):
+        raise httpx.TimeoutException("timed out")
+
+    cases = [
+        (lambda url, body, headers: httpx.Response(
+            403, json={"error": {"code": "AllocationQuota.FreeTierOnly", "message": "Free allocated quota exceeded."}}),
+         "quota_exhausted"),
+        (lambda url, body, headers: httpx.Response(
+            401, json={"error": {"code": "invalid_api_key", "message": "Incorrect API key provided."}}),
+         "missing_key"),
+        (timed_out, "timeout"),
+    ]
+    for post, reason in cases:
+        found = _hybrid(tmp_path, embedder=_http_embedder(post)).retrieve(request_text="running shoes", workspace_id=WS)
+        assert _sources(found) == ["source.shoes"]
+        assert found.trace == {"mode": "lexical", "reason": reason}
+        assert retrieval_notice(found.trace) == {"mode": "lexical", "reason": reason}
+
+    embedder = MockEmbedding()
+    hybrid = _hybrid(tmp_path, embedder=embedder)
+    found = hybrid.retrieve(request_text="running shoes", workspace_id=WS)
+    assert found.trace["mode"] == "hybrid" and retrieval_notice(found.trace) is None and hybrid.fallback_notice() is None
+    picked = hybrid.retrieve(
+        request_text=ZH_COMPOST, workspace_id=WS, explicit_refs=[{"bundle_id": "bundle.eval", "object_id": "segment.0001"}])
+    assert picked.trace["reason"] == "explicit_selection" and retrieval_notice(picked.trace) is None
+
+
+def test_while_the_provider_rests_the_notice_keeps_the_quota_reason(tmp_path: Path) -> None:
+    posts = {"n": 0}
+
+    def post(url, body, headers):
+        posts["n"] += 1
+        return httpx.Response(403, json={"error": {"code": "AllocationQuota.FreeTierOnly", "message": "quota"}})
+
+    hybrid = _hybrid(tmp_path, embedder=_http_embedder(post))
+    hybrid.retrieve(request_text="running shoes", workspace_id=WS)
+    found = hybrid.retrieve(request_text="running shoes", workspace_id=WS)
+    assert found.trace["reason"] == "provider_resting" and found.trace["cause"] == "quota_exhausted"
+    assert retrieval_notice(found.trace) == {"mode": "lexical", "reason": "quota_exhausted"}
+    assert posts["n"] == 1 and hybrid.fallback_notice() == "quota_exhausted"
+
+
+def test_a_later_hybrid_turn_clears_the_notice(tmp_path: Path, monkeypatch) -> None:
+    embedder = MockEmbedding(fail=True, code="TIMEOUT")
+    hybrid = _hybrid(tmp_path, embedder=embedder)
+    assert hybrid.retrieve(request_text="running shoes", workspace_id=WS).trace["reason"] == "timeout"
+    embedder.fail = False
+    monkeypatch.setattr(hybrid, "_resting_until", 0.0)
+    assert hybrid.retrieve(request_text="running shoes", workspace_id=WS).trace["mode"] == "hybrid"
+    assert hybrid.fallback_notice() is None
 
 
 def test_after_a_provider_error_the_next_turns_do_not_wait_on_it(tmp_path: Path, monkeypatch) -> None:
@@ -230,6 +309,38 @@ def test_a_turn_without_a_grant_answers_and_sends_no_text(tmp_path: Path) -> Non
     trace, sources = _retrieval_of(core, "我的資料裡，running shoes 多久要換？")
     assert trace == {"mode": "lexical", "reason": "no_grant"} and sources == ["source.shoes"]
     assert embedder.sent == []
+
+
+def test_a_failed_turn_names_the_reason_on_the_reply_and_the_library_status(tmp_path: Path) -> None:
+    embedder = MockEmbedding(fail=True, code="TIMEOUT")
+    core = _core(tmp_path, embedder)
+    _grant(core)
+    response, thread = core.chat(SaiRequest(input="running shoes"), client_turn_id="ctid-425-timeout")
+    notice = {"mode": "lexical", "reason": "timeout"}
+    assert response.metadata["retrieval"] == notice
+    assert core.run_summary(response.run_id)["retrieval"]["reason"] == "timeout"
+    saved = core.conversations.list_messages(thread["id"], workspace_id=WS)[-1]
+    assert saved.metadata["retrieval"] == notice
+    preview = core.library_jobs.retrieval_preview()
+    assert preview["fallback"] == "timeout" and preview["problem"] is None
+    again, _thread = core.chat(SaiRequest(input="running shoes"), client_turn_id="ctid-425-timeout")
+    assert again.metadata["retrieval"] == notice
+
+
+def test_a_hybrid_turn_adds_no_retrieval_notice(tmp_path: Path) -> None:
+    embedder = MockEmbedding()
+    core = _core(tmp_path, embedder)
+    _grant(core)
+    response, thread = core.chat(SaiRequest(input="running shoes"))
+    assert "retrieval" not in response.metadata
+    assert core.run_summary(response.run_id)["retrieval"]["mode"] == "hybrid"
+    saved = core.conversations.list_messages(thread["id"], workspace_id=WS)[-1]
+    assert "retrieval" not in saved.metadata
+    assert core.library_jobs.retrieval_preview()["fallback"] is None
+    picked = core.handle(SaiRequest(
+        input=ZH_COMPOST, metadata={"selected_knowledge_refs": [{"bundle_id": "bundle.eval", "object_id": "segment.0001"}]}))
+    assert "retrieval" not in picked.metadata
+    assert core.run_summary(picked.run_id)["retrieval"]["reason"] == "explicit_selection"
 
 
 def test_a_turn_under_a_grant_uses_hybrid_retrieval(tmp_path: Path) -> None:

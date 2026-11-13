@@ -303,6 +303,11 @@
         "provider_not_allowed": "Your privacy setting does not allow sending to {{provider}}, or the service is switched off, so no text was sent.",
         "other": "Your earlier consent cannot be used now, so Sai matches words only. Please agree once more."
       },
+      "fallback": {
+        "quota_exhausted": "Questions now search the Archive by words only, not by meaning. The embedding or ranking quota is used up. Check this service in Settings, or ask again after the quota returns.",
+        "missing_key": "Questions now search the Archive by words only, not by meaning. The embedding service has no usable key. Add the key in Settings, restart Sai, then ask again.",
+        "timeout": "Questions now search the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment."
+      },
       "changed": "What would be sent has just changed. Read the details above again, then press Turn on.",
       "failed": "That did not finish. Check that Sai is running, then try again.",
       "retry": "Try again"

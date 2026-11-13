@@ -16,6 +16,8 @@ from urllib.parse import urljoin
 
 import httpx
 
+from sai.models.errors import classify_response
+from sai.models.schema import ProviderErrorCode
 from sai.models.secrets import redact
 
 #: The call-log stage of every embedding and rerank call.
@@ -23,7 +25,15 @@ TASK_TYPE = "library_retrieval"
 
 
 class EmbeddingError(RuntimeError):
-    """The provider did not answer or answered in a wrong shape. The caller falls back."""
+    """The provider did not answer or answered in a wrong shape. The caller falls back.
+
+    `code` is a ProviderErrorCode value. The retriever maps quota, a missing or
+    refused key, and a timeout onto distinct reasons. Anything else stays provider_error.
+    """
+
+    def __init__(self, message: str, *, code: str = ProviderErrorCode.PROVIDER_ERROR.value) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -78,11 +88,14 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
                 resp = client.post(url, json={"model": model, **payload},
                                    headers={"Authorization": f"Bearer {self._api_key}"})
             if resp.status_code != 200:
-                raise EmbeddingError(f"{model}: HTTP {resp.status_code} {redact(resp.text[:200])}")
+                code, message = classify_response(resp)
+                raise EmbeddingError(f"{model}: HTTP {resp.status_code} {message}", code=code.value)
             body = resp.json()
             tokens = int((body.get("usage") or {}).get("total_tokens") or 0)
             ok = True
             return body
+        except httpx.TimeoutException as exc:
+            raise EmbeddingError(f"{model}: timed out", code=ProviderErrorCode.TIMEOUT.value) from exc
         except (httpx.HTTPError, ValueError) as exc:
             raise EmbeddingError(f"{model}: {redact(str(exc))}") from exc
         finally:

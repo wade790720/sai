@@ -188,6 +188,7 @@
 .sn-chat-empty { padding: var(--sai-space-40) 0; font-size: var(--sai-fs-13-5); color: var(--sai-muted); text-align: center; }
 
 .sn-chat-used { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-14); margin-top: var(--sai-space-6); }
+.sn-chat-retrieval-fallback { flex-basis: 100%; margin: 0; font-size: var(--sai-fs-12); line-height: 1.45; color: var(--sai-text-secondary); }
 .sn-chat-used-row { display: contents; }
 .sn-chat-used-toggle, .sn-chat-used-why {
   display: inline-flex;

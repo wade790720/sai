@@ -24,7 +24,7 @@ from sai.runtime.context import ContextAssembler
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
-from sai.runtime.hybrid_retriever import HybridRetriever
+from sai.runtime.hybrid_retriever import HybridRetriever, retrieval_notice
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.query_rewrite import QueryRewriter
 from sai.runtime import learning, librarian, self_review
@@ -129,6 +129,12 @@ def _about_you_used(value: Optional[dict]) -> dict[str, Any]:
 def _portrait_used(value: Optional[dict]) -> dict[str, Any]:
     """The `portrait_used` metadata key, present only when the turn carried the digest of 「Sai 認識的你」."""
     return {"portrait_used": value} if value else {}
+
+
+def _shown_retrieval(trace: Any) -> dict[str, Any]:
+    """The retrieval key on a chat turn, present only for quota, a missing key, or a timeout."""
+    notice = retrieval_notice(trace)
+    return {"retrieval": notice} if notice else {}
 
 
 #: ADR-065: serialises check-then-create of Daily Sync observations.
@@ -674,6 +680,8 @@ class SaiCore:
             run.skills_used = list(getattr(assembled, "skills_used", None) or [])
             run.about_you_used = assembled.about_you_used
             run.portrait_used = assembled.portrait_used
+            if assembled.retrieval:
+                run.metadata["retrieval"] = assembled.retrieval
             if run.skills_used:
                 self._emit_event(run, RuntimeEventType.SKILL_USED, status="ok", count=len(run.skills_used))
             if research is not None:
@@ -1128,6 +1136,7 @@ class SaiCore:
         run.warnings = list(warnings)
         run.timing_ms = (time.perf_counter() - started) * 1000
         run.completed_at = _utcnow()
+        retrieval_trace = run.metadata.get("retrieval")
         run.metadata = scrub_secrets(
             {
                 "router_metadata": meta,
@@ -1137,6 +1146,7 @@ class SaiCore:
                 "failed_provider": meta.get("failed_provider"),
                 "mock": bool(model_resp.mock),
                 **({"model_switches": meta["model_switches"]} if meta.get("model_switches") else {}),
+                **({"retrieval": retrieval_trace} if retrieval_trace else {}),
             }
         )
 
@@ -1327,6 +1337,7 @@ class SaiCore:
                     **({"discovery": _discovery} if _discovery else {}),
                     # MODEL-CHAIN-001: {provider, from, to, reason} for each model switch this turn.
                     **({"model_switches": run.metadata["model_switches"]} if run.metadata.get("model_switches") else {}),
+                    **_shown_retrieval(run.metadata.get("retrieval")),
                 }
             ),
             run=run,
@@ -1808,6 +1819,7 @@ class SaiCore:
                     **({"relate": response.metadata["relate"]} if response.metadata.get("relate") else {}),
                     **({"discovery": response.metadata["discovery"]} if response.metadata.get("discovery") else {}),
                     **({"model_switches": response.metadata["model_switches"]} if response.metadata.get("model_switches") else {}),
+                    **_shown_retrieval(response.metadata.get("retrieval")),
                     # LIVING-004B: the research summary (states and refs, no page text).
                     **({"research": response.metadata["research"]} if response.metadata.get("research") else {}),
                     # RUNTIME-DURABILITY-001: the turn's key, and what a later retry
@@ -1913,6 +1925,7 @@ class SaiCore:
             **({"relate": md["relate"]} if md.get("relate") else {}),
             **({"discovery": md["discovery"]} if md.get("discovery") else {}),
             **({"model_switches": md["model_switches"]} if md.get("model_switches") else {}),
+            **_shown_retrieval(md.get("retrieval")),
             **({"research": md["research"]} if md.get("research") else {}),
             "turn": turns.turn_view(user, assistant, job, replayed=True, job_reused=reused,
                                     enqueue_failed=enqueue_failed),

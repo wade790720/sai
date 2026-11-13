@@ -353,7 +353,14 @@ class LibraryJobs:
                 "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
                 "scope": {"passages": scope["passages"], "chars": scope["chars"]},
                 "index": {"rows": scope["rows"], "pending": scope["pending"]},
-                "grant": grant, "problem": self._retrieval_problem(grant)}
+                "grant": grant, "fallback": self._retrieval_fallback(),
+                "problem": self._retrieval_problem(grant)}
+
+    def _retrieval_fallback(self) -> Optional[str]:
+        """quota_exhausted, missing_key, or timeout while hybrid retrieval is down, else None."""
+        notice = getattr(self.retrieval, "fallback_notice", None)
+        found = notice() if callable(notice) else None
+        return found if isinstance(found, str) else None
 
     def _retrieval_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
         """Why turns stay lexical although a person gave consent, or None: the grant ran out
