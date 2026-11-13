@@ -38,6 +38,7 @@
 - 範圍「全部」：掃 `ui/src/locales` 的翻譯文字、`ui/src` 的程式檔（`.ts`、`.tsx`、`.js`、`.jsx`、`.html`、`.css`，整個檔案逐行掃，註解也算；測試檔、`ui/src/test` 與 `ui/src/generated` 除外），以及 `docs/handbook`（含 `reference/`；這一頁除外）。
 - 範圍「翻譯檔與程式字串」：掃 `ui/src/locales` 的翻譯文字，以及 `ui/src` 程式檔裡用引號包起來的字串（同一行內的 `'…'`、`"…"`、`` `…` ``；註解與識別字不算）。程式字串裡的英文名詞分大小寫，所以 `'library'` 這類路由與 key 不算。這些詞也有一般語意，所以另有一張允許清單。手冊不掃，因為手冊裡的「脈絡」多半在講個人脈絡。
 - 範圍「翻譯檔」：只掃 `ui/src/locales` 的翻譯文字。
+- 範圍「翻譯檔與手冊」：掃 `ui/src/locales` 的翻譯文字與 `docs/handbook`（這一頁除外）。不掃 `ui/src` 的程式，因為程式裡的 `shelves` 多半是欄位與檔名。
 - 不掃歷史紀錄：`docs/source/LOG.jsonl`、`docs/reports`、`docs/source/decisions`、`docs/legacy`。
 - 英文名詞比對整個字；翻譯檔與手冊不分大小寫。同一行有較長的停用名詞時，只報較長的那個。
 
@@ -72,8 +73,8 @@
 | Domains | Region | 翻譯檔 |
 | Topic | Region | 翻譯檔 |
 | Topics | Region | 翻譯檔 |
-| Shelf | Region | 翻譯檔 |
-| Shelves | Region | 翻譯檔 |
+| Shelf | Region | 翻譯檔與手冊 |
+| Shelves | Region | 翻譯檔與手冊 |
 | Library | Archive | 翻譯檔與程式字串 |
 
 ## 允許清單
@@ -88,6 +89,7 @@
 | 多次聊到同一個主題 | 一般語意：聊天時反覆談到的事 |
 | such as a recurring topic | 一般語意：聊天時反覆談到的事 |
 | 個人脈絡 | 「脈絡」只用在這個詞裡 |
+| （shelves、codes） | 資料安全頁列出的儲存檔名，不是介面名詞 |
 
 手冊裡的「跨領域」是一般語意，指不同的知識範圍；它不是分類。分類只有區域。
 
