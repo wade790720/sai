@@ -223,7 +223,7 @@ function Frame() {
   }, [])
 
   useLayoutEffect(() => { engine.current?.relabelDomain(UNPLACED, unplacedLabel); engine.current?.relabel() }, [unplacedLabel, i18n.language])
-  useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources])
+  useEffect(() => { engine.current?.redrawTimeline() }, [lib.sources, lib.proposals])
 
   const loadLetter = useCallback((retry: boolean) => {
     setLetter('loading')
@@ -341,6 +341,8 @@ function Frame() {
           go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
         })),
         staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
+        proposals: () => libRef.current.proposals.length,
+        reorgLabel: () => shellT('library.reorg'),
       },
       self: { mount: setSelfHost },
       you: data.you,

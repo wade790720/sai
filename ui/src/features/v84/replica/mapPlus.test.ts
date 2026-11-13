@@ -58,6 +58,8 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
     crumbs: () => [],
     palette: () => [],
     staged: () => 0,
+    proposals: () => 0,
+    reorgLabel: () => '整理檔案庫',
   },
   self: { mount: () => undefined },
   you: [],

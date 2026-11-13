@@ -37,6 +37,10 @@ export interface ReplicaLibrary {
   palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */
   staged(): number
+  /** Reorganise suggestions waiting in 「需要你」. While any wait, 未歸屬 does not offer 整理檔案庫 again. */
+  proposals(): number
+  /** The Library's 「整理檔案庫」 label. */
+  reorgLabel(): string
 }
 
 /** What the prototype engine reads from the runtime. Everything not listed here is the prototype's MOCK data. */
@@ -106,7 +110,7 @@ export interface ReplicaHandle {
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
   relabel(): void
-  /** The library's sources changed: draw the timeline again so its rows pick up their names, and the star map's 新進來源 with the new count. */
+  /** The library's sources or suggestions changed: draw the timeline again so its rows pick up their names, the star map's 新進來源 with the new count, and the side panel. */
   redrawTimeline(): void
   destroy(): void
 }
