@@ -44,6 +44,7 @@ DEFAULT_MODEL = "qwen3.8-flash"
 KINDS = {
     "transcript_meeting.txt": "messy",
     "chat_log.txt": "messy",
+    "transcript_committee.txt": "messy",  # SAI-420: three windows, self-written
     "loose_notes.md": "messy",
     "daily_notes.md": "messy",
     "finished_memo.md": "finished",
@@ -253,12 +254,15 @@ class ReplayRouter:
 
     def __init__(self, answers: list[dict[str, Any]]) -> None:
         self.providers: dict[str, Any] = {}
-        self._by_part = {int(str(a.get("phase", "")).split(":")[-1]): a for a in answers
-                         if str(a.get("phase", "")).startswith("window:")}
+        self._by_phase = {str(a.get("phase")): a for a in answers if not a.get("bad")}
 
     def generate_request(self, request, **kw):
-        part = int(re.search(r"PART (\d+) OF", request.prompt).group(1)) - 1
-        row = self._by_part[part]
+        if request.prompt.startswith("OUTLINE"):  # SAI-420 Arm B: the outline call, then one call per section
+            row = self._by_phase["outline"]
+        else:
+            part = int(re.search(r"PART (\d+) OF", request.prompt).group(1)) - 1
+            kind = "section" if "Section heading:" in request.prompt else "window"
+            row = self._by_phase[f"{kind}:{part}"]
         return SimpleNamespace(status="ok", text=row["text"], provider=kw.get("provider"),
                                model=row.get("answered_model"), usage=row.get("usage"),
                                latency_ms=row.get("latency_ms"))

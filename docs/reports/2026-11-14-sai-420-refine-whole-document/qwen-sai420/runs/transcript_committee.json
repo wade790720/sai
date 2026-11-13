@@ -1,0 +1,1863 @@
+{
+ "v": 2,
+ "id": "ref_949433bee6669a85",
+ "sources": [
+  {
+   "id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "content_hash": "92f257095222928f10f58cdd2d2545ddd360752b0f0c899de33bc78f11b034b4"
+  }
+ ],
+ "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+ "content_hash": "92f257095222928f10f58cdd2d2545ddd360752b0f0c899de33bc78f11b034b4",
+ "pipeline": "refine/2",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "chain": [
+  "qwen3.8-flash"
+ ],
+ "at": "2026-11-13T16:42:14+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "mode": "rebuild",
+ "override": false,
+ "structure": {
+  "source": {
+   "chars": 6840,
+   "body_chars": 6840,
+   "segments": 136,
+   "headings": 0,
+   "lists": 0,
+   "list_items": 0,
+   "tables": 0,
+   "table_rows": 0,
+   "sections_per_1k": 0.0,
+   "clear_structure": false
+  },
+  "draft": {
+   "headings": 8,
+   "lists": 5,
+   "list_items": 18,
+   "tables": 1,
+   "table_rows": 6
+  }
+ },
+ "carried": [],
+ "key_points": [],
+ "body": {
+  "sections": [
+   {
+    "heading": "會議開始與議程",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "主委文華宣布十月管委會開始，出席者包括美玲、志剛、總幹事阿德及旁聽的林太太，錄音獲得同意。 [1][2]",
+      "citations": [
+       1,
+       2
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "the quote is not in this document"
+     },
+     {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+       {
+        "text": "電梯",
+        "citations": [
+         3
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "管理費",
+        "citations": [
+         4
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "停車位",
+        "citations": [
+         5
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "回收室",
+        "citations": [
+         6
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "中秋活動收尾",
+        "citations": [
+         7
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "電梯汰換討論",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "B棟電梯上週停擺兩次，其中禮拜五那次有住戶被關約二十分鐘，七樓王伯伯受影響嚴重。廠商指稱控制板問題，該電梯已使用二十五年，零件多停產。 [8][9][10]",
+      "citations": [
+       8,
+       9,
+       10
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "the quote is not in this document"
+     },
+     {
+      "kind": "table",
+      "header_rows": 1,
+      "rows": [
+       {
+        "cells": [
+         "項目",
+         "舊廠商（現保養商）",
+         "新廠商"
+        ],
+        "citations": [
+         11
+        ],
+        "label": "INSUFFICIENT",
+        "reason": "the quote is not in this document"
+       },
+       {
+        "cells": [
+         "整台汰換報價",
+         "三百二十萬",
+         "兩百八十五萬"
+        ],
+        "citations": [
+         11
+        ],
+        "label": "INSUFFICIENT",
+        "reason": "the quote is not in this document"
+       },
+       {
+        "cells": [
+         "工期",
+         "六到八週",
+         "四週"
+        ],
+        "citations": [
+         11
+        ],
+        "label": "INSUFFICIENT",
+        "reason": "the quote is not in this document"
+       },
+       {
+        "cells": [
+         "保養年限",
+         "含五年",
+         "只含一年"
+        ],
+        "citations": [
+         12
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "後續保養費",
+         "無提及",
+         "一年後每月約六千"
+        ],
+        "citations": [
+         13
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "cells": [
+         "付款條件",
+         "簽約三成、完工六成、保固一成",
+         "簽約五成、完工五成、無保固款"
+        ],
+        "citations": [
+         14,
+         15
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "若選新廠商，四年額外保養費約二十八萬八，總價差縮小至六萬多。但新廠商在本區無案例，售後服務存疑；且無保固款使管委會缺乏籌碼。施工期間B棟住戶需走樓梯，對行動不便者影響大，新廠商較短工期為優點。 [16][17][18][19][20]",
+      "citations": [
+       16,
+       17,
+       18,
+       19,
+       20
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "管委會決定不預設立場推薦廠商，將製作包含報價、工期、保養年限、施工影響、付款條件五項的比較表，交由區權會決定。 [21][22]",
+      "citations": [
+       21,
+       22
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "財務狀況與資金來源",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "九月底公共基金為兩百一十二萬，不足以支付電梯汰換。依上次區權會口頭共識，需保留五十萬作為安全水位，惟尚未寫入規約，美玲將查證。 [23][24][25]",
+      "citations": [
+       23,
+       24,
+       25
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "figures not in the source text: 九月底公共, 五十萬作為安全"
+     },
+     {
+      "kind": "paragraph",
+      "text": "目前管理費每坪五十元，月收入約二十三萬，支出約二十一萬，每月僅剩兩萬可存入公共基金。若維持現狀，累積足夠資金需多年，無法解決B棟電梯急迫性。 [26][27][28]",
+      "citations": [
+       26,
+       27,
+       28
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "the quote is not in this document"
+     },
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "方案一：管理費調漲至每坪六十元，每月增加收入約四萬六，平均每戶月增三百元。",
+        "citations": [
+         29,
+         30
+        ],
+        "label": "INSUFFICIENT",
+        "reason": "the quote is not in this document"
+       },
+       {
+        "text": "方案二：不調管理費，進行一次性臨時分攤，平均每戶約出兩萬多，可能對部分住戶造成負擔。",
+        "citations": [
+         29,
+         31
+        ],
+        "label": "INSUFFICIENT",
+        "reason": "the quote is not in this document"
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "管委會不能借錢，故排除貸款選項。決定召開臨時區權會，提案包含上述兩種資金來源方案，並建議臨時分攤採三個月分期繳納。 [32][33][34]",
+      "citations": [
+       32,
+       33,
+       34
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "figures not in the source text: 三個月分期, 兩種資金來"
+     }
+    ]
+   },
+   {
+    "heading": "停車位與機車位管理",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "地下室共四十二個車位，登記抽籤者五十一戶，較上期多六戶（三戶新遷入、三戶補登記）。下期仍為兩年一抽。 [35][36]",
+      "citations": [
+       35,
+       36
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "the quote is not in this document"
+     },
+     {
+      "kind": "paragraph",
+      "text": "針對兩個柱子旁的窄車位，休旅車難以停放。志剛提議限制小車抽籤並降低租金至兩千元（原兩千五百元），以平衡公平性。主委認為方向可行，但需調查住戶意見後決定是否分開抽籤。 [37][38][39]",
+      "citations": [
+       37,
+       38,
+       39
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "the quote is not in this document"
+     },
+     {
+      "kind": "paragraph",
+      "text": "機車位畫線六十個，登記七十三台，超額十三台導致亂停。另有數台疑似廢棄車。決定張貼公告限期一個月，無人認領則依程序處理。 [40][41][42]",
+      "citations": [
+       40,
+       41,
+       42
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "figures not in the source text: 一個月, 十三台導致亂"
+     }
+    ]
+   },
+   {
+    "heading": "回收室改善措施",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "回收室排水孔堵塞致積水，高壓清洗報價四千五，決定直接執行。廚餘桶周邊果蠅問題，阿德將購買捕蚊燈與黏蟲紙處理。 [43][44][45]",
+      "citations": [
+       43,
+       44,
+       45
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "關於廚餘清运頻率，目前一天一次。改為一天兩次需每月增加三千成本。考量季節因素，決定明年五月天氣轉熱時再評估增加頻率，若本月仍臭則提前。 [46][47]",
+      "citations": [
+       46,
+       47
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "figures not in the source text: 一天, 一天, 一次, 三千成本, 五月天氣轉"
+     },
+     {
+      "kind": "paragraph",
+      "text": "為改善分類不清問題，將在門口張貼圖示說明垃圾車時間與分類規則，圖示由志剛女兒繪製。 [48][49]",
+      "citations": [
+       48,
+       49
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "中秋活動結算",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "中秋烤肉參與人數約一百二十人，总支出三萬六千八百元，預算三萬五千元，超支一千八百元。超支主因為肉品臨時加購，飲料退費抵銷部分金額。決定從活動零用金補足差額。 [50][51][52]",
+      "citations": [
+       50,
+       51,
+       52
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "the quote is not in this document"
+     },
+     {
+      "kind": "paragraph",
+      "text": "住戶反映煙味飄入A棟低樓層。明年擬將烤肉區移至中庭靠近停車場出入口處，離住家較遠，但需注意照明問題。 [53][54]",
+      "citations": [
+       53,
+       54
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "監視器與包裹管理",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "大門監視器損壞兩週未發現，導致包裹失竊案件無法辨識嫌疑人。單支更換費用三千二已處理。整套主機升級建議價六萬八，因電梯案優先，決定暫不更換，改由阿德每日人工巡檢畫面。 [55][56][57][58]",
+      "citations": [
+       55,
+       56,
+       57,
+       58
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "figures not in the source text: 三千二已處理, 兩週未發現, 六萬八"
+     },
+     {
+      "kind": "paragraph",
+      "text": "包裹放置空間不足，考慮設置包裹櫃。智慧型櫃約十五萬，簡易鎖架約兩萬。因經費有限，決定待電梯案處理完畢後再議，目前傾向簡易型。 [59][60][61]",
+      "citations": [
+       59,
+       60,
+       61
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "結論與待辦事項",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+       {
+        "text": "十一月九號開臨時區權會，本週五發通知，議題為電梯汰換及費用來源。",
+        "citations": [
+         62
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "阿德製作電梯廠商比較表（五項指標）。",
+        "citations": [
+         63
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "阿德本週發送窄車位問卷。",
+        "citations": [
+         64
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "阿德張貼機車位廢棄車處理公告，限期一個月。",
+        "citations": [
+         65
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "回收室排水孔清洗直接執行；廚餘加收視情況明年五月啟動。",
+        "citations": [
+         66
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "志剛協助取得回收分類圖。",
+        "citations": [
+         67
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "中秋超支一千八從零用金補。",
+        "citations": [
+         68
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "監視器主機暫不更換，改人工巡檢。",
+        "citations": [
+         69
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "包裹櫃待電梯案後再議。",
+        "citations": [
+         70
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+       {
+        "text": "林太太調查B棟行動不便住戶需求。",
+        "citations": [
+         71
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+       {
+        "text": "美玲查證安全水位五十萬是否寫入規約。",
+        "citations": [
+         72
+        ],
+        "label": "INSUFFICIENT",
+        "reason": "figures not in the source text: 五十萬是否寫入"
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "下次管委會定於十一月十六號（區權會後一週）。 [73]",
+      "citations": [
+       73
+      ],
+      "label": "INSUFFICIENT",
+      "reason": "figures not in the source text: 一週"
+     }
+    ]
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0001",
+   "text": "[00:00:02] 主委（文華）：好，時間差不多了，我們開始。今天是十月的管委會，出席的有我、美玲、志剛，還有總幹事阿德。林太太是住戶代表，今天也有來旁聽。錄音的部分大家同意嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "今天是十月的管委會，出席的有我、美玲、志剛，還有總幹事阿德。林太太是住戶代表，今天也有來旁聽",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0002",
+   "text": "[00:00:12] 美玲：同意。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0004",
+   "text": "[00:00:15] 主委（文華）：好。那今天其實事情蠻多的，我先講一下順序，電梯、管理費、停車位、回收室，然後中秋活動的收尾。阿德你那邊有什麼要先報告的嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "我先講一下順序，電梯",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0004",
+   "text": "[00:00:15] 主委（文華）：好。那今天其實事情蠻多的，我先講一下順序，電梯、管理費、停車位、回收室，然後中秋活動的收尾。阿德你那邊有什麼要先報告的嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "管理費",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0004",
+   "text": "[00:00:15] 主委（文華）：好。那今天其實事情蠻多的，我先講一下順序，電梯、管理費、停車位、回收室，然後中秋活動的收尾。阿德你那邊有什麼要先報告的嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "停車位",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0004",
+   "text": "[00:00:15] 主委（文華）：好。那今天其實事情蠻多的，我先講一下順序，電梯、管理費、停車位、回收室，然後中秋活動的收尾。阿德你那邊有什麼要先報告的嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "回收室",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0004",
+   "text": "[00:00:15] 主委（文華）：好。那今天其實事情蠻多的，我先講一下順序，電梯、管理費、停車位、回收室，然後中秋活動的收尾。阿德你那邊有什麼要先報告的嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "然後中秋活動的收尾",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0005",
+   "text": "[00:00:27] 總幹事（阿德）：有，我先講一個比較急的，就是B棟那台電梯上禮拜又停了兩次，一次是禮拜二早上，一次是禮拜五晚上，禮拜五那次有住戶被關在裡面大概二十分鐘，後來是保養廠商派人來才開的。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0006",
+   "text": "[00:00:45] 林太太：被關的是七樓的王伯伯，他年紀大了，出來的時候臉色很差，我覺得這個真的不能再拖了。",
+   "page": null,
+   "heading": null,
+   "quote": "被關的是七樓的王伯伯",
+   "ok": false,
+   "reason": "figures not in the source text: 七樓王伯伯, 二十五年, 二十分鐘, 五那次有住, 兩次"
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0008",
+   "text": "[00:00:57] 總幹事（阿德）：廠商說是控制板的問題，那台電梯是民國八十九年的，已經二十五年了，零件很多都停產，他們只能找拆機的零件來換。他說換一次控制板大概要八萬，可是不保證不會再壞。",
+   "page": null,
+   "heading": null,
+   "quote": "廠商說是控制板的問題，那台電梯是民國八十九年的，已經二十五年了",
+   "ok": false,
+   "reason": "figures not in the source text: 七樓王伯伯, 二十五年, 二十分鐘, 五那次有住, 兩次"
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0010",
+   "text": "[00:01:18] 總幹事（阿德）：汰換的話，我上個月有請兩家估價。一家是現在的保養廠商，整台汰換報價三百二十萬，工期大概六到八週。另一家是新的廠商，報價兩百八十五萬，工期他說四週，可是他們在我們這區沒有做過，我不太確定他們的售後服務。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0012",
+   "text": "[00:01:44] 總幹事（阿德）：對，差三十五萬。不過舊廠商的報價有含五年的保養，新廠商的只含一年，一年以後保養要另外簽，一個月大概六千。",
+   "page": null,
+   "heading": null,
+   "quote": "舊廠商的報價有含五年的保養，新廠商的只含一年",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0012",
+   "text": "[00:01:44] 總幹事（阿德）：對，差三十五萬。不過舊廠商的報價有含五年的保養，新廠商的只含一年，一年以後保養要另外簽，一個月大概六千。",
+   "page": null,
+   "heading": null,
+   "quote": "一年以後保養要另外簽，一個月大概六千",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0112",
+   "text": "[00:12:33] 志剛：分期的話，廠商的付款條件也要配合。舊廠商說簽約先付三成，完工付六成，保固期滿付一成。",
+   "page": null,
+   "heading": null,
+   "quote": "舊廠商說簽約先付三成，完工付六成，保固期滿付一成",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0115",
+   "text": "[00:12:55] 總幹事（阿德）：新廠商是簽約付五成，完工付五成，沒有保固款。",
+   "page": null,
+   "heading": null,
+   "quote": "新廠商是簽約付五成，完工付五成，沒有保固款",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0013",
+   "text": "[00:01:55] 志剛：一個月六千，那四年就是……二十八萬八。",
+   "page": null,
+   "heading": null,
+   "quote": "一個月六千，那四年就是……二十八萬八",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0014",
+   "text": "[00:02:00] 美玲：所以其實差不多啦，差六萬多而已。",
+   "page": null,
+   "heading": null,
+   "quote": "所以其實差不多啦，差六萬多而已",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 18,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0010",
+   "text": "[00:01:18] 總幹事（阿德）：汰換的話，我上個月有請兩家估價。一家是現在的保養廠商，整台汰換報價三百二十萬，工期大概六到八週。另一家是新的廠商，報價兩百八十五萬，工期他說四週，可是他們在我們這區沒有做過，我不太確定他們的售後服務。",
+   "page": null,
+   "heading": null,
+   "quote": "我不太確定他們的售後服務",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 19,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0116",
+   "text": "[00:13:00] 志剛：沒有保固款，那做壞了我們就沒有籌碼了。",
+   "page": null,
+   "heading": null,
+   "quote": "沒有保固款，那做壞了我們就沒有籌碼了",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 20,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0076",
+   "text": "[00:08:58] 美玲：那新廠商說四週，這個時候就是一個優點了。少一個月要走樓梯，差很多。",
+   "page": null,
+   "heading": null,
+   "quote": "少一個月要走樓梯，差很多",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 21,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0119",
+   "text": "[00:13:18] 總幹事（阿德）：好，報價、工期、保養年限、施工影響、付款條件，五項。",
+   "page": null,
+   "heading": null,
+   "quote": "報價、工期、保養年限、施工影響、付款條件，五項",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 22,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0133",
+   "text": "[00:15:15] 主委（文華）：好，那廠商的部分，管委會不給建議，就把比較表放出來，讓區權會決定。這樣大家可以接受嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "廠商的部分，管委會不給建議，就把比較表放出來，讓區權會決定",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 23,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0016",
+   "text": "[00:02:11] 美玲：公共基金九月底是兩百一十二萬。",
+   "page": null,
+   "heading": null,
+   "quote": "公共基金九月底是兩百一十二萬",
+   "ok": false,
+   "reason": "figures not in the source text: 九月底公共, 五十萬作為安全"
+  },
+  {
+   "n": 24,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0018",
+   "text": "[00:02:18] 美玲：不夠，差一百多萬。而且公共基金也不能全部用掉，萬一頂樓防水或水塔出問題，總要留一點。",
+   "page": null,
+   "heading": null,
+   "quote": "不夠，差一百多萬",
+   "ok": false,
+   "reason": "figures not in the source text: 九月底公共, 五十萬作為安全, 兩百一十二萬"
+  },
+  {
+   "n": 25,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0020",
+   "text": "[00:02:29] 美玲：對，上次區分所有權人會議有講過，要留五十萬當安全水位，不過那個好像沒有寫進規約，只是大家口頭同意。",
+   "page": null,
+   "heading": null,
+   "quote": "要留五十萬當安全水位，不過那個好像沒有寫進規約",
+   "ok": false,
+   "reason": "figures not in the source text: 九月底公共, 五十萬作為安全, 兩百一十二萬"
+  },
+  {
+   "n": 26,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0038",
+   "text": "[00:04:40] 美玲：對，我算過了。我們現在管理費是一坪五十元，全社區加起來每個月收大概二十三萬。支出的部分，保全跟清潔是最大的，一個月十六萬，再加上電費、保養、雜支，一個月大概二十一萬左右，所以每個月只剩兩萬左右可以存進公共基金。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 27,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0039",
+   "text": "[00:05:01] 志剛：一年才存二十四萬，那電梯要等好幾年。",
+   "page": null,
+   "heading": null,
+   "quote": "一年才存二十四萬，那電梯要等好幾年",
+   "ok": false,
+   "reason": "figures not in the source text: 二十一萬, 二十三萬, 五十元, 兩萬可存入公"
+  },
+  {
+   "n": 28,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0045",
+   "text": "[00:05:47] 主委（文華）：B棟的電梯等不了兩年。",
+   "page": null,
+   "heading": null,
+   "quote": "B棟的電梯等不了兩年",
+   "ok": false,
+   "reason": "figures not in the source text: 二十一萬, 二十三萬, 五十元, 兩萬可存入公"
+  },
+  {
+   "n": 29,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0040",
+   "text": "[00:05:05] 美玲：對，所以我有兩個方案。第一個是管理費從五十調到六十，一坪多十塊，這樣每個月多收四萬六左右。第二個是不調管理費，電梯的錢用一次性的臨時分攤，照坪數算，一戶平均大概要出兩萬多。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 30,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0043",
+   "text": "[00:05:37] 美玲：我們平均一戶是三十坪左右，所以一個月多三百。",
+   "page": null,
+   "heading": null,
+   "quote": "一個月多三百",
+   "ok": false,
+   "reason": "figures not in the source text: 一, 三百元, 六十元, 四萬六"
+  },
+  {
+   "n": 31,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0041",
+   "text": "[00:05:24] 林太太：兩萬多一次拿出來，有些老住戶可能會有困難。像我們那層的陳奶奶是一個人住，靠退休金在過。",
+   "page": null,
+   "heading": null,
+   "quote": "有些老住戶可能會有困難",
+   "ok": false,
+   "reason": "figures not in the source text: 一次性臨時, 二, 兩萬多"
+  },
+  {
+   "n": 32,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0046",
+   "text": "[00:05:50] 美玲：所以也可以兩個一起，就是先調管理費，然後不夠的部分再跟銀行……不對，管委會不能借錢。我收回。",
+   "page": null,
+   "heading": null,
+   "quote": "管委會不能借錢",
+   "ok": false,
+   "reason": "figures not in the source text: 三個月分期, 兩種資金來"
+  },
+  {
+   "n": 33,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0048",
+   "text": "[00:06:05] 主委（文華）：好，借錢先不考慮。那我們這樣，調管理費跟臨時分攤這兩個方案，都要在區分所有權人會議通過，我們管委會自己不能決定。所以今天先決定要不要開臨時會。",
+   "page": null,
+   "heading": null,
+   "quote": "調管理費跟臨時分攤這兩個方案，都要在區分所有權人會議通過",
+   "ok": false,
+   "reason": "figures not in the source text: 三個月分期, 兩種資金來"
+  },
+  {
+   "n": 34,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0128",
+   "text": "[00:14:43] 志剛：可是如果沒有一個建議，大家會吵很久。我覺得我們提一個建議版本，三個月分三期，讓大家投。",
+   "page": null,
+   "heading": null,
+   "quote": "我覺得我們提一個建議版本，三個月分三期",
+   "ok": false,
+   "reason": "figures not in the source text: 三個月分期, 兩種資金來"
+  },
+  {
+   "n": 35,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0022",
+   "text": "[00:02:50] 總幹事（阿德）：好，停車位的部分，我們地下室一共是四十二個車位，現在登記要抽的是五十一戶，比上一期多了六戶。上一期是兩年一抽，這一期也是兩年。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 36,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0024",
+   "text": "[00:03:06] 總幹事（阿德）：有三戶是新住戶，另外三戶是之前沒登記，這次說要登記。然後有一個問題是，有兩個車位是在柱子旁邊，比較窄，休旅車停不進去，上一期抽到的人一直在抱怨。",
+   "page": null,
+   "heading": null,
+   "quote": "有三戶是新住戶，另外三戶是之前沒登記",
+   "ok": false,
+   "reason": "figures not in the source text: 一抽, 三戶新遷入, 三戶補登記, 五十一戶, 兩年"
+  },
+  {
+   "n": 37,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0024",
+   "text": "[00:03:06] 總幹事（阿德）：有三戶是新住戶，另外三戶是之前沒登記，這次說要登記。然後有一個問題是，有兩個車位是在柱子旁邊，比較窄，休旅車停不進去，上一期抽到的人一直在抱怨。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 38,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0027",
+   "text": "[00:03:30] 志剛：可是租金可以算便宜一點啊，現在一個月是兩千五，窄的那兩個收兩千就好。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 39,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0029",
+   "text": "[00:03:41] 主委（文華）：好，那窄車位的方案，我覺得方向可以，但是要不要分開抽，我想再問一下住戶的意見。阿德你可以在群組先發一個問卷嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "要不要分開抽，我想再問一下住戶的意見",
+   "ok": false,
+   "reason": "figures not in the source text: 兩個柱子旁, 兩千五百元, 兩千元"
+  },
+  {
+   "n": 40,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0032",
+   "text": "[00:04:00] 總幹事（阿德）：對，上次消防局來有口頭提醒，還沒有開單，可是他說下次再看到就會開。機車位我們畫了六十個，但是登記的機車有七十三台。",
+   "page": null,
+   "heading": null,
+   "quote": "機車位我們畫了六十個，但是登記的機車有七十三台",
+   "ok": false,
+   "reason": "figures not in the source text: 一個月, 十三台導致亂"
+  },
+  {
+   "n": 41,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0034",
+   "text": "[00:04:16] 總幹事（阿德）：而且有幾台是很久沒動的，輪胎都沒氣了，我懷疑是廢棄車，或是已經搬走的住戶留下來的。",
+   "page": null,
+   "heading": null,
+   "quote": "我懷疑是廢棄車",
+   "ok": false,
+   "reason": "figures not in the source text: 一個月, 七十三台, 六十個, 十三台導致亂"
+  },
+  {
+   "n": 42,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0035",
+   "text": "[00:04:24] 主委（文華）：那先貼公告，限期一個月，沒有人認領的就照程序處理。這個阿德你處理。",
+   "page": null,
+   "heading": null,
+   "quote": "那先貼公告，限期一個月，沒有人認領的就照程序處理",
+   "ok": false,
+   "reason": "figures not in the source text: 七十三台, 六十個, 十三台導致亂"
+  },
+  {
+   "n": 43,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0058",
+   "text": "[00:07:05] 總幹事（阿德）：排水孔我已經叫水電來看了，他說是管子裡面卡了油垢，要用高壓清洗，報價四千五。",
+   "page": null,
+   "heading": null,
+   "quote": "要用高壓清洗，報價四千五",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 44,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0060",
+   "text": "[00:07:16] 主委（文華）：可以，四千五直接做，不用再估了。那廚餘的部分呢？",
+   "page": null,
+   "heading": null,
+   "quote": "四千五直接做",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 45,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0068",
+   "text": "[00:07:58] 總幹事（阿德）：果蠅的話，我先買捕蚊燈跟那個黏蟲紙放著，這個錢很少，我從零用金出。",
+   "page": null,
+   "heading": null,
+   "quote": "我先買捕蚊燈跟那個黏蟲紙放著",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 46,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0063",
+   "text": "[00:07:34] 總幹事（阿德）：我問過清潔公司，一天收兩次的話一個月要多三千。",
+   "page": null,
+   "heading": null,
+   "quote": "一天收兩次的話一個月要多三千",
+   "ok": false,
+   "reason": "figures not in the source text: 一天, 一天, 一次, 三千成本, 五月天氣轉"
+  },
+  {
+   "n": 47,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0065",
+   "text": "[00:07:45] 主委（文華）：嗯，這個我比較傾向明年五月再開始加，冬天應該還好。可是如果這個月還是很臭，就提前。這樣可以嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "這個我比較傾向明年五月再開始加",
+   "ok": false,
+   "reason": "figures not in the source text: 一天, 一天, 一次, 三千成本, 五月天氣轉"
+  },
+  {
+   "n": 48,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0070",
+   "text": "[00:08:11] 總幹事（阿德）：分類的部分，我想說在回收室門口貼一張圖，用畫的，比較清楚。然後垃圾車的時間也一起寫上去。",
+   "page": null,
+   "heading": null,
+   "quote": "在回收室門口貼一張圖",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 49,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0071",
+   "text": "[00:08:19] 志剛：圖可以請我女兒畫，她讀設計的。",
+   "page": null,
+   "heading": null,
+   "quote": "圖可以請我女兒畫",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 50,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0083",
+   "text": "[00:09:39] 美玲：對，中秋烤肉那天，來的住戶大概一百二十個人，比去年多。總支出是三萬六千八，預算是三萬五，所以超支了一千八。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 51,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0085",
+   "text": "[00:09:53] 美玲：主要是肉，那天人比預期多，阿德臨時又去買了一次，多了兩千多。可是飲料有剩，退了一些，所以最後是超支一千八。",
+   "page": null,
+   "heading": null,
+   "quote": null,
+   "ok": false,
+   "reason": "the quote is not in this document"
+  },
+  {
+   "n": 52,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0086",
+   "text": "[00:10:04] 主委（文華）：一千八還好，這個從活動的零用金補就好。大家有意見嗎？",
+   "page": null,
+   "heading": null,
+   "quote": "這個從活動的零用金補就好",
+   "ok": false,
+   "reason": "figures not in the source text: 一千八百元, 一百二十人, 三萬五千元, 三萬六千八百元, 參與人數約"
+  },
+  {
+   "n": 53,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0089",
+   "text": "[00:10:12] 林太太：那天大家都很開心，我覺得很值得。不過有住戶反應烤肉的煙飄到A棟低樓層，有幾戶窗戶沒關，衣服都是烤肉味。",
+   "page": null,
+   "heading": null,
+   "quote": "烤肉的煙飄到A棟低樓層",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 54,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0090",
+   "text": "[00:10:21] 主委（文華）：喔，這個明年要注意。明年烤肉區可以移到中庭的另一邊，靠近停車場出入口那邊，離住家比較遠。",
+   "page": null,
+   "heading": null,
+   "quote": "明年烤肉區可以移到中庭的另一邊",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 55,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0094",
+   "text": "[00:10:42] 主委（文華）：上個月有住戶的包裹在一樓被拿走，要調監視器，結果發現大門那支壞掉了，大概壞了兩個禮拜都沒人發現。",
+   "page": null,
+   "heading": null,
+   "quote": "結果發現大門那支壞掉了，大概壞了兩個禮拜都沒人發現",
+   "ok": false,
+   "reason": "figures not in the source text: 三千二已處理, 兩週未發現, 六萬八"
+  },
+  {
+   "n": 56,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0095",
+   "text": "[00:10:52] 總幹事（阿德）：那支是我疏忽，我們的主機只有顯示畫面，沒有壞掉的提醒。我已經請廠商換了，換一支是三千二。",
+   "page": null,
+   "heading": null,
+   "quote": "換一支是三千二",
+   "ok": false,
+   "reason": "figures not in the source text: 三千二已處理, 兩週未發現, 六萬八"
+  },
+  {
+   "n": 57,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0097",
+   "text": "[00:11:03] 總幹事（阿德）：還沒付，發票下禮拜來。另外廠商建議，整套主機也很舊了，可以換成有斷線提醒的，整套大概是六萬八。",
+   "page": null,
+   "heading": null,
+   "quote": "整套大概是六萬八",
+   "ok": false,
+   "reason": "figures not in the source text: 三千二已處理, 兩週未發現"
+  },
+  {
+   "n": 58,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0099",
+   "text": "[00:11:17] 主委（文華）：我也覺得先等。可是阿德你每天巡一次畫面，確認每一支都有影像，這個先用人工的方式補。",
+   "page": null,
+   "heading": null,
+   "quote": "我也覺得先等。可是阿德你每天巡一次畫面",
+   "ok": false,
+   "reason": "figures not in the source text: 三千二已處理, 兩週未發現, 六萬八"
+  },
+  {
+   "n": 59,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0104",
+   "text": "[00:11:50] 總幹事（阿德）：管理室裡面空間不大，一天大概有三四十件包裹，放不下。",
+   "page": null,
+   "heading": null,
+   "quote": "管理室裡面空間不大",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 60,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0106",
+   "text": "[00:12:00] 總幹事（阿德）：包裹櫃我查過，智慧型的一組大概十五萬，簡單的有鎖的層架大概兩萬。",
+   "page": null,
+   "heading": null,
+   "quote": "智慧型的一組大概十五萬，簡單的有鎖的層架大概兩萬",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 61,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0107",
+   "text": "[00:12:07] 主委（文華）：十五萬現在不可能。兩萬的那個可以考慮，可是也等電梯的事情處理完再說。",
+   "page": null,
+   "heading": null,
+   "quote": "十五萬現在不可能。兩萬的那個可以考慮，可是也等電梯的事情處理完再說",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 62,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第一，十一月九號開臨時區權會，這禮拜五發通知",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 63,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第二，電梯比較表我來做，五項",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 64,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第三，停車位窄車位的問卷這禮拜發",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 65,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第四，機車位貼公告，廢棄車限期一個月",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 66,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 67,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第六，回收分類的圖請志剛的女兒畫",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 68,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第七，中秋超支一千八從零用金補",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 69,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第八，監視器先人工巡，主機先不換",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 70,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0121",
+   "text": "[00:13:29] 總幹事（阿德）：好。第一，十一月九號開臨時區權會，這禮拜五發通知，議題是電梯汰換跟費用來源，管理費調到六十或是臨時分攤，兩個方案讓大家選。第二，電梯比較表我來做，五項。第三，停車位窄車位的問卷這禮拜發。第四，機車位貼公告，廢棄車限期一個月。第五，回收室排水孔高壓清洗四千五，直接做。廚餘加收明年五月再說，這個月還臭就提前。第六，回收分類的圖請志剛的女兒畫。第七，中秋超支一千八從零用金補。第八，監視器先人工巡，主機先不換。第九，包裹櫃等電梯之後再說。",
+   "page": null,
+   "heading": null,
+   "quote": "第九，包裹櫃等電梯之後再說",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 71,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0123",
+   "text": "[00:14:18] 總幹事（阿德）：對，第十，林太太去問B棟行動不便的住戶需要什麼幫忙。",
+   "page": null,
+   "heading": null,
+   "quote": "第十，林太太去問B棟行動不便的住戶需要什麼幫忙",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 72,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0126",
+   "text": "[00:14:31] 主委（文華）：好，十一，美玲查安全水位。那分攤的繳款期限跟分期，是要放進區權會的提案裡面，還是我們先決定？",
+   "page": null,
+   "heading": null,
+   "quote": "十一，美玲查安全水位",
+   "ok": false,
+   "reason": "figures not in the source text: 五十萬是否寫入"
+  },
+  {
+   "n": 73,
+   "source_id": "source.ingest.col_689a0677e5a928b2eb3f-0001",
+   "segment_id": "segment.0136",
+   "text": "[00:15:25] 主委（文華）：好，那下次管委會是十一月十六號，就是區權會之後一個禮拜。今天就到這裡，謝謝大家。",
+   "page": null,
+   "heading": null,
+   "quote": "下次管委會是十一月十六號",
+   "ok": false,
+   "reason": "figures not in the source text: 一週"
+  }
+ ],
+ "omitted": [
+  {
+   "segment_id": "segment.0003",
+   "text": "[00:00:13] 志剛：可以啊。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0007",
+   "text": "[00:00:53] 主委（文華）：對，這個我有聽說。阿德，廠商怎麼說？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0009",
+   "text": "[00:01:14] 志剛：八萬換一個不保證的東西，那不如直接汰換。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0011",
+   "text": "[00:01:40] 美玲：三百二十跟兩百八十五，差三十五萬欸。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0015",
+   "text": "[00:02:03] 主委（文華）：嗯，那這個我們等一下講到管理費的時候再一起看，因為錢要從哪裡來是個問題。我先問一下，公共基金現在多少？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0017",
+   "text": "[00:02:15] 主委（文華）：兩百一十二……那不夠。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0019",
+   "text": "[00:02:26] 志剛：之前不是說至少要留五十萬嗎？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0021",
+   "text": "[00:02:39] 主委（文華）：好，那這個我記一下，安全水位五十萬，要確認有沒有寫進規約。那我們先跳到停車位，因為停車位的抽籤下個月就要辦了，比較趕。阿德。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0023",
+   "text": "[00:03:03] 林太太：多六戶是因為有新搬進來的嗎？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0025",
+   "text": "[00:03:20] 志剛：那就讓那兩個位置只給小車抽啊，登記的時候寫車型。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0026",
+   "text": "[00:03:25] 主委（文華）：這樣會不會變成小車的人覺得不公平？他們抽到窄的機率變高。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0028",
+   "text": "[00:03:37] 美玲：收兩千的話，一年少收一萬二，這個還好。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0030",
+   "text": "[00:03:50] 總幹事（阿德）：可以，我這禮拜發。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0031",
+   "text": "[00:03:52] 林太太：還有一個是機車位，機車位現在也很亂，很多人停在走道上，消防檢查的時候會被開單。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0033",
+   "text": "[00:04:12] 志剛：多了十三台。那就是有人停在不是位置的地方。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0036",
+   "text": "[00:04:31] 總幹事（阿德）：好，貼公告，一個月。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0037",
+   "text": "[00:04:34] 主委（文華）：好，那我們回來講錢。美玲，管理費的部分你上次說要算一下。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0042",
+   "text": "[00:05:32] 主委（文華）：對，這個要考慮。那調到六十的話，一戶一個月大概多多少？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0044",
+   "text": "[00:05:41] 志剛：三百的話應該比較能接受吧，可是要存到夠換電梯，也要兩年多。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0047",
+   "text": "[00:05:58] 志剛：我記得規約好像沒有說不能，可是我們上一屆有問過律師，律師說風險很高，建議不要。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0049",
+   "text": "[00:06:18] 美玲：我覺得要開，而且要快。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0050",
+   "text": "[00:06:20] 志剛：同意開臨時會。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0051",
+   "text": "[00:06:22] 主委（文華）：好，那臨時區權會，阿德你看一下最快什麼時候可以開，法規是要提前十五天通知對吧？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0052",
+   "text": "[00:06:29] 總幹事（阿德）：對，十五天。我看一下……如果這禮拜五發通知，最快是十一月九號禮拜天。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0053",
+   "text": "[00:06:36] 主委（文華）：好，那就先抓十一月九號。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0054",
+   "text": "[00:06:39] 林太太：那開會的時候要讓大家知道兩家電梯廠商的差別，不然大家只會看價錢，選便宜的。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0055",
+   "text": "[00:06:46] 總幹事（阿德）：我可以做一張比較表，把報價、工期、保養年限都列上去。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0056",
+   "text": "[00:06:51] 主委（文華）：好，比較表阿德做。那我們先講回收室，回收室那個味道真的很誇張。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0057",
+   "text": "[00:06:57] 志剛：回收室我上禮拜去看，廚餘桶旁邊有很多果蠅，然後那個排水孔好像塞住了，地上一直有水。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0059",
+   "text": "[00:07:13] 美玲：四千五可以，這個直接做吧。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0061",
+   "text": "[00:07:21] 總幹事（阿德）：廚餘的話，清潔公司現在是一天收一次，晚上八點。可是很多人白天就丟了，所以白天放在那邊一整天，夏天就會臭。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0062",
+   "text": "[00:07:31] 林太太：可不可以改成一天收兩次？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0064",
+   "text": "[00:07:39] 志剛：三千還好吧。可是現在是十月，天氣開始變涼了，是不是明年夏天再加就好？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0066",
+   "text": "[00:07:53] 美玲：可以。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0067",
+   "text": "[00:07:54] 林太太：可以，可是那個果蠅真的要先處理。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0069",
+   "text": "[00:08:05] 主委（文華）：好。那回收的分類呢？我上次看到寶特瓶跟鐵鋁罐都丟在一起。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0072",
+   "text": "[00:08:22] 主委（文華）：那太好了，志剛你幫忙問一下。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0073",
+   "text": "[00:08:26] 林太太：主委，我可以插一句嗎？剛剛講電梯的時候我忘了說，B棟有住戶在問，電梯如果要換，施工那六到八週，大家要怎麼上下樓？像王伯伯住七樓，他每天要出門復健。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0074",
+   "text": "[00:08:40] 主委（文華）：對，這個很重要。阿德，施工期間有什麼辦法嗎？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0075",
+   "text": "[00:08:44] 總幹事（阿德）：B棟跟C棟一樓有通道，可是樓上沒有通。所以施工期間B棟的住戶只能走樓梯。我之前看別的社區，有的會請志工幫忙行動不便的住戶，或是有些人會先去住親戚家。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0077",
+   "text": "[00:09:04] 志剛：可是如果新廠商做不好，後面一直壞，那更麻煩。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0078",
+   "text": "[00:09:08] 主委（文華）：嗯，這個兩邊都有道理。那比較表上也把施工期間的影響寫上去，讓區權會的時候大家可以一起判斷。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0079",
+   "text": "[00:09:16] 總幹事（阿德）：好，我把工期跟施工期間的影響寫上去。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0080",
+   "text": "[00:09:20] 林太太：還有，B棟行動不便的住戶，我大概知道有五六戶，我可以先去問一下他們的狀況，看施工的時候需要什麼幫忙。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0081",
+   "text": "[00:09:28] 主委（文華）：那太好了，林太太謝謝你。那這個就麻煩你，下次開會跟我們說。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0082",
+   "text": "[00:09:34] 主委（文華）：好，那中秋活動的收尾。美玲你說有帳要報告。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0084",
+   "text": "[00:09:51] 志剛：超支在哪裡？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0087",
+   "text": "[00:10:09] 志剛：沒有。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0088",
+   "text": "[00:10:10] 美玲：沒有。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0091",
+   "text": "[00:10:30] 總幹事（阿德）：那邊比較空，可是晚上比較暗，要另外拉燈。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0092",
+   "text": "[00:10:34] 主委（文華）：好，明年再說，先記下來。那……還有一件事我差點忘了，監視器。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0093",
+   "text": "[00:10:40] 志剛：監視器怎麼了？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0096",
+   "text": "[00:11:01] 美玲：三千二已經付了嗎？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0098",
+   "text": "[00:11:12] 志剛：六萬八……今天電梯已經要花三百萬了，監視器能不能先等？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0100",
+   "text": "[00:11:24] 總幹事（阿德）：好，我每天早上交班的時候看一次。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0101",
+   "text": "[00:11:28] 林太太：那包裹的事情呢？那個住戶的東西有找回來嗎？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0102",
+   "text": "[00:11:32] 總幹事（阿德）：沒有，因為大門那支壞了，側門那支只拍到一個背影，看不出是誰。住戶有去報警，警察說會調附近的路口監視器，目前還沒有消息。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0103",
+   "text": "[00:11:44] 主委（文華）：好，那這個就等警察。以後包裹是不是都放到管理室裡面，不要放在一樓桌上？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0105",
+   "text": "[00:11:56] 美玲：可以買那種包裹櫃嗎？我看別的社區有。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0108",
+   "text": "[00:12:13] 志剛：同意，錢都要先留給電梯。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0109",
+   "text": "[00:12:17] 美玲：主委，回到電梯，我剛剛想到一件事。如果區權會決定用臨時分攤，那繳款期限要怎麼訂？太短的話大家會反彈。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0110",
+   "text": "[00:12:26] 主委（文華）：你覺得多久？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0111",
+   "text": "[00:12:28] 美玲：我覺得至少給三個月，而且可以分期，分三期，一個月繳一次。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0113",
+   "text": "[00:12:43] 美玲：三成的話就是九十六萬，公共基金扣掉安全水位五十萬，還有一百六十二萬，所以簽約那筆付得出來。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0114",
+   "text": "[00:12:52] 主委（文華）：那新廠商的付款條件呢？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0117",
+   "text": "[00:13:04] 美玲：而且五成就是一百四十二萬五，公共基金付得出來，可是付完就剩不到七十萬了，扣掉安全水位只剩十幾萬可以用。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0118",
+   "text": "[00:13:14] 主委（文華）：這個也要寫進比較表。阿德，付款條件也要列。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0120",
+   "text": "[00:13:24] 主委（文華）：對。那我們來整理一下今天的結論。阿德你幫我念一下你記的。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0122",
+   "text": "[00:14:15] 林太太：還有我去問B棟行動不便的住戶。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0124",
+   "text": "[00:14:23] 志剛：還有安全水位五十萬要確認有沒有寫進規約。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0125",
+   "text": "[00:14:27] 美玲：那個我來查，我去翻上一屆的會議紀錄。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0127",
+   "text": "[00:14:40] 美玲：我覺得放進提案，讓大家決定。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0129",
+   "text": "[00:14:51] 主委（文華）：好，那就提建議版本，三個月分三期。電梯廠商要選哪一家，管委會要不要也給建議？",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0130",
+   "text": "[00:14:58] 美玲：我是比較傾向舊廠商，因為有保固款跟五年保養。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0131",
+   "text": "[00:15:03] 志剛：我也傾向舊廠商，可是新廠商的四週工期對B棟的長輩真的很重要，我不想替大家決定。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0132",
+   "text": "[00:15:10] 林太太：我只是旁聽，不過我覺得B棟的住戶應該會想要快一點的。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0134",
+   "text": "[00:15:22] 美玲：可以。",
+   "page": null,
+   "heading": null
+  },
+  {
+   "segment_id": "segment.0135",
+   "text": "[00:15:23] 志剛：可以。",
+   "page": null,
+   "heading": null
+  }
+ ],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 0,
+  "sections": 8,
+  "blocks": 24,
+  "units": 42,
+  "key_points": 0,
+  "references": 73,
+  "omitted": 78,
+  "carried": 0,
+  "insufficient": 18
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "prompt_tokens": 7490,
+    "total_tokens": 13855,
+    "completion_tokens": 6365,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "text_tokens": 7490
+    }
+   },
+   "latency_ms": 85204.96749999438,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": true,
+  "call_timeout": 120.0
+ }
+}

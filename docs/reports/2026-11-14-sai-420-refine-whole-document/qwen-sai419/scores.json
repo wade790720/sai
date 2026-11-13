@@ -1,0 +1,70 @@
+{
+ "pipeline": "refine/2",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "mock": false,
+ "fixtures": {
+  "transcript_committee.txt": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 6840,
+    "body_chars": 6840,
+    "segments": 136,
+    "headings": 0,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 3,
+   "calls": 3,
+   "errors": [],
+   "input_tokens": 9406,
+   "output_tokens": 9707,
+   "seconds": 122.2,
+   "units": 65,
+   "key_point_count": 4,
+   "carried": 0,
+   "insufficient": 27,
+   "omitted": 31,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 12,
+     "lists": 5,
+     "list_items": 18,
+     "tables": 1,
+     "table_rows": 4
+    },
+    "markdown": {
+     "headings": 12,
+     "lists": 3,
+     "list_items": 18,
+     "tables": 1,
+     "table_rows": 4
+    }
+   },
+   "R2_key_points": {
+    "score": 2,
+    "count": 4,
+    "cited_ok": 4
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  }
+ }
+}

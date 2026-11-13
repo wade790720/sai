@@ -1,0 +1,170 @@
+[
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_b9e0ebf56a03bec84b48-0002",
+  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
+  "pipeline": "refine/2",
+  "provider": "qwen",
+  "phase": "outline",
+  "hash": "35be3f67762867b6",
+  "text": "{\n  \"sections\": [\n    {\n      \"heading\": \"開場與確認\",\n      \"segment_ids\": [\n        \"segment.0001\",\n        \"segment.0002\",\n        \"segment.0003\"\n      ]\n    },\n    {\n      \"heading\": \"工作室搬家評估\",\n      \"segment_ids\": [\n        \"segment.0004\",\n        \"segment.0005\",\n        \"segment.0006\",\n        \"segment.0007\",\n        \"segment.0008\",\n        \"segment.0009\",\n        \"segment.0010\",\n        \"segment.0011\",\n        \"segment.0012\",\n        \"segment.0013\",\n        \"segment.0014\",\n        \"segment.0015\",\n        \"segment.0016\",\n        \"segment.0017\",\n        \"segment.0018\",\n        \"segment.0019\",\n        \"segment.0020\",\n        \"segment.0021\",\n        \"segment.0022\",\n        \"segment.0023\",\n        \"segment.0024\",\n        \"segment.0025\",\n        \"segment.0026\",\n        \"segment.0027\",\n        \"segment.0028\",\n        \"segment.0029\",\n        \"segment.0030\"\n      ]\n    },\n    {\n      \"heading\": \"下一季課程調整\",\n      \"segment_ids\": [\n        \"segment.0031\",\n        \"segment.0032\",\n        \"segment.0033\",\n        \"segment.0034\",\n        \"segment.0035\",\n        \"segment.0036\",\n        \"segment.0037\",\n        \"segment.0038\",\n        \"segment.0039\",\n        \"segment.0040\",\n        \"segment.0041\",\n        \"segment.0042\",\n        \"segment.0043\",\n        \"segment.0044\",\n        \"segment.0045\",\n        \"segment.0046\",\n        \"segment.0047\",\n        \"segment.0048\",\n        \"segment.0049\",\n        \"segment.0050\"\n      ]\n    },\n    {\n      \"heading\": \"企業包班洽談\",\n      \"segment_ids\": [\n        \"segment.0051\",\n        \"segment.0052\",\n        \"segment.0053\",\n        \"segment.0054\",\n        \"segment.0055\",\n        \"segment.0056\",\n        \"segment.0057\",\n        \"segment.0058\",\n        \"segment.0059\",\n        \"segment.0060\",\n        \"segment.0061\",\n        \"segment.0062\",\n        \"segment.0063\",\n        \"segment.0064\",\n        \"segment.0065\",\n        \"segment.0066\",\n        \"segment.0067\",\n        \"segment.0068\",\n        \"segment.0069\",\n        \"segment.0070\",\n        \"segment.0071\",\n        \"segment.0072\",\n        \"segment.0073\",\n        \"segment.0074\",\n        \"segment.0075\",\n        \"segment.0076\"\n      ]\n    },\n    {\n      \"heading\": \"設備維護與後續\",\n      \"segment_ids\": [\n        \"segment.0077\",\n        \"segment.0078\",\n        \"segment.0079\",\n        \"segment.0080\",\n        \"segment.0081\",\n        \"segment.0082\",\n        \"segment.0083\",\n        \"segment.0084\",\n        \"segment.0085\"\n      ]\n    }\n  ]\n}",
+  "usage": {
+   "prompt_tokens": 4178,
+   "total_tokens": 5175,
+   "completion_tokens": 997,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "text_tokens": 4178
+   }
+  },
+  "latency_ms": 14249.434999997902,
+  "answered_model": "qwen3.8-flash",
+  "attempts": [
+   {
+    "model": "qwen3.8-flash",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T16:45:31+00:00"
+ },
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_b9e0ebf56a03bec84b48-0002",
+  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
+  "pipeline": "refine/2",
+  "provider": "qwen",
+  "phase": "section:0",
+  "hash": "9b0e108352792cbc",
+  "text": "{\n  \"key_points\": [\n    {\n      \"text\": \"本次會議主要討論工作室搬家及下一季課程是否加開。\",\n      \"citations\": [\n        {\n          \"segment_id\": \"segment.0001\",\n          \"quote\": \"今天主要是講那個工作室搬家的事情，還有下一季的課程要不要加開\"\n        }\n      ]\n    }\n  ],\n  \"sections\": [\n    {\n      \"heading\": \"開場與確認\",\n      \"continues\": false,\n      \"blocks\": [\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"主持人佩君宣布開始，說明今日議程為工作室搬家事宜及下一季課程加開問題，並確認大家聲音接收狀況。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0001\",\n              \"quote\": \"好，那我們開始吧，今天主要是講那個工作室搬家的事情，還有下一季的課程要不要加開。大家聲音有收到嗎？\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"list\",\n          \"ordered\": false,\n          \"items\": [\n            {\n              \"text\": \"阿哲表示可以聽到。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0002\",\n                  \"quote\": \"有有有，可以。\"\n                }\n              ]\n            },\n            {\n              \"text\": \"小穎起初有回音，調整喇叭後解決。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0003\",\n                  \"quote\": \"我這邊有一點回音，等一下，我把喇叭關小……好了。\"\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+  "usage": {
+   "prompt_tokens": 1133,
+   "total_tokens": 1555,
+   "completion_tokens": 422,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "text_tokens": 1133
+   }
+  },
+  "latency_ms": 6344.878900003096,
+  "answered_model": "qwen3.8-flash",
+  "attempts": [
+   {
+    "model": "qwen3.8-flash",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T16:45:37+00:00"
+ },
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_b9e0ebf56a03bec84b48-0002",
+  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
+  "pipeline": "refine/2",
+  "provider": "qwen",
+  "phase": "section:1",
+  "hash": "19d9e7d5fa3d88b0",
+  "text": "{\"key_points\": [{\"text\": \"主持人決定下週與房東協商租金漲幅，若談到四萬以內則傾向不搬。\", \"citations\": [{\"segment_id\": \"segment.0028\", \"quote\": \"我下禮拜去跟房東談看看能不能少漲一點\"}]}], \"sections\": [{\"heading\": \"工作室搬家評估\", \"continues\": false, \"blocks\": [{\"kind\": \"paragraph\", \"text\": \"目前空間租約至明年三月底，房東要求續約租金從每個月三萬八漲到四萬五，漲了七千。\", \"citations\": [{\"segment_id\": \"segment.0004\", \"quote\": \"我們現在這個空間租約是到明年三月底\"}, {\"segment_id\": \"segment.0004\", \"quote\": \"租金要從每個月三萬八漲到四萬五\"}, {\"segment_id\": \"segment.0004\", \"quote\": \"就是漲了七千\"}]}, {\"kind\": \"paragraph\", \"text\": \"阿哲計算一年增加八萬四。\", \"citations\": [{\"segment_id\": \"segment.0005\", \"quote\": \"那一年就是八萬四欸\"}, {\"segment_id\": \"segment.0006\", \"quote\": \"對，八萬四\"}]}, {\"kind\": \"table\", \"header_rows\": 1, \"rows\": [{\"cells\": [\"選項\", \"地點/狀態\", \"坪數\", \"租金/費用\", \"主要問題\"], \"citations\": []}, {\"cells\": [\"續約\", \"現址\", \"二十五坪\", \"四萬五\", \"漲價七千\"], \"citations\": [{\"segment_id\": \"segment.0004\", \"quote\": \"租金要從每個月三萬八漲到四萬五\"}, {\"segment_id\": \"segment.0008\", \"quote\": \"現在是二十五坪\"}]}, {\"cells\": [\"搬家 A\", \"大安二樓\", \"二十八坪\", \"四萬二\", \"無電梯、窯重一百一十公斤、長輩學員不便\"], \"citations\": [{\"segment_id\": \"segment.0006\", \"quote\": \"一個是在大安那邊，二樓，大概二十八坪，租金開四萬二，但是沒有電梯\"}, {\"segment_id\": \"segment.0014\", \"quote\": \"那個窯差不多一百一十公斤\"}, {\"segment_id\": \"segment.0017\", \"quote\": \"週三那班現在是十二個人，裡面有，嗯，我記得有四五個膝蓋不太好的\"}]}, {\"cells\": [\"搬家 B\", \"中山一樓\", \"二十二坪\", \"三萬六 + 拉線一萬二起跳\", \"需另拉電線、旁邊施工至明年底\"], \"citations\": [{\"segment_id\": \"segment.0006\", \"quote\": \"另一個是在中山，一樓，比較小，二十二坪，租金三萬六\"}, {\"segment_id\": \"segment.0012\", \"quote\": \"水電師傅估是一萬二左右\"}, {\"segment_id\": \"segment.0020\", \"quote\": \"預計到明年年底\"}]}]}, {\"kind\": \"list\", \"ordered\": false, \"items\": [{\"text\": \"陶藝窯需二百二十伏特專用迴路，中山房源需另外拉線且房東不出費用。\", \"citations\": [{\"segment_id\": \"segment.0010\", \"quote\": \"我們那台窯要二百二十伏特的專用迴路\"}, {\"segment_id\": \"segment.0010\", \"quote\": \"房東說要另外拉線，費用他不出\"}]}, {\"text\": \"大安房源原有二百二十伏特電力，但無電梯導致搬運困難。\", \"citations\": [{\"segment_id\": \"segment.0014\", \"quote\": \"大安那間本來就有二百二十\"}, {\"segment_id\": \"segment.0014\", \"quote\": \"問題是沒有電梯，窯要搬上去很麻煩\"}]}, {\"text\": \"週三班級多為退休學員，部分膝蓋不好，樓梯可能造成不便。\", \"citations\": [{\"segment_id\": \"segment.0016\", \"quote\": \"有些長輩學員走樓梯會不會不方便？\"}, {\"segment_id\": \"segment.0017\", \"quote\": \"週三那班現在是十二個人，裡面有，嗯，我記得有四五個膝蓋不太好的\"}]}, {\"text\": \"中山房源旁捷運工程預計持續至明年年底，影響白天兩班課程噪音。\", \"citations\": [{\"segment_id\": \"segment.0020\", \"quote\": \"是捷運的什麼工程，預計到明年年底\"}, {\"segment_id\": \"segment.0023\", \"quote\": \"白天的課就慘了。我們白天有兩班\"}]}, {\"text\": \"搬家本身需花費五六萬以上（不含上次木作裝潢），涉及搬運窯、層架及釉料。\", \"citations\": [{\"segment_id\": \"segment.0027\", \"quote\": \"可是至少也要五六萬吧，搬窯、搬層架、還有那些釉料要小心搬\"}]}]}, {\"kind\": \"paragraph\", \"text\": \"主持人暫緩決定，計畫下週與房東協商降低漲幅；若租金能談至四萬以內，傾向選擇不搬。\", \"citations\": [{\"segment_id\": \"segment.0028\", \"quote\": \"好，這個我們先不決定，我下禮拜去跟房東談看看能不能少漲一點\"}, {\"segment_id\": \"segment.0028\", \"quote\": \"如果能談到四萬以內，我傾向不搬\"}]}]}]}",
+  "usage": {
+   "prompt_tokens": 2315,
+   "total_tokens": 3553,
+   "completion_tokens": 1238,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "text_tokens": 2315
+   }
+  },
+  "latency_ms": 17444.54720000067,
+  "answered_model": "qwen3.8-flash",
+  "attempts": [
+   {
+    "model": "qwen3.8-flash",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T16:45:54+00:00"
+ },
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_b9e0ebf56a03bec84b48-0002",
+  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
+  "pipeline": "refine/2",
+  "provider": "qwen",
+  "phase": "section:2",
+  "hash": "09e3b00079fd1fa1",
+  "text": "{\n  \"key_points\": [\n    {\n      \"text\": \"親子班候補九個，加開需第二老師或調人數，學費調整與搬家連動，材料費拆分方案待下次定案。\",\n      \"citations\": [\n        {\n          \"segment_id\": \"segment.0040\",\n          \"quote\": \"親子班候補九個，要加開需要第二個老師，人數拉到十個空間不夠\"\n        },\n        {\n          \"segment_id\": \"segment.0050\",\n          \"quote\": \"這個我們下次開會再定案\"\n        }\n      ]\n    }\n  ],\n  \"sections\": [\n    {\n      \"heading\": \"下一季課程調整\",\n      \"continues\": false,\n      \"blocks\": [\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"這一季開了六班，總共報名六十一個人，候補十七個；候補最多的是週六早上的親子班，有九個。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0032\",\n              \"quote\": \"這一季我們開了六班，總共報名是六十一個人，然後候補的有十七個。候補最多的是週六早上的親子班，候補了九個\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"阿哲認為九個候補可以加開，但小穎指出週六早上只有她一位老師，且下午已有一班，再加一班可能無法負荷。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0033\",\n              \"quote\": \"九個喔，那真的可以加開\"\n            },\n            {\n              \"segment_id\": \"segment.0034\",\n              \"quote\": \"可是週六早上要加開的話，老師只有我一個，我週六下午已經有一班了，再加一班早上的我可能會死掉\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"佩君提議找兼職老師怡安，但小穎說怡安明年二月出國唸書；佩君又問能否將親子班人數從八個拉到十個，小穎表示十個小朋友加十個家長空間會很擠，若搬去中山那間更小就更不可能。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0036\",\n              \"quote\": \"怡安她說她明年要出國唸書，二月就走了\"\n            },\n            {\n              \"segment_id\": \"segment.0037\",\n              \"quote\": \"有沒有可能把人數從八個拉到十個？就是一班多收兩個\"\n            },\n            {\n              \"segment_id\": \"segment.0038\",\n              \"quote\": \"十個小朋友加上十個家長，空間會很擠。而且如果搬去中山那間更小，就更不可能\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"阿哲指出此事與搬家有關，佩君確認兩件事連在一起並記錄：親子班候補九個，加開需第二個老師，人數拉到十個空間不夠。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0039\",\n              \"quote\": \"這個又跟搬家有關了\"\n            },\n            {\n              \"segment_id\": \"segment.0040\",\n              \"quote\": \"對，所以兩件事是連在一起的。好，那我先記：親子班候補九個，要加開需要第二個老師，人數拉到十個空間不夠\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"阿哲建議詢問曾在鶯歌工作室教學的學弟是否願意來台北，佩君請他幫忙問，並告知目前兼職老師時薪為八百。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0041\",\n              \"quote\": \"我這邊可以問一下我學弟，他之前在鶯歌那邊的工作室教過，可是他不知道願不願意來台北\"\n            },\n            {\n              \"segment_id\": \"segment.0042\",\n              \"quote\": \"好，那阿哲你幫忙問。時薪的部分我們現在給兼職老師是八百，你可以先跟他講這個數字\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"小穎提出學費自開幕以來未調漲，一期八堂課為六千四（一堂八百），但土與釉料這一年漲了約兩成。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0044\",\n              \"quote\": \"學費要不要調？我們從開幕到現在都沒調過，一期八堂課是六千四\"\n            },\n            {\n              \"segment_id\": \"segment.0045\",\n              \"quote\": \"六千四……那一堂就是八百\"\n            },\n            {\n              \"segment_id\": \"segment.0046\",\n              \"quote\": \"土跟釉料這一年漲了大概兩成\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"佩君擔心同時漲學費又搬家會讓舊學員觀感不好，阿哲建議先只漲材料費、拆出來另外收而學費不動。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0047\",\n              \"quote\": \"可是如果我們同時漲學費又搬家，舊學員可能會覺得……嗯，觀感不好\"\n            },\n            {\n              \"segment_id\": \"segment.0048\",\n              \"quote\": \"可以先漲材料費就好，學費不動？就是把材料費拆出來另外收\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"小穎計算拆出材料費後一期大概多收五百（一人八堂課用掉五公斤土，加上釉料與燒窯電費），佩君認為可接受，決定下次開會再定案。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0049\",\n              \"quote\": \"拆出來的話一期大概多收五百吧，我算過，一個人八堂課大概用掉五公斤土，加上釉料跟燒窯的電\"\n            },\n            {\n              \"segment_id\": \"segment.0050\",\n              \"quote\": \"五百……嗯，我覺得可以接受。那這個我們下次開會再定案\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+  "usage": {
+   "prompt_tokens": 1942,
+   "total_tokens": 3517,
+   "completion_tokens": 1575,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "text_tokens": 1942
+   }
+  },
+  "latency_ms": 12389.50240000122,
+  "answered_model": "qwen3.8-flash",
+  "attempts": [
+   {
+    "model": "qwen3.8-flash",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T16:46:07+00:00"
+ },
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_b9e0ebf56a03bec84b48-0002",
+  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
+  "pipeline": "refine/2",
+  "provider": "qwen",
+  "phase": "section:3",
+  "hash": "ee51228b4e8946da",
+  "text": "{\"key_points\": [{\"text\": \"企業包班洽談結果為十二月第二個禮拜五下午，二十人，手捏體驗，一人一千六，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。\", \"citations\": [{\"segment_id\": \"segment.0073\", \"quote\": \"十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人\"}]}], \"sections\": [{\"heading\": \"企業包班洽談\", \"continues\": false, \"blocks\": [{\"kind\": \"paragraph\", \"text\": \"小穎提到上個月那家設計公司回信了，他們要訂十二月第二個禮拜五下午，二十個人，三個小時，並詢問一個人報價多少。\", \"citations\": [{\"segment_id\": \"segment.0051\", \"quote\": \"上個月那個企業包班，就是那家設計公司說要來做員工活動的，他們回信了\"}, {\"segment_id\": \"segment.0053\", \"quote\": \"他們要訂十二月第二個禮拜五下午，二十個人，三個小時。問我們一個人報價多少\"}]}, {\"kind\": \"paragraph\", \"text\": \"阿哲指出空間最多一次塞十六個，拉胚機只有八台；小穎建議改為手捏，桌子併起來二十個人應該可以，但會比較擠。\", \"citations\": [{\"segment_id\": \"segment.0054\", \"quote\": \"二十個人……我們空間最多一次塞十六個吧？拉胚機只有八台\"}, {\"segment_id\": \"segment.0055\", \"quote\": \"所以我想說不要做拉胚，做手捏就好。手捏的話桌子併起來，二十個人應該可以，就是會比較擠\"}]}, {\"kind\": \"paragraph\", \"text\": \"小穎說明手捏大概一個人一公斤，做一個杯子加一個小盤子，燒好以後兩到三週寄給他們，寄送費用由對方出。\", \"citations\": [{\"segment_id\": \"segment.0057\", \"quote\": \"手捏大概一個人一公斤，做一個杯子加一個小盤子。燒好以後兩到三週寄給他們，寄送他們出\"}]}, {\"kind\": \"paragraph\", \"text\": \"阿哲補充燒窯的話二十個人的作品大概要分兩窯，因為窯一次放不了那麼多。\", \"citations\": [{\"segment_id\": \"segment.0058\", \"quote\": \"燒窯的話二十個人的作品，大概要分兩窯，因為我們那台窯一次放不了那麼多\"}]}, {\"kind\": \"paragraph\", \"text\": \"關於報價，小穎查過別家手捏體驗約一千二到一千八，散客是一千五，企業想報一千六因為要兩個老師帶（阿哲與小穎）。\", \"citations\": [{\"segment_id\": \"segment.0060\", \"quote\": \"我查了一下別家，手捏體驗大概一個人一千二到一千八。我們之前散客的手捏體驗是一千五。企業的話我想報一千六，因為要兩個老師帶\"}, {\"segment_id\": \"segment.0061\", \"quote\": \"兩個老師是我跟妳？\"}, {\"segment_id\": \"segment.0062\", \"quote\": \"對，那天下午剛好沒課\"}]}, {\"kind\": \"paragraph\", \"text\": \"佩君計算一千六乘二十是三萬二，扣除成本後認為可行，並確認需開發票。小穎表示客戶要求三聯式發票。\", \"citations\": [{\"segment_id\": \"segment.0063\", \"quote\": \"一千六乘二十就是三萬二。扣掉土、釉、電、還有兩個人三小時……我覺得可以。不過要不要開發票？企業一定會要發票\"}, {\"segment_id\": \"segment.0064\", \"quote\": \"他們有說要三聯式\"}]}, {\"kind\": \"list\", \"ordered\": false, \"items\": [{\"text\": \"佩君負責處理發票事宜，因公司有統編。\", \"citations\": [{\"segment_id\": \"segment.0065\", \"quote\": \"那這個我來處理，我們有統編\"}]}, {\"text\": \"訂金要先收一半，即一萬六。\", \"citations\": [{\"segment_id\": \"segment.0065\", \"quote\": \"然後訂金要先收，收一半，一萬六\"}]}, {\"text\": \"阿哲提醒上次社區大學案例因未寫合約導致人數與金額減半，這次需寫明人數以二十人計費，少於二十人照二十人收。\", \"citations\": [{\"segment_id\": \"segment.0066\", \"quote\": \"上次那個社區大學的就是沒寫，最後人數少了一半，錢也少了一半\"}, {\"segment_id\": \"segment.0067\", \"quote\": \"這次要寫：人數以二十人計費，少於二十人照二十人收\"}]}, {\"text\": \"若多於二十人，最多二十二個（受空間限制），多的照一千六加收。\", \"citations\": [{\"segment_id\": \"segment.0069\", \"quote\": \"最多二十二個，因為空間只有這樣。多的照一千六加收\"}]}]}, {\"kind\": \"paragraph\", \"text\": \"阿哲擔心企業班當天窯需空出來以免卡到週四班重燒批次，但小穎指出重燒本月完成而企業班在十二月，時間不衝突。\", \"citations\": [{\"segment_id\": \"segment.0070\", \"quote\": \"企業班那天我們的窯要先空出來，不然週四班重燒那批也要燒，會卡到\"}, {\"segment_id\": \"segment.0071\", \"quote\": \"重燒那批這個月就燒完了吧？企業班是十二月\"}, {\"segment_id\": \"segment.0072\", \"quote\": \"喔對，時間不會撞。那沒問題\"}]}, {\"kind\": \"paragraph\", \"text\": \"佩君整理結論：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎將於今晚回信。\", \"citations\": [{\"segment_id\": \"segment.0073\", \"quote\": \"好，那企業班我整理一下：十二月第二個禮拜五下午，二十人，手捏，一人一千六，兩個老師，收訂金一萬六，開三聯式發票，合約寫最低二十人、最多二十二人。小穎妳回信給他們\"}, {\"segment_id\": \"segment.0074\", \"quote\": \"好，我今天晚上回\"}]}, {\"kind\": \"paragraph\", \"text\": \"阿哲認為若做得好可多接企業班因其比散客穩定；佩君同意此方向但需視時間而定，決定先做這一次看看。\", \"citations\": [{\"segment_id\": \"segment.0075\", \"quote\": \"如果企業班做得好，以後可以多接一點，這個比散客穩定\"}, {\"segment_id\": \"segment.0076\", \"quote\": \"對，這個方向我也想過，可是要看我們的時間。先做這一次看看\"}]}]}]}",
+  "usage": {
+   "prompt_tokens": 2174,
+   "total_tokens": 3781,
+   "completion_tokens": 1607,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "text_tokens": 2174
+   }
+  },
+  "latency_ms": 21749.01640000462,
+  "answered_model": "qwen3.8-flash",
+  "attempts": [
+   {
+    "model": "qwen3.8-flash",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T16:46:29+00:00"
+ },
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_b9e0ebf56a03bec84b48-0002",
+  "content_hash": "ee69771994a0f270a2d30e0cf2204a237459668e5f301256e1d37452dd918bc0",
+  "pipeline": "refine/2",
+  "provider": "qwen",
+  "phase": "section:4",
+  "hash": "9ccd5bb24103c58d",
+  "text": "{\n  \"key_points\": [\n    {\n      \"text\": \"窯溫控器異常導致釉面起泡，決定免費重燒並由廠商下週二檢修。\",\n      \"citations\": [\n        {\n          \"segment_id\": \"segment.0078\",\n          \"quote\": \"那個窯的溫控器最近怪怪的\"\n        },\n        {\n          \"segment_id\": \"segment.0080\",\n          \"quote\": \"免費幫他們重燒\"\n        }\n      ]\n    }\n  ],\n  \"sections\": [\n    {\n      \"heading\": \"設備維護與後續\",\n      \"continues\": false,\n      \"blocks\": [\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"阿哲指出窯的溫控器最近狀況異常，上禮拜燒的那一窯有一半釉面起泡，懷疑是溫控器問題，已約廠商下禮拜二來檢查。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0078\",\n              \"quote\": \"那個窯的溫控器最近怪怪的，上禮拜燒的那一窯有一半釉面起泡。我想說是不是溫控器的問題，我已經跟廠商約了下禮拜二來看。\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"小穎確認起泡作品屬於週四班後，阿哲認為應通知學員並免費重燒；主持人佩君同意費用由機構吸收，請小穎在群組說明。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0079\",\n              \"quote\": \"起泡那批是週四班的作品對不對？要不要跟學員說一聲？\"\n            },\n            {\n              \"segment_id\": \"segment.0080\",\n              \"quote\": \"要，我覺得要講，然後免費幫他們重燒。\"\n            },\n            {\n              \"segment_id\": \"segment.0081\",\n              \"quote\": \"好，這個沒問題，重燒的費用我們吸收。小穎你幫忙在群組講一下。\"\n            }\n          ]\n        },\n        {\n          \"kind\": \"list\",\n          \"ordered\": true,\n          \"items\": [\n            {\n              \"text\": \"主持人（佩君）去跟房東談租金，目標四萬以內。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0083\",\n                  \"quote\": \"一，我去跟房東談租金，目標四萬以內。\"\n                }\n              ]\n            },\n            {\n              \"text\": \"阿哲詢問學弟能否擔任兼職老師，時薪八百。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0083\",\n                  \"quote\": \"二，阿哲問學弟能不能來當兼職老師，時薪八百。\"\n                }\n              ]\n            },\n            {\n              \"text\": \"阿哲約窯的廠商下禮拜二來看溫控器。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0083\",\n                  \"quote\": \"三，阿哲約窯的廠商下禮拜二來看溫控器。\"\n                }\n              ]\n            },\n            {\n              \"text\": \"小穎在群組向週四班說明起泡事宜及免費重燒安排。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0083\",\n                  \"quote\": \"四，小穎在群組跟週四班說明起泡的事，免費重燒。\"\n                }\n              ]\n            },\n            {\n              \"text\": \"小穎回信給設計公司，報企業班。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0083\",\n                  \"quote\": \"五，小穎回信給設計公司，報企業班。\"\n                }\n              ]\n            },\n            {\n              \"text\": \"材料費拆出來的事下次開會定案。\",\n              \"citations\": [\n                {\n                  \"segment_id\": \"segment.0083\",\n                  \"quote\": \"六，材料費拆出來的事下次開會定案。\"\n                }\n              ]\n            }\n          ]\n        },\n        {\n          \"kind\": \"paragraph\",\n          \"text\": \"下次會議時間為兩個禮拜後同一個時間。\",\n          \"citations\": [\n            {\n              \"segment_id\": \"segment.0083\",\n              \"quote\": \"下次開會是兩個禮拜後同一個時間。\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+  "usage": {
+   "prompt_tokens": 1456,
+   "total_tokens": 2558,
+   "completion_tokens": 1102,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "text_tokens": 1456
+   }
+  },
+  "latency_ms": 14827.62399999774,
+  "answered_model": "qwen3.8-flash",
+  "attempts": [
+   {
+    "model": "qwen3.8-flash",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T16:46:44+00:00"
+ }
+]
