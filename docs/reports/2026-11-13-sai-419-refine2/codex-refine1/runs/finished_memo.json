@@ -1,0 +1,894 @@
+{
+ "v": 1,
+ "id": "ref_f75d5500b0e3f936",
+ "sources": [
+  {
+   "id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "content_hash": "5c0c1fced075aa11c3d1b382d1cdd532b1e37c421a96c9614ae7fa812dc0ef4e"
+  }
+ ],
+ "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+ "content_hash": "5c0c1fced075aa11c3d1b382d1cdd532b1e37c421a96c9614ae7fa812dc0ef4e",
+ "pipeline": "refine/1",
+ "provider": "codex_subscription",
+ "model": "gpt-6.1-sol",
+ "chain": [
+  "gpt-6.1-sol"
+ ],
+ "at": "2026-11-13T15:19:50+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "body": {
+  "paragraphs": [
+   {
+    "text": "這份備忘整理了過去三個月的討論，以及 9 月做的客人問卷，只回答一個問題：書店接下來三年要靠什麼活下去。 [1][2]",
+    "citations": [
+     1,
+     2
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一個問題, 三年要靠, 什麼活下去"
+   },
+   {
+    "text": "我們建議在 2027 年 1 月推出「選書會員」。會員每月付 450 元，每月收到一本店主選的書和一張手寫選書卡，目標是第一年 180 位會員。門市照常營業，活動照常舉辦，會員讓選書能力直接成為收入，也讓熟客每個月想到我們。 [3]",
+    "citations": [
+     3
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "理由有三個：門市營收連續三年下滑，靠更多活動已經救不回來；熟客最常說「你們選的書不會讓我失望」；會員制讓現金流可以預測，對進貨和排班都有幫助。其中最重要的是熟客是否因為選書而來，否則會員制就只是另一種折扣，不值得做。 [4][5][6]",
+    "citations": [
+     4,
+     5,
+     6
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一種折扣, 三個"
+   },
+   {
+    "text": "我們也考慮過縮小店面，或改成以咖啡和餐點為主、書為輔。縮小店面能省下每月約四成的租金，但會減少書架和選書空間，削弱我們唯一的強項。改成咖啡店需要另外請人、申請執照，而且附近已經有三家咖啡店。兩條路都比會員制花更多錢，也離我們想做的事更遠。 [7][8][9]",
+    "citations": [
+     7,
+     8,
+     9
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一的強項, 三家咖啡店, 兩條路都比"
+   },
+   {
+    "text": "營收數字來自我們自己的帳：2023 年門市營收 412 萬元、活動營收 38 萬元，合計 450 萬元；2024 年門市營收 377 萬元、活動營收 51 萬元，合計 428 萬元；2025 年門市營收 341 萬元、活動營收 56 萬元，合計 397 萬元。 [10][11][12]",
+    "citations": [
+     10,
+     11,
+     12
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 2023年門市營, 2024年門市營, 2025年門市營, 341, 377"
+   },
+   {
+    "text": "門市營收三年少了 71 萬元，活動營收增加了 18 萬元，但補不回門市的缺口。活動越多，合夥人花在選書和陪客人聊天的時間就越少，而那正是客人喜歡我們的原因。因此不建議再增加活動場次，維持現在每月四場就好。 [13][14]",
+    "citations": [
+     13,
+     14
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 四場就好"
+   },
+   {
+    "text": "看過帳後，我們認為門市營收下滑主要有兩個原因：網路書店的折扣越來越深，以及附近辦公大樓在 2024 年搬走了兩家公司，午休時間的路過客人明顯變少。前者無法改變，後者短期內也不會回來，都不是多辦活動能解決的。 [15][16]",
+    "citations": [
+     15,
+     16
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 兩個原因"
+   },
+   {
+    "text": "我們在 2026 年 9 月請 212 位結帳的客人回答「你今天為什麼來？」想看店主推薦的有 87 人，占 41%；路過的有 64 人，占 30%；參加活動的有 38 人，占 18%；找特定的書的有 23 人，占 11%。 [17][18]",
+    "citations": [
+     17,
+     18
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11%, 18%, 23人, 30%, 38人"
+   },
+   {
+    "text": "四成的客人是為了推薦而來，找特定書的客人只有一成，這部分我們本來就打不過網路書店。問卷只問了一個月，樣本只有結帳的客人，沒有包含沒買書就離開的人，因此比例只能當方向，不能當精確的數字。 [19][20][21]",
+    "citations": [
+     19,
+     20,
+     21
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一個月"
+   },
+   {
+    "text": "問卷的開放回答請客人寫一句對書店的話，最常出現的詞是「推薦」「卡片」和「聊天」。有十幾位客人提到店裡的手寫推薦卡，說會拍照留下來，這也是把手寫選書卡放進會員方案的原因。 [22][23]",
+    "citations": [
+     22,
+     23
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 十幾位客人"
+   },
+   {
+    "text": "會員每月拿到一本由三位合夥人輪流選的書，以及一張說明為什麼選這本、適合怎麼讀的手寫選書卡；另有門市購書九折，以及每季一次會員限定的讀書會。 [24][25][26][27]",
+    "citations": [
+     24,
+     25,
+     26,
+     27
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一張說明為, 一本由, 一次會員限, 九折, 什麼選這本"
+   },
+   {
+    "text": "選書卡是方案的核心。卡片不寫網路上找得到的書籍簡介，而是寫選書的人為什麼在這個月想到這本書，以及讀的時候可以留意什麼。讀書會讓會員認識彼此，也讓我們聽到他們對選書的反應。 [28][29]",
+    "citations": [
+     28,
+     29
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 什麼, 什麼在這個"
+   },
+   {
+    "text": "每月的書會在當月五日前寄出。三位合夥人輪流選書，每人每季負責一個月，另外兩人看卡片初稿。選書不限新書，也可以是絕版後再版的舊書，只要能說清楚為什麼是這個月。 [30]",
+    "citations": [
+     30
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 什麼是這個, 兩人看卡片"
+   },
+   {
+    "text": "每位會員的每月成本合計 340 元，包括書的平均進價 245 元、選書卡與包材 30 元，以及寄送 65 元。 [31][32]",
+    "citations": [
+     31,
+     32
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 245元, 30元, 340元, 65元"
+   },
+   {
+    "text": "會費 450 元，每位會員每月毛利 110 元，180 位會員一年毛利約 23.8 萬元。這筆錢不大，但它是固定的。如果會員每季來店一次、每次買一本書，門市還會增加營收，這部分沒有算進去。 [33][34]",
+    "citations": [
+     33,
+     34
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一本書, 一次"
+   },
+   {
+    "text": "寄送費用按一般包裹價格估算。附近的會員可以選擇到店自取，每月省下 65 元寄送費，但會費不變。我們預期約有三成會員選自取，這部分差額也沒有算進毛利。 [35]",
+    "citations": [
+     35
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一般包裹價, 三成會員選"
+   },
+   {
+    "text": "方案不做電子書會員，因為強項是實體選書和手寫卡；不讓會員自選書目，因為自選就變回一般網路書店；第一年不擴大到其他城市。這些做法會讓方案像別人已經在做的東西，而我們沒有本錢和大公司比規模。也不跟出版社談獨家版本，因為需要事先承諾數量，第一年還不知道會有多少會員，不想承擔這個風險。 [36][37][38]",
+    "citations": [
+     36,
+     37,
+     38
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一年還不知, 一般網路書"
+   },
+   {
+    "text": "會員第三個月大量退出的可能性為中，處理方式是前三個月避開冷門書，第四個月起再放寬。合夥人選書時間不夠的可能性為高，安排每人每季只負責一個月，其餘兩個月審稿。寄送破損的可能性為低，改用硬紙盒，成本已算進包材。 [39][40][41]",
+    "citations": [
+     39,
+     40,
+     41
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一個月, 三個月避開, 兩個月審稿"
+   },
+   {
+    "text": "最大的風險是時間。三位合夥人現在每週已經工作超過 55 小時，如果選書卡寫不出來，方案就沒有意義。分工能減輕負擔，但不能消除它。試辦期間如果有人連續兩個月寫不出卡片，會先停止新增會員，而不是降低卡片品質。 [42][43]",
+    "citations": [
+     42,
+     43
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 兩個月寫不"
+   },
+   {
+    "text": "另一個風險是會員對選書不滿意。我們會在每季的讀書會上直接問，也會在卡片背面印簡短的回饋連結。如果同一本書有超過三成的會員表示不喜歡，下一季選書時會納入討論。 [44]",
+    "citations": [
+     44
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一個風險是"
+   },
+   {
+    "text": "時程安排為：2026 年 11 月合夥人會議表決；2026 年 12 月開放預購，先向 600 位熟客名單發信；2027 年 1 月第一批會員收到書；2027 年 6 月檢討，會員少於 90 位就停止。 [45][46][47][48]",
+    "citations": [
+     45,
+     46,
+     47,
+     48
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 11月合夥人, 12月開放預, 1月第, 2026年, 2026年"
+   },
+   {
+    "text": "預購只開一個月，是為了在一月前知道大概有多少人有興趣，好決定第一個月的進貨量。六月的檢討門檻是目標的一半，達不到就表示熟客對方案沒有我們以為的興趣。 [49]",
+    "citations": [
+     49
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "需要決定的事：是否同意推出選書會員；會費定 450 元，還是先用 399 元的早鳥價；檢討門檻用 90 位會員是否合理。 [50]",
+    "citations": [
+     50
+    ],
+    "label": "ok",
+    "reason": null
+   },
+   {
+    "text": "第二項會影響第一年的毛利。早鳥價每位會員每月少 51 元毛利，如果前三個月一半的會員用早鳥價，第一年的毛利會少一些，但預購的人數可能會多。這一項我們沒有共識，請在會議上決定。 [51]",
+    "citations": [
+     51
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一項我們沒"
+   },
+   {
+    "text": "如果六月檢討後決定繼續，下一個檢討點是 2027 年 12 月。那時會一起看會員人數、退出率和門市營收有沒有因為會員而增加。 [52]",
+    "citations": [
+     52
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 一起看會員"
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0002",
+   "text": "這份備忘整理了過去三個月的討論，以及 9 月做的客人問卷。它只回答一個問題：書店接下來三年要靠什麼活下去。結論寫在第一節，後面各節是理由、做法與風險。讀完如果有不同意見，請在合夥人會議前寫下來，會議上逐項討論。",
+   "page": null,
+   "heading": "策略備忘：從賣書到賣選書",
+   "quote": "過去三個月的討論，以及 9 月做的客人問卷",
+   "ok": false,
+   "reason": "figures not in the source text: 一個問題, 三年要靠, 什麼活下去"
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0002",
+   "text": "這份備忘整理了過去三個月的討論，以及 9 月做的客人問卷。它只回答一個問題：書店接下來三年要靠什麼活下去。結論寫在第一節，後面各節是理由、做法與風險。讀完如果有不同意見，請在合夥人會議前寫下來，會議上逐項討論。",
+   "page": null,
+   "heading": "策略備忘：從賣書到賣選書",
+   "quote": "書店接下來三年要靠什麼活下去",
+   "ok": false,
+   "reason": "figures not in the source text: 9月做的客, 一個問題, 三個月的討"
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0003",
+   "text": "我們建議在 2027 年 1 月推出「選書會員」。會員每月付 450 元，每月收到一本店主選的書和一張手寫選書卡。目標是第一年 180 位會員。這個方案不取代門市，而是把我們最強的能力——選書——直接賣出去。門市照常營業，活動照常舉辦，會員只是多一條收入，也多一個讓熟客每個月想到我們的理由。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "在 2027 年 1 月推出「選書會員」。會員每月付 450 元，每月收到一本店主選的書和一張手寫選書卡。目標是第一年 180 位會員",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0005",
+   "text": "- 門市營收連續三年下滑，靠更多活動已經救不回來。\n- 熟客最常說的一句話是「你們選的書不會讓我失望」。\n- 會員制讓現金流可以預測，對進貨和排班都有幫助。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "門市營收連續三年下滑",
+   "ok": false,
+   "reason": "figures not in the source text: 一種折扣, 三個"
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0005",
+   "text": "- 門市營收連續三年下滑，靠更多活動已經救不回來。\n- 熟客最常說的一句話是「你們選的書不會讓我失望」。\n- 會員制讓現金流可以預測，對進貨和排班都有幫助。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "你們選的書不會讓我失望",
+   "ok": false,
+   "reason": "figures not in the source text: 一種折扣, 三個, 三年下滑"
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0006",
+   "text": "這三個理由裡，第二個最重要。如果熟客不是因為選書而來，會員制就只是另一種折扣，不值得做。第二節的問卷就是用來檢查這一點。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "如果熟客不是因為選書而來，會員制就只是另一種折扣，不值得做",
+   "ok": false,
+   "reason": "figures not in the source text: 三個, 三年下滑"
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0007",
+   "text": "我們也考慮過其他兩條路：縮小店面以降低租金，或改成以咖啡和餐點為主、書為輔。縮小店面能省下每月約四成的租金，但書架少了，選書的空間也跟著變小，等於削弱我們唯一的強項。改成咖啡店需要另外請人、申請執照，而且附近已經有三家咖啡店。兩條路都比會員制花更多錢，也離我們想做的事更遠，所以這份備忘不再展開。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "縮小店面能省下每月約四成的租金",
+   "ok": false,
+   "reason": "figures not in the source text: 一的強項, 三家咖啡店, 兩條路都比"
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0007",
+   "text": "我們也考慮過其他兩條路：縮小店面以降低租金，或改成以咖啡和餐點為主、書為輔。縮小店面能省下每月約四成的租金，但書架少了，選書的空間也跟著變小，等於削弱我們唯一的強項。改成咖啡店需要另外請人、申請執照，而且附近已經有三家咖啡店。兩條路都比會員制花更多錢，也離我們想做的事更遠，所以這份備忘不再展開。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "附近已經有三家咖啡店",
+   "ok": false,
+   "reason": "figures not in the source text: 一的強項, 兩條路都比, 四成的租金"
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0007",
+   "text": "我們也考慮過其他兩條路：縮小店面以降低租金，或改成以咖啡和餐點為主、書為輔。縮小店面能省下每月約四成的租金，但書架少了，選書的空間也跟著變小，等於削弱我們唯一的強項。改成咖啡店需要另外請人、申請執照，而且附近已經有三家咖啡店。兩條路都比會員制花更多錢，也離我們想做的事更遠，所以這份備忘不再展開。",
+   "page": null,
+   "heading": "一、結論先講",
+   "quote": "兩條路都比會員制花更多錢，也離我們想做的事更遠",
+   "ok": false,
+   "reason": "figures not in the source text: 一的強項, 三家咖啡店, 四成的租金"
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0008",
+   "text": "這一節看兩件事：錢從哪裡來，客人為什麼來。兩件事的數字都來自我們自己的帳和問卷，沒有用外部資料。",
+   "page": null,
+   "heading": "二、現況",
+   "quote": "數字都來自我們自己的帳和問卷",
+   "ok": false,
+   "reason": "figures not in the source text: 2023年門市營, 2024年門市營, 2025年門市營, 341, 377"
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0009",
+   "text": "| 年度 | 門市營收（萬元） | 活動營收（萬元） | 合計（萬元） |\n|---|---|---|---|\n| 2023 | 412 | 38 | 450 |\n| 2024 | 377 | 51 | 428 |\n| 2025 | 341 | 56 | 397 |",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "年度 | 門市營收（萬元） | 活動營收（萬元） | 合計（萬元",
+   "ok": false,
+   "reason": "figures not in the source text: 2023年門市營, 2024年門市營, 2025年門市營, 341, 377"
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0009",
+   "text": "| 年度 | 門市營收（萬元） | 活動營收（萬元） | 合計（萬元） |\n|---|---|---|---|\n| 2023 | 412 | 38 | 450 |\n| 2024 | 377 | 51 | 428 |\n| 2025 | 341 | 56 | 397 |",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "2023 | 412 | 38 | 450 |\n| 2024 | 377 | 51 | 428 |\n| 2025 | 341 | 56 | 397",
+   "ok": false,
+   "reason": "figures not in the source text: 2023年門市營, 2024年門市營, 2025年門市營, 萬元, 萬元"
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0010",
+   "text": "門市營收三年少了 71 萬元。活動營收增加了 18 萬元，但補不回門市的缺口。活動做得越多，合夥人花在選書和陪客人聊天的時間就越少，而那正是客人說他們喜歡我們的原因。所以我們不建議再增加活動場次，維持現在每月四場就好。",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "門市營收三年少了 71 萬元。活動營收增加了 18 萬元",
+   "ok": false,
+   "reason": "figures not in the source text: 四場就好"
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0010",
+   "text": "門市營收三年少了 71 萬元。活動營收增加了 18 萬元，但補不回門市的缺口。活動做得越多，合夥人花在選書和陪客人聊天的時間就越少，而那正是客人說他們喜歡我們的原因。所以我們不建議再增加活動場次，維持現在每月四場就好。",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "維持現在每月四場就好",
+   "ok": false,
+   "reason": "figures not in the source text: 18, 71, 三年少了, 萬元, 萬元"
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0011",
+   "text": "門市營收下滑的原因，我們看過帳後認為主要有兩個：網路書店的折扣越來越深，以及附近辦公大樓在 2024 年搬走了兩家公司，午休時間的路過客人明顯變少。前者我們無法改變，後者短期內也不會回來。這兩個原因都不是多辦活動能解決的。",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "主要有兩個：網路書店的折扣越來越深，以及附近辦公大樓在 2024 年搬走了兩家公司",
+   "ok": false,
+   "reason": "figures not in the source text: 兩個原因"
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0011",
+   "text": "門市營收下滑的原因，我們看過帳後認為主要有兩個：網路書店的折扣越來越深，以及附近辦公大樓在 2024 年搬走了兩家公司，午休時間的路過客人明顯變少。前者我們無法改變，後者短期內也不會回來。這兩個原因都不是多辦活動能解決的。",
+   "page": null,
+   "heading": "2.1 營收",
+   "quote": "這兩個原因都不是多辦活動能解決的",
+   "ok": false,
+   "reason": "figures not in the source text: 2024年搬走了, 兩個原因, 兩家公司"
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0012",
+   "text": "我們在 2026 年 9 月請 212 位結帳的客人回答一題：「你今天為什麼來？」",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "2026 年 9 月請 212 位結帳的客人",
+   "ok": false,
+   "reason": "figures not in the source text: 11%, 18%, 23人, 30%, 38人"
+  },
+  {
+   "n": 18,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0013",
+   "text": "| 原因 | 人數 | 比例 |\n|---|---|---|\n| 想看店主推薦 | 87 | 41% |\n| 路過 | 64 | 30% |\n| 參加活動 | 38 | 18% |\n| 找特定的書 | 23 | 11% |",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "想看店主推薦 | 87 | 41% |\n| 路過 | 64 | 30% |\n| 參加活動 | 38 | 18% |\n| 找特定的書 | 23 | 11",
+   "ok": false,
+   "reason": "figures not in the source text: 2026年, 212位結帳的, 23人, 38人, 64人"
+  },
+  {
+   "n": 19,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0014",
+   "text": "四成的客人是為了推薦而來。找特定書的客人只有一成，這部分我們本來就打不過網路書店。問卷只問了一個月，樣本也只有結帳的客人，沒買書就離開的人不在裡面。所以這個比例只能當方向，不能當精確的數字。",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "四成的客人是為了推薦而來。找特定書的客人只有一成",
+   "ok": false,
+   "reason": "figures not in the source text: 一個月"
+  },
+  {
+   "n": 20,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0014",
+   "text": "四成的客人是為了推薦而來。找特定書的客人只有一成，這部分我們本來就打不過網路書店。問卷只問了一個月，樣本也只有結帳的客人，沒買書就離開的人不在裡面。所以這個比例只能當方向，不能當精確的數字。",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "問卷只問了一個月",
+   "ok": false,
+   "reason": "figures not in the source text: 一成, 四成的客人"
+  },
+  {
+   "n": 21,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0014",
+   "text": "四成的客人是為了推薦而來。找特定書的客人只有一成，這部分我們本來就打不過網路書店。問卷只問了一個月，樣本也只有結帳的客人，沒買書就離開的人不在裡面。所以這個比例只能當方向，不能當精確的數字。",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "所以這個比例只能當方向，不能當精確的數字",
+   "ok": false,
+   "reason": "figures not in the source text: 一個月, 一成, 四成的客人"
+  },
+  {
+   "n": 22,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0015",
+   "text": "問卷裡另外有一題開放回答，請客人寫一句對書店的話。最常出現的詞是「推薦」「卡片」和「聊天」。有十幾位客人提到店裡的手寫推薦卡，說他們會拍照留下來。這也是我們把手寫選書卡放進會員方案的原因。",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "請客人寫一句對書店的話",
+   "ok": false,
+   "reason": "figures not in the source text: 十幾位客人"
+  },
+  {
+   "n": 23,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0015",
+   "text": "問卷裡另外有一題開放回答，請客人寫一句對書店的話。最常出現的詞是「推薦」「卡片」和「聊天」。有十幾位客人提到店裡的手寫推薦卡，說他們會拍照留下來。這也是我們把手寫選書卡放進會員方案的原因。",
+   "page": null,
+   "heading": "2.2 客人從哪裡來",
+   "quote": "有十幾位客人提到店裡的手寫推薦卡，說他們會拍照留下來",
+   "ok": false,
+   "reason": "figures not in the source text: 一句對書店"
+  },
+  {
+   "n": 24,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0017",
+   "text": "1. 每月一本書，由三位合夥人輪流選。\n2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。\n3. 門市購書九折。\n4. 每季一次會員限定的讀書會。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "每月一本書，由三位合夥人輪流選",
+   "ok": false,
+   "reason": "figures not in the source text: 一張說明為, 一本由, 一次會員限, 九折, 什麼選這本"
+  },
+  {
+   "n": 25,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0017",
+   "text": "1. 每月一本書，由三位合夥人輪流選。\n2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。\n3. 門市購書九折。\n4. 每季一次會員限定的讀書會。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "一張手寫選書卡",
+   "ok": false,
+   "reason": "figures not in the source text: 一張說明為, 一本由, 一次會員限, 三位合夥人, 九折"
+  },
+  {
+   "n": 26,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0017",
+   "text": "1. 每月一本書，由三位合夥人輪流選。\n2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。\n3. 門市購書九折。\n4. 每季一次會員限定的讀書會。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "門市購書九折",
+   "ok": false,
+   "reason": "figures not in the source text: 一張說明為, 一本由, 一次會員限, 三位合夥人, 什麼選這本"
+  },
+  {
+   "n": 27,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0017",
+   "text": "1. 每月一本書，由三位合夥人輪流選。\n2. 一張手寫選書卡，說明為什麼選這本、適合怎麼讀。\n3. 門市購書九折。\n4. 每季一次會員限定的讀書會。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "每季一次會員限定的讀書會",
+   "ok": false,
+   "reason": "figures not in the source text: 一張說明為, 一本由, 三位合夥人, 九折, 什麼選這本"
+  },
+  {
+   "n": 28,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0018",
+   "text": "選書卡是這個方案的核心。卡片不寫書的簡介，因為簡介在網路上都找得到。卡片寫的是選書的人為什麼在這個月想到這本書，以及讀的時候可以留意什麼。讀書會則讓會員之間認識彼此，也讓我們聽到他們對選書的反應。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "選書卡是這個方案的核心",
+   "ok": false,
+   "reason": "figures not in the source text: 什麼, 什麼在這個"
+  },
+  {
+   "n": 29,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0018",
+   "text": "選書卡是這個方案的核心。卡片不寫書的簡介，因為簡介在網路上都找得到。卡片寫的是選書的人為什麼在這個月想到這本書，以及讀的時候可以留意什麼。讀書會則讓會員之間認識彼此，也讓我們聽到他們對選書的反應。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "卡片寫的是選書的人為什麼在這個月想到這本書，以及讀的時候可以留意什麼",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 30,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0019",
+   "text": "每月的書會在當月五日前寄出。三位合夥人輪流選書，每人每季負責一個月，另外兩人負責看卡片的初稿。選書不限新書，也可以是絕版後再版的舊書，只要選書的人能說清楚為什麼是這個月。",
+   "page": null,
+   "heading": "3.1 會員拿到什麼",
+   "quote": "每月的書會在當月五日前寄出。三位合夥人輪流選書，每人每季負責一個月，另外兩人負責看卡片的初稿",
+   "ok": false,
+   "reason": "figures not in the source text: 什麼是這個, 兩人看卡片"
+  },
+  {
+   "n": 31,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0020",
+   "text": "| 項目 | 每月成本（元） |\n|---|---|\n| 書（平均進價） | 245 |\n| 選書卡與包材 | 30 |\n| 寄送 | 65 |\n| 合計 | 340 |",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "項目 | 每月成本（元",
+   "ok": false,
+   "reason": "figures not in the source text: 245元, 30元, 340元, 65元"
+  },
+  {
+   "n": 32,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0020",
+   "text": "| 項目 | 每月成本（元） |\n|---|---|\n| 書（平均進價） | 245 |\n| 選書卡與包材 | 30 |\n| 寄送 | 65 |\n| 合計 | 340 |",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "書（平均進價） | 245 |\n| 選書卡與包材 | 30 |\n| 寄送 | 65 |\n| 合計 | 340",
+   "ok": false,
+   "reason": "figures not in the source text: 245元, 30元, 340元, 65元"
+  },
+  {
+   "n": 33,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0021",
+   "text": "會費 450 元，每位會員每月毛利 110 元。180 位會員一年毛利約 23.8 萬元。這筆錢不大，但它是固定的，而且會員來門市時還會買其他書。如果會員每季來店一次、每次買一本書，門市一年還會多出一筆營收，這部分我們沒有算進去。",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "會費 450 元，每位會員每月毛利 110 元。180 位會員一年毛利約 23.8 萬元",
+   "ok": false,
+   "reason": "figures not in the source text: 一本書, 一次"
+  },
+  {
+   "n": 34,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0021",
+   "text": "會費 450 元，每位會員每月毛利 110 元。180 位會員一年毛利約 23.8 萬元。這筆錢不大，但它是固定的，而且會員來門市時還會買其他書。如果會員每季來店一次、每次買一本書，門市一年還會多出一筆營收，這部分我們沒有算進去。",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "如果會員每季來店一次、每次買一本書",
+   "ok": false,
+   "reason": "figures not in the source text: 110元, 180位會員, 23.8, 450元, 一年毛利約"
+  },
+  {
+   "n": 35,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0022",
+   "text": "成本裡的寄送費用是用一般包裹的價格估的。如果會員住在附近，可以選擇到店自取，這樣每月省下 65 元寄送費，但會費不變。我們預期約有三成會員會選自取，這部分的差額也沒有算進上面的毛利。",
+   "page": null,
+   "heading": "3.2 價格怎麼來",
+   "quote": "每月省下 65 元寄送費，但會費不變。我們預期約有三成會員會選自取",
+   "ok": false,
+   "reason": "figures not in the source text: 一般包裹價, 三成會員選"
+  },
+  {
+   "n": 36,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0023",
+   "text": "- 不做電子書會員。我們的強項是實體選書和手寫卡。\n- 不讓會員自選書目。自選就變回一般網路書店。\n- 第一年不擴大到其他城市。",
+   "page": null,
+   "heading": "3.3 不做的事",
+   "quote": "第一年不擴大到其他城市",
+   "ok": false,
+   "reason": "figures not in the source text: 一年還不知, 一般網路書"
+  },
+  {
+   "n": 37,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0024",
+   "text": "這三件事都曾經有合夥人提出來。不做的理由一樣：它們會讓方案變得像別人已經在做的東西，而我們沒有本錢和大公司比規模。",
+   "page": null,
+   "heading": "3.3 不做的事",
+   "quote": "我們沒有本錢和大公司比規模",
+   "ok": false,
+   "reason": "figures not in the source text: 一年不擴大, 一年還不知, 一般網路書"
+  },
+  {
+   "n": 38,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0025",
+   "text": "不做的事也包括不跟出版社談獨家版本。獨家版本聽起來有吸引力，但需要事先承諾數量，第一年我們還不知道會有多少會員，不想承擔這個風險。",
+   "page": null,
+   "heading": "3.3 不做的事",
+   "quote": "需要事先承諾數量，第一年我們還不知道會有多少會員，不想承擔這個風險",
+   "ok": false,
+   "reason": "figures not in the source text: 一年不擴大, 一年還不知, 一般網路書"
+  },
+  {
+   "n": 39,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0026",
+   "text": "| 風險 | 可能性 | 處理方式 |\n|---|---|---|\n| 會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬 |\n| 合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿 |\n| 寄送破損 | 低 | 改用硬紙盒，成本已算進包材 |",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬",
+   "ok": false,
+   "reason": "figures not in the source text: 一個月, 三個月避開, 兩個月審稿"
+  },
+  {
+   "n": 40,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0026",
+   "text": "| 風險 | 可能性 | 處理方式 |\n|---|---|---|\n| 會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬 |\n| 合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿 |\n| 寄送破損 | 低 | 改用硬紙盒，成本已算進包材 |",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿",
+   "ok": false,
+   "reason": "figures not in the source text: 三個月大量, 三個月避開, 四個月起再"
+  },
+  {
+   "n": 41,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0026",
+   "text": "| 風險 | 可能性 | 處理方式 |\n|---|---|---|\n| 會員第三個月大量退出 | 中 | 前三個月的選書避開冷門書，第四個月起再放寬 |\n| 合夥人選書時間不夠 | 高 | 每人每季只負責一個月，其餘兩個月審稿 |\n| 寄送破損 | 低 | 改用硬紙盒，成本已算進包材 |",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "寄送破損 | 低 | 改用硬紙盒，成本已算進包材",
+   "ok": false,
+   "reason": "figures not in the source text: 一個月, 三個月大量, 三個月避開, 兩個月審稿, 四個月起再"
+  },
+  {
+   "n": 42,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0027",
+   "text": "最大的風險是時間。三位合夥人現在每週已經工作超過 55 小時。如果選書卡寫不出來，這個方案就沒有意義。表格裡的處理方式能減輕負擔，但不能消除它。如果試辦期間有人連續兩個月寫不出卡片，我們會先停止新增會員，而不是降低卡片的品質。",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "三位合夥人現在每週已經工作超過 55 小時",
+   "ok": false,
+   "reason": "figures not in the source text: 兩個月寫不"
+  },
+  {
+   "n": 43,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0027",
+   "text": "最大的風險是時間。三位合夥人現在每週已經工作超過 55 小時。如果選書卡寫不出來，這個方案就沒有意義。表格裡的處理方式能減輕負擔，但不能消除它。如果試辦期間有人連續兩個月寫不出卡片，我們會先停止新增會員，而不是降低卡片的品質。",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "如果試辦期間有人連續兩個月寫不出卡片，我們會先停止新增會員，而不是降低卡片的品質",
+   "ok": false,
+   "reason": "figures not in the source text: 55小時, 三位合夥人"
+  },
+  {
+   "n": 44,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0028",
+   "text": "另一個風險是會員對選書不滿意。我們會在每季的讀書會上直接問，也會在卡片背面印一個簡短的回饋連結。如果同一本書有超過三成的會員表示不喜歡，下一季選書時會把這個意見納入討論。",
+   "page": null,
+   "heading": "四、風險",
+   "quote": "如果同一本書有超過三成的會員表示不喜歡，下一季選書時會把這個意見納入討論",
+   "ok": false,
+   "reason": "figures not in the source text: 一個風險是"
+  },
+  {
+   "n": 45,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0029",
+   "text": "- 2026 年 11 月：合夥人會議表決。\n- 2026 年 12 月：開放預購，先向 600 位熟客名單發信。\n- 2027 年 1 月：第一批會員收到書。\n- 2027 年 6 月：檢討。會員少於 90 位就停止。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "2026 年 11 月：合夥人會議表決",
+   "ok": false,
+   "reason": "figures not in the source text: 11月合夥人, 12月開放預, 1月第, 2026年, 2026年"
+  },
+  {
+   "n": 46,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0029",
+   "text": "- 2026 年 11 月：合夥人會議表決。\n- 2026 年 12 月：開放預購，先向 600 位熟客名單發信。\n- 2027 年 1 月：第一批會員收到書。\n- 2027 年 6 月：檢討。會員少於 90 位就停止。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "2026 年 12 月：開放預購，先向 600 位熟客名單發信",
+   "ok": false,
+   "reason": "figures not in the source text: 11月合夥人, 12月開放預, 1月第, 2026年, 2026年"
+  },
+  {
+   "n": 47,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0029",
+   "text": "- 2026 年 11 月：合夥人會議表決。\n- 2026 年 12 月：開放預購，先向 600 位熟客名單發信。\n- 2027 年 1 月：第一批會員收到書。\n- 2027 年 6 月：檢討。會員少於 90 位就停止。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "2027 年 1 月：第一批會員收到書",
+   "ok": false,
+   "reason": "figures not in the source text: 11月合夥人, 12月開放預, 1月第, 2026年, 2026年"
+  },
+  {
+   "n": 48,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0029",
+   "text": "- 2026 年 11 月：合夥人會議表決。\n- 2026 年 12 月：開放預購，先向 600 位熟客名單發信。\n- 2027 年 1 月：第一批會員收到書。\n- 2027 年 6 月：檢討。會員少於 90 位就停止。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "2027 年 6 月：檢討。會員少於 90 位就停止",
+   "ok": false,
+   "reason": "figures not in the source text: 11月合夥人, 12月開放預, 1月第, 2026年, 2026年"
+  },
+  {
+   "n": 49,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0030",
+   "text": "時程刻意排得很緊。預購只開一個月，是為了在一月前知道大概有多少人有興趣，好決定第一個月的進貨量。六月的檢討門檻是目標的一半，達不到就表示熟客對這個方案沒有我們以為的興趣。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "預購只開一個月，是為了在一月前知道大概有多少人有興趣，好決定第一個月的進貨量。六月的檢討門檻是目標的一半",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 50,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0032",
+   "text": "1. 是否同意推出選書會員。\n2. 會費定 450 元，還是先用 399 元的早鳥價。\n3. 檢討門檻用 90 位會員是否合理。",
+   "page": null,
+   "heading": "六、需要決定的事",
+   "quote": "1. 是否同意推出選書會員。\n2. 會費定 450 元，還是先用 399 元的早鳥價。\n3. 檢討門檻用 90 位會員是否合理",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 51,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0033",
+   "text": "第二項會影響第一年的毛利。早鳥價每位會員每月少 51 元毛利，如果前三個月一半的會員用早鳥價，第一年的毛利會少一些，但預購的人數可能會多。這一項我們沒有共識，請在會議上決定。",
+   "page": null,
+   "heading": "六、需要決定的事",
+   "quote": "第二項會影響第一年的毛利。早鳥價每位會員每月少 51 元毛利，如果前三個月一半的會員用早鳥價，第一年的毛利會少一些，但預購的人數可能會多",
+   "ok": false,
+   "reason": "figures not in the source text: 一項我們沒"
+  },
+  {
+   "n": 52,
+   "source_id": "source.ingest.col_f28ff31a93f2146ed4ba-0003",
+   "segment_id": "segment.0031",
+   "text": "如果六月檢討後決定繼續，下一個檢討點是 2027 年 12 月。那時會一起看會員人數、退出率和門市營收有沒有因為會員而增加。",
+   "page": null,
+   "heading": "五、時程",
+   "quote": "如果六月檢討後決定繼續，下一個檢討點是 2027 年 12 月",
+   "ok": false,
+   "reason": "figures not in the source text: 一起看會員"
+  }
+ ],
+ "omitted": [
+  {
+   "segment_id": "segment.0001",
+   "text": "日期：2026 年 10 月 20 日\n對象：書店合夥人三人\n狀態：定稿，待 11 月合夥人會議表決",
+   "page": null,
+   "heading": "策略備忘：從賣書到賣選書"
+  },
+  {
+   "segment_id": "segment.0004",
+   "text": "理由有三個：",
+   "page": null,
+   "heading": "一、結論先講"
+  },
+  {
+   "segment_id": "segment.0016",
+   "text": "這一節說明會員拿到什麼、價格怎麼定，以及刻意不做的事。細節在試辦後可以調整，但不做的事在第一年不改。",
+   "page": null,
+   "heading": "三、方案內容"
+  }
+ ],
+ "counts": {
+  "windows": 2,
+  "windows_failed": 0,
+  "paragraphs": 25,
+  "references": 52,
+  "omitted": 3,
+  "insufficient": 22
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "input_tokens": 16343,
+    "output_tokens": 3699,
+    "cache_read_input_tokens": 12160,
+    "reasoning_output_tokens": 144
+   },
+   "latency_ms": 78514.20469999721,
+   "answered_model": "gpt-6.1-sol",
+   "bad": false
+  },
+  {
+   "phase": "window:1",
+   "cached": false,
+   "usage": {
+    "input_tokens": 13884,
+    "output_tokens": 436,
+    "cache_read_input_tokens": 12160,
+    "reasoning_output_tokens": 67
+   },
+   "latency_ms": 12579.014499999175,
+   "answered_model": "gpt-6.1-sol",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": false,
+  "call_timeout": 120.0
+ }
+}

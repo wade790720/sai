@@ -1,0 +1,93 @@
+{
+ "mode": "skipped",
+ "reason": "clear_structure",
+ "rule": {
+  "headings": 12,
+  "tables": 4,
+  "chars": 2869,
+  "sections_per_1k": 5.58,
+  "body_per_heading": 239.1,
+  "min_headings": 3,
+  "min_sections_per_1k": 1.0,
+  "max_sections_per_1k": 8.0,
+  "min_body_per_heading": 150
+ },
+ "outline": [
+  {
+   "text": "策略備忘：從賣書到賣選書",
+   "segment_id": "segment.0001",
+   "page": null
+  },
+  {
+   "text": "一、結論先講",
+   "segment_id": "segment.0003",
+   "page": null
+  },
+  {
+   "text": "二、現況",
+   "segment_id": "segment.0008",
+   "page": null
+  },
+  {
+   "text": "2.1 營收",
+   "segment_id": "segment.0009",
+   "page": null
+  },
+  {
+   "text": "2.2 客人從哪裡來",
+   "segment_id": "segment.0012",
+   "page": null
+  },
+  {
+   "text": "三、方案內容",
+   "segment_id": "segment.0016",
+   "page": null
+  },
+  {
+   "text": "3.1 會員拿到什麼",
+   "segment_id": "segment.0017",
+   "page": null
+  },
+  {
+   "text": "3.2 價格怎麼來",
+   "segment_id": "segment.0020",
+   "page": null
+  },
+  {
+   "text": "3.3 不做的事",
+   "segment_id": "segment.0023",
+   "page": null
+  },
+  {
+   "text": "四、風險",
+   "segment_id": "segment.0026",
+   "page": null
+  },
+  {
+   "text": "五、時程",
+   "segment_id": "segment.0029",
+   "page": null
+  },
+  {
+   "text": "六、需要決定的事",
+   "segment_id": "segment.0032",
+   "page": null
+  }
+ ],
+ "calls": [],
+ "ok": true,
+ "source_id": "source.ingest.col_ef756c131d152f3b4ec0-0003",
+ "content_hash": "5c0c1fced075aa11c3d1b382d1cdd532b1e37c421a96c9614ae7fa812dc0ef4e",
+ "pipeline": "refine/2",
+ "sources": [
+  {
+   "id": "source.ingest.col_ef756c131d152f3b4ec0-0003",
+   "content_hash": "5c0c1fced075aa11c3d1b382d1cdd532b1e37c421a96c9614ae7fa812dc0ef4e"
+  }
+ ],
+ "eval": {
+  "thinking_off": false,
+  "call_timeout": 120.0,
+  "replayed": true
+ }
+}

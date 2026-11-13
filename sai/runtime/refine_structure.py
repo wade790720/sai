@@ -1,4 +1,4 @@
-"""SAI-418: count the structure a source keeps after ingestion, and decide whether it already has clear structure.
+"""Count the structure a source keeps after ingestion, and decide whether it already has clear structure.
 
 Counts come from the stored segments (what Sai keeps), not from the original file:
 
@@ -9,7 +9,8 @@ Counts come from the stored segments (what Sai keeps), not from the original fil
 - tables: a run of 2 or more lines starting with | that holds a separator row (|---|).
   Rows are the lines of that run minus the separator.
 
-SAI-419 moves `structure_counts`, `has_clear_structure`, `outline` and `skipped` into the product code unchanged.
+The refine gate (`skipped`) runs before any model call. `runs` gives the list and table runs of one segment, so
+refine can carry a list or table the model dropped into the draft as a copy.
 """
 
 from __future__ import annotations
@@ -76,6 +77,35 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
             "list_items": items, "tables": tables, "table_rows": rows}
 
 
+def runs(text: str) -> list[tuple[str, list[str]]]:
+    """The list runs and table runs of one segment text, in order: [("list" | "table", lines)].
+
+    Same reading as structure_counts: a table is 2 or more | lines holding a separator row; a list is a run of
+    list-item lines with no other non-empty line between them (blank lines do not break it)."""
+    out: list[tuple[str, list[str]]] = []
+    table: list[str] = []
+    items: list[str] = []
+    for line in text.split("\n") + [""]:
+        if TABLE_LINE.match(line):
+            if items:
+                out.append(("list", items))
+                items = []
+            table.append(line)
+            continue
+        if table:
+            if len(table) >= 2 and any(TABLE_SEP.match(r) for r in table):
+                out.append(("table", table))
+            table = []
+        if LIST_ITEM.match(line):
+            items.append(line)
+        elif line.strip() and items:
+            out.append(("list", items))
+            items = []
+    if items:
+        out.append(("list", items))
+    return out
+
+
 def sections_per_1k(counts: dict[str, Any]) -> float:
     """Headings plus tables per 1000 characters of segment text."""
     return round((counts["headings"] + counts["tables"]) * 1000 / max(counts["chars"], 1), 2)
@@ -135,6 +165,8 @@ def _self_check() -> None:
     got = structure_counts(segs)
     assert (got["headings"], got["lists"], got["list_items"], got["tables"], got["table_rows"]) == (2, 2, 3, 1, 3), got
     assert [o["text"] for o in outline(segs)] == ["標題", "表"]
+    got_runs = runs("- 一\n- 二\n\n說明\n1. 甲\n| a |\n|---|")
+    assert [(k, len(lines)) for k, lines in got_runs] == [("list", 2), ("list", 1), ("table", 2)], got_runs
 
 
 _self_check()

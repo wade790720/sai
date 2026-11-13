@@ -1,0 +1,600 @@
+{
+ "v": 2,
+ "id": "ref_f4c411ee5c6218b4",
+ "sources": [
+  {
+   "id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "content_hash": "2286f8be36915c2722b514f554db259928aa169df9e821d7d867b3e242bf51f4"
+  }
+ ],
+ "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+ "content_hash": "2286f8be36915c2722b514f554db259928aa169df9e821d7d867b3e242bf51f4",
+ "pipeline": "refine/2",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "chain": [
+  "qwen3.8-flash"
+ ],
+ "at": "2026-11-13T16:19:33+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "mode": "rebuild",
+ "override": false,
+ "structure": {
+  "source": {
+   "chars": 246,
+   "body_chars": 239,
+   "segments": 12,
+   "headings": 12,
+   "lists": 5,
+   "list_items": 9,
+   "tables": 0,
+   "table_rows": 0,
+   "sections_per_1k": 48.78,
+   "clear_structure": false
+  },
+  "draft": {
+   "headings": 12,
+   "lists": 9,
+   "list_items": 12,
+   "tables": 0,
+   "table_rows": 0
+  }
+ },
+ "carried": [
+  {
+   "kind": "heading",
+   "heading": "11 月流水帳",
+   "segment_id": "segment.0001"
+  }
+ ],
+ "key_points": [
+  {
+   "text": "簡報第 7 頁終於改好，改成兩欄。",
+   "citations": [
+    1
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "小陳最終同意照原價報價單，但要求月底前簽。",
+   "citations": [
+    2
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "冰箱維修師傅週五來，出車費 600。",
+   "citations": [
+    3
+   ],
+   "label": "ok",
+   "reason": null
+  }
+ ],
+ "body": {
+  "sections": [
+   {
+    "heading": "11 月流水帳",
+    "heading_from": "source",
+    "blocks": []
+   },
+   {
+    "heading": "11/3",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "回小陳的信（報價單）。 [4]",
+      "citations": [
+       4
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "早上跑步 5 公里，膝蓋有點緊。",
+        "citations": [
+         5
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "11/4",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "整天在改簡報，第 7 頁的圖還是不對。 [6]",
+      "citations": [
+       6
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "下雨，沒跑。",
+        "citations": [
+         7
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "11/5",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "牙醫 14:30。",
+        "citations": [
+         8
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "買貓砂。",
+        "citations": [
+         9
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "晚上看了半部電影，太睏。",
+        "citations": [
+         10
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "11/6",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "報價單小陳說要再便宜一成？先不回。 [11]",
+      "citations": [
+       11
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "11/7",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "跑步 6 公里。膝蓋 OK。",
+        "citations": [
+         12
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "訂下週高鐵。",
+        "citations": [
+         13
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "11/8",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "週末。去媽家吃飯，她說冰箱怪怪的。",
+        "citations": [
+         14
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "11/9",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "幫媽查冰箱型號：好像是 2015 年的。",
+        "citations": [
+         15
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "洗衣服。",
+        "citations": [
+         16
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "heading": "11/10",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "簡報第 7 頁終於改好，改成兩欄。 [1]",
+      "citations": [
+       1
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "11/11",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "小陳又來信，說可以照原價，但要月底前簽。 [2]",
+      "citations": [
+       2
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "11/12",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "跑步 5 公里。",
+        "citations": [
+         17
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "冰箱：維修師傅週五來，出車費 600。 [3]",
+      "citations": [
+       3
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "11/13",
+    "heading_from": "source",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "累。早睡。",
+        "citations": [
+         18
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0009",
+   "text": "簡報第 7 頁終於改好，改成兩欄。",
+   "page": null,
+   "heading": "11/10",
+   "quote": "簡報第 7 頁終於改好，改成兩欄",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0010",
+   "text": "小陳又來信，說可以照原價，但要月底前簽。",
+   "page": null,
+   "heading": "11/11",
+   "quote": "小陳又來信，說可以照原價，但要月底前簽",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0011",
+   "text": "- 跑步 5 公里\n- 冰箱：維修師傅週五來，出車費 600",
+   "page": null,
+   "heading": "11/12",
+   "quote": "冰箱：維修師傅週五來，出車費 600",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0002",
+   "text": "- 早上跑步 5 公里，膝蓋有點緊\n- 回小陳的信（報價單）",
+   "page": null,
+   "heading": "11/3",
+   "quote": "回小陳的信（報價單",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0002",
+   "text": "- 早上跑步 5 公里，膝蓋有點緊\n- 回小陳的信（報價單）",
+   "page": null,
+   "heading": "11/3",
+   "quote": "早上跑步 5 公里，膝蓋有點緊",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0003",
+   "text": "下雨，沒跑。整天在改簡報，第 7 頁的圖還是不對。",
+   "page": null,
+   "heading": "11/4",
+   "quote": "整天在改簡報，第 7 頁的圖還是不對",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0003",
+   "text": "下雨，沒跑。整天在改簡報，第 7 頁的圖還是不對。",
+   "page": null,
+   "heading": "11/4",
+   "quote": "下雨，沒跑",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0004",
+   "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。",
+   "page": null,
+   "heading": "11/5",
+   "quote": "牙醫 14:30",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0004",
+   "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。",
+   "page": null,
+   "heading": "11/5",
+   "quote": "買貓砂",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0004",
+   "text": "- 牙醫 14:30\n- 買貓砂\n晚上看了半部電影，太睏。",
+   "page": null,
+   "heading": "11/5",
+   "quote": "晚上看了半部電影，太睏",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0005",
+   "text": "報價單小陳說要再便宜一成？先不回。",
+   "page": null,
+   "heading": "11/6",
+   "quote": "報價單小陳說要再便宜一成？先不回",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0006",
+   "text": "跑步 6 公里。膝蓋 OK。\n- 訂下週高鐵",
+   "page": null,
+   "heading": "11/7",
+   "quote": "跑步 6 公里。膝蓋 OK",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0006",
+   "text": "跑步 6 公里。膝蓋 OK。\n- 訂下週高鐵",
+   "page": null,
+   "heading": "11/7",
+   "quote": "訂下週高鐵",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0007",
+   "text": "週末。去媽家吃飯，她說冰箱怪怪的。",
+   "page": null,
+   "heading": "11/8",
+   "quote": "週末。去媽家吃飯，她說冰箱怪怪的",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0008",
+   "text": "- 幫媽查冰箱型號：好像是 2015 年的\n- 洗衣服",
+   "page": null,
+   "heading": "11/9",
+   "quote": "幫媽查冰箱型號：好像是 2015 年的",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0008",
+   "text": "- 幫媽查冰箱型號：好像是 2015 年的\n- 洗衣服",
+   "page": null,
+   "heading": "11/9",
+   "quote": "洗衣服",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0011",
+   "text": "- 跑步 5 公里\n- 冰箱：維修師傅週五來，出車費 600",
+   "page": null,
+   "heading": "11/12",
+   "quote": "跑步 5 公里",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 18,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0001",
+   "segment_id": "segment.0012",
+   "text": "累。早睡。",
+   "page": null,
+   "heading": "11/13",
+   "quote": "累。早睡",
+   "ok": true,
+   "reason": null
+  }
+ ],
+ "omitted": [],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 0,
+  "sections": 12,
+  "blocks": 15,
+  "units": 21,
+  "key_points": 3,
+  "references": 18,
+  "omitted": 0,
+  "carried": 1,
+  "insufficient": 0
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "prompt_tokens": 1354,
+    "total_tokens": 2500,
+    "completion_tokens": 1146,
+    "prompt_tokens_details": {
+     "cached_tokens": 1024,
+     "text_tokens": 1354
+    }
+   },
+   "latency_ms": 16159.356799995294,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": true,
+  "call_timeout": 120.0,
+  "replayed": true
+ }
+}

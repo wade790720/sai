@@ -535,6 +535,13 @@
       "insufficient": "證據不足",
       "refinedNotFound": "找不到這份提煉稿。",
       "refinedLoading": "正在讀取提煉稿⋯",
+      "keyPoints": "重點",
+      "refinedEmpty": "這份提煉稿沒有正文。",
+      "refineSkipTitle": "這份來源不需要提煉",
+      "refineSkipWhy": "這份來源已經有清楚的結構：{{headings}} 個標題、{{tables}} 個表格，共 {{chars}} 字。直接讀原文比較好，所以這次沒有呼叫模型。下面是它自己的大綱。",
+      "outline": "大綱",
+      "refineOverride": "仍要提煉",
+      "refineOverrideNote": "按「仍要提煉」會先讓你確認要送出的內容與呼叫次數。",
       "refineError": {
         "consent_mismatch": "同意內容和現在的預覽不一致，請重新打開提煉。",
         "consent_required": "要先同意，我才會送出。",

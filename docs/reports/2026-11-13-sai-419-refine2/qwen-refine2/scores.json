@@ -1,0 +1,432 @@
+{
+ "pipeline": "refine/2",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "mock": false,
+ "fixtures": {
+  "transcript_meeting.txt": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 4075,
+    "body_chars": 4075,
+    "segments": 85,
+    "headings": 0,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 2,
+   "calls": 2,
+   "errors": [],
+   "input_tokens": 5888,
+   "output_tokens": 4712,
+   "seconds": 46.1,
+   "units": 32,
+   "key_point_count": 0,
+   "carried": 0,
+   "insufficient": 25,
+   "omitted": 41,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 8,
+     "lists": 9,
+     "list_items": 14,
+     "tables": 1,
+     "table_rows": 4
+    },
+    "markdown": {
+     "headings": 8,
+     "lists": 4,
+     "list_items": 14,
+     "tables": 1,
+     "table_rows": 4
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "1200",
+     "1500",
+     "1600",
+     "16000",
+     "1800",
+     "20",
+     "32000",
+     "4萬",
+     "800"
+    ],
+    "latin": [
+     "A",
+     "B"
+    ],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "chat_log.txt": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 3724,
+    "body_chars": 3724,
+    "segments": 13,
+    "headings": 0,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 2,
+   "calls": 2,
+   "errors": [],
+   "input_tokens": 5274,
+   "output_tokens": 6730,
+   "seconds": 92.2,
+   "units": 37,
+   "key_point_count": 0,
+   "carried": 0,
+   "insufficient": 20,
+   "omitted": 1,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 7,
+     "lists": 7,
+     "list_items": 14,
+     "tables": 1,
+     "table_rows": 6
+    },
+    "markdown": {
+     "headings": 7,
+     "lists": 4,
+     "list_items": 14,
+     "tables": 1,
+     "table_rows": 6
+    }
+   },
+   "R2_key_points": {
+    "score": 0,
+    "count": 0,
+    "cited_ok": 0
+   },
+   "R3_new_facts_script": {
+    "pass": false,
+    "numbers": [
+     "12三",
+     "一半3600"
+    ],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "loose_notes.md": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 668,
+    "body_chars": 668,
+    "segments": 15,
+    "headings": 0,
+    "lists": 2,
+    "list_items": 6,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 0.0,
+    "clear_structure": false
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 1593,
+   "output_tokens": 2285,
+   "seconds": 28.6,
+   "units": 24,
+   "key_point_count": 4,
+   "carried": 0,
+   "insufficient": 0,
+   "omitted": 0,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 5,
+     "lists": 3,
+     "list_items": 8,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 5,
+     "lists": 3,
+     "list_items": 8,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 2,
+    "count": 4,
+    "cited_ok": 4
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "daily_notes.md": {
+   "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": "SUCCEEDED",
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 246,
+    "body_chars": 239,
+    "segments": 12,
+    "headings": 12,
+    "lists": 5,
+    "list_items": 9,
+    "tables": 0,
+    "table_rows": 0,
+    "sections_per_1k": 48.78,
+    "clear_structure": false
+   },
+   "windows": 1,
+   "calls": 1,
+   "errors": [],
+   "input_tokens": 1354,
+   "output_tokens": 1146,
+   "seconds": 16.2,
+   "units": 21,
+   "key_point_count": 3,
+   "carried": 1,
+   "insufficient": 0,
+   "omitted": 0,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": {
+     "headings": 12,
+     "lists": 9,
+     "list_items": 12,
+     "tables": 0,
+     "table_rows": 0
+    },
+    "markdown": {
+     "headings": 12,
+     "lists": 8,
+     "list_items": 12,
+     "tables": 0,
+     "table_rows": 0
+    }
+   },
+   "R2_key_points": {
+    "score": 2,
+    "count": 3,
+    "cited_ok": 3
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "rebuild"
+  },
+  "finished_memo.md": {
+   "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": null,
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 2869,
+    "body_chars": 2869,
+    "segments": 33,
+    "headings": 12,
+    "lists": 5,
+    "list_items": 17,
+    "tables": 4,
+    "table_rows": 18,
+    "sections_per_1k": 5.58,
+    "clear_structure": true
+   },
+   "windows": null,
+   "calls": 0,
+   "errors": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.0,
+   "units": null,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": null,
+   "omitted": null,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": null,
+    "skipped": true
+   },
+   "R2_key_points": {
+    "score": 2,
+    "count": 12,
+    "cited_ok": 12,
+    "outline": true
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  },
+  "finished_guide.md": {
+   "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": null,
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 1577,
+    "body_chars": 1577,
+    "segments": 15,
+    "headings": 6,
+    "lists": 3,
+    "list_items": 16,
+    "tables": 2,
+    "table_rows": 10,
+    "sections_per_1k": 5.07,
+    "clear_structure": true
+   },
+   "windows": null,
+   "calls": 0,
+   "errors": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.0,
+   "units": null,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": null,
+   "omitted": null,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": null,
+    "skipped": true
+   },
+   "R2_key_points": {
+    "score": 2,
+    "count": 6,
+    "cited_ok": 6,
+    "outline": true
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  },
+  "finished_policy.md": {
+   "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "replayed": true
+   },
+   "status": null,
+   "pipeline": "refine/2",
+   "source": {
+    "chars": 1724,
+    "body_chars": 1724,
+    "segments": 11,
+    "headings": 5,
+    "lists": 0,
+    "list_items": 0,
+    "tables": 1,
+    "table_rows": 6,
+    "sections_per_1k": 3.48,
+    "clear_structure": true
+   },
+   "windows": null,
+   "calls": 0,
+   "errors": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.0,
+   "units": null,
+   "key_point_count": null,
+   "carried": null,
+   "insufficient": null,
+   "omitted": null,
+   "R1_structure_kept": {
+    "pass": true,
+    "short": [],
+    "draft": null,
+    "skipped": true
+   },
+   "R2_key_points": {
+    "score": 2,
+    "count": 5,
+    "cited_ok": 5,
+    "outline": true
+   },
+   "R3_new_facts_script": {
+    "pass": true,
+    "numbers": [],
+    "latin": [],
+    "quoted": []
+   },
+   "refine2_mode": "skipped"
+  }
+ }
+}

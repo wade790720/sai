@@ -1,0 +1,27 @@
+[
+ {
+  "type": "answer",
+  "source_id": "source.ingest.col_8972657affcd2befbf5e-0005",
+  "content_hash": "2b6e4a64d75b488807bc0934532a9a5609e6d42acca7f6b271b4a0a25eab358b",
+  "pipeline": "refine/2",
+  "provider": "codex_subscription",
+  "phase": "window:0",
+  "hash": "00fd28bfcab34160",
+  "text": "{\"key_points\":[{\"text\":\"整體值得讀前三章，後面可以不用，給三顆半星。\",\"citations\":[{\"segment_id\":\"segment.0015\",\"quote\":\"值得讀前三章。後面可以不用。給三顆半星\"}]},{\"text\":\"慢讀的重點是讀到不懂的地方要退回去，不要硬往下。\",\"citations\":[{\"segment_id\":\"segment.0003\",\"quote\":\"重點是「回頭」：讀到不懂的地方要退回去，不要硬往下\"}]},{\"text\":\"作者建議畫線時寫下重要的原因，每章讀完寫三行摘要，不能抄原文。\",\"citations\":[{\"segment_id\":\"segment.0005\",\"quote\":\"作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\"},{\"segment_id\":\"segment.0005\",\"quote\":\"每章讀完寫三行摘要（不能抄原文）\"}]},{\"text\":\"紙本與平板的理解實驗樣本只有 40 人，作者也提醒不要過度解讀。\",\"citations\":[{\"segment_id\":\"segment.0006\",\"quote\":\"但作者自己也說樣本只有 40 人，不要過度解讀\"}]},{\"text\":\"作者所說的螢幕與閱讀時間，數字來源還要再查。\",\"citations\":[{\"segment_id\":\"segment.0002\",\"quote\":\"要再查數字來源，好像是引某個調查\"}]}],\"sections\":[{\"heading\":\"慢讀與畫線\",\"continues\":false,\"blocks\":[{\"kind\":\"paragraph\",\"text\":\"慢讀≠讀很慢，是讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。\",\"citations\":[{\"segment_id\":\"segment.0003\",\"quote\":\"慢讀≠讀很慢。是指讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。\"}]},{\"kind\":\"paragraph\",\"text\":\"我自己讀書都是畫線，然後就沒有然後了。畫線比例大概一頁畫三四行，最後回去看，根本不知道為什麼畫。\",\"citations\":[{\"segment_id\":\"segment.0004\",\"quote\":\"我自己讀書都是畫線然後就沒有然後了。畫線比例大概一頁畫三四行，最後回去看根本不知道為什麼畫。\"}]},{\"kind\":\"list\",\"ordered\":false,\"items\":[{\"text\":\"作者建議：畫線改成在旁邊寫一句「這句為什麼重要」。\",\"citations\":[{\"segment_id\":\"segment.0005\",\"quote\":\"作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\"}]},{\"text\":\"不要超過一句。\",\"citations\":[{\"segment_id\":\"segment.0005\",\"quote\":\"不要超過一句\"}]},{\"text\":\"每章讀完寫三行摘要，不能抄原文。\",\"citations\":[{\"segment_id\":\"segment.0005\",\"quote\":\"每章讀完寫三行摘要（不能抄原文）\"}]}]}]},{\"heading\":\"注意力與閱讀媒介\",\"continues\":false,\"blocks\":[{\"kind\":\"paragraph\",\"text\":\"作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？數字來源要再查，好像是引某個調查（p.12）。\",\"citations\":[{\"segment_id\":\"segment.0002\",\"quote\":\"作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？（p.12，要再查數字來源，好像是引某個調查）\"}]},{\"kind\":\"paragraph\",\"text\":\"第二章提到的理解實驗，作者自己也說樣本只有 40 人，不要過度解讀。\",\"citations\":[{\"segment_id\":\"segment.0006\",\"quote\":\"第二章講注意力，提到一個實驗\"},{\"segment_id\":\"segment.0006\",\"quote\":\"但作者自己也說樣本只有 40 人，不要過度解讀\"}]},{\"kind\":\"paragraph\",\"text\":\"實驗讓一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。\",\"citations\":[{\"segment_id\":\"segment.0006\",\"quote\":\"一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）\"}]},{\"kind\":\"paragraph\",\"text\":\"我覺得這個差距其實不大？1.1 題。\",\"citations\":[{\"segment_id\":\"segment.0007\",\"quote\":\"我覺得這個差距其實不大？1.1 題。\"}]},{\"kind\":\"paragraph\",\"text\":\"午餐跟 K 聊到這個，她說現在都用電子書，但會開「專注模式」把通知全關，覺得有差。\",\"citations\":[{\"segment_id\":\"segment.0008\",\"quote\":\"午餐跟 K 聊到這個，K 說她現在都用電子書但會開「專注模式」把通知全關。她說有差。\"}]}]},{\"heading\":\"三遍讀與延伸想法\",\"continues\":false,\"blocks\":[{\"kind\":\"paragraph\",\"text\":\"第三章說「閱讀是一種對話」，這句好像很多書都講過。\",\"citations\":[{\"segment_id\":\"segment.0009\",\"quote\":\"第三章：「閱讀是一種對話」← 這句好像很多書都講過\"}]},{\"kind\":\"paragraph\",\"text\":\"作者提出的方法叫「三遍讀」。\",\"citations\":[{\"segment_id\":\"segment.0010\",\"quote\":\"作者提了一個方法叫「三遍讀」\"}]},{\"kind\":\"list\",\"ordered\":true,\"items\":[{\"text\":\"第一遍只看標題跟每段第一句，五分鐘。\",\"citations\":[{\"segment_id\":\"segment.0010\",\"quote\":\"第一遍只看標題跟每段第一句，五分鐘\"}]},{\"text\":\"第二遍正常讀，畫線。\",\"citations\":[{\"segment_id\":\"segment.0010\",\"quote\":\"第二遍正常讀，畫線\"}]},{\"text\":\"第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽。\",\"citations\":[{\"segment_id\":\"segment.0010\",\"quote\":\"第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽\"}]}]},{\"kind\":\"paragraph\",\"text\":\"我覺得第三遍最難，因為隔一天就忘了要做。可以設提醒？\",\"citations\":[{\"segment_id\":\"segment.0011\",\"quote\":\"我覺得第三遍最難，因為隔一天就忘了要做。可以設提醒？\"}]},{\"kind\":\"paragraph\",\"text\":\"Sai 的提煉是不是也可以像「三遍讀」，先看結構再讀內容？不知道，先記著。\",\"citations\":[{\"segment_id\":\"segment.0013\",\"quote\":\"Sai 的提煉是不是也可以像「三遍讀」？先看結構再讀內容。（不知道，先記著）\"}]}]},{\"heading\":\"待查\",\"continues\":false,\"blocks\":[{\"kind\":\"paragraph\",\"text\":\"作者是不是之前也寫過一本講寫作的書？\",\"citations\":[{\"segment_id\":\"segment.0012\",\"quote\":\"作者是不是之前也寫過一本講寫作的書？\"}]},{\"kind\":\"paragraph\",\"text\":\"p.47 引用的那個哲學家是誰，名字沒寫全。\",\"citations\":[{\"segment_id\":\"segment.0012\",\"quote\":\"p.47 引用的那個哲學家是誰，名字沒寫全\"}]}]},{\"heading\":\"整體評價\",\"continues\":false,\"blocks\":[{\"kind\":\"paragraph\",\"text\":\"值得讀前三章，後面可以不用。給三顆半星。\",\"citations\":[{\"segment_id\":\"segment.0015\",\"quote\":\"值得讀前三章。後面可以不用。給三顆半星。\"}]},{\"kind\":\"paragraph\",\"text\":\"第四章沒什麼新東西，跳過。\",\"citations\":[{\"segment_id\":\"segment.0014\",\"quote\":\"第四章沒什麼新東西，跳過\"}]},{\"kind\":\"paragraph\",\"text\":\"第五章講兒童閱讀，跟我比較無關，略讀。\",\"citations\":[{\"segment_id\":\"segment.0014\",\"quote\":\"第五章講兒童閱讀，跟我比較無關，略讀\"}]}]}]}",
+  "usage": {
+   "input_tokens": 15061,
+   "output_tokens": 2029,
+   "cache_read_input_tokens": 12160,
+   "reasoning_output_tokens": 43
+  },
+  "latency_ms": 45108.20959999546,
+  "answered_model": "gpt-6.1-sol",
+  "attempts": [
+   {
+    "model": "gpt-6.1-sol",
+    "ok": true
+   }
+  ],
+  "at": "2026-11-13T15:41:15+00:00"
+ }
+]

@@ -6,7 +6,7 @@ from sai.knowledge.ingestion.normalize import normalize_text
 from sai.knowledge.ingestion.segment import segment_text
 from sai.runtime.understand import windows
 from scripts import refine_eval as ev
-from scripts.refine_structure import has_clear_structure, structure_counts
+from sai.runtime.refine_structure import has_clear_structure, structure_counts
 
 
 def _segments(name: str) -> list[dict]:
@@ -64,7 +64,7 @@ def test_counts_tables_and_loose_lists():
 
 
 def test_finished_fixtures_are_skipped_with_an_outline():
-    from scripts.refine_structure import skipped
+    from sai.runtime.refine_structure import skipped
 
     for name, kind in ev.KINDS.items():
         got = skipped(_segments(name))
@@ -83,7 +83,7 @@ def _probe(text: str) -> list[dict]:
 
 def test_short_headings_are_not_structure():
     """Date, speaker and topic lines written as headings sit over a line or two: not a finished document."""
-    from scripts.refine_structure import skipped
+    from sai.runtime.refine_structure import skipped
 
     daily = "\n\n".join(f"## 11/{d}\n\n- 買菜\n- 回信給阿明\n今天好累" for d in range(3, 12))
     speakers = "\n\n".join(f"# {n} 10:0{i}\n\n嗯對，我覺得可以，下週再說。" for i, n in enumerate(["小王", "小李", "小王", "小陳", "小李", "小王"]))
@@ -94,7 +94,7 @@ def test_short_headings_are_not_structure():
 
 
 def test_a_finished_fixture_sits_in_the_real_density_range():
-    from scripts.refine_structure import sections_per_1k
+    from sai.runtime.refine_structure import sections_per_1k
 
     density = sections_per_1k(structure_counts(_segments("finished_policy.md")))
     assert 2.0 <= density <= 4.0 and has_clear_structure(_segments("finished_policy.md"))
@@ -135,7 +135,7 @@ SECTION = ("這一段說明本節的做法。我們先列出現況，再說明�
 
 def test_body_per_heading_alone_rejects_a_near_line_source():
     """About 139 body characters per heading at density 7.2: only the 150-character minimum catches it."""
-    from scripts.refine_structure import body_per_heading, sections_per_1k
+    from sai.runtime.refine_structure import body_per_heading, sections_per_1k
 
     text = "\n\n".join(f"## 第{n}節：本季營運調整的做法與時程\n\n{SECTION}組長確認以後，會在群組回覆一句已確認，大家就可以開始。"
                        for n in "一二三四五六")
@@ -146,7 +146,7 @@ def test_body_per_heading_alone_rejects_a_near_line_source():
 
 def test_density_cap_alone_rejects_a_near_line_source():
     """About 153 body characters per section, each with a small table: only the density cap of 8 catches it."""
-    from scripts.refine_structure import body_per_heading, sections_per_1k
+    from sai.runtime.refine_structure import body_per_heading, sections_per_1k
 
     table = "| 項目 | 數量 |\n|---|---|\n| 甲 | 3 |\n| 乙 | 5 |"
     text = "\n\n".join(f"## 第{n}節\n\n{SECTION}\n\n{table}" for n in "一二三四五六")

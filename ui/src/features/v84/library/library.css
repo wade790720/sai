@@ -91,6 +91,19 @@
 .v84r .lconsent h4{margin:var(--sai-space-4) 0 var(--sai-space-6);font-size:var(--sai-fs-16);font-weight:500}
 .v84r .lconsent p{margin:var(--sai-space-6) 0 var(--sai-space-12);font-size:var(--sai-fs-14);line-height:1.8;color:var(--t2)}
 .v84r .lconsent .tg{margin-bottom:var(--sai-space-12)}
+/* 提煉稿: sections of paragraphs, lists and tables, as the source had them */
+.v84r .rsec + .rsec{margin-top:var(--sai-space-20)}
+.v84r .rsec h4{margin:0 0 var(--sai-space-8);font-size:var(--sai-fs-16);font-weight:500}
+.v84r .rsec .ess + .ess{margin-top:var(--sai-space-10)}
+.v84r .rlist{margin:var(--sai-space-8) 0 var(--sai-space-12);padding-left:var(--sai-space-20);font-size:var(--sai-fs-16);line-height:1.8}
+.v84r ul.rlist{list-style:disc}
+.v84r ol.rlist{list-style:decimal}
+.v84r .rlist li + li{margin-top:var(--sai-space-4)}
+.v84r .rlist .insuf, .v84r .rtable .insuf{color:var(--t2)}
+.v84r .rtable{max-width:100%;overflow-x:auto;margin:var(--sai-space-8) 0 var(--sai-space-12)}
+.v84r .rtable table{border-collapse:collapse;font-size:var(--sai-fs-14)}
+.v84r .rtable th,.v84r .rtable td{min-width:5em;padding:var(--sai-space-6) var(--sai-space-12);border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.v84r .rtable th{font-weight:500;color:var(--t2)}
 /* SAI-371: action-row spacing via classes, not inline styles */
 .v84r .opts--after{margin-top:var(--sai-space-16)}
 .v84r .opts--before{margin-bottom:var(--sai-space-14)}

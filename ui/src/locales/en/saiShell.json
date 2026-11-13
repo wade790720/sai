@@ -535,6 +535,13 @@
       "insufficient": "Not enough evidence",
       "refinedNotFound": "This refined draft was not found.",
       "refinedLoading": "Loading refined draft…",
+      "keyPoints": "Key points",
+      "refinedEmpty": "This refined draft has no body.",
+      "refineSkipTitle": "This source needs no refining",
+      "refineSkipWhy": "This source already has a clear structure: {{headings}} headings and {{tables}} tables in {{chars}} characters. The original reads better, so no model was called. Below is its own outline.",
+      "outline": "Outline",
+      "refineOverride": "Refine anyway",
+      "refineOverrideNote": "Refine anyway first shows what will be sent and how many calls it makes.",
       "refineError": {
         "consent_mismatch": "The consent no longer matches the preview. Open refine again.",
         "consent_required": "Consent is required before sending.",

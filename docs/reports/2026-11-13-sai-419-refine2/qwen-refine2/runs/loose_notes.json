@@ -1,0 +1,584 @@
+{
+ "v": 2,
+ "id": "ref_f6d982bd66aed0e5",
+ "sources": [
+  {
+   "id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "content_hash": "2b6e4a64d75b488807bc0934532a9a5609e6d42acca7f6b271b4a0a25eab358b"
+  }
+ ],
+ "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+ "content_hash": "2b6e4a64d75b488807bc0934532a9a5609e6d42acca7f6b271b4a0a25eab358b",
+ "pipeline": "refine/2",
+ "provider": "qwen",
+ "model": "qwen3.8-flash",
+ "chain": [
+  "qwen3.8-flash"
+ ],
+ "at": "2026-11-13T16:19:33+00:00",
+ "status": "SUCCEEDED",
+ "ok": true,
+ "error": null,
+ "partial": false,
+ "windows_failed": [],
+ "mode": "rebuild",
+ "override": false,
+ "structure": {
+  "source": {
+   "chars": 668,
+   "body_chars": 668,
+   "segments": 15,
+   "headings": 0,
+   "lists": 2,
+   "list_items": 6,
+   "tables": 0,
+   "table_rows": 0,
+   "sections_per_1k": 0.0,
+   "clear_structure": false
+  },
+  "draft": {
+   "headings": 5,
+   "lists": 3,
+   "list_items": 8,
+   "tables": 0,
+   "table_rows": 0
+  }
+ },
+ "carried": [],
+ "key_points": [
+  {
+   "text": "整體評價為值得讀前三章，後面可以不用，給三顆半星。",
+   "citations": [
+    1
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "慢讀的重點在於「回頭」，遇到不懂的地方要退回去而非硬往下。",
+   "citations": [
+    2
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "作者建議將畫線改為在旁邊寫一句「這句為什麼重要」，且每章讀完寫三行摘要。",
+   "citations": [
+    3,
+    4
+   ],
+   "label": "ok",
+   "reason": null
+  },
+  {
+   "text": "待查事項包括作者是否寫過寫作書以及 p.47 引用哲學家的名字。",
+   "citations": [
+    5,
+    6
+   ],
+   "label": "ok",
+   "reason": null
+  }
+ ],
+ "body": {
+  "sections": [
+   {
+    "heading": "雜想與筆記",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "這是讀《慢速閱讀》的筆記加雜想，日期為 10/3。 [7]",
+      "citations": [
+       7
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？（p.12，要再查數字來源，好像是引某個調查） [8]",
+      "citations": [
+       8
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "想到自己讀書都是畫線然後就沒有然後了，畫線比例大概一頁畫三四行，最後回去看根本不知道為什麼畫。 [9]",
+      "citations": [
+       9
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "慢讀定義與方法",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "慢讀不等於讀很慢，是指讀的時候不跳，重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。 [10]",
+      "citations": [
+       10
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "作者建議：畫線改成在旁邊寫一句「這句為什麼重要」。",
+        "citations": [
+         3
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "不要超過一句。",
+        "citations": [
+         11
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "每章讀完寫三行摘要（不能抄原文）。",
+        "citations": [
+         4
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "第三章提到「閱讀是一種對話」，但這句好像很多書都講過。 [12]",
+      "citations": [
+       12
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+       {
+        "text": "第一遍只看標題跟每段第一句，五分鐘。",
+        "citations": [
+         13
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "第二遍正常讀，畫線。",
+        "citations": [
+         14
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽。",
+        "citations": [
+         15
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "覺得第三遍最難，因為隔一天就忘了要做，可以設提醒？ [16]",
+      "citations": [
+       16
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "第二章實驗與討論",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "第二章講注意力，提到一個實驗：一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。但作者自己也說樣本只有 40 人，不要過度解讀。 [17]",
+      "citations": [
+       17
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "覺得這個差距其實不大？1.1 題。 [18]",
+      "citations": [
+       18
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "午餐跟 K 聊到這個，K 說她現在都用電子書但會開「專注模式」把通知全關。她說有差。 [19]",
+      "citations": [
+       19
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ],
+    "label": "INSUFFICIENT",
+    "reason": "figures not in the source text: 二章實驗與"
+   },
+   {
+    "heading": "聯想與待查",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+       {
+        "text": "作者是不是之前也寫過一本講寫作的書？",
+        "citations": [
+         5
+        ],
+        "label": "ok",
+        "reason": null
+       },
+       {
+        "text": "p.47 引用的那個哲學家是誰，名字沒寫全。",
+        "citations": [
+         6
+        ],
+        "label": "ok",
+        "reason": null
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": "突然想到：Sai 的提煉是不是也可以像「三遍讀」？先看結構再讀內容。（不知道，先記著） [20]",
+      "citations": [
+       20
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   },
+   {
+    "heading": "後續章節與總評",
+    "heading_from": "editor",
+    "blocks": [
+     {
+      "kind": "paragraph",
+      "text": "11/2 補：第四章沒什麼新東西，跳過。第五章講兒童閱讀，跟我比較無關，略讀。 [21]",
+      "citations": [
+       21
+      ],
+      "label": "ok",
+      "reason": null
+     },
+     {
+      "kind": "paragraph",
+      "text": "整體：值得讀前三章。後面可以不用。給三顆半星。 [1]",
+      "citations": [
+       1
+      ],
+      "label": "ok",
+      "reason": null
+     }
+    ]
+   }
+  ]
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [
+  {
+   "n": 1,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0015",
+   "text": "整體：值得讀前三章。後面可以不用。給三顆半星。",
+   "page": null,
+   "heading": null,
+   "quote": "整體：值得讀前三章。後面可以不用。給三顆半星",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 2,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0003",
+   "text": "慢讀≠讀很慢。是指讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。",
+   "page": null,
+   "heading": null,
+   "quote": "重點是「回頭」：讀到不懂的地方要退回去，不要硬往下",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 3,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0005",
+   "text": "- 作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\n- 不要超過一句\n- 每章讀完寫三行摘要（不能抄原文）",
+   "page": null,
+   "heading": null,
+   "quote": "作者建議：畫線改成在旁邊寫一句「這句為什麼重要",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 4,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0005",
+   "text": "- 作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\n- 不要超過一句\n- 每章讀完寫三行摘要（不能抄原文）",
+   "page": null,
+   "heading": null,
+   "quote": "每章讀完寫三行摘要（不能抄原文",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 5,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0012",
+   "text": "待查：\n作者是不是之前也寫過一本講寫作的書？\np.47 引用的那個哲學家是誰，名字沒寫全",
+   "page": null,
+   "heading": null,
+   "quote": "作者是不是之前也寫過一本講寫作的書",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 6,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0012",
+   "text": "待查：\n作者是不是之前也寫過一本講寫作的書？\np.47 引用的那個哲學家是誰，名字沒寫全",
+   "page": null,
+   "heading": null,
+   "quote": "p.47 引用的那個哲學家是誰，名字沒寫全",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 7,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0001",
+   "text": "讀《慢速閱讀》筆記 + 雜想 10/3",
+   "page": null,
+   "heading": null,
+   "quote": "讀《慢速閱讀》筆記 + 雜想 10/3",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 8,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0002",
+   "text": "作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？（p.12，要再查數字來源，好像是引某個調查）",
+   "page": null,
+   "heading": null,
+   "quote": "作者說現代人一天平均看螢幕 7 小時，但真正「讀」的時間不到 20 分鐘？？（p.12，要再查數字來源，好像是引某個調查",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 9,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0004",
+   "text": "想到：我自己讀書都是畫線然後就沒有然後了。畫線比例大概一頁畫三四行，最後回去看根本不知道為什麼畫。",
+   "page": null,
+   "heading": null,
+   "quote": "想到：我自己讀書都是畫線然後就沒有然後了。畫線比例大概一頁畫三四行，最後回去看根本不知道為什麼畫",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 10,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0003",
+   "text": "慢讀≠讀很慢。是指讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下。",
+   "page": null,
+   "heading": null,
+   "quote": "慢讀≠讀很慢。是指讀的時候不跳。重點是「回頭」：讀到不懂的地方要退回去，不要硬往下",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 11,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0005",
+   "text": "- 作者建議：畫線改成在旁邊寫一句「這句為什麼重要」\n- 不要超過一句\n- 每章讀完寫三行摘要（不能抄原文）",
+   "page": null,
+   "heading": null,
+   "quote": "不要超過一句",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 12,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0009",
+   "text": "第三章：「閱讀是一種對話」← 這句好像很多書都講過",
+   "page": null,
+   "heading": null,
+   "quote": "第三章：「閱讀是一種對話」← 這句好像很多書都講過",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 13,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0010",
+   "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
+   "page": null,
+   "heading": null,
+   "quote": "第一遍只看標題跟每段第一句，五分鐘",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 14,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0010",
+   "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
+   "page": null,
+   "heading": null,
+   "quote": "第二遍正常讀，畫線",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 15,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0010",
+   "text": "作者提了一個方法叫「三遍讀」：\n1. 第一遍只看標題跟每段第一句，五分鐘\n2. 第二遍正常讀，畫線\n3. 第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
+   "page": null,
+   "heading": null,
+   "quote": "第三遍隔一天，只讀畫線的地方，然後蓋起來講給自己聽",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 16,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0011",
+   "text": "我覺得第三遍最難，因為隔一天就忘了要做。可以設提醒？",
+   "page": null,
+   "heading": null,
+   "quote": "我覺得第三遍最難，因為隔一天就忘了要做。可以設提醒",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 17,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0006",
+   "text": "第二章講注意力，提到一個實驗：一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。但作者自己也說樣本只有 40 人，不要過度解讀。",
+   "page": null,
+   "heading": null,
+   "quote": "第二章講注意力，提到一個實驗：一組人讀紙本、一組讀平板，同一篇 1500 字的文章，讀完考理解。紙本組平均答對 7.2 題，平板組 6.1 題（滿分 10）。但作者自己也說樣本只有 40 人，不要過度解讀",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 18,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0007",
+   "text": "→ 我覺得這個差距其實不大？1.1 題。",
+   "page": null,
+   "heading": null,
+   "quote": "我覺得這個差距其實不大？1.1 題",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 19,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0008",
+   "text": "午餐跟 K 聊到這個，K 說她現在都用電子書但會開「專注模式」把通知全關。她說有差。",
+   "page": null,
+   "heading": null,
+   "quote": "午餐跟 K 聊到這個，K 說她現在都用電子書但會開「專注模式」把通知全關。她說有差",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 20,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0013",
+   "text": "突然想到：Sai 的提煉是不是也可以像「三遍讀」？先看結構再讀內容。（不知道，先記著）",
+   "page": null,
+   "heading": null,
+   "quote": "突然想到：Sai 的提煉是不是也可以像「三遍讀」？先看結構再讀內容。（不知道，先記著",
+   "ok": true,
+   "reason": null
+  },
+  {
+   "n": 21,
+   "source_id": "source.ingest.col_ef026ff6c0363860f8b4-0005",
+   "segment_id": "segment.0014",
+   "text": "11/2 補：第四章沒什麼新東西，跳過。第五章講兒童閱讀，跟我比較無關，略讀。",
+   "page": null,
+   "heading": null,
+   "quote": "11/2 補：第四章沒什麼新東西，跳過。第五章講兒童閱讀，跟我比較無關，略讀",
+   "ok": true,
+   "reason": null
+  }
+ ],
+ "omitted": [],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 0,
+  "sections": 5,
+  "blocks": 15,
+  "units": 24,
+  "key_points": 4,
+  "references": 21,
+  "omitted": 0,
+  "carried": 0,
+  "insufficient": 0
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "usage": {
+    "prompt_tokens": 1593,
+    "total_tokens": 3878,
+    "completion_tokens": 2285,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "text_tokens": 1593
+    }
+   },
+   "latency_ms": 28602.214200000162,
+   "answered_model": "qwen3.8-flash",
+   "bad": false
+  }
+ ],
+ "stale": false,
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": true,
+  "call_timeout": 120.0,
+  "replayed": true
+ }
+}
