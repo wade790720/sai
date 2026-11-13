@@ -3,13 +3,14 @@ of different regions, and does an answer use them?
 
     python scripts/eval_cross_region_links.py run --approach baseline  --env-file <dotenv> --out <dir> [--run r1]
     python scripts/eval_cross_region_links.py run --approach candidate --env-file <dotenv> --out <dir> [--run r1]
-    python scripts/eval_cross_region_links.py sheet --out <dir>
+    python scripts/eval_cross_region_links.py run --approach verified --provider codex_subscription --model gpt-6.1-sol ...
+    python scripts/eval_cross_region_links.py sheet --out <dir> [--seed 409]
     python scripts/eval_cross_region_links.py score --out <dir> [--judgments <yaml>]
 
 `run` reads tests/fixtures/cross_region/corpus.yaml in its fixed order into an
-in-memory candidate store, then answers the corpus questions. It calls the
-`qwen` provider only (chat model --model, plus the `retrieval:` embedding model
-for the candidate). It works in a scratch SAI_ROOT and never touches data/.
+in-memory candidate store, then answers the corpus questions. Generation calls go
+to --provider only (`qwen` by default, or `codex_subscription`, the ChatGPT plan);
+the `retrieval:` embedding model stays on Qwen. It works in a scratch SAI_ROOT and never touches data/.
 
 - baseline: the production path, unchanged. Growth is
   GrowthService.from_activated_source (existing_context: 24 lexical rows);
@@ -59,7 +60,9 @@ import yaml  # noqa: E402
 from sai.cognition.grounding import normalize, segment_id_for_quote  # noqa: E402
 
 CORPUS = ROOT / "tests" / "fixtures" / "cross_region" / "corpus.yaml"
+#: The generation provider; main() sets it from --provider. Embeddings stay on Qwen.
 PROVIDER = "qwen"
+GEN_PROVIDERS = ("qwen", "codex_subscription")
 DEFAULT_MODEL = "qwen3.8-max"
 
 #: Existing concepts each new concept brings to the link pass, and the cap per pass.
@@ -376,8 +379,9 @@ def counted_router(meter: Meter) -> Any:
         for wait in (*RETRY_WAITS, None):
             response = original(*args, **kwargs)
             usage = getattr(response, "usage", None) or {}
-            meter.add(calls=1, prompt=int(usage.get("prompt_tokens") or 0),
-                      completion=int(usage.get("completion_tokens") or 0))
+            # Qwen reports prompt/completion tokens, the Codex CLI input/output tokens.
+            meter.add(calls=1, prompt=int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0),
+                      completion=int(usage.get("completion_tokens") or usage.get("output_tokens") or 0))
             if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None):
                 return response
             code = str(getattr(response, "error_code", "") or "")
@@ -462,12 +466,25 @@ def verify_prompt(items: list[tuple[dict[str, Any], dict[str, Any], dict[str, An
         for n, (item, src, tgt) in enumerate(items, start=1))
 
 
-def verify_checks(raw: str, count: int) -> list[Optional[dict[str, Any]]]:
+def verify_checks(parsed: dict[str, Any], count: int) -> list[Optional[dict[str, Any]]]:
     """The verifier's entry for V1..V<count>, None where it gave none."""
-    from sai.cognition.growth_engine import parse_proposal
-
-    by_id = {str(c.get("id")): c for c in (parse_proposal(raw).get("checks") or []) if isinstance(c, dict)}
+    by_id = {str(c.get("id")): c for c in (parsed.get("checks") or []) if isinstance(c, dict)}
     return [by_id.get(f"V{n}") for n in range(1, count + 1)]
+
+
+def ask_json(router: Any, model: str, system: str, prompt: str) -> tuple[Optional[dict[str, Any]], list[str]]:
+    """Ask, and ask once more when the answer is not usable JSON.
+    Returns (the parsed object or None, every raw answer)."""
+    from sai.cognition.growth_engine import GrowthError, parse_proposal
+
+    raws: list[str] = []
+    for _attempt in range(2):
+        raws.append(chat(router, model, system, prompt, task_type="knowledge_extraction"))
+        try:
+            return parse_proposal(raws[-1]), raws
+        except GrowthError:
+            continue
+    return None, raws
 
 
 def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: dict[str, Any],
@@ -510,11 +527,13 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
     ids = {f"N{i}": c for i, c in enumerate(new, start=1)} | {f"X{i}": c for i, c in enumerate(shown, start=1)}
     prompt = "\n".join(["NEW CONCEPTS:"] + [concept_line(k, c) for k, c in ids.items() if k[0] == "N"]
                        + ["", "EXISTING CONCEPTS:"] + [concept_line(k, c) for k, c in ids.items() if k[0] == "X"])
-    from sai.cognition.growth_engine import parse_proposal
-
-    raw = chat(router, model, MECHANISM_SYSTEM if mechanism else LINK_SYSTEM, prompt,
-               task_type="knowledge_extraction")
-    proposal = parse_proposal(raw)
+    proposal, raws = ask_json(router, model, MECHANISM_SYSTEM if mechanism else LINK_SYSTEM, prompt)
+    raw = raws[-1]
+    # Unusable JSON twice: this source gets no link-pass relations, the run goes on.
+    failed = {"shown": len(shown), "proposed": 0, "written": 0, "rejected": [], "reranked": reranked,
+              "prompt": prompt, "raw": raw, "parse_retries": raws[:-1]}
+    if proposal is None:
+        return {**failed, "link_failed": "proposal"}
     rejected: list[dict[str, Any]] = []
     valid: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
     for item in (proposal.get("relations") or [])[:8]:
@@ -530,9 +549,13 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
     verify: dict[str, Any] = {}
     if arm["verify"] and valid:
         verify["prompt"] = verify_prompt(valid)
-        verify["raw"] = chat(router, model, VERIFY_SYSTEM, verify["prompt"], task_type="knowledge_extraction")
+        parsed, raws = ask_json(router, model, VERIFY_SYSTEM, verify["prompt"])
+        verify["raw"], verify["parse_retries"] = raws[-1], raws[:-1]
+        if parsed is None:
+            return {**failed, "proposed": len(proposal.get("relations") or []), "verify": verify,
+                    "link_failed": "verify"}
         checked = []
-        for (item, src, tgt), check in zip(valid, verify_checks(verify["raw"], len(valid))):
+        for (item, src, tgt), check in zip(valid, verify_checks(parsed, len(valid))):
             problem = "no verify entry" if check is None else quote_problem(check, src, tgt)
             if problem:
                 rejected.append({"item": item, "check": check, "reason": f"verify: {problem}"})
@@ -563,7 +586,7 @@ def link_pass(service: Any, router: Any, model: str, emb: Embeddings, corpus: di
     return {"shown": len(shown), "shown_regions": [c.get("region") for c in shown],
             "proposed": len(proposal.get("relations") or []), "written": written,
             "rejected": rejected, "reranked": reranked, "prompt": prompt, "raw": raw,
-            **({"verify": verify} if verify else {})}
+            "parse_retries": failed["parse_retries"], **({"verify": verify} if verify else {})}
 
 
 def drop_growth_cross(store: Any, owner: Any, corpus: dict[str, Any],
@@ -644,7 +667,9 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
         print(f"[{approach}] {sid}: {len(new_ids)} concepts, "
               f"{sum(1 for c in outcome.created if c.kind is CandidateKind.RELATION)} relations"
               + (f" ({len(dropped)} cross-region dropped)" if dropped is not None else "")
-              + (f", link pass wrote {row['link']['written']}" if emb else ""), flush=True)
+              + (f", link pass wrote {row['link']['written']}" if emb else "")
+              + (f", LINK PASS FAILED ({row['link']['link_failed']})" if emb and row["link"].get("link_failed") else ""),
+              flush=True)
         save(partial, {**header, "complete": False, "passes": passes, "usage": meter.rows})
 
     graph = snapshot(service.candidates, service.ref, corpus)
@@ -777,6 +802,7 @@ def run_summary(result: dict[str, Any], corpus: dict[str, Any], judgments: dict[
         "verdict": verdict(links, answers), "rejections": rejection_counts(result),
         "relations_by": {by: sum(1 for r in result["graph"]["relations"] if r["by"] == by)
                          for by in ("growth", "link")},
+        "link_failed": [p["source"] for p in result["passes"] if (p.get("link") or {}).get("link_failed")],
         "usage": usage, "usage_total": total,
         "per_source": {k: round(v / result["sources"], 1) for k, v in total.items()},
     }
@@ -857,10 +883,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_run.add_argument("--approach", choices=tuple(APPROACHES), required=True)
     p_run.add_argument("--env-file", required=True, help="dotenv file with DASHSCOPE_API_KEY")
     p_run.add_argument("--model", default=DEFAULT_MODEL)
+    p_run.add_argument("--provider", choices=GEN_PROVIDERS, default="qwen",
+                       help="generation provider; embeddings stay on Qwen")
     p_run.add_argument("--out", required=True)
     p_run.add_argument("--run", default="", help="run label; the file is <approach>-<run>.json")
     p_sheet = sub.add_parser("sheet")
     p_sheet.add_argument("--out", required=True)
+    p_sheet.add_argument("--seed", type=int, default=SHEET_SEED)
     p_score = sub.add_parser("score")
     p_score.add_argument("--out", required=True)
     p_score.add_argument("--judgments", default="")
@@ -875,10 +904,14 @@ def main(argv: Optional[list[str]] = None) -> int:
             raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
         os.environ["DASHSCOPE_API_KEY"] = key
         os.environ["SAI_ROOT"] = str(scratch_root())  # router logs and health go here, never to data/
+        global PROVIDER
+        PROVIDER = args.provider
+        if PROVIDER == "codex_subscription":
+            os.environ["SAI_CODEX_SUBSCRIPTION"] = "1"  # the route is off until switched on
         run(args.approach, args.model, Path(args.out), corpus, args.run)
         return 0
     if args.cmd == "sheet":
-        rows = judging_sheet(Path(args.out), corpus)
+        rows = judging_sheet(Path(args.out), corpus, seed=args.seed)
         path = Path(args.out) / "judging-sheet.yaml"
         path.write_text(yaml.safe_dump(rows, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
         print(f"{len(rows)} links to judge: {path}")
