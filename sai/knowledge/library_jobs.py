@@ -351,6 +351,7 @@ class LibraryJobs:
         grant = self._retrieval_grant()
         return {"purpose": RETRIEVAL, "provider": embedder.name,
                 "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
+                "self_hosted": embedder.self_hosted,
                 "scope": {"passages": scope["passages"], "chars": scope["chars"]},
                 "index": {"rows": scope["rows"], "pending": scope["pending"]},
                 "grant": grant, "fallback": self._retrieval_fallback(),
@@ -390,7 +391,9 @@ class LibraryJobs:
             return "engine_changed"
         router = self.reorg.router
         # Privacy and the Owner's provider switch: the same check as a chat call to this provider.
-        if router is not None and not router.provider_eligible(grant["provider"], privacy_requirement="balanced"):
+        # Sai's own retrieval server is no chat provider, so neither applies to it.
+        if (router is not None and not embedder.self_hosted
+                and not router.provider_eligible(grant["provider"], privacy_requirement="balanced")):
             return "provider_not_allowed"
         return None
 

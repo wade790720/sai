@@ -148,6 +148,10 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
         # real_provider tests — a live probe must still hit the real local URL.
         # After credential strip so a .env SAI_LOCAL_BASE_URL is not deleted.
         monkeypatch.setenv("SAI_LOCAL_BASE_URL", _local_probe_sink)
+        # The shipped retrieval engine is Sai's own server on 127.0.0.1:8091, where the Owner may
+        # run the real one; a test that sends retrieval text without its own fake reaches the sink.
+        monkeypatch.setenv("SAI_RETRIEVAL_BASE_URL", _local_probe_sink)
+        monkeypatch.delenv("SAI_RETRIEVAL_PROVIDER", raising=False)
         # Codex detection runs PowerShell and `codex login status` on the host; codex tests opt back in.
         monkeypatch.setenv("SAI_CODEX_SUBSCRIPTION", "0")
     before = len(SANDBOX.violations)

@@ -70,7 +70,7 @@ DEFAULT_MODEL = "qwen3.8-max"
 LINK_NEIGHBOURS = 5
 LINK_SHOWN_MAX = 16
 #: Rerank arms: the embedding pool each new concept sends to the reranker, and the floor.
-#: The floor is production's RELEVANCE_MIN for qwen3-rerank (hybrid_retriever.py), not tuned here.
+#: The floor is production's RELEVANCE_MIN (hybrid_retriever.py), not tuned here.
 RERANK_POOL = 10
 RERANK_MIN = 0.5
 #: approach -> how its link pass runs; None is the production baseline.
@@ -921,6 +921,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not key:
             raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
         os.environ["DASHSCOPE_API_KEY"] = key
+        os.environ["SAI_RETRIEVAL_PROVIDER"] = "qwen"  # the link floors were measured on text-embedding-v4
         os.environ["SAI_ROOT"] = str(scratch_root())  # router logs and health go here, never to data/
         global PROVIDER
         PROVIDER = args.provider

@@ -1,11 +1,17 @@
 system:
   name: Sai
-  version: "0.52"
+  version: "0.53"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-14 (SAI-368, ADR-108 amended): version 0.53. Hybrid retrieval runs on
+    Sai's own OpenAI-compatible embed and rerank server by default
+    (Qwen3-Embedding-0.6B at 1024 dimensions, Qwen3-Reranker-0.6B), with no
+    cloud key; cloud Qwen is a backup engine picked by configuration, never a
+    runtime fallback. The consent says when the text goes to Sai's own server.
+    The relevance floor stays 0.5, measured on both rerankers.
     2026-11-13 (DOCS-COMPACT-HANDBOOK, ADR-094 amended): version 0.52. The
     core layer is the eight pages directly in docs/handbook/ (handbook v0.3,
     scenarios S01-S08). Pages that explain the current system moved to

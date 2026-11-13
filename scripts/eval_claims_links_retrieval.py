@@ -452,6 +452,7 @@ def embedder_from_env(env_file: str) -> Any:
     if not key:
         raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
     os.environ["DASHSCOPE_API_KEY"] = key  # this process only
+    os.environ["SAI_RETRIEVAL_PROVIDER"] = "qwen"  # the seed floors were measured on text-embedding-v4
     os.environ["SAI_ROOT"] = str(ref.scratch_root())  # router logs go here, never to data/
     from sai.models import embedding
     from sai.models.routing import ModelRouter

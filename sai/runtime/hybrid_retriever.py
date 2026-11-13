@@ -40,11 +40,14 @@ VECTOR_TOP_N = 20
 RERANK_TOP_N = 20
 #: Reciprocal rank fusion constant (the usual value; a larger one flattens the ranks).
 RRF_K = 60
-#: A passage enters the prompt only when the reranker scores it at least this.
-#: Chosen with scripts/library_retrieval_eval.py (qwen3-rerank, 2026-11-06): questions the
-#: library cannot help with peak near 0.46, short how-to questions it can help with start
-#: near 0.51. A lower floor adds off-topic passages; 0.6 drops those how-to questions.
-#: Measure again when the rerank model changes: the scale belongs to the model.
+#: A passage enters the prompt only when the reranker scores it at least this. Measured for each
+#: configured reranker with scripts/library_retrieval_eval.py, and 0.5 for both:
+#: Qwen3-Reranker-0.6B (self-hosted, its logit through a sigmoid, 2026-11-14): support passages
+#: score near 0.99, others near 0.001, and floors from 0.1 to 0.7 keep 33 of 34 questions;
+#: at 0.5 about 83% of the passages kept come from a support document.
+#: qwen3-rerank (cloud, 2026-11-06): questions the library cannot help with peak near 0.46,
+#: short how-to questions start near 0.51.
+#: The scale belongs to the model: measure again before configuring another reranker.
 RELEVANCE_MIN = 0.5
 #: Characters of one passage sent to the embedder and to the reranker.
 #: shortcut: a longer segment is judged by its first 1,200 characters; when a library

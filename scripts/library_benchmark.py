@@ -64,6 +64,9 @@ PRICES = {
     # Hybrid retrieval, looked up 2026-11-06. Billed on input only.
     ("qwen", "text-embedding-v4"): (0.07, 0.0),
     ("qwen", "qwen3-rerank"): (0.10, 0.0),  # estimate; seen on price lists, not on the DashScope page
+    # Sai's own retrieval server: no per-token bill (the machine's cost is not counted here).
+    ("local_retrieval", "Qwen/Qwen3-Embedding-0.6B"): (0.0, 0.0),
+    ("local_retrieval", "Qwen/Qwen3-Reranker-0.6B"): (0.0, 0.0),
 }
 ABSTAIN_MARKERS = (
     "不知道", "沒有提到", "沒有提及", "未提及", "沒有相關", "找不到", "沒有找到", "沒有記載", "沒有寫", "沒有資料", "無法從",

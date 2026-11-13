@@ -87,7 +87,7 @@ def credential_env_names() -> list[str]:
     """Every variable the real .env / .env.local sets (names only, values are
     never read into the report) plus the provider key names Sai knows. Normal
     tests run without any of them, so a configured key cannot cause egress."""
-    names = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "SAI_LOCAL_API_KEY", "MOONSHOT_API_KEY", "KIMI_API_KEY",
+    names = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "SAI_LOCAL_API_KEY", "SAI_RETRIEVAL_API_KEY", "MOONSHOT_API_KEY", "KIMI_API_KEY",
              "GROQ_API_KEY", "OPENROUTER_API_KEY", "DASHSCOPE_API_KEY", "QWEN_API_KEY", "GEMINI_API_KEY",
              "GOOGLE_API_KEY", "NOTION_TOKEN", "YOUTUBE_API_KEY", "BRAVE_SEARCH_API_KEY", "TAVILY_API_KEY"}
     try:
