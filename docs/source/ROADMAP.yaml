@@ -1268,6 +1268,10 @@ nodes:
       - SAI-407
       - SAI-408
       - SAI-410
+      - SAI-411
+      - SAI-412
+      - SAI-413
+      - SAI-414
     depends_on:
       - knowledge-library
       - hypothesis-contract
