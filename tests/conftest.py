@@ -62,6 +62,7 @@ _QUICK_RELPATHS = frozenset(
         "test_context_portrait.py",
         "knowledge/test_knowledge_scope.py",
         "knowledge/test_refined_documents.py",
+        "knowledge/test_refined_as_is.py",
         "knowledge/test_instagram_import.py",
         "runtime/test_core_public_surface.py",
         "ui/test_attachment_composer_003d.py",

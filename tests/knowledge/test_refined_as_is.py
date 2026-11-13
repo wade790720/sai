@@ -1,0 +1,163 @@
+"""「不需提煉」 as-is drafts and deleting refined documents with a tombstone. No model is called."""
+
+from __future__ import annotations
+
+import json
+import urllib.request
+from pathlib import Path
+
+from sai.runtime import refine
+from tests.knowledge.test_library_delete import _call, _serve
+from tests.knowledge.test_refined_documents import SHORT, NoCallRouter, Router, _consent, _fixture, _source
+
+
+def _blocks(result: dict, kind: str) -> list[dict]:
+    return [b for s in result["body"]["sections"] for b in s["blocks"] if b["kind"] == kind]
+
+
+def test_as_is_draft_has_the_refine2_shape_and_calls_no_model(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    got = refine.mark_as_is(library, sid)
+    assert got["ok"] and got["mode"] == refine.AS_IS and got["calls"] == []
+    assert got["v"] == 2 and got["pipeline"] == refine.PIPELINE_VERSION and got["stale"] is False
+    headings = [s["heading"] for s in got["body"]["sections"]]
+    assert {"需要的器材", "基本比例", "步驟"} <= set(headings)
+    # Blocks are the source's own text: lists and tables keep their lines, every unit cites its segment.
+    items = [i["text"] for b in _blocks(got, "list") for i in b["items"]]
+    assert "手沖壺：細口，容量 600 毫升以上。" in items
+    table = _blocks(got, "table")[0]
+    assert table["header_rows"] == 1 and table["rows"][1]["cells"] == ["咖啡粉", "15 公克"]
+    assert got["structure"]["draft"]["lists"] >= got["structure"]["source"]["lists"] >= 1
+    assert got["structure"]["draft"]["tables"] >= got["structure"]["source"]["tables"] >= 1
+    assert all(u["label"] == "ok" for b in _blocks(got, "paragraph") for u in [b])
+    assert all(r["ok"] for r in got["references"])
+    assert refine.saved(library, sid)["id"] == got["id"]
+    assert refine.source_flags(library, [sid])[sid]["as_is"] is True
+
+
+def test_marking_an_as_is_source_again_returns_its_draft(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    first = refine.mark_as_is(library, sid)
+    rows = refine.store_file(library).read_bytes()
+    assert refine.mark_as_is(library, sid)["id"] == first["id"]
+    assert refine.store_file(library).read_bytes() == rows
+
+
+def test_a_source_with_a_valid_draft_is_not_marked(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    router = Router()
+    made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    got = refine.mark_as_is(library, sid)
+    assert got == {"ok": False, "error": "has_refined", "source_id": sid, "refined_id": made["id"]}
+
+
+def test_as_is_draft_goes_stale_when_the_source_changes(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    got = refine.mark_as_is(library, sid)
+    real = library.content_hash
+    library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8  # type: ignore[method-assign]
+    stale = refine.saved(library, sid)
+    assert stale["id"] == got["id"] and stale["stale"] and stale["stale_reason"] == "source_changed"
+    # A stale as-is draft can be marked again: a new as-is draft for the new content.
+    again = refine.mark_as_is(library, sid)
+    assert again["ok"] and again["id"] != got["id"]
+
+
+def test_delete_appends_a_tombstone_and_leaves_old_rows_byte_identical(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    router = Router()
+    made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    path = refine.store_file(library)
+    before = path.read_bytes()
+    got = refine.delete(library, made["id"])
+    assert got["ok"] and got["refined"] is None
+    after = path.read_bytes()
+    assert after.startswith(before)  # nothing before the tombstone changed
+    added = [json.loads(line) for line in after[len(before):].decode("utf-8").splitlines() if line.strip()]
+    assert len(added) == 1 and added[0]["type"] == "tombstone" and added[0]["refined_id"] == made["id"]
+    assert added[0]["v"] == 1
+    assert refine.saved(library, sid) is None and refine.by_id(library, made["id"]) is None
+    assert refine.source_flags(library, [sid])[sid] is None
+    assert refine.delete(library, made["id"])["error"] == "not_found"
+
+
+def test_a_refine1_row_can_be_deleted(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    content_hash = library.content_hash(sid)
+    old = {"v": 1, "id": "ref_old", "sources": [{"id": sid, "content_hash": content_hash}], "source_id": sid,
+           "content_hash": content_hash, "pipeline": "refine/1", "provider": "mock", "status": "SUCCEEDED",
+           "body": {"paragraphs": [{"text": "Alpha runs. [1]", "citations": [1], "label": "ok", "reason": None}]}}
+    refine._append(library, {"type": "result", "source_id": sid, "content_hash": content_hash,
+                             "pipeline": "refine/1", "provider": "mock", "result": old})
+    assert refine.saved(library, sid)["stale_reason"] == "pipeline_changed"
+    assert refine.delete(library, "ref_old")["ok"]
+    assert refine.saved(library, sid) is None
+
+
+def test_undo_removes_the_as_is_draft_and_the_earlier_draft_shows_again(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    router = Router()
+    made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    real = library.content_hash
+    library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8  # type: ignore[method-assign]
+    marked = refine.mark_as_is(library, sid)
+    assert marked["ok"] and refine.saved(library, sid)["id"] == marked["id"]
+    undone = refine.delete(library, marked["id"])
+    assert undone["ok"] and undone["refined"]["id"] == made["id"] and undone["refined"]["stale"]
+
+
+def test_mark_many_marks_a_region_and_the_to_refine_count_drops(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    group = {"sources": [{"id": sid}]}
+    refine.add_region_counts(library, [group])
+    assert group["refined"] == {"done": 0, "total": 1}
+    got = refine.mark_many(library, [sid, sid, "source.missing"])
+    assert got["marked"] == 1 and got["sources"]["source.missing"]["error"] == "not_found"
+    refine.add_region_counts(library, [group])
+    assert group["refined"] == {"done": 1, "total": 1}
+
+
+def test_a_gated_source_can_be_kept_as_is_without_any_call(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    router = NoCallRouter()
+    assert refine.preview(library, router, ("mock", "mock-a"), sid)["mode"] == "skipped"
+    assert refine.mark_as_is(library, sid)["ok"]
+
+
+def _delete(url: str) -> tuple[int, dict]:
+    import urllib.error
+
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, method="DELETE"), timeout=30) as resp:
+            return resp.status, json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read())
+
+
+def test_http_mark_and_delete(monkeypatch, tmp_path: Path):
+    from sai.runtime.core import SaiCore
+    from tests.test_living_004r1 import WS
+
+    from sai.knowledge.ingestion.collection import CollectionService
+    from tests.knowledge.test_source_revisions import _drop, _sid
+
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    service = CollectionService(root=tmp_path / "c", staging_root=core.library.staging_root)
+    service.library = core.library
+    item = _drop(service, {"notes/a.md": b"# T\n\nfirst paragraph.\n\n- one\n- two"})["notes/a.md"]
+    sid = _sid(item)
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        assert _call(f"{base}/v1/library/refined/as-is", {"source_ids": "x"})[0] == 400
+        status, body = _call(f"{base}/v1/library/refined/as-is", {"source_ids": [sid, "source.nope"]})
+        assert status == 200 and body["marked"] == 1 and "source.nope" not in body["sources"], body
+        rid = body["sources"][sid]["id"]
+        status, page = _call(f"{base}/v1/library/refined/{rid}")
+        assert status == 200 and page["refined"]["mode"] == "as_is"
+        flags = _call(f"{base}/v1/library/sources")[1]["sources"]
+        assert next(s for s in flags if s["id"] == sid)["refined"]["as_is"] is True
+        assert _delete(f"{base}/v1/library/refined/{rid}")[0] == 200
+        assert _call(f"{base}/v1/library/refined/{rid}")[0] == 404
+        assert _delete(f"{base}/v1/library/refined/{rid}")[0] == 404
+    finally:
+        httpd.shutdown()

@@ -1165,6 +1165,26 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             refine_mod.add_region_counts(library, tree["groups"])
             self._json(200, {"ok": True, **tree})
             return
+        if path == "/v1/library/refined/as-is":
+            # 「不需提煉」 for one source or a whole region: no model call, so no consent.
+            from sai.runtime import refine as refine_mod
+
+            ids = (data or {}).get("source_ids")
+            if method != "POST":
+                self._json(405, {"ok": False, "error": "method"})
+                return
+            if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+                self._json(400, {"ok": False, "error": "source_ids"})
+                return
+            self._json(200, refine_mod.mark_many(library, [i for i in ids if library._visible(i)]))
+            return
+        if path.startswith("/v1/library/refined/") and method == "DELETE":
+            from sai.runtime import refine as refine_mod
+
+            refined_id = unquote(path[len("/v1/library/refined/"):]).strip("/")
+            result = refine_mod.delete(library, refined_id) if refined_id and "/" not in refined_id else {"ok": False, "error": "not_found"}
+            self._json(200 if result.get("ok") else 404, result)
+            return
         if path.startswith("/v1/library/refined/"):
             from sai.runtime import refine as refine_mod
 
@@ -3889,6 +3909,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._gdrive_route("DELETE", path, {}, {})
             return
         core = get_core()
+
+        if path.startswith("/v1/library/refined/"):
+            self._library_route(core, "DELETE", path)
+            return
 
         if path.startswith("/v1/highlights/"):
             raw = (parse_qs(parsed.query).get("expected_revision") or [""])[0]

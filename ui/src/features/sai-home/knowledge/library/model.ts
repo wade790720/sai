@@ -50,7 +50,8 @@ export interface LibrarySource extends SourcePlace {
   /** The keys a Knowledge object cites this source by: its id, and for an upload its folder key. */
   refs?: string[]
   /** SAI-353: current refined document for this source, when one exists. */
-  refined?: { id: string; stale: boolean; status?: string } | null
+  /** as_is: the 提煉稿 is the source as it is (「不需提煉」). */
+  refined?: { id: string; stale: boolean; status?: string; as_is?: boolean } | null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

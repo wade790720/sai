@@ -26,6 +26,7 @@ import math
 import re
 import threading
 import unicodedata
+import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,6 +42,7 @@ from sai.runtime.essence import INSUFFICIENT, SUPPORTED
 
 PURPOSE = "library_refine"
 PIPELINE_VERSION = "refine/2"
+AS_IS = "as_is"  # mode of a 「不需提煉」 draft: the source as it is, no model
 MAX_SECTIONS = 24
 MAX_UNITS = 60  # paragraphs, list items or table rows in one block
 MAX_KEY_POINTS = 5
@@ -760,7 +762,8 @@ def _call(router: Any, system: str, prompt: str, provider: str, models: list[str
 
 
 def _new_id(source_id: str, content_hash: Any) -> str:
-    return "ref_" + _digest(f"{source_id}\n{content_hash}\n{_now()}")
+    # uuid: a tombstoned id must never come back on a new draft made in the same second.
+    return "ref_" + _digest(f"{source_id}\n{content_hash}\n{_now()}\n{uuid.uuid4().hex}")
 
 
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
@@ -943,14 +946,21 @@ def _has_body(result: dict[str, Any]) -> bool:
     return bool(body.get("sections") or body.get("paragraphs"))
 
 
+def _hidden(rows: list[dict[str, Any]]) -> set[str]:
+    """Ids of refined documents a tombstone row hides. A tombstone is appended; no earlier row is changed."""
+    return {str(r.get("refined_id")) for r in rows if r.get("type") == "tombstone" and r.get("refined_id")}
+
+
 def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
     latest = None
     newer_failed = None
-    for row in _rows(library):
+    rows = _rows(library)
+    hidden = _hidden(rows)
+    for row in rows:
         if row.get("type") != "result" or row.get("source_id") != source_id:
             continue
         result = row.get("result")
-        if not isinstance(result, dict):
+        if not isinstance(result, dict) or result.get("id") in hidden:
             continue
         if _has_body(result):
             latest, newer_failed = result, None
@@ -968,13 +978,14 @@ def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
 
 def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
     found = None
-    for row in _rows(library):
+    rows = _rows(library)
+    for row in rows:
         if row.get("type") != "result":
             continue
         result = row.get("result")
         if isinstance(result, dict) and result.get("id") == refined_id:
             found = result
-    if found is None:
+    if found is None or refined_id in _hidden(rows):
         return None
     source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
     reason = None
@@ -992,8 +1003,160 @@ def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict
         if got is None:
             out[sid] = None
         else:
-            out[sid] = {"id": got.get("id"), "stale": bool(got.get("stale")), "status": got.get("status")}
+            out[sid] = {"id": got.get("id"), "stale": bool(got.get("stale")), "status": got.get("status"),
+                        "as_is": got.get("mode") == AS_IS}
     return out
+
+
+# -- 不需提煉 and delete --------------------------------------------------------------------------
+
+
+def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
+    """The blocks of one segment, in its own order: list and table runs as lists and tables, the other lines as
+    paragraphs (a blank line ends one). Every unit is the segment's own text and cites the segment."""
+    sid = str(_field(seg, "id"))
+    text = str(_field(seg, "text") or "")
+    heading = _field(seg, "heading")
+    page = _field(seg, "page")
+    cite_base = {"segment_id": sid, "page": page if isinstance(page, int) else None,
+                 "chapter": _safe_text(heading) or None, "ok": True, "reason": None, "verbatim": True}
+
+    def unit(body: str) -> dict[str, Any]:
+        return {"citations": [{**cite_base, "quote": _safe_text(body)[:400]}], "label": SUPPORTED, "reason": None}
+
+    lines = text.split("\n")
+    blocks: list[dict[str, Any]] = []
+    para: list[str] = []
+
+    def flush() -> None:
+        body = " ".join(" ".join(para).split())
+        if body and body != heading:
+            blocks.append({"kind": "paragraph", "text": body, **unit(body)})
+        para.clear()
+
+    def prose(chunk: list[str]) -> None:
+        for line in chunk:
+            if line.strip():
+                para.append(line)
+            else:
+                flush()
+        flush()
+
+    at = 0
+    for kind, run in structure.runs(text):
+        start = next((i for i in range(at, len(lines)) if lines[i] == run[0]), len(lines))
+        prose(lines[at:start])
+        if kind == "list":
+            items = []
+            for line in run:
+                body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
+                items.append({"text": body, **unit(body)})
+            blocks.append({"kind": "list", "ordered": bool((_ITEM_MARK.match(run[0]) or [None, None])[1]),
+                           "items": items})
+        else:
+            cells_of = [[" ".join(c.split()) for c in ln.strip().strip("|").split("|")]
+                        for ln in run if not structure.TABLE_SEP.match(ln)]
+            blocks.append({"kind": "table",
+                           "header_rows": 1 if len(run) > 1 and structure.TABLE_SEP.match(run[1]) else 0,
+                           "rows": [{"cells": cells, **unit(" | ".join(cells))} for cells in cells_of]})
+        at = next((i for i in range(start, len(lines)) if lines[i] == run[-1]), start) + 1
+    prose(lines[at:])
+    return blocks
+
+
+def as_is_sections(segments: list[Any]) -> list[dict[str, Any]]:
+    """The source as it is, in the refine/2 shape: one section per source heading, blocks verbatim."""
+    sections: list[dict[str, Any]] = []
+    for seg in segments:
+        heading = _field(seg, "heading") or None
+        blocks = _as_is_blocks(seg)
+        if sections and sections[-1]["heading"] == heading:
+            sections[-1]["blocks"].extend(blocks)
+        else:
+            sections.append({"heading": heading, "heading_from": "source" if heading else None, "blocks": blocks})
+    return [s for s in sections if s["blocks"]]
+
+
+def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
+    """「不需提煉」: the source becomes its own refined document, as it is. No model is called.
+
+    Refused when the source already has a valid refined document; marking an as-is source again returns the
+    draft it has. The stored row has the refine/2 shape, so it reads, counts and goes stale like any draft."""
+    page = library.page(source_id)
+    if page is None:
+        return {"ok": False, "error": "not_found", "source_id": source_id}
+    current = saved(library, source_id)
+    if current is not None and not current.get("stale"):
+        if current.get("mode") == AS_IS:
+            return {**current, "ok": True}
+        return {"ok": False, "error": "has_refined", "source_id": source_id, "refined_id": current.get("id")}
+    segments = list(library.segments(source_id))
+    by_seg = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
+    assembled = _assemble([], as_is_sections(segments), by_seg, source_id)
+    if not assembled["sections"]:
+        return {"ok": False, "error": "no_text", "source_id": source_id}
+    content_hash = page.get("content_hash")
+    src = structure.structure_counts(segments)
+    units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
+    result = {
+        "v": 2,
+        "id": _new_id(source_id, content_hash),
+        "sources": [{"id": source_id, "content_hash": content_hash}],
+        "source_id": source_id,
+        "content_hash": content_hash,
+        "pipeline": PIPELINE_VERSION,
+        "provider": None,
+        "model": None,
+        "chain": [],
+        "at": _now(),
+        "status": "SUCCEEDED",
+        "ok": True,
+        "error": None,
+        "partial": False,
+        "windows_failed": [],
+        "mode": AS_IS,
+        "override": False,
+        "structure": {"source": {**src, "sections_per_1k": structure.sections_per_1k(src),
+                                 "clear_structure": structure.has_clear_structure(segments)},
+                      "draft": draft_counts(assembled["sections"])},
+        "carried": [],
+        "key_points": [],
+        "body": {"sections": assembled["sections"]},
+        "editor_notes": {"status": "empty"},
+        "references": assembled["references"],
+        "omitted": assembled["omitted"],
+        "counts": {"windows": 0, "windows_failed": 0, "sections": len(assembled["sections"]),
+                   "blocks": sum(len(s["blocks"]) for s in assembled["sections"]), "units": len(units),
+                   "key_points": 0, "references": len(assembled["references"]),
+                   "omitted": len(assembled["omitted"]), "carried": 0, "insufficient": 0},
+        "calls": [],
+    }
+    _append(library, {"type": "result", "source_id": source_id, "content_hash": content_hash,
+                      "pipeline": PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})
+    return {**result, "stale": False, "stale_reason": None}
+
+
+def mark_many(library: Any, source_ids: list[str]) -> dict[str, Any]:
+    """「不需提煉」 for several sources (a whole region). A source with a valid refined document keeps it."""
+    out: dict[str, Any] = {}
+    for sid in dict.fromkeys(str(s) for s in source_ids if s):
+        got = mark_as_is(library, sid)
+        out[sid] = {"ok": bool(got.get("ok")), "id": got.get("id") if got.get("ok") else got.get("refined_id"),
+                    "error": None if got.get("ok") else got.get("error")}
+    return {"ok": True, "marked": sum(1 for r in out.values() if r["ok"]), "sources": out}
+
+
+def delete(library: Any, refined_id: str) -> dict[str, Any]:
+    """Hide one refined document with an appended tombstone row. Earlier rows stay byte for byte.
+
+    Also the undo of 「不需提煉」. An earlier draft of the same source, if any, shows again."""
+    found = by_id(library, refined_id)
+    if found is None:
+        return {"ok": False, "error": "not_found", "refined_id": refined_id}
+    source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
+    _append(library, {"type": "tombstone", "v": 1, "refined_id": refined_id, "source_id": source_id,
+                      "as_is": found.get("mode") == AS_IS, "at": _now()})
+    return {"ok": True, "refined_id": refined_id, "source_id": source_id, "refined": saved(library, source_id)}
 
 
 def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
@@ -1048,7 +1211,7 @@ def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
 
 
 __all__ = [
-    "PIPELINE_VERSION", "PURPOSE", "add_region_counts", "answer_ok", "by_id", "draft_counts", "extract",
-    "keep_structure", "parse_window", "preview", "respond", "saved", "source_flags", "store_file",
-    "system_prompt",
+    "AS_IS", "PIPELINE_VERSION", "PURPOSE", "add_region_counts", "answer_ok", "as_is_sections", "by_id", "delete",
+    "draft_counts", "extract", "keep_structure", "mark_as_is", "mark_many", "parse_window", "preview", "respond",
+    "saved", "source_flags", "store_file", "system_prompt",
 ]
