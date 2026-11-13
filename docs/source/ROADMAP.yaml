@@ -347,6 +347,7 @@ nodes:
       - RESEARCH-ORIGIN-FALLBACK-001
       - RESEARCH-GROUNDING-PARSE-001
       - SAI-374
+      - SAI-433
     decisions:
       - ADR-049
       - ADR-054
@@ -1285,6 +1286,7 @@ nodes:
       - SAI-423
       - SAI-427
       - SAI-430
+      - SAI-431
     depends_on:
       - knowledge-library
       - hypothesis-contract
