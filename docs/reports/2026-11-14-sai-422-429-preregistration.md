@@ -81,7 +81,9 @@
 - 模型 `qwen3.7-max`。
 - 成長：關思考。正式程式已送關；harness 再明確送一次（`--growth-thinking off`）。
 - 連結比對：關思考（`--link-thinking off`）。
-- 回答：照正式程式，不送這個欄位（不給 `--answer-thinking`）。`qwen3.7-max` 因此會思考（見第 7 節的風險）。
+- 回答：關思考（`--answer-thinking off`）。**這與正式的回答不同**：正式的回答不送這個欄位，`qwen3.7-max` 因此會思考（第 0.2 節）。
+  - 原因（協調者 2026-11-14 的決定，開跑前）：本實驗的設定是「`qwen3.7-max`，關思考」。回答若思考，可能在 60 秒上限逾時，讓執行作廢，又用掉免費額度。
+  - 這個設定對 A 與 F 完全相同，對 SAI-429 的開組與關組也相同。
 - 溫度 0（harness 照舊送出）。
 
 ### 3.2 做法、次數與順序
@@ -91,7 +93,7 @@
 | A | `candidate`（現行做法） | 3 |
 | F | `link_only`（成長不寫跨區域關係） | 3 |
 
-- 指令：`python scripts/eval_cross_region_links.py run --approach <candidate|link_only> --run r<n> --provider qwen --model qwen3.7-max --growth-thinking off --link-thinking off --env-file <Owner 的 .env.local> --out docs/reports/2026-11-14-sai-422-429`。
+- 指令：`python scripts/eval_cross_region_links.py run --approach <candidate|link_only> --run r<n> --provider qwen --model qwen3.7-max --growth-thinking off --link-thinking off --answer-thinking off --env-file <Owner 的 .env.local> --out docs/reports/2026-11-14-sai-422-429`。
 - 每次執行從空的候選庫開始，在暫存的 `SAI_ROOT` 執行，不碰 `data/`，也不碰 8787。
 - 一次跑一個，不同時跑。開始與結束的時間寫進 `runs.log`。
 - 整個實驗的順序見第 5 節。
@@ -148,13 +150,13 @@
 
 | 組 | 成長 | 連結比對 | 回答 | 執行 |
 | --- | --- | --- | --- | --- |
-| 關 | 關 | 關 | 不送（模型預設） | SAI-422 部分的 A-r1、A-r2、A-r3（共用，不另跑） |
-| 開 | **開**（`--growth-thinking on`） | 關 | 不送（模型預設） | 新跑 3 次：ON-r1、ON-r2、ON-r3 |
+| 關 | 關 | 關 | 關 | SAI-422 部分的 A-r1、A-r2、A-r3（共用，不另跑） |
+| 開 | **開**（`--growth-thinking on`） | 關 | 關 | 新跑 3 次：ON-r1、ON-r2、ON-r3 |
 
 - 沒有沿用舊的思考開執行：SAI-422 前兩輪用的是 `qwen3.8-max-0902`，不是同一個模型，而且沒有完整執行。
-- 開組的指令：`python scripts/eval_cross_region_links.py run --approach candidate --run r<n> --provider qwen --model qwen3.7-max --growth-thinking on --link-thinking off --env-file <Owner 的 .env.local> --out docs/reports/2026-11-14-sai-422-429/thinking-on`。
+- 開組的指令：`python scripts/eval_cross_region_links.py run --approach candidate --run r<n> --provider qwen --model qwen3.7-max --growth-thinking on --link-thinking off --answer-thinking off --env-file <Owner 的 .env.local> --out docs/reports/2026-11-14-sai-422-429/thinking-on`。
 - 開組放在子資料夾，這樣 `score` 不會把它和關組的 A 混成同一種做法。
-- 連結比對在兩組都關，所以兩組的差別只來自成長。
+- 連結比對與回答在兩組都關，所以兩組的差別只來自成長。
 
 ### 4.2 報告的數字（沒有通過或不通過）
 
@@ -224,7 +226,7 @@ SAI-429 沒有門檻。思考開時品質較好，也不會擋 SAI-428。每組�
 
 - 另加重試：每個失敗的呼叫最多再試 3 次（等 20、60、120 秒）。
 - 盲評的子代理不用 Qwen 額度。
-- token：SAI-409（`qwen-plus-2025-07-14`，不思考）每次約 56,000 到 58,000。估計關組每次 6 萬到 9 萬（回答會思考，見第 3.1 節）；開組每次 10 萬到 16 萬（12 次成長，每次多 2,000 到 5,000 思考 token）。合計約 **70 萬到 105 萬 token**。
+- token：SAI-409（`qwen-plus-2025-07-14`，不思考）每次約 56,000 到 58,000。估計關組每次 6 萬到 8 萬；開組每次 10 萬到 16 萬（12 次成長，每次多 2,000 到 5,000 思考 token）。合計約 **70 萬到 105 萬 token**。
 - Owner 2026-10-30 記下每個模型各有約 100 萬 token 的免費額度，到 2026-12-14。`qwen3.7-max` 已用掉多少不知道。**9 次可能跑不完**，所以 SAI-422 排在前面。
 - 時間：關組每次約 15 到 40 分鐘；開組每次約 40 分鐘到 1.5 小時。合計約 4 到 9 小時。
 
@@ -240,7 +242,7 @@ SAI-429 沒有門檻。思考開時品質較好，也不會擋 SAI-428。每組�
 
 ## 7. 已知風險
 
-- **回答會思考，上限 60 秒。** 正式的回答不送思考欄位，`qwen3.7-max` 預設會思考（第 0.2 節）。若回答在 60 秒逾時，照第 3.5 節作廢，不改設定。這是照正式行為，所以不關。
+- **回答關思考，與正式行為不同**（第 3.1 節）。回答的區域數因此量的是關思考的回答，不是正式產品的回答。回答若仍在 60 秒逾時，照第 3.5 節作廢，不改設定。
 - `qwen3.7-max` 是較舊的模型，不是設定裡的正式模型。結果只算支持證據（第 3.7 節）。
 - 開組與關組不同時段（第 5 節）。
 
