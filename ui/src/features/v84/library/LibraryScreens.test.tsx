@@ -75,7 +75,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown> } = {}) {
+function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown> } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -91,7 +91,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
       return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: back ? ['a', 'u1'] : ['a'], count: back ? 2 : 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, max_calls: 3, excluded_ids: excluded })
     }
     if (url.endsWith('/v1/library/retrieval')) return json({ ok: false, error: 'not_available' }, 404)
-    if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: [] })
+    if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: opts.jobs ?? [] })
     if (url.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
     if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: opts.job ?? { id: 'job_1', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_1', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null } })
     if (url.includes('/v1/library/proposals/') && url.endsWith('/accept')) return json({ ok: true })
@@ -214,6 +214,38 @@ describe('library home', () => {
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('0 份來源0 個區域0 份未歸屬0 次被回答引用')
     expect(el.querySelector('[data-testid="v85-lib-empty"]')?.textContent).toContain('「資料夾」匯入來源')
     expect(el.querySelector('[data-testid="v85-lib-region"], [data-testid="v85-lib-unplaced"], #libq')).toBeNull()
+  })
+
+  it('offers 整理檔案庫 on 未歸屬 when no suggestion waits, and it opens the organise screen', async () => {
+    stub([])
+    const many: LibrarySource[] = Array.from({ length: 21 }, (_, i) => ({ ...sources[2], id: `u${i}`, title: `n${i}.md` }))
+    const el = await draw({}, store({ tree: { regions: [], unplaced: { count: 21, sourceIds: many.map((s) => s.id), refined: { done: 0, total: 21 } } }, sources: many }))
+    expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('21 份來源0 個區域21 份未歸屬0 次被回答引用')
+    expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toBe('現在沒有需要你決定的事。')
+    const action = el.querySelector<HTMLElement>('[data-testid="v85-lib-unplaced"] [data-testid="v85-lib-reorg-open"]')
+    expect(action?.textContent).toBe('整理檔案庫')
+    const routed: string[] = []
+    const onClick = (e: Event) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (go) routed.push(go) }
+    document.addEventListener('click', onClick)
+    await click(action)
+    document.removeEventListener('click', onClick)
+    expect(routed).toEqual(['doc:reorg'])
+  })
+
+  it('has no 整理檔案庫 with zero sources, with every source placed, or while a suggestion waits in 需要你', async () => {
+    stub([])
+    let el = await draw({}, store({ tree: { regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: [] }))
+    expect(el.querySelector('[data-testid="v85-lib-reorg-open"]')).toBeNull()
+    act(() => root?.unmount()); host?.remove()
+    const placed = sources.slice(0, 2)
+    el = await draw({}, store({ tree: { ...tree, unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: placed }))
+    expect(el.querySelector('[data-testid="v85-lib-unplaced"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-lib-reorg-open"]')).toBeNull()
+    act(() => root?.unmount()); host?.remove()
+    el = await draw({}, store({ proposals: [{ id: 'p1' } as LibraryProposal] }))
+    expect(el.querySelector('[data-testid="v85-lib-unplaced"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-lib-reorg-open"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-lib-need"] .pin[data-go="doc:reorg"]')).toBeTruthy()
   })
 
   it('searches titles and full text and says when synonyms widened it', async () => {
@@ -676,6 +708,18 @@ describe('reorganize', () => {
     const failedRow = el.querySelector('[data-testid="v85-reorg-without"] li[data-code="AUTH_FAILED"]')
     expect(failedRow?.textContent).toContain('金鑰被拒絕（AUTH_FAILED）')
     expect(el.querySelector('[data-testid="v85-reorg-settings-hint"]')?.textContent).toContain('設定')
+  })
+})
+
+describe('organise screen opened while a run is going', () => {
+  it('follows the running job and starts no second one', async () => {
+    const calls: Call[] = []
+    const running: LibraryJob = { id: 'job_9', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_9', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null }
+    stub(calls, { jobs: [running], job: running })
+    const el = await draw({ view: 'reorg' }, store())
+    expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-state')).toBe('RUNNING')
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')?.disabled).toBe(true)
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/jobs'))).toBe(false)
   })
 })
 

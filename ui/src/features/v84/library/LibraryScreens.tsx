@@ -253,6 +253,8 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
         <section className="ldom" data-dom={UNPLACED_KEY} data-testid="v85-lib-unplaced">
           <div className="ldh">
             <button type="button" className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></button><span className="n">{t('library.count.sources', { count: unplaced.length })}</span>
+            {/* Pending suggestions already lead to the organise screen through 「需要你」. */}
+            {lib.proposals.length === 0 && <button type="button" className="lnk" data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</button>}
           </div>
           <p className="why">{t('library.home.unplacedNote')}</p>
           {byFolder(unplaced).map(({ folder, sources: rows }) => (
