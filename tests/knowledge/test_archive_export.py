@@ -1067,3 +1067,68 @@ def test_without_an_export_folder_region_writes_start_no_sync(tmp_path: Path):
     core, export, region = _core_with_source(tmp_path)
     core.domain_candidates.rename(region, new_label="新名")
     assert export._worker is None and not export.ledger_path.exists()
+
+
+def _placed_concept(core, refs: list[str]):
+    """A concept in region 定價 that cites `refs`: the cited sources take that region."""
+    from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
+    from sai.cognition.universe import UniverseRef
+
+    concept = core.growth.candidates.append(KnowledgeCandidate(
+        kind=CandidateKind.CONCEPT, owner=UniverseRef.for_workspace(WS), title="概念", source_refs=refs))
+    core.domain_placements.attach(workspace_id=WS, knowledge_ref=concept.id, domain_ref=_region(core.library, "定價"))
+    return concept
+
+
+def _core_with_unplaced_source(tmp_path: Path):
+    from sai.runtime.core import SaiCore
+
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    export = core.library.archive_export
+    export.debounce = 0
+    export.read_upload = lambda source: (f"{source.id}.txt", source.id.encode())
+    core.library.add(_source("s-a", "甲"))
+    core.library.add(_source("s-b", "乙"))
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    return core, export, root
+
+
+def test_rejecting_a_placed_concept_moves_the_sources_it_cited(tmp_path: Path):
+    from sai.cognition.candidates import reject_candidate
+
+    core, export, root = _core_with_unplaced_source(tmp_path)
+    concept = _placed_concept(core, ["s-a"])
+    _settle(export)
+    assert _files(root) == {"定價/s-a.txt": b"s-a", f"{archive_module.UNPLACED}/s-b.txt": b"s-b"}
+    reject_candidate(core.growth.candidates, concept.id, rejected_by="owner")
+    _settle(export)
+    assert _files(root) == {f"{archive_module.UNPLACED}/s-a.txt": b"s-a", f"{archive_module.UNPLACED}/s-b.txt": b"s-b"}
+
+
+def test_a_placed_concept_that_cites_one_more_source_moves_it(tmp_path: Path):
+    core, export, root = _core_with_unplaced_source(tmp_path)
+    concept = _placed_concept(core, ["s-a"])
+    _settle(export)
+    core.growth.candidates.append(concept.model_copy(update={"source_refs": ["s-a", "s-b"]}))
+    _settle(export)
+    assert _files(root) == {"定價/s-a.txt": b"s-a", "定價/s-b.txt": b"s-b"}
+
+
+def test_a_reload_after_reset_or_restore_asks_for_a_sync(tmp_path: Path):
+    core, export, region = _core_with_source(tmp_path)
+    asked = []
+    core.domain_candidates.on_change = core.domain_placements.on_change = lambda: asked.append(1)
+    core.domain_candidates.reload_from_disk()
+    core.domain_placements.reload_from_disk()
+    assert len(asked) == 2
+
+
+def test_startup_asks_for_one_sync(monkeypatch):
+    """A change made in the last debounce before exit, or a stale folder after a restore, catches up."""
+    from sai.runtime.core import SaiCore
+
+    asked = []
+    monkeypatch.setattr(ArchiveExport, "request_sync", lambda self: asked.append(self))
+    core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
+    assert asked == [core.library.archive_export]

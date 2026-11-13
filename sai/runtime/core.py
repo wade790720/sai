@@ -482,6 +482,11 @@ class SaiCore:
         # Region names and placements decide the export's first folder level, so their writes sync it too.
         self.domain_candidates.on_change = self.library.archive_export.request_sync
         self.domain_placements.on_change = self.library.archive_export.request_sync
+        # A placed concept gives the sources it cites a region, so its reject or new source_refs count too.
+        if getattr(self.library.candidates, "on_change", False) is None:
+            self.library.candidates.on_change = self.library.archive_export.request_sync
+        # Catch up on a change made just before the last exit; a no-op unless export was set up.
+        self.library.archive_export.request_sync()
         # LIB-IDEAL-004: domain formation reads stored folder keys as the document they came from.
         self.domain_formation.key_resolver = self.key_resolver
         self.world_graph.key_resolver = self.key_resolver

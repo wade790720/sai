@@ -31,13 +31,14 @@ of one system end up disagreeing about what "confirmed" is.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 import unicodedata
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal, Optional, Union
+from typing import Any, Callable, Literal, Optional, Union
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -245,6 +246,9 @@ class KnowledgeCandidateStore:
         self._by_id: dict[str, KnowledgeCandidate] = {}
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        #: Called after a rewrite that changes status or source_refs: a placed concept gives the sources
+        #: it cites a region. Set by SaiCore. Must not block and must not raise into the write.
+        self.on_change: Optional[Callable[[], None]] = None
         if self._persist:
             self._load_existing()
 
@@ -317,9 +321,17 @@ class KnowledgeCandidateStore:
                     cause=exc,
                 ) from exc
         with self._lock:
+            before = self._by_id.get(candidate.id)
             if candidate.id not in self._by_id:
                 self._order.append(candidate.id)
             self._by_id[candidate.id] = candidate
+        # A new concept has no placement yet, so only a rewrite can move a source.
+        if self.on_change is not None and before is not None and (
+                before.status != candidate.status or list(before.source_refs) != list(candidate.source_refs)):
+            try:
+                self.on_change()
+            except Exception:  # noqa: BLE001 - a listener never fails the row already written
+                logging.getLogger(__name__).exception("concept store listener")
 
     def _synonym_hit(self, candidate: KnowledgeCandidate) -> Optional[KnowledgeCandidate]:
         """An existing concept with the same key, in the same universe."""

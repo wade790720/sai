@@ -166,6 +166,7 @@ class DomainPlacementStore:
                 self._current.clear()
                 self._order.clear()
             self._load_existing()
+        self._changed()  # a reset or restore swapped the file under every listener
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -201,12 +202,15 @@ class DomainPlacementStore:
             if placement.id not in self._current:
                 self._order.append(placement.id)
             self._current[placement.id] = placement
+        self._changed()
+        return placement
+
+    def _changed(self) -> None:
         if self.on_change is not None:
             try:
                 self.on_change()
             except Exception:  # noqa: BLE001 - a listener never fails the row already written
                 logging.getLogger(__name__).exception("placement store listener")
-        return placement
 
     def _find(self, *, workspace_id: str, knowledge_ref: str, domain_ref: str) -> Optional[DomainPlacement]:
         with self._lock:

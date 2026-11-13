@@ -232,6 +232,7 @@ class DomainCandidateStore:
                 self._current.clear()
                 self._order.clear()
             self._load_existing()
+        self._changed()  # a reset or restore swapped the file under every listener
 
     def _load_existing(self) -> None:
         rows, stats = read_jsonl_safe(self._file())
@@ -267,12 +268,15 @@ class DomainCandidateStore:
             if candidate.id not in self._current:
                 self._order.append(candidate.id)
             self._current[candidate.id] = candidate
+        self._changed()
+        return candidate
+
+    def _changed(self) -> None:
         if self.on_change is not None:
             try:
                 self.on_change()
             except Exception:  # noqa: BLE001 - a listener never fails the row already written
                 logging.getLogger(__name__).exception("candidate store listener")
-        return candidate
 
     def get(self, candidate_id: str) -> Optional[DomainCandidate]:
         with self._lock:
