@@ -3,10 +3,14 @@
  "provider": "qwen",
  "model": "qwen3.8-flash",
  "mock": false,
- "thinking_off": false,
  "fixtures": {
   "transcript_meeting.txt": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": false,
+    "call_timeout": 600.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "PARTIAL",
    "pipeline": "refine/1",
    "source": {
@@ -57,6 +61,11 @@
   },
   "chat_log.txt": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": false,
+    "call_timeout": 600.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "PARTIAL",
    "pipeline": "refine/1",
    "source": {
@@ -107,6 +116,11 @@
   },
   "loose_notes.md": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": false,
+    "call_timeout": 600.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -157,6 +171,11 @@
   },
   "finished_memo.md": {
    "kind": "finished",
+   "settings": {
+    "thinking_off": false,
+    "call_timeout": 600.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -169,7 +188,7 @@
     "tables": 4,
     "table_rows": 18,
     "sections_per_1k": 12.52,
-    "clear_structure": true
+    "clear_structure": false
    },
    "windows": 1,
    "calls": 1,
@@ -205,10 +224,15 @@
     "latin": [],
     "quoted": []
    },
-   "refine2_mode": "skipped"
+   "refine2_mode": "rebuild"
   },
   "finished_guide.md": {
    "kind": "finished",
+   "settings": {
+    "thinking_off": false,
+    "call_timeout": 600.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -221,7 +245,7 @@
     "tables": 2,
     "table_rows": 10,
     "sections_per_1k": 11.89,
-    "clear_structure": true
+    "clear_structure": false
    },
    "windows": 1,
    "calls": 1,
@@ -257,7 +281,7 @@
     "latin": [],
     "quoted": []
    },
-   "refine2_mode": "skipped"
+   "refine2_mode": "rebuild"
   }
  }
 }

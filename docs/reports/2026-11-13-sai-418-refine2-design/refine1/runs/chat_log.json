@@ -1132,5 +1132,10 @@
   }
  ],
  "stale": false,
- "stale_reason": null
+ "stale_reason": null,
+ "eval": {
+  "thinking_off": true,
+  "call_timeout": 120.0,
+  "recorded": "added after the run from the command that made it"
+ }
 }

@@ -166,10 +166,12 @@ def new_facts(source_text: str, draft_text: str) -> dict[str, Any]:
     from sai.runtime import understand_numbers as numbers
 
     text = MARKER.sub(" ", draft_text)
-    # Numeral runs, not number spans: a span takes in neighbouring words (第三章說 vs 第三章：), and a lone
-    # formal numeral inside a word (參考, 隊伍, 收拾) is no number. A run the source does not hold is flagged.
-    runs = ["".join(r) for r in _numeral_runs(text, numbers.is_numeral)]
-    nums = sorted({r for r in runs if not (len(r) == 1 and r in FORMAL_NUMERALS) and r not in source_text})
+    # Whole numeral runs, Arabic and Chinese, compared whole: 5 is not held by 15, nor 百萬 by 三百萬. Runs, not
+    # number spans: a span takes in neighbouring words (第三章說 vs 第三章：). A lone formal numeral inside a
+    # word (參考, 隊伍, 收拾) is no number.
+    held = {"".join(r) for r in _numeral_runs(source_text, numbers.is_numeral)}
+    runs = {"".join(r) for r in _numeral_runs(text, numbers.is_numeral)}
+    nums = sorted(r for r in runs if not (len(r) == 1 and r in FORMAL_NUMERALS) and r not in held)
     lower = source_text.lower()
     latin = sorted({w for w in LATIN.findall(text) if w.lower() not in lower})
     flat = normalize(source_text)
@@ -198,6 +200,7 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
     counts_r = result.get("counts") or {}
     return {
         "kind": KINDS.get(name),
+        "settings": result.get("eval"),
         "status": result.get("status"),
         "pipeline": result.get("pipeline"),
         "source": {**counts, "sections_per_1k": sections_per_1k(counts), "clear_structure": has_clear_structure(segments)},
@@ -294,7 +297,7 @@ def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, r
         (out / "runs").mkdir(parents=True, exist_ok=True)
         (out / "drafts").mkdir(parents=True, exist_ok=True)
         scores: dict[str, Any] = {"pipeline": refine.PIPELINE_VERSION, "provider": provider, "model": models[0],
-                                  "mock": mock, "thinking_off": bool(getattr(router, "on", False)), "fixtures": {}}
+                                  "mock": mock, "fixtures": {}}
         for name in names:
             sid = ids.get(name)
             if sid is None:
@@ -304,11 +307,13 @@ def run(out: Path, *, mock: bool, model: str, only: Optional[set[str]] = None, r
             stem = Path(name).stem
             if rescore:  # score the stored run again; no model call
                 result = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
-                prev = json.loads((out / "scores.json").read_text(encoding="utf-8")) if (out / "scores.json").is_file() else {}
-                scores.update(provider=result.get("provider"), model=result.get("model"), mock=False,
-                              thinking_off=prev.get("thinking_off"))
+                scores.update(provider=result.get("provider"), model=result.get("model"), mock=False)
             else:
                 result = refine.extract(library, router, sid, provider=provider, models=models, force=True)
+                # How this run was made travels with it, so a rescore never guesses.
+                timeout = getattr(router, "library_call_timeout_seconds", None)
+                result["eval"] = {"thinking_off": bool(getattr(router, "on", False)),
+                                  "call_timeout": timeout(refine.PURPOSE) if callable(timeout) else None}
             (out / "runs" / f"{stem}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
             (out / "drafts" / f"{stem}.md").write_text(render_draft(result), encoding="utf-8")
             scores["fixtures"][name] = score(name, segments, result)
@@ -358,12 +363,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--only", default="", help="comma-separated fixture file names")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--thinking", action="store_true", help="leave Qwen thinking on (refine/1 as shipped)")
+    parser.add_argument("--fixtures", type=Path, help="fixture folder (default tests/fixtures/refine); for an old run")
     parser.add_argument("--rescore", action="store_true", help="score DIR/runs/*.json again, no model call")
     parser.add_argument("--call-timeout", type=float, help="seconds per library call; only in the --spawn copy of config/")
     args = parser.parse_args(argv)
     if args.spawn:
         return spawn(argv, args.env_file, args.call_timeout)
     only = {n for n in args.only.split(",") if n} or None
+    if args.fixtures:
+        global FIXTURES
+        FIXTURES = args.fixtures.resolve()
     scores = run(args.out.resolve(), mock=args.mock, model=args.model, only=only, rescore=args.rescore,
                  thinking=args.thinking)
     print(json.dumps({n: {k: s.get(k) for k in ("status", "windows", "calls", "errors")}

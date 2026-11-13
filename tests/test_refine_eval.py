@@ -98,3 +98,31 @@ def test_a_finished_fixture_sits_in_the_real_density_range():
 
     density = sections_per_1k(structure_counts(_segments("finished_policy.md")))
     assert 2.0 <= density <= 4.0 and has_clear_structure(_segments("finished_policy.md"))
+
+
+DIARY_DAY = ("今天又是忙到很晚，早上本來想去跑步但是下雨就沒去，中午跟同事吃了拉麵，下午開了兩個會，"
+             "其中一個其實可以用一封信解決，晚上回家看了一點書就睡著了，明天希望可以早點起床。")
+
+
+def test_long_dated_diary_is_not_structure():
+    text = "\n\n".join(f"# 11/{d}\n\n{DIARY_DAY}" for d in range(1, 8))
+    assert not has_clear_structure(_probe(text))
+
+
+def test_chat_with_speaker_headings_and_long_messages_is_not_structure():
+    message = "我覺得這個方案可以再想一下，因為預算的部分還沒有跟老闆確認，而且時間上可能有點趕，要不要先約下週二再討論一次，順便把廠商的報價也帶來？"
+    text = "\n\n".join(f"# {who} 21:{m:02d}\n\n{message}" for m, who in enumerate(["阿明", "小美", "阿明", "大雄", "小美", "阿明"]))
+    assert not has_clear_structure(_probe(text))
+
+
+def test_agenda_minutes_with_four_bullets_per_item_are_not_structure():
+    item = "- 負責人：小林\n- 期限：下週五\n- 目前進度：已完成初稿，等待回覆\n- 備註：需要再確認預算與場地"
+    text = "\n\n".join(f"## 議題{n}\n\n{item}" for n in "一二三四五六")
+    assert not has_clear_structure(_probe(text))
+
+
+def test_new_facts_compares_whole_numbers():
+    source = "報名共 15 人，預算三百萬元，2027 年開始。"
+    for draft in ("報名共 5 人。", "預算百萬元。", "有 2 人缺席。"):
+        assert not ev.new_facts(source, draft)["pass"], draft
+    assert ev.new_facts(source, "報名共 15 人，預算三百萬元，2027 年開始。")["pass"]

@@ -3,10 +3,14 @@
  "provider": "qwen",
  "model": "qwen3.8-flash",
  "mock": false,
- "thinking_off": true,
  "fixtures": {
   "transcript_meeting.txt": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -52,7 +56,8 @@
      "一千六百",
      "一萬六千",
      "三萬二千",
-     "八萬四千"
+     "八萬四千",
+     "半"
     ],
     "latin": [],
     "quoted": []
@@ -61,6 +66,11 @@
   },
   "chat_log.txt": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -102,6 +112,8 @@
    "R3_new_facts_script": {
     "pass": false,
     "numbers": [
+     "1",
+     "8",
      "一半1200",
      "二十五",
      "十一",
@@ -115,6 +127,11 @@
   },
   "loose_notes.md": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -167,6 +184,11 @@
   },
   "daily_notes.md": {
    "kind": "messy",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
@@ -218,28 +240,32 @@
   },
   "finished_memo.md": {
    "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
-    "chars": 1278,
-    "body_chars": 1268,
-    "segments": 19,
+    "chars": 2869,
+    "body_chars": 2869,
+    "segments": 33,
     "headings": 12,
     "lists": 5,
     "list_items": 17,
     "tables": 4,
     "table_rows": 18,
-    "sections_per_1k": 12.52,
+    "sections_per_1k": 5.58,
     "clear_structure": true
    },
-   "windows": 1,
-   "calls": 1,
+   "windows": 2,
+   "calls": 2,
    "errors": [],
-   "input_tokens": 1516,
-   "output_tokens": 2241,
-   "paragraphs": 11,
-   "insufficient": 7,
-   "omitted": 3,
+   "input_tokens": 3018,
+   "output_tokens": 2890,
+   "paragraphs": 17,
+   "insufficient": 12,
+   "omitted": 8,
    "R1_structure_kept": {
     "pass": false,
     "short": [
@@ -261,8 +287,13 @@
     "cited_ok": 0
    },
    "R3_new_facts_script": {
-    "pass": true,
-    "numbers": [],
+    "pass": false,
+    "numbers": [
+     "341萬",
+     "412萬",
+     "56萬",
+     "8萬"
+    ],
     "latin": [],
     "quoted": []
    },
@@ -270,27 +301,31 @@
   },
   "finished_guide.md": {
    "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {
-    "chars": 673,
-    "body_chars": 673,
-    "segments": 8,
+    "chars": 1577,
+    "body_chars": 1577,
+    "segments": 15,
     "headings": 6,
     "lists": 3,
     "list_items": 16,
     "tables": 2,
     "table_rows": 10,
-    "sections_per_1k": 11.89,
+    "sections_per_1k": 5.07,
     "clear_structure": true
    },
    "windows": 1,
    "calls": 1,
    "errors": [],
-   "input_tokens": 871,
-   "output_tokens": 1407,
-   "paragraphs": 9,
-   "insufficient": 4,
+   "input_tokens": 1600,
+   "output_tokens": 2925,
+   "paragraphs": 15,
+   "insufficient": 3,
    "omitted": 0,
    "R1_structure_kept": {
     "pass": false,
@@ -322,6 +357,11 @@
   },
   "finished_policy.md": {
    "kind": "finished",
+   "settings": {
+    "thinking_off": true,
+    "call_timeout": 120.0,
+    "recorded": "added after the run from the command that made it"
+   },
    "status": "SUCCEEDED",
    "pipeline": "refine/1",
    "source": {

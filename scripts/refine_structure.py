@@ -23,12 +23,14 @@ TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 #: has_clear_structure: at least this many headings ...
 MIN_HEADINGS = 3
-#: ... and at least this many headings plus tables per 1000 characters of segment text.
-#: Lists are left out: loose notes and chat logs carry bullet lists too.
+#: ... and between these many headings plus tables per 1000 characters of segment text.
+#: Lists are left out: loose notes and chat logs carry bullet lists too. Finished files measured 1.45 to 5.93;
+#: messy text written with date, speaker or agenda headings measured 11 to 49.
 MIN_SECTIONS_PER_1K = 1.0
-#: ... and at least this many body characters per heading. Date, speaker and topic lines written as
-#: headings (## 11/3, # 小王 10:00) sit over a line or two; a finished section carries a paragraph.
-MIN_BODY_PER_HEADING = 80
+MAX_SECTIONS_PER_1K = 8.0
+#: ... and at least this many body characters per heading. Finished files measured 182 and up; date, speaker
+#: and agenda headings sit over a line or a short paragraph (18 to 85 measured).
+MIN_BODY_PER_HEADING = 150
 
 
 def _field(seg: Any, name: str) -> Any:
@@ -87,7 +89,7 @@ def body_per_heading(counts: dict[str, Any]) -> float:
 def has_clear_structure(segments: list[Any]) -> bool:
     """True when the source is already a finished, structured document: refine then skips it."""
     counts = structure_counts(segments)
-    return (counts["headings"] >= MIN_HEADINGS and sections_per_1k(counts) >= MIN_SECTIONS_PER_1K
+    return (counts["headings"] >= MIN_HEADINGS and MIN_SECTIONS_PER_1K <= sections_per_1k(counts) <= MAX_SECTIONS_PER_1K
             and body_per_heading(counts) >= MIN_BODY_PER_HEADING)
 
 
@@ -117,6 +119,7 @@ def skipped(segments: list[Any]) -> dict[str, Any] | None:
         "rule": {"headings": counts["headings"], "tables": counts["tables"], "chars": counts["chars"],
                  "sections_per_1k": sections_per_1k(counts), "body_per_heading": body_per_heading(counts),
                  "min_headings": MIN_HEADINGS, "min_sections_per_1k": MIN_SECTIONS_PER_1K,
+                 "max_sections_per_1k": MAX_SECTIONS_PER_1K,
                  "min_body_per_heading": MIN_BODY_PER_HEADING},
         "outline": outline(segments),
         "calls": [],
