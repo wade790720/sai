@@ -126,3 +126,30 @@ def test_new_facts_compares_whole_numbers():
     for draft in ("報名共 5 人。", "預算百萬元。", "有 2 人缺席。"):
         assert not ev.new_facts(source, draft)["pass"], draft
     assert ev.new_facts(source, "報名共 15 人，預算三百萬元，2027 年開始。")["pass"]
+
+
+SECTION = ("這一段說明本節的做法。我們先列出現況，再說明為什麼要調整，最後寫下負責的人和完成的期限。"
+           "如果期限內無法完成，負責人要在週會上說明原因，並提出新的期限，讓大家知道進度。"
+           "所有的調整都會記在共用的表單裡，每週五下午由組長檢查一次。")
+
+
+def test_body_per_heading_alone_rejects_a_near_line_source():
+    """About 139 body characters per heading at density 7.2: only the 150-character minimum catches it."""
+    from scripts.refine_structure import body_per_heading, sections_per_1k
+
+    text = "\n\n".join(f"## 第{n}節：本季營運調整的做法與時程\n\n{SECTION}組長確認以後，會在群組回覆一句已確認，大家就可以開始。"
+                       for n in "一二三四五六")
+    counts = structure_counts(_probe(text))
+    assert 1.0 <= sections_per_1k(counts) <= 8.0 and 80 <= body_per_heading(counts) < 150
+    assert not has_clear_structure(_probe(text))
+
+
+def test_density_cap_alone_rejects_a_near_line_source():
+    """About 153 body characters per section, each with a small table: only the density cap of 8 catches it."""
+    from scripts.refine_structure import body_per_heading, sections_per_1k
+
+    table = "| 項目 | 數量 |\n|---|---|\n| 甲 | 3 |\n| 乙 | 5 |"
+    text = "\n\n".join(f"## 第{n}節\n\n{SECTION}\n\n{table}" for n in "一二三四五六")
+    counts = structure_counts(_probe(text))
+    assert body_per_heading(counts) >= 150 and sections_per_1k(counts) > 8.0
+    assert not has_clear_structure(_probe(text))
