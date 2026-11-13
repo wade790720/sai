@@ -43,17 +43,20 @@ def _guard_default_folder(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _never_moves(monkeypatch):
-    """Inside an export folder (named `out` here) the only replace is Sai's temporary file onto its
-    target. Nothing is renamed or moved."""
-    real = os.replace
+    """Inside an export folder (named `out` here) the only replace or rename is Sai's own temporary
+    file onto its target. Nothing else is renamed or moved."""
+    real_replace, real_rename = os.replace, os.rename
 
-    def replace(src, dst):
-        if "out" in Path(dst).parts or "out" in Path(src).parts:
-            assert Path(src).name == Path(dst).name + ".sai-tmp", (src, dst)
-        return real(src, dst)
+    def checked(real):
+        def move(src, dst):
+            if "out" in Path(dst).parts or "out" in Path(src).parts:
+                assert archive_module._TEMP_NAME.match(Path(src).name), (src, dst)
+                assert Path(src).parent == Path(dst).parent, (src, dst)
+            return real(src, dst)
+        return move
 
-    monkeypatch.setattr(os, "replace", replace)
-    monkeypatch.setattr(os, "rename", lambda *a: pytest.fail("os.rename"))
+    monkeypatch.setattr(os, "replace", checked(real_replace))
+    monkeypatch.setattr(os, "rename", checked(real_rename))
     monkeypatch.setattr(shutil, "move", lambda *a: pytest.fail("shutil.move"))
     monkeypatch.setattr(Path, "rename", lambda *a: pytest.fail("Path.rename"))
 
@@ -92,7 +95,7 @@ def _put(library: Library, source: Source, region: str) -> dict:
 def _files(root: Path) -> dict[str, bytes]:
     found = {}
     for path in root.rglob("*"):
-        if path.is_file() and not path.name.endswith(".sai-tmp"):
+        if path.is_file():
             found[path.relative_to(root).as_posix()] = path.read_bytes()
     return found
 
@@ -567,26 +570,23 @@ def _start(base: Path, plan: dict[str, str]) -> tuple[_PlanExport, Path]:
 
 
 def _sync_crashing(monkeypatch, export: ArchiveExport, stop: int) -> int:
-    """Sync, raising after the `stop`-th completed write, delete or ledger write. Returns the steps done."""
+    """Sync, raising after the `stop`-th completed change to the disk (a link, a replace or a delete,
+    so every file write, delete and ledger write). Returns the steps done."""
     steps = [0]
-    real_replace, real_unlink = archive_module._replace_durably, Path.unlink
 
-    def tick():
-        steps[0] += 1
-        if steps[0] == stop:
-            raise _Crash()
-
-    def replace(tmp, data, dest):
-        real_replace(tmp, data, dest)
-        tick()
-
-    def unlink(self, *a, **k):
-        real_unlink(self, *a, **k)
-        tick()
+    def counted(real):
+        def call(*a, **k):
+            result = real(*a, **k)
+            steps[0] += 1
+            if steps[0] == stop:
+                raise _Crash()
+            return result
+        return call
 
     with monkeypatch.context() as patch:
-        patch.setattr(archive_module, "_replace_durably", replace)
-        patch.setattr(Path, "unlink", unlink)
+        patch.setattr(os, "link", counted(os.link))
+        patch.setattr(os, "replace", counted(os.replace))
+        patch.setattr(Path, "unlink", counted(Path.unlink))
         try:
             export.sync()
         except _Crash:
@@ -658,8 +658,8 @@ def test_the_crash_matrix_is_small_and_every_stop_converges(tmp_path: Path, monk
         for stop in range(1, total + 1):
             _crash_case(tmp_path / case / str(stop), monkeypatch, case, stop)
         sizes[case] = total
-    # The whole matrix: one stop point per write, delete and ledger write of each case.
-    assert sum(sizes.values()) <= 60, sizes
+    # The whole matrix: one stop point per link, replace and delete of each case.
+    assert sum(sizes.values()) <= 80, sizes
 
 
 def test_a_crash_while_writing_leaves_a_temp_file_that_the_next_sync_removes(tmp_path: Path, monkeypatch):
@@ -669,7 +669,7 @@ def test_a_crash_while_writing_leaves_a_temp_file_that_the_next_sync_removes(tmp
         patch.setattr(archive_module.os, "fsync", lambda fd: (_ for _ in ()).throw(_Crash()))
         with pytest.raises(_Crash):
             export.sync()
-    assert (root / "B" / "a.txt.sai-tmp").exists()
+    assert [p.name for p in (root / "B").iterdir() if archive_module._TEMP_NAME.match(p.name)]
     export.sync()
     assert _all_files(root) == {"B/a.txt": b"sai a"}
 
@@ -729,6 +729,18 @@ def _person_acts(rng: random.Random, root: Path, export: _PlanExport, mine: dict
     guess = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/n{rng.randint(0, 12)}.txt"
     if not (root / guess).exists():
         mine[guess] = b"taken"
+    # The same name in other case: on Windows it blocks the target, elsewhere it is a separate file.
+    variant = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/N{rng.randint(0, 12)}.TXT"
+    if not (root / variant).exists() and variant.lower() not in {key.lower() for key in mine}:
+        mine[variant] = b"case variant"
+    if ledger:
+        # A copy with exactly Sai's bytes, and names that look like Sai's temporary files.
+        rel = rng.choice(sorted(row["rel"] for row in ledger.values()))
+        folder = rel.rsplit("/", 1)[0]
+        if (root / rel).is_file():
+            mine[f"{folder}/copy{round_}.txt"] = (root / rel).read_bytes()
+        mine[f"{rel}.sai-tmp"] = b"look-alike"
+        mine[f"{folder}/~sai-0123abcd.tmp"] = b"look-alike"
     for rel, data in mine.items():
         path = root / rel
         if not path.exists() or path.read_bytes() != data:
@@ -842,29 +854,102 @@ def test_sai_temp_files_are_cleaned_and_the_person_s_look_alikes_are_not(tmp_pat
     export, root = _start(tmp_path, {"a": "A/a.txt"})
     leftover = export.ledger_path.with_name("archive.99999.tmp")
     leftover.write_text("{", encoding="utf-8")
-    (root / "A" / "a.txt.sai-tmp").write_bytes(b"half")
-    (root / "A" / "notes.sai-tmp").write_bytes(b"person")
+    (root / "A" / ".~sai-0123abcd.tmp").write_bytes(b"half")
+    look_alikes = {"A/a.txt.sai-tmp": b"person", "A/notes.sai-tmp": b"person", "A/~sai-0123abcd.tmp": b"person",
+                   "A/.~sai-0123abcd.tmp.txt": b"person", "A/.~sai-0123ABCDE.tmp": b"person"}
+    for rel, data in look_alikes.items():
+        (root / rel).write_bytes(data)
     (root / "A" / "empty-mine").mkdir()
     (root / "mine-empty").mkdir()
     export.plan = {"a": "A2/a.txt"}
     export.sync()
     assert not leftover.exists()
-    assert _all_files(root) == {"A2/a.txt": b"sai a", "A/notes.sai-tmp": b"person"}
+    assert _all_files(root) == {"A2/a.txt": b"sai a", **look_alikes}
     assert (root / "A" / "empty-mine").is_dir() and (root / "mine-empty").is_dir()
+
+
+def test_no_planned_name_is_a_temporary_name():
+    for name in (".~sai-0123abcd.tmp", "..~sai-0123abcd.tmp", " .~sai-0123abcd.tmp"):
+        assert not archive_module._TEMP_NAME.match(sanitize_filename(name))
+    name = ".~sai-0123abcd.tmp"
+    rel = plan_paths([("s1", "dom_a", name, sanitize_filename(name))], {"dom_a": name})["s1"]
+    assert not any(archive_module._TEMP_NAME.match(part) for part in rel.split("/"))
+
+
+def test_a_source_named_like_another_s_temp_keeps_the_person_s_edit(tmp_path: Path):
+    export, root = _start(tmp_path, {"a": "F/x.txt", "b": "F/x.txt.sai-tmp"})
+    (root / "F" / "x.txt.sai-tmp").write_bytes(b"person edit")
+    export.sync()
+    export.sync()
+    assert _all_files(root) == {"F/x.txt": b"sai a", "F/x.txt.sai-tmp": b"person edit"}
+    assert export.status()["modified"] == ["F/x.txt.sai-tmp"]
+
+
+def test_a_person_s_file_named_like_a_temp_survives_the_first_export(tmp_path: Path):
+    root = tmp_path / "out"
+    (root / "F").mkdir(parents=True)
+    (root / "F" / "x.txt.sai-tmp").write_bytes(b"person")
+    _start(tmp_path, {"a": "F/x.txt"})
+    assert _all_files(root) == {"F/x.txt": b"sai a", "F/x.txt.sai-tmp": b"person"}
+
+
+def test_an_edit_made_while_sai_writes_the_new_bytes_is_kept(tmp_path: Path, monkeypatch):
+    export, root = _start(tmp_path, {"a": "A/a.txt"})
+    export.data["a"] = b"v2"
+    real = archive_module._temp_copy
+
+    def person_edits_meanwhile(folder, data):
+        tmp = real(folder, data)
+        (root / "A" / "a.txt").write_bytes(b"person")
+        return tmp
+
+    monkeypatch.setattr(archive_module, "_temp_copy", person_edits_meanwhile)
+    export.sync()
+    assert _all_files(root) == {"A/a.txt": b"person"}
+    assert export.status()["modified"] == ["A/a.txt"]
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_a_file_the_person_creates_while_sai_writes_is_never_replaced(tmp_path: Path, monkeypatch, links: bool):
+    if not links and os.name != "nt":
+        pytest.skip("only Windows rename refuses an existing target; the POSIX fallback checks first")
+    export, root = _start(tmp_path, {"a": "A/a.txt"})
+    export.plan = {"a": "A/a.txt", "b": "A/b.txt"}
+    real = archive_module._temp_copy
+
+    def person_creates_meanwhile(folder, data):
+        tmp = real(folder, data)
+        (root / "A" / "b.txt").write_bytes(b"person")
+        return tmp
+
+    monkeypatch.setattr(archive_module, "_temp_copy", person_creates_meanwhile)
+    if not links:  # a folder without hard links falls back to a rename that refuses an existing target
+        monkeypatch.setattr(os, "link", lambda *a: (_ for _ in ()).throw(OSError("no hard links")))
+    export.sync()
+    assert _all_files(root) == {"A/a.txt": b"sai a", "A/b.txt": b"person"}
+    assert export.status()["blocked"] == ["A/b.txt"]
+
+
+def test_a_folder_without_hard_links_still_gets_its_files(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(os, "link", lambda *a: (_ for _ in ()).throw(OSError("no hard links")))
+    _export, root = _start(tmp_path, {"a": "A/a.txt"})
+    assert _all_files(root) == {"A/a.txt": b"sai a"}
 
 
 def test_ledger_and_file_writes_are_forced_to_disk_before_replace(tmp_path: Path, monkeypatch):
     synced: list[int] = []
     real = os.fsync
-    monkeypatch.setattr(archive_module.os, "fsync", lambda fd: (synced.append(fd), real(fd)))
+    monkeypatch.setattr(os, "fsync", lambda fd: (synced.append(fd), real(fd)))
     calls: list[str] = []
-    checked = archive_module.os.replace
 
-    def replace(src, dst):
-        calls.append(f"{len(synced)}:{Path(dst).name}")
-        return checked(src, dst)
+    def record(real_call):
+        def call(src, dst):
+            calls.append(f"{len(synced)}:{Path(dst).name}")
+            return real_call(src, dst)
+        return call
 
-    monkeypatch.setattr(archive_module.os, "replace", replace)
+    monkeypatch.setattr(os, "replace", record(os.replace))
+    monkeypatch.setattr(os, "link", record(os.link))
     _start(tmp_path, {"a": "A/a.txt"})
     assert any(call.endswith(":a.txt") for call in calls) and any(call.endswith(":archive.json") for call in calls)
     assert all(int(call.split(":")[0]) >= index + 1 for index, call in enumerate(calls))
@@ -874,5 +959,6 @@ def test_a_sync_that_changes_nothing_writes_nothing(tmp_path: Path, monkeypatch)
     export, root = _start(tmp_path, {"a": "A/a.txt", "b": "B/b.txt"})
     writes: list[str] = []
     monkeypatch.setattr(archive_module, "_replace_durably", lambda tmp, data, dest: writes.append(str(dest)))
+    monkeypatch.setattr(archive_module, "_temp_copy", lambda folder, data: writes.append(str(folder)))
     export.sync()
     assert writes == []

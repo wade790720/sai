@@ -20,6 +20,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
 import threading
 import zipfile
@@ -42,10 +43,11 @@ _FILE = 80
 #: (CreateDirectory keeps 12 units for an 8.3 name). Measured with the export root included.
 _MAX_FILE = 259
 _MAX_DIR = 247
-#: A file being written is first written under this suffix, then replaced into place.
-_WRITING = ".sai-tmp"
-#: Room kept in every file path for the temporary suffix.
-_TEMP = len(_WRITING)
+#: A file is first written to a temporary file of this name in the same folder. No plan produces it:
+#: sanitizing strips a leading dot. Only a file matching it exactly is removed as a leftover.
+_TEMP_NAME = re.compile(r"^\.~sai-[0-9a-f]{8}\.tmp$")
+#: Length of that name, kept free in every folder path.
+_TEMP = len(".~sai-01234567.tmp")
 #: The ledger's own temporary file, `archive.<pid>.tmp`, whatever process wrote it.
 _LEDGER_TMP = re.compile(r"^archive\.\d+\.tmp$")
 #: Read from a damaged ledger's text: the chosen path.
@@ -151,7 +153,8 @@ def folder_levels(folder: str) -> list[str]:
 def fits(root_units: int, rel: str) -> bool:
     """True when `<root>/<rel>` and its folder stay within the classic Windows path limits."""
     folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
-    return root_units + 1 + units(folder) <= _MAX_DIR and root_units + 1 + units(rel) + _TEMP <= _MAX_FILE
+    return (root_units + 1 + units(folder) <= _MAX_DIR and root_units + 1 + units(rel) <= _MAX_FILE
+            and root_units + 1 + units(folder) + 1 + _TEMP <= _MAX_FILE)
 
 
 def plan_paths(entries: Iterable[tuple[str, Optional[str], str, str]], names: dict[str, str],
@@ -489,17 +492,17 @@ class _Sync:
         entry = self.ledger[source_id]
         if not dest.exists() and not dest.is_symlink():
             dest.parent.mkdir(parents=True, exist_ok=True)
-            _write(dest, data)
+            if not _create(dest, data):
+                self.held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
+                return
         elif not dest.is_file() or dest.is_symlink():
             self.held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
             return
         else:
             current = _sha_file(dest)
-            if current != digest:
-                if current != entry["sha256"]:
-                    self.held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
-                    return
-                _write(dest, data)
+            if current != digest and (current != entry["sha256"] or not _overwrite(dest, data, entry["sha256"])):
+                self.held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
+                return
         if entry != {"rel": rel, "sha256": digest}:
             self.ledger[source_id] = {"rel": rel, "sha256": digest}
             self.save()
@@ -508,15 +511,15 @@ class _Sync:
         """No ledger row, or one at another path: write the target, record it, then clean the old path."""
         dest = contained(self.root, rel)
         digest = _sha(data)
-        if dest.exists() or dest.is_symlink():
-            # Identical bytes are adopted: a crash between writing the copy and the ledger leaves exactly this.
-            if not (dest.is_file() and not dest.is_symlink() and _sha_file(dest) == digest):
-                self.held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
-                self._note_if_edited(source_id)
-                return
-        else:
+        created = False
+        if not dest.exists() and not dest.is_symlink():
             dest.parent.mkdir(parents=True, exist_ok=True)
-            _write(dest, data)
+            created = _create(dest, data)
+        # Identical bytes are adopted: a crash between writing the copy and the ledger leaves exactly this.
+        if not created and not (dest.is_file() and not dest.is_symlink() and _sha_file(dest) == digest):
+            self.held.append({"source_id": source_id, "rel": rel, "reason": "occupied"})
+            self._note_if_edited(source_id)
+            return
         previous = self.ledger.get(source_id)
         self.ledger[source_id] = {"rel": rel, "sha256": digest}
         if previous is not None:
@@ -706,20 +709,75 @@ def _replace_durably(tmp: Path, data: bytes, dest: Path) -> None:
     os.replace(tmp, dest)
 
 
-def _write(dest: Path, data: bytes) -> None:
-    _replace_durably(dest.with_name(dest.name + _WRITING), data, dest)
+def _temp_copy(folder: Path, data: bytes) -> Path:
+    """A new temporary file in `folder`, created exclusively, holding `data` forced to disk."""
+    while True:
+        tmp = folder / f".~sai-{secrets.token_hex(4)}.tmp"
+        try:
+            handle = tmp.open("xb")
+        except FileExistsError:
+            continue
+        with handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return tmp
+
+
+def _create(dest: Path, data: bytes) -> bool:
+    """Write `dest` only if nothing is there. False when a file appeared first; it is left alone."""
+    tmp = _temp_copy(dest.parent, data)
+    try:
+        try:
+            os.link(tmp, dest)  # refuses an existing target
+        except FileExistsError:
+            return False
+        except OSError:
+            # shortcut: a folder without hard links (FAT, some shares). Windows rename refuses an existing
+            # target; elsewhere a check-then-replace window remains. Upgrade if such folders matter on POSIX.
+            if os.name == "nt":
+                try:
+                    os.rename(tmp, dest)
+                except FileExistsError:
+                    return False
+            else:
+                if dest.exists() or dest.is_symlink():
+                    return False
+                os.replace(tmp, dest)
+        return True
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+def _overwrite(dest: Path, data: bytes, expected: str) -> bool:
+    """Replace `dest` with `data` only while it still holds Sai's bytes (`expected`), checked after the
+    new bytes are on disk. False when the person changed it meanwhile; it is left alone."""
+    tmp = _temp_copy(dest.parent, data)
+    try:
+        if not dest.is_file() or dest.is_symlink() or _sha_file(dest) != expected:
+            return False
+        os.replace(tmp, dest)
+        return True
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def _remove_temp_files(root: Path, rels: Iterable[str]) -> None:
-    """Delete half-written files a crash left inside `_write`: only `<path>.sai-tmp` for a path Sai
-    tracks or plans, never another file that happens to end the same way."""
-    for rel in set(rels):
+    """Delete temporary files a crash left behind: only names matching `_TEMP_NAME` exactly, only in the
+    folders of paths Sai tracks or plans."""
+    folders = {rel.rsplit("/", 1)[0] for rel in rels if "/" in rel}
+    for folder in folders:
         try:
-            path = contained(root, rel + _WRITING)
+            path = contained(root, folder)
         except UnsafePath:
             continue
-        if path.is_file() and not path.is_symlink():
-            try:
-                path.unlink()
-            except OSError:
-                pass
+        if not path.is_dir():
+            continue
+        for item in path.iterdir():
+            if _TEMP_NAME.match(item.name) and item.is_file() and not item.is_symlink():
+                try:
+                    item.unlink()
+                except OSError:
+                    pass
