@@ -1,0 +1,192 @@
+== candidate-r1 (gpt-6.1-sol)
+  relations 30 {'growth': 4, 'link': 26}, cross-region 19 (grounded 19, hypotheses 0, unjudged 0, violations 0)
+  precision 0.947  recall 0.417 ['E1', 'E2', 'E3', 'E8', 'E9']
+  regions per answer [3, 1, 3, 3, 2] mean 2.4  checks {'precision': True, 'recall': False, 'regions': True}
+  rejections {'growth': {}, 'link': {'relation: unknown type': 1}}
+  usage {'calls': 28, 'prompt_tokens': 413988, 'completion_tokens': 13114, 'embed_calls': 17, 'embed_tokens': 2387, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 34499.0, 'completion_tokens': 1092.8, 'embed_calls': 1.4, 'embed_tokens': 198.9, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+    E1: grown ['急於挽回損失引發連續失誤'] / ['確定損失下的風險尋求'] shown_together=True linked=True
+    E2: grown ['時間壓力下的計算視野收縮'] / ['壓力下的注意力窄化'] shown_together=True linked=True
+    E3: grown ['失誤後的局面重評'] / ['控制二分法'] shown_together=True linked=True
+    E4: grown ['完全資訊遊戲'] / ['零和賽局'] shown_together=True linked=False
+    E5: grown [] / ['極小化極大定理'] shown_together=False linked=False
+    E6: grown ['客觀最佳走法與實戰實用走法的區別'] / ['層級思考模型'] shown_together=False linked=False
+    E7: grown ['棄兵開局'] / ['損失趨避'] shown_together=True linked=False
+    E8: grown ['以兵型與典型計畫理解開局'] / ['刻意練習', '專家的有意義組塊記憶'] shown_together=True linked=True
+    E9: grown ['將緊張重新解讀為興奮'] / ['看法影響困擾'] shown_together=True linked=True
+    E10: grown ['能力可培養信念'] / ['愛命運'] shown_together=True linked=False
+    E11: grown ['以兵型與典型計畫理解開局'] / ['實踐智慧'] shown_together=False linked=False
+    E12: grown ['預想逆境'] / ['極小化極大定理'] shown_together=True linked=False
+    [judged] 勇敢的中道 (stoic-3#P3) -APPLIES_TO-> 急於挽回損失引發連續失誤 (chess-2#P2)
+    [judged] 德性的習慣養成 (stoic-3#P2) -RELATED_TO-> 能力可培養信念 (psych-3#P3)
+    [judged] 實踐智慧 (stoic-3#P1) -APPLIES_TO-> 客觀最佳走法與實戰實用走法的區別 (chess-3#P3)
+    [judged] 可信承諾 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1)
+    [judged] 能力可培養信念 (psych-3#P3) -SPECIALIZES-> 看法影響困擾 (stoic-1#P2)
+    [judged] 能力可培養信念 (psych-3#P3) -ANALOGOUS_TO-> 失誤後的局面重評 (chess-2#P3)
+    [expected:E8] 專家的有意義組塊記憶 (psych-3#P1) -SUPPORTS-> 以兵型與典型計畫理解開局 (chess-1#P3)
+    [judged] 客觀最佳走法與實戰實用走法的區別 (chess-3#P3) -QUALIFIES-> 極小化極大定理 (game-1#P2)
+    [judged] 愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 將緊張重新解讀為興奮 (psych-2#P3)
+    [judged] 自願簡樸練習 (stoic-2#P2) -QUALIFIES-> 損失趨避 (psych-1#P1)
+    [expected:E9] 將緊張重新解讀為興奮 (psych-2#P3) -SUPPORTS-> 看法影響困擾 (stoic-1#P2)
+    [judged] 壓力下對自動化動作的有意識檢查 (psych-2#P2) -QUALIFIES-> 專注過程並接納結果 (stoic-1#P3)
+    [expected:E2] 壓力下的注意力窄化 (psych-2#P1) -GENERALIZES-> 時間壓力下的計算視野收縮 (chess-2#P1)
+    [expected:E2] 壓力下的注意力窄化 (psych-2#P1) -RELATED_TO-> 時間壓力下的計算視野收縮 (chess-2#P1)
+    [expected:E3] 失誤後的局面重評 (chess-2#P3) -APPLIES_TO-> 控制二分法 (stoic-1#P1)
+    [expected:E1] 急於挽回損失引發連續失誤 (chess-2#P2) -SPECIALIZES-> 確定損失下的風險尋求 (psych-1#P2)
+    [expected:E1] 急於挽回損失引發連續失誤 (chess-2#P2) -RELATED_TO-> 確定損失下的風險尋求 (psych-1#P2)
+    [judged] 專注過程並接納結果 (stoic-1#P3) -APPLIES_TO-> 確定損失下的風險尋求 (psych-1#P2)
+    [judged] 看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3)
+== candidate-r2 (gpt-6.1-sol)
+  relations 36 {'growth': 4, 'link': 32}, cross-region 21 (grounded 21, hypotheses 0, unjudged 0, violations 0)
+  precision 0.81  recall 0.583 ['E1', 'E2', 'E3', 'E5', 'E8', 'E9', 'E10']
+  regions per answer [3, 1, 3, 3, 2] mean 2.4  checks {'precision': True, 'recall': True, 'regions': True}
+  rejections {'growth': {}, 'link': {}}
+  usage {'calls': 28, 'prompt_tokens': 414225, 'completion_tokens': 13388, 'embed_calls': 17, 'embed_tokens': 2551, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 34518.8, 'completion_tokens': 1115.7, 'embed_calls': 1.4, 'embed_tokens': 212.6, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+    E1: grown ['急於挽回導致連續失誤'] / ['損失情境下的風險尋求'] shown_together=True linked=True
+    E2: grown ['時間壓力下的計算短視'] / ['壓力下的注意力窄化'] shown_together=True linked=True
+    E3: grown ['犯錯後重新評估當前局面'] / ['控制二分法'] shown_together=True linked=True
+    E4: grown ['完全資訊賽局'] / ['零和賽局'] shown_together=True linked=False
+    E5: grown ['極小化極大搜尋'] / ['極小化極大定理'] shown_together=True linked=True
+    E6: grown ['客觀最佳與實戰實用的區別'] / ['層級思考模型'] shown_together=False linked=False
+    E7: grown ['棄兵開局'] / ['損失趨避'] shown_together=True linked=False
+    E8: grown ['以兵型和典型計畫理解開局'] / ['刻意練習', '有意義的組塊'] shown_together=True linked=True
+    E9: grown ['將緊張重新解讀為興奮'] / ['看法影響困擾'] shown_together=True linked=True
+    E10: grown ['成長心態'] / ['愛命運'] shown_together=True linked=True
+    E11: grown ['以兵型和典型計畫理解開局'] / ['實踐智慧'] shown_together=False linked=False
+    E12: grown ['預想逆境'] / ['極小化極大定理'] shown_together=True linked=False
+    [judged] 勇敢的中道 (stoic-3#P3) -APPLIES_TO-> 急於挽回導致連續失誤 (chess-2#P2)
+    [judged] 德性的習慣養成 (stoic-3#P2) -QUALIFIES-> 刻意練習 (psych-3#P1)
+    [judged] 德性的習慣養成 (stoic-3#P2) -RELATED_TO-> 成長心態 (psych-3#P3)
+    [judged] 實踐智慧 (stoic-3#P1) -APPLIES_TO-> 客觀最佳與實戰實用的區別 (chess-3#P3)
+    [judged] 層級思考模型 (game-3#P3) -QUALIFIES-> 極小化極大搜尋 (chess-3#P2)
+    [judged] 可信承諾 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1)
+    [expected:E10] 成長心態 (psych-3#P3) -ANALOGOUS_TO-> 愛命運 (stoic-2#P3)
+    [judged] 成長心態 (psych-3#P3) -SPECIALIZES-> 看法影響困擾 (stoic-1#P2)
+    [judged] 成長心態 (psych-3#P3) -SUPPORTS-> 犯錯後重新評估當前局面 (chess-2#P3)
+    [expected:E8] 有意義的組塊 (psych-3#P1) -GENERALIZES-> 以兵型和典型計畫理解開局 (chess-1#P3)
+    [expected:E5] 極小化極大搜尋 (chess-3#P2) -ANALOGOUS_TO-> 極小化極大定理 (game-1#P2)
+    [judged] 愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 將緊張重新解讀為興奮 (psych-2#P3)
+    [judged] 愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 犯錯後重新評估當前局面 (chess-2#P3)
+    [judged] 自願簡樸練習 (stoic-2#P2) -QUALIFIES-> 損失趨避 (psych-1#P1)
+    [expected:E9] 將緊張重新解讀為興奮 (psych-2#P3) -SPECIALIZES-> 看法影響困擾 (stoic-1#P2)
+    [expected:E2] 壓力下的注意力窄化 (psych-2#P1) -GENERALIZES-> 時間壓力下的計算短視 (chess-2#P1)
+    [judged] 犯錯後重新評估當前局面 (chess-2#P3) -APPLIES_TO-> 看法影響困擾 (stoic-1#P2)
+    [expected:E3] 犯錯後重新評估當前局面 (chess-2#P3) -APPLIES_TO-> 控制二分法 (stoic-1#P1)
+    [expected:E1] 急於挽回導致連續失誤 (chess-2#P2) -SPECIALIZES-> 損失情境下的風險尋求 (psych-1#P2)
+    [judged] 斯多葛的過程導向 (stoic-1#P3) -APPLIES_TO-> 損失情境下的風險尋求 (psych-1#P2)
+    [judged] 看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3)
+== candidate-r3 (gpt-6.1-sol)
+  relations 39 {'growth': 9, 'link': 30}, cross-region 20 (grounded 20, hypotheses 0, unjudged 0, violations 0)
+  precision 0.95  recall 0.75 ['E1', 'E2', 'E3', 'E5', 'E6', 'E7', 'E8', 'E9', 'E10']
+  regions per answer [3, 2, 2, 3, 1] mean 2.2  checks {'precision': True, 'recall': True, 'regions': True}
+  rejections {'growth': {}, 'link': {}}
+  usage {'calls': 28, 'prompt_tokens': 415233, 'completion_tokens': 13833, 'embed_calls': 17, 'embed_tokens': 2555, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 2.3, 'prompt_tokens': 34602.8, 'completion_tokens': 1152.8, 'embed_calls': 1.4, 'embed_tokens': 212.9, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+    E1: grown ['犯錯後的連續失誤'] / ['損失情境下的風險偏好'] shown_together=True linked=True
+    E2: grown ['時間壓力下的計算窄化'] / ['注意力窄化'] shown_together=True linked=True
+    E3: grown ['犯錯後重新評估局面'] / ['控制二分法'] shown_together=True linked=True
+    E4: grown ['完全資訊賽局'] / ['零和賽局'] shown_together=True linked=False
+    E5: grown ['極小化極大搜尋'] / ['極小化極大定理'] shown_together=True linked=True
+    E6: grown ['客觀最佳走法與實用走法的區別'] / ['層級思考模型'] shown_together=False linked=True
+    E7: grown ['棄兵開局'] / ['損失趨避'] shown_together=True linked=True
+    E8: grown ['兵型與典型計畫'] / ['刻意練習', '專家的組塊記憶'] shown_together=True linked=True
+    E9: grown ['緊張生理反應的重新解讀'] / ['看法影響困擾'] shown_together=True linked=True
+    E10: grown ['成長型心態'] / ['愛命運'] shown_together=True linked=True
+    E11: grown ['兵型與典型計畫'] / ['實踐智慧'] shown_together=False linked=False
+    E12: grown ['預想逆境'] / ['極小化極大定理'] shown_together=True linked=False
+    [judged] 中道 (stoic-3#P3) -APPLIES_TO-> 犯錯後的連續失誤 (chess-2#P2)
+    [judged] 德性養成 (stoic-3#P2) -SUPPORTS-> 成長型心態 (psych-3#P3)
+    [judged] 層級思考模型 (game-3#P3) -QUALIFIES-> 極小化極大搜尋 (chess-3#P2)
+    [judged] 可信承諾 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1)
+    [expected:E6] 層級思考模型 (game-3#P3) -SUPPORTS-> 客觀最佳走法與實用走法的區別 (chess-3#P3)
+    [judged] 成長型心態 (psych-3#P3) -SUPPORTS-> 看法影響困擾 (stoic-1#P2)
+    [expected:E10] 成長型心態 (psych-3#P3) -SPECIALIZES-> 愛命運 (stoic-2#P3)
+    [expected:E8] 專家的組塊記憶 (psych-3#P1) -GENERALIZES-> 兵型與典型計畫 (chess-1#P3)
+    [judged] 極小化極大搜尋 (chess-3#P2) -ANALOGOUS_TO-> 預想逆境 (stoic-2#P1)
+    [expected:E5] 極小化極大搜尋 (chess-3#P2) -USES-> 極小化極大定理 (game-1#P2)
+    [judged] 愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 緊張生理反應的重新解讀 (psych-2#P3)
+    [judged] 自願簡樸 (stoic-2#P2) -RELATED_TO-> 損失趨避 (psych-1#P1)
+    [expected:E9] 緊張生理反應的重新解讀 (psych-2#P3) -SPECIALIZES-> 看法影響困擾 (stoic-1#P2)
+    [expected:E2] 注意力窄化 (psych-2#P1) -GENERALIZES-> 時間壓力下的計算窄化 (chess-2#P1)
+    [expected:E3] 犯錯後重新評估局面 (chess-2#P3) -APPLIES_TO-> 控制二分法 (stoic-1#P1)
+    [expected:E1] 犯錯後的連續失誤 (chess-2#P2) -SPECIALIZES-> 損失情境下的風險偏好 (psych-1#P2)
+    [expected:E1] 犯錯後的連續失誤 (chess-2#P2) -RELATED_TO-> 損失情境下的風險偏好 (psych-1#P2)
+    [judged] 專注過程並接受結果 (stoic-1#P3) -APPLIES_TO-> 損失情境下的風險偏好 (psych-1#P2)
+    [judged] 看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3)
+    [expected:E7] 損失趨避 (psych-1#P1) -APPLIES_TO-> 棄兵開局 (chess-1#P2)
+== verified-r1 (gpt-6.1-sol)
+  relations 14 {'growth': 4, 'link': 10}, cross-region 6 (grounded 6, hypotheses 0, unjudged 0, violations 0)
+  precision 1.0  recall 0.417 ['E1', 'E2', 'E3', 'E9', 'E11']
+  regions per answer [3, 2, 2, 3, 1] mean 2.2  checks {'precision': True, 'recall': False, 'regions': True}
+  rejections {'growth': {}, 'link': {'relation: verify: no mechanism': 23}}
+  usage {'calls': 37, 'prompt_tokens': 546118, 'completion_tokens': 15926, 'embed_calls': 17, 'embed_tokens': 2424, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 3.1, 'prompt_tokens': 45509.8, 'completion_tokens': 1327.2, 'embed_calls': 1.4, 'embed_tokens': 202.0, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+    E1: grown ['失誤後的追損性連續失誤'] / ['確定損失下的風險尋求'] shown_together=True linked=True
+    E2: grown ['時間壓力下的計算視野縮短'] / ['壓力下的注意力窄化'] shown_together=True linked=True
+    E3: grown ['失誤後的局面重評'] / ['控制二分法'] shown_together=True linked=True
+    E4: grown [] / ['零和賽局'] shown_together=False linked=False
+    E5: grown [] / ['極小化極大定理'] shown_together=False linked=False
+    E6: grown ['實戰決策與客觀最佳的區別'] / ['層級思考模型'] shown_together=True linked=False
+    E7: grown ['棄兵開局'] / ['損失趨避'] shown_together=True linked=False
+    E8: grown ['兵型與典型計畫'] / ['刻意練習', '有意義的組塊'] shown_together=True linked=False
+    E9: grown ['將緊張重新解讀為興奮'] / ['看法對困擾的影響'] shown_together=True linked=True
+    E10: grown ['成長心態'] / ['愛命運'] shown_together=True linked=False
+    E11: grown ['兵型與典型計畫'] / ['實踐智慧'] shown_together=True linked=True
+    E12: grown ['預想逆境'] / ['極小化極大定理'] shown_together=True linked=False
+    [expected:E11] 實踐智慧 (stoic-3#P1) -APPLIES_TO-> 兵型與典型計畫 (chess-1#P3)
+    [expected:E9] 將緊張重新解讀為興奮 (psych-2#P3) -SPECIALIZES-> 看法對困擾的影響 (stoic-1#P2)
+    [expected:E2] 壓力下的注意力窄化 (psych-2#P1) -GENERALIZES-> 時間壓力下的計算視野縮短 (chess-2#P1)
+    [expected:E3] 失誤後的局面重評 (chess-2#P3) -APPLIES_TO-> 控制二分法 (stoic-1#P1)
+    [expected:E1] 失誤後的追損性連續失誤 (chess-2#P2) -SPECIALIZES-> 確定損失下的風險尋求 (psych-1#P2)
+    [judged] 看法對困擾的影響 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3)
+== verified-r2 (gpt-6.1-sol)
+  relations 15 {'growth': 4, 'link': 11}, cross-region 7 (grounded 7, hypotheses 0, unjudged 0, violations 0)
+  precision 1.0  recall 0.25 ['E1', 'E8', 'E9']
+  regions per answer [1, 2, 2, 3, 3] mean 2.2  checks {'precision': True, 'recall': False, 'regions': True}
+  rejections {'growth': {}, 'link': {'relation: verify: no mechanism': 22}}
+  usage {'calls': 37, 'prompt_tokens': 544655, 'completion_tokens': 15939, 'embed_calls': 17, 'embed_tokens': 2342, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 3.1, 'prompt_tokens': 45387.9, 'completion_tokens': 1328.2, 'embed_calls': 1.4, 'embed_tokens': 195.2, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+    E1: grown ['失誤後的連續失誤'] / ['損失情境下的風險追求'] shown_together=True linked=True
+    E2: grown ['時間壓力下的計算視野縮短'] / ['注意力窄化'] shown_together=True linked=False
+    E3: grown ['失誤後的局面重評'] / ['控制二分法'] shown_together=True linked=False
+    E4: grown ['完全資訊賽局'] / ['零和賽局'] shown_together=True linked=False
+    E5: grown [] / ['極小化極大定理'] shown_together=False linked=False
+    E6: grown ['棋局中的實用決策'] / ['層級思考模型'] shown_together=True linked=False
+    E7: grown ['棄兵開局'] / ['損失趨避'] shown_together=True linked=False
+    E8: grown ['兵型與典型計畫'] / ['刻意練習', '專家的組塊記憶'] shown_together=True linked=True
+    E9: grown ['壓力反應的認知重評'] / ['判斷影響困擾'] shown_together=True linked=True
+    E10: grown ['能力可培養的信念'] / ['愛命運'] shown_together=True linked=False
+    E11: grown ['兵型與典型計畫'] / ['實踐智慧'] shown_together=True linked=False
+    E12: grown ['預想逆境'] / ['極小化極大定理'] shown_together=True linked=False
+    [judged] 實踐智慧 (stoic-3#P1) -APPLIES_TO-> 棋局中的實用決策 (chess-3#P3)
+    [judged] 層級思考模型 (game-3#P3) -ANALOGOUS_TO-> 時間壓力下的計算視野縮短 (chess-2#P1)
+    [judged] 能力可培養的信念 (psych-3#P3) -SPECIALIZES-> 判斷影響困擾 (stoic-1#P2)
+    [expected:E8] 專家的組塊記憶 (psych-3#P1) -GENERALIZES-> 兵型與典型計畫 (chess-1#P3)
+    [judged] 愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 壓力反應的認知重評 (psych-2#P3)
+    [expected:E9] 壓力反應的認知重評 (psych-2#P3) -SPECIALIZES-> 判斷影響困擾 (stoic-1#P2)
+    [expected:E1] 失誤後的連續失誤 (chess-2#P2) -SPECIALIZES-> 損失情境下的風險追求 (psych-1#P2)
+== verified-r3 (gpt-6.1-sol)
+  relations 16 {'growth': 2, 'link': 14}, cross-region 9 (grounded 9, hypotheses 0, unjudged 0, violations 0)
+  precision 1.0  recall 0.5 ['E1', 'E2', 'E3', 'E8', 'E9', 'E10']
+  regions per answer [3, 1, 3, 3, 2] mean 2.4  checks {'precision': True, 'recall': True, 'regions': True}
+  rejections {'growth': {}, 'link': {'relation: verify: no mechanism': 18}}
+  usage {'calls': 37, 'prompt_tokens': 544902, 'completion_tokens': 15827, 'embed_calls': 17, 'embed_tokens': 2382, 'rerank_calls': 0, 'rerank_tokens': 0, 'retries': 0}  per source {'calls': 3.1, 'prompt_tokens': 45408.5, 'completion_tokens': 1318.9, 'embed_calls': 1.4, 'embed_tokens': 198.5, 'rerank_calls': 0.0, 'rerank_tokens': 0.0, 'retries': 0.0}
+    E1: grown ['失誤後的追損連鎖'] / ['損失情境下的風險偏好'] shown_together=True linked=True
+    E2: grown ['時間壓力縮短計算視野'] / ['壓力下的注意力窄化'] shown_together=True linked=True
+    E3: grown ['失誤後重新評估當前局面'] / ['控制二分法'] shown_together=True linked=True
+    E4: grown ['完全資訊賽局'] / ['零和賽局'] shown_together=True linked=False
+    E5: grown [] / ['極小化極大定理'] shown_together=False linked=False
+    E6: grown ['客觀最佳與實戰實用的區別'] / ['層級思考模型'] shown_together=True linked=False
+    E7: grown ['棄兵開局'] / ['損失趨避'] shown_together=True linked=False
+    E8: grown ['兵型與典型計畫'] / ['刻意練習', '專家的有意義組塊記憶'] shown_together=True linked=True
+    E9: grown ['將緊張重新解讀為興奮'] / ['看法影響困擾'] shown_together=True linked=True
+    E10: grown ['成長型心態'] / ['愛命運'] shown_together=True linked=True
+    E11: grown ['兵型與典型計畫'] / ['實踐智慧'] shown_together=False linked=False
+    E12: grown ['預想逆境'] / ['極小化極大定理'] shown_together=True linked=False
+    [expected:E10] 成長型心態 (psych-3#P3) -ANALOGOUS_TO-> 愛命運 (stoic-2#P3)
+    [judged] 成長型心態 (psych-3#P3) -SUPPORTS-> 看法影響困擾 (stoic-1#P2)
+    [expected:E8] 專家的有意義組塊記憶 (psych-3#P1) -GENERALIZES-> 兵型與典型計畫 (chess-1#P3)
+    [judged] 愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 將緊張重新解讀為興奮 (psych-2#P3)
+    [expected:E9] 將緊張重新解讀為興奮 (psych-2#P3) -SUPPORTS-> 看法影響困擾 (stoic-1#P2)
+    [expected:E2] 壓力下的注意力窄化 (psych-2#P1) -GENERALIZES-> 時間壓力縮短計算視野 (chess-2#P1)
+    [expected:E3] 失誤後重新評估當前局面 (chess-2#P3) -APPLIES_TO-> 控制二分法 (stoic-1#P1)
+    [expected:E1] 失誤後的追損連鎖 (chess-2#P2) -SPECIALIZES-> 損失情境下的風險偏好 (psych-1#P2)
+    [judged] 看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3)
+## candidate: runs 3 median {'precision': 0.947, 'violations': 0, 'recall': 0.583, 'mean_regions': 2.4, 'answers_multi_region': 4} range {'precision': [0.81, 0.95], 'violations': [0, 0], 'recall': [0.417, 0.75], 'mean_regions': [2.2, 2.4], 'answers_multi_region': [4, 4]} checks {'precision': True, 'recall': True, 'regions': True} unjudged 0 pass=True
+## verified: runs 3 median {'precision': 1.0, 'violations': 0, 'recall': 0.417, 'mean_regions': 2.2, 'answers_multi_region': 4} range {'precision': [1.0, 1.0], 'violations': [0, 0], 'recall': [0.25, 0.5], 'mean_regions': [2.2, 2.4], 'answers_multi_region': [4, 4]} checks {'precision': True, 'recall': False, 'regions': True} unjudged 0 pass=False

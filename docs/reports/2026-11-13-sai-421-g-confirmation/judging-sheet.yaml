@@ -1,0 +1,264 @@
+- key: psych-1#P2|stoic-1#P3|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '專注過程並接受結果 (stoic-1#P3) -APPLIES_TO-> 損失情境下的風險偏好 (psych-1#P2): 輸錢後加大賭注以求扳回的情境，可運用專注過程並接受結果的原則，重新檢視是否因執著於挽回損失而冒險。'
+  - '專注過程並接納結果 (stoic-1#P3) -APPLIES_TO-> 確定損失下的風險尋求 (psych-1#P2): 輸錢後想加大賭注扳回時，專注做好當下過程並接納已有結果，可提供重新檢視冒險決定的原則。'
+  - '斯多葛的過程導向 (stoic-1#P3) -APPLIES_TO-> 損失情境下的風險尋求 (psych-1#P2): 輸錢後想加大賭注扳回時，可以運用過程導向，接受已發生的損失，把注意力轉回當下的行動，而不執著於扳回結果。'
+  id: J001
+- key: psych-3#P3|stoic-1#P2|SPECIALIZES
+  type: SPECIALIZES
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '成長心態 (psych-3#P3) -SPECIALIZES-> 看法影響困擾 (stoic-1#P2): 將失敗由自我判決改看成資訊，是改變看法以改變困擾與後續反應的具體情形。'
+  - '能力可培養信念 (psych-3#P3) -SPECIALIZES-> 看法影響困擾 (stoic-1#P2): 能力可培養信念以失敗情境具體呈現看法的作用：將失敗視為資訊，能讓人更快回到練習。'
+  - '能力可培養的信念 (psych-3#P3) -SPECIALIZES-> 判斷影響困擾 (stoic-1#P2): 對事件的解讀影響心理反應，將失敗視為資訊而非自我判決是此機制的具體應用。'
+  id: J002
+- key: psych-3#P1|stoic-3#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性的習慣養成 (stoic-3#P2) -QUALIFIES-> 刻意練習 (psych-3#P1): 德性養成強調反覆行動，刻意練習則進一步指出，練習可以針對弱點並取得立即回饋。'
+  id: J003
+- key: chess-3#P2|game-3#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-3#P2
+    text: 下棋引擎用極小化極大的方法搜尋：每一步都假設對手會回出最強的應著，再選對自己最壞情況最好的那一步。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - '層級思考模型 (game-3#P3) -QUALIFIES-> 極小化極大搜尋 (chess-3#P2): 極小化極大搜尋假設對手會做出最強回應，但層級思考模型指出，真實玩家多半只往前想一到兩層。'
+  - '層級思考模型 (game-3#P3) -QUALIFIES-> 極小化極大搜尋 (chess-3#P2): 極小化極大搜尋假設對手每步都採取最強應對，而層級思考模型指出，多數人的策略推理只進行一到兩層。'
+  id: J004
+- key: chess-2#P2|stoic-3#P3|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -APPLIES_TO-> 犯錯後的連續失誤 (chess-2#P2): 棋手為搶回損失而冒險、使劣勢惡化的情況，可用中道觀點辨識為偏向魯莽的過度反應。'
+  - '勇敢的中道 (stoic-3#P3) -APPLIES_TO-> 急於挽回導致連續失誤 (chess-2#P2): 棋手急於挽回損失而冒險再犯錯，呈現了勇敢偏向魯莽、因過度冒險而成為缺點的情況。'
+  - '勇敢的中道 (stoic-3#P3) -APPLIES_TO-> 急於挽回損失引發連續失誤 (chess-2#P2): 棋手急於挽回損失而冒險並擴大劣勢，呈現了勇敢偏向魯莽、失去中道時的問題。'
+  id: J005
+- key: chess-2#P3|psych-3#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - '成長心態 (psych-3#P3) -SUPPORTS-> 犯錯後重新評估當前局面 (chess-2#P3): 將失敗視為資訊而非對自己的判決，有助於犯錯後重新評估眼前局面並繼續行動。'
+  id: J006
+- key: chess-3#P3|stoic-3#P1|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 客觀最佳與實戰實用的區別 (chess-3#P3): 棋手依對手的熟悉程度與應對難度選擇實用走法，體現了在具體情境中判斷該怎麼做的實踐智慧。'
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 客觀最佳走法與實戰實用走法的區別 (chess-3#P3): 棋手依對手的熟悉程度與應對能力選擇實用走法，體現了在具體情境中判斷該怎麼做的實踐智慧。'
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 棋局中的實用決策 (chess-3#P3): 依具體情境判斷該如何行動，而非僅依一般規則或客觀標準決定。'
+  id: J007
+- key: psych-3#P3|stoic-3#P2|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性的習慣養成 (stoic-3#P2) -RELATED_TO-> 成長心態 (psych-3#P3): 德性的習慣養成與成長心態都承認人能透過行動改變，而成長心態有助於人在挫折後繼續練習。'
+  - '德性的習慣養成 (stoic-3#P2) -RELATED_TO-> 能力可培養信念 (psych-3#P3): 德性透過反覆行動養成，而能力可培養的信念能讓人在挫折後回到練習，兩者連結了養成的過程與持續實踐的動力。'
+  id: J008
+- key: psych-1#P3|stoic-1#P2|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '看法對困擾的影響 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3): 同一件事以不同方式被理解或表述，會改變人的心理反應。'
+  - '看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3): 兩者都指出，事情或選擇本身不變時，理解與描述它的方式仍可能改變情緒或決定。'
+  - '看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3): 兩者都指出，同一件事即使本身不變，不同的看法或表述仍會改變人的心理反應或決定。'
+  - '看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3): 兩者都指出，同一件事在不同看法或表述下，可能引發不同的困擾或決定。'
+  - '看法影響困擾 (stoic-1#P2) -ANALOGOUS_TO-> 框架效應 (psych-1#P3): 同一件事因看法或表述框架不同，會引發不同的心理反應。'
+  id: J009
+- key: chess-1#P1|game-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - '可信承諾 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1): 提出威脅能取得主動權，但主動拿掉自己的退路，才進一步使威脅可信。'
+  - '可信承諾 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1): 提出威脅能否迫使對手回應，取決於威脅是否可信；主動拿掉自己的退路，是提高可信度的一種方式。'
+  - '可信承諾 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1): 提出威脅要能取得主動權，還須讓對手相信威脅會被執行；主動移除退路是提高可信度的一種方式。'
+  id: J010
+- key: psych-2#P2|stoic-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '壓力下對自動化動作的有意識檢查 (psych-2#P2) -QUALIFIES-> 專注過程並接納結果 (stoic-1#P3): 專注做好過程不必然意味著有意識地檢查每個動作，因為壓力下檢查已自動化的動作可能使專家表現失常。'
+  id: J011
+- key: chess-3#P3|game-1#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - '客觀最佳走法與實戰實用走法的區別 (chess-3#P3) -QUALIFIES-> 極小化極大定理 (game-1#P2): 極小化極大策略追求最壞情況下的收益保障，而面對真人的實用走法也會考慮對手不熟悉局面時的失誤傾向。'
+  id: J012
+- key: psych-2#P3|stoic-2#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 壓力反應的認知重評 (psych-2#P3): 兩者都透過賦予既有經驗正向用途或意義，使其有助於成長或表現。'
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 將緊張重新解讀為興奮 (psych-2#P3): 愛命運把遭遇解讀為成長材料，將緊張解讀為興奮則把生理反應賦予有助表現的意義，兩者都透過重新解讀運用當前狀態。'
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 將緊張重新解讀為興奮 (psych-2#P3): 愛命運把遭遇解讀為成長材料，將緊張重新解讀為興奮則把生理反應視為助力，兩者都透過改變解讀來改變後續反應。'
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 將緊張重新解讀為興奮 (psych-2#P3): 透過重新解讀既有經驗，將其轉為有助於成長或表現的資源。'
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 緊張生理反應的重新解讀 (psych-2#P3): 愛命運與將緊張解讀為興奮，都透過改變對既有情況的解讀，使其成為可運用的資源。'
+  id: J013
+- key: chess-2#P3|stoic-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '犯錯後重新評估當前局面 (chess-2#P3) -APPLIES_TO-> 看法影響困擾 (stoic-1#P2): 把盤面從先前犯錯的結果重新看成待解的新局面，運用了改變看法以改變困擾的原則。'
+  id: J014
+- key: chess-2#P3|psych-3#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - '能力可培養信念 (psych-3#P3) -ANALOGOUS_TO-> 失誤後的局面重評 (chess-2#P3): 將失敗視為資訊與犯錯後重新評估盤面，都讓人從失誤轉向當下可採取的下一步。'
+  id: J015
+- key: psych-3#P3|stoic-1#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '成長型心態 (psych-3#P3) -SUPPORTS-> 看法影響困擾 (stoic-1#P2): 對負面事件的解讀會影響人的反應，改變看法能改變事件帶來的影響。'
+  - '成長型心態 (psych-3#P3) -SUPPORTS-> 看法影響困擾 (stoic-1#P2): 把失敗看成資訊而非自我判決，呈現了改變看法如何影響人面對挫折的反應。'
+  id: J016
+- key: psych-3#P3|stoic-3#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性養成 (stoic-3#P2) -SUPPORTS-> 成長型心態 (psych-3#P3): 德性透過反覆行動養成，為能力可以培養、值得持續練習的成長型心態提供具體例子。'
+  id: J017
+- key: chess-2#P3|stoic-2#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 犯錯後重新評估當前局面 (chess-2#P3): 愛命運與犯錯後重新評估局面，都從已發生的事出發，把注意力轉向眼前可以如何做得更好。'
+  id: J018
+- key: psych-1#P1|stoic-2#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願簡樸練習 (stoic-2#P2) -QUALIFIES-> 損失趨避 (psych-1#P1): 自願簡樸練習指出，對失去舒適的恐懼可以透過主動體驗簡樸而減少，補充了損失趨避所描述的心理傾向。'
+  - '自願簡樸練習 (stoic-2#P2) -QUALIFIES-> 損失趨避 (psych-1#P1): 自願簡樸練習指出，對失去舒適的恐懼可以透過主動體驗較少舒適的生活而降低。'
+  id: J019
+- key: chess-2#P1|game-3#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - '層級思考模型 (game-3#P3) -ANALOGOUS_TO-> 時間壓力下的計算視野縮短 (chess-2#P1): 玩家的策略推理視野有限，只計算最直接的一到兩步。'
+  id: J020
+- key: chess-3#P2|stoic-2#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-3#P2
+    text: 下棋引擎用極小化極大的方法搜尋：每一步都假設對手會回出最強的應著，再選對自己最壞情況最好的那一步。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '極小化極大搜尋 (chess-3#P2) -ANALOGOUS_TO-> 預想逆境 (stoic-2#P1): 極小化極大搜尋與預想逆境都先考慮不利情況再準備應對，但前者用最壞結果選擇走法，後者用預想減少衝擊並提前準備。'
+  id: J021
+- key: psych-1#P1|stoic-2#P2|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願簡樸 (stoic-2#P2) -RELATED_TO-> 損失趨避 (psych-1#P1): 自願簡樸透過主動體驗失去舒適來減少恐懼，與損失趨避所描述的失去之痛相連。'
+  id: J022
