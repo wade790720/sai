@@ -240,3 +240,36 @@ def test_the_baseline_runs_on_qwen(tmp_path):
     assert h.main(["run", "--approach", "baseline", "--env-file", env_file, "--out", str(tmp_path)]) == 0
     summary = h.score(tmp_path, h.load_corpus(), None)
     assert summary["runs"]["baseline"]["usage_total"]["calls"] >= len(h.load_corpus()["order"])
+
+
+def test_a_run_stopped_by_the_provider_keeps_the_sources_it_grew(monkeypatch, tmp_path, corpus):
+    import types
+
+    import sai.runtime.growth_service as gs
+
+    stop_at = corpus["order"][2]
+
+    class Service:
+        def __init__(self, **_k):
+            self.candidates = self.ref = None
+
+        def existing_context(self, _text):
+            return []
+
+        def from_activated_source(self, *, run_id, **_k):
+            if run_id.endswith(stop_at):
+                raise SystemExit("provider failed (growth): QUOTA_EXHAUSTED")
+            return types.SimpleNamespace(ok=True, ran=True, created=[], model="m", rejected=[], downgraded=[])
+
+    monkeypatch.setattr(gs, "GrowthService", Service)
+    monkeypatch.setattr(h, "counted_router", lambda _m: None)
+    monkeypatch.setattr(h, "snapshot", lambda *_a: {"concepts": {}, "relations": []})
+    with pytest.raises(SystemExit):
+        h.run("baseline", "m", tmp_path, corpus, "r1")
+    import json
+
+    partial = json.loads((tmp_path / "baseline-r1.partial.json").read_text(encoding="utf-8"))
+    assert partial["complete"] is False and partial["model"] == "m"
+    assert [p["source"] for p in partial["passes"]] == corpus["order"][:2]
+    assert not (tmp_path / "baseline-r1.json").exists()
+    assert h.run_files(tmp_path) == []  # scoring never reads a partial run

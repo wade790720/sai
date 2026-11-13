@@ -606,6 +606,11 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
     service = GrowthService(workspace_id=f"sai392-{approach}", router=router, enabled=True,
                             conversation_enabled=False)
     grant = {"provider": PROVIDER, "chain": [model]}
+    name = f"{approach}{'-' + tag if tag else ''}"
+    partial = out / f"{name}.partial.json"
+    header = {"approach": approach, "run": tag, "provider": PROVIDER, "model": model,
+              "embedding_model": getattr(emb.embedder, "embedding_model", None) if emb else None,
+              "sources": len(corpus["order"])}
     passes = []
     for sid in corpus["order"]:
         src = corpus["by_source"][sid]
@@ -640,6 +645,7 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
               f"{sum(1 for c in outcome.created if c.kind is CandidateKind.RELATION)} relations"
               + (f" ({len(dropped)} cross-region dropped)" if dropped is not None else "")
               + (f", link pass wrote {row['link']['written']}" if emb else ""), flush=True)
+        save(partial, {**header, "complete": False, "passes": passes, "usage": meter.rows})
 
     graph = snapshot(service.candidates, service.ref, corpus)
     answers = []
@@ -665,13 +671,17 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
         answers.append({"id": q["id"], "question": q["text"], "notes": notes, "prompt": prompt, "answer": text})
         print(f"[{approach}] {q['id']}: {len(notes)} notes", flush=True)
 
-    result = {"approach": approach, "run": tag, "provider": PROVIDER, "model": model,
-              "embedding_model": getattr(emb.embedder, "embedding_model", None) if emb else None,
-              "passes": passes, "graph": graph, "answers": answers, "usage": meter.rows,
-              "sources": len(corpus["order"])}
-    out.mkdir(parents=True, exist_ok=True)
-    (out / f"{approach}{'-' + tag if tag else ''}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = {**header, "passes": passes, "graph": graph, "answers": answers, "usage": meter.rows}
+    save(out / f"{name}.json", result)
+    partial.unlink(missing_ok=True)
     return result
+
+
+def save(path: Path, data: dict[str, Any]) -> None:
+    """Writes a run file. run() saves <name>.partial.json after every source, so a run
+    stopped by the provider (a used-up quota) keeps what it grew; scoring skips partials."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def funnel(result: dict[str, Any], links: dict[str, Any], corpus: dict[str, Any]) -> list[dict[str, Any]]:
@@ -714,7 +724,8 @@ def rejection_counts(result: dict[str, Any]) -> dict[str, dict[str, int]]:
 
 def run_files(out: Path) -> list[Path]:
     """Run outputs in --out: every <approach>[-<run>].json."""
-    return sorted(p for p in out.glob("*.json") if p.stem.split("-", 1)[0] in APPROACHES)
+    return sorted(p for p in out.glob("*.json")
+                  if p.stem.split("-", 1)[0] in APPROACHES and not p.name.endswith(".partial.json"))
 
 
 def judge_key(row: dict[str, Any]) -> str:
