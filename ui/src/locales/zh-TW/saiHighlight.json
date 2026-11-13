@@ -52,7 +52,7 @@
     "noMatch": "沒有符合的概念。先不歸檔，或換個詞試試。",
     "new": "+ 新概念",
     "newPlaceholder": "新概念的名稱…",
-    "noDomain": "未歸入領域",
+    "noDomain": "未歸屬",
     "createFailed": "無法建立概念。請確認 Sai 正在執行，然後再試一次。"
   },
   "peek": {

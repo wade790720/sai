@@ -98,7 +98,7 @@ describe('星圖的「你」這一側', () => {
       { label: '年底前跑完半馬', title: '年底前跑完半馬 · 待確認', cand: true },
       { label: '住在台北', title: '住在台北', cand: false },
     ])
-    expect(Array.from(root.querySelectorAll('#map .ycap')).map((c) => c.textContent)).toEqual(['自我', '目標', '其他脈絡'])
+    expect(Array.from(root.querySelectorAll('#map .ycap')).map((c) => c.textContent)).toEqual(['自我', '目標', '其他'])
     expect(root.querySelector('#map [data-mock="你這一側"]')).toBeNull()
     expect(root.querySelector('#map .yempty')).toBeNull()
   })

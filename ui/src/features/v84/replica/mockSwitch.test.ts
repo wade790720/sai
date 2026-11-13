@@ -113,7 +113,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     ['星圖', 'city'],
     ['區域頁', 'district:none'],
     ['主題頁', 'topic:none'],
-    ['圖書館', 'doc:lib'],
+    ['檔案庫', 'doc:lib'],
     ['第一天', 'day1'],
     ['第一次導覽', 'tour:first'],
   ]
@@ -412,7 +412,7 @@ describe('「顯示 MOCK」 on', () => {
     ['星圖', 'city'],
     ['區域頁', 'district:r_0'],
     ['主題頁', 'topic:rc_c-d1'],
-    ['圖書館', 'doc:lib'],
+    ['檔案庫', 'doc:lib'],
     ['第一次導覽', 'tour:first'],
   ]
 

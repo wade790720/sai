@@ -74,7 +74,7 @@
     "runtime": "Sai Runtime",
     "loop": "Background loop",
     "world": "Personal World",
-    "domain": "Domain formation",
+    "domain": "Region formation",
     "read": "Read link",
     "research": "Research",
     "search": "Web search",
@@ -100,8 +100,8 @@
     "store_personal": "The personal context you declared (preferences, facts).",
     "store_knowledge": "Activated knowledge (imported sources you activated).",
     "store_candidates": "Candidate knowledge Sai proposed and is waiting for you to confirm.",
-    "world": "After the answer: notes what this turn said about you and which domain signals are emerging.",
-    "domain": "Forms candidate domains from repeated signals and places new Knowledge into them (placement happens here).",
+    "world": "After the answer: notes what this turn said about you and which region signals are emerging.",
+    "domain": "Forms candidate regions from repeated signals and places new Knowledge into them (placement happens here).",
     "read": "A link the user asked Sai to read: public addresses only, one page, no crawling or search; what it reads is unverified source material handed to context assembly."
   },
   "health": {

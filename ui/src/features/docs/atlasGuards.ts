@@ -211,8 +211,8 @@ export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?
         "docs/source/DECISIONS.json"
       ],
       "caveat": [
-        "Library Jobs 局部測試+ADR-085 設計；不是通用工具迴圈已驗收。",
-        "Partial Library Jobs tests + ADR-085 design, not acceptance of a general tool loop."
+        "Archive Jobs 局部測試+ADR-085 設計；不是通用工具迴圈已驗收。",
+        "Partial Archive Jobs tests + ADR-085 design, not acceptance of a general tool loop."
       ]
     },
     {
@@ -237,8 +237,8 @@ export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?
         "tests/knowledge/test_library_jobs.py"
       ],
       "caveat": [
-        "局部守護 Library Jobs；不能推定全工具覆蓋。",
-        "Partial Library Jobs guard, not all-tool coverage."
+        "局部守護 Archive Jobs；不能推定全工具覆蓋。",
+        "Partial Archive Jobs guard, not all-tool coverage."
       ]
     }
   ],
@@ -288,8 +288,8 @@ export const atlasGuards:Record<string,{rule:LocalText;evidence:string[];caveat?
   "atlas.surface": [
     {
       "rule": [
-        "九個系統、四模型、個人理解四層與圖書館七環節是不同問題的視角，須提供對照而非強制同一分類。",
-        "Nine systems, four models, four understanding responsibilities and seven Library stages are complementary views, not one forced classification."
+        "九個系統、四模型、個人理解四層與檔案庫七環節是不同問題的視角，須提供對照而非強制同一分類。",
+        "Nine systems, four models, four understanding responsibilities and seven Archive stages are complementary views, not one forced classification."
       ],
       "evidence": []
     },

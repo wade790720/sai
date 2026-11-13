@@ -74,7 +74,7 @@
       "development": "開發紀錄",
       "noHistory": "目前尚無足夠歷史紀錄。",
       "results": "結果分布",
-      "tasksByArea": "任務領域",
+      "tasksByArea": "任務類別",
       "changes": "變更",
       "verification": "驗證",
       "failed": "失敗紀錄",
@@ -83,7 +83,7 @@
       "next": "下一步",
       "selectLog": "選擇一筆紀錄查看原始細節。",
       "learning": "學習紀錄",
-      "byArea": "依領域",
+      "byArea": "依類別",
       "lesson": "經驗",
       "packages": "外部套件",
       "npm": "介面（npm）",
@@ -91,13 +91,13 @@
       "packageHint": "套件資訊來自建置當時的 package.json/requirements；並非 lockfile 稽核。",
       "noPackages": "快照尚無套件清單，請重新生成 docs bundle。",
       "systemStatus": "系統實作狀態",
-      "universes": "領域",
+      "universes": "舊 CLI 模組",
       "loop": "認知迴圈（說明展示）",
       "recent": "近期開發紀錄",
       "direct": "直接依賴",
       "optional": "開發/選用",
       "source": "來源",
-      "area": "領域",
+      "area": "類別",
       "specImpact": "規格影響"
     }
   }

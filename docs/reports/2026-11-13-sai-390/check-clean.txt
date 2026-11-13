@@ -1,0 +1,4 @@
+$ （拿掉之後）python -m pytest -q tests/test_terminology.py
+.....                                                                    [100%]
+5 passed in 6.36s
+exit=0

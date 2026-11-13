@@ -506,8 +506,8 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
     same = [sid for sid, shelf in shelves.items() if shelf == first]
     others = [sid for sid, shelf in shelves.items() if shelf != first] or same
     core = types.SimpleNamespace(library=library, workspace_id=WS)
-    texts = ["這個主題的來源談到學習與習慣。", "這個主題的來源談到學習、習慣與閱讀，第二次萃取多了閱讀。",
-             "這個主題的來源談到學習、習慣與閱讀。新加入的來源補上寫作。", "四份來源都談到學習與習慣；閱讀與寫作各有一份。"]
+    texts = ["這個區域的來源談到學習與習慣。", "這個區域的來源談到學習、習慣與閱讀，第二次萃取多了閱讀。",
+             "這個區域的來源談到學習、習慣與閱讀。新加入的來源補上寫作。", "四份來源都談到學習與習慣；閱讀與寫作各有一份。"]
     whys = ["first", "membership_changed", "source_changed", "regenerated"]
     versions = 0
     version_count = 2 if count < 10 else 4

@@ -1,0 +1,28 @@
+$ （在 ui/src/locales/zh-TW/saiShell.json:283 放入「圖書館」）python -m pytest -q tests/test_terminology.py
+.F...                                                                    [100%]
+================================== FAILURES ===================================
+___________________ test_no_retired_terms_in_ui_or_handbook ___________________
+
+    def test_no_retired_terms_in_ui_or_handbook():
+        terms, allowed = retired_terms(), allowed_phrases()
+        everywhere = [t for t in terms if t[2] == SCOPE_ALL]
+        in_strings = [t for t in terms if t[2] == SCOPE_STRINGS]
+        found: list[str] = []
+        for p in sorted(LOCALES.rglob("*.json")):
+            found += scan(p, terms, allowed, json_values=True)
+        for p in sorted(_ui_source_files()):
+            found += scan(p, everywhere, allowed)
+            found += scan(p, in_strings, allowed, strings_only=True)
+        for p in sorted(HANDBOOK.rglob("*")):
+            if p.is_file() and p != GLOSSARY and p.suffix in {".md", ".yaml", ".yml"}:
+                found += scan(p, everywhere, allowed)
+>       assert not found, "停用名詞仍在使用（名詞表：docs/handbook/00-start-here/glossary.md）：\n" + "\n".join(found)
+E       AssertionError: 停用名詞仍在使用（名詞表：docs/handbook/00-start-here/glossary.md）：
+E         ui/src/locales/zh-TW/saiShell.json:283: 「圖書館」已停用，改用「檔案庫」
+E       assert not ['ui/src/locales/zh-TW/saiShell.json:283: 「圖書館」已停用，改用「檔案庫」']
+
+tests\test_terminology.py:106: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_terminology.py::test_no_retired_terms_in_ui_or_handbook - A...
+1 failed, 4 passed in 7.95s
+exit=1
