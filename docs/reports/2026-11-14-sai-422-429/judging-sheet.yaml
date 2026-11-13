@@ -1,0 +1,1782 @@
+- key: chess-2#P2|psych-1#P1|USES
+  type: USES
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - 'Error Cascade (chess-2#P2) -USES-> 損失趨避 (psych-1#P1): The urge to immediately recover losses via risky play stems from loss aversion, as the pain of the deficit outweighs the value of safe consolidation.'
+  - 'Error Cascade Effect (chess-2#P2) -USES-> 損失趨避 (psych-1#P1): The emotional drive triggering the error cascade stems from loss aversion, where the pain of losing material outweighs the rational assessment of positional safety.'
+  - 'Error Cascade via Compensation Bias (chess-2#P2) -USES-> 損失趨避 (psych-1#P1): The psychological drive to immediately recover losses via risky play stems from the disproportionate pain of loss described in loss aversion.'
+  id: J001
+- key: psych-3#P1|stoic-3#P2|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性習慣論 (stoic-3#P2) -RELATED_TO-> 刻意練習 (psych-3#P1): 德性習慣論強調透過反覆行動養成德性，與刻意練習透過針對性重複訓練建立專家技能在機制上相通。'
+  id: J002
+- key: psych-1#P2|stoic-1#P3|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '斯多葛過程導向 (stoic-1#P3) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): 斯多葛過程導向提倡平靜接受不可控的結果，這直接對抗確定損失下因無法接受損失而產生的非理性風險尋求行為。'
+  - '過程導向 (stoic-1#P3) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): 該概念 advocates accepting results with equanimity and focusing on process, directly opposing the 該概念 tendency to take excessive risks to recover determined losses due to outcome fixation.'
+  - '過程導向 (stoic-1#P3) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): 該概念 advocates accepting results with equanimity, directly opposing 該概念''s tendency to escalate risk in an attempt to recover from determined losses.'
+  id: J003
+- key: psych-2#P3|stoic-2#P2|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - 'Voluntary Discomfort (stoic-2#P2) -ANALOGOUS_TO-> Arousal Reappraisal (psych-2#P3): Both concepts involve changing the interpretation of a negative stimulus (discomfort or physiological arousal) rather than eliminating the stimulus itself to improve resilience or performance.'
+  - 'Voluntary Discomfort (stoic-2#P2) -ANALOGOUS_TO-> Arousal Reappraisal (psych-2#P3): Both practices involve changing the interpretation of a sensation (discomfort or arousal) rather than altering the physical state itself to improve resilience or performance.'
+  - '自願不適 (stoic-2#P2) -ANALOGOUS_TO-> Arousal Reappraisal (psych-2#P3): 自願不適是對生活條件的主動重新解讀以消除恐懼，類似於將生理喚起重新解讀為興奮以提升表現。'
+  id: J004
+- key: chess-2#P3|stoic-2#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '預想逆境 (stoic-2#P1) -ANALOGOUS_TO-> Positional Reset Protocol (chess-2#P3): 預想逆境是在心理層面預演重置，而位置重置協議是在實戰中執行重置，兩者皆旨在切斷對過去或未來的執著以專注當下應對。'
+  id: J005
+- key: chess-2#P2|psych-2#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: psych-2#P1
+    text: 在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。
+  statements:
+  - 'Attentional Narrowing (psych-2#P1) -SUPPORTS-> Error Cascade (chess-2#P2): Attentional narrowing under pressure causes reliance on habit and obvious cues, explaining why players miss objective assessments and trigger error cascades when trying to recover losses.'
+  - 'Attentional Narrowing (psych-2#P1) -SUPPORTS-> Error Cascade Effect (chess-2#P2): Reliance on habit and salient cues during attentional narrowing drives the impulsive, risky recovery attempts seen in error cascades.'
+  - 'Attentional Narrowing (psych-2#P1) -SUPPORTS-> Error Cascade via Compensation Bias (chess-2#P2): Attentional narrowing under pressure restricts focus to immediate salient cues, which facilitates the compensation bias by making the urgent desire to recover losses the most prominent cue.'
+  - '注意力窄化 (psych-2#P1) -SUPPORTS-> Compensatory Risk Escalation (chess-2#P2): 補償性風險升級中的急於挽回損失是一種顯著線索，注意力窄化機制解釋了為何棋手在此時無法顧及全局而只聚焦於眼前的奪回行動。'
+  - '注意力窄化 (psych-2#P1) -SUPPORTS-> Error Cascade (chess-2#P2): Reliance on habit and salient cues during attention narrowing drives the impulsive, risky recovery attempts characteristic of error cascades.'
+  - '注意力窄化 (psych-2#P1) -SUPPORTS-> 連續失誤 (chess-2#P2): 注意力窄化導致僅關注最明顯線索並依賴習慣，這解釋了為何棋手在犯錯後會急於挽回而忽視長遠風險，從而引發連續失誤。'
+  - '注意力窄化 (psych-2#P1) -SUPPORTS-> 連續失誤 (chess-2#P2): 連續失誤源於急於挽回損失時只關注眼前奪回子力的明顯線索，這正是注意力窄化導致忽略整體局勢與長遠風險的具體體現。'
+  id: J006
+- key: psych-1#P1|stoic-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '認知中介論 (stoic-1#P2) -APPLIES_TO-> 損失趨避 (psych-1#P1): 認知中介論應用於損失趨避現象時，指出損失的痛苦並非來自資產減少本身，而是來自對該減少的負面評價。'
+  id: J007
+- key: chess-2#P2|stoic-2#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - 'Negative Visualization (stoic-2#P1) -SUPPORTS-> Error Cascade (chess-2#P2): By reducing the emotional shock of negative outcomes through prior visualization, this practice mitigates the urgency to recover losses that drives error cascades.'
+  - 'Negative Visualization (stoic-2#P1) -SUPPORTS-> Error Cascade via Compensation Bias (chess-2#P2): Pre-visualizing loss reduces the urgent psychological drive to immediately recover losses, thereby mitigating the compensation bias that causes error cascades.'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> Error Cascade (chess-2#P2): 預想逆境透過事先模擬最壞情況來降低情緒衝擊，從而防止因急於挽回損失而引發的錯誤連鎖反應。'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> Error Cascade (chess-2#P2): 預想逆境通過事先模擬最壞情況，降低突發損失時的情緒衝擊，從而防止因急於挽回損失而引發的錯誤連鎖。'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> Error Cascade Effect (chess-2#P2): 預想逆境通過事先模擬最壞情況，減少了犯錯時的情緒衝擊，從而防止因急於挽回損失而引發的錯誤連鎖效應。'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> 連續失誤 (chess-2#P2): 預想逆境讓棋手在失誤前已心理預演過劣勢，減少因驚慌而急於挽回損失導致連續失誤的衝動。'
+  id: J008
+- key: chess-1#P1|game-1#P1|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-1#P1
+    text: 零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。
+  statements:
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> Initiative (chess-1#P1): Chess initiative operates within a zero-sum framework where gaining tempo (a useful move) directly corresponds to the opponent''s loss of relative position or time.'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> Initiative (chess-1#P1): Chess initiative operates within a zero-sum structure where gaining tempo (one side''s gain) directly corresponds to the opponent''s loss of time.'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> Initiative (chess-1#P1): Chess initiative operates within a zero-sum structure where gaining tempo (useful moves) directly corresponds to the opponent''s loss of time and options.'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> Initiative (chess-1#P1): Chess initiative operates within a zero-sum structure where gaining useful tempi for one player directly corresponds to the opponent''s loss of tempo.'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> Initiative (chess-1#P1): Chess initiative operates within the zero-sum structure of 該概念, where gaining useful tempi (該概念) directly corresponds to the opponent''s loss of tempo.'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> 主動權 (chess-1#P1): 在零和賽局中，主動權作為迫使對手被動回應的優勢，直接轉化為己方收益與對方損失的零和交換。'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> 主動權 (chess-1#P1): 零和賽局中一方之得即為他方之失的結構，解釋了為何在棋局中奪取主動權（迫使對手被動回應）能直接轉化為對手的劣勢。'
+  - '零和賽局 (game-1#P1) -APPLIES_TO-> 先手 (chess-1#P1): 零和賽局中一方之得即另一方之失的定義，精確描述了圍棋或象棋中「先手」作為一種有限優勢資源的競爭本質。'
+  id: J009
+- key: psych-1#P1|stoic-2#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願不適 (stoic-2#P2) -QUALIFIES-> 損失趨避 (psych-1#P1): Voluntary discomfort acts as an exposure therapy mechanism to mitigate the psychological impact of potential losses.'
+  - '自願簡樸 (stoic-2#P2) -QUALIFIES-> 損失趨避 (psych-1#P1): 自願簡樸透過主動體驗匱乏來降低對舒適的依附，進而減弱損失趨避所驅動的非理性代價付出。'
+  id: J010
+- key: chess-1#P2|game-3#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - '承諾機制 (game-3#P1) -ANALOGOUS_TO-> 棄兵開局 (chess-1#P2): 棄兵開局透過主動犧牲物質（拿掉退路）來換取攻勢的可信度，與承諾機制中主動限制選擇以建立可信威脅的邏輯相同。'
+  id: J011
+- key: game-3#P3|psych-2#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  passage_2:
+    id: psych-2#P1
+    text: 在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。
+  statements:
+  - 'Level-k Thinking (game-3#P3) -SUPPORTS-> Attentional Narrowing (psych-2#P1): Attentional narrowing under pressure causes individuals to focus only on immediate cues, providing the cognitive basis for why players default to low-level k reasoning instead of deep calculation.'
+  id: J012
+- key: game-2#P2|stoic-3#P2|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: game-2#P2
+    text: 如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性習慣論 (stoic-3#P2) -ANALOGOUS_TO-> 重複賽局 (game-2#P2): 德性透過個人反覆行動養成，類似於合作規範在重複賽局中透過互動迭代自發形成。'
+  id: J013
+- key: psych-3#P2|stoic-3#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-3#P2
+    text: 當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -ANALOGOUS_TO-> Flow State Conditions (psych-3#P2): 中道作為過與不及之間的恰當狀態，類似心流條件中挑戰與能力間的動態平衡點。'
+  - '中道 (stoic-3#P3) -ANALOGOUS_TO-> 心流 (psych-3#P2): 中道作為過與不及之間的適當平衡，結構上類似於心流狀態中挑戰與能力剛好匹配的最佳區間。'
+  - '中道 (stoic-3#P3) -ANALOGOUS_TO-> 心流觸發條件 (psych-3#P2): 中道作為過與不及之間的恰當狀態，與心流觸發條件中「難度略高於能力」的平衡區間具有結構上的相似性。'
+  id: J014
+- key: chess-1#P2|psych-1#P2|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  statements:
+  - '確定損失下的風險尋求 (psych-1#P2) -ANALOGOUS_TO-> Gambit (chess-1#P2): 確定損失下的風險尋求描述了人為挽回損失而加大賭注的心理機制，這與棄兵開局中主動犧牲棋子以換取攻勢的戰略邏輯在結構上相似。'
+  - '確定損失下的風險尋求 (psych-1#P2) -ANALOGOUS_TO-> Gambit (chess-1#P2): 賭徒在確定損失下加大賭注以圖挽回的心理機制，與棄兵開局中主動犧牲物質以換取攻勢的戰略邏輯結構相似。'
+  - '確定損失下的風險尋求 (psych-1#P2) -ANALOGOUS_TO-> Gambit Opening (chess-1#P2): 賭徒在確定損失下加大賭注以圖挽回的心理機制，與棄兵開局中主動犧牲兵以換取攻勢的策略邏輯相似。'
+  - '確定損失下的風險尋求 (psych-1#P2) -ANALOGOUS_TO-> 棄兵開局 (chess-1#P2): 棄兵開局是棋手主動接受確定損失（棄兵）以換取攻勢，類似於面對確定損失時傾向承擔風險以挽回局面的心理機制。'
+  id: J015
+- key: game-1#P2|psych-1#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  passage_2:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  statements:
+  - '極小化極大定理 (game-1#P2) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): Risk-seeking under certain loss violates the minimax theorem''s prescription to maximize guaranteed returns in the worst case, as individuals abandon safe strategies to chase unlikely recovery.'
+  id: J016
+- key: chess-2#P3|psych-2#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  statements:
+  - 'Arousal Reappraisal (psych-2#P3) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): Both strategies involve cognitive reframing to improve state: 該概念 reinterprets arousal as excitement, while 該概念 uses physical interruption and reframing to reset evaluation.'
+  id: J017
+- key: psych-3#P1|stoic-1#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '刻意練習 (psych-3#P1) -RELATED_TO-> 斯多葛過程導向 (stoic-1#P3): 刻意練習強調針對弱點的精進過程，與斯多葛過程導向中專注可控行動而非結果的原則在執行層面高度契合。'
+  id: J018
+- key: chess-2#P2|game-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - 'Strategic Commitment (game-3#P1) -QUALIFIES-> Error Cascade via Compensation Bias (chess-2#P2): Strategic commitment acts as a countermeasure to error cascades by structurally preventing the impulsive ''recovery'' moves that drive compensation bias.'
+  id: J019
+- key: chess-2#P3|psych-2#P2|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  statements:
+  - 'Choking (psych-2#P2) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): The positional reset protocol interrupts the conscious monitoring cycle characteristic of choking by forcing a fresh, non-historical evaluation of the current state.'
+  - 'Choking (psych-2#P2) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): The positional reset protocol interrupts the conscious monitoring cycle characteristic of choking by forcing a return to present-moment assessment.'
+  - 'Choking (psych-2#P2) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): The positional reset protocol interrupts the conscious monitoring loop of choking by forcing a physical break and objective re-evaluation.'
+  id: J020
+- key: game-1#P1|psych-1#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: game-1#P1
+    text: 零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '零和賽局 (game-1#P1) -SUPPORTS-> 損失趨避 (psych-1#P1): 零和賽局中一方之得即為另一方之失的結構，強化了損失趨避的心理機制，因為對手的收益直接等同於自己的損失。'
+  id: J021
+- key: psych-1#P3|stoic-2#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -RELATED_TO-> 框架效應 (psych-1#P3): Reframes adverse events from ''losses'' to ''materials'', altering valuation through cognitive restructuring.'
+  id: J022
+- key: chess-1#P2|stoic-1#P3|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '斯多葛過程導向 (stoic-1#P3) -APPLIES_TO-> 棄兵開局 (chess-1#P2): 棄兵開局是為了換取速度與攻勢的過程優勢而主動放棄物質結果，體現了斯多葛主義將注意力集中在可控行動（出子）而非執著於既有資源（兵）的原則。'
+  id: J023
+- key: chess-2#P3|stoic-1#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '局面客觀性 (chess-2#P3) -SUPPORTS-> 斯多葛情緒認知論 (stoic-1#P2): 強調從眼前局面找最好一步而非糾結過去，體現了改變對事件的看法以消除情緒困擾的斯多葛認知論。'
+  id: J024
+- key: game-1#P2|stoic-1#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  passage_2:
+    id: stoic-1#P1
+    text: 愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。
+  statements:
+  - '控制二分法 (stoic-1#P1) -ANALOGOUS_TO-> 極小化極大定理 (game-1#P2): 該概念''s focus on controlling judgments and actions parallels 該概念''s minimax strategy of optimizing guaranteed returns within the worst-case constraints of a zero-sum game.'
+  id: J025
+- key: psych-2#P1|stoic-2#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-2#P1
+    text: 在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - 'Negative Visualization (stoic-2#P1) -SUPPORTS-> Attentional Narrowing (psych-2#P1): By mentally simulating worst-case scenarios in advance, negative visualization reduces the novelty and pressure that cause attentional narrowing during actual crises.'
+  - 'Negative Visualization (stoic-2#P1) -SUPPORTS-> Attentional Narrowing (psych-2#P1): Pre-imagining worst-case scenarios reduces the novelty and shock of adverse events, thereby preserving working memory capacity that would otherwise be lost to attentional narrowing.'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> Attentional Narrowing (psych-2#P1): 預先想像逆境能減少突發壓力對工作記憶的佔用，緩解高壓下只關注眼前線索的注意力窄化現象。'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> 注意力窄化 (psych-2#P1): 預想逆境透過事先模擬最壞情況，降低突發高壓對認知資源的衝擊，從而緩解注意力窄化。'
+  id: J026
+- key: chess-3#P1|game-3#P3|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-3#P1
+    text: 西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - 'Level-k Thinking (game-3#P3) -CONTRADICTS-> 完美資訊零和博弈 (chess-3#P1): Level-k assumes bounded rationality and limited foresight, opposing the perfect rationality assumption of zero-sum game models.'
+  id: J027
+- key: psych-1#P2|stoic-2#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願不適 (stoic-2#P2) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): Habituation to discomfort prevents the panic-driven risk seeking often seen when facing certain losses.'
+  id: J028
+- key: chess-2#P1|game-3#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - 'Level-k Thinking (game-3#P3) -RELATED_TO-> Time Pressure Induced Myopia (chess-2#P1): Time pressure induced myopia forces even experts into low-level reasoning, effectively collapsing their strategic depth to the levels described in Level-k thinking.'
+  - 'Level-k Thinking (game-3#P3) -RELATED_TO-> Time Pressure Myopia (chess-2#P1): Time pressure myopia forces even experts into shallow Level-k reasoning where they calculate only immediate moves instead of deeper strategic chains.'
+  id: J029
+- key: game-3#P1|stoic-2#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '策略性承諾 (game-3#P1) -ANALOGOUS_TO-> Negative Visualization (stoic-2#P1): 負面視覺化是內在的心理承諾機制，如同策略性承諾是外在的行為約束，兩者皆透過預先接受不可逆的最壞情況來穩定後續決策。'
+  id: J030
+- key: chess-1#P2|psych-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  statements:
+  - '確定損失下的風險尋求 (psych-1#P2) -APPLIES_TO-> 棄兵開局 (chess-1#P2): 當棋手處於劣勢面臨確定損失時，可能受風險尋求驅動而選擇棄兵等激進手段試圖挽回局面。'
+  id: J031
+- key: chess-1#P1|game-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - '可信威脅 (game-3#P1) -QUALIFIES-> 主動權 (chess-1#P1): 擁有主動權雖能提出威脅，但該威脅必須透過承諾機制變得可信，才能真正迫使對手被動回應而非忽視。'
+  id: J032
+- key: chess-2#P2|stoic-2#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願不適 (stoic-2#P2) -SUPPORTS-> Compensatory Risk Escalation (chess-2#P2): 自願不適降低了對失去舒適的恐懼，從而減弱了犯錯後急於挽回損失而導致風險升級的情緒驅動力。'
+  id: J033
+- key: psych-1#P3|stoic-1#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '斯多葛情緒認知論 (stoic-1#P2) -SUPPORTS-> 框架效應 (psych-1#P3): 斯多葛情緒認知論主張困擾源於對事件的看法而非事件本身，這解釋了框架效應中為何僅改變表述方式就能導致決策差異的心理機制。'
+  id: J034
+- key: chess-1#P3|game-1#P3|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  statements:
+  - '非零和互動 (game-1#P3) -CONTRADICTS-> Pawn Structure (chess-1#P3): While 該概念 posits that interaction allows mutual gain through cooperation, 該概念 describes pawn structure as a basis for decision-making in a context where plans are inherently adversarial and non-cooperative.'
+  id: J035
+- key: chess-2#P3|psych-2#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  statements:
+  - '喚醒重評 (psych-2#P3) -SUPPORTS-> 局面重置 (chess-2#P3): 局面重置要求排除歷史情緒干擾並將盤面視為全新，喚醒重評提供了將負面焦慮轉化為正面興奮的具體認知工具，使重置更為可行。'
+  id: J036
+- key: chess-2#P3|stoic-1#P2|USES
+  type: USES
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - 'Positional Reset Protocol (chess-2#P3) -USES-> 認知中介論 (stoic-1#P2): Re-evaluating the position as ''new'' changes the player''s view of the situation to reduce emotional distress caused by the previous mistake.'
+  - 'Positional Reset Protocol (chess-2#P3) -USES-> 認知評價決定情緒 (stoic-1#P2): Re-evaluating the position as ''new'' changes the player''s cognitive appraisal of the situation from a narrative of failure to an objective puzzle, thereby reducing emotional distress.'
+  - 'Positional Reset Protocol (chess-2#P3) -USES-> 認知評價決定情緒 (stoic-1#P2): Reframing the current board state as independent of prior mistakes applies the principle that changing one''s view alters the resulting emotional disturbance.'
+  id: J037
+- key: psych-2#P3|stoic-1#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '生理喚起重評 (psych-2#P3) -SUPPORTS-> 斯多葛過程導向 (stoic-1#P3): 將生理喚起解讀為興奮有助於將注意力從對結果的焦慮轉移回當下的過程執行，符合斯多葛過程導向的精神。'
+  id: J038
+- key: psych-3#P1|stoic-3#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性 (stoic-3#P2) -SUPPORTS-> 刻意練習 (psych-3#P1): 德性透過反覆行動養成的機制，與刻意練習強調針對弱點進行重複訓練以養成專家能力的原則一致。'
+  - '德性 (stoic-3#P2) -SUPPORTS-> 刻意練習 (psych-3#P1): 德性靠反覆行動養成的機制，與刻意練習透過針對性重複來建立專家表現的過程一致。'
+  id: J039
+- key: chess-2#P2|psych-1#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - 'Compensatory Risk Escalation (chess-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): The urgent drive to recover lost material in 該概念 stems from the disproportionate pain of loss described in Loss Aversion.'
+  - 'Error Cascade (chess-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): The disproportionate pain of losing a piece drives the irrational urgency to recover it immediately, consistent with loss aversion where avoiding loss outweighs objective assessment.'
+  - 'Error Cascade (chess-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): The disproportionate pain of losing material drives the irrational urgency to recover it immediately through risky play.'
+  - '連續失誤 (chess-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): 棋手因無法忍受丟子的痛苦而冒險搶回，印證了損失趨避中為避免損失願付出更大代價的心理機制。'
+  - '連續失誤 (chess-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): 棋手因無法承受損失的痛苦而冒險搶回子力，反映了損失趨避心理驅動下為避免失去而付出更大代價的行為。'
+  - '連續失誤 (chess-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): 該概念中棋手因無法承受失子痛苦而冒險搶回，體現了該概念所述損失趨避導致人們為避免損失付出更高代價的心理驅動力。'
+  id: J040
+- key: chess-2#P3|psych-1#P3|USES
+  type: USES
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '局面重置 (chess-2#P3) -USES-> 框架效應 (psych-1#P3): 局面重置本質上是主動改變問題的框架，從「彌補過去損失」轉換為「解決當前新局面」，以利用框架效應改善決策品質。'
+  id: J041
+- key: chess-1#P1|psych-1#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  statements:
+  - '確定損失下的風險尋求 (psych-1#P2) -CONTRADICTS-> Initiative (chess-1#P1): 損失趨避導致的風險尋求（如賭徒加大賭注）往往產生無效威脅，與主動權定義中強調的「有用的棋」及迫使對手回應的有效威脅相衝突。'
+  - '確定損失下的風險尋求 (psych-1#P2) -CONTRADICTS-> Initiative (chess-1#P1): 損失趨避導致的風險尋求（如賭徒加大賭注）往往產生無效威脅，與主動權定義中必須「有用的棋」及迫使對手回應的有效威脅相衝突。'
+  - '確定損失下的風險尋求 (psych-1#P2) -CONTRADICTS-> Initiative (chess-1#P1): 確定損失下的風險尋求導致棋手在劣勢中放棄穩健防守而強行製造威脅，這與透過累積有用步數獲取主動權的理性原則相衝突。'
+  id: J042
+- key: psych-2#P3|stoic-2#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> Arousal Reappraisal (psych-2#P3): 愛命運將逆境重構為成長素材，類似於喚起重評將生理緊張重構為興奮，兩者皆透過改變認知框架來優化對負面刺激的功能性反應。'
+  id: J043
+- key: chess-1#P1|stoic-1#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '過程導向 (stoic-1#P3) -ANALOGOUS_TO-> Initiative (chess-1#P1): 該概念''s focus on performing the process well rather than fixating on outcomes parallels 該概念''s emphasis on generating useful tempi and threats rather than merely counting material results.'
+  - '過程導向 (stoic-1#P3) -ANALOGOUS_TO-> Initiative (chess-1#P1): 過程導向專注於當下做好每一步行動而不執著勝負，類似於棋局中爭取主動權時專注於走出有用的棋步（tempo）而非僅盯著最終輸贏。'
+  - '過程導向 (stoic-1#P3) -ANALOGOUS_TO-> Initiative (chess-1#P1): 過程導向專注於當下可控的行動質量，類似於棋局中爭取主動權是基於走出有用的棋步而非單純計算最終勝負。'
+  id: J044
+- key: psych-3#P1|stoic-2#P2|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - 'Deliberate Practice (psych-3#P1) -ANALOGOUS_TO-> 自願不適 (stoic-2#P2): Deliberate Practice (該概念) targets performance weaknesses through structured effort, analogous to Voluntary Discomfort (該概念) targeting emotional fragility through structured exposure.'
+  id: J045
+- key: chess-2#P1|psych-2#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  statements:
+  - '怯場 (psych-2#P2) -APPLIES_TO-> 時間壓力 (chess-2#P1): 時間壓力可能迫使專家過度干預自動化直覺，導致怯場。'
+  id: J046
+- key: chess-1#P3|stoic-1#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '過程導向 (stoic-1#P3) -SUPPORTS-> Pawn Structure and Typical Plans (chess-1#P3): 該概念''s emphasis on performing the process well supports 該概念''s reliance on memorizing typical plans and structures to navigate unknown positions instead of fixating on specific calculated outcomes.'
+  id: J047
+- key: chess-2#P2|psych-3#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - 'Growth Mindset Resilience (psych-3#P3) -QUALIFIES-> Error Cascade (chess-2#P2): Growth Mindset Resilience (該概念) mitigates Error Cascade (該概念) by reframing failure as information rather than triggering the emotional urge to recover losses via risky play.'
+  - '成長型心態 (psych-3#P3) -QUALIFIES-> 連續失誤 (chess-2#P2): 該概念視失敗為資訊而非判決的態度，直接對抗該概念中因情緒急於挽回損失而導致連續失誤的心理驅力。'
+  - '成長型思維 (psych-3#P3) -QUALIFIES-> 連續失誤 (chess-2#P2): 成長型思維將失敗視為資訊，這直接修正了連續失誤中因急於挽回損失而將錯誤視為威脅的災難化心態。'
+  id: J048
+- key: chess-1#P2|game-3#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: game-3#P2
+    text: 一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。
+  statements:
+  - '昂貴信號理論 (game-3#P2) -APPLIES_TO-> 棄兵開局 (chess-1#P2): 棄兵是一種昂貴信號，因為只有對後續攻勢有信心的棋手才負擔得起犧牲兵的代價，偽裝者無法承受此損失。'
+  - '昂貴信號理論 (game-3#P2) -APPLIES_TO-> 棄兵開局 (chess-1#P2): 棄兵開局作為一種昂貴信號，透過付出實質代價（犧牲兵）向對手傳遞擁有強大補償或攻擊能力的可信資訊。'
+  id: J049
+- key: chess-1#P1|psych-1#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  statements:
+  - '確定損失下的風險尋求 (psych-1#P2) -QUALIFIES-> 主動權 (chess-1#P1): 當棋手處於劣勢（確定損失）時，根據風險尋求傾向會採取更激進的手段試圖奪回主動權，而非被動防守。'
+  id: J050
+- key: chess-2#P1|game-1#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - 'Time Pressure Blunder (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): Time pressure causes experts to abandon minimax optimal play (maximizing worst-case outcome) in favor of calculating only immediate moves, violating the theorem''s assumption of rational strategy selection.'
+  - 'Time Pressure Induced Myopia (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): Time Pressure Induced Myopia causes experts to fail at calculating distant threats, violating the minimax assumption of optimal worst-case strategy selection.'
+  - 'Time Pressure Induced Myopia (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): Time pressure causes experts to abandon the maximin strategy guaranteed by the theorem, restricting calculation to immediate moves instead of optimizing for the worst-case scenario.'
+  - 'Time Pressure Myopia (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): Time pressure myopia causes experts to abandon the minimax strategy of optimizing for the worst-case scenario by failing to calculate distant threats.'
+  - 'Time Pressure Myopia (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): Time pressure myopia causes experts to calculate only immediate moves, violating the minimax requirement to optimize against worst-case distant threats.'
+  - '時間壓力 (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): 時間壓力導致棋手無法計算深遠威脅而走出錯棋，這違背了極小化極大定理假設參與者能執行最壞情況下的最優策略。'
+  - '時間壓力 (chess-2#P1) -CONTRADICTS-> 極小化極大定理 (game-1#P2): 時間壓力導致計算深度下降與失誤率上升，使棋手無法執行極小化極大定理所假設的最壞情況收益最大化策略。'
+  id: J051
+- key: psych-1#P1|stoic-2#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '預想逆境 (stoic-2#P1) -QUALIFIES-> 損失趨避 (psych-1#P1): Pre-rehearsal mitigates the shock that typically triggers loss aversion.'
+  - '預想逆境 (stoic-2#P1) -QUALIFIES-> 損失趨避 (psych-1#P1): 預想逆境透過事先想像最壞情況，降低實際損失發生時的心理衝擊，從而緩解損失趨避所描述的非理性痛苦放大效應。'
+  id: J052
+- key: game-1#P3|psych-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '非零和互動 (game-1#P3) -QUALIFIES-> 框架效應 (psych-1#P3): While non-zero-sum interactions like trade can benefit all parties, the framing effect demonstrates that cognitive biases can still distort decisions even when mutual gain is objectively possible.'
+  id: J053
+- key: psych-1#P1|stoic-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '過程導向 (stoic-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): 該概念''s practice of accepting results with equanimity qualifies the natural tendency described in 該概念 to overvalue loss avoidance by shifting focus from outcome valuation to process execution.'
+  - '過程導向 (stoic-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): 該概念''s process orientation qualifies 該概念''s loss aversion by proposing that focusing on action rather than outcome mitigates the disproportionate pain of loss.'
+  - '過程導向 (stoic-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): 過程導向要求不執著於結果並平靜接受，這直接針對損失趨避中因過度恐懼失去而付出過高代價的非理性傾向進行修正。'
+  - '過程導向 (stoic-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): 過程導向透過將注意力從結果轉移至執行本身，緩解了損失趨避中因過度恐懼失去結果而產生的非理性代價。'
+  - '過程導向 (stoic-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): 過程導向透過將注意力從結果轉移至行動本身，緩解了損失趨避中因過度關注潛在損失而產生的非理性痛苦。'
+  id: J054
+- key: psych-1#P1|stoic-2#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願不適 (stoic-2#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): 自願不適透過主動體驗簡樸生活來消除對失去舒適的恐懼，直接針對損失趨避中「為避免失去而付出過大代價」的心理機制進行脫敏訓練。'
+  id: J055
+- key: psych-1#P2|stoic-1#P1|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  passage_2:
+    id: stoic-1#P1
+    text: 愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。
+  statements:
+  - '控制二分法 (stoic-1#P1) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): 控制二分法強調區分可控與不可控並只關注前者，這反對確定損失下風險尋求中試圖通過加大賭注來挽回不可控過去損失的行為模式。'
+  - '控制二分法 (stoic-1#P1) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): 控制二分法要求接受不可控的既定損失，這直接反對確定損失下的風險尋求中為挽回不可控結果而加大賭注的行為。'
+  - '控制二分法 (stoic-1#P1) -CONTRADICTS-> 確定損失下的風險尋求 (psych-1#P2): 確定損失下的風險尋求傾向於為了挽回不可控的結果而冒險，這直接違反控制二分法中應放棄對不可控結果執著的原則。'
+  id: J056
+- key: chess-1#P2|game-1#P2|SPECIALIZES
+  type: SPECIALIZES
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - '極小化極大定理 (game-1#P2) -SPECIALIZES-> Gambit (chess-1#P2): The gambit (該概念) is a specific strategic choice in a two-person zero-sum game that seeks to maximize guaranteed attacking momentum despite the material worst-case scenario defined by the minimax theorem (該概念).'
+  - '極小化極大定理 (game-1#P2) -SPECIALIZES-> Gambit (chess-1#P2): The gambit is a concrete application of minimax strategy where a player accepts a guaranteed material loss to maximize positional potential in the worst-case scenario.'
+  id: J057
+- key: psych-3#P1|stoic-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -QUALIFIES-> 刻意練習 (psych-3#P1): 實踐智慧強調從經驗中長出判斷力，這補充了刻意練習僅針對技術弱點的局限，指出高階情境判斷需依賴非結構化的經驗積累。'
+  id: J058
+- key: psych-2#P2|stoic-2#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> Choking (psych-2#P2): 透過預想逆境降低對失敗的恐懼，可減少壓力下過度有意識監控自動化動作的傾向，從而預防失常。'
+  - '預想逆境 (stoic-2#P1) -SUPPORTS-> 壓力下失常 (psych-2#P2): 預想逆境透過提前準備應對策略，減少壓力下的意外感與恐慌，有助於防止專家因緊張而開始有意識檢查自動化動作導致的失常。'
+  id: J059
+- key: game-3#P3|psych-2#P1|SPECIALIZES
+  type: SPECIALIZES
+  passage_1:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  passage_2:
+    id: psych-2#P1
+    text: 在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。
+  statements:
+  - '有限理性 (game-3#P3) -SPECIALIZES-> 注意力窄化 (psych-2#P1): 注意力窄化是高壓下有限理性的具體生理與認知表現，解釋了為何決策者無法達到完全理性的最佳化計算。'
+  id: J060
+- key: chess-1#P2|game-1#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  statements:
+  - '非零和互動 (game-1#P3) -ANALOGOUS_TO-> Gambit Opening (chess-1#P2): The gambit opening mirrors non-zero-sum exchange logic where sacrificing material (cost) is traded for developmental advantages (benefit), creating value through transformation rather than simple transfer.'
+  - '非零和賽局 (game-1#P3) -ANALOGOUS_TO-> 棄兵開局 (chess-1#P2): 棄兵開局雖發生在零和棋局中，但其「犧牲物質換取攻勢」的交換邏輯，體現了非零和賽局中透過交易使雙方（或自身長遠利益）獲益的合作/分工思維。'
+  id: J061
+- key: chess-3#P1|game-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-3#P1
+    text: 西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - '完全資訊 (chess-3#P1) -APPLIES_TO-> 極小化極大定理 (game-1#P2): 完全資訊是極小化極大定理得以嚴格適用的前提，因為該定理假設雙方對所有狀態與事件皆有完整觀察。'
+  - '完美資訊 (chess-3#P1) -APPLIES_TO-> 極小化極大定理 (game-1#P2): 完美資訊是極小化極大定理成立並能計算出確定理論最優解的前提條件。'
+  - '完美資訊博弈 (chess-3#P1) -APPLIES_TO-> 極小化極大定理 (game-1#P2): 完美資訊博弈是極小化極大定理適用的典型領域，因為無隱藏資訊與運氣使最壞情況下的最大收益策略可被精確定義。'
+  - '完美資訊零和博弈 (chess-3#P1) -APPLIES_TO-> 極小化極大定理 (game-1#P2): 極小化極大定理適用於如西洋棋這類兩人零且無隱藏資訊的博弈結構。'
+  - '極小化極大定理 (game-1#P2) -APPLIES_TO-> 完美資訊 (chess-3#P1): Minimax search relies on the perfect information property described in the source.'
+  - '極小化極大定理 (game-1#P2) -APPLIES_TO-> 完美資訊零和博弈 (chess-3#P1): Minimax search is explicitly described as the method engines use for this game type.'
+  - '極小化極大定理 (game-1#P2) -APPLIES_TO-> 西洋棋 (chess-3#P1): '
+  - '極小化極大定理 (game-1#P2) -APPLIES_TO-> 西洋棋 (chess-3#P1): 極小化極大定理應用於西洋棋引擎的搜尋。'
+  - '西洋棋 (chess-3#P1) -APPLIES_TO-> 極小化極大定理 (game-1#P2): 西洋棋作為兩人零和且無運氣的遊戲，正是極小化極大定理適用的典型場域。'
+  - '西洋棋 (chess-3#P1) -APPLIES_TO-> 極小化極大定理 (game-1#P2): 西洋棋作為具備完全資訊且無運氣的兩人零和遊戲，是極小化極大定理適用的標準場景。'
+  id: J062
+- key: chess-1#P1|psych-1#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '損失趨避 (psych-1#P1) -RELATED_TO-> Initiative (chess-1#P1): 損失趨避使棋手為避免失去主動權而付出過高代價，例如過度消耗資源進行防禦而非轉換局面。'
+  id: J063
+- key: game-1#P2|psych-1#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '極小化極大定理 (game-1#P2) -QUALIFIES-> 損失趨避 (psych-1#P1): 極小化極大定理提供了一種理性策略來應對最壞情況，可視為對損失趨避所驅動的非理性風險行為的一種規範性修正。'
+  id: J064
+- key: chess-2#P3|stoic-2#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - 'Amor Fati (stoic-2#P3) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): Amor Fati''s acceptance of the current reality as material aligns with the Positional Reset Protocol''s requirement to evaluate the board objectively without attachment to past errors.'
+  - 'Amor Fati (stoic-2#P3) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): Treating events as raw material for improvement aligns with the protocol of re-evaluating the current state independently of prior history to stop negative momentum.'
+  id: J065
+- key: psych-1#P1|stoic-1#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '認知評價決定情緒 (stoic-1#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): 損失趨避的痛苦源於對損失的負面評價，驗證了困擾來自看法而非損失本身。'
+  - '認知評價決定情緒 (stoic-1#P2) -SUPPORTS-> 損失趨避 (psych-1#P1): 該概念 explains that distress arises from views rather than events, supporting 該概念 by identifying the cognitive appraisal of ''loss'' as the source of pain rather than the objective reduction in assets.'
+  id: J066
+- key: psych-2#P2|stoic-1#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-1#P1
+    text: 愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。
+  statements:
+  - 'Choking (psych-2#P2) -QUALIFIES-> 控制二分法 (stoic-1#P1): Choking illustrates the danger of attempting to control automated processes that should be outside conscious control, refining the dichotomy of control regarding skill execution.'
+  id: J067
+- key: chess-3#P3|game-1#P1|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: game-1#P1
+    text: 零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。
+  statements:
+  - '實用主義著法選擇 (chess-3#P3) -APPLIES_TO-> 零和賽局 (game-1#P1): Pragmatic complexity is a strategy specifically for zero-sum games against humans.'
+  id: J068
+- key: chess-1#P2|game-3#P1|GENERALIZES
+  type: GENERALIZES
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - '承諾機制 (game-3#P1) -GENERALIZES-> 棄兵開局 (chess-1#P2): 棄兵開局是承諾機制在棋藝中的具體實例，透過主動犧牲物質（拿掉退路）來增強攻勢威脅的可信度。'
+  id: J069
+- key: chess-3#P3|psych-3#P2|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: psych-3#P2
+    text: 當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。
+  statements:
+  - '心流 (psych-3#P2) -RELATED_TO-> 局面複雜化 (chess-3#P3): 心流發生於挑戰略高於能力時，而局面複雜化正是人為製造這種高挑戰環境以測試對手是否脫離舒適圈。'
+  id: J070
+- key: chess-2#P2|stoic-3#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -SUPPORTS-> Compensatory Risk Escalation (chess-2#P2): 補償性風險升級是因情緒驅動而偏離中道的極端行為（過），印證了脫離恰當狀態會導致更嚴重的失誤。'
+  id: J071
+- key: chess-2#P3|psych-3#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - 'Growth Mindset in Practice (psych-3#P3) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): Both concepts facilitate recovery after errors: Growth Mindset provides the interpretive framework to view setbacks as information, while Positional Reset Protocol offers the physical/cognitive action to stop error cascades.'
+  id: J072
+- key: chess-3#P3|stoic-3#P1|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 人類實用主義策略 (chess-3#P3): 人類實用主義策略放棄理論最優解而選擇誘發對手失誤的走法，正是實踐智慧在具體博弈情境中判斷「該如何行動」的體現。'
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 實用主義選步 (chess-3#P3): 實用主義選步是在具體對局情境中判斷該如何行動的實例，它放棄理論最優解而選擇對手難應付的走法，體現了無法僅靠規則獲得的實踐智慧。'
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 實用性與客觀性差異 (chess-3#P3): 實踐智慧要求在具體情境中判斷該怎麼做，這正是區分理論客觀性與人類對局實用性的核心能力。'
+  - '實踐智慧 (stoic-3#P1) -APPLIES_TO-> 實用複雜性 (chess-3#P3): 在棋局中選擇製造複雜局面而非客觀最優解，正是實踐智慧在具體情境中判斷「對人類對手該怎麼做」的體現。'
+  id: J073
+- key: chess-2#P2|game-2#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: game-2#P2
+    text: 如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。
+  statements:
+  - '以牙還牙策略 (game-2#P2) -CONTRADICTS-> Compensatory Risk Escalation (chess-2#P2): 以牙還策略要求冷靜模仿對手上一歩而非情緒化反應，這直接對抗了因急於挽回損失而導致風險升級的衝動。'
+  - '以牙還牙策略 (game-2#P2) -CONTRADICTS-> Error Cascade (chess-2#P2): 以牙還牙要求冷靜模仿對手上一手而非情緒化反擊，這直接對抗錯誤連鎖中急於挽回損失的衝動。'
+  - '以牙還牙策略 (game-2#P2) -CONTRADICTS-> Error Cascade (chess-2#P2): 以牙還牙要求冷靜模仿對方上一步而非情緒化反應，這直接對抗了錯誤後急於冒險挽回損失的心理衝動。'
+  - '以牙還牙策略 (game-2#P2) -CONTRADICTS-> Error Cascade (chess-2#P2): 以牙還策略要求冷靜模仿對手上一手而非急於挽回損失，這直接對抗因情緒急躁導致的錯誤連鎖。'
+  - '以牙還牙策略 (game-2#P2) -CONTRADICTS-> Error Cascade via Compensation Bias (chess-2#P2): 以牙還牙要求冷靜模仿對方上一步，反對因急於挽回損失而採取冒險補償的心理衝動。'
+  id: J074
+- key: game-3#P3|stoic-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -QUALIFIES-> 有限理性 (game-3#P3): 實踐智慧承認規則無法涵蓋所有情況，補充了有限理性關於決策者無法進行完全最佳化計算的限制描述。'
+  id: J075
+- key: psych-2#P2|stoic-1#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - 'Choking (psych-2#P2) -SUPPORTS-> 過程導向 (stoic-1#P3): Choking results from monitoring automated actions due to outcome fixation, validating the need for process orientation to maintain automaticity under pressure.'
+  - 'Choking (psych-2#P2) -SUPPORTS-> 過程導向 (stoic-1#P3): Process orientation prevents choking by keeping attention on automated execution rather than triggering conscious monitoring of outcomes.'
+  - 'Choking Under Pressure (psych-2#P2) -SUPPORTS-> 過程導向 (stoic-1#P3): 專家因過度監控自動化動作而失常，反向證明了斯多葛主義強調專注於過程而非結果對於維持自動化技能流暢執行的必要性。'
+  - '壓力下失常 (psych-2#P2) -SUPPORTS-> 過程導向 (stoic-1#P3): 專家因過度關注動作細節而失常，反向證明了斯多葛主義強調專注過程而非監控結果對維持自動化表現的重要性。'
+  id: J076
+- key: chess-1#P3|game-1#P2|SPECIALIZES
+  type: SPECIALIZES
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - '極小化極大定理 (game-1#P2) -SPECIALIZES-> Pawn Structure and Typical Plans (chess-1#P3): Memorizing pawn structures and typical plans serves as a heuristic strategy to guarantee reasonable outcomes in worst-case scenarios within the zero-sum game of chess.'
+  id: J077
+- key: chess-2#P3|stoic-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -QUALIFIES-> 局面客觀性 (chess-2#P3): 局面客觀性要求摒棄歷史情緒只看當下，而實踐智慧則補充說明這種「看」本身是一種需經驗累積的情境判斷力。'
+  id: J078
+- key: chess-3#P3|stoic-3#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -ANALOGOUS_TO-> 實用主義著法選擇 (chess-3#P3): 實踐智慧是在具體情境中判斷該怎麼做，類似實用主義著法選擇是根據對手當下的心理狀態而非抽象最優解來決策。'
+  - '實踐智慧 (stoic-3#P1) -ANALOGOUS_TO-> 實用主義走法 (chess-3#P3): 實踐智慧在具體情境中判斷該如何行動，類似實用主義走法放棄客觀最優解而選擇對手難以應付的策略。'
+  id: J079
+- key: game-1#P3|psych-1#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '非零和互動 (game-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): Loss aversion can hinder participation in non-zero-sum interactions like trade, as the psychological pain of giving up resources outweighs the objective mutual gain.'
+  - '非零和互動 (game-1#P3) -QUALIFIES-> 損失趨避 (psych-1#P1): Loss aversion can impede the formation of non-zero-sum cooperative interactions because the fear of potential loss outweighs the anticipated mutual gains from trade or division of labor.'
+  id: J080
+- key: chess-1#P1|game-3#P1|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - 'Credible Commitment (game-3#P1) -APPLIES_TO-> Initiative (chess-1#P1): Gaining initiative (該概念) can function as a credible commitment by making threats that force opponent responses, effectively removing one''s own option to play passively.'
+  - 'Credible Commitment (game-3#P1) -APPLIES_TO-> Initiative (chess-1#P1): Gaining the initiative often involves making forcing moves that limit one''s own future options to make threats credible, effectively burning bridges to compel opponent responses.'
+  id: J081
+- key: chess-2#P1|psych-2#P2|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  statements:
+  - '失常 (psych-2#P2) -RELATED_TO-> 時間壓力 (chess-2#P1): 壓力會導致專家出現失常現象，因過度意識控制干擾自動化技能。'
+  id: J082
+- key: psych-1#P1|stoic-1#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-1#P1
+    text: 愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。
+  statements:
+  - '控制二分法 (stoic-1#P1) -QUALIFIES-> 損失趨避 (psych-1#P1): 該概念 distinguishes controllable actions from uncontrollable outcomes, qualifying 該概念 by suggesting loss aversion stems from mistakenly treating external losses as within one''s domain of control.'
+  id: J083
+- key: psych-3#P2|stoic-3#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-3#P2
+    text: 當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -RELATED_TO-> 心流 (psych-3#P2): 中道作為過度與不及之間的最佳狀態，對應心流產生時挑戰難度略高於當前能力的動態平衡區間。'
+  id: J084
+- key: chess-2#P2|game-3#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - 'Level-k Thinking (game-3#P3) -SUPPORTS-> Error Cascade (chess-2#P2): Error cascades (該概念) are exacerbated when a player fails to model the opponent''s likely exploitation of their mistake, reflecting insufficient depth in Level-k reasoning during recovery attempts.'
+  - '有限理性 (game-3#P3) -SUPPORTS-> 連續失誤 (chess-2#P2): 連續失誤是有限理性在情緒壓力下的具體表現，顯示決策者在認知資源耗盡時無法維持理性最佳化而陷入惡性循環。'
+  id: J085
+- key: game-3#P3|psych-2#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  passage_2:
+    id: psych-2#P1
+    text: 在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。
+  statements:
+  - '層級思考模型 (game-3#P3) -RELATED_TO-> Attentional Narrowing (psych-2#P1): 注意力窄化描述了高壓下工作記憶減少的生理機制，這直接解釋了層級思考模型中為何agents在壓力下推理深度會退化至僅1-2層。'
+  id: J086
+- key: chess-1#P2|game-1#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: game-1#P1
+    text: 零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。
+  statements:
+  - '零和賽局 (game-1#P1) -QUALIFIES-> Gambit (chess-1#P2): The zero-sum nature of 該概念 qualifies the gambit sacrifice (該概念) as a transfer of value from material to dynamic advantage, ensuring the net sum remains zero even when assets change form.'
+  id: J087
+- key: psych-1#P3|stoic-1#P2|GENERALIZES
+  type: GENERALIZES
+  passage_1:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '認知中介論 (stoic-1#P2) -GENERALIZES-> 框架效應 (psych-1#P3): 認知中介論主張困擾源於看法而非事件本身，這概括了框架效應中同一事實因表述（看法）不同而導致決策差異的機制。'
+  - '認知中介論 (stoic-1#P2) -GENERALIZES-> 框架效應 (psych-1#P3): 認知中介論主張困擾源於看法而非事件，這概括了框架效應中決策差異源於表述方式（即對同一事件的看法）的機制。'
+  - '認知評價決定困擾 (stoic-1#P2) -GENERALIZES-> 框架效應 (psych-1#P3): 認知評價決定困擾主張痛苦源於對事件的看法而非事件本身，這概括了框架效應中決策差異源於表述方式（即看法）而非選項實質的機制。'
+  - '認知評價決定情緒 (stoic-1#P2) -GENERALIZES-> 框架效應 (psych-1#P3): 框架效應是認知評價決定情緒的具體實例，顯示改變表述（看法）即改變決策與感受。'
+  - '認知評價決定情緒 (stoic-1#P2) -GENERALIZES-> 框架效應 (psych-1#P3): 該概念 states that emotional disturbance comes from one''s view of events, which generalizes the specific mechanism in 該概念 where decision differences arise solely from how a choice is framed.'
+  - '認知評價決定情緒 (stoic-1#P2) -GENERALIZES-> 框架效應 (psych-1#P3): 該概念 states that emotional disturbance comes from one''s view of events, which generalizes 該概念''s specific finding that decision outcomes depend on how choices are framed.'
+  id: J088
+- key: psych-2#P3|stoic-2#P3|GENERALIZES
+  type: GENERALIZES
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -GENERALIZES-> 喚醒重評 (psych-2#P3): 愛命運是將負面事件重評為成長材料的廣泛人生原則，喚醒重評則是其在生理壓力反應上的具體應用。'
+  id: J089
+- key: psych-3#P3|stoic-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - 'Growth Mindset Resilience (psych-3#P3) -APPLIES_TO-> 認知中介論 (stoic-1#P2): Growth Mindset Resilience (該概念) applies Cognitive Mediation Theory (該概念) specifically to failure, changing the view of setbacks from judgment to information to reduce distress.'
+  - 'Growth Mindset in Practice (psych-3#P3) -APPLIES_TO-> 認知評價決定情緒 (stoic-1#P2): Growth mindset applies the principle that emotional disturbance comes from views rather than events by specifically reframing failure as data instead of identity judgment.'
+  - '成長心態 (psych-3#P3) -APPLIES_TO-> 斯多葛情緒認知論 (stoic-1#P2): 成長心態是斯多葛情緒認知論在學習情境中的具體應用，即透過改變對失敗的看法（從判決轉為資訊）來調節情緒反應。'
+  id: J090
+- key: psych-1#P2|stoic-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: psych-1#P2
+    text: 面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '認知評價決定情緒 (stoic-1#P2) -APPLIES_TO-> 確定損失下的風險尋求 (psych-1#P2): 該概念''s principle that changing one''s view alters distress applies to 該概念''s risk-seeking under certain loss, as the gambler''s behavior stems from a maladaptive evaluation of the loss that could be cognitively reframed.'
+  id: J091
+- key: chess-1#P1|game-3#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - 'Credible Commitment (game-3#P1) -SUPPORTS-> Initiative (chess-1#P1): Removing retreat paths (commitment) establishes initiative by making threats credible.'
+  - 'Credible Commitment (game-3#P1) -SUPPORTS-> Initiative (chess-1#P1): Voluntarily removing retreat options (burning bridges) forces the opponent into a reactive state, thereby securing the initiative where threats dictate the flow.'
+  - '承諾機制 (game-3#P1) -SUPPORTS-> 主動權 (chess-1#P1): 承諾機制透過主動消除退路使威脅變得可信，從而鞏固了提出威脅者迫使對手被動回應的主動權。'
+  - '策略性承諾 (game-3#P1) -SUPPORTS-> Initiative (chess-1#P1): 策略性承諾通過主動限制自身選項來增強威脅的可信度，這正是棋局中獲取主動權（迫使對手回應）的底層機制。'
+  id: J092
+- key: chess-1#P3|psych-1#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '損失趨避 (psych-1#P1) -RELATED_TO-> Strategic Understanding (chess-1#P3): 損失趨避解釋了為何棋手在面對陌生局面時，可能放棄基於兵型的客觀戰略理解，轉而選擇保守但次佳的走法以避免潛在損失。'
+  id: J093
+- key: psych-3#P2|stoic-3#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-3#P2
+    text: 當挑戰的難度剛好比能力高一點時，人最容易進入心流：完全專注，忘了時間。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -RELATED_TO-> 心流觸發條件 (psych-3#P2): 實踐智慧需在具體情境中判斷，而心流觸發條件描述了當挑戰略高於能力時，個體進入完全專注狀態以利處理該情境。'
+  id: J094
+- key: chess-1#P1|psych-1#P3|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '框架效應 (psych-1#P3) -APPLIES_TO-> Initiative (chess-1#P1): 框架效應指出表述方式影響決策，這適用於解釋為何棋手對同一局面的評估會因將其視為「爭取主動權」或「避免被動」而產生不同的著法選擇。'
+  - '框架效應 (psych-1#P3) -APPLIES_TO-> 主動權 (chess-1#P1): 威脅作為一種框架，將對手的選擇表述為「避免損失」而非「獲得利益」，從而利用框架效應強化主動權的效果。'
+  id: J095
+- key: chess-2#P1|game-3#P3|SPECIALIZES
+  type: SPECIALIZES
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - 'Level-k Thinking (game-3#P3) -SPECIALIZES-> Time Pressure Induced Myopia (chess-2#P1): Time pressure induces a forced reduction to Level-0 or Level-1 thinking, making the cognitive limitation described in 該概念 an acute situational state rather than just a trait.'
+  id: J096
+- key: chess-2#P3|psych-1#P3|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '局面重置 (chess-2#P3) -APPLIES_TO-> 框架效應 (psych-1#P3): 該概念建議將盤面視為全新局面以排除歷史情緒，實質上是透過改變問題框架來克服該概念所述因損失表述導致的決策偏差。'
+  id: J097
+- key: chess-2#P3|psych-3#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - '成長型心態 (psych-3#P3) -SUPPORTS-> 局面重置 (chess-2#P3): 該概念將失敗視為資訊的心態，為執行該概念局面重置技術提供了必要的心理前提，使人能客觀評估當前局面而非沉溺於失誤。'
+  - '成長型心態對失敗的重構 (psych-3#P3) -SUPPORTS-> Positional Reset Protocol (chess-2#P3): 該概念''s cognitive reframing of failure as information provides the psychological foundation required to execute 該概念''s protocol of objectively evaluating a position without emotional attachment to past errors.'
+  id: J098
+- key: chess-2#P3|psych-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - 'Positional Reset Protocol (chess-2#P3) -QUALIFIES-> 框架效應 (psych-1#P3): The reset protocol actively counters the framing effect by forcing the player to evaluate the position neutrally rather than through the negative frame of accumulated losses.'
+  - 'Positional Reset Protocol (chess-2#P3) -QUALIFIES-> 框架效應 (psych-1#P3): Treating the board as a fresh position acts as a deliberate reframing intervention to counteract the negative decision bias induced by viewing the state through a loss frame.'
+  id: J099
+- key: psych-3#P3|stoic-3#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性 (stoic-3#P2) -SUPPORTS-> 成長型思維 (psych-3#P3): 德性作為後天養成的習慣，呼應成長型思維中相信能力可透過努力培養而非天生特質的核心信念。'
+  - '德性習慣論 (stoic-3#P2) -SUPPORTS-> 成長型心態對失敗的重構 (psych-3#P3): 德性習慣論主張行為先於狀態，為成長型心態提供了本體論基礎：既然能力是做出來的而非天生的，失敗便只是調整行為的資訊而非身分判決。'
+  - '德性習慣論 (stoic-3#P2) -SUPPORTS-> 成長型心態對失敗的重構 (psych-3#P3): 德性習慣論認為人是透過行動變得勇敢，成長型心態則提供了支撐此過程的心理基礎，即把行動失敗視為培養德性的資訊而非定論。'
+  - '德性習慣論 (stoic-3#P2) -SUPPORTS-> 成長型心態對挫折的反應 (psych-3#P3): 德性習慣論主張品格透過反覆行動養成，這為成長型心態中「能力可培養」的信念提供了倫理學與行為機制的基礎。'
+  - '德性習慣論 (stoic-3#P2) -SUPPORTS-> 成長型心態對挫折的反應 (psych-3#P3): 成長型心態視失敗為資訊，這正是透過反覆行動（包含從錯誤中學習）養成德性習慣所需的認知基礎。'
+  - '德性習慣論 (stoic-3#P2) -SUPPORTS-> 成長心態 (psych-3#P3): 德性習慣論主張德性靠行動養成，為成長心態中「能力可透過努力培養」提供了倫理學上的本體論基礎。'
+  id: J100
+- key: chess-3#P3|game-3#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: game-3#P2
+    text: 一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。
+  statements:
+  - '可信信號 (game-3#P2) -SUPPORTS-> 實用主義著法選擇 (chess-3#P3): Choosing complex or unfamiliar positions (該概念) acts as a credible signal of superior skill because only stronger players can afford the cognitive cost of navigating chaos without collapsing.'
+  id: J101
+- key: chess-3#P3|game-1#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - '人類實用主義策略 (chess-3#P3) -QUALIFIES-> 極小化極大定理 (game-1#P2): 該概念 asserts that against human opponents, the practical strategy deviates from the theoretical optimal guaranteed by 該概念 to exploit cognitive limitations.'
+  - '實用主義選步 (chess-3#P3) -QUALIFIES-> 極小化極大定理 (game-1#P2): 實用主義選步在面對人類時偏離極小化極大定理定義的客觀最優策略，轉而追求對手犯錯機率最高的主觀複雜局面。'
+  id: J102
+- key: chess-2#P1|psych-3#P1|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  statements:
+  - '有意義組塊記憶 (psych-3#P1) -CONTRADICTS-> Time Pressure Myopia (chess-2#P1): 專家依賴有意義組塊進行整體感知，但時間壓力下的近視現象顯示這種組塊優勢在極端限制下會失效並退化為局部計算。'
+  id: J103
+- key: game-1#P3|psych-1#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '非零和賽局 (game-1#P3) -RELATED_TO-> 框架效應 (psych-1#P3): 非零和賽局強調合作獲益，但若以損失框架表述（如「不合作將失去機會」），可能觸發框架效應而阻礙合作。'
+  id: J104
+- key: chess-2#P1|game-3#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - '層級思考模型 (game-3#P3) -SUPPORTS-> 時間壓力 (chess-2#P1): 時間壓力迫使棋手只能計算最直接的一兩步，這正是層級思考模型所描述的低階推演行為的實證情境。'
+  id: J105
+- key: psych-3#P3|stoic-1#P2|SPECIALIZES
+  type: SPECIALIZES
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - '成長型心態對失敗的重構 (psych-3#P3) -SPECIALIZES-> 認知中介論 (stoic-1#P2): 該概念 applies the general principle of 該概念 (cognitive mediation) specifically to the context of failure, reframing it as information rather than self-judgment to facilitate practice.'
+  - '成長型心態對失敗的重構 (psych-3#P3) -SPECIALIZES-> 認知評價決定情緒 (stoic-1#P2): 該概念 applies the general principle of 該概念 (cognitive appraisal determines emotion) specifically to the context of failure and skill acquisition.'
+  - '成長型心態對挫折的反應 (psych-3#P3) -SPECIALIZES-> 認知評價決定困擾 (stoic-1#P2): 成長型心態將失敗重新定義為資訊而非判決，是認知評價決定困擾原則在技能習得挫折中的具體應用。'
+  - '成長型心態對挫折的反應 (psych-3#P3) -SPECIALIZES-> 認知評價決定情緒 (stoic-1#P2): 該概念 applies the general principle of 該概念 (cognitive appraisal determines emotion) specifically to the context of failure and skill acquisition, framing setbacks as information rather than judgment.'
+  id: J106
+- key: chess-2#P3|game-3#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - 'Credible Commitment (game-3#P1) -ANALOGOUS_TO-> Positional Reset Protocol (chess-2#P3): The positional reset protocol functions as a commitment device against one''s own emotional bias by voluntarily removing the option to dwell on past errors.'
+  id: J107
+- key: chess-2#P3|stoic-1#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - 'Positional Reset Protocol (chess-2#P3) -RELATED_TO-> 過程導向 (stoic-1#P3): Reframing the board as a new position shifts focus from the outcome-oriented regret of past errors to the process-oriented evaluation of the current state.'
+  id: J108
+- key: chess-2#P2|stoic-3#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -ANALOGOUS_TO-> Error Cascade via Compensation Bias (chess-2#P2): 中道定義勇敢為魯莽與懦弱間的平衡，而補償偏差導致的錯誤連鎖正是因急於挽回損失而偏向魯莽極端，失去了情緒與決策的中道。'
+  id: J109
+- key: chess-2#P3|stoic-2#P3|GENERALIZES
+  type: GENERALIZES
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -GENERALIZES-> Positional Reset Protocol (chess-2#P3): 愛命運將客觀評估當前局面的策略擴展為一種普遍的人生哲學，視所有事件（包括錯誤）為自我成長的材料而非單純的損失。'
+  id: J110
+- key: psych-3#P1|stoic-3#P2|USES
+  type: USES
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性習慣論 (stoic-3#P2) -USES-> 刻意練習 (psych-3#P1): 刻意練習針對弱點並獲取回饋的機制，正是德性習慣論中「透過反覆行動養成習慣」的具體現代操作化方法。'
+  id: J111
+- key: chess-1#P1|game-3#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - 'Credible Commitment (game-3#P1) -RELATED_TO-> Initiative (chess-1#P1): Removing retreat paths (commitment) is a method to seize or maintain initiative by forcing opponent reactions.'
+  id: J112
+- key: chess-2#P2|game-3#P1|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - '策略性承諾 (game-3#P1) -CONTRADICTS-> Compensatory Risk Escalation (chess-2#P2): Compensatory risk escalation (該概念) represents a failure of strategic commitment where emotional urgency overrides the discipline required to maintain credible long-term recovery plans.'
+  id: J113
+- key: psych-2#P2|stoic-1#P3|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - 'Choking (psych-2#P2) -CONTRADICTS-> 過程導向 (stoic-1#P3): Choking results from conscious monitoring of automated actions, whereas process orientation advocates focusing on execution flow rather than outcome attachment or hyper-vigilance.'
+  - 'Choking (psych-2#P2) -CONTRADICTS-> 過程導向 (stoic-1#P3): Choking results from consciously monitoring automated actions, whereas process orientation advocates focusing on the process rather than self-monitoring or outcome attachment.'
+  id: J114
+- key: chess-2#P3|psych-3#P1|USES
+  type: USES
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  statements:
+  - 'Deliberate Practice (psych-3#P1) -USES-> Positional Reset Protocol (chess-2#P3): The Positional Reset Protocol (該概念) serves as a specific feedback mechanism within Deliberate Practice (該概念) to correct weaknesses by treating errors as fresh problems.'
+  id: J115
+- key: chess-1#P3|game-1#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  statements:
+  - '非零和互動 (game-1#P3) -ANALOGOUS_TO-> Pawn Structure (chess-1#P3): Pawn structure serves as a shared coordination framework for planning similar to how division of labor structures cooperation in non-zero-sum interactions.'
+  id: J116
+- key: chess-3#P1|game-3#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-3#P1
+    text: 西洋棋是兩人的零和遊戲，一方贏就是另一方輸。雙方都看得到整個棋盤，沒有隱藏的資訊，也沒有運氣。
+  passage_2:
+    id: game-3#P2
+    text: 一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。
+  statements:
+  - 'Costly Signaling (game-3#P2) -QUALIFIES-> 完美資訊零和博弈 (chess-3#P1): In perfect information zero-sum games like chess, costly signaling is redundant for conveying hidden information but remains relevant for demonstrating calculation depth or psychological resolve.'
+  id: J117
+- key: game-1#P2|stoic-1#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - '過程導向 (stoic-1#P3) -ANALOGOUS_TO-> 極小化極大定理 (game-1#P2): 過程導向專注於做好當下行動以保證內在表現的最佳化，類似於極小化極大定理在最壞情況下保證最大收益的策略邏輯。'
+  - '過程導向 (stoic-1#P3) -ANALOGOUS_TO-> 極小化極大定理 (game-1#P2): 過程導向專注於可控的最佳策略執行，類似極小化極大定理在最壞情況下保證最大收益的決策邏輯。'
+  id: J118
+- key: psych-1#P1|stoic-2#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願簡樸 (stoic-2#P2) -CONTRADICTS-> 損失趨避 (psych-1#P1): 自願簡樸主動體驗匱乏以消除對失去舒適的恐懼，直接對抗損失趨避所描述的非理性避損本能。'
+  id: J119
+- key: chess-1#P1|game-2#P2|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-2#P2
+    text: 如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。
+  statements:
+  - '以牙還牙策略 (game-2#P2) -ANALOGOUS_TO-> Initiative (chess-1#P1): 以牙還策略在重複互動中通過回應奪回節奏，類似於棋局中通過強制回應來獲取或維持主動權。'
+  id: J120
+- key: chess-1#P1|game-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-1#P3
+    text: 現實生活中大多數互動不是零和的。合作可以讓雙方都變好，例如交易和分工。
+  statements:
+  - '非零和互動 (game-1#P3) -QUALIFIES-> 先手 (chess-1#P1): 非零和互動強調合作獲益，這限定了先手作為時間優勢的適用範圍，暗示在某些情境下交換先手以達成互利可能優於單純爭奪。'
+  id: J121
+- key: chess-3#P3|game-3#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-3#P3
+    text: 面對真人時，最客觀的一步不一定是最實用的一步。強的棋手會選擇讓對手難以應付的走法，例如在對手不熟悉的局面裡製造複雜，因為人會犯錯，引擎不會。
+  passage_2:
+    id: game-3#P2
+    text: 一個信號要可信，必須付出代價。孔雀的大尾巴之所以可信，是因為只有健康的孔雀負擔得起。
+  statements:
+  - 'Costly Signaling (game-3#P2) -QUALIFIES-> 人類實用主義策略 (chess-3#P3): Costly signaling qualifies pragmatic complexity (該概念): creating difficult positions is only a credible test of skill if the resulting risk imposes a cost that weaker players cannot afford to bear.'
+  id: J122
+- key: psych-2#P2|stoic-2#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-2#P2
+    text: 偶爾主動過簡樸的生活，例如穿粗衣、吃粗食，可以讓人不再害怕失去舒適。
+  statements:
+  - '自願不適 (stoic-2#P2) -SUPPORTS-> Choking (psych-2#P2): 自願不適通過習慣化壓力與不舒適感，降低了壓力下的生理喚起水平，從而減少因過度監控自動化動作而導致失常的風險。'
+  - '自願不適 (stoic-2#P2) -SUPPORTS-> Choking (psych-2#P2): 自願不適通過習慣化簡樸與匱乏，減少對舒適區的依賴焦慮，進而降低壓力下因過度監控自動化技能而導致失常的風險。'
+  id: J123
+- key: psych-3#P1|stoic-3#P2|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性作為習慣 (stoic-3#P2) -QUALIFIES-> Deliberate Practice (psych-3#P1): 德性作為習慣雖強調反覆行動，但需區分於刻意練習，因德性養成未必總是有立即回饋或針對特定弱點的技術訓練。'
+  - '德性習慣論 (stoic-3#P2) -QUALIFIES-> Deliberate Practice (psych-3#P1): 德性習慣論強調反覆行動養成德性，但刻意練習指出單純重複不足，需針對弱點與回饋才能有效養成能力。'
+  - '德性習慣論 (stoic-3#P2) -QUALIFIES-> 刻意練習 (psych-3#P1): 德性習慣論強調反覆行動養成品格，而刻意練習指出僅有重複不足夠，必須針對弱點並包含回饋才能有效轉化為能力。'
+  - '德性習慣論 (stoic-3#P2) -QUALIFIES-> 刻意練習 (psych-3#P1): 德性習慣論強調反覆行動養成德性，但刻意練習指出單純重複不足，需針對弱點與回饋才能有效養成能力。'
+  id: J124
+- key: chess-2#P3|psych-1#P3|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - 'Positional Reset Protocol (chess-2#P3) -RELATED_TO-> 框架效應 (psych-1#P3): Reframing the current state as a ''new position'' counteracts the negative framing effect caused by viewing the board through the lens of previous mistakes.'
+  id: J125
+- key: chess-1#P2|psych-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P2
+    text: 棄兵開局是先送出一個兵，換取更快的出子和攻勢。很多業餘棋手不肯棄兵，即使補償很明顯也一樣。少了一個兵看得見，多出來的時間卻看不見。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '框架效應 (psych-1#P3) -QUALIFIES-> 棄兵開局 (chess-1#P2): 棄兵開局的決策可能受框架效應影響，若將棄兵視為「獲得攻勢」而非「失去兵」，棋手更傾向於接受該策略。'
+  id: J126
+- key: psych-3#P3|stoic-3#P1|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  passage_2:
+    id: stoic-3#P1
+    text: 亞里斯多德說，規則無法涵蓋每一個情況。實踐智慧是在具體情境中看出該怎麼做的能力，它只能從經驗中長出來。
+  statements:
+  - '實踐智慧 (stoic-3#P1) -SUPPORTS-> Growth Mindset Resilience (psych-3#P3): 成長心態將失敗視為資訊而非判決，這種心理韌性是從經驗中累積實踐智慧所必需的條件。'
+  - '實踐智慧 (stoic-3#P1) -SUPPORTS-> 成長型心態 (psych-3#P3): 實踐智慧必須從經驗中長出來，這預設了成長型心態中「能力可培養」且失敗是學習資訊的信念。'
+  id: J127
+- key: chess-2#P3|stoic-2#P3|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-2#P3
+    text: 「愛命運」的意思是：不只接受發生的事，還把它當成材料，用來成為更好的人。
+  statements:
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> Positional Reset Protocol (chess-2#P3): 愛命運將已發生的事件視為自我成長的材料，這在認知結構上等同於位置重置協議中將當前局面視為全新起點、不糾結於過往失誤的態度。'
+  - '愛命運 (stoic-2#P3) -ANALOGOUS_TO-> 局面重置 (chess-2#P3): 愛命運將逆境視為成長材料，類似局面重置中忽略過去失誤歷史、僅基於當前狀態尋找最佳解的心理態度。'
+  id: J128
+- key: chess-1#P3|psych-1#P3|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '框架效應 (psych-1#P3) -APPLIES_TO-> 兵型與典型計畫 (chess-1#P3): 強棋手記憶的兵型與典型計畫可視為一種認知框架，決定了他們如何解讀陌生局面並做出決策。'
+  id: J129
+- key: game-1#P1|psych-1#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: game-1#P1
+    text: 零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '零和賽局 (game-1#P1) -RELATED_TO-> 損失趨避 (psych-1#P1): In zero-sum games where gains equal losses, loss aversion causes players to weigh potential losses disproportionately heavier than equivalent gains, altering optimal play.'
+  id: J130
+- key: chess-2#P3|psych-2#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: psych-2#P1
+    text: 在高壓之下，工作記憶的容量會變小。人會依賴習慣和直覺，只注意眼前最明顯的線索，這稱為注意力窄化。
+  statements:
+  - 'Attentional Narrowing (psych-2#P1) -RELATED_TO-> Positional Reset Protocol (chess-2#P3): The positional reset protocol serves as a corrective intervention to break the attentional narrowing and habit reliance described in 該概念 by forcing a fresh evaluation.'
+  - '注意力窄化 (psych-2#P1) -RELATED_TO-> 局面重置 (chess-2#P3): 局面重置技術旨在對抗注意力窄化帶來的隧道視野，強制將認知資源重新導向當前局面的完整評估。'
+  id: J131
+- key: chess-1#P3|psych-1#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: psych-1#P3
+    text: 同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。
+  statements:
+  - '框架效應 (psych-1#P3) -QUALIFIES-> Pawn Structure (chess-1#P3): 框架效應指出決策受表述方式影響，這限制了兵型作為客觀決策依據的穩定性，因為棋手對同一兵型的「優勢」或「劣勢」解讀可能隨情境描述而改變。'
+  - '框架效應 (psych-1#P3) -QUALIFIES-> Pawn Structure Understanding (chess-1#P3): 框架效應顯示即使棋手具備兵型知識，對局面的表述方式（如視為機會或威脅）仍可能扭曲其對典型計畫的選擇。'
+  - '框架效應 (psych-1#P3) -QUALIFIES-> Pawn Structure and Typical Plans (chess-1#P3): 框架效應指出決策受表述影響，這限制了棋手對兵型與典型計畫的記憶應用，說明即使有結構知識，當下的問題呈現方式仍可能改變判斷。'
+  - '框架效應 (psych-1#P3) -QUALIFIES-> Pawn Structure and Typical Plans (chess-1#P3): 框架效應指出表述方式影響決策，這限制了兵型與典型計畫作為客觀戰略框架的穩定性，顯示棋手對同一局面的判斷可能受主觀認知框架干擾。'
+  - '框架效應 (psych-1#P3) -QUALIFIES-> Strategic Understanding (chess-1#P3): 框架效應顯示決策受表述影響，這限制了戰略理解的有效性，因為即使棋手掌握兵型與典型計畫，仍可能因對局面的心理框架（視為損失或獲得）而偏離最佳計畫。'
+  id: J132
+- key: chess-1#P1|game-3#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: chess-1#P1
+    text: 開局的目標是盡快出子、控制中心，並取得主動權。主動權的意思是：你提出威脅，對手只能回應。多走一步有用的棋，稱為多得一個先手。
+  passage_2:
+    id: game-3#P1
+    text: 謝林指出，主動拿掉自己的退路，可以讓威脅變得可信。燒掉橋的軍隊，敵人知道它不會撤退。
+  statements:
+  - 'Strategic Commitment (game-3#P1) -ANALOGOUS_TO-> Initiative (chess-1#P1): Strategic commitment makes threats credible by removing retreat options, just as gaining initiative makes threats forcing by limiting the opponent''s viable responses.'
+  - '策略性承諾 (game-3#P1) -ANALOGOUS_TO-> Initiative (chess-1#P1): Seizing the initiative (該概念) functions like burning bridges by forcing a sequence where the opponent has no retreat options and must respond to threats.'
+  id: J133
+- key: game-1#P1|psych-1#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: game-1#P1
+    text: 零和賽局中，所有參與者的收益加起來永遠是零。一方多得多少，另一方就少得多少。
+  passage_2:
+    id: psych-1#P1
+    text: 損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。
+  statements:
+  - '零和賽局 (game-1#P1) -QUALIFIES-> 損失趨避 (psych-1#P1): Zero-sum logic assumes symmetric valuation of gains and losses, whereas loss aversion shows players psychologically weight losses double, distorting rational play.'
+  - '零和賽局 (game-1#P1) -QUALIFIES-> 損失趨避 (psych-1#P1): 損失趨避描述的心理不對稱性，說明了現實中的參與者在面對零和賽局時，往往無法維持理論假設中的理性對稱估值。'
+  id: J134
+- key: psych-2#P3|stoic-2#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '預想逆境 (stoic-2#P1) -RELATED_TO-> Arousal Reappraisal (psych-2#P3): 預想逆境是對未來負面情境的認知預演，與喚起重評一樣都是在不改變客觀生理或外部條件的情況下，通過改變認知解讀來調節情緒反應。'
+  id: J135
+- key: chess-1#P3|psych-2#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  statements:
+  - '失常 (psych-2#P2) -CONTRADICTS-> 兵型與典型計畫 (chess-1#P3): 失常現象顯示專家在壓力下有意識檢查自動化動作反而導致表現下降，這與依賴兵型與典型計畫等自動化知識能維持高水平表現的原則相衝突。'
+  - '怯場 (psych-2#P2) -CONTRADICTS-> 兵型與典型計畫 (chess-1#P3): 兵型與典型計畫依賴自動化提取，但怯場描述專家在壓力下轉為有意識檢查這些自動化動作，反而干擾了原本流暢的模式識別。'
+  id: J136
+- key: chess-2#P2|psych-3#P3|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - '成長型心態對失敗的重構 (psych-3#P3) -CONTRADICTS-> Error Cascade Effect (chess-2#P2): 該概念 describes treating failure as information to resume practice, whereas 該概念 describes the emotional urge to immediately recover material after a mistake which causes further errors.'
+  - '成長型心態對挫折的反應 (psych-3#P3) -CONTRADICTS-> Compensatory Risk Escalation (chess-2#P2): 該概念''s growth mindset prevents the emotional drive to recover losses by treating failure as information, directly countering the urgent emotional reaction described in 該概念 that leads to compensatory risk escalation.'
+  id: J137
+- key: chess-2#P1|game-3#P3|GENERALIZES
+  type: GENERALIZES
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: game-3#P3
+    text: 真實的玩家不是完全理性的。層級思考模型指出，大多數人只往前想一到兩層。最好的策略要考慮對手實際會犯的錯，而不是假設對手完美。
+  statements:
+  - 'Level-k Thinking (game-3#P3) -GENERALIZES-> Time Pressure Myopia (chess-2#P1): Level-k thinking models the bounded rationality where agents reason only one or two steps ahead, which is the exact cognitive mechanism observed in time pressure myopia.'
+  - '層級思考模型 (game-3#P3) -GENERALIZES-> Time Pressure Induced Myopia (chess-2#P1): Time pressure myopia (該概念) is a situational instance of bounded rationality where stress forces even experts down to the lowest levels of the hierarchy thinking model.'
+  id: J138
+- key: chess-2#P3|stoic-1#P2|APPLIES_TO
+  type: APPLIES_TO
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-1#P2
+    text: 讓人困擾的不是事情本身，而是我們對事情的看法。改變看法，困擾就會改變。
+  statements:
+  - 'Positional Reset Protocol (chess-2#P3) -APPLIES_TO-> 認知中介論 (stoic-1#P2): Reframing the board as a new position applies cognitive mediation by changing the judgment of the situation to reduce distress caused by the previous mistake.'
+  - 'Positional Reset Protocol (chess-2#P3) -APPLIES_TO-> 認知評價決定困擾 (stoic-1#P2): The positional reset protocol operationalizes cognitive appraisal theory by instructing players to reframe the board as a new position to alter their distress response.'
+  - 'Positional Reset Protocol (chess-2#P3) -APPLIES_TO-> 認知評價決定情緒 (stoic-1#P2): The Positional Reset Protocol operationalizes the principle that changing one''s cognitive appraisal (reframing the board as new) alters emotional distress after a mistake.'
+  - '局面重置 (chess-2#P3) -APPLIES_TO-> 認知評價決定情緒 (stoic-1#P2): 局面重置透過改變對當前盤面的認知評價（視為全新局面而非錯誤的延續），來消除先前失誤造成的情緒困擾。'
+  id: J139
+- key: psych-2#P3|stoic-2#P1|ANALOGOUS_TO
+  type: ANALOGOUS_TO
+  passage_1:
+    id: psych-2#P3
+    text: 研究發現，把緊張的生理反應重新解讀成「興奮」而不是「焦慮」，表現會變好。身體的反應沒有改變，改變的是對它的解讀。
+  passage_2:
+    id: stoic-2#P1
+    text: 塞內卡建議事先想像可能發生的最壞情況。預先想過，真的發生時就不會被擊倒，也能先準備好應對。
+  statements:
+  - '預想逆境 (stoic-2#P1) -ANALOGOUS_TO-> 生理喚起重評 (psych-2#P3): 兩者皆維持客觀刺激不變（逆境或生理喚起），僅透過改變主觀解讀框架來優化心理狀態與表現。'
+  id: J140
+- key: chess-2#P1|psych-3#P1|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-2#P1
+    text: 在時間快用完的時候，連特級大師也會走出明顯的錯棋。他們只算最直接的一兩步，看不到稍遠的威脅。
+  passage_2:
+    id: psych-3#P1
+    text: 專家看一眼就能記住有意義的配置，但面對隨機配置時，記憶力和新手差不多。他們記的不是一個個零件，而是有意義的組塊。刻意練習就是針對弱點、有立即回饋的練習。
+  statements:
+  - '有意義組塊 (psych-3#P1) -QUALIFIES-> Time Pressure Induced Myopia (chess-2#P1): 該概念 states expert memory relies on meaningful structure, explaining why 該概念 occurs when time pressure strips away the processing capacity needed to access those structural chunks.'
+  id: J141
+- key: psych-2#P2|stoic-3#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: psych-2#P2
+    text: 有些專家在壓力下表現失常，原因是他們開始有意識地檢查本來已經自動化的動作。這種現象稱為「失常」或「怯場」。
+  passage_2:
+    id: stoic-3#P2
+    text: 德性是一種習慣，靠反覆的行動養成。人是因為做勇敢的事而變得勇敢。
+  statements:
+  - '德性作為習慣 (stoic-3#P2) -CONTRADICTS-> Choking (psych-2#P2): 德性要求透過反覆行動內化為自動化習慣，而失常現象顯示過度有意識監控反而破壞已養成的自動化表現。'
+  id: J142
+- key: chess-2#P3|stoic-1#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: stoic-1#P3
+    text: 斯多葛主義者把注意力放在做好過程，而不是執著於結果。結果好壞，都平靜地接受。
+  statements:
+  - 'Positional Reset Protocol (chess-2#P3) -SUPPORTS-> 過程導向 (stoic-1#P3): Resetting to evaluate the current position objectively shifts focus from the result-oriented regret of past errors to process-oriented assessment.'
+  id: J143
+- key: chess-2#P3|game-2#P2|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P3
+    text: 有經驗的教練會說：犯錯後先站起來，深呼吸，再把盤面當成一個全新的局面來看。棋盤不記得你是怎麼走到這裡的，你只能從眼前的局面找最好的一步。
+  passage_2:
+    id: game-2#P2
+    text: 如果同樣的賽局重複很多次，以牙還牙的策略表現很好：先合作，之後模仿對方上一步。合作因此可以自己長出來。
+  statements:
+  - '以牙還牙策略 (game-2#P2) -CONTRADICTS-> Positional Reset Protocol (chess-2#P3): 以牙還牙策略依賴對對手過去行動的記憶與模仿，而位置重置協議要求將當前狀態視為獨立於歷史，兩者對「歷史資訊」的處理邏輯相反。'
+  - '重複賽局 (game-2#P2) -CONTRADICTS-> Positional Reset Protocol (chess-2#P3): 重複賽局依賴歷史記憶來執行策略，而位置重置協議明確要求忽略到達當前狀態的歷史路徑。'
+  - '重複賽局 (game-2#P2) -CONTRADICTS-> Positional Reset Protocol (chess-2#P3): 重複賽局策略依賴歷史記錄來決定行動，而位置重置協議明確要求忽略到達當前狀態的歷史路徑。'
+  id: J144
+- key: chess-2#P2|stoic-3#P3|QUALIFIES
+  type: QUALIFIES
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -QUALIFIES-> 連續失誤 (chess-2#P2): 連續失誤源於急於挽回損失的情緒極端，恰好是勇敢或冷靜等德性未能守住中道而偏向魯莽或慌亂的反例。'
+  id: J145
+- key: chess-2#P2|psych-3#P3|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: psych-3#P3
+    text: 相信能力可以培養的人，會把失敗當成資訊，而不是對自己的判決。這種心態讓人在挫折後更快回到練習。
+  statements:
+  - 'Growth Mindset in Practice (psych-3#P3) -SUPPORTS-> Error Cascade (chess-2#P2): Viewing failure as informational feedback prevents the emotional urgency to recover losses that drives error cascades.'
+  - '成長型心態對挫折的反應 (psych-3#P3) -SUPPORTS-> Error Cascade (chess-2#P2): 將失誤視為資訊的心態能抑制急於挽回損失的情緒衝動，從而阻斷錯誤連鎖的發生。'
+  id: J146
+- key: chess-2#P2|stoic-3#P3|CONTRADICTS
+  type: CONTRADICTS
+  passage_1:
+    id: chess-2#P2
+    text: 犯下一個大錯之後，棋手常常接著犯第二個錯。他急著把丟掉的子搶回來，於是走出冒險的棋，把劣勢變成敗局。
+  passage_2:
+    id: stoic-3#P3
+    text: 勇敢是魯莽和懦弱之間的中道。過與不及都是缺點。
+  statements:
+  - '中道 (stoic-3#P3) -CONTRADICTS-> Error Cascade (chess-2#P2): 錯誤瀑布源於急於挽回損失的過度反應（過），違背了中道所強調的避免極端與保持恰當狀態的原則。'
+  - '中道 (stoic-3#P3) -CONTRADICTS-> Error Cascade Effect (chess-2#P2): 中道主張德性是過與不及之間的平衡，而錯誤級聯效應展示了因急於挽回損失（過度反應）導致偏離平衡並加劇失敗的過程。'
+  - '中道 (stoic-3#P3) -CONTRADICTS-> 連續失誤 (chess-2#P2): 連續失誤源於急於挽回損失而走向冒險極端，違背了中道所主張避免過與不及的平衡原則。'
+  id: J147
+- key: chess-1#P3|game-1#P2|SUPPORTS
+  type: SUPPORTS
+  passage_1:
+    id: chess-1#P3
+    text: 只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。
+  passage_2:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  statements:
+  - '極小化極大定理 (game-1#P2) -SUPPORTS-> Pawn Structure Understanding (chess-1#P3): Understanding pawn structures provides the strategic basis for selecting moves that maximize minimum outcomes when specific opening knowledge fails, aligning with minimax logic.'
+  - '極小化極大定理 (game-1#P2) -SUPPORTS-> Pawn Structure and Typical Plans (chess-1#P3): Memorizing pawn structures and typical plans serves as the practical heuristic for achieving the minimax guarantee when exact calculation of all variations is impossible.'
+  - '極小化極大定理 (game-1#P2) -SUPPORTS-> Strategic Understanding (chess-1#P3): Strategic understanding of pawn structures enables players to approximate minimax optimal play when specific variations are unknown, ensuring robustness against worst-case deviations.'
+  - '極小化極大定理 (game-1#P2) -SUPPORTS-> 兵型與典型計畫 (chess-1#P3): 極小化極大定理要求在最壞情況下保證收益，而記憶兵型與典型計畫正是棋手在未知局面中執行此穩健策略的認知基礎。'
+  id: J148
+- key: game-1#P2|stoic-1#P1|RELATED_TO
+  type: RELATED_TO
+  passage_1:
+    id: game-1#P2
+    text: 馮紐曼的極小化極大定理指出：在兩人零和賽局裡，每一方都可以選一個策略，保證自己在最壞情況下的收益最大。
+  passage_2:
+    id: stoic-1#P1
+    text: 愛比克泰德說：有些事在我們的控制之內，有些事不在。已經發生的事、別人的想法、結果，都不在我們控制之內；我們能控制的是自己現在的判斷和行動。
+  statements:
+  - '控制二分法 (stoic-1#P1) -RELATED_TO-> 極小化極大定理 (game-1#P2): 控制二分法區分可控行動與不可控結果，呼應極小化極大定理中在最壞情況（不可控外部條件）下優化自身策略收益（可控內部選擇）的邏輯。'
+  id: J149
