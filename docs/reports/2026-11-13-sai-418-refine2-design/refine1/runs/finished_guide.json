@@ -1,0 +1,107 @@
+{
+ "v": 1,
+ "id": "ref_1d01a1fdc45f4b0f",
+ "sources": [
+  {
+   "id": "source.ingest.col_912b4a257b07d8810338-0001",
+   "content_hash": "96421042b7001ab54c779e993c76ee185a9035d0cc00de8880998c8c8d7e441b"
+  }
+ ],
+ "source_id": "source.ingest.col_912b4a257b07d8810338-0001",
+ "content_hash": "96421042b7001ab54c779e993c76ee185a9035d0cc00de8880998c8c8d7e441b",
+ "pipeline": "refine/1",
+ "provider": "qwen",
+ "model": "qwen-plus-2025-12-01",
+ "chain": [
+  "qwen-plus-2025-12-01"
+ ],
+ "at": "2026-11-13T12:42:26+00:00",
+ "status": "FAILED",
+ "ok": false,
+ "error": "windows_failed",
+ "partial": true,
+ "windows_failed": [
+  0
+ ],
+ "body": {
+  "paragraphs": []
+ },
+ "editor_notes": {
+  "status": "empty"
+ },
+ "references": [],
+ "omitted": [
+  {
+   "segment_id": "segment.0001",
+   "text": "這份指南給第一次在家手沖咖啡的人。照著做，十五分鐘內可以沖出一杯穩定的咖啡。",
+   "page": null,
+   "heading": "家用咖啡手沖入門指南"
+  },
+  {
+   "segment_id": "segment.0002",
+   "text": "- 手沖壺：細口，容量 600 毫升以上。\n- 濾杯與濾紙：先用最常見的錐形濾杯。\n- 磨豆機：刀片式也可以，但磨盤式的粉比較均勻。\n- 電子秤：精度到 0.1 公克。\n- 溫度計：如果手沖壺沒有溫度顯示。",
+   "page": null,
+   "heading": "需要的器材"
+  },
+  {
+   "segment_id": "segment.0003",
+   "text": "| 項目 | 建議值 |\n|---|---|\n| 咖啡粉 | 15 公克 |\n| 熱水 | 240 毫升 |\n| 粉水比 | 1:16 |\n| 水溫 | 90 到 93 度 |\n| 總時間 | 2 分 30 秒到 3 分鐘 |",
+   "page": null,
+   "heading": "基本比例"
+  },
+  {
+   "segment_id": "segment.0004",
+   "text": "先照這個比例沖一週。熟悉以後，再一次只改一個變數。",
+   "page": null,
+   "heading": "基本比例"
+  },
+  {
+   "segment_id": "segment.0005",
+   "text": "1. 把水煮滾，倒入手沖壺，等溫度降到 92 度左右。\n2. 摺好濾紙放進濾杯，用熱水沖濕濾紙，倒掉這些水。\n3. 磨 15 公克咖啡豆，粗細像砂糖。\n4. 把粉倒入濾杯，輕拍讓表面變平。\n5. 倒 30 毫升熱水，等 30 秒。這一步叫悶蒸。\n6. 從中心往外繞圈，分兩到三次倒完剩下的水。\n7. 水全部流完後，移開濾杯。",
+   "page": null,
+   "heading": "步驟"
+  },
+  {
+   "segment_id": "segment.0006",
+   "text": "| 味道 | 可能原因 | 調整方式 |\n|---|---|---|\n| 太酸、太淡 | 萃取不足 | 磨細一點，或水溫提高 2 度 |\n| 太苦、太澀 | 萃取過度 | 磨粗一點，或縮短總時間 |\n| 水流很慢 | 粉太細 | 磨粗一點 |",
+   "page": null,
+   "heading": "味道不對時"
+  },
+  {
+   "segment_id": "segment.0007",
+   "text": "每次只改一項。同時改兩項，就不知道是哪一項造成的。",
+   "page": null,
+   "heading": "味道不對時"
+  },
+  {
+   "segment_id": "segment.0008",
+   "text": "- 豆子買回來後，兩到四週內喝完最好。\n- 放在不透光、可以密封的罐子裡。\n- 不要放冰箱。冰箱的濕氣和味道會進入豆子。\n- 要喝時才磨。磨好的粉十五分鐘後香氣就明顯變少。",
+   "page": null,
+   "heading": "保存咖啡豆"
+  }
+ ],
+ "counts": {
+  "windows": 1,
+  "windows_failed": 1,
+  "paragraphs": 0,
+  "references": 0,
+  "omitted": 8,
+  "insufficient": 0
+ },
+ "calls": [
+  {
+   "phase": "window:0",
+   "cached": false,
+   "error": "provider_error",
+   "attempts": [
+    {
+     "model": "qwen-plus-2025-12-01",
+     "ok": false,
+     "error_code": "QUOTA_EXHAUSTED"
+    }
+   ]
+  }
+ ],
+ "stale": false,
+ "stale_reason": null
+}
