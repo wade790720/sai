@@ -1,0 +1,5 @@
+[link_only] chess-1: 5 concepts, 2 relations (0 cross-region dropped), link pass wrote 0
+[link_only] psych-1: 3 concepts, 0 relations (0 cross-region dropped), link pass wrote 4
+[link_only] game-1: 3 concepts, 2 relations (0 cross-region dropped), link pass wrote 5
+  retry in 20s after TIMEOUT: request timed out {"preferred_provider": "qwen", "attempted_providers": ["qwen"], "final_provider": "qwen", "attempts": [{"provider": "qwen", "model": "qwen3.8-max-0902", "outcome": "FAILED", "error_code": "TIMEOUT", "native_code": null, "http_status": null, "message": "request timed out", "latency_ms": 180155.930599
+provider failed (link): QUOTA_EXHAUSTED The free quota has been exhausted. To continue accessing the model on a paid basis, please complete your payment information ¡]or disable the "use free tier only" mode in the management console if already completed).

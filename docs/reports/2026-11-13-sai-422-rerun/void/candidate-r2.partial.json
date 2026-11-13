@@ -1,0 +1,168 @@
+{
+  "approach": "candidate",
+  "run": "r2",
+  "provider": "qwen",
+  "model": "qwen3.8-max-0902",
+  "embedding_model": "text-embedding-v4",
+  "sources": 12,
+  "complete": false,
+  "passes": [
+    {
+      "source": "chess-1",
+      "seconds": 906.7,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "開局目標"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "主動權"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "先手"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "棄兵開局"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "開局計畫理解"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.主動權 PART_OF concept.開局目標"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.先手 RELATED_TO concept.主動權"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源明確指出開局目標包括盡快出子、控制中心與取得主動權。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源定義主動權為提出威脅、迫使對手回應。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源將先手定義為多走一步有用的棋。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源說明棄兵開局是送兵以換取更快出子和攻勢。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出業餘棋手常因物質損失可見、時間補償不可見而不肯棄兵。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出只背開局變化而不懂計畫，會在對手離開棋譜時迷路。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源指出強手記住兵型與典型計畫，因此能判斷沒見過的走法。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 0,
+      "existing_shown_other_region": 0,
+      "other_region_concepts": 0,
+      "link": {
+        "shown": 0,
+        "proposed": 0,
+        "written": 0,
+        "rejected": []
+      }
+    },
+    {
+      "source": "psych-1",
+      "seconds": 126.6,
+      "model": "qwen3.8-max-0902",
+      "created": [
+        {
+          "kind": "CONCEPT",
+          "title": "損失趨避"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "確定損失下的風險尋求"
+        },
+        {
+          "kind": "CONCEPT",
+          "title": "框架效應"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.確定損失下的風險尋求 RELATED_TO concept.損失趨避"
+        },
+        {
+          "kind": "RELATION",
+          "title": "concept.框架效應 RELATED_TO concept.損失趨避"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源直接說明損失帶來的痛苦約為同等收穫快樂的兩倍。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源說明面對確定損失時，人反而願意冒更大風險。"
+        },
+        {
+          "kind": "EVIDENCE",
+          "title": "來源明確指出同一選擇因表述方式不同而影響決定，稱為框架效應。"
+        }
+      ],
+      "rejected": [],
+      "downgraded": [],
+      "existing_shown": 1,
+      "existing_shown_other_region": 1,
+      "other_region_concepts": 5,
+      "link": {
+        "shown": 5,
+        "shown_regions": [
+          "chess",
+          "chess",
+          "chess",
+          "chess",
+          "chess"
+        ],
+        "proposed": 5,
+        "written": 5,
+        "rejected": [],
+        "reranked": [],
+        "prompt": "NEW CONCEPTS:\nN1 — 損失趨避：損失造成的痛苦約為同等收穫快樂的兩倍，因此人會為避免損失付出更高代價。\n    passage: 「損失帶來的痛苦大約是同樣大小的收穫帶來的快樂的兩倍。所以人會為了避免失去一樣東西，付出比得到它更多的代價。」\nN2 — 確定損失下的風險尋求：面對確定的損失時，人反而願意冒更大的險，試圖挽回損失。\n    passage: 「面對確定的損失時，人反而願意冒更大的險。賭徒輸了錢之後加大賭注，想一次扳回來，就是這個現象。」\nN3 — 框架效應：同一個選擇因被表述為保住或失去，會導致人的決定不同。\n    passage: 「同一個選擇，說成「保住兩百人」或說成「失去四百人」，人的決定會不同。這稱為框架效應。」\n\nEXISTING CONCEPTS:\nX1 — 先手：先手指多走一步有用的棋所形成的時間優勢。\n    passage: 「多走一步有用的棋，稱為多得一個先手。」\nX2 — 開局計畫理解：開局學習不應只背變化，而應理解背後的計畫；強手常依靠兵型與典型計畫判斷陌生局面。\n    passage: 「只背開局變化而不懂背後的計畫，對手一離開棋譜就會迷路。強的棋手記住的是兵型和典型計畫，所以遇到沒見過的走法，也能判斷該往哪裡走。」\nX3 — 開局目標：開局階段的核心目標是盡快出子、控制中心，並取得主動權。\n    passage: 「開局的目標是盡快出子、控制中心，並取得主動權。」\nX4 — 主動權：主動權指一方能提出威脅，迫使對手只能回應，從而主導局面節奏。\n    passage: 「主動權的意思是：你提出威脅，對手只能回應。」\nX5 — 棄兵開局：棄兵開局是先送出一個兵，以換取更快出子和攻勢的開局策略。\n    passage: 「棄兵開局是先送出一個兵，換取更快的出子和攻勢。」",
+        "raw": "{\n  \"relations\": [\n    {\n      \"source\": \"N1\",\n      \"target\": \"X4\",\n      \"relation_type\": \"SUPPORTS\",\n      \"notes\": \"損失趨避使對手為了避免被威脅造成的損失而接受較差的回應，這支持了主動權能主導局面節奏。\",\n      \"rationale\": \"把心理偏誤與棋盤上的威脅連結，可解釋為何有主動權的一方常能迫使對手讓步。\"\n    },\n    {\n      \"source\": \"N3\",\n      \"target\": \"X5\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"同一個棄兵可被描述為失去一個兵或換取出子與攻勢，這種框架會改變棋手是否選擇它。\",\n      \"rationale\": \"理解框架效應有助於分析棋手對棄兵開局的主觀接受度。\"\n    },\n    {\n      \"source\": \"N1\",\n      \"target\": \"X5\",\n      \"relation_type\": \"QUALIFIES\",\n      \"notes\": \"棄兵中的失兵痛苦可能被放大，使棋手即使有出子與攻勢補償也傾向避免棄兵。\",\n      \"rationale\": \"提醒開局教學需考慮人類對損失的過度反應，而非只看客觀補償。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X4\",\n      \"relation_type\": \"APPLIES_TO\",\n      \"notes\": \"面對確定損失時，棋手可能冒險製造威脅，試圖迫使對手回應並奪回主動權。\",\n      \"rationale\": \"可解釋劣勢下追求複雜化與搶攻的決策心理。\"\n    },\n    {\n      \"source\": \"N2\",\n      \"target\": \"X5\",\n      \"relation_type\": \"ANALOGOUS_TO\",\n      \"notes\": \"確定損失下加大賭注以挽回損失，與棄兵先送出兵以換取攻勢的風險交換有相似結構。\",\n      \"rationale\": \"提供一個跨領域類比，幫助識別劣勢中偏好高風險棄子的傾向。\"\n    }\n  ]\n}",
+        "parse_retries": []
+      }
+    }
+  ],
+  "usage": {
+    "growth": {
+      "calls": 5,
+      "prompt_tokens": 2230,
+      "completion_tokens": 13193,
+      "embed_calls": 0,
+      "embed_tokens": 0,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 3
+    },
+    "link": {
+      "calls": 1,
+      "prompt_tokens": 767,
+      "completion_tokens": 5936,
+      "embed_calls": 2,
+      "embed_tokens": 465,
+      "rerank_calls": 0,
+      "rerank_tokens": 0,
+      "retries": 0
+    }
+  }
+}

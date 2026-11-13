@@ -1,0 +1,14 @@
+[candidate] chess-1: 5 concepts, 1 relations, link pass wrote 0
+  retry in 20s after TIMEOUT: request timed out {"preferred_provider": "qwen", "attempted_providers": ["qwen"], "final_provider": "qwen", "attempts": [{"provider": "qwen", "model": "qwen3.8-max-0902", "outcome": "FAILED", "error_code": "TIMEOUT", "native_code": null, "http_status": null, "message": "request timed out", "latency_ms": 180129.905899
+[candidate] psych-1: 3 concepts, 0 relations, link pass wrote 4
+[candidate] game-1: 4 concepts, 3 relations, link pass wrote 5
+[candidate] stoic-1: 4 concepts, 3 relations, link pass wrote 6
+[candidate] chess-2: 3 concepts, 2 relations, link pass wrote 5
+[candidate] psych-2: 3 concepts, 3 relations, link pass wrote 5
+  retry in 20s after TIMEOUT: request timed out {"preferred_provider": "qwen", "attempted_providers": ["qwen"], "final_provider": "qwen", "attempts": [{"provider": "qwen", "model": "qwen3.8-max-0902", "outcome": "FAILED", "error_code": "TIMEOUT", "native_code": null, "http_status": null, "message": "request timed out", "latency_ms": 180144.982500
+[candidate] game-2: 4 concepts, 6 relations, link pass wrote 6
+[candidate] stoic-2: 3 concepts, 0 relations, link pass wrote 8
+  retry in 20s after TIMEOUT: request timed out {"preferred_provider": "qwen", "attempted_providers": ["qwen"], "final_provider": "qwen", "attempts": [{"provider": "qwen", "model": "qwen3.8-max-0902", "outcome": "FAILED", "error_code": "TIMEOUT", "native_code": null, "http_status": null, "message": "request timed out", "latency_ms": 180140.642500
+  retry in 60s after TIMEOUT: request timed out {"preferred_provider": "qwen", "attempted_providers": ["qwen"], "final_provider": "qwen", "attempts": [{"provider": "qwen", "model": "qwen3.8-max-0902", "outcome": "FAILED", "error_code": "TIMEOUT", "native_code": null, "http_status": null, "message": "request timed out", "latency_ms": 180138.210600
+  retry in 120s after TIMEOUT: request timed out {"preferred_provider": "qwen", "attempted_providers": ["qwen"], "final_provider": "qwen", "attempts": [{"provider": "qwen", "model": "qwen3.8-max-0902", "outcome": "FAILED", "error_code": "TIMEOUT", "native_code": null, "http_status": null, "message": "request timed out", "latency_ms": 180131.042300
+provider failed (growth): TIMEOUT request timed out
