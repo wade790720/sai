@@ -153,3 +153,20 @@ def test_density_cap_alone_rejects_a_near_line_source():
     counts = structure_counts(_probe(text))
     assert body_per_heading(counts) >= 150 and sections_per_1k(counts) > 8.0
     assert not has_clear_structure(_probe(text))
+
+
+def test_replay_answers_each_call_by_its_phase():
+    """SAI-420: stored answers come back by phase: the outline, a section, or a window; a bad row is never replayed."""
+    from types import SimpleNamespace
+
+    rows = [{"phase": p, "text": p} for p in ("outline", "section:1", "window:1")] + [
+        {"phase": "window:0", "text": "bad", "bad": True}, {"phase": "window:0", "text": "window:0"}]
+    router = ev.ReplayRouter(rows)
+
+    def ask(prompt: str) -> str:
+        return router.generate_request(SimpleNamespace(prompt=prompt)).text
+
+    assert ask("OUTLINE\n\n[segment.0001] x") == "outline"
+    assert ask("PART 2 OF 3\nSection heading: 電梯\nRefine") == "section:1"
+    assert ask("PART 2 OF 2\nRefine") == "window:1"
+    assert ask("PART 1 OF 2\nRefine") == "window:0"
