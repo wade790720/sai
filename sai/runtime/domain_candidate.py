@@ -27,13 +27,14 @@ percentage.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from uuid import uuid4
 
 from sai.changes import DOMAIN_ACCEPTED, DOMAIN_CREATED, DOMAIN_REJECTED, record_change
@@ -197,6 +198,8 @@ class DomainCandidateStore:
         self._current: dict[str, DomainCandidate] = {}
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        #: Called after each appended row, set by SaiCore. Must not block and must not raise into the write.
+        self.on_change: Optional[Callable[[], None]] = None
         if self._persist:
             self._load_existing()
 
@@ -264,6 +267,11 @@ class DomainCandidateStore:
             if candidate.id not in self._current:
                 self._order.append(candidate.id)
             self._current[candidate.id] = candidate
+        if self.on_change is not None:
+            try:
+                self.on_change()
+            except Exception:  # noqa: BLE001 - a listener never fails the row already written
+                logging.getLogger(__name__).exception("candidate store listener")
         return candidate
 
     def get(self, candidate_id: str) -> Optional[DomainCandidate]:

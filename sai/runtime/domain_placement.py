@@ -20,11 +20,12 @@ layer, no numeric confidence score.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -131,6 +132,8 @@ class DomainPlacementStore:
         self._current: dict[str, DomainPlacement] = {}
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
+        #: Called after each appended row, set by SaiCore. Must not block and must not raise into the write.
+        self.on_change: Optional[Callable[[], None]] = None
         if self._persist:
             self._load_existing()
 
@@ -198,6 +201,11 @@ class DomainPlacementStore:
             if placement.id not in self._current:
                 self._order.append(placement.id)
             self._current[placement.id] = placement
+        if self.on_change is not None:
+            try:
+                self.on_change()
+            except Exception:  # noqa: BLE001 - a listener never fails the row already written
+                logging.getLogger(__name__).exception("placement store listener")
         return placement
 
     def _find(self, *, workspace_id: str, knowledge_ref: str, domain_ref: str) -> Optional[DomainPlacement]:

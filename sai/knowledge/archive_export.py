@@ -23,6 +23,7 @@ import re
 import secrets
 import shutil
 import threading
+import time
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Optional
@@ -243,6 +244,12 @@ class ArchiveExport:
         self.library = library
         self.read_upload = read_upload
         self._lock = threading.Lock()
+        #: Seconds a requested sync waits, so a burst of region and placement writes runs one sync.
+        self.debounce = 0.5
+        self._requests = threading.Lock()
+        self._wanted = 0  # requests made so far
+        self._covered = 0  # requests that a sync started after them has covered
+        self._worker: Optional[threading.Thread] = None
 
     @property
     def ledger_path(self) -> Path:
@@ -289,10 +296,40 @@ class ArchiveExport:
         """Bring the folder in line with the library. Never raises: a disk error is `last_error`."""
         try:
             with self._lock:
-                self._sync_locked()
+                with self._requests:
+                    wanted = self._wanted
+                try:
+                    self._sync_locked()
+                finally:  # a failed sync still answers its requests; its error is `last_error`
+                    with self._requests:
+                        self._covered = max(self._covered, wanted)
         except Exception:
             log.exception("archive export")
             self._note_error("檔案庫資料夾沒有寫入")
+
+    def request_sync(self) -> None:
+        """Ask for a sync soon, on one background thread. Returns at once and never raises.
+
+        Requests that arrive while one is waiting or running are coalesced: one worker thread
+        waits `debounce`, then runs one sync if no sync started since the newest request (a
+        library write syncs at once and covers it). Requests during that sync get one more.
+        """
+        if not self.ledger_path.is_file():
+            return  # export was never set up: no thread, no read
+        with self._requests:
+            self._wanted += 1
+            if self._worker is None:
+                self._worker = threading.Thread(target=self._drain, name="archive-export-sync", daemon=True)
+                self._worker.start()
+
+    def _drain(self) -> None:
+        while True:
+            time.sleep(self.debounce)
+            with self._requests:
+                if self._covered >= self._wanted:
+                    self._worker = None
+                    return
+            self.sync()
 
     def zip_bytes(self) -> bytes:
         """Every current original of this library, in the same shape as the folder. Withdrawn sources are absent."""
