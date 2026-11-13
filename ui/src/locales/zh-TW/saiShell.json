@@ -662,7 +662,10 @@
       "newRegion": "新區域：{{name}}",
       "noFit": "沒有合適的區域，留在未歸屬。",
       "accepted": "已接受",
-      "skipped": "已略過"
+      "skipped": "已略過",
+      "excluded_one": "你略過建議的來源 · {{count}} 份，之後的整理不再送出",
+      "excluded_other": "你略過建議的來源 · {{count}} 份，之後的整理不再送出",
+      "askAgain": "重新建議區域"
     },
     "ver": {
       "why": {

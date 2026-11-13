@@ -49,7 +49,7 @@ const saved: EssenceResult = {
   ] }],
 }
 
-function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob } = {}) {
+function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -59,7 +59,11 @@ function stub(calls: Call[], opts: { essence?: EssenceResult | null; essenceFor?
       return json({ essence: opts.essenceFor && id in opts.essenceFor ? opts.essenceFor[id] : opts.essence ?? null })
     }
     if (url.includes('/v1/essence') && method === 'POST') return json({ ...saved, at: '2026-11-07T00:00:00Z' })
-    if (url.includes('/v1/library/reorganize/preview')) return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, max_calls: 3 })
+    if (url.includes('/v1/library/reorganize/preview')) {
+      const back = calls.some((c) => c.url.endsWith('/v1/library/reorganize/ask-again'))
+      const excluded = (opts.excluded ?? []).filter((id) => !back || id !== 'u1')
+      return json({ ok: true, purpose: 'library_reorganize', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], source_ids: back ? ['a', 'u1'] : ['a'], count: back ? 2 : 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, max_calls: 3, excluded_ids: excluded })
+    }
     if (url.endsWith('/v1/library/retrieval')) return json({ ok: false, error: 'not_available' }, 404)
     if (url.endsWith('/v1/library/jobs') && method === 'GET') return json({ jobs: [] })
     if (url.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
@@ -596,6 +600,25 @@ describe('reorganize', () => {
     const failedRow = el.querySelector('[data-testid="v85-reorg-without"] li[data-code="AUTH_FAILED"]')
     expect(failedRow?.textContent).toContain('金鑰被拒絕（AUTH_FAILED）')
     expect(el.querySelector('[data-testid="v85-reorg-settings-hint"]')?.textContent).toContain('設定')
+  })
+})
+
+describe('asking again for a skipped source', () => {
+  it('lists skipped sources, and 重新建議區域 asks again for that one only and recounts the run', async () => {
+    const calls: Call[] = []
+    stub(calls, { excluded: ['u1', 'a'] })
+    const el = await draw({ view: 'reorg' }, store())
+    const box = el.querySelector('[data-testid="v85-reorg-excluded"]')
+    expect(box?.querySelector('summary')?.textContent).toContain('2 份')
+    expect(el.querySelector('[data-testid="v85-reorg-disclosure"]')?.getAttribute('data-count')).toBe('1')
+    const row = box?.querySelector('li[data-source-id="u1"]')
+    expect(row?.textContent).toContain('收據.pdf')
+    expect(row?.querySelector('button')?.textContent).toBe('重新建議區域')
+    await click(row?.querySelector('[data-testid="v85-reorg-ask-again"]'))
+    const ask = calls.filter((c) => c.url.endsWith('/v1/library/reorganize/ask-again'))
+    expect(ask).toEqual([{ method: 'POST', url: expect.stringContaining('/ask-again'), body: { source_id: 'u1' } }])
+    expect(el.querySelector('[data-testid="v85-reorg-disclosure"]')?.getAttribute('data-count')).toBe('2')
+    expect([...el.querySelectorAll('[data-testid="v85-reorg-excluded"] li')].map((li) => li.getAttribute('data-source-id'))).toEqual(['a'])
   })
 })
 

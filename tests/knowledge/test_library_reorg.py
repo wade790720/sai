@@ -255,7 +255,8 @@ def test_a_new_region_name_only_while_under_the_cap(tmp_path):
     assert out["proposals"][0]["to"]["region_id"] == _region(core, "區域3").id
     assert out["proposals"][0]["to"]["new_region"] is None
     _region(core, "第八個")
-    core.library_reorg.reject(out["proposals"][0]["id"])  # c has no pending suggestion again
+    core.library_reorg.reject(out["proposals"][0]["id"])
+    core.library_reorg.ask_again(c)  # c has no pending suggestion again and is back in the run
     out = _suggest(core, {"source_id": c, "new_region": "法律"})
     assert out["proposals"] == [] and out["counts"]["region_full"] == 1
 
@@ -484,8 +485,14 @@ def test_reject_changes_nothing_and_is_remembered(tmp_path):
     before = _stores(core)
     core.library_reorg.reject(pid)
     assert _stores(core) == before and core.library.page(a)["title"] == "note"
+    # A rejected source leaves later runs: nothing is sent and nothing is paid for it.
+    assert a not in core.library_reorg.preview()["source_ids"]
+    assert a in core.library_reorg.preview()["excluded_ids"]
+    # Asked again by hand, the same suggestion may come back for the Owner to decide again.
+    core.library_reorg.ask_again(a)
     again = _suggest(core, target)
-    assert again["proposals"] == [] and again["counts"]["rejected_before"] == 1
+    assert [p["source_id"] for p in again["proposals"]] == [a]
+    assert core.library_reorg._current()[pid]["status"] == "REJECTED"  # the decision stays in the record
 
 
 def test_bad_model_reply_writes_nothing(tmp_path):
