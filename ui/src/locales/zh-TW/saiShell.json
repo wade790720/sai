@@ -202,7 +202,7 @@
     "progress": "已暫存 {{staged}} · 已上架 {{shelved}} · 等你決定 {{waiting}} · 讀不到 {{unreadable}}",
     "activateFailed": "{{count}} 個檔沒有上架",
     "problems": "{{count}} 個檔案沒進來，看原因",
-    "folders": "資料夾",
+    "folders": "資料夾與標題",
     "topLevel": "最上層",
     "folderCounts": "{{readable}} 份可讀 · 附圖 {{figures}}",
     "activateFolder": "啟用這個資料夾",

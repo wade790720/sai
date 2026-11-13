@@ -76,7 +76,7 @@ describe('Atlas canonical projection', () => {
     expect(html).not.toContain('class="atlas-modes"')
     expect(html.match(/data-atlas-link=/g)).toHaveLength(9)
     expect(html.match(/data-atlas-model=/g)).toHaveLength(4)
-    expect(html).toContain(english?'Preserve originals and context':'保存原件與脈絡')
+    expect(html).toContain(english?'Preserve originals and provenance':'保存原件與出處')
     const allSelf=render('/docs/handbook/architecture-atlas#atlas.self')
     expect(allSelf).toContain('id="capability-hypothesis-contract"')
     const world=render('/docs/handbook/architecture-atlas#atlas.model.world')

@@ -22,7 +22,7 @@ flowchart TB
   A --> L[Librarian · runtime/librarian.py<br/>答完才判斷「哪些資料有關」]
   L --> UI
   C -. 旁路，不改結果 .-> X[Reflex 影子 · runtime/reflex.py<br/>Jev 的決定 vs 規則的決定，只記錄比對]
-  A --> G[回合後認知<br/>growth_service · world_router · outcome<br/>候選 → 你確認 → 知識 / 領域 / 記憶]
+  A --> G[回合後認知<br/>growth_service · world_router · outcome<br/>候選 → 你確認 → 知識 / 區域 / 記憶]
   G --> WS[(Workspace 資料<br/>data/ · JSONL append-only)]
   WS --> CA
 ```
@@ -51,8 +51,8 @@ flowchart LR
   end
   subgraph W[Workspace：你的資料，本機 data/]
     PC[Personal Context]
-    KN[Knowledge<br/>概念 · 領域 · 引用]
-    CAND[候選<br/>知識 / 領域 / 記憶，未確認]
+    KN[Knowledge<br/>概念 · 區域 · 引用]
+    CAND[候選<br/>知識 / 區域 / 記憶，未確認]
     MEM[Memory<br/>CASE · PATTERN · PROCEDURE]
     OUT[Outcome 與 Runtime History]
     DEC[治理旗標與紀錄<br/>B1 / B2 · Reflex 開關 · 決策]

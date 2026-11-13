@@ -202,7 +202,7 @@
     "progress": "{{staged}} staged · {{shelved}} in the archive · {{waiting}} waiting for you · {{unreadable}} unreadable",
     "activateFailed": "{{count}} files were not shelved",
     "problems": "{{count}} files did not come in — see why",
-    "folders": "Folders",
+    "folders": "Folders and titles",
     "topLevel": "Top level",
     "folderCounts": "{{readable}} readable · {{figures}} figures",
     "activateFolder": "Activate this folder",

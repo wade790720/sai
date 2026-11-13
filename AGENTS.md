@@ -25,7 +25,7 @@ Read this file and `docs/source/BRIEF.md` (generated summary: version, phase, pr
 
 ## Editing canonical docs
 
-Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-developer/working-with-docs.md) when the ticket edits SPEC, CURRENT_STATE, an ADR or a handbook page: it names the file to edit and the command to run. Always:
+Read [`docs/handbook/04-developer/working-with-docs.md`](docs/handbook/04-developer/working-with-docs.md) only when the ticket edits SPEC, CURRENT_STATE, an ADR or a handbook page; it names the file and the command. Always:
 
 - LOG: only `python scripts/devlog.py add ...`. Never rewrite or move rows.
 - Adding an ADR: first read every ADR in effect on its subject; record `checked_against` and `replaces`; two ADRs in effect never contradict (that page, 「新增 ADR 之前」).
