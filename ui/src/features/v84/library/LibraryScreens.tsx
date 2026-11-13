@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
-  runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs,
+  runtimeLibraryAskAgain, runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs,
   runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
   runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
@@ -1033,6 +1033,9 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); await loadPreview() } else setNote('failed')
     } finally { setBusy(false) }
   }
+  const askAgain = async (id: string) => {
+    try { await runtimeLibraryAskAgain(id); await loadPreview() } catch { setNote('failed') }
+  }
   const cancel = async () => {
     if (!job) return
     try { setJob(await runtimeLibraryJobCancel(job.id)) } catch { setNote('failed') }
@@ -1073,6 +1076,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const active = jobActive(job)
   const progress = job ? batchProgress(job) : null
   const without = job && !active ? sourcesWithoutSuggestion(job) : []
+  const excluded = preview?.excluded_ids ?? []
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
       <small>{t('library.consentLeaves')}</small>
@@ -1132,6 +1136,18 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {proposals.length === 0 || without.length > 0
         ? start
         : <details className="lsent2"><summary>{t('library.rp.again')}</summary>{start}</details>}
+      {excluded.length > 0 && (
+        <details className="lsent2" data-testid="v85-reorg-excluded">
+          <summary>{t('library.rp.excluded', { count: excluded.length })}</summary>
+          <ul>
+            {excluded.map((id) => (
+              <li key={id} data-source-id={id}>{lib.source(id)?.title ?? id}{' '}
+                <button type="button" className="opt quiet" data-testid="v85-reorg-ask-again" disabled={active}
+                  onClick={() => void askAgain(id)}>{t('library.rp.askAgain')}</button></li>
+            ))}
+          </ul>
+        </details>
+      )}
       {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">{t('library.rp.heading', { count: proposals.length })}</h3>}
       {proposals.map((p) => <Proposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
       {decided.map(({ p, v }) => <Proposal key={p.id} p={p} done={v} />)}

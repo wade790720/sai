@@ -1452,6 +1452,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     raise ReorgError("staging_run_not_found")  # another Workspace's run looks like a missing one
                 sources = activate_growth.staged_sources(run_ids, staging_root=core.library.staging_root)
                 self._json(200, activate_growth.preview(router=getattr(core, "router", None), sources=sources))
+            elif method == "POST" and path == "/v1/library/reorganize/ask-again":
+                self._json(200, {"ok": True, **reorg.ask_again(str(data.get("source_id") or ""))})
             elif method == "GET" and path == "/v1/library/proposals":
                 rows = reorg.pending()
                 self._json(200, {"ok": True, "count": len(rows), "proposals": rows})

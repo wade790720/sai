@@ -333,9 +333,9 @@ def test_sources_already_asked_go_behind_sources_never_sent(monkeypatch, tmp_pat
     assert _press_organise(jobs, reorg)["state"] == SUCCEEDED
     for proposal in reorg.pending():
         reorg.reject(proposal["id"])  # the Owner says no to all three
-    again = reorg.preview()["source_ids"]
-    assert [sid for sid in again if sid not in first] == again[:2]  # the two never sent come first
-    assert again[2] in first  # an already-asked source only fills what is left
+    # Rejected sources stay out; the two never sent fill the run.
+    assert reorg.preview()["source_ids"] == [sid for sid in reorg.preview()["source_ids"] if sid not in first]
+    assert reorg.preview()["count"] == 2
 
 
 def test_retry_keeps_an_answered_batch_and_does_not_pay_for_it_again(tmp_path):
@@ -382,3 +382,80 @@ def test_two_presses_at_the_same_moment_make_one_run(tmp_path):
         t.join(timeout=10)
     assert len(made) == 2 and made[0]["id"] == made[1]["id"]
     assert len([j for j in jobs.list() if j.get("kind") == "library_reorg"]) == 1
+
+
+def _sent(sim: SimQwen) -> int:
+    return sum(call["sources"] for call in sim.calls)
+
+
+def test_rejected_sources_stay_out_of_later_runs_until_asked_again(tmp_path):
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    jobs, reorg = _library(tmp_path, 125, _router(sim))
+    assert _press_organise(jobs, reorg)["state"] == SUCCEEDED and _sent(sim) == 120
+    pending = reorg.pending()
+    assert len(pending) == 120
+    for proposal in pending:
+        reorg.reject(proposal["id"])
+    rejected = {p["source_id"] for p in pending}
+
+    view = reorg.preview()
+    assert view["count"] == 5 and not set(view["source_ids"]) & rejected
+    assert set(view["excluded_ids"]) == rejected
+    sim.calls.clear()
+    assert _press_organise(jobs, reorg)["state"] == SUCCEEDED
+    assert _sent(sim) == 5  # the grant and the sent catalogue hold only the five never asked
+
+    for proposal in reorg.pending():
+        reorg.reject(proposal["id"])
+    assert reorg.preview()["count"] == 0
+    back = sorted(rejected)[0]
+    assert reorg.ask_again(back) == {"source_id": back, "cleared": 1}
+    view = reorg.preview()
+    assert view["source_ids"] == [back] and back not in view["excluded_ids"]
+    sim.calls.clear()
+    assert _press_organise(jobs, reorg)["state"] == SUCCEEDED and _sent(sim) == 1
+    # The same suggestion as the one rejected is shown again: the Owner asked again.
+    assert [p["source_id"] for p in reorg.pending()] == [back]
+
+
+def test_ask_again_needs_a_rejected_source(tmp_path):
+    from sai.knowledge.library_reorg import ReorgError
+
+    _jobs, reorg = _library(tmp_path, 1, _router(SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})))
+    with pytest.raises(ReorgError) as err:
+        reorg.ask_again(reorg.preview()["source_ids"][0])
+    assert err.value.code == "not_rejected"
+
+
+def test_a_new_revision_of_a_rejected_source_comes_back(tmp_path):
+    sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
+    jobs, reorg = _library(tmp_path, 2, _router(sim))
+    _press_organise(jobs, reorg)
+    for proposal in reorg.pending():
+        reorg.reject(proposal["id"])
+    assert reorg.preview()["count"] == 0
+    service = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
+    service.library = reorg.library
+    cid = service.create(WS, "改版")["id"]
+    data = _html("doc000", "健康 改寫過的內容")
+    service.add_file(cid, WS, "d/doc000.html", lambda sink: (sink(data), len(data))[1])
+    item = service.inventory(cid, WS)["items"][0]
+    assert item.get("revision") == 2
+    view = reorg.preview()
+    assert view["source_ids"] == [f"source.ingest.{item['run_id']}"] and len(view["excluded_ids"]) == 1
+
+
+def test_a_rejected_row_from_before_ask_again_still_loads_and_excludes(tmp_path):
+    _jobs, reorg = _library(tmp_path, 2, _router(SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})))
+    sid = reorg.preview()["source_ids"][0]
+    old = {"v": 2, "id": "prop_old", "source_id": sid, "from": {"region_id": None, "region_name": None, "title": "t"},
+           "to": {"region_id": None, "region_name": None, "new_region": "健康", "title": "t"}, "reason": "",
+           "by": "sai", "status": "REJECTED", "request_id": "r", "pipeline_version": "library-reorg/4",
+           "model": "m", "provider": "qwen", "consent_scope": "s", "at": "2026-11-12T00:00:00+00:00"}
+    reorg.file.parent.mkdir(parents=True, exist_ok=True)
+    reorg.file.write_text(json.dumps(old, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert reorg.excluded() == {sid} and sid not in reorg.preview()["source_ids"]
+    reorg.ask_again(sid)
+    lines = reorg.file.read_text(encoding="utf-8").splitlines()
+    assert json.loads(lines[0]) == old and len(lines) == 2  # append-only: the old row is untouched
+    assert sid in reorg.preview()["source_ids"]

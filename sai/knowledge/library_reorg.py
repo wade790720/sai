@@ -9,7 +9,8 @@ classification, so this flow is not a second classifier.
 proposals.jsonl sits next to shelves.jsonl (latest row per id wins). A version-2 row is
 {v: 2, id, source_id, from {region_id, region_name, title}, to {region_id, region_name, new_region, title},
 reason, by: sai, status, request_id, pipeline_version, model, provider, consent_scope, at[, job_id]}.
-status is PENDING, ACCEPTED, REJECTED or SUPERSEDED. A version-1 row (a shelf domain and topic) still
+status is PENDING, ACCEPTED, REJECTED or SUPERSEDED. A REJECTED row may carry `asked_again: true`: the Owner
+asked again for that source, so the rejection no longer keeps it out of organise runs. A version-1 row (a shelf domain and topic) still
 loads; it is never listed and never accepted.
 
 Nothing here edits an original, and nothing here accepts on its own.
@@ -141,8 +142,26 @@ class LibraryReorg:
         return [row for row in self._current().values()
                 if row.get("status") == PENDING and row.get("v") == PROPOSAL_VERSION and row.get("source_id") not in gone]
 
-    def _rejected(self, source_id: str) -> list[dict[str, Any]]:
-        return [r for r in self._current().values() if r.get("source_id") == source_id and r.get("status") == REJECTED]
+    def _rejected(self) -> list[dict[str, Any]]:
+        """Version-2 rejections that still keep their source out of organise runs."""
+        return [r for r in self._current().values() if r.get("v") == PROPOSAL_VERSION and r.get("status") == REJECTED
+                and not r.get("asked_again") and r.get("source_id")]
+
+    def excluded(self) -> set[str]:
+        """Sources the Owner rejected a suggestion for: later organise runs leave them out. A new revision has its
+        own id, so changed content comes back on its own; ask_again brings back one source by hand."""
+        return {str(r["source_id"]) for r in self._rejected()}
+
+    def ask_again(self, source_id: str) -> dict[str, Any]:
+        """The Owner asks again for one rejected source: the next organise run includes it, and the same suggestion
+        may come back. The rejected rows stay (append-only); each gets a later row with asked_again."""
+        with self._lock:
+            rows = [r for r in self._rejected() if r["source_id"] == source_id]
+            if not rows:
+                raise ReorgError("not_rejected", 404)
+            for row in rows:
+                self._append({**row, "asked_again": True, "at": _now()})
+            return {"source_id": source_id, "cleared": len(rows)}
 
     def regions(self) -> dict[str, str]:
         """The active regions shown to the model: id -> display name, in creation order."""
@@ -152,11 +171,11 @@ class LibraryReorg:
 
     def catalogue(self, ids: Optional[list[str]] = None) -> list[dict[str, Any]]:
         """One organise run: at most MAX_CATALOGUE sources. Sources never asked about come first, then unplaced
-        ones. A source the Owner placed never enters, and neither does one with a pending suggestion, so pressing
-        organise again covers only the rest; sources already asked (rejected, refused, left out) go last, so they
-        never hold back sources that were not sent yet.
-        With `ids`: today's rows for those sources (a batch of a run), Owner-placed ones left out."""
-        owner = self.library.region_index().owner_placement
+        ones. A source the Owner placed never enters, nor one with a pending suggestion, nor one whose suggestion the
+        Owner rejected (excluded), so pressing organise again covers only the rest; sources already asked (refused,
+        left out) go last, so they never hold back sources that were not sent yet.
+        With `ids`: today's rows for those sources (a batch of a run), Owner-placed and excluded ones left out."""
+        owner = set(self.library.region_index().owner_placement) | self.excluded()
         if ids is None:
             waiting = {row["source_id"] for row in self.pending()}
             asked = self.asked()
@@ -236,10 +255,12 @@ class LibraryReorg:
         ids = [row["id"] for row in rows]
         provider, model = self.route()
         batches = len(self.batches(ids))
+        excluded = self.excluded()
         # ADR-087: the consent is for this provider, any model in this chain.
         return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
                 "purpose": PURPOSE, "provider": provider, "model": model, "chain": self.chain(provider),
                 "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids),
+                "excluded_ids": [item["id"] for item in self.library.list_sources() if item["id"] in excluded],
                 "batch_size": BATCH_SIZE, "batches": batches, "retries_per_batch": RETRIES_PER_BATCH,
                 "max_calls": batches * (1 + RETRIES_PER_BATCH)}
 
@@ -284,7 +305,7 @@ class LibraryReorg:
         names = self._names(regions)
         counts = {"catalogue": len(rows), "unknown_id": 0, "unknown_region": 0, "region_full": 0,
                   "region_rejected": 0, "ambiguous_name": 0, "unclear_name": 0,
-                  "too_long": 0, "unchanged": 0, "repeat": 0, "rejected_before": 0, "no_fit": 0}
+                  "too_long": 0, "unchanged": 0, "repeat": 0, "no_fit": 0}
         request_id = f"reorg_{uuid4().hex[:12]}"
         # Normalized new names that already take a slot: pending suggestions (earlier batches and runs) and this
         # answer's own. The cap rule below is unchanged; it now counts names across the whole run.
@@ -350,9 +371,6 @@ class LibraryReorg:
                     continue
                 target = {"region_id": region_id or None, "region_name": regions.get(region_id),
                           "new_region": new_region or None, "title": title}
-                if any(r.get("to") == target for r in self._rejected(sid)):
-                    counts["rejected_before"] += 1
-                    continue
                 seen.add(sid)
                 if new_region:
                     new_names.add(normalize_label(new_region))

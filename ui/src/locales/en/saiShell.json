@@ -662,7 +662,10 @@
       "newRegion": "New region: {{name}}",
       "noFit": "No region fits. It stays unplaced.",
       "accepted": "Accepted",
-      "skipped": "Skipped"
+      "skipped": "Skipped",
+      "excluded_one": "You skipped the suggestion for {{count}} source · later organize runs leave it out",
+      "excluded_other": "You skipped the suggestions for {{count}} sources · later organize runs leave them out",
+      "askAgain": "Suggest a region again"
     },
     "ver": {
       "why": {

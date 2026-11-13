@@ -698,10 +698,17 @@ export interface ReorgPreview {
   retries_per_batch: number
   /** The most model calls this run may make: batches x (1 + retries_per_batch). The grant is made for exactly this. */
   max_calls: number
+  /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
+  excluded_ids?: string[]
 }
 
 export async function runtimeLibraryReorgPreview(): Promise<ReorgPreview> {
   return fetchJson<ReorgPreview>('/v1/library/reorganize/preview')
+}
+
+/** The next organise run includes this rejected source again. */
+export async function runtimeLibraryAskAgain(sourceId: string): Promise<void> {
+  await fetchJson('/v1/library/reorganize/ask-again', { method: 'POST', body: JSON.stringify({ source_id: sourceId }) })
 }
 
 /** ADR-087: the consent names the purpose, the provider, its model chain and the exact source set. */
