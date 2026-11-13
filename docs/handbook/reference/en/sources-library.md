@@ -14,7 +14,7 @@ Library design therefore covers the full information lifecycle. Classification, 
 | --- | --- | --- |
 | Capture | How can different formats enter without losing context? | Originals, provenance and intake context |
 | Understand | What does a document say, and what are its concepts, arguments and reasons? | Summaries, concepts, claims and their basis |
-| Classify | Where does material belong, and how can it be identified? | Useful shelves, names and codes |
+| Classify | Where does material belong, and how can it be identified? | Useful placements, names and codes |
 | Connect | Which documents, topics and knowledge relate to it? | Topic links, supporting or conflicting relationships, traceable citations |
 | Govern | Which version applies, who may use it, and how should it be retained? | Version history, permission boundaries and retention rules |
 | Retrieve | How can material be found and used to answer a question? | Discoverable documents, relevant passages and checkable answers |
@@ -28,7 +28,7 @@ These are not seven standalone features for a person to operate one by one. They
 library
 ```
 
-The person imports PDFs, HTML or a Collection. Sai takes on understanding, classification and connection to produce an organized intelligent library. The result exposes shelves, documents, topics, evidence and knowledge relationships rather than a sequence of processing gates the person must advance manually.
+The person imports PDFs, HTML or a Collection. Sai takes on understanding, classification and connection to produce an organized intelligent library. The result exposes placements, documents, topics, evidence and knowledge relationships rather than a sequence of processing gates the person must advance manually.
 
 **Govern spans the entire flow.** Its separate card makes that responsibility visible; consent, version and provenance checks do not begin only when processing reaches that card.
 
@@ -38,7 +38,7 @@ The person imports PDFs, HTML or a Collection. Sai takes on understanding, class
 
 The intended interaction is to supply material and grant appropriate permission, then let Sai advance the work. When intervention is needed, the person can understand the reason, review suggestions or correct the result. They should not have to rename, shelve and tag every document or connect every processing step themselves.
 
-Shelves can follow topics, with codes helping identification and location. Changes to display names or shelves should preserve originals and keep old names searchable. Sai must not override a location the person has chosen.
+Placements can follow topics, with codes helping identification and location. Changes to display names or placements should preserve originals and keep old names searchable. Sai must not override a location the person has chosen.
 
 Autonomy operates within the permission granted. Continuing work needs visible progress, preserved completed results, and handling for interruption, failure, cancellation and recovery. A system is not reliable merely because one uninterrupted attempt succeeds.
 
@@ -58,9 +58,9 @@ The diagram describes the intended integrated experience, not a claim that every
 
 | Capability | Status |
 | --- | --- |
-| Intake, shelves, source pages, search, aliases, summaries | Built; the Owner has not yet accepted it on real data |
-| Sai proposes shelves, display names and codes, and you approve them | Built; every model call needs your consent first. You agree to one service and the models in its chain, which the consent screen lists. Nothing goes to another service. When a new shelf is past the limit or no code is left, the proposal is not dropped: it becomes a move into the nearest existing shelf, and its text says "merged into X, originally Y". Only the domain name is compared, never the topic, and a word every shelf carries (such as "basics") does not count; you can rename or move it back with the existing actions. With no close shelf, the proposal is marked "needs a shelf": it is never applied and never put on an unrelated shelf. The limit itself stays. A shelf you placed is never moved or emptied; real-model proposal quality is not yet accepted |
-| Domains that growth creates | Built; after a source is activated, Sai first looks for an existing domain. A close name puts the item into that domain: the same concept, or every main word of the name shared, with at least two shared words. One shared word (such as "learning" or "management") is not close, so Machine Learning and Language Learning are two domains. When in doubt, Sai does not merge. Only when nothing is close does Sai create a new domain. When there are already 8 domains, neither growth nor a conversation creates one: the item is marked "needs a shelf", its source stays unclassified, and it forms once a slot frees. A domain you rejected never takes new items. A confirmed domain only gains support: its name stays and it is never merged. The match uses no model and no embeddings |
+| Intake, placements, source pages, search, aliases, summaries | Built; the Owner has not yet accepted it on real data |
+| Sai proposes placements, display names and codes, and you approve them | Built; every model call needs your consent first. You agree to one service and the models in its chain, which the consent screen lists. Nothing goes to another service. When a new region is past the limit or no code is left, the proposal is not dropped: it becomes a move into the nearest existing region, and its text says "merged into X, originally Y". Only the domain name is compared, never the topic, and a word every region carries (such as "basics") does not count; you can rename or move it back with the existing actions. With no close region, the proposal is marked "needs a region": it is never applied and never put in an unrelated region. The limit itself stays. A placement you made is never moved or emptied; real-model proposal quality is not yet accepted |
+| Domains that growth creates | Built; after a source is activated, Sai first looks for an existing domain. A close name puts the item into that domain: the same concept, or every main word of the name shared, with at least two shared words. One shared word (such as "learning" or "management") is not close, so Machine Learning and Language Learning are two domains. When in doubt, Sai does not merge. Only when nothing is close does Sai create a new domain. When there are already 8 domains, neither growth nor a conversation creates one: the item is marked "needs a region", its source stays unclassified, and it forms once a slot frees. A domain you rejected never takes new items. A confirmed domain only gains support: its name stays and it is never merged. The match uses no model and no embeddings |
 | Importing the same file again | Built; it counts as one source, never as a second independent witness |
 | Which sources count as independent | Built; one document is one independent source, and its versions and exact copies count as that one source; a folder never counts, so two different documents in one folder are two sources; a same-author translation should count as the original, but Sai cannot tell one yet |
 | Organizing as reliable long-running work | Built; the authorization expires, the work can be cancelled and retried, and it resumes after a restart; a request with an unknown outcome is never resent automatically; real-model timing and cost are not yet measured |

@@ -15,6 +15,7 @@
 | **檔案庫** | Archive | `library` | 圖書館 | 原件清單。可以匯入、閱讀、刪除、匯出。Sai 不改動原件 |
 | **星圖** | Star map | 畫面 `city`，資料 `universe` | 知識宇宙、3D 知識宇宙、宇宙、星系、知識星系、星群 | 畫出 Sai 產出的東西：區域、概念與連結 |
 | **區域** | Region | `DomainCandidate`、`dom_`，畫面 `district` | 領域、主題（指分類層時）、書架 | 唯一的分類。由 Sai 長出來，是連結密集處的鄰里。檔案庫與星圖共用 |
+| **歸屬** | Placement | `DomainPlacement` | 架位 | 一份來源或一個概念屬於哪個區域。改變歸屬的動作是「移到區域」（Move to region；停用：移架） |
 | **主區域** | Primary region | 讀取時推導，不儲存 | 無 | 一份來源在檔案庫與匯出中歸入的那一個區域 |
 | **來源** | Source | `source` | 無 | 匯入的一份原件 |
 | **來源資料夾** | Source folder | 來源的相對路徑 | 無 | 原件匯入時的相對資料夾。它是原件的事實，不是分類 |
@@ -37,6 +38,7 @@
 - 範圍「全部」：掃 `ui/src/locales` 的翻譯文字、`ui/src` 的程式檔（`.ts`、`.tsx`、`.js`、`.jsx`、`.html`、`.css`，整個檔案逐行掃，註解也算；測試檔、`ui/src/test` 與 `ui/src/generated` 除外），以及 `docs/handbook`（含 `reference/`；這一頁除外）。
 - 範圍「翻譯檔與程式字串」：掃 `ui/src/locales` 的翻譯文字，以及 `ui/src` 程式檔裡用引號包起來的字串（同一行內的 `'…'`、`"…"`、`` `…` ``；註解與識別字不算）。程式字串裡的英文名詞分大小寫，所以 `'library'` 這類路由與 key 不算。這些詞也有一般語意，所以另有一張允許清單。手冊不掃，因為手冊裡的「脈絡」多半在講個人脈絡。
 - 範圍「翻譯檔」：只掃 `ui/src/locales` 的翻譯文字。
+- 範圍「翻譯檔與手冊」：掃 `ui/src/locales` 的翻譯文字與 `docs/handbook`（這一頁除外）。不掃 `ui/src` 的程式，因為程式裡的 `shelves` 多半是欄位與檔名。
 - 不掃歷史紀錄：`docs/source/LOG.jsonl`、`docs/reports`、`docs/source/decisions`、`docs/legacy`。
 - 英文名詞比對整個字；翻譯檔與手冊不分大小寫。同一行有較長的停用名詞時，只報較長的那個。
 
@@ -51,6 +53,8 @@
 | 星群 | 區域 | 全部 |
 | 書架 | 區域 | 全部 |
 | 待歸架 | 未歸屬 | 全部 |
+| 架位 | 歸屬 | 全部 |
+| 移架 | 移到區域 | 全部 |
 | 未分類 | 未歸屬 | 全部 |
 | 還沒提煉 | 待提煉 | 全部 |
 | 整編 | 提煉 | 全部 |
@@ -69,8 +73,8 @@
 | Domains | Region | 翻譯檔 |
 | Topic | Region | 翻譯檔 |
 | Topics | Region | 翻譯檔 |
-| Shelf | Region | 翻譯檔 |
-| Shelves | Region | 翻譯檔 |
+| Shelf | Region | 翻譯檔與手冊 |
+| Shelves | Region | 翻譯檔與手冊 |
 | Library | Archive | 翻譯檔與程式字串 |
 
 ## 允許清單
@@ -85,6 +89,7 @@
 | 多次聊到同一個主題 | 一般語意：聊天時反覆談到的事 |
 | such as a recurring topic | 一般語意：聊天時反覆談到的事 |
 | 個人脈絡 | 「脈絡」只用在這個詞裡 |
+| （shelves、codes） | 資料安全頁列出的儲存檔名，不是介面名詞 |
 
 手冊裡的「跨領域」是一般語意，指不同的知識範圍；它不是分類。分類只有區域。
 

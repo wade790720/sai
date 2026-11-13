@@ -17,6 +17,7 @@ UI_SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".html", ".css"}
 SCOPE_ALL = "全部"
 SCOPE_LOCALES = "翻譯檔"
 SCOPE_STRINGS = "翻譯檔與程式字串"
+SCOPE_LOCALES_HANDBOOK = "翻譯檔與手冊"
 # One key per line in the locale files; only the value after `"key": ` is text a person sees.
 JSON_VALUE = re.compile(r'^\s*"[^"]*"\s*:\s*(.*)$')
 PLACEHOLDER = re.compile(r"\{\{[^}]*\}\}")
@@ -86,13 +87,14 @@ def _ui_source_files():
 
 def test_glossary_has_the_retired_terms_list():
     terms = retired_terms()
-    assert {"圖書館", "領域", "主題", "星系"} <= {t for t, _, _ in terms}
-    assert {s for _, _, s in terms} == {SCOPE_ALL, SCOPE_LOCALES, SCOPE_STRINGS}
+    assert {"圖書館", "領域", "主題", "星系", "架位", "移架"} <= {t for t, _, _ in terms}
+    assert {s for _, _, s in terms} == {SCOPE_ALL, SCOPE_LOCALES, SCOPE_STRINGS, SCOPE_LOCALES_HANDBOOK}
 
 
 def test_no_retired_terms_in_ui_or_handbook():
     terms, allowed = retired_terms(), allowed_phrases()
     everywhere = [t for t in terms if t[2] == SCOPE_ALL]
+    in_handbook = [t for t in terms if t[2] in (SCOPE_ALL, SCOPE_LOCALES_HANDBOOK)]
     in_strings = [t for t in terms if t[2] == SCOPE_STRINGS]
     found: list[str] = []
     for p in sorted(LOCALES.rglob("*.json")):
@@ -102,7 +104,7 @@ def test_no_retired_terms_in_ui_or_handbook():
         found += scan(p, in_strings, allowed, strings_only=True)
     for p in sorted(HANDBOOK.rglob("*")):
         if p.is_file() and p != GLOSSARY and p.suffix in {".md", ".yaml", ".yml"}:
-            found += scan(p, everywhere, allowed)
+            found += scan(p, in_handbook, allowed)
     assert not found, "停用名詞仍在使用（名詞表：docs/handbook/glossary.md）：\n" + "\n".join(found)
 
 

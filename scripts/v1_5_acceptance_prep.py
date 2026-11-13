@@ -475,9 +475,9 @@ def write_report(path: Path, result: dict[str, Any]) -> None:
         ]
 
     lines += [
-        "### 5. 架位不被改回",
+        "### 5. 歸屬不被改回",
         "",
-        f"- 整理前 Owner 架位：{shelf['owner_before_count']} 筆",
+        f"- 整理前 Owner 歸屬：{shelf['owner_before_count']} 筆",
         f"- 整理後仍在原位：{shelf['still_in_place']} / {shelf['owner_before_count']}",
         f"- 被改動：{len(shelf['moved'])}",
         "- 怎麼算：整理前快照 `by=owner` 的 (source_id → domain, topic)；跑完 classify（reorganize + accept-all）後再讀 shelves.jsonl，owner 列的 domain/topic 必須相同。",
