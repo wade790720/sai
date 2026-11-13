@@ -62,16 +62,42 @@ for (const text of ['- >     code', '- >	x', '1. >	quote', '* >	- a', '- >		deep
   inject(text)
 }
 
-// Linear time: a generous bound on 200 KB pathological inputs (same set as the runtime test).
-const N = 200_000
-const pathological = {
-  'distinct unmatched tick runs': Array.from({ length: 629 }, (_, k) => '`'.repeat(k + 1) + 'a').join(''),
-  'marks on one line': '[1]'.repeat(N / 3),
-  'repeated list markers': '1. '.repeat(N / 3) + '`x[1]`',
+// Linear time, judged by growth (tests/timing.py on the runtime side): 8x the input must cost far under the
+// ~64x a quadratic scan costs. Wall clock (performance.now): process.cpuUsage moves in ~16 ms steps on Windows and
+// read 0 for short batches. Each batch runs at least ~100 ms (the large input 1/8 as many calls); small and large
+// batches interleave, so a load spike hits both, and the best batch of each counts. At least 3 rounds; up to 7
+// while the ratio is still over the limit. Counting work instead does not fit: most of it is inside regex matchAll.
+const LINEAR_8X = 24
+function growth(fn, small, large) {
+  let calls = 1
+  let ms = 0
+  for (;;) {
+    const t0 = performance.now()
+    for (let c = 0; c < calls; c++) fn(small)
+    ms = performance.now() - t0
+    if (ms >= 25) break
+    calls *= 2
+  }
+  calls = Math.ceil((calls * 100) / ms)
+  const runs = [[small, calls], [large, Math.ceil(calls / 8)]]
+  const best = [Infinity, Infinity]
+  for (let r = 0; r < 7 && (r < 3 || best[1] / best[0] >= LINEAR_8X); r++) {
+    for (const [k, [arg, n]] of runs.entries()) {
+      const t0 = performance.now()
+      for (let c = 0; c < n; c++) fn(arg)
+      best[k] = Math.min(best[k], (performance.now() - t0) / n)
+    }
+  }
+  return { ratio: best[1] / best[0], small: best[0], large: best[1] }
+}
+const pathological = (N) => ({
+  'distinct unmatched tick runs': Array.from({ length: Math.floor(Math.sqrt(2 * N)) + 1 }, (_, k) => '`'.repeat(k + 1) + 'a').join(''),
+  'marks on one line': '[1]'.repeat(Math.floor(N / 3)),
+  'repeated list markers': '1. '.repeat(Math.floor(N / 3)) + '`x[1]`',
   'repeated bullet markers': '- '.repeat(N / 2) + '`x[1]`', // PR #5 review: per-marker thematic-break scan
   'mixed bullet markers': '- * '.repeat(N / 4) + '`x[1]`',
   'space run': ' '.repeat(N) + 'x',
-  'unclosed tick per line': '`a\n'.repeat(N / 3),
+  'unclosed tick per line': '`a\n'.repeat(Math.floor(N / 3)),
   fences: '```\n'.repeat(N / 4),
   'quoted lines': '> a [1]\n'.repeat(N / 8),
   'line-start leaks': '[SOURCE | x]    y\n'.repeat(Math.floor(N / 18)),
@@ -79,23 +105,21 @@ const pathological = {
   'unclosed leaks holding [1]': '[SOURCE | a [1] '.repeat(N / 16),
   'one closer after many openers': '[SOURCE | a '.repeat(Math.floor(N / 12)) + ']',
   'unclosed leaks with inner opens, one closer': '[SOURCE | a [x '.repeat(Math.floor(N / 15)) + ']',
-}
-for (const [name, text] of Object.entries(pathological)) {
-  assert.ok(text.length >= 190_000, name)
-  const t0 = performance.now()
-  inject(text)
-  const ms = performance.now() - t0
-  assert.ok(ms < 500, `${name}: ${ms.toFixed(0)} ms`)
+})
+const smallSet = pathological(25_000)
+for (const [name, text] of Object.entries(pathological(200_000))) {
+  assert.ok(text.length >= 190_000 && text.length >= 7 * smallSet[name].length, name)
+  const g = growth(inject, smallSet[name], text)
+  assert.ok(g.ratio < LINEAR_8X, `${name}: ${g.small.toFixed(1)} -> ${g.large.toFixed(1)} ms (x${g.ratio.toFixed(1)})`)
 }
 
 // RC1: push(...x) threw RangeError at ~125k inline spans. 1 MB, 250k spans: no throw, linear.
 {
   const big = '`a` '.repeat(250_000)
-  const t0 = performance.now()
   assert.equal(codeSpans(big).length, 250_000)
   assert.equal(inject(big), big)
-  const ms = performance.now() - t0
-  assert.ok(ms < 2000, `1 MB inline spans: ${ms.toFixed(0)} ms`)
+  const g = growth(inject, '`a` '.repeat(31_250), big)
+  assert.ok(g.ratio < LINEAR_8X, `1 MB inline spans: ${g.small.toFixed(1)} -> ${g.large.toFixed(1)} ms (x${g.ratio.toFixed(1)})`)
 }
 
 const J = '\u2060'

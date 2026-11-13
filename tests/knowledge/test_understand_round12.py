@@ -7,13 +7,13 @@ import itertools
 import json
 import random
 import re
-import time
 from types import SimpleNamespace
 
 import pytest
 
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
+from tests.timing import clock
 
 
 def _seg(text):
@@ -161,10 +161,10 @@ def _run(tmp_path, size):
                                    text=json.dumps({"concepts": concepts, "claims": claims}))
 
     (tmp_path / str(size)).mkdir()
-    start = time.perf_counter()
+    start = clock()  # CPU time of this process: other processes on a busy machine do not count
     result = understand.extract(_library(tmp_path / str(size), segs), Router(), "src", provider="mock", force=True)
     assert result["ok"]
-    return time.perf_counter() - start
+    return clock() - start
 
 
 def test_400k_characters_grow_near_linearly(tmp_path):

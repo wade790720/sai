@@ -7,14 +7,14 @@ Mock routers only.
 from __future__ import annotations
 
 import json
-import time
 
 import pytest
 
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
 from tests.knowledge.test_long_document_understanding import _long_source
-from tests.knowledge.test_understand_round5 import PARAPHRASES, _mapper
+from tests.knowledge.test_understand_round5 import PARAPHRASES, _fresh, _mapper
+from tests.timing import LINEAR_8X, best_of, growth
 
 
 def _claim(cid, text):
@@ -123,17 +123,51 @@ def test_the_same_number_text_or_no_numbers_may_merge():
     assert not numbers.values_equal("The house starter.", "Fed every 12 hours.")
 
 
-def test_800_same_name_concepts_merge_check_is_fast():
-    concepts = [_concept(f"w{i // 8}.k{i % 8 + 1}", f"Fed every {i} hours, " + "x " * 180, name="Starter")
-                for i in range(800)]
-    start = time.perf_counter()
+def _merge(concepts, fits):
     merged = []
     for c in concepts:
         keep = next((m for m in merged if understand._norm_name(m["name"]) == understand._norm_name(c["name"])
-                     and understand._concepts_fit(m, c)), None)
+                     and fits(m, c)), None)
         if keep is None:
             merged.append(c)
-    assert time.perf_counter() - start < 2 and len(merged) == 800
+    return merged
+
+
+def _starters(n):
+    return [_concept(f"w{i // 8}.k{i % 8 + 1}", f"Fed every {i} hours, " + "x " * 180, name="Starter")
+            for i in range(n)]
+
+
+def test_800_same_name_concepts_merge_check_is_fast(monkeypatch):
+    # 319,600 pair checks stay fast because each text is read once (cached). Count the reads, not the seconds:
+    # a busy machine does not change the count, and a lost cache multiplies it by ~800.
+    from sai.cognition import grounding
+
+    concepts = _starters(800)
+    for cached in (numbers._analyse, numbers._spans, understand._norm_name):
+        cached.cache_clear()
+    texts = len({c["name"] for c in concepts} | {c["definition"] for c in concepts})
+    reads = {"scan": 0, "normalize": 0}
+
+    def counted(name, fn):
+        def wrapper(*a, **k):
+            reads[name] += 1
+            # Fail at the first read too many: a lost cache would otherwise run for many minutes first.
+            assert reads[name] <= texts, f"{name} read more than {texts} texts: the cache is lost"
+            return fn(*a, **k)
+        return wrapper
+
+    monkeypatch.setattr(numbers, "_scan", counted("scan", numbers._scan))
+    monkeypatch.setattr(grounding, "normalize", counted("normalize", grounding.normalize))
+    assert len(_merge(concepts, understand._concepts_fit)) == 800
+
+
+def test_a_merge_pair_check_costs_a_few_cache_lookups():
+    # The cost of one pair check, measured against the same loop with a check that does nothing. Both run in
+    # this process on CPU time, interleaved, so machine load cancels out; a slower pair check does not.
+    concepts = _starters(400)
+    real, empty = best_of(lambda fits: _merge(concepts, fits), understand._concepts_fit, lambda m, c: m is c)
+    assert real < 10 * empty, f"pair check {real:.3f}s, empty check {empty:.3f}s (x{real / empty:.1f})"
 
 
 # -- odd input never raises; long input stays linear ----------------------------------------------------
@@ -150,9 +184,8 @@ def test_odd_text_never_raises(text):
 @pytest.mark.parametrize("text", ["一" * 200_000, "1-" * 100_000, "one " * 50_000, "百分之" * 60_000,
                                   "第 " * 100_000, ("1" + " " * 300) * 600], ids=lambda t: str(len(t)))
 def test_long_text_stays_linear(text):
-    start = time.perf_counter()
-    numbers.tokens(text)
-    assert time.perf_counter() - start < 2
+    ratio, small, large = growth(_fresh(numbers.tokens), text[:len(text) // 8], text)
+    assert ratio < LINEAR_8X, f"{small:.3f}s -> {large:.3f}s (x{ratio:.1f})"
 
 
 def test_a_long_numeral_definition_never_raises(tmp_path):

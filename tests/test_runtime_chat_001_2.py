@@ -28,6 +28,7 @@ from sai.runtime.schema import SaiRequest
 from tests.isolation import FakeVision, isolated_core
 from tests.test_runtime_chat_003b import PAGES, make_pdf, up
 from tests.test_runtime_chat_003c import image
+from tests.timing import LINEAR_8X, growth
 
 
 class Turns:
@@ -203,24 +204,14 @@ def _pathological(n: int = 200_000) -> dict[str, str]:
 def test_scanner_and_cleanup_are_linear(name):
     """Verifier round 2: 80 KB took 5 s. RC2: a fixed wall-clock bound flaked
     under full-suite load and, loosened, missed a real quadratic (base: 2.96 s
-    at 200 KB). So compare growth instead: 4x the input must cost well under
-    the 16x a quadratic scan costs (best of 3 runs each, which damps load)."""
-    import time
-
-    def best(fn, text):
-        runs = []
-        for _ in range(3):
-            t0 = time.perf_counter()
-            fn(text)
-            runs.append(time.perf_counter() - t0)
-        return min(runs)
-
-    small, large = _pathological(50_000)[name], _pathological(200_000)[name]
-    assert len(large) >= 190_000 and len(large) >= 3.5 * len(small)
+    at 200 KB). So compare growth instead: 8x the input must cost well under
+    the 64x a quadratic scan costs (tests/timing.py: best of 3 interleaved runs,
+    CPU time of this process)."""
+    small, large = _pathological(25_000)[name], _pathological(200_000)[name]
+    assert len(large) >= 190_000 and len(large) >= 7 * len(small)
     for label, fn in (("code_spans", code_spans), ("finalize_citations", lambda t: finalize_citations(t, CATALOG))):
-        t_small, t_large = best(fn, small), best(fn, large)
-        ratio = t_large / max(t_small, 1e-3)  # sub-millisecond runs are noise, not growth
-        assert ratio < 9.0, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
+        ratio, t_small, t_large = growth(fn, small, large)
+        assert ratio < LINEAR_8X, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
         assert t_large < 20.0, f"{label} {t_large:.2f}s"  # backstop only
 
 
@@ -246,31 +237,17 @@ def test_one_megabyte_of_inline_spans_does_not_fail():
     TEST-TIMING-FLAKY-001: the old wall-clock caps (2.5s / 10s) failed when the
     machine was busy, including on the baseline. Loosening those caps is how a
     real quadratic was missed before. The bound that stays is the one in
-    test_scanner_and_cleanup_are_linear: 4x the input must cost under 9x.
-    Best of 3 damps load. No absolute second cap."""
-    import time
-
-    def best(fn, text):
-        runs = []
-        value = None
-        for _ in range(3):
-            t0 = time.perf_counter()
-            value = fn(text)
-            runs.append(time.perf_counter() - t0)
-        return min(runs), value
-
-    small, large = "`a` " * 62_500, "`a` " * 250_000
-    assert len(large) == 1_000_000 and len(large) >= 3.5 * len(small)
+    test_scanner_and_cleanup_are_linear: 8x the input must cost under 24x.
+    Best of 3 interleaved runs damps load. No absolute second cap."""
+    small, large = "`a` " * 31_250, "`a` " * 250_000
+    assert len(large) == 1_000_000 and len(large) >= 7 * len(small)
     measured = {}
     for label, fn in (
         ("code_spans", code_spans),
         ("finalize_citations", lambda t: finalize_citations(t, CATALOG)),
     ):
-        t_small, _ = best(fn, small)
-        t_large, value = best(fn, large)
-        ratio = t_large / max(t_small, 1e-3)
-        assert ratio < 9.0, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
-        measured[label] = value
+        ratio, t_small, t_large = growth(lambda t: measured.__setitem__(label, fn(t)), small, large)
+        assert ratio < LINEAR_8X, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
     spans = measured["code_spans"]
     shown = measured["finalize_citations"][0]
     assert len(spans) == 250_000 and shown == large.strip()

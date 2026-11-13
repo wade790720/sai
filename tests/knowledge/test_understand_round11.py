@@ -4,13 +4,13 @@ linear pair and quote steps, and the concept merge ruling. The ninth verifier's 
 from __future__ import annotations
 
 import json
-import time
 from types import SimpleNamespace
 
 import pytest
 
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
+from tests.timing import LINEAR_8X, growth
 
 
 def _seg(text):
@@ -127,25 +127,34 @@ def _claims(n):
 
 
 def test_candidate_pairs_grows_near_linearly():
-    concepts = [{"name": f"Batch {i}"} for i in range(400)]
-    start = time.perf_counter()
-    understand.candidate_pairs(_claims(400), concepts[:100])
-    small = time.perf_counter() - start
-    start = time.perf_counter()
-    understand.candidate_pairs(_claims(1600), concepts)
-    big = time.perf_counter() - start
-    assert big < 8 * small + 1.0
+    concepts = [{"name": f"Batch {i}"} for i in range(800)]
+    ratio, small, big = growth(lambda args: understand.candidate_pairs(*args),
+                               (_claims(400), concepts[:100]), (_claims(3200), concepts))
+    assert ratio < LINEAR_8X, f"{small:.3f}s -> {big:.3f}s (x{ratio:.1f})"
 
 
-def test_200k_characters_with_wrong_segment_quotes_stay_fast(tmp_path):
+def test_200k_characters_with_wrong_segment_quotes_stay_fast(tmp_path, monkeypatch):
+    from sai.cognition import grounding
+
     sentence = "Batch {i} rested 1{j} hours at 2{k} C and used 3,{i:03d} g of flour with seventy-two jars. "
     text = "".join(sentence.format(i=i, j=i % 10, k=i % 7) for i in range(2300))[:200_000]
     segs = [{"id": f"segment.{n:04d}", "text": text[p:p + 480], "page": 1 + n // 10, "heading": f"Ch {n // 40}"}
             for n, p in enumerate(range(0, len(text), 480))]
     by_id = {s["id"]: s for s in segs}
-    start = time.perf_counter()
+    # The fallback stays linear because each segment is normalized once per run (cached). Count normalize
+    # calls, not seconds: a busy machine does not change the count, and a lost cache multiplies it by ~2000.
+    understand._located.cache_clear()
+    calls = [0]
+    real = grounding.normalize
+
+    def counted(text):
+        calls[0] += 1
+        return real(text)
+
+    monkeypatch.setattr(grounding, "normalize", counted)
     for n in range(2000):
         body = segs[(n * 7) % len(segs)]["text"]
         quote = body[(n * 37) % 300:(n * 37) % 300 + 60]
         understand._cite(quote, "segment.9999", quote, by_id)  # a wrong segment: the fallback searches them all
-    assert time.perf_counter() - start < 30
+    # _located normalizes a segment one character at a time; each quote is normalized at most 3 times.
+    assert calls[0] <= len(text) + 3 * 2000, calls[0]

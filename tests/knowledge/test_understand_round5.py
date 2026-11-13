@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +10,16 @@ import pytest
 from sai.runtime import understand
 from sai.runtime import understand_numbers as numbers
 from tests.knowledge.test_long_document_understanding import LINE, Router, _long_source
+from tests.timing import LINEAR_8X, growth
+
+
+def _fresh(fn):
+    """fn with the number reader's caches emptied first, so every timed run reads the text."""
+    def run(text):
+        numbers._analyse.cache_clear()
+        numbers._spans.cache_clear()
+        return fn(text)
+    return run
 
 
 def _mapper(fn):
@@ -80,9 +89,9 @@ def test_a_deeply_nested_answer_is_bad_and_never_raises(tmp_path, answer):
 # -- 5. parser speed stays bounded ------------------------------------------------------------------------
 
 def test_long_numeral_runs_stay_fast():
-    start = time.perf_counter()
-    numbers.quantities("一二三四五六七八九十百千萬" * 20000)
-    assert time.perf_counter() - start < 2
+    text = "一二三四五六七八九十百千萬" * 20000
+    ratio, small, large = growth(_fresh(numbers.quantities), text[:len(text) // 8], text)
+    assert ratio < LINEAR_8X, f"{small:.3f}s -> {large:.3f}s (x{ratio:.1f})"
 
 
 # -- 6. the consent names the call count ----------------------------------------------------------------
