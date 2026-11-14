@@ -541,7 +541,8 @@ export interface RefinedDocument {
   ok?: boolean
   partial?: boolean
   /** skipped: no draft was made (clear structure); the reply then carries rule and outline only. */
-  mode?: 'rebuild' | 'skipped'
+  /** as_is: 「不需提煉」, the source as it is, no model call. */
+  mode?: 'rebuild' | 'skipped' | 'as_is'
   rule?: RefinePreview['rule']
   outline?: RefineOutlineItem[]
   key_points?: RefinedParagraph[]
@@ -584,6 +585,26 @@ export async function runtimeLibraryRefine(id: string, preview: RefinePreview, o
 export async function runtimeLibraryRefined(id: string): Promise<RefinedDocument> {
   const body = await fetchJson<{ refined: RefinedDocument }>(`/v1/library/refined/${encodeURIComponent(id)}`)
   return body.refined
+}
+
+export interface KeepAsIsResult {
+  marked: number
+  /** Per source: the as-is 提煉稿 id, or why it was not marked (has_refined, no_text, not_found). */
+  sources: Record<string, { ok: boolean; id: string | null; error: string | null }>
+}
+
+/** 「不需提煉」: each source becomes its own 提煉稿 as is. No model call, so no consent. */
+export async function runtimeLibraryKeepAsIs(sourceIds: string[]): Promise<KeepAsIsResult> {
+  return fetchJson<KeepAsIsResult>('/v1/library/refined/as-is', {
+    method: 'POST',
+    body: JSON.stringify({ source_ids: sourceIds }),
+  })
+}
+
+/** Hides one 提煉稿 (also the undo of 「不需提煉」). Returns the draft the source shows now, if any. */
+export async function runtimeLibraryRefinedDelete(id: string): Promise<{ refined: RefinedDocument | null }> {
+  const body = await fetchJson<{ refined: RefinedDocument | null }>(`/v1/library/refined/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  return { refined: body.refined ?? null }
 }
 
 export interface EssenceSentence {

@@ -77,33 +77,43 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
             "list_items": items, "tables": tables, "table_rows": rows}
 
 
-def runs(text: str) -> list[tuple[str, list[str]]]:
-    """The list runs and table runs of one segment text, in order: [("list" | "table", lines)].
+def run_spans(text: str) -> list[tuple[str, int, int]]:
+    """The list runs and table runs of one segment text, in order: [("list" | "table", first, end)] as line indexes of
+    the text split on newlines, end exclusive. A table span holds only its | lines; a list span may hold blank
+    lines between items.
 
     Same reading as structure_counts: a table is 2 or more | lines holding a separator row; a list is a run of
-    list-item lines with no other non-empty line between them (blank lines do not break it)."""
-    out: list[tuple[str, list[str]]] = []
-    table: list[str] = []
-    items: list[str] = []
-    for line in text.split("\n") + [""]:
+    list-item lines with no other non-empty line between them (blank lines do not break it). | lines that make no
+    table are no run."""
+    lines = text.split("\n")
+    out: list[tuple[str, int, int]] = []
+    table: list[int] = []
+    items: list[int] = []
+    for i, line in enumerate(lines + [""]):
         if TABLE_LINE.match(line):
             if items:
-                out.append(("list", items))
+                out.append(("list", items[0], items[-1] + 1))
                 items = []
-            table.append(line)
+            table.append(i)
             continue
         if table:
-            if len(table) >= 2 and any(TABLE_SEP.match(r) for r in table):
-                out.append(("table", table))
+            if len(table) >= 2 and any(TABLE_SEP.match(lines[r]) for r in table):
+                out.append(("table", table[0], table[-1] + 1))
             table = []
         if LIST_ITEM.match(line):
-            items.append(line)
+            items.append(i)
         elif line.strip() and items:
-            out.append(("list", items))
+            out.append(("list", items[0], items[-1] + 1))
             items = []
     if items:
-        out.append(("list", items))
+        out.append(("list", items[0], items[-1] + 1))
     return out
+
+
+def runs(text: str) -> list[tuple[str, list[str]]]:
+    """The list runs and table runs of one segment text, in order: [("list" | "table", lines)]. See run_spans."""
+    lines = text.split("\n")
+    return [(kind, [ln for ln in lines[a:b] if kind == "table" or LIST_ITEM.match(ln)]) for kind, a, b in run_spans(text)]
 
 
 def sections_per_1k(counts: dict[str, Any]) -> float:

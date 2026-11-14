@@ -75,7 +75,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown> } = {}) {
+function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown> } = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -106,6 +106,11 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
       }
     }
     if (url.endsWith('/region') && method === 'POST') return json(opts.moveFails ? { ok: false, error: 'region_not_found' } : { ok: true }, opts.moveFails ? 404 : 200)
+    if (url.endsWith('/v1/library/refined/as-is') && method === 'POST') {
+      const ids = ((init?.body ? JSON.parse(String(init.body)) : {}).source_ids ?? []) as string[]
+      return json({ ok: true, marked: ids.length, sources: Object.fromEntries(ids.map((id) => [id, { ok: true, id: `ref_${id}`, error: null }])) })
+    }
+    if (url.includes('/v1/library/refined/') && method === 'DELETE') return json({ ok: true, refined: null })
     if (url.includes('/v1/library/refined/')) {
       return json({
         ok: true,
@@ -121,7 +126,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
           scope: 'scope-a', sources: [{ id: 'a', content_hash: 'h1' }], mode: 'rebuild',
           ...opts.refinePreview,
         },
-        result: null,
+        result: opts.refineResult ?? null,
       })
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'POST') {
@@ -394,7 +399,7 @@ describe('region page', () => {
     const heard = vi.fn()
     window.addEventListener('sai:library', heard)
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-source-id="a"] + .lmove select')!
+    const menu = el.querySelector<HTMLSelectElement>('[data-source-id="a"] + .lacts .lmove select')!
     expect([...menu.options].map((o) => o.textContent)).toEqual(['移到區域…', '跑步'])
     await act(async () => {
       menu.value = 'dom_run'
@@ -800,5 +805,107 @@ describe('library on a language switch', () => {
     expect(stats?.textContent).toBe('3 sources2 regions1 unplaced12 citations in answers')
     expect(el.querySelector('.greet')?.textContent).toBe('Your originals are all here.')
     expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toContain('1 new source is waiting')
+  })
+})
+
+describe('提煉稿 actions and the Library layout', () => {
+  const asIs = (id: string, stale = false) => ({ ...sources.find((x) => x.id === id)!, refined: { id: `ref_${id}`, stale, as_is: true } })
+
+  it('home: each region is a heading card whose name opens its page, rows sit under it and the arrow folds them', async () => {
+    stub([])
+    const el = await draw({}, store())
+    const block = el.querySelector('[data-testid="v85-lib-region"][data-region-id="dom_sys"]')!
+    expect(block.querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    const arrow = block.querySelector<HTMLButtonElement>('[data-testid="v85-region-toggle"]')!
+    expect(arrow.getAttribute('aria-expanded')).toBe('true')
+    expect(arrow.getAttribute('aria-label')).toBe('收合或展開「系統」')
+    expect(block.querySelectorAll('[data-testid="v85-region-rows"] [data-testid="v85-source-row"]').length).toBe(2)
+    await click(arrow)
+    expect(arrow.getAttribute('aria-expanded')).toBe('false')
+    expect(block.querySelector('[data-testid="v85-region-rows"]')).toBeNull()
+    // Folding one region leaves the others open.
+    expect(el.querySelector('[data-testid="v85-lib-unplaced"] [data-testid="v85-region-rows"]')).toBeTruthy()
+  })
+
+  it('region page: a row offers 不需提煉, and the whole region is marked in one call without any model', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const heard = vi.fn()
+    window.addEventListener('sai:library', heard)
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    const bulk = el.querySelector<HTMLButtonElement>('[data-testid="v85-region-keep-as-is"]')!
+    expect(bulk.textContent).toBe('這個區域全部不需提煉（2 份）')
+    await click(el.querySelector('.lrow-line [data-testid="v85-keep-as-is"]'))
+    await click(bulk)
+    window.removeEventListener('sai:library', heard)
+    const posts = calls.filter((c) => c.method === 'POST')
+    expect(posts).toEqual([
+      { method: 'POST', url: expect.stringContaining('/v1/library/refined/as-is'), body: { source_ids: ['a'] } },
+      { method: 'POST', url: expect.stringContaining('/v1/library/refined/as-is'), body: { source_ids: ['a', 'source.ingest.run1'] } },
+    ])
+    expect(calls.some((c) => c.url.includes('/sources/') && c.url.includes('/refine'))).toBe(false)
+    expect(heard).toHaveBeenCalledTimes(2)
+    expect(el.textContent).toContain('已標記 2 份不需提煉。')
+  })
+
+  it('region page: a marked source reads 不需提煉 and can be undone; a fully marked region has no bulk button', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const marked = [asIs('a'), asIs('source.ingest.run1'), sources[2]]
+    const el = await draw({ view: 'shelf', shelf: KEY }, store({ sources: marked }))
+    expect(el.querySelector('[data-testid="v85-region-keep-as-is"]')).toBeNull()
+    expect(el.querySelector('[data-source-id="a"] small')?.textContent).toContain('不需提煉')
+    const undo = el.querySelector('[data-source-id="a"] + .lacts [data-testid="v85-keep-as-is-undo"]')
+    expect(undo?.textContent).toBe('取消「不需提煉」')
+    await click(undo)
+    expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: expect.stringContaining('/v1/library/refined/ref_a'), body: null }])
+  })
+
+  it('source page: the structure gate offers 不需提煉 next to 仍要提煉, and it sends no refine', async () => {
+    const calls: Call[] = []
+    stub(calls, { refinePreview: { mode: 'skipped', calls: 0, override_calls: 1, rule: { headings: 4, tables: 1, chars: 900 }, outline: [] } })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    const gate = el.querySelector('[data-testid="v85-refine-skip"]')!
+    expect([...gate.querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['仍要提煉', '不需提煉', '取消'])
+    expect(gate.textContent).toContain('不呼叫模型')
+    await click(gate.querySelector('[data-testid="v85-keep-as-is"]'))
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ source_ids: ['a'] }])
+    expect(el.querySelector('[data-testid="v85-refine-skip"]')).toBeNull()
+  })
+
+  it('source page: a 過時 提煉稿 offers 重新提煉 (normal consent) and 刪除 after one confirmation', async () => {
+    const calls: Call[] = []
+    stub(calls, { refineResult: { ...HEAVY, stale: true, stale_reason: 'source_changed' } })
+    const lib = store()
+    const el = await draw({ view: 'src', source: 'a' }, lib)
+    const stale = el.querySelector('[data-testid="v85-refined-stale"]')!
+    expect(stale.textContent).toContain('可能過時')
+    await click(stale.querySelector('[data-testid="v85-refined-again"]'))
+    expect(el.querySelector('[data-testid="v85-refine-consent"]')?.textContent).toContain('最多呼叫 1 次')
+    await click(stale.querySelector('[data-testid="v85-refined-remove"]'))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await click(el.querySelector('[data-testid="v85-refined-remove-yes"]'))
+    expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: expect.stringContaining('/v1/library/refined/ref_1'), body: null }])
+    expect(el.querySelector('[data-testid="v85-refined-stale"]')).toBeNull()
+    expect(lib.refresh).toHaveBeenCalled()
+  })
+
+  it('refined page: an as-is draft says so; a 過時 refine/1 draft can be deleted and the page says it is gone', async () => {
+    const calls: Call[] = []
+    stub(calls, { refined: { ...HEAVY, mode: 'as_is', provider: null, model: null, key_points: [] } })
+    let el = await draw({ view: 'refined', refined: 'ref_1' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-testid="v85-refined-as-is"]')?.textContent).toBe('這份提煉稿是原文原樣，沒有呼叫模型。')
+    expect(el.querySelector('[data-testid="v85-refined-stale"]')).toBeNull()
+    act(() => root?.unmount())
+    stub(calls, { refined: { ...HEAVY, v: 1, pipeline: 'refine/1', stale: true, body: { paragraphs: [{ text: '舊的一段。[1]', citations: [1], label: 'ok' }] } } })
+    el = await draw({ view: 'refined', refined: 'ref_1' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-testid="v85-refined-again"]')?.getAttribute('data-go')).toBe('src:a')
+    await click(el.querySelector('[data-testid="v85-refined-remove"]'))
+    await click(el.querySelector('[data-testid="v85-refined-remove-yes"]'))
+    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(1)
+    expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份提煉稿已刪除。')
   })
 })

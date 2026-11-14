@@ -6,7 +6,7 @@ import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
   runtimeLibraryAskAgain, runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs,
   runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
-  runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRename, runtimeLibraryReorgPreview,
+  runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
   type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type RefinedParagraph, type ReorgPreview,
 } from '../../../lib/runtimeApi'
@@ -83,7 +83,7 @@ function SourceRow({ s }: { s: LibrarySource }) {
           {day && ` · ${t('library.src.importedOn', { day })}`}
           {s.citation_count > 0 && ` · ${t('library.src.citedTimes', { count: s.citation_count })}`}
           {refined && !refined.stale
-            ? ` · ${t('library.src.refined')}`
+            ? ` · ${t(refined.as_is ? 'library.src.keptAsIs' : 'library.src.refined')}`
             : ` · ${t('library.src.unrefined')}`}
         </small>
       </span>
@@ -132,13 +132,96 @@ function MoveToRegion({ source, regions, onMoved }: {
   )
 }
 
-/** Source rows of one place; with `regions`, each row has 「移到區域」. */
+type RefinedFlag = LibrarySource['refined']
+
+/** 「不需提煉」 on a source with no valid 提煉稿; 「取消「不需提煉」」 on one whose valid 提煉稿 is the source as it is. No model call. */
+function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: RefinedFlag; onDone?: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const valid = refined && !refined.stale
+  if (valid && !refined.as_is) return null
+  const run = async () => {
+    setBusy(true); setFailed(false)
+    try {
+      if (valid) await runtimeLibraryRefinedDelete(refined.id)
+      else {
+        const got = await runtimeLibraryKeepAsIs([sourceId])
+        if (!got.sources[sourceId]?.ok) throw new Error(got.sources[sourceId]?.error ?? 'failed')
+      }
+      window.dispatchEvent(new Event('sai:library'))
+      onDone?.()
+    } catch { setFailed(true) } finally { setBusy(false) }
+  }
+  return (
+    <span className="lkeep">
+      <button type="button" className="opt quiet" data-testid={valid ? 'v85-keep-as-is-undo' : 'v85-keep-as-is'} disabled={busy} onClick={() => void run()}>
+        {t(valid ? 'library.src.undoKeepAsIs' : 'library.src.keepAsIs')}
+      </button>
+      {failed && <span className="lerr" role="alert">{t(valid ? 'library.src.removeRefinedFailed' : 'library.src.keepAsIsFailed')}</span>}
+    </span>
+  )
+}
+
+/** 「刪除」 a 提煉稿 after one confirmation. The server appends a tombstone; nothing is rewritten. */
+function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: RefinedDocument | null) => void }) {
+  const { t } = useTranslation('saiShell')
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const remove = async () => {
+    setBusy(true); setFailed(false)
+    try {
+      const { refined } = await runtimeLibraryRefinedDelete(id)
+      setAsking(false)
+      window.dispatchEvent(new Event('sai:library'))
+      onRemoved(refined)
+    } catch { setFailed(true) } finally { setBusy(false) }
+  }
+  if (!asking) return <button type="button" className="opt quiet" data-testid="v85-refined-remove" onClick={() => setAsking(true)}>{t('library.src.removeRefined')}</button>
+  return (
+    <span className="lkeep lask" role="group" data-testid="v85-refined-remove-confirm">
+      <span>{t('library.src.removeRefinedAsk')}</span>
+      <button type="button" className="opt" data-testid="v85-refined-remove-yes" disabled={busy} onClick={() => void remove()}>{t('library.src.removeRefinedYes')}</button>
+      <button type="button" className="opt quiet" disabled={busy} onClick={() => setAsking(false)}>{t('library.cancel')}</button>
+      {failed && <span className="lerr" role="alert">{t('library.src.removeRefinedFailed')}</span>}
+    </span>
+  )
+}
+
+/** Source rows of one place; with `regions`, each row has 「不需提煉」 and 「移到區域」. */
 function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void }) {
   return (
     <div className="lrows">
       {list.map((s) => regions
-        ? <div key={s.id} className="lrow-line"><SourceRow s={s} /><MoveToRegion source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
+        ? <div key={s.id} className="lrow-line"><SourceRow s={s} />
+          <span className="lacts"><KeepAsIs sourceId={s.id} refined={s.refined} /><MoveToRegion source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></span>
+        </div>
         : <SourceRow key={s.id} s={s} />)}
+    </div>
+  )
+}
+
+/** 「這個區域全部不需提煉」: every source of the place with no valid 提煉稿, in one call. */
+function KeepPlaceAsIs({ list }: { list: readonly LibrarySource[] }) {
+  const { t } = useTranslation('saiShell')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ done: number } | 'failed' | null>(null)
+  const open = list.filter((s) => !s.refined || s.refined.stale)
+  if (!open.length && !note) return null
+  const run = async () => {
+    setBusy(true); setNote(null)
+    try {
+      const got = await runtimeLibraryKeepAsIs(open.map((s) => s.id))
+      setNote({ done: got.marked })
+      window.dispatchEvent(new Event('sai:library'))
+    } catch { setNote('failed') } finally { setBusy(false) }
+  }
+  return (
+    <div className="libacts">
+      {open.length > 0 && <button type="button" className="opt" data-testid="v85-region-keep-as-is" disabled={busy} onClick={() => void run()}>{t('library.src.regionKeepAsIs', { count: open.length })}</button>}
+      {note === 'failed' && <span className="lerr" role="alert">{t('library.src.keepAsIsFailed')}</span>}
+      {note && note !== 'failed' && <span className="why" role="status">{t('library.src.regionKeepAsIsDone', { count: note.done })}</span>}
     </div>
   )
 }
@@ -160,6 +243,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<{ sources: LibrarySource[]; search: LibrarySearchMeta | null } | 'failed' | null>(null)
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -191,6 +275,17 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
   }, t)
   const unplaced = inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id)))
+  // A region block is a heading card with its source rows indented under it; the arrow folds the rows away.
+  const fold = (key: string, name: string) => {
+    const open = !closed.has(key)
+    return {
+      open,
+      arrow: <button type="button" className="ltog" data-testid="v85-region-toggle" aria-expanded={open} aria-label={t('library.src.regionToggle', { name })}
+        onClick={() => setClosed((prev) => { const next = new Set(prev); if (open) next.add(key); else next.delete(key); return next })}>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
+      </button>,
+    }
+  }
 
   return (
     <div ref={root} data-testid="v85-lib-home">
@@ -235,37 +330,44 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       {tree.regions.map((g) => {
         const key = routeKey(g.region.id)
         const list = inPlace(sources, g.region)
+        const { open, arrow } = fold(key, g.region.name)
         return (
           <section key={g.region.id} className="ldom" data-dom={key} data-testid="v85-lib-region" data-region-id={g.region.id}>
             <div className="ldh">
-              <button type="button" className="nm" data-go={`shelf:${key}`}><b>{g.region.name}</b></button><span className="n">{t('library.count.sources', { count: g.count })}</span>
+              {arrow}
+              <button type="button" className="nm" data-testid="v85-region-name" data-go={`shelf:${key}`}><b>{g.region.name}</b></button><span className="n">{t('library.count.sources', { count: g.count })}</span>
               <EssenceTag essence={lib.essences.get(g.region.id)} />
               {atlas.has(g.region.id) && <button type="button" className="lnk" data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</button>}
             </div>
-            {list.length
-              ? <SourceRows list={list.slice(0, ROWS_PER_BLOCK)} />
-              : <p className="lnone">{t('library.region.noSources')}</p>}
-            {list.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</button>}
+            {open && <div className="ldb" data-testid="v85-region-rows">
+              {list.length
+                ? <SourceRows list={list.slice(0, ROWS_PER_BLOCK)} />
+                : <p className="lnone">{t('library.region.noSources')}</p>}
+              {list.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</button>}
+            </div>}
           </section>
         )
       })}
-      {unplaced.length > 0 && (
+      {unplaced.length > 0 && (() => { const { open, arrow } = fold(UNPLACED_KEY, t('library.unplaced')); return (
         <section className="ldom" data-dom={UNPLACED_KEY} data-testid="v85-lib-unplaced">
           <div className="ldh">
+            {arrow}
             <button type="button" className="nm" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></button><span className="n">{t('library.count.sources', { count: unplaced.length })}</span>
             {/* Pending suggestions already lead to the organise screen through 「需要你」. */}
             {lib.proposals.length === 0 && <button type="button" className="lnk" data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</button>}
           </div>
-          <p className="why">{t('library.home.unplacedNote')}</p>
-          {byFolder(unplaced).map(({ folder, sources: rows }) => (
-            <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
-              <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
-              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
-            </div>
-          ))}
-          {unplaced.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</button>}
+          {open && <div className="ldb" data-testid="v85-region-rows">
+            <p className="why">{t('library.home.unplacedNote')}</p>
+            {byFolder(unplaced).map(({ folder, sources: rows }) => (
+              <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
+                <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
+                <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
+              </div>
+            ))}
+            {unplaced.length > ROWS_PER_BLOCK && <button type="button" className="lnk" data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</button>}
+          </div>}
         </section>
-      )}
+      ) })()}
       {sources.length > 0 && <>
         <h3 className="sh">{t('library.home.recent')}</h3>
         <SourceRows list={recent(sources)} />
@@ -311,6 +413,7 @@ function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: Library
       <section className="sec" data-n="lsrcs">
         <h3>{t('library.region.sourcesHeading')}</h3>
         {!list.length && <p className="lnone">{t('library.region.noSources')}</p>}
+        <KeepPlaceAsIs list={list} />
         {place.region
           ? <SourceRows list={list} regions={regions} onMoved={lib.refresh} />
           : byFolder(list).map(({ folder, sources: rows }) => (
@@ -545,6 +648,8 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   }, [id, revision, i18n.language, notePage])
 
   const reload = useCallback(() => { setRevision((n) => n + 1); lib.refresh() }, [lib])
+  const refinedFlag: RefinedFlag = refineResult ? { id: refineResult.id, stale: Boolean(refineResult.stale), as_is: refineResult.mode === 'as_is' } : null
+  const openRefine = () => { setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false) }
 
   if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
   if (deleted) {
@@ -681,10 +786,11 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</button>
         <button type="button" className="opt" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</button>
         <button type="button" className="opt" data-testid="v85-refine-open" disabled={refineBusy}
-          onClick={() => { setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false) }}>{t('library.src.refine')}</button>
+          onClick={openRefine}>{t('library.src.refine')}</button>
         {refineResult && !refineResult.stale && (
           <button type="button" className="opt" data-testid="v85-open-refined" data-go={`refined:${refineResult.id}`}>{t('library.src.openRefined')}</button>
         )}
+        <KeepAsIs sourceId={page.id} refined={refinedFlag} onDone={reload} />
         <button type="button" className="opt quiet" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
           onClick={() => void askDelete()}>{t('library.src.delete')}</button>
       </div>
@@ -720,10 +826,12 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
             {(refinePreview.outline ?? []).map((o) => <li key={o.segment_id} data-segment-id={o.segment_id}><span>{o.text}</span></li>)}
           </ol>
           <p>{t('library.src.refineOverrideNote')}</p>
+          {!(refinedFlag && !refinedFlag.stale) && <p>{t('library.src.keepAsIsNote')}</p>}
           <div className="opts">
             <button type="button" className="opt" data-testid="v85-refine-override"
               disabled={!refinePreview.provider || !refinePreview.windows}
               onClick={() => { setRefineOverride(true); setRefineAgree(false); setRefineError(null) }}>{t('library.src.refineOverride')}</button>
+            <KeepAsIs sourceId={page.id} refined={refinedFlag} onDone={() => { setRefineOpen(false); reload() }} />
             <button type="button" className="opt quiet" onClick={() => setRefineOpen(false)}>{t('library.cancel')}</button>
           </div>
         </section>
@@ -765,7 +873,15 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           </div>
         </div>
       )}
-      {refineResult?.stale && <p className="why" role="status">{t('library.src.refineStale')}</p>}
+      {refineResult?.stale && (
+        <div className="lstale" data-testid="v85-refined-stale">
+          <p role="status">{t('library.src.refineStale')}</p>
+          <div className="opts">
+            <button type="button" className="opt" data-testid="v85-refined-again" disabled={refineBusy} onClick={openRefine}>{t('library.src.reRefine')}</button>
+            <RemoveRefined id={refineResult.id} onRemoved={(now) => { setRefineResult(now); lib.refresh() }} />
+          </div>
+        </div>
+      )}
       {refineResult?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
       {run && !page.active && (
         <section className="sec" data-testid="v85-activate">
@@ -872,6 +988,7 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   const [doc, setDoc] = useState<RefinedDocument | null>(null)
   const [failed, setFailed] = useState(false)
   const [openRef, setOpenRef] = useState<number | null>(null)
+  const [removed, setRemoved] = useState(false)
 
   useEffect(() => {
     if (!refinedId) return
@@ -886,6 +1003,15 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
 
   const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
+  if (removed) {
+    return (
+      <div data-testid="v85-refined-removed">
+        <div className="over">{t('library.paneLibrary')} · {t('library.crumb.refined')}</div>
+        <p className="why" role="status">{t('library.src.removedRefined')}</p>
+        {sourceId && <div className="opts"><button type="button" className="opt" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.seeOriginal')}</button></div>}
+      </div>
+    )
+  }
   const sections = doc.body?.sections ?? []
   const paras = doc.body?.paragraphs ?? []  // a refine/1 draft (stale) still reads
   const points = doc.key_points ?? []
@@ -912,6 +1038,13 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
         {doc.stale ? ` · ${t('library.src.refineStale')}` : ''}
         {doc.partial ? ` · ${t('library.src.refinePartial')}` : ''}
       </div>
+      {doc.mode === 'as_is' && <p className="why" data-testid="v85-refined-as-is">{t('library.src.asIsNote')}</p>}
+      {doc.stale && (
+        <div className="opts" data-testid="v85-refined-stale">
+          {sourceId && <button type="button" className="opt" data-testid="v85-refined-again" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.reRefine')}</button>}
+          <RemoveRefined id={doc.id} onRemoved={() => setRemoved(true)} />
+        </div>
+      )}
       <div className="libacts">
         {sourceId && (
           <button type="button" className="opt pri" data-testid="v85-refined-see-original" data-go={`src:${routeKey(sourceId)}`}>
