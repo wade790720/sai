@@ -1056,7 +1056,13 @@ def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
             blocks.append({"kind": "table",
                            "header_rows": 1 if len(run) > 1 and structure.TABLE_SEP.match(run[1]) else 0,
                            "rows": [{"cells": cells, **unit(" | ".join(cells))} for cells in cells_of]})
-        at = next((i for i in range(start, len(lines)) if lines[i] == run[-1]), start) + 1
+        # Walk the run line by line from its start: only blank lines sit between its lines, so each match is its own
+        # line even when an item repeats an earlier one.
+        at = start
+        for line in run:
+            while at < len(lines) and lines[at] != line:
+                at += 1
+            at += 1
     prose(lines[at:])
     return blocks
 

@@ -174,3 +174,17 @@ def test_a_new_draft_with_a_tombstoned_id_shows_again(tmp_path: Path, monkeypatc
     again = refine.mark_as_is(library, sid)
     assert again["id"] == first["id"]
     assert refine.saved(library, sid)["id"] == again["id"] and refine.by_id(library, again["id"]) is not None
+
+
+def test_as_is_blocks_keep_the_source_text_when_a_list_item_repeats():
+    # Round trip: the blocks' text, in order, is the source text (list marks dropped). A repeated last item
+    # once made the paragraph after the list repeat lines of the list.
+    text = "intro\n- a\n- b\n- a\nend"
+    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    assert [b["kind"] for b in blocks] == ["paragraph", "list", "paragraph"]
+    assert [i["text"] for i in blocks[1]["items"]] == ["a", "b", "a"]
+    assert [blocks[0]["text"], blocks[2]["text"]] == ["intro", "end"]
+    table = "| k | v |\n|---|---|\n| x | 1 |\n| k | v |\nafter"
+    got = refine._as_is_blocks({"id": "segment.0002", "text": table, "heading": None, "page": None})
+    assert [r["cells"] for r in got[0]["rows"]] == [["k", "v"], ["x", "1"], ["k", "v"]]
+    assert got[1] == {**got[1], "kind": "paragraph", "text": "after"}
