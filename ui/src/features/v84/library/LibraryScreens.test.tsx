@@ -907,5 +907,15 @@ describe('提煉稿 actions and the Library layout', () => {
     await click(el.querySelector('[data-testid="v85-refined-remove-yes"]'))
     expect(calls.filter((c) => c.method === 'DELETE').length).toBe(1)
     expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份提煉稿已刪除。')
+
+    // The delete restarts the star map, which mounts this screen again; the server now answers 404 for the draft.
+    act(() => root?.unmount())
+    const served = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/v1/library/refined/') ? new Response(JSON.stringify({ ok: false, error: 'not_found' }), { status: 404 }) : served(input, init)))
+    el = await draw({ view: 'refined', refined: 'ref_1' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份提煉稿已刪除。')
+    expect(el.querySelector('[data-testid="v85-refined-removed"] [data-go]')?.getAttribute('data-go')).toBe('src:a')
   })
 })
