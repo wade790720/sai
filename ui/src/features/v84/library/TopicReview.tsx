@@ -7,9 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
-  RuntimeHttpError, runtimeClaimAct, runtimeClaimVersions, runtimeLibraryClaims, runtimeSummaryVersions, runtimeRegionClaims, runtimeSupportCheck, runtimeSupportCheckPreview,
-  type ClaimAction, type ClaimCheckKind, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity, type ClaimStatus, type SummaryVersion, type SupportCheckPreview,
-  type SupportCheckResult, type TopicClaim,
+  RuntimeHttpError, runtimeClaimAct, runtimeClaimCheckJob, runtimeClaimCheckState, runtimeClaimVersions, runtimeLibraryClaims, runtimeRegionClaims, runtimeStartClaimCheck, runtimeSummaryVersions,
+  type ClaimAction, type ClaimCheckJob, type ClaimCheckKind, type ClaimCheckOutcome, type ClaimCheckRecord, type ClaimCheckState, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity,
+  type ClaimStatus, type SummaryVersion, type TopicClaim,
 } from '../../../lib/runtimeApi'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
@@ -74,6 +74,8 @@ function evidenceNote(e: ClaimEvidenceView, t: TFunction): string {
   if (!e.current) return t('library.claim.note.old')
   if (e.quote_check.label !== 'SUPPORTED') return t('library.claim.note.quoteFailed')
   if (e.side === 'counter' && e.model && !e.counted) return t('library.claim.note.modelNotCounter')
+  // Why a mismatch is never asked again: the model already answered, or a local check is certain.
+  if (e.counted === 'mismatch') return `${t('library.claim.bucket.mismatch')} · ${t(e.model_label ? 'library.claim.note.mismatchModel' : 'library.claim.note.mismatchLocal')}`
   const hit = BUCKETS.find(([, key]) => key === e.counted)
   return hit ? t(`library.claim.bucket.${hit[1]}`) : t('library.claim.note.none')
 }
@@ -152,7 +154,7 @@ function ClaimCard(props: CardProps) {
   const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
   return (
-    <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-status={c.status} data-review={c.review}>
+    <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
       <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{disputed && ` · ${t('library.claim.disputed')}`}</small>
       <small className="lcounts">{BUCKETS.map(([field, key]) => (
@@ -190,60 +192,150 @@ function ClaimCard(props: CardProps) {
 }
 
 const CHECK_ID: Record<ClaimCheckKind, string> = { support: 'v85-support', contradiction: 'v85-contra' }
+const OUTCOMES: ClaimCheckOutcome[] = ['supports', 'not_supported', 'opposite', 'unclear', 'no_answer']
+const POLL_MS = 1000
+
+/** Local month/day and time of a stored ISO time. */
+function when(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+/** Scrolls to the claim card and flashes it. False when the claim is not on the page (another status filter). */
+export function jumpToClaim(claimId: string): boolean {
+  const card = [...document.querySelectorAll<HTMLElement>('[data-testid="v85-claim"]')].find((el) => el.dataset.claimId === claimId)
+  if (!card) return false
+  card.scrollIntoView?.({ block: 'center' })
+  card.classList.remove('flash')
+  void card.offsetWidth  // restarts the animation on a second click
+  card.classList.add('flash')
+  window.setTimeout(() => card.classList.remove('flash'), 1600)
+  return true
+}
+
+/** The last finished check, kept server side: when, how many were asked, each result and the claim it touches. */
+function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKind }) {
+  const { t } = useTranslation('saiShell')
+  const id = CHECK_ID[kind]
+  const label = (o: ClaimCheckOutcome) => t(`library.check.outcome.${o}`)
+  const list = OUTCOMES.map((o) => [o, rec.results.filter((r) => r.outcome === o).length] as const)
+    .filter(([, n]) => n > 0).map(([o, n]) => t('library.check.outcomeN', { label: label(o), count: n })).join(t('library.listSep'))
+  const unit = t(`library.check.${kind}.unit`, { count: rec.asked })
+  return (
+    <div className="lcheck" data-testid={`${id}-result`}>
+      <p className="why" data-testid={`${id}-last`}>{rec.asked
+        ? t('library.check.last', { when: when(rec.at), count: rec.asked, unit, list })
+        : t('library.check.lastNone', { when: when(rec.at), unit })}</p>
+      {kind === 'contradiction' && !rec.error && !rec.results.some((r) => r.outcome === 'opposite') &&
+        <p className="why" data-testid={`${id}-none-found`}>{t('library.check.contradiction.noneFound')}</p>}
+      {rec.error && <p className="lerr" role="alert">{rec.asked
+        ? t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })
+        : t('library.check.error.model_failed')}</p>}
+      {rec.results.length > 0 && <>
+        <small>{t('library.check.jumpHint')}</small>
+        <ul>{rec.results.map((r, i) => (
+          <li key={`${r.claim_id}:${i}`}>
+            <button type="button" className="lres" data-testid={`${id}-row`} data-outcome={r.outcome} onClick={() => jumpToClaim(r.claim_id)}>
+              <b>{label(r.outcome)}</b><span>{r.text}</span>
+            </button>
+          </li>))}
+        </ul>
+      </>}
+    </div>
+  )
+}
 
 function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: string; onChecked: () => void; kind?: ClaimCheckKind }) {
   const { t } = useTranslation('saiShell')
-  const T = { id: CHECK_ID[kind] }
-  const [shown, setShown] = useState<SupportCheckPreview | null | undefined>(undefined)
+  const id = CHECK_ID[kind]
+  const [state, setState] = useState<ClaimCheckState | null | undefined>(undefined)
   const [asking, setAsking] = useState(false)
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<SupportCheckResult | null>(null)
+  const [job, setJob] = useState<ClaimCheckJob | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const look = useCallback(() => {
-    setShown(undefined); setAgree(false)
-    runtimeSupportCheckPreview(regionId, kind).then(setShown, () => setShown(null))
+  const load = useCallback(() => {
+    setAgree(false)
+    runtimeClaimCheckState(regionId, kind).then((s) => { setState(s); if (s.job) setJob(s.job) }, () => setState(null))
   }, [regionId, kind])
+  useEffect(() => { setState(undefined); load() }, [load])
+  useEffect(() => {
+    if (!job || job.state !== 'running') return
+    const timer = window.setTimeout(() => {
+      runtimeClaimCheckJob(job.id, kind).then((next) => {
+        setJob(next)
+        if (next.state === 'running') return
+        // A kept run explains a failure in its result box; only a run with no record needs a line here.
+        if (next.error && !next.check) setError('failed')
+        onChecked()
+        load()
+      }, (err) => {
+        // 404: the runtime restarted and forgot the job; its written answers are in `last`. Else a missed poll tries again.
+        if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() } else setJob({ ...job })
+      })
+    }, POLL_MS)
+    return () => window.clearTimeout(timer)
+  }, [job, kind, onChecked, load])
+
   const send = async () => {
+    const shown = state?.preview
     if (!shown) return
     setBusy(true); setError(null)
     try {
-      const result = await runtimeSupportCheck(regionId, shown, kind)
-      setDone(result); setAsking(false)
-      onChecked()
+      setJob(await runtimeStartClaimCheck(regionId, shown, kind))
+      setAsking(false)
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
-      setError(code === 'model_failed' || code === 'consent_mismatch' ? code : 'failed')
-      if (code !== 'model_failed') look()
+      setError(['model_failed', 'consent_mismatch', 'check_running'].includes(code) ? code : 'failed')
+      if (code !== 'model_failed') { setAsking(code !== 'check_running'); load() }
     } finally {
       setBusy(false)
     }
   }
+
+  const shown = state?.preview
+  const running = job?.state === 'running' ? job : null
+  const nothing = shown?.error === 'nothing_to_check'
+  const last = state?.last ?? null
   if (!asking) return (
-    <div className="opts">
-      <button type="button" className="opt" data-testid={`${T.id}-ask`} onClick={() => { setAsking(true); setDone(null); look() }}>{t(`library.check.${kind}.ask`)}</button>
-      {done && <p className="why" data-testid={`${T.id}-done`} role="status">{t('library.check.used', { provider: done.provider, model: done.model, summary: t(`library.check.${kind}.done`, { count: done.asked, got: done.labelled }) })}</p>}
+    <div className="lcheckbox" data-testid={`${id}-box`}>
+      <div className="opts">
+        <button type="button" className="opt" data-testid={`${id}-ask`} disabled={nothing || Boolean(running) || state === undefined}
+          onClick={() => { setAsking(true); setError(null); load() }}>
+          {nothing ? t('library.check.allDone') : shown ? t(`library.check.${kind}.askN`, { count: shown.evidence }) : t(`library.check.${kind}.ask`)}
+        </button>
+      </div>
+      <p className="why" data-testid={`${id}-explain`}>{t(`library.check.${kind}.explain`)}</p>
+      {state === null && <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>}
+      {running && <div className="lprog" data-testid={`${id}-progress`} role="status">
+        <progress max={Math.max(running.total, 1)} value={running.done} />
+        <span>{t('library.check.progress', { n: Math.min(running.done + 1, running.total), total: running.total, seconds: running.elapsed_s })}</span>
+      </div>}
+      {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
+      {!running && last && <CheckResult rec={last} kind={kind} />}
     </div>
   )
   const body = () => {
-    if (shown === undefined) return <p className="lnone" role="status">{t('library.check.preparing')}</p>
-    if (shown === null) return <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>
-    if (shown.error === 'no_model') return <p className="why" data-testid={`${T.id}-nomodel`}>{t('library.check.noModel')}</p>
+    if (state === undefined) return <p className="lnone" role="status">{t('library.check.preparing')}</p>
+    if (!shown) return <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>
+    if (shown.error === 'no_model') return <p className="why" data-testid={`${id}-nomodel`}>{t('library.check.noModel')}</p>
     if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
       <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to: shown.provider ?? '' })}</p>
       <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.length ? shown.models.join(' → ') : t('library.check.defaultModel', { provider: shown.provider }), tokens: shown.tokens_est.toLocaleString() })}</p>
-      <label className="tg"><input type="checkbox" data-testid={`${T.id}-agree`} checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {t('library.check.agree', { provider: shown.provider })}</label>
+      <label className="tg"><input type="checkbox" data-testid={`${id}-agree`} checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {t('library.check.agree', { provider: shown.provider })}</label>
     </>
   }
   const ready = Boolean(shown && shown.ok && agree && !busy)
   return (
-    <div className="lconsent" data-testid={`${T.id}-consent`}>
+    <div className="lconsent" data-testid={`${id}-consent`}>
       <small>{t(`library.check.${kind}.title`)}</small>
       {body()}
       {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
       <div className="opts">
-        <button type="button" className="opt pri" data-testid={`${T.id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? t('library.check.checking') : t('library.check.send')}</button>
+        <button type="button" className="opt pri" data-testid={`${id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? t('library.check.checking') : t('library.check.send')}</button>
         <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false) }}>{t('library.cancel')}</button>
       </div>
     </div>
@@ -260,15 +352,17 @@ function Contradiction(props: CardProps) {
   const { t } = useTranslation('saiShell')
   const { c, title } = props
   const { busy, error, act } = useClaimAct(props)
-  const mine = c.support.filter((e) => e.current && e.quote_check.label === 'SUPPORTED')
-  const theirs = c.counter.filter((e) => e.counted === 'counter')
+  // counter_count counts every evidence the store buckets as counter, on either side: a claim's own quote whose
+  // wording a check finds opposite counts too. The other side lists exactly those.
+  const theirs = [...c.support, ...c.counter].filter((e) => e.counted === 'counter')
+  const mine = c.support.filter((e) => e.current && e.quote_check.label === 'SUPPORTED' && e.counted !== 'counter')
   return (
     <div className="claim red" data-testid="v85-contradiction" data-status={c.status}>
       <p>{c.text}</p>
       <small>{t(`library.claim.status.${c.status}`)} · {t('library.claim.counterN', { count: c.counter_count })}{c.conditions.length > 0 && ` · ${t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}`}</small>
       <div className="lwhy">
         <small>{t('library.claim.thisSide')}</small>
-        {mine.map((e) => <Evidence key={e.id} e={e} title={title} />)}
+        {mine.length ? mine.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
         <small>{t('library.claim.otherSide')}</small>
         {theirs.map((e) => <div key={e.id}>
           <Evidence e={e} title={title} />

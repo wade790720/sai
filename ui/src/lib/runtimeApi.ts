@@ -2828,6 +2828,8 @@ export interface ClaimEvidenceView {
   support_label: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED'
   /** Which check set the label: a local check name (numbers, negation, ...), model or contrast. */
   set_by?: string | null
+  /** The model's own answer on this quote; null until a model labels it. */
+  model_label?: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED' | null
   model: string | null
   /** False: written for an earlier wording, kept as history and not counted. */
   current: boolean
@@ -2909,17 +2911,57 @@ export interface SupportCheckPreview {
 /** support: the semantic check of the region's quotes. contradiction: claims and other claims' quotes that may disagree. */
 export type ClaimCheckKind = 'support' | 'contradiction'
 
-/** What a check of this region would send. Calls no model. */
-export async function runtimeSupportCheckPreview(regionId: string, kind: ClaimCheckKind = 'support'): Promise<SupportCheckPreview> {
-  return (await fetchJson<{ preview: SupportCheckPreview }>(`/v1/claims/${kind}-check?region_id=${encodeURIComponent(regionId)}`)).preview
+/** What one asked item came to: the label its claim now carries from this answer. */
+export type ClaimCheckOutcome = 'supports' | 'not_supported' | 'opposite' | 'unclear' | 'no_answer'
+
+export interface ClaimCheckResultRow { claim_id: string; text: string; quote: string; model_label: string | null; outcome: ClaimCheckOutcome }
+
+/** One finished check, kept server side (claim_checks.jsonl, v 1) so it survives a reload. */
+export interface ClaimCheckRecord {
+  v: number
+  kind: 'support' | 'contradictions'
+  region_id: string
+  at: string
+  provider: string
+  model: string
+  calls: number
+  planned_calls: number
+  asked: number
+  labelled: number
+  results: ClaimCheckResultRow[]
+  /** Set when a call failed: the run stopped there; answers before it are written. */
+  error: string | null
 }
 
-export interface SupportCheckResult { provider: string; model: string; asked: number; labelled: number; claims: TopicClaim[] }
+export interface ClaimCheckJob {
+  id: string
+  state: 'running' | 'done' | 'failed'
+  /** Model calls finished, of `total`. */
+  done: number
+  total: number
+  started_at: string
+  elapsed_s: number
+  check: ClaimCheckRecord | null
+  error: string | null
+}
 
-/** Runs the check under the consent built from the preview the Owner saw. */
-export async function runtimeSupportCheck(regionId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<SupportCheckResult> {
+export interface ClaimCheckState { preview: SupportCheckPreview; last: ClaimCheckRecord | null; job: ClaimCheckJob | null }
+
+/** What a check of this region would send, the last finished check and a running job. Calls no model. */
+export async function runtimeClaimCheckState(regionId: string, kind: ClaimCheckKind = 'support'): Promise<ClaimCheckState> {
+  const got = await fetchJson<Partial<ClaimCheckState> & { preview: SupportCheckPreview }>(`/v1/claims/${kind}-check?region_id=${encodeURIComponent(regionId)}`)
+  return { preview: got.preview, last: got.last ?? null, job: got.job ?? null }
+}
+
+/** Starts the check as a job under the consent built from the preview the Owner saw. 409 check_running when one runs. */
+export async function runtimeStartClaimCheck(regionId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<ClaimCheckJob> {
   const consent = { purpose: shown.purpose, provider: shown.provider, models: shown.models, scope: shown.scope }
-  const result = await fetchJson<SupportCheckResult>(`/v1/claims/${kind}-check`, { method: 'POST', body: JSON.stringify({ region_id: regionId, consent }) })
-  claimsChanged()
-  return result
+  return (await fetchJson<{ job: ClaimCheckJob }>(`/v1/claims/${kind}-check/jobs`, { method: 'POST', body: JSON.stringify({ region_id: regionId, consent }) })).job
+}
+
+/** The job's status. A finished job has written its labels, so the claims are read again. */
+export async function runtimeClaimCheckJob(jobId: string, kind: ClaimCheckKind = 'support'): Promise<ClaimCheckJob> {
+  const job = (await fetchJson<{ job: ClaimCheckJob }>(`/v1/claims/${kind}-check/jobs/${encodeURIComponent(jobId)}`)).job
+  if (job.state !== 'running') claimsChanged()
+  return job
 }

@@ -1,0 +1,180 @@
+"""The region page's checks as a job (SAI-432): one condition for 「還沒檢查意思」, batches, the job status and the
+kept result. Fake router only; every file lives under tmp_path."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from sai.knowledge import claim_check
+from sai.knowledge.claims import ClaimError, ClaimStore, awaits_model
+from sai.runtime import essence, support
+from tests.knowledge.test_claim_store_library import _get, _post, _serve, regions
+from tests.knowledge.test_claim_support_check import ROUTE, _consent, _labels, _region_with_claim
+from tests.knowledge.test_library_reorg import FILES, FakeRouter, _core, _setup
+
+
+def _region_with_claims(tmp_path, texts):
+    library, _s, ids, _v = _setup(tmp_path, FILES)
+    a = ids["note.html"]
+    (rid,) = regions(library, "護理")
+    library.move_to_region(a, rid)
+    reply = json.dumps({"logic": [{"text": t, "source_ids": [a], "kind": "stated",
+                                   "support": [{"source_id": a, "quote": "血壓 高血壓 護理 評估"}]} for t in texts],
+                        "stances": []}, ensure_ascii=False)
+    essence.respond(_core(library, FakeRouter(reply)), {"region_id": rid, "language": "zh-TW"})
+    return library, ClaimStore.for_library(library), rid
+
+
+def _wait(store, job_id):
+    for _ in range(200):
+        seen = claim_check.job(store, job_id)
+        if seen["state"] != "running":
+            return seen
+        time.sleep(0.05)
+    raise AssertionError("job still running")
+
+
+class Down(FakeRouter):
+    def generate_request(self, request, task_type=None, **kw):
+        self.requests.append(request)
+        return SimpleNamespace(status="error", text="", error="boom", error_code="PROVIDER_ERROR",
+                               model="m", provider="fakeprov")
+
+
+MIXED = [{"check": "negation", "result": "fail", "label": "NEUTRAL", "uncertain": True},
+         {"check": "numbers", "result": "fail", "label": "NEUTRAL"}]
+UNCERTAIN = [{"check": "negation", "result": "fail", "label": "NEUTRAL", "uncertain": True}]
+
+
+def test_an_uncertain_check_beside_a_firm_failure_is_not_counted_as_unchecked(tmp_path, monkeypatch):
+    """The seed data of 2026-11-09: an uncertain negation check named the label and a firm numbers check also
+    failed. The card counted 「還沒檢查意思 1」 and the support check found nothing to ask."""
+    monkeypatch.setattr(support, "local_checks", lambda *a, **k: [dict(c) for c in MIXED])
+    assert support.combine(MIXED) == ("NEUTRAL", "negation")
+    assert not awaits_model(MIXED, None) and awaits_model(UNCERTAIN, None)
+    assert not awaits_model(UNCERTAIN, "NEUTRAL")
+    _library, store, region_id = _region_with_claim(tmp_path)
+    claim = store.list(region_id=region_id)[0]
+    assert (claim.quote_only_count, claim.mismatch_count) == (0, 1)
+    assert store.to_check(region_id) == []
+
+
+def test_the_unchecked_count_and_the_support_check_use_one_condition(tmp_path, monkeypatch):
+    monkeypatch.setattr(support, "local_checks", lambda *a, **k: [dict(c) for c in UNCERTAIN])
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    claims = store.list(region_id=region_id)
+    asked = {row["id"] for row in store.to_check(region_id)}
+    assert asked == {e.id for c in claims for e in c.support if e.counted == "quote_only"}
+    assert len(asked) == 2 and sum(c.quote_only_count for c in claims) == 2
+
+
+def test_a_check_is_sent_in_batches_and_counts_its_calls(tmp_path, monkeypatch):
+    monkeypatch.setattr(claim_check, "BATCH", 1)
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    router = FakeRouter(_labels("NEUTRAL"))
+    view, asked = claim_check._plan(store, router, ROUTE, region_id)
+    assert (view["evidence"], view["calls"]) == (2, 2)
+    seen = []
+    out = claim_check._execute(store, router, ROUTE, region_id, view, asked, "support", seen.append)
+    assert len(router.requests) == 2 and seen == [0, 1, 2]
+    assert (out["calls"], out["asked"], out["labelled"]) == (2, 2, 2)
+    assert {r["outcome"] for r in out["results"]} == {"unclear"}
+    assert {r["claim_id"] for r in out["results"]} == {c.id for c in store.list(region_id=region_id)}
+
+
+def test_a_finished_check_is_kept_and_read_back_after_a_reload(tmp_path):
+    library, store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    assert claim_check.last(store, region_id) is None
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+    out = claim_check.run(store, router, ROUTE, body)
+    again = ClaimStore.for_library(library)  # a new store reads the file again, as a restart does
+    kept = claim_check.last(again, region_id)
+    assert kept == out["check"] and kept["v"] == claim_check.RESULT_VERSION
+    assert (kept["asked"], kept["results"][0]["outcome"]) == (1, "supports")
+    assert claim_check.last(again, region_id, "contradictions") is None
+    assert claim_check.last(again, "dom_other") is None
+
+
+def test_a_version_one_row_still_loads_and_an_unknown_version_is_skipped(tmp_path):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    row = {"v": 1, "kind": "support", "region_id": region_id, "tenant_id": store.tenant_id,
+           "at": "2026-11-14T08:00:00+00:00", "provider": "p", "model": "m", "calls": 1, "planned_calls": 1,
+           "asked": 1, "labelled": 1, "error": None,
+           "results": [{"claim_id": "clm_x", "text": "t", "quote": "q", "model_label": "ENTAILED",
+                        "outcome": "supports"}]}
+    path = store.file.with_name(claim_check.FILE_NAME)
+    path.write_text(json.dumps(row) + "\n" + json.dumps({**row, "v": 99}) + "\n", encoding="utf-8")
+    assert claim_check.last(store, region_id) == row
+
+
+def test_a_check_job_reports_n_of_n_and_keeps_its_result(tmp_path):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    gate = threading.Event()
+
+    def answer(request):
+        gate.wait(10)
+        return _labels("ENTAILED")(request)
+
+    router = FakeRouter(answer)
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+    job = claim_check.start(store, router, ROUTE, body)
+    assert (job["state"], job["done"], job["total"]) == ("running", 0, 1)
+    assert claim_check.running(store, region_id)["id"] == job["id"]
+    with pytest.raises(ClaimError) as err:
+        claim_check.start(store, router, ROUTE, body)
+    assert (err.value.code, err.value.status) == ("check_running", 409)
+    gate.set()
+    seen = _wait(store, job["id"])
+    assert (seen["state"], seen["done"], seen["total"], seen["error"]) == ("done", 1, 1, None)
+    assert seen["check"] == claim_check.last(store, region_id)
+    assert claim_check.running(store, region_id) is None
+    assert store.list(region_id=region_id)[0].support_count == 1
+
+
+def test_a_failed_job_says_so_and_keeps_its_record(tmp_path):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    router = Down("")
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+    seen = _wait(store, claim_check.start(store, router, ROUTE, body)["id"])
+    assert (seen["state"], seen["error"]) == ("failed", "model_failed")
+    assert seen["check"]["error"] and seen["check"]["asked"] == 0
+    assert store.list(region_id=region_id)[0].quote_only_count == 1
+
+
+def test_http_check_job_routes(tmp_path, monkeypatch):
+    library, _store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("CONTRADICTED"))
+    reorg = SimpleNamespace(router=None, route=lambda: ROUTE)
+    core = SimpleNamespace(library=library, router=router, library_reorg=reorg, workspace_id=library.workspace_id)
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        status, body = _get(f"{base}/v1/claims/support-check?region_id={region_id}")
+        assert status == 200 and body["last"] is None and body["job"] is None
+        consent = _consent(body["preview"])
+        status, body = _post(f"{base}/v1/claims/support-check/jobs", {"region_id": region_id})
+        assert (status, body["error"]) == (400, "consent_required")
+        assert _post(f"{base}/v1/claims/support-check/jobs", {"region_id": region_id, "consent": consent},
+                     origin="http://evil.example")[0] == 403
+        status, body = _post(f"{base}/v1/claims/support-check/jobs", {"region_id": region_id, "consent": consent})
+        assert status == 202 and body["job"]["total"] == 1
+        job_id = body["job"]["id"]
+        for _ in range(200):
+            status, body = _get(f"{base}/v1/claims/support-check/jobs/{job_id}")
+            if body["job"]["state"] != "running":
+                break
+            time.sleep(0.05)
+        assert status == 200 and (body["job"]["state"], body["job"]["done"]) == ("done", 1)
+        assert body["job"]["check"]["results"][0]["outcome"] == "opposite"
+        assert _get(f"{base}/v1/claims/contradiction-check/jobs/{job_id}")[0] == 404  # another kind
+        assert _get(f"{base}/v1/claims/support-check/jobs/nope")[0] == 404
+        status, body = _get(f"{base}/v1/claims/support-check?region_id={region_id}")
+        assert body["last"]["results"][0]["outcome"] == "opposite"
+        assert body["preview"]["error"] == "nothing_to_check"
+    finally:
+        httpd.shutdown()

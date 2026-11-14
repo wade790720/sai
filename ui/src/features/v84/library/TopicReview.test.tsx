@@ -8,7 +8,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
-import type { ClaimEvidenceView, SupportCheckPreview, TopicClaim } from '../../../lib/runtimeApi'
+import type { ClaimCheckJob, ClaimCheckRecord, ClaimEvidenceView, SupportCheckPreview, TopicClaim } from '../../../lib/runtimeApi'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -29,14 +29,45 @@ const preview = (over: Partial<SupportCheckPreview> = {}): SupportCheckPreview =
   tokens_est: 2100, price: null, scope: 'sc1', ...over,
 })
 
-function stub(calls: Call[], opts: { claims?: TopicClaim[]; act?: (url: string) => ReturnType<typeof json>; preview?: SupportCheckPreview; versions?: unknown[] } = {}) {
+const record = (over: Partial<ClaimCheckRecord> = {}): ClaimCheckRecord => ({
+  v: 1, kind: 'support', region_id: 'dom_1', at: '2026-11-14T07:05:00Z', provider: 'mock', model: 'mock-v0', calls: 1, planned_calls: 1,
+  asked: 1, labelled: 1, error: null, results: [{ claim_id: 'clm_1', text: '成本降低 30%', quote: '成本降低 30%', model_label: 'ENTAILED', outcome: 'supports' }], ...over,
+})
+const job = (over: Partial<ClaimCheckJob> = {}): ClaimCheckJob => ({
+  id: 'j1', state: 'running', done: 0, total: 1, started_at: '2026-11-14T07:05:00Z', elapsed_s: 0, check: null, error: null, ...over,
+})
+
+interface StubOpts {
+  claims?: TopicClaim[]
+  act?: (url: string) => ReturnType<typeof json>
+  preview?: SupportCheckPreview
+  versions?: unknown[]
+  /** The kept last check per kind, as GET .../{kind}-check returns it. */
+  last?: Partial<Record<'support' | 'contradiction', ClaimCheckRecord>>
+  /** A job already running when the page opens. */
+  running?: ClaimCheckJob
+  /** What GET .../jobs/{id} answers. */
+  status?: ClaimCheckJob
+  /** GET .../jobs/{id} answers this HTTP status instead, e.g. 404 after a runtime restart. */
+  statusCode?: number
+}
+
+function stub(calls: Call[], opts: StubOpts = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (url.includes('/v1/versions/')) return json({ versions: opts.versions ?? [] })
-    if (/\/v1\/claims\/(support|contradiction)-check/.test(url) && method === 'GET') return json({ preview: opts.preview ?? preview() })
-    if (/\/v1\/claims\/(support|contradiction)-check/.test(url)) return json({ ok: true, provider: 'qwen', model: 'qwen-a', asked: 1, labelled: 1, claims: [] })
+    const check = /\/v1\/claims\/(support|contradiction)-check/.exec(url)
+    if (check && url.includes('/jobs/') && opts.statusCode) return json({ ok: false, error: 'not_found' }, opts.statusCode)
+    if (check && url.includes('/jobs/')) return json({ ok: true, job: opts.status ?? job({ state: 'done', done: 1, check: record({ kind: check[1] === 'support' ? 'support' : 'contradictions' }) }) })
+    if (check && url.includes('/jobs')) return json({ ok: true, job: job() }, 202)
+    if (check && method === 'GET') {
+      const kind = check[1] as 'support' | 'contradiction'
+      const ran = calls.some((c) => c.url.includes(`${kind}-check/jobs/`))  // after a run the server keeps its result
+      const last = opts.last?.[kind] ?? (ran ? record({ kind: kind === 'support' ? 'support' : 'contradictions' }) : null)
+      return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' && !ran ? opts.running ?? null : null })  // a polled job has ended or was forgotten
+    }
     if (url.includes('/v1/claims?')) return json({ claims: opts.claims ?? [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
     if (url.includes('/v1/claims/') && opts.act) return opts.act(url)
     return json({ ok: false, error: 'not_found' }, 404)
@@ -67,6 +98,8 @@ const click = async (el: Element | null | undefined) => {
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
 const title = (id: string) => (id === 'a' ? 'SPEC.yaml' : id)
+/** Waits past one status poll of a running check job. */
+const poll = () => act(async () => { await new Promise((r) => setTimeout(r, 1100)) })
 
 describe('summary versions', () => {
   it('shows one version without a diff, and the diff and reason of the chosen version when there are more', async () => {
@@ -106,11 +139,12 @@ describe('claims', () => {
     expect(el.textContent).toContain('這個區域還沒有主張')
   })
 
-  it('opening the page reads claims only: no support check, no preview, no model request', async () => {
+  it('opening the page reads claims and what each check would ask, and sends nothing to a model', async () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})] })
     await draw(<TopicClaims regionId="dom_1" title={title} />)
-    expect(calls.map((c) => `${c.method} ${c.url.replace(/^.*\/v1/, '/v1')}`)).toEqual(['GET /v1/claims?region_id=dom_1'])
+    expect(calls.map((c) => `${c.method} ${c.url.replace(/^.*\/v1/, '/v1')}`).sort()).toEqual([
+      'GET /v1/claims/contradiction-check?region_id=dom_1', 'GET /v1/claims/support-check?region_id=dom_1', 'GET /v1/claims?region_id=dom_1'])
   })
 
   it('shows the four counts apart and never calls quote-only evidence support', async () => {
@@ -233,7 +267,7 @@ describe('claims', () => {
       ] }),
     })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    expect(calls).toHaveLength(1)
+    expect(calls.filter((c) => !c.url.includes('-check'))).toHaveLength(1)
     await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
     await tick()
     expect([...el.querySelectorAll('[data-testid="v85-claim-version"]')].map((p) => p.textContent)).toEqual([
@@ -277,9 +311,12 @@ describe('semantic support check', () => {
     expect(go?.disabled).toBe(false)
     await click(go)
     const sent = calls.find((c) => c.method === 'POST')
+    expect(sent?.url).toContain('/v1/claims/support-check/jobs')
     expect(sent?.body).toEqual({ region_id: 'dom_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
-    await tick()
-    expect(el.querySelector('[data-testid="v85-support-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 段引文，1 段有結果。')
+    expect(el.querySelector('[data-testid="v85-support-progress"]')?.textContent).toBe('第 1／1 次 · 已經過 0 秒')
+    await poll()
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 段：支持 1。')
   })
 })
 
@@ -304,6 +341,20 @@ describe('contradictions', () => {
     expect(rows[0].querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：數字不同')
     expect(rows[0].querySelector('[data-testid="v85-contradiction-context"]')?.textContent).toBe('原文：去年的報告說：成本增加 10%。')
     expect(rows[0].textContent).toContain('我不替你選邊')
+  })
+
+  it('a claim\u2019s own quote counted as 反例 is listed on the other side, so 反例 n lists n quotes', async () => {
+    const own = ev({ id: 'e9', side: 'support', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'negation',
+      ref: { source_id: 'c', segment_id: null, quote: '成本沒有降低', independence_key: 'c', source_rev: null, origin: 'essence' } })
+    stub([], { claims: [claim({ support: [ev({}), own], counter_count: 1, quote_only_count: 1 })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const row = el.querySelector('[data-testid="v85-contradiction"]')
+    expect(row?.textContent).toContain('反例 1')
+    const quotes = [...row!.querySelectorAll('[data-testid="v85-claim-evidence"]')].map((q) => q.textContent ?? '')
+    expect(quotes).toHaveLength(2)
+    expect(quotes[0]).toContain('「成本降低 30%」')
+    expect(quotes[1]).toContain('「成本沒有降低」')
+    expect(row?.querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：否定')
   })
 
   it('with nothing to decide the block is a real empty state', async () => {
@@ -333,17 +384,128 @@ describe('contradictions', () => {
     const calls: Call[] = []
     stub(calls, { claims: [claim({})], preview: preview({ evidence: 2 }) })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    expect(calls.some((c) => c.url.includes('contradiction-check'))).toBe(false)
-    await click(el.querySelector('[data-testid="v85-contra-ask"]'))
     expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET'])
+    await click(el.querySelector('[data-testid="v85-contra-ask"]'))
+    expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET', 'GET'])
     expect(el.querySelector('[data-testid="v85-contra-consent"]')?.textContent).toContain('2 組「主張和另一份來源的引文」')
     await click(el.querySelector('[data-testid="v85-contra-agree"]'))
     await click(el.querySelector('[data-testid="v85-contra-go"]'))
     const sent = calls.find((c) => c.method === 'POST')
-    expect(sent?.url).toContain('/v1/claims/contradiction-check')
+    expect(sent?.url).toContain('/v1/claims/contradiction-check/jobs')
     expect(sent?.body).toEqual({ region_id: 'dom_1', consent: { purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], scope: 'sc1' } })
-    await tick()
-    expect(el.querySelector('[data-testid="v85-contra-done"]')?.textContent).toBe('用 qwen/qwen-a 檢查了 1 組，1 組有結果。')
+    await poll()
+    expect(el.querySelector('[data-testid="v85-contra-result"]')?.textContent).toContain('問了 1 組')
+  })
+})
+
+describe('check buttons, progress and the kept result', () => {
+  it('each button names its count and says what it asks the model', async () => {
+    stub([], { claims: [claim({})], preview: preview({ evidence: 3 }) })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-support-ask"]')?.textContent).toBe('檢查語意支持（3 段）')
+    expect(el.querySelector('[data-testid="v85-support-explain"]')?.textContent).toBe('問模型：引文的意思有沒有支持這句主張。')
+    expect(el.querySelector('[data-testid="v85-contra-ask"]')?.textContent).toBe('找可能的矛盾（3 組）')
+    expect(el.querySelector('[data-testid="v85-contra-explain"]')?.textContent).toBe('問模型：另一份來源有沒有說相反的話。')
+  })
+
+  it('with nothing to check the button is grey, says 都檢查過了 and opens no consent', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({ quote_only_count: 0 })], preview: preview({ ok: false, error: 'nothing_to_check', evidence: 0 }) })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const ask = el.querySelector<HTMLButtonElement>('[data-testid="v85-support-ask"]')
+    expect(ask?.textContent).toBe('都檢查過了')
+    expect(ask?.disabled).toBe(true)
+    await act(async () => { ask?.click() })
+    expect(el.querySelector('[data-testid="v85-support-consent"]')).toBeNull()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('a running job shows a progress bar, call n of N and the seconds so far, also after a reload', async () => {
+    stub([], { claims: [claim({})], running: job({ done: 1, total: 3, elapsed_s: 4 }), status: job({ done: 2, total: 3, elapsed_s: 5 }) })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const bar = el.querySelector('[data-testid="v85-support-progress"]')
+    expect(bar?.textContent).toBe('第 2／3 次 · 已經過 4 秒')
+    expect(bar?.querySelector('progress')?.getAttribute('value')).toBe('1')
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-support-ask"]')?.disabled).toBe(true)
+    await poll()
+    expect(el.querySelector('[data-testid="v85-support-progress"]')?.textContent).toBe('第 3／3 次 · 已經過 5 秒')
+  })
+
+  it('the last check is read back on load: when, how many, each result and its claim; a row scrolls to the claim and flashes it', async () => {
+    const last = record({ asked: 3, labelled: 2, results: [
+      { claim_id: 'clm_1', text: '成本降低 30%', quote: 'q', model_label: 'ENTAILED', outcome: 'supports' },
+      { claim_id: 'clm_2', text: '流程要標準化', quote: 'q', model_label: 'NEUTRAL', outcome: 'unclear' },
+      { claim_id: 'clm_2', text: '流程要標準化', quote: 'q2', model_label: null, outcome: 'no_answer' },
+    ] })
+    stub([], { claims: [claim({}), claim({ id: 'clm_2', text: '流程要標準化' })], last: { support: last } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const box = el.querySelector('[data-testid="v85-support-result"]')
+    const at = new Date('2026-11-14T07:05:00Z')
+    expect(box?.querySelector('[data-testid="v85-support-last"]')?.textContent).toBe(
+      `上次檢查：11/14 ${String(at.getHours()).padStart(2, '0')}:05。問了 3 段：支持 1、資訊不足 1、模型沒有回答 1。`)
+    const rows = [...box!.querySelectorAll('[data-testid="v85-support-row"]')]
+    expect(rows.map((r) => r.textContent)).toEqual(['支持成本降低 30%', '資訊不足流程要標準化', '模型沒有回答流程要標準化'])
+    const card = el.querySelector<HTMLElement>('[data-testid="v85-claim"][data-claim-id="clm_2"]')
+    const scrolled = vi.fn()
+    card!.scrollIntoView = scrolled
+    await click(rows[1])
+    expect(scrolled).toHaveBeenCalled()
+    expect(card?.classList.contains('flash')).toBe(true)
+  })
+
+  it('a contradiction check that found nothing says so', async () => {
+    stub([], { claims: [claim({})], last: { contradiction: record({ kind: 'contradictions', results: [
+      { claim_id: 'clm_1', text: '成本降低 30%', quote: 'q', model_label: 'NEUTRAL', outcome: 'unclear' }] }) } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-contra-none-found"]')?.textContent).toBe('沒有找到矛盾。')
+    expect(el.querySelector('[data-testid="v85-contra-last"]')?.textContent).toContain('問了 1 組：資訊不足 1。')
+  })
+
+  it('a job the runtime forgot (404 after a restart) stops the progress and reads the check again', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({})], running: job({ done: 1, total: 3 }), statusCode: 404 })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).not.toBeNull()
+    const reads = () => calls.filter((c) => c.method === 'GET' && c.url.includes('support-check?')).length
+    const before = reads()
+    await poll()
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    expect(reads()).toBe(before + 1)
+    expect(calls.filter((c) => c.url.includes('/jobs/'))).toHaveLength(1)
+  })
+
+  it('a job that failed after writing some answers shows one line: where it stopped', async () => {
+    const failed = record({ error: 'provider_error', calls: 2, planned_calls: 3 })
+    stub([], { claims: [claim({})], running: job({ done: 1, total: 3 }), status: job({ state: 'failed', done: 2, total: 3, error: 'model_failed', check: failed }), last: { support: failed } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await poll()
+    const alerts = [...el.querySelectorAll('[data-testid="v85-support-box"] [role="alert"]')].map((a) => a.textContent)
+    expect(alerts).toEqual(['這次檢查在第 2／3 次呼叫失敗，停在那裡。前面的結果已經寫入。'])
+  })
+
+  it('a check that failed on its first call says the labels stay as they were', async () => {
+    stub([], { claims: [claim({})], last: { support: record({ error: 'provider_error', calls: 1, planned_calls: 2, asked: 0, labelled: 0, results: [] }) } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const alerts = [...el.querySelectorAll('[data-testid="v85-support-box"] [role="alert"]')].map((a) => a.textContent)
+    expect(alerts).toEqual(['模型沒有回答，標籤維持原樣。可以稍後再試。'])
+  })
+
+  it('a check that stopped on a failed call says where it stopped', async () => {
+    stub([], { claims: [claim({})], last: { support: record({ error: 'provider_error', calls: 2, planned_calls: 3 }) } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('第 2／3 次呼叫失敗')
+  })
+
+  it('a quote that will not be asked again says why', async () => {
+    stub([], { claims: [claim({ quote_only_count: 0, mismatch_count: 2, support: [
+      ev({ id: 'm1', counted: 'mismatch', support_label: 'NEUTRAL', model: 'mock/m', model_label: 'NEUTRAL' }),
+      ev({ id: 'm2', counted: 'mismatch', support_label: 'NEUTRAL', set_by: 'negation', ref: { source_id: 'b', segment_id: null, quote: '成本沒有降低', independence_key: 'b', source_rev: null, origin: 'essence' } }),
+    ] })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click([...el.querySelectorAll('[data-testid="v85-claim"] button')].find((b) => b.textContent?.startsWith('看證據')))
+    const notes = [...el.querySelectorAll('[data-testid="v85-claim"] [data-testid="v85-claim-evidence"] em')].map((n) => n.textContent)
+    expect(notes[0]).toContain('模型說資訊不足，不會再問')
+    expect(notes[1]).toContain('本機比對已有結論，不會再問模型')
   })
 })
 

@@ -732,7 +732,9 @@
         "old": "Written for an older wording, no longer counted",
         "quoteFailed": "Quote check failed, not counted",
         "modelNotCounter": "Checked by the model, not a counterexample",
-        "none": "Not counted"
+        "none": "Not counted",
+        "mismatchModel": "The model said there is not enough information; it will not be asked again",
+        "mismatchLocal": "The local check already has a result; the model will not be asked"
       },
       "sourceRev": "source version {{rev}}",
       "freshness": {
@@ -809,27 +811,34 @@
       "support": {
         "ask": "Check semantic support…",
         "title": "Check semantic support",
-        "done_one": "Checked {{count}} quote. {{got}} came back with a result.",
-        "done_other": "Checked {{count}} quotes. {{got}} came back with a result.",
         "what_one": "Sai will send {{count}} quote and its claim to {{to}} and ask whether the meaning of the quote supports the claim. It is used for this one check only.",
         "what_other": "Sai will send {{count}} quotes and their claims to {{to}} and ask whether the meaning of each quote supports its claim. It is used for this one check only.",
-        "none": "No quote needs checking. Every quote was checked, or the local check already has a result."
+        "none": "No quote needs checking. Every quote was checked, or the local check already has a result.",
+        "askN_one": "Check semantic support ({{count}} quote)",
+        "askN_other": "Check semantic support ({{count}} quotes)",
+        "explain": "Asks a model: does the meaning of the quote support this claim?",
+        "unit_one": "quote",
+        "unit_other": "quotes"
       },
       "contradiction": {
         "ask": "Ask the model to find possible conflicts…",
         "title": "Find possible conflicts",
-        "done_one": "Checked {{count}} pair. {{got}} came back with a result.",
-        "done_other": "Checked {{count}} pairs. {{got}} came back with a result.",
         "what_one": "Sai will send {{count}} pair of “a claim and a quote from another source” to {{to}} and ask whether the two sides conflict. It is used for this one check only.",
         "what_other": "Sai will send {{count}} pairs of “a claim and a quote from another source” to {{to}} and ask whether the two sides conflict. It is used for this one check only.",
-        "none": "No pair needs checking. Every related claim was checked, or the local check already has a result."
+        "none": "No pair needs checking. Every related claim was checked, or the local check already has a result.",
+        "askN_one": "Find possible conflicts ({{count}} pair)",
+        "askN_other": "Find possible conflicts ({{count}} pairs)",
+        "explain": "Asks a model: does another source say the opposite?",
+        "unit_one": "pair",
+        "unit_other": "pairs",
+        "noneFound": "No conflict found."
       },
       "error": {
         "model_failed": "The model did not answer, so the labels stay as they were. Try again later.",
         "consent_mismatch": "The content changed after the preview. I refreshed the preview. Please look again.",
-        "failed": "The check did not finish. Try again."
+        "failed": "The check did not finish. Try again.",
+        "check_running": "This check is already running. Showing its progress instead."
       },
-      "used": "Used {{provider}}/{{model}}. {{summary}}",
       "preparing": "Preparing the preview…",
       "previewFailed": "Could not load the preview. Check that Sai is running.",
       "noModel": "No model service can answer now, so nothing can be checked. Add a provider key in Settings → Models, then come back.",
@@ -838,7 +847,21 @@
       "defaultModel": "the default model of {{provider}}",
       "agree": "I agree to send what is written above to {{provider}}",
       "checking": "Checking…",
-      "send": "Send and check"
+      "send": "Send and check",
+      "allDone": "All checked",
+      "progress": "Call {{n}} of {{total}} · {{seconds}} s so far",
+      "last": "Last check: {{when}}. Asked {{count}} {{unit}}: {{list}}.",
+      "lastNone": "Last check: {{when}}. Nothing was asked.",
+      "stopped": "This check failed at call {{n}} of {{total}} and stopped there. Results before it are saved.",
+      "jumpHint": "Click a row to scroll to its claim.",
+      "outcomeN": "{{label}} {{count}}",
+      "outcome": {
+        "supports": "supports",
+        "not_supported": "does not support",
+        "opposite": "opposite",
+        "unclear": "not enough information",
+        "no_answer": "no answer from the model"
+      }
     },
     "unplaced": "Unplaced",
     "noFolder": "No source folder",
