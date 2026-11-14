@@ -230,7 +230,9 @@ function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKin
         : t('library.check.lastNone', { when: when(rec.at), unit })}</p>
       {kind === 'contradiction' && !rec.error && !rec.results.some((r) => r.outcome === 'opposite') &&
         <p className="why" data-testid={`${id}-none-found`}>{t('library.check.contradiction.noneFound')}</p>}
-      {rec.error && <p className="lerr" role="alert">{t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })}</p>}
+      {rec.error && <p className="lerr" role="alert">{rec.asked
+        ? t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })
+        : t('library.check.error.model_failed')}</p>}
       {rec.results.length > 0 && <>
         <small>{t('library.check.jumpHint')}</small>
         <ul>{rec.results.map((r, i) => (
@@ -265,10 +267,14 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       runtimeClaimCheckJob(job.id, kind).then((next) => {
         setJob(next)
         if (next.state === 'running') return
-        if (next.error) setError(next.error === 'model_failed' ? 'model_failed' : 'failed')
+        // A kept run explains a failure in its result box; only a run with no record needs a line here.
+        if (next.error && !next.check) setError('failed')
         onChecked()
         load()
-      }, () => setJob({ ...job }))  // a missed poll tries again
+      }, (err) => {
+        // 404: the runtime restarted and forgot the job; its written answers are in `last`. Else a missed poll tries again.
+        if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() } else setJob({ ...job })
+      })
     }, POLL_MS)
     return () => window.clearTimeout(timer)
   }, [job, kind, onChecked, load])

@@ -48,6 +48,8 @@ interface StubOpts {
   running?: ClaimCheckJob
   /** What GET .../jobs/{id} answers. */
   status?: ClaimCheckJob
+  /** GET .../jobs/{id} answers this HTTP status instead, e.g. 404 after a runtime restart. */
+  statusCode?: number
 }
 
 function stub(calls: Call[], opts: StubOpts = {}) {
@@ -57,13 +59,14 @@ function stub(calls: Call[], opts: StubOpts = {}) {
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (url.includes('/v1/versions/')) return json({ versions: opts.versions ?? [] })
     const check = /\/v1\/claims\/(support|contradiction)-check/.exec(url)
+    if (check && url.includes('/jobs/') && opts.statusCode) return json({ ok: false, error: 'not_found' }, opts.statusCode)
     if (check && url.includes('/jobs/')) return json({ ok: true, job: opts.status ?? job({ state: 'done', done: 1, check: record({ kind: check[1] === 'support' ? 'support' : 'contradictions' }) }) })
     if (check && url.includes('/jobs')) return json({ ok: true, job: job() }, 202)
     if (check && method === 'GET') {
       const kind = check[1] as 'support' | 'contradiction'
       const ran = calls.some((c) => c.url.includes(`${kind}-check/jobs/`))  // after a run the server keeps its result
       const last = opts.last?.[kind] ?? (ran ? record({ kind: kind === 'support' ? 'support' : 'contradictions' }) : null)
-      return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' ? opts.running ?? null : null })
+      return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' && !ran ? opts.running ?? null : null })  // a polled job has ended or was forgotten
     }
     if (url.includes('/v1/claims?')) return json({ claims: opts.claims ?? [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
     if (url.includes('/v1/claims/') && opts.act) return opts.act(url)
@@ -456,6 +459,35 @@ describe('check buttons, progress and the kept result', () => {
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect(el.querySelector('[data-testid="v85-contra-none-found"]')?.textContent).toBe('沒有找到矛盾。')
     expect(el.querySelector('[data-testid="v85-contra-last"]')?.textContent).toContain('問了 1 組：資訊不足 1。')
+  })
+
+  it('a job the runtime forgot (404 after a restart) stops the progress and reads the check again', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({})], running: job({ done: 1, total: 3 }), statusCode: 404 })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).not.toBeNull()
+    const reads = () => calls.filter((c) => c.method === 'GET' && c.url.includes('support-check?')).length
+    const before = reads()
+    await poll()
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    expect(reads()).toBe(before + 1)
+    expect(calls.filter((c) => c.url.includes('/jobs/'))).toHaveLength(1)
+  })
+
+  it('a job that failed after writing some answers shows one line: where it stopped', async () => {
+    const failed = record({ error: 'provider_error', calls: 2, planned_calls: 3 })
+    stub([], { claims: [claim({})], running: job({ done: 1, total: 3 }), status: job({ state: 'failed', done: 2, total: 3, error: 'model_failed', check: failed }), last: { support: failed } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await poll()
+    const alerts = [...el.querySelectorAll('[data-testid="v85-support-box"] [role="alert"]')].map((a) => a.textContent)
+    expect(alerts).toEqual(['這次檢查在第 2／3 次呼叫失敗，停在那裡。前面的結果已經寫入。'])
+  })
+
+  it('a check that failed on its first call says the labels stay as they were', async () => {
+    stub([], { claims: [claim({})], last: { support: record({ error: 'provider_error', calls: 1, planned_calls: 2, asked: 0, labelled: 0, results: [] }) } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const alerts = [...el.querySelectorAll('[data-testid="v85-support-box"] [role="alert"]')].map((a) => a.textContent)
+    expect(alerts).toEqual(['模型沒有回答，標籤維持原樣。可以稍後再試。'])
   })
 
   it('a check that stopped on a failed call says where it stopped', async () => {
