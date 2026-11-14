@@ -119,11 +119,13 @@ export function mapSkeleton(knowledge: readonly KnowledgeMapDomain[], tree: Libr
   return out
 }
 
-/** Changes when a region is added or renamed, a source moves, or a refined document is made. The map restarts on a new value. */
-export function regionSignature(tree: LibraryTree | null): string {
+/** Changes when a region is added or renamed, a source moves, or a refined document is made, deleted or goes stale. The map restarts on a new value. */
+export function regionSignature(tree: LibraryTree | null, sources?: readonly LibrarySource[] | null): string {
   if (!tree) return ''
   const sig = (g: LibraryGroup) => `${g.count}\u0000${g.refined.done}/${g.refined.total}`
-  return [...tree.regions.map((g) => `${g.region.id}\u0000${g.region.name}\u0000${sig(g)}`), `\u0001${sig(tree.unplaced)}`].join('\u0002')
+  // The tree counts only valid refined documents, so deleting a stale one, or one with an older draft behind it, leaves the counts as they were.
+  const drafts = (sources ?? []).flatMap((s) => s.refined ? [`${s.refined.id}\u0000${s.refined.stale ? 1 : 0}`] : [])
+  return [...tree.regions.map((g) => `${g.region.id}\u0000${g.region.name}\u0000${sig(g)}`), `\u0001${sig(tree.unplaced)}`, ...drafts].join('\u0002')
 }
 
 /** The staging run behind a source, for activation and growth; null for a source that has none. */

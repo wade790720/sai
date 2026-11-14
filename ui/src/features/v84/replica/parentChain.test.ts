@@ -4,6 +4,8 @@
  * − and + follow one parent chain, and the breadcrumb shows that chain. One test per row of the table:
  * 星圖, 星圖上的區域, 區域的來源頁, 一份來源, 提煉稿, 檔案庫 and other pages. ← → stay history.
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
@@ -194,6 +196,12 @@ describe('星圖上的區域', () => {
     await until(() => here() === 'shelf:dom_b')
     expect(mounted).toMatchObject({ view: 'shelf', shelf: 'dom_b' })
   }, 30_000)
+
+  it('connector lines take no clicks, so a click at the region node centre reaches the region, not a refined document', () => {
+    // happy-dom does no hit testing, so the rule itself is the check. The lines end under the region node.
+    const rule = readFileSync(join(__dirname, 'replica.css'), 'utf8').match(/\.v84r \.tline\{([^}]*)\}/)
+    expect(rule?.[1]).toContain('pointer-events:none')
+  })
 })
 
 describe('區域的來源頁', () => {
