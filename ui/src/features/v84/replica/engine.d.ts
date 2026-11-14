@@ -33,6 +33,8 @@ export interface ReplicaLibrary {
   mount(el: HTMLElement, route: LibraryRoute): void
   /** Breadcrumb steps after 「檔案庫」, the last one current. */
   crumbs(route: LibraryRoute): { label: string; route: string }[]
+  /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id. Null while unknown. */
+  around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null }
   /** ⌘K rows: `go` is a route such as `src:<key>`. */
   palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */

@@ -27,7 +27,7 @@ import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandl
 import { LibraryHost } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
-import { crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeKey } from './library/model'
+import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
@@ -337,6 +337,7 @@ function Frame() {
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
+        around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources }),
         palette: () => (libRef.current.sources ?? []).map((x) => ({
           go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
         })),

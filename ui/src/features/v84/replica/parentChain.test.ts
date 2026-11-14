@@ -1,0 +1,286 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * − and + follow one parent chain, and the breadcrumb shows that chain. One test per row of the table:
+ * 星圖, 星圖上的區域, 區域的來源頁, 一份來源, 提煉稿, 檔案庫 and other pages. ← → stay history.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setAppLocale } from '../../../i18n'
+import type { WeeklyReview } from '../../../lib/runtimeApi'
+import type { LibraryRoute, ReplicaAdapter, ReplicaHandle } from './engine'
+import { startReplica } from './engine'
+import { MARKUP } from './markup'
+import { zhText } from './zhText.testing'
+
+const emptyWeek: WeeklyReview = {
+  week: { start: '2026-11-02', end: '2026-11-08' },
+  numbers: { changes: 0, changes_by_kind: {}, reviews: 0, plans_confirmed: 0, plan_items: 0, plan_items_done: 0, recall_answers: 0, observations: 0, empty: true },
+  evidence: [],
+  latest_ended_week: null,
+  summary: null,
+}
+
+/* 甲區 has one node, a refined document; 乙區 has no node. Each region page lists one source. */
+const DOMAINS: ReplicaAdapter['domains'] = [
+  { id: 'dom_a', label: '甲區', count: 0, sources: 1, toRefine: 0, libraryKey: 'dom_a', concepts: [{ kind: 'refined', id: 'rf1', label: '第一份', stale: false }] },
+  { id: 'dom_b', label: '乙區', count: 0, sources: 2, toRefine: 2, libraryKey: 'dom_b', concepts: [] },
+]
+const NAMES: Record<string, string> = { dom_a: '甲區', dom_b: '乙區' }
+const SOURCES: Record<string, { title: string; shelf: string; refined: string | null }> = {
+  s1: { title: '第一份', shelf: 'dom_a', refined: 'rf1' },
+  s2: { title: '第二份', shelf: 'dom_b', refined: null },
+  s3: { title: '第三份', shelf: 'dom_b', refined: 'rf9' },
+}
+const FIRST: Record<string, string> = { dom_a: 's1', dom_b: 's2' }
+
+let mapRoot: HTMLElement
+let handle: ReplicaHandle | null = null
+let mounted: LibraryRoute | null = null
+
+const library: ReplicaAdapter['library'] = {
+  mount: (_el, route) => { mounted = { ...route } },
+  crumbs: (route) => {
+    if (route.view === 'shelf' && route.shelf) return [{ label: NAMES[route.shelf] ?? '?', route: `shelf:${route.shelf}` }]
+    if (route.view === 'src' && route.source) {
+      const s = SOURCES[route.source]
+      return [{ label: NAMES[s.shelf], route: `shelf:${s.shelf}` }, { label: s.title, route: `src:${route.source}` }]
+    }
+    if (route.view === 'refined' && route.refined) return [{ label: '提煉稿', route: `refined:${route.refined}` }]
+    return []
+  },
+  around: (route) => {
+    if (route.view === 'shelf' && route.shelf) return { shelf: route.shelf, first: FIRST[route.shelf] ?? null, refined: null }
+    if (route.view === 'src' && route.source) {
+      const s = SOURCES[route.source]
+      return { shelf: s.shelf, first: null, refined: s.refined }
+    }
+    if (route.view === 'refined' && route.refined) {
+      const s = Object.values(SOURCES).find((x) => x.refined === route.refined)
+      return { shelf: s?.shelf ?? null, first: null, refined: route.refined }
+    }
+    return { shelf: null, first: null, refined: null }
+  },
+  palette: () => [],
+  staged: () => 0,
+  proposals: () => 0,
+  reorgLabel: () => '整理檔案庫',
+}
+
+const adapter = (): ReplicaAdapter => ({
+  mock: false,
+  dev: false,
+  text: zhText,
+  dateline: '11 月 14 日',
+  greeting: '早安。',
+  todayHTML: '',
+  letter: () => ({ props: '', html: '' }),
+  domains: DOMAINS,
+  links: [],
+  unknowns: [],
+  districts: null,
+  setAutomation: async () => undefined,
+  history: null,
+  concept: () => undefined,
+  threads: () => [],
+  openChat: () => undefined,
+  send: () => undefined,
+  search: () => undefined,
+  startTour: () => undefined,
+  openPanel: () => undefined,
+  onView: () => undefined,
+  onTheme: () => undefined,
+  weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('no model')) },
+  library,
+  self: { mount: () => undefined },
+  you: [],
+  together: null,
+  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
+})
+
+const crumbs = () => [...mapRoot.querySelectorAll<HTMLElement>('#ladder .v84crumb')].map((c) => ({ label: c.textContent ?? '', route: c.dataset.v84route ?? '' }))
+const here = () => mapRoot.querySelector<HTMLElement>('#ladder .v84crumb.current')?.dataset.v84route ?? ''
+const labels = () => crumbs().map((c) => c.label)
+/** The crumb before the current one, after 「Sai」: what − must open. */
+const upCrumb = () => crumbs().slice(1).slice(-2, -1)[0]?.route ?? null
+
+async function until(ok: () => boolean) {
+  for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50))
+}
+const settle = () => new Promise((r) => setTimeout(r, 400))
+async function open(route: string, expected = route) {
+  await handle?.go(route)
+  await until(() => here() === expected)
+  expect(here()).toBe(expected)
+  await settle()
+}
+async function minus() {
+  mapRoot.querySelector<HTMLElement>('#zout')?.click()
+  await settle()
+  await until(() => !document.querySelector('.v84r-busy'))
+}
+async function plus() {
+  mapRoot.querySelector<HTMLElement>('#zin')?.click()
+  await settle()
+}
+/** Presses − and checks it opened the page the breadcrumb named before the press. */
+async function minusTo(expected: string) {
+  expect(upCrumb()).toBe(expected)
+  await minus()
+  await until(() => here() === expected)
+  expect(here()).toBe(expected)
+}
+
+beforeEach(() => {
+  location.hash = ''
+  history.replaceState(null, '', '/')
+  localStorage.clear()
+  mounted = null
+  void setAppLocale('zh-TW')
+  mapRoot = document.createElement('div')
+  document.body.append(mapRoot)
+  mapRoot.innerHTML = MARKUP
+  handle = startReplica(mapRoot, adapter())
+})
+
+afterEach(() => {
+  handle?.destroy()
+  handle = null
+  mapRoot?.remove()
+})
+
+describe('星圖', () => {
+  it('− stays; + enters the selected region; the breadcrumb is Sai / 星圖', async () => {
+    await open('city')
+    expect(labels()).toEqual(['Sai', '星圖'])
+    await minus()
+    expect(here()).toBe('city')
+    await plus()
+    expect(here()).toBe('city')
+    mapRoot.querySelector<SVGElement>('#map .dist[data-id="r_1"] .body')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await until(() => labels().length === 3)
+    await plus()
+    await until(() => here() === 'district:r_1')
+    expect(here()).toBe('district:r_1')
+  }, 30_000)
+})
+
+describe('星圖上的區域', () => {
+  it('− opens the star map; the breadcrumb is Sai / 星圖 / 甲區', async () => {
+    await open('district:r_0')
+    expect(labels()).toEqual(['Sai', '星圖', '甲區'])
+    await minusTo('city')
+  }, 30_000)
+
+  it('+ enters the only node: the refined document', async () => {
+    await open('district:r_0')
+    await plus()
+    await until(() => mounted?.view === 'refined')
+    expect(mounted).toMatchObject({ view: 'refined', refined: 'rf1' })
+  }, 30_000)
+
+  it('+ on a region with no node opens its source page', async () => {
+    await open('district:r_1')
+    await plus()
+    await until(() => here() === 'shelf:dom_b')
+    expect(mounted).toMatchObject({ view: 'shelf', shelf: 'dom_b' })
+  }, 30_000)
+
+  it('a click on the open region node opens its source page', async () => {
+    await open('district:r_1')
+    const node = mapRoot.querySelector<SVGElement>('#map .dist[data-id="r_1"]')
+    expect(node?.classList.contains('open')).toBe(true)
+    expect(mapRoot.querySelector('#map .dist[data-id="r_0"]')?.classList.contains('open')).toBe(false)
+    node?.querySelector('.body')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await until(() => here() === 'shelf:dom_b')
+    expect(mounted).toMatchObject({ view: 'shelf', shelf: 'dom_b' })
+  }, 30_000)
+})
+
+describe('區域的來源頁', () => {
+  it('− opens this region on the star map; + opens the first source; the breadcrumb is Sai / 星圖 / 乙區 / 來源', async () => {
+    await open('shelf:dom_b')
+    expect(labels()).toEqual(['Sai', '星圖', '乙區', '來源'])
+    await plus()
+    await until(() => here() === 'src:s2')
+    expect(mounted).toMatchObject({ view: 'src', source: 's2' })
+    await open('shelf:dom_b')
+    await minusTo('district:r_1')
+  }, 30_000)
+})
+
+describe('一份來源', () => {
+  it('− opens its region page; the breadcrumb is Sai / 星圖 / 甲區 / 來源 / 第一份', async () => {
+    await open('src:s1')
+    expect(labels()).toEqual(['Sai', '星圖', '甲區', '來源', '第一份'])
+    await minusTo('shelf:dom_a')
+  }, 30_000)
+
+  it('+ opens its refined document, and does nothing when it has none', async () => {
+    await open('src:s1')
+    await plus()
+    await until(() => here() === 'refined:rf1')
+    expect(mounted).toMatchObject({ view: 'refined', refined: 'rf1' })
+    await open('src:s2')
+    await plus()
+    expect(here()).toBe('src:s2')
+  }, 30_000)
+})
+
+describe('提煉稿', () => {
+  it('− opens its region on the star map; + does nothing; the breadcrumb is Sai / 星圖 / 甲區 / 第一份', async () => {
+    await open('refined:rf1')
+    expect(labels()).toEqual(['Sai', '星圖', '甲區', '第一份'])
+    await plus()
+    expect(here()).toBe('refined:rf1')
+    await minusTo('district:r_0')
+  }, 30_000)
+
+  it('a refined document not drawn on the map goes up to its source region', async () => {
+    await open('refined:rf9')
+    expect(labels()).toEqual(['Sai', '星圖', '乙區', '提煉稿'])
+    await minusTo('district:r_1')
+  }, 30_000)
+})
+
+describe('檔案庫 and other pages', () => {
+  it('− from the Library home opens the star map; + does nothing', async () => {
+    await open('doc:lib')
+    expect(labels()).toEqual(['Sai', '星圖', '檔案庫'])
+    await plus()
+    expect(here()).toBe('doc:lib')
+    await minusTo('city')
+  }, 30_000)
+
+  it('− from today opens the star map', async () => {
+    await open('doc:letter')
+    expect(labels().slice(0, 2)).toEqual(['Sai', '星圖'])
+    await minusTo('city')
+  }, 30_000)
+})
+
+describe('the chain as a whole', () => {
+  it('repeated − from a source walks up one level at a time to the star map', async () => {
+    await open('src:s3')
+    const seen = [here()]
+    for (let i = 0; i < 4; i++) {
+      await minus()
+      await until(() => here() !== seen[seen.length - 1])
+      seen.push(here())
+    }
+    expect(seen).toEqual(['src:s3', 'shelf:dom_b', 'district:r_1', 'city', 'city'])
+  }, 40_000)
+
+  it('← and → are history: back returns to the page viewed before, not the parent', async () => {
+    await open('src:s1')
+    await open('district:r_1')
+    await settle()
+    mapRoot.querySelector<HTMLElement>('#v84back')?.click()
+    await until(() => here() === 'src:s1')
+    expect(here()).toBe('src:s1')
+    // → turns on once the view animation of the back step ends.
+    await until(() => mapRoot.querySelector<HTMLButtonElement>('#v84forward')?.disabled === false)
+    mapRoot.querySelector<HTMLElement>('#v84forward')?.click()
+    await until(() => here() === 'district:r_1')
+    expect(here()).toBe('district:r_1')
+  }, 30_000)
+})

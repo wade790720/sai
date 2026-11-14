@@ -59,7 +59,7 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
     palette: () => [],
     staged: () => 0,
     proposals: () => 0,
-    reorgLabel: () => '整理檔案庫',
+    reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null }),
   },
   self: { mount: () => undefined },
   you: [],

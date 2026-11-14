@@ -364,6 +364,8 @@
 .v84r .dist .halo{fill:var(--accent);opacity:0;transition:opacity .3s}
 .v84r .dist.foc .halo{opacity:.08}
 .v84r .dist.foc .body{stroke-opacity:.9}
+.v84r #map.lv-district .dist.open:hover .halo{opacity:.2}
+.v84r #map.lv-district .dist.open:hover .body{stroke-opacity:1;stroke-width:2}
 .v84r .dist.forming .body{stroke:var(--attn);stroke-opacity:.7;stroke-dasharray:3 4;fill:none}
 .v84r .dist.forming .prog,.v84r .dist.forming .ptrack{display:none}
 .v84r .dist .live{r:calc(4px*var(--ik));fill:var(--teal);animation:v84r-livep 2s ease-in-out infinite}

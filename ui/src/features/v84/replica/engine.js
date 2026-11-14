@@ -127,6 +127,7 @@ const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
 
 /* ───────── 狀態 ───────── */
+/* The order the views animate through. − and + do not read it: they follow UP and DOWN (縮放). */
 const ORDER=['doc','topic','district','city'];
 let LV='doc',DOC='letter',FT=null,FD=DIST[0]?DIST[0].id:null,busy=false;
 /* The runtime decides when a week has ended; the browser only remembers which week the person last opened. */
@@ -533,9 +534,7 @@ $('#mapside').addEventListener('click',e=>{
 
 /* ───────── 縮放 ───────── */
 function setFD(id){FD=id;if(TOP[FT]&&TOP[FT].d!==id)FT=null}
-/* + and the wheel enter only a node the person opened, or the only node; with no pick they never guess the first one. */
-function enterPicked(){const ts=D(FD).topics,id=TOP[FT]&&TOP[FT].d===FD?FT:ts.length===1?ts[0][0]:null;if(id)openMapped(id);else if(ts.length)hint('pick','hint.pick')}
-function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL)d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
+function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.classList.toggle('csel',!!CSEL&&LV==='city');if(LV!=='city'){if(FSEL){FSEL=null;$$('.neb').forEach(n=>n.classList.remove('sel'));FRONTIER.forEach(f=>f.path.classList.remove('on'))}}for(const d of ALL){d.g.classList.toggle('foc',d.id===FD&&(LV!=='city'||!!CSEL));d.g.classList.toggle('open',LV==='district'&&d.id===FD&&!!d.lkey)}declutter(true);const fc=TOP[FT]?.cid;$$('.top').forEach(t=>t.classList.toggle('ft',t.dataset.t===FT||(!!fc&&TOP[t.dataset.t]?.cid===fc)));const on=LV!=='city'||!!CSEL;BRIDGES.forEach(b=>{const x=on&&(b.a===FD||b.b===FD);b.p.classList.toggle('on',x);b.t.classList.toggle('on',x)})
  // A link touching the open region shows with both ends; the far end's node shows even though its region is not open.
  for(const t of Object.values(TOP))t.el&&t.el.classList.remove('far');
  for(const k of KLINKS){if(!k.g)continue;const x=on&&(TOP[k.a].d===FD||TOP[k.b].d===FD);k.g.classList.toggle('on',x);k.g.classList.toggle('hl',k.id===LSEL);if(x||k.id===LSEL)for(const e of [k.a,k.b])if(TOP[e].d!==FD)TOP[e].el.classList.add('far')}}
@@ -565,14 +564,40 @@ async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district
   else if(b-a>=2){leave(a===0?$('#docView'):$('#topicView'),'scale(.94)');LV=lv;updateUI();Object.assign(cam,lv==='city'?camCity():camDist(D(FD)));applyCam();enter($('#mapView'),'scale(1.04)');await sleep(650)}
   else{const st=b>a?1:-1;for(let i=a;i!==b;i+=st)await trans(ORDER[i],ORDER[i+st],Math.abs(b-a)>1)}}
  finally{busy=false}}
-function zoomOut(){const i=ORDER.indexOf(LV);if(i===0&&TOP[FT]&&TOP[FT].rf)go('district');else if(i<3)go(ORDER[i+1])}
-function zoomIn(){const i=ORDER.indexOf(LV);if(i===0)return;if(LV==='district')enterPicked();else go(ORDER[i-1])}
+/* − and + are levels; ← → are history. A page is a route (city, district:<id>, topic:<id>, shelf:<key>, src:<key>,
+   refined:<id>, doc:<kind>). Each page has one parent (UP, −) and at most one child (DOWN, +). The breadcrumb walks the
+   same parents, so it always names the − target. A page kind not in UP (the Library home, today, …) has the star map as parent. */
+const part=r=>{const i=r.indexOf(':');return i<0?[r,'']:[r.slice(0,i),r.slice(i+1)]};
+function here(){return LV==='city'?'city':LV==='district'?'district:'+FD:LV==='topic'?'topic:'+FT:DOC==='shelf'?'shelf:'+LIB.T:DOC==='src'?'src:'+LIB.S:DOC==='refined'?'refined:'+LIB.R:'doc:'+DOC}
+const libRoute=(k,id)=>({view:k,shelf:k==='shelf'?id:null,source:k==='src'?id:null,domain:null,refined:k==='refined'?id:null});
+const around=(k,id)=>ADAPT.library.around(libRoute(k,id));
+const onMap=key=>{const d=DIST.find(x=>x.lkey&&x.lkey===key);return d?'district:'+d.id:'city'};
+const drawnRefined=id=>Object.values(TOP).find(t=>t.rf&&t.rf===id);
+const UP={
+ city:()=>null,
+ district:()=>'city',
+ topic:id=>TOP[id]?'district:'+TOP[id].d:'city',
+ shelf:onMap,
+ src:id=>{const s=around('src',id).shelf;return s?'shelf:'+s:'city'},
+ /* A refined document drawn on the map sits in that region; one not drawn asks the Library for its source's region. */
+ refined:id=>{const t=drawnRefined(id);if(t)return 'district:'+t.d;const s=around('refined',id).shelf;return s?onMap(s):'city'}};
+/* + enters only a node the person opened, or the only node; it never guesses the first of many. A region with no node opens its source page. */
+function districtDown(id){const d=D(id);if(!d)return null;const ts=d.topics,t=TOP[FT]&&TOP[FT].d===id?FT:ts.length===1?ts[0][0]:null;return t?'topic:'+t:!ts.length&&d.lkey?'shelf:'+d.lkey:null}
+const DOWN={
+ city:()=>CSEL?'district:'+CSEL:null,
+ district:districtDown,
+ shelf:id=>{const f=around('shelf',id).first;return f?'src:'+f:null},
+ src:id=>{const r=around('src',id).refined;return r?'refined:'+r:null}};
+function parentOf(r){const[k,id]=part(r);return UP[k]?UP[k](id):'city'}
+function childOf(r){const[k,id]=part(r);return DOWN[k]?DOWN[k](id):null}
+function zoomOut(){if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
+function zoomIn(){const r=childOf(here());if(r)v84Go(r);else if(LV==='district'&&D(FD)&&D(FD).topics.length)hint('pick','hint.pick')}
 $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;$('#mini').onclick=()=>go('district');
 let wheelT=0,drag=null,dragMoved=false;
 SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||busy)return;wheelT=now;
  const hd=e.target.closest&&e.target.closest('.dist'),ht=e.target.closest&&e.target.closest('.top');
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd&&D(hd.dataset.id).side!=='you'){setFD(hd.dataset.id);go('district')}
- else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else enterPicked()}},{passive:false});
+ else if(LV==='district'){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;e.deltaY>0?zoomOut():zoomIn()},{passive:false});
 SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
@@ -582,6 +607,8 @@ SV.addEventListener('click',e=>{if(dragMoved||busy)return;if(e.target.closest('.
  if(t&&LV==='district'&&TOP[t.dataset.t]&&TOP[t.dataset.t].d===FD){openMapped(t.dataset.t);return}
  if(e.target.closest('[data-ystart]')){ADAPT.startTour();return}
  if(d&&D(d.dataset.id).side==='you'){openYou(D(d.dataset.id));return}
+ // The open region's own node opens its source page, the page its side panel links to.
+ if(d&&LV==='district'&&d.dataset.id===FD&&D(FD).lkey){goTo('shelf:'+D(FD).lkey);return}
  if(d){if(LV==='city'){CSEL=d.dataset.id;setFD(CSEL);updateUI();const dd=D(CSEL);hint('select','hint.select');if(BRIDGES.some(b=>b.a===dd.id||b.b===dd.id))hint('bridge','hint.bridge');return}setFD(d.dataset.id);updateUI();tween(camDist(D(FD)),800);return}
  if(LV==='city'&&CSEL&&!e.target.closest('.neb'))clearCsel()});
 SV.addEventListener('dblclick',e=>{const d=e.target.closest('.dist');if(!d||busy)return;const dd=D(d.dataset.id);if(dd.side==='you')return;CSEL=null;setFD(dd.id);if(LV==='city')go('district');else{updateUI();tween(camDist(dd),800)}});
@@ -989,13 +1016,20 @@ function v84Crumb(label,route,icon,current){return `<button type="button" class=
 function v84Breadcrumb(){
  const b=[v84Crumb('Sai','doc:letter',ICON.sun,false)];
  const add=(label,route,icon,current)=>{b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
- if(LV==='city'){add(T('map.starMap'),'city',ICON.city,!CSEL);if(CSEL)add(T('crumb.selected',{name:D(CSEL).l}),'district:'+CSEL,ICON.district,true)}
- else if(LV==='district'){add(T('map.starMap'),'city',ICON.city,false);add(D(FD).l,'district:'+FD,ICON.district,true)}
- else if(LV==='topic'){add(T('map.starMap'),'city',ICON.city,false);add(D(TOP[FT].d).l,'district:'+TOP[FT].d,ICON.district,false);add(TOP[FT].l,'topic:'+FT,ICON.topic,true)}
- else if(LIBDOCS.has(DOC)){const c=ADAPT.library.crumbs({view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R});add(T('docName.lib'),'doc:lib',ICON.doc,!c.length);c.forEach((x,i)=>add(x.label,x.route,ICON.doc,i===c.length-1))}
- else add(docName(DOC),'doc:'+DOC,ICON.doc,true);
+ const chain=[],sel=LV==='city'&&CSEL&&D(CSEL);for(let r=here();r&&chain.length<9;r=parentOf(r))chain.unshift(r);
+ chain.forEach((r,i)=>{const[l,ic]=crumbOf(r);add(l,r,ic,i===chain.length-1&&!sel)});
+ if(sel)add(T('crumb.selected',{name:sel.l}),'district:'+CSEL,ICON.district,true);
  return b.join('')+`<span class="v84label">${T('crumb.zoomLevels')}</span>`;
 }
+function crumbOf(r){const[k,id]=part(r);
+ if(k==='city')return[T('map.starMap'),ICON.city];
+ if(k==='district')return[D(id)?.l||T('map.area'),ICON.district];
+ if(k==='topic')return[TOP[id]?.l||T('crumb.topic'),ICON.topic];
+ if(k==='shelf'&&parentOf(r)!=='city')return[T('crumb.sources'),ICON.doc];
+ if(k==='refined'&&drawnRefined(id))return[drawnRefined(id).l,ICON.doc];
+ if(k==='doc'&&id==='lib')return[T('docName.lib'),ICON.doc];
+ if(k==='doc'&&!LIBDOCS.has(id))return[docName(id),ICON.doc];
+ const c=ADAPT.library.crumbs(libRoute(k==='doc'?id:k,id));return[c.length?c[c.length-1].label:T('docName.lib'),ICON.doc]}
 function v84RouteLabel(s){
  if(s.kind==='city')return s.selected?T('map.starMap')+' · '+(D(s.selected)?.l||T('crumb.select')):T('map.starMap');
  if(s.kind==='district')return D(s.d)?.l||T('map.area');
