@@ -26,7 +26,6 @@ import math
 import re
 import threading
 import unicodedata
-import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -762,8 +761,7 @@ def _call(router: Any, system: str, prompt: str, provider: str, models: list[str
 
 
 def _new_id(source_id: str, content_hash: Any) -> str:
-    # uuid: a tombstoned id must never come back on a new draft made in the same second.
-    return "ref_" + _digest(f"{source_id}\n{content_hash}\n{_now()}\n{uuid.uuid4().hex}")
+    return "ref_" + _digest(f"{source_id}\n{content_hash}\n{_now()}")
 
 
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
@@ -946,22 +944,25 @@ def _has_body(result: dict[str, Any]) -> bool:
     return bool(body.get("sections") or body.get("paragraphs"))
 
 
-def _hidden(rows: list[dict[str, Any]]) -> set[str]:
-    """Ids of refined documents a tombstone row hides. A tombstone is appended; no earlier row is changed."""
-    return {str(r.get("refined_id")) for r in rows if r.get("type") == "tombstone" and r.get("refined_id")}
+def _results(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Result rows in file order, without those a later tombstone hides. A tombstone hides only rows written before
+    it, so a new draft that gets the same id (same source, hash and second) shows again. No row is ever changed."""
+    out: list[tuple[str, dict[str, Any]]] = []
+    for row in rows:
+        if row.get("type") == "tombstone" and row.get("refined_id"):
+            out = [(sid, r) for sid, r in out if r.get("id") != row["refined_id"]]
+        elif row.get("type") == "result" and isinstance(row.get("result"), dict):
+            out.append((str(row.get("source_id") or ""), row["result"]))
+    return [{"source_id": sid, "result": r} for sid, r in out]
 
 
 def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
     latest = None
     newer_failed = None
-    rows = _rows(library)
-    hidden = _hidden(rows)
-    for row in rows:
-        if row.get("type") != "result" or row.get("source_id") != source_id:
+    for row in _results(_rows(library)):
+        if row["source_id"] != source_id:
             continue
-        result = row.get("result")
-        if not isinstance(result, dict) or result.get("id") in hidden:
-            continue
+        result = row["result"]
         if _has_body(result):
             latest, newer_failed = result, None
         else:
@@ -978,14 +979,10 @@ def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
 
 def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
     found = None
-    rows = _rows(library)
-    for row in rows:
-        if row.get("type") != "result":
-            continue
-        result = row.get("result")
-        if isinstance(result, dict) and result.get("id") == refined_id:
-            found = result
-    if found is None or refined_id in _hidden(rows):
+    for row in _results(_rows(library)):
+        if row["result"].get("id") == refined_id:
+            found = row["result"]
+    if found is None:
         return None
     source_id = str((found.get("sources") or [{}])[0].get("id") or found.get("source_id") or "")
     reason = None
@@ -1100,7 +1097,7 @@ def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
     units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     result = {
         "v": 2,
-        "id": _new_id(source_id, content_hash),
+        "id": _new_id(source_id, f"{content_hash}\n{AS_IS}"),  # never the id of a model draft
         "sources": [{"id": source_id, "content_hash": content_hash}],
         "source_id": source_id,
         "content_hash": content_hash,

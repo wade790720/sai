@@ -51,9 +51,11 @@ def test_a_source_with_a_valid_draft_is_not_marked(tmp_path: Path):
     assert got == {"ok": False, "error": "has_refined", "source_id": sid, "refined_id": made["id"]}
 
 
-def test_as_is_draft_goes_stale_when_the_source_changes(tmp_path: Path):
+def test_as_is_draft_goes_stale_when_the_source_changes(tmp_path: Path, monkeypatch):
     library, sid = _fixture(tmp_path, "finished_guide.md")
+    monkeypatch.setattr(refine, "_now", lambda: "2026-11-14T08:00:00+00:00")
     got = refine.mark_as_is(library, sid)
+    monkeypatch.setattr(refine, "_now", lambda: "2026-11-14T09:00:00+00:00")
     real = library.content_hash
     library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8  # type: ignore[method-assign]
     stale = refine.saved(library, sid)
@@ -161,3 +163,14 @@ def test_http_mark_and_delete(monkeypatch, tmp_path: Path):
         assert _delete(f"{base}/v1/library/refined/{rid}")[0] == 404
     finally:
         httpd.shutdown()
+
+
+def test_a_new_draft_with_a_tombstoned_id_shows_again(tmp_path: Path, monkeypatch):
+    # Ids are deterministic per source, hash and second, so mark, undo and mark again in one second reuse the id.
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    monkeypatch.setattr(refine, "_now", lambda: "2026-11-14T08:00:00+00:00")
+    first = refine.mark_as_is(library, sid)
+    assert refine.delete(library, first["id"])["ok"] and refine.saved(library, sid) is None
+    again = refine.mark_as_is(library, sid)
+    assert again["id"] == first["id"]
+    assert refine.saved(library, sid)["id"] == again["id"] and refine.by_id(library, again["id"]) is not None
