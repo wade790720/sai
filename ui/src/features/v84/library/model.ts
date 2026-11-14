@@ -277,6 +277,35 @@ export function crumbs(route: LibraryRoute, ctx: {
   return []
 }
 
+type AroundSource = Pick<LibrarySource, 'id' | 'refined'> & Pick<SourcePlace, 'primary_region' | 'source_folder'>
+
+/**
+ * What − and + need from the Library for one page, all as route keys: the region page a source or refined document
+ * sits in, a region page's first source as the page lists it, and a source's refined document. Null while unknown.
+ */
+export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sources: readonly AroundSource[] | null }): { shelf: string | null; first: string | null; refined: string | null } {
+  const out = { shelf: null as string | null, first: null as string | null, refined: null as string | null }
+  const { tree, sources } = ctx
+  if (!tree || !sources) return out
+  const home = (s: AroundSource) => (placeOf(tree, s) ?? findPlace(tree, UNPLACED_KEY))?.key ?? null
+  if (route.view === 'shelf') {
+    const place = findPlace(tree, route.shelf)
+    if (!place) return out
+    const list = inPlace(sources, place.region, new Set(tree.regions.map((g) => g.region.id)))
+    const first = place.region ? list[0] : byFolder(list)[0]?.sources[0]
+    return { ...out, shelf: place.key, first: first ? routeKey(first.id) : null }
+  }
+  if (route.view === 'src' && route.source) {
+    const s = sources.find((x) => x.id === routeId(route.source ?? ''))
+    return s ? { ...out, shelf: home(s), refined: s.refined?.id ?? null } : out
+  }
+  if (route.view === 'refined' && route.refined) {
+    const s = sources.find((x) => x.refined?.id === route.refined)
+    return s ? { ...out, shelf: home(s), refined: route.refined } : out
+  }
+  return out
+}
+
 /** Source keys (its id and, for an upload, its folder key) to the library source id. */
 export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[]): Map<string, string> {
   const out = new Map<string, string>()

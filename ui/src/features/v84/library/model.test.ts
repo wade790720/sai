@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import {
-  UNPLACED_KEY, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
+  UNPLACED_KEY, around, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
   placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, stagedRunId, totals,
 } from './model'
 
@@ -152,6 +152,28 @@ describe('search line, breadcrumb and dates', () => {
     expect(at('src', null, 'gone')).toEqual([{ label: '來源', route: 'src:gone' }])
     expect(at('intake')).toEqual([{ label: '新進來源', route: 'doc:intake' }])
     expect(at('reorg')).toEqual([{ label: '整理提議', route: 'doc:reorg' }])
+  })
+
+  it('gives − and + their Library targets: the region of a page, the first source of a region, the refined document of a source', () => {
+    const list = [
+      src({ id: 'a', refined: { id: 'rf_a', stale: false } }),
+      src({ id: 'b' }),
+      src({ id: 'web:x/y', primary_region: null, source_folder: '網址', refined: { id: 'rf_w', stale: true } }),
+      src({ id: 'gone', primary_region: { id: 'dom_gone', name: '已拒絕' }, source_folder: '' }),
+    ]
+    const at = (route: Parameters<typeof around>[0]) => around(route, { tree, sources: list })
+    const r = (view: 'shelf' | 'src' | 'refined', key: string) => ({ view, shelf: view === 'shelf' ? key : null, source: view === 'src' ? key : null, domain: null, refined: view === 'refined' ? key : null })
+    expect(at(r('shelf', 'dom_sys'))).toEqual({ shelf: 'dom_sys', first: 'a', refined: null })
+    expect(at(r('shelf', 'dom_run'))).toEqual({ shelf: 'dom_run', first: null, refined: null })
+    // 未歸屬 lists by folder, no folder last, and takes a source whose region is gone.
+    expect(at(r('shelf', UNPLACED_KEY))).toEqual({ shelf: UNPLACED_KEY, first: routeKey('web:x/y'), refined: null })
+    expect(at(r('src', 'a'))).toEqual({ shelf: 'dom_sys', first: null, refined: 'rf_a' })
+    expect(at(r('src', 'b'))).toEqual({ shelf: 'dom_sys', first: null, refined: null })
+    expect(at(r('src', routeKey('web:x/y')))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w' })
+    expect(at(r('src', 'gone'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: null })
+    expect(at(r('refined', 'rf_w'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w' })
+    expect(at(r('shelf', 'dom_none'))).toEqual({ shelf: null, first: null, refined: null })
+    expect(around(r('src', 'a'), { tree: null, sources: list })).toEqual({ shelf: null, first: null, refined: null })
   })
 
   it('writes a month and day from an ISO date', () => {
