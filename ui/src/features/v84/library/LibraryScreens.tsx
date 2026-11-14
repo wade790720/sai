@@ -983,15 +983,21 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
 
 /* ───────── 提煉稿 ───────── */
 
+/**
+ * 提煉稿 deleted while this page is open, with their source id. A delete restarts the star map, which mounts this
+ * screen again, and the server no longer returns a deleted draft, so the screen reads 「已刪除」 from here.
+ */
+const removedRefined = new Map<string, string>()
+
 function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   const { t } = useTranslation('saiShell')
   const [doc, setDoc] = useState<RefinedDocument | null>(null)
   const [failed, setFailed] = useState(false)
   const [openRef, setOpenRef] = useState<number | null>(null)
-  const [removed, setRemoved] = useState(false)
+  const [, setRemoved] = useState(false)
 
   useEffect(() => {
-    if (!refinedId) return
+    if (!refinedId || removedRefined.has(refinedId)) return
     let live = true
     setFailed(false)
     runtimeLibraryRefined(refinedId).then((next) => { if (live) setDoc(next) }, () => { if (live) setFailed(true) })
@@ -999,19 +1005,20 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   }, [refinedId])
 
   if (!refinedId) return <p className="lnone" role="alert">{t('library.src.refinedNotFound')}</p>
-  if (failed) return <p className="lnone" role="alert">{t('library.failed')}</p>
-  if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
-
-  const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
-  if (removed) {
+  const removedFrom = removedRefined.get(refinedId)
+  if (removedFrom !== undefined) {
     return (
       <div data-testid="v85-refined-removed">
         <div className="over">{t('library.paneLibrary')} · {t('library.crumb.refined')}</div>
         <p className="why" role="status">{t('library.src.removedRefined')}</p>
-        {sourceId && <div className="opts"><button type="button" className="opt" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.seeOriginal')}</button></div>}
+        {removedFrom && <div className="opts"><button type="button" className="opt" data-go={`src:${routeKey(removedFrom)}`}>{t('library.src.seeOriginal')}</button></div>}
       </div>
     )
   }
+  if (failed) return <p className="lnone" role="alert">{t('library.failed')}</p>
+  if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
+
+  const sourceId = doc.sources?.[0]?.id || doc.source_id || ''
   const sections = doc.body?.sections ?? []
   const paras = doc.body?.paragraphs ?? []  // a refine/1 draft (stale) still reads
   const points = doc.key_points ?? []
@@ -1042,7 +1049,7 @@ function RefinedScreen({ refinedId }: { refinedId: string | null }) {
       {doc.stale && (
         <div className="opts" data-testid="v85-refined-stale">
           {sourceId && <button type="button" className="opt" data-testid="v85-refined-again" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.reRefine')}</button>}
-          <RemoveRefined id={doc.id} onRemoved={() => setRemoved(true)} />
+          <RemoveRefined id={doc.id} onRemoved={() => { removedRefined.set(refinedId, sourceId); setRemoved(true) }} />
         </div>
       )}
       <div className="libacts">

@@ -393,7 +393,8 @@
 .v84r .clink:hover .kl,.v84r .clink.hl .kl{stroke-opacity:1;stroke-width:2.4px}
 .v84r #map.tl .clink{display:none}
 .v84r #mapside .bl.hyp i{background:repeating-linear-gradient(90deg,var(--t2) 0 4px,transparent 4px 7px)!important;opacity:.7}
-.v84r .tline{stroke:var(--accent);stroke-opacity:.25;stroke-width:1;vector-effect:non-scaling-stroke}
+/* A connector line runs into the region node; a click there belongs to the region, not to the node at the line's far end. */
+.v84r .tline{stroke:var(--accent);stroke-opacity:.25;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
 .v84r .top .hit{fill:transparent}
 .v84r .top .td{fill:var(--surface2);stroke:var(--accent);stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke}
 .v84r .top:hover .td{fill:var(--accent-soft)}

@@ -91,6 +91,15 @@ describe('places: a region or 未歸屬', () => {
     expect(new Set([regionSignature(tree), regionSignature(moved), regionSignature(renamed)]).size).toBe(3)
     expect(regionSignature(null)).toBe('')
   })
+
+  it('changes its signature when a refined document is deleted, even when the region counts stay the same', () => {
+    // A stale 提煉稿 is drawn on the map but not counted as done, so deleting it leaves the tree as it was.
+    const withStale = [src({ id: 'a', refined: { id: 'rf_a', stale: true } }), src({ id: 'b' })]
+    const deleted = [src({ id: 'a', refined: null }), src({ id: 'b' })]
+    const older = [src({ id: 'a', refined: { id: 'rf_a0', stale: true } }), src({ id: 'b' })]
+    expect(new Set([regionSignature(tree, withStale), regionSignature(tree, deleted), regionSignature(tree, older)]).size).toBe(3)
+    expect(regionSignature(tree, deleted)).toBe(regionSignature(tree, [src({ id: 'b' })]))
+  })
 })
 
 describe('essence state and 需要你', () => {
