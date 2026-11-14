@@ -6,6 +6,8 @@ import json
 import urllib.request
 from pathlib import Path
 
+import pytest
+
 from sai.runtime import refine
 from tests.knowledge.test_library_delete import _call, _serve
 from tests.knowledge.test_refined_documents import SHORT, NoCallRouter, Router, _consent, _fixture, _source
@@ -188,3 +190,47 @@ def test_as_is_blocks_keep_the_source_text_when_a_list_item_repeats():
     got = refine._as_is_blocks({"id": "segment.0002", "text": table, "heading": None, "page": None})
     assert [r["cells"] for r in got[0]["rows"]] == [["k", "v"], ["x", "1"], ["k", "v"]]
     assert got[1] == {**got[1], "kind": "paragraph", "text": "after"}
+
+
+def _plain(text: str) -> str:
+    """Source text as the as-is blocks hold it: list marks and table separator rows dropped, cell bars and all
+    whitespace removed."""
+    from sai.runtime import refine_structure as structure
+
+    kept = [refine._ITEM_MARK.sub("", ln, count=1) for ln in text.split("\n") if not structure.TABLE_SEP.match(ln)]
+    return "".join("".join(kept).replace("|", "").split())
+
+
+def _block_text(blocks: list[dict]) -> str:
+    parts = []
+    for b in blocks:
+        if b["kind"] == "paragraph":
+            parts.append(b["text"])
+        elif b["kind"] == "list":
+            parts += [i["text"] for i in b["items"]]
+        else:
+            parts += ["".join(r["cells"]) for r in b["rows"]]
+    return "".join("".join(parts).replace("|", "").split())
+
+
+@pytest.mark.parametrize("text", [
+    "| x |\nmid\n| x |\n|---|\n| 1 |",
+    "| k | v |\n| a | b |\nmid\n| k | v |\n|---|---|\n| 1 | 2 |",
+    "intro\n- a\n- b\n- a\nend",
+    "- a\n\n- b\nafter\n\n| h |\n|---|\n| h |\n| h |\ntail",
+])
+def test_as_is_blocks_round_trip_pipe_lines_and_repeats(text: str):
+    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    assert _block_text(blocks) == _plain(text)
+
+
+def test_as_is_blocks_round_trip_every_refine_fixture(tmp_path: Path):
+    from tests.knowledge.test_refined_documents import FIXTURES
+
+    for i, path in enumerate(sorted(FIXTURES.iterdir())):
+        library, sid = _fixture(tmp_path / str(i), path.name)
+        for seg in library.segments(sid):
+            text = str(seg["text"] or "")
+            if not text.strip() or text.strip() == seg.get("heading"):
+                continue  # a heading-only segment is the section heading, not a block
+            assert _block_text(refine._as_is_blocks(seg)) == _plain(text), (path.name, seg["id"])

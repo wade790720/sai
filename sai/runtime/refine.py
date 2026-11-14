@@ -1040,9 +1040,9 @@ def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
         flush()
 
     at = 0
-    for kind, run in structure.runs(text):
-        start = next((i for i in range(at, len(lines)) if lines[i] == run[0]), len(lines))
-        prose(lines[at:start])
+    for kind, first, end in structure.run_spans(text):
+        prose(lines[at:first])
+        run = [ln for ln in lines[first:end] if ln.strip()]
         if kind == "list":
             items = []
             for line in run:
@@ -1056,13 +1056,7 @@ def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
             blocks.append({"kind": "table",
                            "header_rows": 1 if len(run) > 1 and structure.TABLE_SEP.match(run[1]) else 0,
                            "rows": [{"cells": cells, **unit(" | ".join(cells))} for cells in cells_of]})
-        # Walk the run line by line from its start: only blank lines sit between its lines, so each match is its own
-        # line even when an item repeats an earlier one.
-        at = start
-        for line in run:
-            while at < len(lines) and lines[at] != line:
-                at += 1
-            at += 1
+        at = end
     prose(lines[at:])
     return blocks
 
