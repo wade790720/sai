@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from sai.runtime import refine
+from sai.runtime import refine_structure as structure
 from tests.knowledge.test_library_delete import _call, _serve
 from tests.knowledge.test_refined_documents import SHORT, NoCallRouter, Router, _consent, _fixture, _source
 
@@ -98,16 +99,112 @@ def test_a_refine1_row_can_be_deleted(tmp_path: Path):
     assert refine.saved(library, sid) is None
 
 
-def test_undo_removes_the_as_is_draft_and_the_earlier_draft_shows_again(tmp_path: Path):
-    library, _service, sid = _source(tmp_path, SHORT)
-    router = Router()
-    made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+def _source_changes(library) -> None:
     real = library.content_hash
     library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8  # type: ignore[method-assign]
+
+
+def test_undo_of_as_is_does_not_bring_the_earlier_stale_draft_back(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    router = Router()
+    refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    _source_changes(library)
     marked = refine.mark_as_is(library, sid)
     assert marked["ok"] and refine.saved(library, sid)["id"] == marked["id"]
     undone = refine.delete(library, marked["id"])
-    assert undone["ok"] and undone["refined"]["id"] == made["id"] and undone["refined"]["stale"]
+    assert undone["ok"] and undone["refined"] is None
+    assert refine.saved(library, sid) is None and refine.source_flags(library, [sid])[sid] is None
+
+
+def test_deleting_a_stale_refine2_draft_does_not_bring_the_refine1_draft_back(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    content_hash = library.content_hash(sid)
+    old = {"v": 1, "id": "ref_old", "sources": [{"id": sid, "content_hash": content_hash}], "source_id": sid,
+           "content_hash": content_hash, "pipeline": "refine/1", "provider": "mock", "status": "SUCCEEDED",
+           "body": {"paragraphs": [{"text": "Alpha runs. [1]", "citations": [1], "label": "ok", "reason": None}]}}
+    refine._append(library, {"type": "result", "source_id": sid, "content_hash": content_hash,
+                             "pipeline": "refine/1", "provider": "mock", "result": old})
+    router = Router()
+    made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    _source_changes(library)
+    assert refine.saved(library, sid)["id"] == made["id"] and refine.saved(library, sid)["stale"]
+    assert refine.delete(library, made["id"])["refined"] is None  # one delete is enough
+    assert refine.saved(library, sid) is None and refine.by_id(library, "ref_old") is None
+    group = {"sources": [{"id": sid}]}
+    refine.add_region_counts(library, [group])
+    assert group["refined"] == {"done": 0, "total": 1}
+
+
+def test_deleting_an_older_draft_keeps_the_newer_draft(tmp_path: Path):
+    library, _service, sid = _source(tmp_path, SHORT)
+    content_hash = library.content_hash(sid)
+    old = {"v": 1, "id": "ref_old", "sources": [{"id": sid, "content_hash": content_hash}], "source_id": sid,
+           "content_hash": content_hash, "pipeline": "refine/1", "provider": "mock", "status": "SUCCEEDED",
+           "body": {"paragraphs": [{"text": "Alpha runs. [1]", "citations": [1], "label": "ok", "reason": None}]}}
+    refine._append(library, {"type": "result", "source_id": sid, "content_hash": content_hash,
+                             "pipeline": "refine/1", "provider": "mock", "result": old})
+    router = Router()
+    made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    assert refine.delete(library, "ref_old")["ok"]  # a stale tab deletes the old id
+    kept = refine.saved(library, sid)
+    assert kept["id"] == made["id"] and not kept["stale"] and refine.by_id(library, "ref_old") is None
+
+
+def test_undo_of_refine_again_on_a_finished_source_does_not_bring_the_stale_model_draft_back(tmp_path: Path):
+    # 再提煉 on a source the gate skips writes an as-is draft over the stale model draft; undoing it leaves nothing.
+    from tests.knowledge.test_refined_documents import _override
+
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    router = Router(omit_last=False)
+    model = refine.respond(library, router, ("mock", "mock-a"), sid, _override(library, router, sid))
+    assert model["ok"] and model["mode"] == "rebuild"
+    _source_changes(library)
+    again = refine.respond(library, NoCallRouter(), ("mock", "mock-a"), sid, _consent(library, NoCallRouter(), sid))
+    kept = refine.saved(library, sid)
+    assert again["mode"] == "skipped" and kept["mode"] == refine.AS_IS and kept["id"] == again["refined_id"]
+    assert refine.delete(library, kept["id"])["refined"] is None
+    assert refine.saved(library, sid) is None and refine.by_id(library, model["id"]) is None
+
+
+def test_a_delete_leaves_other_sources_alone(tmp_path: Path):
+    library, sids = _drop_fixtures(tmp_path, ["finished_guide.md", "finished_memo.md"])
+    first, second = (refine.mark_as_is(library, s) for s in sids)
+    assert refine.delete(library, first["id"])["ok"]
+    assert refine.saved(library, sids[0]) is None and refine.saved(library, sids[1])["id"] == second["id"]
+
+
+def test_as_is_keeps_a_code_block_as_one_block():
+    text = "intro\n```\n- not an item\n| a | b |\n|---|---|\n\n1. not numbered\n```\nend"
+    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    assert [b["kind"] for b in blocks] == ["paragraph", "paragraph", "paragraph"]
+    assert blocks[1]["text"] == "```\n- not an item\n| a | b |\n|---|---|\n\n1. not numbered\n```"
+    # Nothing dropped: the blocks hold the source text (the round-trip helper drops cell bars).
+    assert _block_text(blocks) == "".join(text.split()).replace("|", "")
+    # A fence that never closes runs to the end of the segment.
+    open_end = refine._as_is_blocks({"id": "s", "text": "x\n~~~\n- a\n~~~\n- b\n```\ncode\n- c", "heading": None,
+                                     "page": None})
+    assert [b["kind"] for b in open_end] == ["paragraph", "paragraph", "list", "paragraph"]
+    assert open_end[3]["text"] == "```\ncode\n- c"
+
+
+def test_as_is_keeps_numbered_and_bulleted_lists_apart():
+    text = "- a\n- b\n\n1. one\n\n2. two\n\n- c"
+    blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
+    assert [(b["kind"], b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [
+        ("list", False, ["a", "b"]), ("list", True, ["one", "two"]), ("list", False, ["c"])]
+
+
+def test_as_is_keeps_a_nested_bullet_inside_its_numbered_item():
+    blocks = refine._as_is_blocks({"id": "s", "text": "1. a\n   - x\n2. b\n- c", "heading": None, "page": None})
+    assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [
+        (True, ["a\n- x", "b"]), (False, ["c"])]
+
+
+def test_a_code_fence_closes_only_on_a_fence_as_long():
+    text = "````\na\n```\nb\n````\n- c"
+    assert structure.run_spans(text) == [("code", 0, 5), ("list", 5, 6)]
+    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    assert blocks[0]["text"] == "````\na\n```\nb\n````" and blocks[1]["kind"] == "list"
 
 
 def test_mark_many_marks_a_region_and_the_to_refine_count_drops(tmp_path: Path):

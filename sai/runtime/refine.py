@@ -948,12 +948,17 @@ def _has_body(result: dict[str, Any]) -> bool:
 
 
 def _results(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Result rows in file order, without those a later tombstone hides. A tombstone hides only rows written before
-    it, so a new draft that gets the same id (same source, hash and second) shows again. No row is ever changed."""
+    """Result rows in file order, without those a later tombstone hides. A tombstone hides its draft and every
+    draft of the same source written before that draft, so a delete never brings an older (stale) draft back;
+    drafts of the source written after it stay. It hides only rows written before it, so a new draft, even one
+    with the same id (same source, hash and second), shows again. No row is ever changed."""
     out: list[tuple[str, dict[str, Any]]] = []
     for row in rows:
         if row.get("type") == "tombstone" and row.get("refined_id"):
-            out = [(sid, r) for sid, r in out if r.get("id") != row["refined_id"]]
+            gone = str(row.get("source_id") or "")
+            hit = max((i for i, (_, r) in enumerate(out) if r.get("id") == row["refined_id"]), default=-1)
+            out = [(sid, r) for i, (sid, r) in enumerate(out)
+                   if r.get("id") != row["refined_id"] and not (gone and sid == gone and i < hit)]
         elif row.get("type") == "result" and isinstance(row.get("result"), dict):
             out.append((str(row.get("source_id") or ""), row["result"]))
     return [{"source_id": sid, "result": r} for sid, r in out]
@@ -1017,8 +1022,9 @@ def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict
 
 
 def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
-    """The blocks of one segment, in its own order: list and table runs as lists and tables, the other lines as
-    paragraphs (a blank line ends one). Every unit is the segment's own text and cites the segment."""
+    """The blocks of one segment, in its own order: list and table runs as lists and tables (a nested item joins its
+    parent item on a new line), a code block as one paragraph with its lines, the other lines as paragraphs (a blank line ends one). Every unit is the segment's own
+    text and cites the segment."""
     sid = str(_field(seg, "id"))
     text = str(_field(seg, "text") or "")
     heading = _field(seg, "heading")
@@ -1050,12 +1056,23 @@ def _as_is_blocks(seg: Any) -> list[dict[str, Any]]:
     at = 0
     for kind, first, end in structure.run_spans(text):
         prose(lines[at:first])
+        if kind == "code":
+            body = "\n".join(lines[first:end]).strip()  # one block, its lines kept
+            blocks.append({"kind": "paragraph", "text": body, **unit(body)})
+            at = end
+            continue
         run = [ln for ln in lines[first:end] if ln.strip()]
         if kind == "list":
-            items = []
+            items: list[dict[str, Any]] = []
+            base = len(run[0]) - len(run[0].lstrip())
             for line in run:
-                body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
-                items.append({"text": body, **unit(body)})
+                if items and len(line) - len(line.lstrip()) > base:
+                    # A nested item stays inside its parent item, its own mark kept, so the parent list keeps its numbers.
+                    body = items[-1]["text"] + "\n" + " ".join(line.split())
+                else:
+                    body = " ".join(_ITEM_MARK.sub("", line, count=1).split())
+                    items.append({})
+                items[-1] = {"text": body, **unit(body)}
             blocks.append({"kind": "list", "ordered": bool((_ITEM_MARK.match(run[0]) or [None, None])[1]),
                            "items": items})
         else:
@@ -1154,7 +1171,8 @@ def mark_many(library: Any, source_ids: list[str]) -> dict[str, Any]:
 def delete(library: Any, refined_id: str) -> dict[str, Any]:
     """Hide one refined document with an appended tombstone row. Earlier rows stay byte for byte.
 
-    Also the undo of 「不需提煉」. An earlier draft of the same source, if any, shows again."""
+    Also the undo of 「不需提煉」. The tombstone hides every earlier draft of the same source too: after a delete
+    the source has no refined document, never an older one back."""
     found = by_id(library, refined_id)
     if found is None:
         return {"ok": False, "error": "not_found", "refined_id": refined_id}
