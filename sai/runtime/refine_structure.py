@@ -18,7 +18,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|\d{1,3}[.)、])\s+\S")
+LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")  # group 1: the number of a numbered item
+CODE_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 TABLE_LINE = re.compile(r"^\s*\|")
 TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
@@ -78,42 +79,71 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
 
 
 def run_spans(text: str) -> list[tuple[str, int, int]]:
-    """The list runs and table runs of one segment text, in order: [("list" | "table", first, end)] as line indexes of
-    the text split on newlines, end exclusive. A table span holds only its | lines; a list span may hold blank
-    lines between items.
+    """The code, list and table runs of one segment text, in order: [("code" | "list" | "table", first, end)] as
+    line indexes of the text split on newlines, end exclusive. A table span holds only its | lines; a list span may
+    hold blank lines between items; a code span runs from its opening fence through its closing one (to the end of
+    the text when none closes it).
 
-    Same reading as structure_counts: a table is 2 or more | lines holding a separator row; a list is a run of
-    list-item lines with no other non-empty line between them (blank lines do not break it). | lines that make no
-    table are no run."""
+    Lines inside a code fence are code, never a list or table. Otherwise the reading of structure_counts: a table is
+    2 or more | lines holding a separator row; a list is a run of list-item lines with no other non-empty line
+    between them (blank lines do not break it), and a numbered item after a bulleted one (or the reverse) at the same
+    indentation starts a new list; a deeper item is nested and stays in the list. A fence closes only on a fence of
+    the same character at least as long as the opening one. | lines that make no table are no run."""
     lines = text.split("\n")
     out: list[tuple[str, int, int]] = []
     table: list[int] = []
     items: list[int] = []
+    fence: tuple[str, int] | None = None  # (full opening marker, first line) of the open code block
+
+    def close_items() -> None:
+        if items:
+            out.append(("list", items[0], items[-1] + 1))
+            items.clear()
+
+    def close_table() -> None:
+        if len(table) >= 2 and any(TABLE_SEP.match(lines[r]) for r in table):
+            out.append(("table", table[0], table[-1] + 1))
+        table.clear()
+
     for i, line in enumerate(lines + [""]):
+        if fence is not None:
+            run = line.strip()
+            if i == len(lines) or (len(run) >= len(fence[0]) and not run.strip(fence[0][0])):
+                out.append(("code", fence[1], min(i + 1, len(lines))))
+                fence = None
+            continue
+        opening = CODE_FENCE.match(line)
+        if opening:
+            close_items()
+            close_table()
+            fence = (opening.group(1), i)
+            continue
         if TABLE_LINE.match(line):
-            if items:
-                out.append(("list", items[0], items[-1] + 1))
-                items = []
+            close_items()
             table.append(i)
             continue
         if table:
-            if len(table) >= 2 and any(TABLE_SEP.match(lines[r]) for r in table):
-                out.append(("table", table[0], table[-1] + 1))
-            table = []
-        if LIST_ITEM.match(line):
+            close_table()
+        item = LIST_ITEM.match(line)
+        if item:
+            indent = len(line) - len(line.lstrip())
+            peer = next((m for m in (LIST_ITEM.match(lines[r]) for r in reversed(items))
+                         if len(m.string) - len(m.string.lstrip()) == indent), None)
+            if peer and bool(peer.group(1)) != bool(item.group(1)):
+                close_items()
             items.append(i)
-        elif line.strip() and items:
-            out.append(("list", items[0], items[-1] + 1))
-            items = []
-    if items:
-        out.append(("list", items[0], items[-1] + 1))
+        elif line.strip():
+            close_items()
+    close_items()
     return out
 
 
 def runs(text: str) -> list[tuple[str, list[str]]]:
-    """The list runs and table runs of one segment text, in order: [("list" | "table", lines)]. See run_spans."""
+    """The list runs and table runs of one segment text, in order: [("list" | "table", lines)]. See run_spans; code
+    runs are left out."""
     lines = text.split("\n")
-    return [(kind, [ln for ln in lines[a:b] if kind == "table" or LIST_ITEM.match(ln)]) for kind, a, b in run_spans(text)]
+    return [(kind, [ln for ln in lines[a:b] if kind == "table" or LIST_ITEM.match(ln)])
+            for kind, a, b in run_spans(text) if kind != "code"]
 
 
 def sections_per_1k(counts: dict[str, Any]) -> float:
@@ -177,6 +207,7 @@ def _self_check() -> None:
     assert [o["text"] for o in outline(segs)] == ["標題", "表"]
     got_runs = runs("- 一\n- 二\n\n說明\n1. 甲\n| a |\n|---|")
     assert [(k, len(lines)) for k, lines in got_runs] == [("list", 2), ("list", 1), ("table", 2)], got_runs
+    assert run_spans("```\n- a\n| b |\n|---|\n```\n- c\n\n1. d") == [("code", 0, 5), ("list", 5, 6), ("list", 7, 8)]
 
 
 _self_check()
