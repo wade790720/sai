@@ -14,7 +14,6 @@ test.beforeEach(async ({ page }) => {
   await skipFirstRun(page)
   await page.addInitScript(() => {
     localStorage.setItem('sai.ui.locale', 'en')
-    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // keep the 22:30 offer away
   })
 })
 
