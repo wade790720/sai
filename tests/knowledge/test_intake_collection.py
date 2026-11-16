@@ -358,6 +358,15 @@ def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_pat
     assert svc.original(WS, "https://example.com/a") is None
 
 
+
+def test_a_deleted_collection_keeps_no_parsed_state(tmp_path: Path):
+    svc, cid = build(tmp_path, {"memo.txt": b"memo"})
+    assert svc.original(WS, f"collection:{cid}/memo.txt") is not None
+    assert cid in svc._parsed
+    svc._state_path(cid).unlink()
+    assert svc.original(WS, f"collection:{cid}/memo.txt") is None
+    assert cid not in svc._parsed
+
 def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     import os
 
