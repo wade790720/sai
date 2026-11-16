@@ -595,17 +595,18 @@ class LibraryJobs:
             # A source in an unfinished batch belongs to at most one unfinished job. A waiting, failed or partial job
             # can still be retried, and a second job over those sources would pay for them twice. So they are refused:
             # the new job takes only the sources no unfinished job holds, and its grant pays for those alone. A retry
-            # never resends a done or answered batch, so a stopped job holds none of its sources: one the Owner asks
-            # about again gets a new job. A job that still moves holds all of its sources until it ends.
+            # never resends a done batch, so a stopped job does not hold its sources: one the Owner asks about again
+            # gets a new job. An answered batch stays held until it is written. A moving job holds all its sources.
             held, holders = {}, []
             wanted = {s["id"] for s in grant["sources"]}
             for job in self.list(limit=10_000):  # newest first
-                if job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION                         or job["state"] in (SUCCEEDED, CANCELLED):
+                if (job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION
+                        or job["state"] in (SUCCEEDED, CANCELLED)):
                     continue  # an outdated row is never retried, so it holds nothing
                 if job["state"] in (PENDING, RUNNING):
                     mine = {s["id"] for s in job["inputs"]["sources"]}
                 else:
-                    mine = {sid for b in job["batches"] if b["status"] not in (BATCH_DONE, ANSWERED)
+                    mine = {sid for b in job["batches"] if b["status"] != BATCH_DONE
                             for sid in b["source_ids"]}
                 if mine & wanted:
                     holders.append(job)
@@ -619,16 +620,18 @@ class LibraryJobs:
                 if moving:
                     return moving[0]
                 for job in holders:
-                    rest = {sid for b in job["batches"] if b["status"] not in (BATCH_DONE, ANSWERED)
+                    rest = {sid for b in job["batches"] if b["status"] != BATCH_DONE
                             for sid in b["source_ids"]}
                     if rest & wanted:
                         fresh = {s["id"]: s for s in grant["sources"]}
                         kept = [fresh.get(s["id"], s) for s in job["inputs"]["sources"]
                                 if s["id"] in fresh or s["id"] not in rest]
+                        # A source dropped on an earlier resume stays in its batch; back in the preview, it is sent.
+                        have = {s["id"] for s in kept}
+                        kept += [fresh[sid] for sid in sorted(rest & wanted) if sid not in have]
                         # The provider that runs is the new grant's: the suggestions carry its name.
                         return self._resume({**job, "grant_id": grant_id, "provider": grant["provider"],
                                              "inputs": {**job["inputs"], "sources": kept}})
-                return holders[0]
             ids = [s["id"] for s in sources]
             # Written under the same lock as the check: two presses at once must not both find no run.
             size = plan["batch_size"]

@@ -326,6 +326,42 @@ def test_a_press_after_a_source_left_a_stopped_job_organises_the_rest_once(tmp_p
     assert len(_organise_jobs(jobs)) == 1 and len(router.calls) == 1
 
 
+def test_a_source_dropped_on_one_resume_is_sent_when_a_later_press_covers_it(tmp_path, monkeypatch):
+    """A source left the preview and was dropped on a resume; back in the preview, the next press sends it once."""
+    import sai.knowledge.library_reorg as lr
+
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _g, job = _job(jobs, reorg, max_tokens=100)  # one batch [a, b], stops on budget
+    assert jobs.process(job["id"])["state"] == WAITING_APPROVAL
+    monkeypatch.setattr(lr, "MAX_CATALOGUE", 1)  # b falls out of the preview
+    assert len(reorg.preview()["source_ids"]) == 1
+    _g2, again = _job(jobs, reorg, max_tokens=100)
+    assert again["id"] == job["id"] and len(again["inputs"]["sources"]) == 1
+    assert jobs.process(job["id"])["state"] == WAITING_APPROVAL
+    monkeypatch.setattr(lr, "MAX_CATALOGUE", 120)  # b is back
+    router.reply = _reply(ids)
+    _g3, again = _job(jobs, reorg)
+    assert again["id"] == job["id"] and sorted(s["id"] for s in again["inputs"]["sources"]) == sorted(ids)
+    done = jobs.process(job["id"])
+    assert done["state"] == SUCCEEDED and done["batches"][0]["skipped"] == []
+    assert len(router.calls) == 1 and sorted(p["source_id"] for p in reorg.pending()) == sorted(ids)
+    assert len(_organise_jobs(jobs)) == 1
+
+
+def test_an_answered_batch_of_a_stopped_job_stays_held_until_it_is_written(tmp_path):
+    """The answer of an answered batch is not written yet: a press resumes that job and does not pay again."""
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _g, job = _job(jobs, reorg, max_tokens=100)
+    job = jobs.process(job["id"])
+    assert job["state"] == WAITING_APPROVAL
+    jobs._save(job, batches=[{**job["batches"][0], "status": "answered"}])
+    _g2, again = _job(jobs, reorg)
+    assert again["id"] == job["id"] and again["batches"][0]["status"] == "answered"
+    assert len(_organise_jobs(jobs)) == 1 and router.calls == []
+
+
 def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_path, monkeypatch):
     """A done batch is never resent, so a partial job does not hold its sources: asking again starts a new job."""
     import sai.knowledge.library_reorg as lr
