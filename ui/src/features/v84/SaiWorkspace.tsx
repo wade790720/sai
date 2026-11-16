@@ -34,6 +34,7 @@ import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
+import { markSeen, orbLine, orbState, readSeen, unseenOf, writeSeen } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -45,6 +46,7 @@ const PANEL_TITLE: Record<ReplicaPanel, string> = { knowledge: 'index.row.knowle
 const TOPICS_PER_DOMAIN = 6
 /** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
+const SEEN_AFTER_MS = 1000
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
@@ -152,6 +154,27 @@ function Frame() {
   const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
   // Links the person rejected here; the universe drops them on its next read.
   const rejectedLinks = useRef(new Set<string>())
+
+  // The orbs show one state, read from the conversation and from what is new. It lives here, not in a panel, so it holds on every page.
+  const [seen, setSeen] = useState(readSeen)
+  const [onToday, setOnToday] = useState(false)
+  const unseen = unseenOf(letter, data?.pending ?? null, seen)
+  const orb = orbState(conv, unseen)
+  const [orbKey, orbVars] = orbLine(orb, unseen)
+  const orbText = T(`orb.${orbKey}`, orbVars)
+  const orbRef = useRef({ orb, orbText })
+  orbRef.current = { orb, orbText }
+  useEffect(() => { engine.current?.setOrb(orb, orbText) }, [orb, orbText])
+  // Today's page shows the letter and the pending knowledge; the review panel shows the pending knowledge.
+  // Seen means on screen for a second: at start the engine draws today's page briefly before it opens the page in the URL.
+  useEffect(() => {
+    if (!data || (!onToday && panel !== 'review')) return
+    const timer = setTimeout(() => {
+      const next = markSeen(seen, { letter: onToday ? letter : undefined, pending: data.pending })
+      if (JSON.stringify(next) !== JSON.stringify(seen)) { writeSeen(next); setSeen(next) }
+    }, SEEN_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [onToday, panel, letter, data, seen])
 
   useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
 
@@ -332,6 +355,7 @@ function Frame() {
       // Only a change of page closes the panel, so a panel opened by a link or ?view= stays open.
       onView: (shown) => {
         setPage(shown)
+        setOnToday(shown === 'letter')
         const crumbs = root.querySelector('#ladder')?.textContent ?? ''
         if (crumbs !== shownPage.current) setPanel(null)
         shownPage.current = crumbs
@@ -405,6 +429,7 @@ function Frame() {
     root.addEventListener('keydown', onLetterKey)
     root.addEventListener('input', onLetterDraft)
     engine.current = handle
+    handle.setOrb(orbRef.current.orb, orbRef.current.orbText)
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
     // The engine does not redraw when its page is already showing, so a click on its own navigation closes the panel here.

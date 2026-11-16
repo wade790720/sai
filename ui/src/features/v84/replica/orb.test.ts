@@ -1,0 +1,70 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * The sidebar orb, the orb on today's page and the star map's orb draw one state.
+ */
+import { zhText } from './zhText.testing'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { ReplicaAdapter, ReplicaHandle } from './engine'
+import { startReplica } from './engine'
+import { MARKUP } from './markup'
+import type { OrbState } from '../orbState'
+
+const adapter: ReplicaAdapter = {
+  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  domains: [{ id: 'a', label: 'A', count: 1, concepts: [{ id: 'ca', label: 'a', n: 1 }] }], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
+  concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
+  openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
+  weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
+  library: { mount: () => undefined, crumbs: () => [], palette: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
+  self: { mount: () => undefined }, you: [], together: null,
+  timeline: { load: () => Promise.resolve([]), resolve: () => [], text: (key) => key, lang: () => 'zh-TW' },
+}
+
+let root: HTMLElement
+let handle: ReplicaHandle | null = null
+afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
+
+function start() {
+  root = document.createElement('div')
+  root.innerHTML = MARKUP
+  document.body.append(root)
+  handle = startReplica(root, adapter)
+}
+
+/** What each of the three orbs shows. */
+function orbs() {
+  const map = root.querySelector('#map .orb')!
+  return {
+    side: root.dataset.orb,
+    today: root.querySelector<HTMLElement>('#hstat')?.dataset.s,
+    map: (['idle', 'think', 'answer', 'new'] as const).filter((s) => map.classList.contains('st-' + s)),
+  }
+}
+
+describe('one orb state', () => {
+  it('starts idle on all three orbs with the quiet line', () => {
+    start()
+    expect(orbs()).toEqual({ side: 'idle', today: 'idle', map: ['idle'] })
+    expect(root.querySelector('#pstat')?.textContent).toBe('在這裡，一切都很安靜')
+    expect(root.querySelector('#pstat')?.getAttribute('role')).toBe('status')
+  })
+
+  it('draws every state on all three orbs and in both lines', () => {
+    start()
+    for (const s of ['think', 'answer', 'new', 'idle'] as OrbState[]) {
+      handle!.setOrb(s, `line ${s}`)
+      expect(orbs()).toEqual({ side: s, today: s, map: [s] })
+      expect(root.querySelector('#pstat')?.textContent).toBe(`line ${s}`)
+      expect(root.querySelector('#hstat')?.textContent).toBe(`line ${s}`)
+    }
+  })
+
+  it('a repeat leaves the status line alone, so a screen reader hears each change once', () => {
+    start()
+    handle!.setOrb('answer', '正在回答…')
+    const text = root.querySelector('#pstat')!.firstChild
+    handle!.setOrb('answer', '正在回答…')
+    expect(root.querySelector('#pstat')!.firstChild).toBe(text)
+  })
+})
