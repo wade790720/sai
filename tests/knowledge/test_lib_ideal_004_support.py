@@ -201,6 +201,20 @@ def test_real_negations_still_count(text, negated):
     assert support._negated(text) is negated
 
 
+@pytest.mark.parametrize("claim, quote", [
+    ("他現在在家", "他現在不在家"), ("每個人都同意", "但是不是每個人都同意"), ("這個功能能用", "這個功能不能用"),
+    ("機會會再來", "機會不會再來"), ("第一一定最好", "第一不一定最好"), ("AI 智能能取代人類", "AI 智能不能取代人類")])
+def test_a_real_negation_inside_a_compound_is_not_read_as_a_question(claim, quote):
+    """現在不在 has the shape of 在不在, but the 不 denies: it must stay a negation and contradict the claim."""
+    assert support._negated(quote) is True
+    assert _label(claim, quote) == (CONTRADICTED, "negation")
+
+
+@pytest.mark.parametrize("text", ["他能不能來", "我們是不是錯了", "系統能不能用？", "系統能不能用呢"])
+def test_a_not_a_after_a_pronoun_or_in_a_question_is_not_negation(text):
+    assert support._negated(text) is False
+
+
 def test_every_bound_word_still_reads_as_no_negation():
     words = [w for w in support._NOT_NEGATION.pattern.split("|") if w and all("一" <= ch <= "鿿" for ch in w)]
     assert len(words) > 20 and not [w for w in words if support._negated(w)]

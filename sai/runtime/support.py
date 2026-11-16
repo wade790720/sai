@@ -38,9 +38,12 @@ CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
 
 # Words that hold a negation cue but do not negate, bound phrases read by the direction check, double negations,
 # the Y of "X rather than Y" / "並非 Y 而是 X" / "not Y but X" (the claim is about X), and A-not-A questions
-# (能不能, 可不可以, 有沒有, whether or not): they ask, as 能否 does, and deny nothing.
+# (能不能, 可不可以, 有沒有, whether or not): they ask, as 能否 does, and deny nothing. 現在不在, 功能不能 and 但是不是
+# have the same shape with a real 不, so X不X counts as a question only where that is clear: it opens the text,
+# follows a non-han char or a pronoun (他能不能), or a ？/?/呢/嗎 follows it in the same sentence. Anywhere else
+# it stays a negation, because a local check may only lower support.
 _NOT_NEGATION = re.compile(
-    r"([一-鿿])[不沒]\1|\bwhether or not\b|\bor not\b(?=\s*(?:[?,.;]|$))|不同|不過|不斷|不只|不僅|不但|不錯|不論|不管|不久|不少於|不少|不妨|不超過|不得超過|不到|非常|非但|並非只|"
+    r"(?:(?<![一-鿿])|(?<=[我你他她它您咱們底竟]))([一-鿿])[不沒]\1|([一-鿿])[不沒]\2(?=[^。！!；;\n]*[？?呢嗎])|\bwhether or not\b|\bor not\b(?=\s*(?:[?,.;]|$))|不同|不過|不斷|不只|不僅|不但|不錯|不論|不管|不久|不少於|不少|不妨|不超過|不得超過|不到|非常|非但|並非只|"
     r"無論|無疑|毫無疑問|毋庸置疑|未來|未必|無法確定|避免|以免|難免|免疫|不能不|不得不|"
     r"並非[^，。；,;]*?而是|(?:而不是|而非)[^，。；,;]*|"
     r"\bno (?:more|less|fewer) than\b|\bnot (?:more|less|fewer) than\b|\bno later than\b|\bno earlier than\b|"

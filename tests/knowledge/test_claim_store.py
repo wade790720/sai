@@ -275,7 +275,8 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
 def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_path, monkeypatch):
     """Rows saved while A-not-A questions (能不能) still read as negation: the stored checks say CONTRADICTED, the
     read under the new SUPPORT_VERSION runs them again, and the file is not rewritten."""
-    claim, quote = "Sai 的核心策略問題，是能否運用對使用者過去的理解，提升當下協助的價值。",         "Sai 能不能因為了解一個人的過去，在今天給出更有價值的協助"
+    claim, quote = "Sai 的核心策略問題，是能否運用對使用者過去的理解，提升當下協助的價值。", \
+        "Sai 能不能因為了解一個人的過去，在今天給出更有價值的協助"
     store = _store(tmp_path)
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/4")
