@@ -31,7 +31,8 @@ from sai.cognition.candidates import (
 from sai.cognition.universe import UniverseRef
 from sai.runtime.epistemics import candidate_status_note
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
-from sai.runtime.lexical_bridge import scoring_tokens
+from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, _split_runs, scoring_tokens
+from sai.text_fold import fold_script
 
 #: How many candidates may reach one prompt. Small: candidates are unconfirmed
 #: by definition, and flooding a turn with them would drown the material the
@@ -132,7 +133,7 @@ def retrieve_candidates(
             )
             if v
         )
-        relevance = float(len(query & scoring_tokens(body)))
+        relevance = float(_shared_terms(request_text, query & scoring_tokens(body)))
         if relevance < min_score:
             continue
         score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
@@ -166,6 +167,33 @@ def retrieve_candidates(
 
     picked.sort(key=lambda c: c.score, reverse=True)
     return picked[:limit]
+
+
+def _shared_terms(question: str, shared: set[str]) -> int:
+    """How many independent terms the question shares, not how many bigrams.
+
+    Chinese is indexed as overlapping bigrams, so one three-character word
+    (怎麼辦 → 怎麼, 麼辦) shared with a concept used to count as two terms and
+    pass MIN_SCORE alone. Along the question, overlapping shared bigrams form
+    one chain; a chain of n characters holds n // 2 bigrams that do not
+    overlap, and only those count. 怎麼辦 is one term, 時間管理 is two.
+    Every other token counts once, as before. Never more than len(shared).
+    """
+    bigrams = {t for t in shared if len(t) == 2 and all(_SPACELESS_SCRIPT.match(c) for c in t)}
+    counted: set[str] = set()
+    for word in _WORD_RE.findall(fold_script(question)):
+        for run, is_spaceless in _split_runs(word):
+            if not is_spaceless:
+                continue
+            i = 0
+            while i < len(run) - 1:
+                gram = run[i : i + 2]
+                if gram in bigrams and gram not in counted:
+                    counted.add(gram)
+                    i += 2  # the next bigram overlaps this one: same word
+                else:
+                    i += 1
+    return len(shared - bigrams) + len(counted)
 
 
 def _challenges_by_target(rows: list) -> dict[str, dict]:

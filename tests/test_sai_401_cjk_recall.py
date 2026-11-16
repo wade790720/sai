@@ -10,8 +10,10 @@ those apart. Short Chinese questions are left to semantic recall, a later ticket
 1. Precision guards: unrelated question/concept pairs from both reviews recall
    nothing, and a long everyday question admits only main's 8. They pass on
    main and must keep passing when semantic recall lands.
-2. Known gap: related pairs that are not recalled today, and pairs that main
-   recalls wrongly. Strict xfail, so the change that fixes one must update it.
+2. Known gap: related pairs that are not recalled today. Strict xfail, so the
+   change that fixes one must update it.
+3. One three-character word is one term (SAI-405): its two overlapping bigrams
+   no longer pass MIN_SCORE alone; two independent shared words still recall.
 
 Synthetic isolated stores only. No model calls.
 """
@@ -151,6 +153,8 @@ def test_related_chinese_concept_is_recalled(tmp_path: Path, case: str) -> None:
     assert _recall(tmp_path, question, [concept]) == [concept[0]]
 
 
+# ------------------------------------------------------------ 3. one word is one term
+
 UNRELATED_BUT_RECALLED_ON_MAIN = {
     # one three-character word gives two overlapping bigrams, so it counts as two terms
     "t1 不知道": ("我不知道", ("不知道的知識", "x")),
@@ -161,8 +165,22 @@ UNRELATED_BUT_RECALLED_ON_MAIN = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="one three-character word counts as two bigrams and passes MIN_SCORE 2")
 @pytest.mark.parametrize("case", sorted(UNRELATED_BUT_RECALLED_ON_MAIN))
 def test_one_three_character_word_is_not_two_terms(tmp_path: Path, case: str) -> None:
     question, concept = UNRELATED_BUT_RECALLED_ON_MAIN[case]
     assert _recall(tmp_path, question, [concept]) == []
+
+
+TWO_INDEPENDENT_TERMS = {
+    # overlapping bigrams of one word count once; two separate words still recall
+    "two words apart": ("我的預算和現金不夠", ("現金預算", "x")),
+    "one four-character word is two terms": ("時間管理怎麼做", ("時間管理", "安排")),
+    "three-character word plus another word": ("怎麼辦才能存錢", ("怎麼辦清單", "存錢的步驟")),
+    "mixed Latin and Chinese": ("ROI預算", ("ROI預算表", "x")),
+}
+
+
+@pytest.mark.parametrize("case", sorted(TWO_INDEPENDENT_TERMS))
+def test_two_independent_shared_terms_still_recall(tmp_path: Path, case: str) -> None:
+    question, concept = TWO_INDEPENDENT_TERMS[case]
+    assert _recall(tmp_path, question, [concept]) == [concept[0]]
