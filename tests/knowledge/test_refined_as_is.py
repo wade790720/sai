@@ -485,6 +485,53 @@ def test_an_undo_during_a_count_stays_undone(tmp_path: Path):
     assert refine.saved(library, sid) is None
 
 
+def test_clicks_and_paid_drafts_do_not_wait_for_a_first_count(tmp_path: Path, monkeypatch):
+    from tests.knowledge.test_refined_documents import _override
+
+    library, (clicked, paid, undone) = _drop_fixtures(
+        tmp_path, ["finished_guide.md", "finished_memo.md", "finished_policy.md"])
+    router = Router(omit_last=False)
+    override = _override(library, router, paid)
+    reading, release = threading.Event(), threading.Event()
+    real = library.segments
+
+    def slow_segments(sid):
+        if threading.current_thread().name == "count":
+            reading.set()
+            assert release.wait(10)
+        return real(sid)
+
+    monkeypatch.setattr(library, "segments", slow_segments)
+    counted = {}
+    count = threading.Thread(name="count", target=lambda: counted.update(c=_counts(library, [clicked, paid, undone])))
+    count.start()
+    try:
+        assert reading.wait(10)  # the count is reading segments
+        assert refine.mark_as_is(library, clicked)["ok"]
+        made = refine.respond(library, router, ("mock", "mock-a"), paid, override)
+        assert made["mode"] == "rebuild"
+        refine.delete(library, refine.mark_as_is(library, undone)["id"])  # 不需提煉, then 撤銷
+        assert count.is_alive()  # all of it happened while the count was still reading
+    finally:
+        release.set()
+        count.join(10)
+    assert counted["c"] == {"done": 2, "total": 3}
+    assert refine.saved(library, clicked)["mode"] == refine.AS_IS
+    assert refine.saved(library, paid)["id"] == made["id"]
+    assert refine.saved(library, undone) is None  # the count did not save it again
+    rows = [json.loads(line) for line in refine.store_file(library).read_text(encoding="utf-8").splitlines()]
+    assert [r["source_id"] for r in rows if r["type"] == "result"].count(clicked) == 1
+
+
+def test_a_run_manifest_is_read_once(tmp_path: Path, monkeypatch):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    reads = []
+    real = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (reads.append(self.name), real(self, *a, **k))[1])
+    first = library.segments(sid)
+    assert library.segments(sid) == first and reads.count("manifest.json") <= 1
+
+
 def test_a_failed_automatic_save_still_returns_counts(tmp_path: Path, monkeypatch, caplog):
     library, sid = _fixture(tmp_path, "finished_guide.md")
     monkeypatch.setattr(refine, "_append", lambda lib, row: (_ for _ in ()).throw(OSError("disk full")))

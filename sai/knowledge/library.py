@@ -152,6 +152,8 @@ class Library:
         self.staging_root = Path(staging_root) if staging_root is not None else default_staging_root()
         self._lock = threading.RLock()
         self._cache: dict[str, Source] = {}
+        # A run's destination is written once with its manifest and never changes, so it is read once per run.
+        self._owners: dict[str, Optional[str]] = {}
         #: The alias store, set by SaiCore and only read here: search finds a source by an old name too.
         self.aliases: Any = None
         #: Optional one-way folder copy. None in tests that do not export. Set by SaiCore.
@@ -848,17 +850,19 @@ class Library:
 
     def _staging_owner(self, run_id: str) -> Optional[str]:
         """Manifest workspace destination. A pack destination or a missing manifest is unstamped."""
+        if run_id in self._owners:
+            return self._owners[run_id]
         path = self._inside(self.staging_root, run_id, "manifest.json")
         if path is None or not path.is_file():
-            return None
+            return None  # not cached: the manifest may still be written
         try:
             manifest = json.loads(path.read_text(encoding="utf-8"))
             scope = manifest.get("requested_destination_scope") or {}
-            if scope.get("kind") == "workspace" and scope.get("id"):
-                return str(scope["id"])
         except (OSError, ValueError, AttributeError):
             return None
-        return None
+        owner = str(scope["id"]) if isinstance(scope, dict) and scope.get("kind") == "workspace" and scope.get("id")             else None
+        self._owners[run_id] = owner
+        return owner
 
     def _staging_visible(self, run_id: str) -> bool:
         """Same rule as SaiCore.staging_run_visible: unstamped staging belongs to the default Workspace only."""
