@@ -15,7 +15,7 @@ import pytest
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import claims as claims_mod
-from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, claim_keys
+from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, ResearchBlock, claim_keys
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 
@@ -288,6 +288,51 @@ def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_p
     again = store.get(c.id)[0]
     assert again.counter_count == 0 and again.support[0].support_label != "CONTRADICTED"
     assert store.file.read_text(encoding="utf-8") == before
+
+
+A_NOT_A = "Sai 能不能提升協助的價值"
+
+
+def _old_negation(mp):
+    """The negation rule before A-not-A questions: 能不能 still reads as a negation, so the guard_key differs."""
+    pattern = support._NOT_NEGATION.pattern
+    mp.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))
+
+
+def test_a_wording_stored_under_an_older_negation_rule_still_matches_its_claim(tmp_path, monkeypatch):
+    store = _store(tmp_path)
+    with monkeypatch.context() as old:
+        _old_negation(old)
+        a = store.propose(A_NOT_A, [_ref("s1", "q1", context="q1")], [OK])
+        old_key = claim_keys(A_NOT_A)[2]
+    assert claim_keys(A_NOT_A)[2] != old_key  # the rule change does move the stored key
+    before = store.file.read_text(encoding="utf-8")
+    assert store.live_match_id(A_NOT_A) == a.id
+    assert store.file.read_text(encoding="utf-8") == before
+    b = store.propose(A_NOT_A, [_ref("s2", "q2", context="q2")], [OK])
+    assert b.id == a.id and len(store.list()) == 1 and len(b.support) == 2
+
+
+def test_a_wording_rejected_under_an_older_negation_rule_stays_rejected(tmp_path, monkeypatch):
+    store = _store(tmp_path)
+    with monkeypatch.context() as old:
+        _old_negation(old)
+        a = store.propose(A_NOT_A, [_ref("s1", "q1", context="q1")], [OK])
+        store.act(a.id, "reject", a.version)
+    before = _lines(store)
+    assert store.propose(A_NOT_A, [_ref("s2", "q2", context="q2")], [OK]) is None
+    assert _lines(store) == before
+
+
+def test_a_research_claim_stored_under_an_older_negation_rule_is_still_found(tmp_path, monkeypatch):
+    store = _store(tmp_path)
+    ref = EvidenceRef(source_id="run1", quote="", independence_key="run1", origin="research",
+                      research=ResearchBlock(research_run_id="run1", claim_index=0))
+    with monkeypatch.context() as old:
+        _old_negation(old)
+        a = store.propose(A_NOT_A, [ref], [OK], by="owner")
+    found = store.find_research_claim("run1", 0, A_NOT_A)
+    assert found is not None and found.id == a.id
 
 
 def test_a_counter_quote_with_other_figures_counts_as_a_counter(tmp_path):

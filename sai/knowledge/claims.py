@@ -283,6 +283,17 @@ class _State:
         self.invalid: list[dict[str, str]] = []
         self.integrity = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         self.count = 0
+        self._fresh: dict[str, tuple[str, str]] = {}
+
+    def keys_of(self, v: ClaimVersion) -> set[tuple[str, str]]:
+        """The version's stored (text_key, guard_key), plus the keys its wording gets under today's rules. A rule
+        change (a support/N negation fix) shifts guard_key; stored rows are never rewritten, so matching reads
+        both, else the same wording splits into a second claim and an Owner-rejected wording comes back."""
+        fresh = self._fresh.get(v.text)
+        if fresh is None:
+            text_key, _, guard_key = claim_keys(v.text)
+            fresh = self._fresh[v.text] = (text_key, guard_key)
+        return {(v.text_key, v.guard_key), fresh}
 
     def current(self, claim_id: str) -> Optional[ClaimVersion]:
         rows = self.versions.get(claim_id)
@@ -547,13 +558,13 @@ class ClaimStore:
         """The id of a claim whose current wording is this one and whose status is not rejected."""
         for cid, rows in state.versions.items():
             cur = rows[-1]
-            if cid != exclude and cur.status != REJECTED and (cur.text_key, cur.guard_key) == (text_key, guard_key):
+            if cid != exclude and cur.status != REJECTED and (text_key, guard_key) in state.keys_of(cur):
                 return cid
         return None
 
     @staticmethod
     def _rejected_keys(state: _State) -> set[tuple[str, str]]:
-        return {(v.text_key, v.guard_key) for rows in state.versions.values() for v in rows if v.status == REJECTED}
+        return {k for rows in state.versions.values() for v in rows if v.status == REJECTED for k in state.keys_of(v)}
 
     def _evidence_id(self, claim_id: str, side: str, keys: tuple[str, str], ref: EvidenceRef) -> str:
         return _sha(claim_id, side, keys[0], keys[1], ref.source_id, ref.segment_id or "", ref.quote)[:16]
@@ -641,7 +652,7 @@ class ClaimStore:
             state = self._load()
             for cid, rows in state.versions.items():
                 cur = rows[-1]
-                if cur.status == REJECTED or (cur.text_key, cur.guard_key) != (text_key, guard_key):
+                if cur.status == REJECTED or (text_key, guard_key) not in state.keys_of(cur):
                     continue
                 for ev in state.evidence.values():
                     if ev.claim_id != cid:
