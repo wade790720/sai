@@ -179,6 +179,7 @@ def test_backfill_proposes_the_claims_a_saved_essence_should_have_made(tmp_path,
     store = ClaimStore.for_library(library)
     assert store.list(scope="library") == []
     monkeypatch.setattr(check, "Library", lambda ws, root: library)
+    monkeypatch.setattr(check, "require_runtime_stopped", lambda port: None)  # never probe the real 8787
     check.main(["--knowledge-root", str(tmp_path), "--backfill"])
     assert len(store.list(scope="library")) == 1
     check.main(["--knowledge-root", str(tmp_path), "--backfill"])

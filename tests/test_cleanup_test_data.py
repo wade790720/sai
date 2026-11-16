@@ -288,8 +288,8 @@ def test_restore_accepts_a_runtime_snapshot_that_holds_the_note(root):
 
 @pytest.fixture(autouse=True)
 def _runtime_not_running(monkeypatch):
-    """apply/restore read the OS listening table; tests must not depend on a runtime on this machine."""
-    monkeypatch.setattr(ctd, "_runtime_listening", lambda port=8787: False)
+    """apply/restore check the runtime port; tests must not depend on a runtime on this machine."""
+    monkeypatch.setattr(ctd, "runtime_listening", lambda ports: [])
 
 
 def test_apply_and_restore_refuse_while_the_runtime_listens(root, tmp_path, monkeypatch):
@@ -297,25 +297,12 @@ def test_apply_and_restore_refuse_while_the_runtime_listens(root, tmp_path, monk
     pj = tmp_path / "p.json"
     gid = _group_of(_preview(r, pj), ids["demo_kc"])["group_id"]
     before = _tree(r)
-    monkeypatch.setattr(ctd, "_runtime_listening", lambda port=8787: True)
+    monkeypatch.setattr(ctd, "runtime_listening", lambda ports: list(ports))
     with pytest.raises(SystemExit, match="Stop the runtime first"):
         _apply(r, pj, gid)
     with pytest.raises(SystemExit, match="Stop the runtime first"):
         ctd.main(["--restore", "reset_x", "--root", str(r)])
     assert _tree(r) == before
-
-
-def test_listening_table_parser_reads_netstat_without_connecting():
-    win = """
-  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1504
-  TCP    127.0.0.1:52011        127.0.0.1:8787         ESTABLISHED     900
-"""
-    assert not ctd.listening_in(win, 8787)  # a client connected TO 8787 is not a listener
-    assert ctd.listening_in(win + "  TCP    127.0.0.1:8787         0.0.0.0:0              LISTENING       4242\n", 8787)
-    assert ctd.listening_in("  TCP    127.0.0.1:8787    0.0.0.0:0    接聽中    4242\n", 8787)  # localized state
-    assert ctd.listening_in("  TCP    [::1]:8787             [::]:0                 LISTENING       7\n", 8787)
-    assert ctd.listening_in("tcp        0      0 127.0.0.1:8787          0.0.0.0:*               LISTEN\n", 8787)
-    assert not ctd.listening_in("  TCP    127.0.0.1:18787        0.0.0.0:0              LISTENING       7\n", 8787)
 
 
 def test_preview_labels_wording_and_domain_groups(root, tmp_path):

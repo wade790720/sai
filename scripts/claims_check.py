@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sai.backup import require_runtime_stopped  # noqa: E402
 from sai.jsonl_store import read_jsonl_safe  # noqa: E402
 from sai.knowledge.claims import ClaimStore  # noqa: E402
 from sai.knowledge.library import Library  # noqa: E402
@@ -47,7 +48,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace", default=DEFAULT_WORKSPACE_ID)
     parser.add_argument("--knowledge-root", help="the workspace knowledge folder (default: data/knowledge/workspace)")
     parser.add_argument("--backfill", action="store_true", help="propose claims for saved region essences")
+    parser.add_argument("--port", type=int, default=8787,
+                        help="port of the Sai that owns this data; writing stops while it listens")
     args = parser.parse_args(argv)
+    if args.backfill:
+        require_runtime_stopped(args.port)
     root = Path(args.root) if args.root else get_sai_root()
     knowledge_root = Path(args.knowledge_root) if args.knowledge_root else (
         default_workspace_root() if not args.root else root / "data" / "knowledge" / "workspace")

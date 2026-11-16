@@ -43,6 +43,7 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from sai.backup import require_runtime_stopped  # noqa: E402
 from sai.paths import get_sai_root  # noqa: E402
 
 # store key -> (relative path, how to read the id this plan refers to)
@@ -126,12 +127,14 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
     return total_removed
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--plan", required=True, help="JSON file of explicit ids to remove")
     ap.add_argument("--confirm", action="store_true", help="actually rewrite the stores")
     ap.add_argument("--root", default=None, help="Sai root (defaults to the configured one)")
-    args = ap.parse_args()
+    ap.add_argument("--port", type=int, default=8787,
+                    help="port of the Sai that owns this data; writing stops while it listens")
+    args = ap.parse_args(argv)
 
     root = Path(args.root) if args.root else get_sai_root()
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
@@ -140,6 +143,8 @@ def main() -> int:
             print(f"unknown store in plan: {key}")
             return 2
 
+    if args.confirm:
+        require_runtime_stopped(args.port)
     print(f"root: {root}")
     print(f"mode: {'APPLY' if args.confirm else 'DRY RUN'}\n")
     removed = purge(root, plan, apply=args.confirm)

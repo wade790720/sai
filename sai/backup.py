@@ -65,6 +65,20 @@ def runtime_listening(ports: Iterable[int] = DEFAULT_PORTS, host: str = "127.0.0
     return out
 
 
+def require_runtime_stopped(port: int = DEFAULT_PORTS[0]) -> None:
+    """Exit before a script writes data/ while a runtime may be running on it.
+
+    The JSONL stores are not safe for two writer processes, and the runtime keeps rows
+    in memory, so a script that rewrites or appends while it runs loses rows or leaves
+    the runtime serving stale state. `port` is the port of the runtime that owns the
+    data the script writes."""
+    if runtime_listening([port]):
+        raise SystemExit(
+            f"STOPPED: a process is listening on 127.0.0.1:{port}, so Sai may be running on this data. "
+            f"Stop Sai first, then run this again. Nothing was written. "
+            f"(If this data belongs to a Sai on another port, pass --port <that port>.)")
+
+
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
