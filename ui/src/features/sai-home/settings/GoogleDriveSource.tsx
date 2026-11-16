@@ -138,11 +138,11 @@ export function GoogleDriveSource() {
         <span className="sn-set-key__form">
           {connected ? (
             <>
-              <button type="button" className="is-primary" disabled={busy || !status?.picker_configured} onClick={() => void pick()}>{t('drive.pick')}</button>
-              <button type="button" disabled={busy} onClick={() => void disconnect()}>{t('drive.disconnect')}</button>
+              <button type="button" className="d-btn d-btn-primary" disabled={busy || !status?.picker_configured} onClick={() => void pick()}>{t('drive.pick')}</button>
+              <button type="button" className="d-btn d-btn-secondary" disabled={busy} onClick={() => void disconnect()}>{t('drive.disconnect')}</button>
             </>
           ) : status?.configured && (
-            <button type="button" className="is-primary" disabled={busy || waiting} onClick={() => void connect()}>{waiting ? t('drive.waiting') : t('drive.connect')}</button>
+            <button type="button" className="d-btn d-btn-primary" disabled={busy || waiting} onClick={() => void connect()}>{waiting ? t('drive.waiting') : t('drive.connect')}</button>
           )}
         </span>
       </div>
@@ -155,7 +155,7 @@ export function GoogleDriveSource() {
               <span className="sn-set-key__name">{f.title}</span>
               <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(f.active ? 'drive.active' : 'drive.stagedState')}</span>
               <span className="sn-set-key__form">
-                {!f.active && <button type="button" disabled={busy} onClick={() => setAsking(f.run_id)}>{t('drive.activate')}</button>}
+                {!f.active && <button type="button" className="d-btn d-btn-secondary" disabled={busy} onClick={() => setAsking(f.run_id)}>{t('drive.activate')}</button>}
               </span>
               {f.active && skipped.has(f.run_id) && (
                 <p className="sn-set-reason" data-testid="drive-growth-skipped">

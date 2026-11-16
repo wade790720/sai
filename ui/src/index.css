@@ -2,6 +2,17 @@
 /* The v8.4 prototype engine names classes like "ring" and "grow"; they must not become Tailwind utilities. */
 @source not "./features/v84/replica";
 @import "./design/tokens.css";
+/* SAI-462 phase 1b TRIAL (not for merge): daisyUI classes with the prefix d-, no daisyUI theme. daisyUI ships no JavaScript.
+   The dropdown rows come from daisyUI's menu component, so the trial includes four parts. */
+@plugin "daisyui" {
+  prefix: "d-";
+  themes: false;
+  logs: false;
+  include: button, toggle, dropdown, menu;
+}
+/* The engine markup (features/v84/replica) is not scanned, so the classes it uses are listed here. */
+@source inline("d-btn d-btn-secondary d-btn-primary d-btn-ghost");
+@import "./design/daisy-sai.css";
 @import "./features/home/home.css";
 /* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.
    Lazy routes must not re-import either sheet and change the cascade order. */

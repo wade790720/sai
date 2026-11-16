@@ -1,0 +1,133 @@
+/* SAI-462 phase 1b TRIAL (not for merge). daisyUI classes (prefix d-) with Sai tokens.
+   Part 1 is the theme: daisyUI's variables read Sai tokens. It sits on .v84-workspace, not :root, because the
+   --v-* tokens live there and change with [data-theme=light]; one block serves both themes.
+   Part 2 is what the variables cannot express: the Sai control size, the secondary border, the focus ring,
+   the filled switch track and the surface of the dropdown list.
+   The prefix also renames the variables inside a component (--d-size, --d-btn-p); the theme variables keep their names. */
+
+/* ── Part 1: theme ── */
+.v84-workspace {
+  --color-base-100: var(--v-surface);
+  --color-base-200: var(--v-surface2);
+  --color-base-300: var(--v-panel);
+  --color-base-content: var(--v-t1);
+  --color-primary: var(--v-accent);
+  --color-primary-content: var(--v-on-accent);
+  --color-secondary: var(--v-surface2);
+  --color-secondary-content: var(--v-t1);
+  --color-accent: var(--sai-accent);
+  --color-accent-content: var(--v-bg);
+  --color-neutral: var(--v-t3);
+  --color-neutral-content: var(--v-bg);
+  --color-info: var(--v-blue);
+  --color-info-content: var(--v-bg);
+  --color-success: var(--v-green);
+  --color-success-content: var(--v-bg);
+  --color-warning: var(--v-attn);
+  --color-warning-content: var(--v-bg);
+  --color-error: var(--v-red);
+  --color-error-content: var(--v-bg);
+  --radius-selector: var(--sai-radius-pill);
+  --radius-field: var(--sai-radius-9);
+  --radius-box: var(--sai-radius-12);
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ── Part 2: Sai layer ── */
+
+/* Button: the 32px contract of the 星圖 engine (.opt). daisyUI's own weight is 600. */
+.v84-workspace .d-btn {
+  --d-size: 32px;
+  --d-btn-p: var(--sai-space-14);
+  --d-btn-shadow: 0 0 transparent;
+  --d-fontsize: var(--sai-fs-13);
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.v84-workspace .d-btn-secondary {
+  --d-btn-border: var(--v-line2);
+}
+
+/* One focus ring for every control (--sai-focus-ring), not the per-colour outline of daisyUI. */
+.v84-workspace .d-btn:focus-visible,
+.v84-workspace .d-toggle:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
+}
+
+/* Switch: 36x20, the size of the 設定 switch today. daisyUI draws an outlined track with a coloured knob;
+   Sai's track is filled and the knob keeps the text colour. */
+.v84-workspace .d-toggle {
+  --d-size: 20px;
+  --d-toggle-p: 2px;
+  --border: 0px;
+  background-color: color-mix(in oklab, var(--color-neutral) 22%, transparent);
+  color: var(--sai-text);
+}
+
+.v84-workspace .d-toggle[aria-checked='true'] {
+  background-color: var(--d-input-color);
+}
+
+/* daisyUI empties the knob of a disabled switch; with no border the knob is gone. Sai keeps the knob. */
+.v84-workspace .d-toggle:disabled::before {
+  background-color: currentColor;
+}
+
+/* Dropdown: React decides open and closed and puts the list in a portal with a fixed position.
+   daisyUI's .dropdown-content has no surface of its own (its docs add Tailwind utilities), so the surface is here. */
+.v84-workspace .sai-daisy-select {
+  display: block;
+}
+
+.v84-workspace .sai-daisy-select__trigger {
+  width: 100%;
+  justify-content: space-between;
+  font-weight: 400;
+  text-align: left;
+}
+
+.v84-workspace .sai-daisy-select__trigger.is-open .sai-picker__chev {
+  transform: rotate(180deg);
+}
+
+.v84-workspace .sai-daisy-select__menu {
+  z-index: 1000;
+  overflow-y: auto;
+  border: 1px solid var(--v-line2);
+  border-radius: var(--radius-box);
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow: var(--v-shadow);
+}
+
+/* The selected row: accent text on a faint accent ground, not daisyUI's solid neutral. */
+.v84-workspace .sai-daisy-select__menu .d-menu {
+  --d-menu-active-fg: var(--color-primary);
+  --d-menu-active-bg: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  width: 100%;
+  margin: 0;
+  flex-wrap: nowrap;
+  font-size: var(--sai-fs-13);
+  list-style: none;
+}
+
+.v84-workspace .sai-daisy-select__menu .d-menu [role='option'] {
+  padding-block: var(--sai-space-7);
+  padding-inline: var(--sai-space-12);
+  cursor: pointer;
+}
+
+/* The keyboard row: focus stays on the trigger (aria-activedescendant), so :focus never matches a row. */
+.v84-workspace .sai-daisy-select__menu .d-menu .d-menu-focus:not(.d-menu-active) {
+  background-color: var(--v-hover);
+}
+
+.v84-workspace .sai-daisy-select__menu .d-menu .d-menu-focus {
+  outline: 1px solid var(--v-line2);
+}
