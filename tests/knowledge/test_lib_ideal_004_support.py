@@ -185,6 +185,48 @@ def test_contrast_clauses_and_non_negating_cues_never_flip_the_claim(claim, quot
     assert _label(claim, quote) == (UNCHECKED, None)
 
 
+CLAIM_CAN = "Sai 的核心策略問題，是能否運用對使用者過去的理解，提升當下協助的價值。"
+QUOTE_CAN = "Sai 能不能因為了解一個人的過去，在今天給出更有價值的協助"
+
+
+@pytest.mark.parametrize("text", ["能不能", "是不是", "有沒有", "會不會", "要不要", "可不可以", "對不對", "好不好",
+                                  "It works whether or not it rains", "Is the starter ready or not?"])
+def test_a_not_a_questions_are_not_negations(text):
+    assert support._negated(text) is False
+
+
+@pytest.mark.parametrize("text, negated", [("不能", True), ("沒有", True), ("不是", True), ("不是不", False),
+                                           ("是不是不能", True), ("It does not work", True)])
+def test_real_negations_still_count(text, negated):
+    assert support._negated(text) is negated
+
+
+@pytest.mark.parametrize("claim, quote", [
+    ("他現在在家", "他現在不在家"), ("每個人都同意", "但是不是每個人都同意"), ("這個功能能用", "這個功能不能用"),
+    ("機會會再來", "機會不會再來"), ("第一一定最好", "第一不一定最好"), ("AI 智能能取代人類", "AI 智能不能取代人類"),
+    ("他現在在家", "他現在不在家嗎？"), ("他現在在家", "他現在不在家呢")])
+def test_a_real_negation_inside_a_compound_is_not_read_as_a_question(claim, quote):
+    """現在不在 has the shape of 在不在, but the 不 denies: it must stay a negation and contradict the claim."""
+    assert support._negated(quote) is True
+    assert _label(claim, quote) == (CONTRADICTED, "negation")
+
+
+@pytest.mark.parametrize("text", ["他能不能來", "我們是不是錯了", "系統能不能用？"])
+def test_a_not_a_after_a_pronoun_or_in_a_question_is_not_negation(text):
+    assert support._negated(text) is False
+
+
+def test_every_bound_word_still_reads_as_no_negation():
+    words = [w for w in support._NOT_NEGATION.pattern.split("|") if w and all("一" <= ch <= "鿿" for ch in w)]
+    assert len(words) > 20 and not [w for w in words if support._negated(w)]
+
+
+def test_a_quote_asking_can_or_cannot_does_not_contradict_a_claim_saying_whether():
+    checks = support.local_checks(CLAIM_CAN, QUOTE_CAN, QUOTE_CAN)
+    assert not [c for c in checks if c["check"] == "negation" and c["result"] == "fail"]
+    assert support.combine(checks)[0] != CONTRADICTED
+
+
 def test_the_y_of_a_correction_is_still_contradicted():
     quote = "After the recount, the trial steeps coffee for 12 hours, not 18 hours."
     assert _label("The trial steeps coffee for 18 hours", quote)[0] == CONTRADICTED
