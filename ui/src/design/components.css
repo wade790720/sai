@@ -1,0 +1,371 @@
+/* The look of the shared controls (ui/src/components). daisyUI classes carry the prefix d-; classes Sai adds carry sai-.
+   React components and the 星圖 engine's HTML strings use the same classes, so a control looks the same in both.
+
+   Part 1 is the theme: daisyUI's variables read Sai tokens. It sits on .v84-workspace, not :root, because the --v-*
+   tokens live there and change with [data-theme=light]; one block serves both themes.
+   Part 2 is what the variables cannot express: sizes, the one focus ring, disabled looks, list and dialog surfaces.
+   The prefix also renames the variables inside a daisyUI component (--d-size, --d-btn-p); the theme variables keep
+   their names. These rules are not in a cascade layer, so they win over daisyUI's (which are in @layer utilities). */
+
+/* ── Part 1: theme ── */
+.v84-workspace {
+  --color-base-100: var(--v-surface);
+  --color-base-200: var(--v-surface2);
+  --color-base-300: var(--v-panel);
+  --color-base-content: var(--v-t1);
+  --color-primary: var(--v-accent);
+  --color-primary-content: var(--v-on-accent);
+  --color-secondary: var(--v-surface2);
+  --color-secondary-content: var(--v-t1);
+  --color-accent: var(--sai-accent);
+  --color-accent-content: var(--v-bg);
+  --color-neutral: var(--v-t3);
+  --color-neutral-content: var(--v-bg);
+  --color-info: var(--v-blue);
+  --color-info-content: var(--v-bg);
+  --color-success: var(--v-green);
+  --color-success-content: var(--v-bg);
+  --color-warning: var(--v-attn);
+  --color-warning-content: var(--v-bg);
+  --color-error: var(--v-red);
+  --color-error-content: var(--v-bg);
+  --radius-selector: var(--sai-radius-pill);
+  --radius-field: var(--sai-radius-9);
+  --radius-box: var(--sai-radius-12);
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ── Part 2: Sai layer ── */
+
+/* One keyboard focus ring for every control. --sai-focus-ring resolves on :root and keeps the dark colour in the
+   light theme (too faint on white), so the ring names the colour token here, where it follows the theme. */
+.d-btn:focus-visible,
+.d-toggle:focus-visible,
+.d-checkbox:focus-visible,
+.d-link:focus-visible,
+.d-input:focus,
+.d-textarea:focus {
+  outline: 2px solid var(--sai-sem-cognition-soft);
+  outline-offset: var(--sai-focus-offset);
+}
+
+/* A tab and a menu row sit inside a clipped strip or list; their ring is drawn inside the box. */
+.d-tab:focus-visible,
+.d-menu [role='menuitem']:focus-visible {
+  outline: 2px solid var(--sai-sem-cognition-soft);
+  outline-offset: -2px;
+}
+
+/* Button: 32px high. daisyUI's own weight is 600. */
+.d-btn {
+  --d-size: var(--sai-space-32);
+  --d-btn-p: var(--sai-space-14);
+  --d-btn-shadow: 0 0 transparent;
+  --d-fontsize: var(--sai-fs-13);
+  gap: var(--sai-space-6);
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.d-btn-secondary {
+  --d-btn-border: var(--v-line2);
+}
+
+/* Disabled keeps the button's own colour and goes semi-transparent; daisyUI turns it grey. */
+.d-btn:is(:disabled, [aria-disabled='true']) {
+  --d-btn-bg: var(--d-btn-color, var(--color-base-200));
+  --d-btn-border: var(--d-btn-bg);
+  background-color: var(--d-btn-bg);
+  color: var(--d-btn-fg);
+  opacity: 0.5;
+}
+
+.d-btn-secondary:is(:disabled, [aria-disabled='true']) {
+  --d-btn-border: var(--v-line2);
+}
+
+.d-btn-ghost:is(:disabled, [aria-disabled='true']) {
+  --d-btn-bg: transparent;
+  --d-btn-border: transparent;
+  color: var(--d-btn-color, var(--color-base-content));
+}
+
+/* A selected icon button (aria-pressed) shows the accent, not only daisyUI's slightly darker ground. */
+.d-btn-ghost[aria-pressed='true'] {
+  --d-btn-bg: var(--v-accent-soft);
+  color: var(--color-primary);
+}
+
+/* Switch: 36x20 with the accent colour. daisyUI draws an outlined track with a coloured knob; Sai's track is filled
+   and the knob keeps the text colour. */
+.d-toggle {
+  --d-size: var(--sai-space-20);
+  --d-toggle-p: var(--sai-space-2);
+  --border: 0px;
+  background-color: color-mix(in oklab, var(--color-neutral) 22%, transparent);
+  color: var(--sai-text);
+}
+
+.d-toggle[aria-checked='true'] {
+  background-color: var(--d-input-color);
+}
+
+/* daisyUI empties the knob of a disabled switch and fades it to 0.3; Sai keeps the knob and the colour. */
+.d-toggle:disabled {
+  opacity: 0.5;
+}
+
+.d-toggle:disabled::before {
+  background-color: currentColor;
+}
+
+/* Checkbox: 16px, square corners (the selector radius is the pill of the switch). */
+.d-checkbox {
+  --d-size: var(--sai-space-16);
+  padding: var(--sai-space-2);
+  border-radius: var(--sai-radius-4);
+}
+
+.d-checkbox:disabled {
+  opacity: 0.5;
+}
+
+/* Text fields: the 32px row of the button; errors and read-only are read from the attributes. */
+.d-input,
+.d-textarea {
+  font-family: inherit;
+  font-size: var(--sai-fs-13);
+  color: var(--color-base-content);
+}
+
+.d-input {
+  --d-size: var(--sai-space-32);
+}
+
+.d-textarea {
+  padding: var(--sai-space-8) var(--sai-space-12);
+  line-height: 1.5;
+}
+
+.d-input[aria-invalid='true'],
+.d-textarea[aria-invalid='true'] {
+  --d-input-color: var(--color-error);
+}
+
+.d-input[readonly],
+.d-textarea[readonly] {
+  background-color: var(--color-base-200);
+}
+
+/* Link: a quiet variant for secondary places; a link drawn on a <button> keeps the text's font. */
+.d-link {
+  font: inherit;
+}
+
+.sai-link-quiet {
+  color: var(--v-t3);
+}
+
+.sai-link-quiet:hover {
+  color: var(--color-base-content);
+}
+
+/* Badge: a small label, never a control. */
+.d-badge {
+  --d-size: var(--sai-space-20);
+  font-size: var(--sai-fs-11-5);
+}
+
+/* Tabs: the 32px row; the selected tab is marked by aria-selected. */
+.d-tabs {
+  --d-tab-height: var(--sai-space-32);
+}
+
+.d-tab {
+  font-family: inherit;
+  font-size: var(--sai-fs-13);
+}
+
+/* Card */
+.sai-card {
+  padding: var(--sai-space-16);
+  border-color: var(--v-line2);
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+.sai-card-inset {
+  padding: var(--sai-space-12);
+  border-color: var(--v-line);
+  background-color: var(--color-base-200);
+}
+
+/* The surface of an open list (dropdown, menu). React decides open and closed and gives the place. The list is
+   fixed from its first frame: before it has a place it would sit in the page flow, and the page would scroll to it. */
+.sai-pop {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  overflow-y: auto;
+  border: 1px solid var(--v-line2);
+  border-radius: var(--sai-radius-9);
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow: var(--v-shadow);
+}
+
+/* The selected row: accent text on a faint accent ground, not daisyUI's solid neutral. Rows are square. */
+.sai-pop .d-menu {
+  --d-menu-active-fg: var(--color-primary);
+  --d-menu-active-bg: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  width: 100%;
+  margin: 0;
+  padding: var(--sai-space-4) 0;
+  flex-wrap: nowrap;
+  font-size: var(--sai-fs-13);
+  list-style: none;
+}
+
+.sai-pop .d-menu li > * {
+  width: 100%;
+  padding: var(--sai-space-7) var(--sai-space-12);
+  border-radius: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* The keyboard row of a dropdown: focus stays on the trigger (aria-activedescendant), so :focus never matches a row. */
+.sai-pop .d-menu .d-menu-focus:not(.d-menu-active) {
+  background-color: var(--v-hover);
+}
+
+.sai-pop .d-menu .d-menu-focus {
+  outline: 1px solid var(--v-line2);
+  outline-offset: -1px;
+}
+
+.sai-pop .d-menu .sai-menu-danger {
+  color: var(--color-error);
+}
+
+/* Dropdown trigger: a secondary button with the value left and the chevron right. */
+.sai-listbox {
+  display: inline-block;
+  min-width: 0;
+}
+
+.sai-listbox__trigger {
+  width: 100%;
+  justify-content: space-between;
+  font-weight: 400;
+  text-align: left;
+}
+
+/* The open list: as wide as its longest row, never wider than the window. React gives the trigger's width as the least. */
+.sai-listbox__pop {
+  width: max-content;
+  max-width: calc(100vw - var(--sai-space-16));
+}
+
+.sai-listbox__chev {
+  width: var(--sai-space-14);
+  height: var(--sai-space-14);
+  flex: none;
+  color: var(--v-t3);
+  transition: transform var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-listbox__trigger[aria-expanded='true'] .sai-listbox__chev {
+  transform: rotate(180deg);
+}
+
+.sai-menu {
+  display: inline-block;
+}
+
+/* Dialog: the panel of components/layout (DialogShell); the drawer variant is a full-height panel on the right. */
+.sai-dialog-shell__backdrop--drawer {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.sai-dialog-shell--drawer {
+  width: min(420px, 100%);
+  max-height: none;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+.sai-dialog-shell__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--sai-fs-15);
+  font-weight: 600;
+}
+
+/* Tooltip */
+.sai-tooltip-anchor {
+  display: inline-flex;
+}
+
+.sai-tooltip {
+  position: fixed;
+  z-index: 1100;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: var(--sai-space-5) var(--sai-space-9);
+  border: 1px solid var(--v-line2);
+  border-radius: var(--sai-radius-6);
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
+  box-shadow: var(--v-shadow);
+  font-size: var(--sai-fs-12);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+/* Toast */
+.sai-toast {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--sai-space-8) var(--sai-space-14);
+  border-radius: var(--sai-radius-9);
+  font-size: var(--sai-fs-12-5);
+}
+
+/* Empty state: a title, one line of explanation, at most one action. */
+.sai-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sai-space-8);
+  padding: var(--sai-space-32) var(--sai-space-16);
+  color: var(--v-t3);
+  font-size: var(--sai-fs-13);
+  text-align: center;
+}
+
+.sai-empty__title {
+  margin: 0;
+  color: var(--color-base-content);
+  font-size: var(--sai-fs-15);
+  font-weight: 600;
+}
+
+.sai-empty__text {
+  margin: 0;
+}
+
+.sai-empty__action {
+  margin-top: var(--sai-space-8);
+}
+
+/* Skeleton: daisyUI's box radius is too round for a line of text. */
+.d-skeleton {
+  border-radius: var(--sai-radius-6);
+}

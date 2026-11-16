@@ -1,0 +1,111 @@
+/* The page frame of the component showcase (developer mode). The controls' own looks are in design/components.css. */
+.sai-showcase {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--sai-space-32) var(--sai-space-40) var(--sai-space-64);
+  background: var(--v-bg);
+  color: var(--v-t1);
+  font-family: var(--v-font);
+  font-size: var(--sai-fs-13);
+}
+
+.sai-showcase__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sai-space-24);
+  max-width: 920px;
+  margin-bottom: var(--sai-space-24);
+}
+
+.sai-showcase__head h1 {
+  margin: 0 0 var(--sai-space-6);
+  font-size: var(--sai-fs-22);
+  font-weight: 600;
+}
+
+.sai-showcase__head p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--v-t3);
+  line-height: 1.6;
+}
+
+.sai-showcase__theme {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sai-space-8);
+  cursor: pointer;
+}
+
+.sai-showcase__section {
+  max-width: 920px;
+  padding: var(--sai-space-20) 0;
+  border-top: 1px solid var(--v-line);
+}
+
+.sai-showcase__section h2 {
+  margin: 0 0 var(--sai-space-12);
+  font-family: var(--v-mono);
+  font-size: var(--sai-fs-14);
+  font-weight: 500;
+}
+
+.sai-showcase__row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sai-space-16);
+  padding: var(--sai-space-6) 0;
+}
+
+.sai-showcase__label {
+  color: var(--v-t3);
+  font-size: var(--sai-fs-12);
+}
+
+.sai-showcase__samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sai-space-12);
+}
+
+.sai-showcase__samples > .d-card,
+.sai-showcase__samples > .sai-showcase__skeleton {
+  flex: 1;
+  max-width: 480px;
+}
+
+.sai-showcase__samples .d-card {
+  gap: var(--sai-space-12);
+}
+
+.sai-showcase__panel {
+  margin: 0;
+  padding: var(--sai-space-12) var(--sai-space-12) 0;
+  color: var(--v-t2);
+}
+
+.sai-showcase__skeleton,
+.sai-showcase__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sai-space-10);
+}
+
+.sai-showcase__dialog {
+  padding: var(--sai-space-8);
+}
+
+.sai-showcase__dialog p {
+  margin: 0;
+}
+
+.sai-showcase__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sai-space-8);
+}

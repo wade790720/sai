@@ -12,7 +12,7 @@ import {
   type ClaimStatus, type SummaryVersion, type TopicClaim,
 } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
-import { Menu } from '../Menu'
+import { Menu } from '../../../components/Menu'
 import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'

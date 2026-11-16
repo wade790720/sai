@@ -4,7 +4,7 @@ import './layout.css'
 
 /**
  * Layout shell only: backdrop, panel chrome, header / body / footer spacing.
- * Callers keep focus trap, Esc, and portal behavior themselves.
+ * Focus trap, Esc and portal are not here: components/Dialog adds them; a caller that uses the shell alone keeps its own.
  */
 export function DialogShell({
   children,
@@ -14,6 +14,7 @@ export function DialogShell({
   label,
   labelledBy,
   panelRef,
+  drawer = false,
   onBackdrop,
   onKeyDown,
 }: {
@@ -24,19 +25,21 @@ export function DialogShell({
   label?: string
   labelledBy?: string
   panelRef?: Ref<HTMLDivElement>
+  /** A full-height panel on the right edge instead of a centred one. */
+  drawer?: boolean
   onBackdrop?: () => void
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
 }) {
   return (
     <div
-      className="sai-dialog-shell__backdrop"
+      className={`sai-dialog-shell__backdrop${drawer ? ' sai-dialog-shell__backdrop--drawer' : ''}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onBackdrop?.()
       }}
     >
       <div
         ref={panelRef}
-        className={`sai-dialog-shell${className ? ` ${className}` : ''}`}
+        className={`sai-dialog-shell${drawer ? ' sai-dialog-shell--drawer' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}
