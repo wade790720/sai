@@ -133,7 +133,10 @@ def retrieve_candidates(
             )
             if v
         )
-        relevance = float(_shared_terms(request_text, query & scoring_tokens(body)))
+        shared = query & scoring_tokens(body)
+        # Count on both sides: 「知道嗎？我不知道」 splits 不知道 differently
+        # than the concept does, and only the smaller count is safe.
+        relevance = float(min(_shared_terms(request_text, shared), _shared_terms(body, shared)))
         if relevance < min_score:
             continue
         score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
@@ -177,7 +180,8 @@ def _shared_terms(question: str, shared: set[str]) -> int:
     pass MIN_SCORE alone. Along the question, overlapping shared bigrams form
     one chain; a chain of n characters holds n // 2 bigrams that do not
     overlap, and only those count. 怎麼辦 is one term, 時間管理 is two.
-    Every other token counts once, as before. Never more than len(shared).
+    A bigram said twice is counted once. Every other token counts once, as
+    before. Never more than len(shared).
     """
     bigrams = {t for t in shared if len(t) == 2 and all(_SPACELESS_SCRIPT.match(c) for c in t)}
     counted: set[str] = set()
@@ -188,9 +192,11 @@ def _shared_terms(question: str, shared: set[str]) -> int:
             i = 0
             while i < len(run) - 1:
                 gram = run[i : i + 2]
-                if gram in bigrams and gram not in counted:
+                if gram in bigrams:
+                    # Advance even when already counted: the next bigram
+                    # overlaps this one, so it is the same word said again.
                     counted.add(gram)
-                    i += 2  # the next bigram overlaps this one: same word
+                    i += 2
                 else:
                     i += 1
     return len(shared - bigrams) + len(counted)

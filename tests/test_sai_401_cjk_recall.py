@@ -12,7 +12,7 @@ those apart. Short Chinese questions are left to semantic recall, a later ticket
    main and must keep passing when semantic recall lands.
 2. Known gap: related pairs that are not recalled today. Strict xfail, so the
    change that fixes one must update it.
-3. One three-character word is one term (SAI-405): its two overlapping bigrams
+3. One three-character word is one term: its two overlapping bigrams
    no longer pass MIN_SCORE alone; two independent shared words still recall.
 
 Synthetic isolated stores only. No model calls.
@@ -162,6 +162,14 @@ UNRELATED_BUT_RECALLED_ON_MAIN = {
     "t3 怎麼辦": ("怎麼辦", ("怎麼辦清單", "x")),
     "t4 是不是": ("是不是下雨", ("是不是謬誤", "x")),
     "j1 の意味": ("この意味は何ですか", ("人生の意味", "x")),
+    # the same word said twice, or its first two characters said earlier
+    "r1 怎麼了 then 怎麼辦": ("怎麼了？我該怎麼辦", ("怎麼辦清單", "x")),
+    "r2 怎麼會 then 怎麼辦": ("怎麼會這樣，怎麼辦", ("怎麼辦清單", "x")),
+    "r3 不知道 twice": ("我不知道，真的不知道", ("不知道的知識", "x")),
+    "r4 什麼 then 為什麼": ("什麼？為什麼", ("為什麼要問五次", "x")),
+    "r5 為什麼為什麼": ("為什麼為什麼", ("為什麼要問五次", "x")),
+    # the question splits the word differently than the concept does
+    "r6 知道 then 不知道": ("知道嗎？我不知道", ("不知道的知識", "x")),
 }
 
 
