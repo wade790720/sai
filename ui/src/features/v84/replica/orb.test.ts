@@ -67,4 +67,17 @@ describe('one orb state', () => {
     handle!.setOrb('answer', '正在回答…')
     expect(root.querySelector('#pstat')!.firstChild).toBe(text)
   })
+
+  it('a language change writes the status line once: only the page sends the new text', () => {
+    start()
+    handle!.setOrb('think', '正在想…')
+    const writes = new MutationObserver(() => undefined)
+    writes.observe(root.querySelector('#pstat')!, { childList: true, characterData: true, subtree: true })
+    handle!.relabel()
+    expect(writes.takeRecords()).toHaveLength(0)
+    handle!.setOrb('think', 'Thinking…')
+    expect(writes.takeRecords().length).toBeGreaterThan(0)
+    expect(root.querySelector('#pstat')?.textContent).toBe('Thinking…')
+    writes.disconnect()
+  })
 })

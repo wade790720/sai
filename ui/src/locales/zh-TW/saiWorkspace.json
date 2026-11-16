@@ -362,8 +362,7 @@
     "answer": "正在回答…",
     "newLetter": "今天的信寫好了",
     "newPending_one": "有 {{count}} 項知識等你確認",
-    "newPending_other": "有 {{count}} 項知識等你確認",
-    "here": "在這裡"
+    "newPending_other": "有 {{count}} 項知識等你確認"
   },
   "pal": {
     "originals": "所有原件",

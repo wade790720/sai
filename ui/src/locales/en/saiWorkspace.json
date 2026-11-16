@@ -362,8 +362,7 @@
     "answer": "Answering…",
     "newLetter": "Today's letter is ready",
     "newPending_one": "{{count}} item waits for you to confirm",
-    "newPending_other": "{{count}} items wait for you to confirm",
-    "here": "Here"
+    "newPending_other": "{{count}} items wait for you to confirm"
   },
   "pal": {
     "originals": "All originals",
