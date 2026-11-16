@@ -721,20 +721,15 @@ class Library:
             counts.update(cited)
         return counts
 
-    def cited_by(self, source_id: str, limit: int = CITED_BY_LIMIT) -> list[dict[str, Any]]:
-        """The answers citation_count counts, newest first: thread, message, title and time only, never the text.
-
-        A deleted thread's answer still counts, so it is listed with no title and deleted=True.
-        """
-        return self._cited_rows(self._answers_citing(source_id)[:limit])
-
     def _answers_citing(self, source_id: str) -> list[Any]:
+        """The answers citation_count counts, newest first."""
         hits = [m for m, cited in self._citing_messages() if source_id in cited]
         hits.reverse()  # within one second, the later arrival stays first
         hits.sort(key=lambda m: m.created_at, reverse=True)
         return hits
 
     def _cited_rows(self, messages: list[Any]) -> list[dict[str, Any]]:
+        """Thread, message, title and time only, never the text. A deleted thread's answer still counts: no title, deleted=True."""
         from sai.runtime.conversation import ThreadStatus
 
         rows = []

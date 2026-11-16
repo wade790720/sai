@@ -697,7 +697,7 @@ def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp
                        "created_at": "2026-11-24T00:00:00+00:00", "deleted": False}
     assert "content" not in rows[0]
     # The full list matches the count; a deleted thread's answer is listed without its title.
-    full = library.cited_by(src.id, limit=100)
+    full = library._cited_rows(library._answers_citing(src.id))
     assert len(full) == page["citation_count"]
     assert full[-1] == {"thread_id": gone.id, "message_id": full[-1]["message_id"], "title": "",
                         "created_at": "2026-11-01T00:00:00+00:00", "deleted": True}

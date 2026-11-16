@@ -65,6 +65,8 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const ranges = useRef(new Map<string, Range>())
   const closeTimer = useRef<number | undefined>(undefined)
   const flashTimers = useRef<number[]>([])
+  // Its own timer: a highlight flash that starts meanwhile clears flashTimers, not this.
+  const outlineTimer = useRef<number | undefined>(undefined)
   const mine = useMemo(() => items.filter((e): e is Excerpt & { anchor: ChatAnchor } => Boolean(threadId) && e.anchor?.kind === 'chat' && e.anchor.thread_id === threadId), [items, threadId])
 
   // Offsets first, then the first occurrence; a quote that is gone draws nothing.
@@ -92,6 +94,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     paint('sai-hl-pending', [])
     paint('sai-hl-flash', [])
     flashTimers.current.forEach((id) => window.clearTimeout(id))
+    window.clearTimeout(outlineTimer.current)
     window.clearTimeout(closeTimer.current)
   }, [])
   // Leaving the conversation view closes a note that floats over it.
@@ -120,8 +123,10 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
         flashTimers.current = [0, 1, 2, 3, 4].map((k) => window.setTimeout(() => paint('sai-hl-flash', k % 2 === 0 && k < 4 ? [r] : []), 350 + k * 380))
       } else if (wrap) {
         // No mark to flash: the whole message is what was asked for.
+        window.clearTimeout(outlineTimer.current)
+        rootRef.current?.querySelectorAll('.is-focus').forEach((el) => el.classList.remove('is-focus'))
         wrap.classList.add('is-focus')
-        flashTimers.current.push(window.setTimeout(() => wrap.classList.remove('is-focus'), 2400))
+        outlineTimer.current = window.setTimeout(() => wrap.classList.remove('is-focus'), 2400)
       }
       clearFocus()
     }, 120)
