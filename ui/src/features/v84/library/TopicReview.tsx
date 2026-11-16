@@ -13,6 +13,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
 import { Menu } from '../Menu'
+import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
 
@@ -118,7 +119,7 @@ function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => s
   const freshness = freshnessText(e, t)
   return (
     <blockquote data-testid="v85-claim-evidence" data-counted={e.counted ?? ''}>
-      <b>{title(e.ref.source_id)}{e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
+      <b>{title(e.ref.source_id)}{DEV_MODE && e.ref.source_rev && ` · ${t('library.claim.sourceRev', { rev: e.ref.source_rev.slice(0, 8) })}`}</b>
       {freshness && <span data-testid="v85-claim-freshness">{freshness}</span>}
       {e.ref.quote && t('library.quote', { text: e.ref.quote })}
       <em>{evidenceNote(e, t)}{e.model && ` · ${t('library.claim.checkedBy', { model: e.model })}`}</em>

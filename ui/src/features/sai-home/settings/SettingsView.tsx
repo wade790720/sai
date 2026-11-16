@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import type { ProviderCard } from '../../../lib/runtimeApi'
+import { DEV_MODE } from '../../../lib/devMode'
 import { ProviderControl } from '../../settings/ProviderControl'
 import { useToast } from '../shell/Toast'
 import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
@@ -15,7 +16,7 @@ import './sai-setup.css'
 type KeyCard = ProviderCard & { id: KeyId }
 
 // DEV-DOCS-PORTAL-001: the editor choice for "open in editor"; a static condition, so a production build drops it.
-const EditorSetting = import.meta.env.DEV
+const EditorSetting = DEV_MODE
   ? lazy(() => import('../../dev-docs/EditorSetting').then((m) => ({ default: m.EditorSetting })))
   : null
 

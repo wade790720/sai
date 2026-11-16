@@ -365,7 +365,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   }
 }
 
-/** DEV-DOCS-PORTAL-001: the docs watcher's rebuild (the same script `predev` runs). */
+/** DEV-DOCS-PORTAL-001: the docs watcher's rebuild (the same script `prestart:dev` runs). */
 function rebuildDocsBundle(): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn('python', ['scripts/build_docs_bundle.py'], { cwd: REPO_ROOT, stdio: 'ignore', windowsHide: true })

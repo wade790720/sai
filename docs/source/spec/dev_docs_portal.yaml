@@ -3,9 +3,9 @@ dev_docs_portal:
   status: implemented
   source_task: DEV-DOCS-PORTAL-001
   decision: ADR-078
-  dev_only: "The docs portal exists only in a dev build (import.meta.env.DEV): /?view=docs&doc=... as its own page, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. A production build has no docs chunk and no editor link or repo path."
+  dev_only: "The docs portal exists only in developer mode (DEV_MODE in ui/src/lib/devMode.ts: a dev build not started with --mode prd, so `npm run start:dev` or its alias `npm run dev`, never `npm run start:prd`): /?view=docs&doc=... as its own page, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. A production build has no docs chunk and no editor link or repo path."
   next_routes: "/next and /next/* redirect to / and keep the search and hash, so /next?view=docs&doc=... opens /?view=docs&doc=..."
-  bundle_file: "ui/src/generated/docs.bundle.json is not tracked by git. npm run dev, npm run build and npm test regenerate it first (predev, prebuild, pretest); it keeps generated_at."
+  bundle_file: "ui/src/generated/docs.bundle.json is not tracked by git. npm run start:dev, npm run start:prd, npm run build and npm test regenerate it first (prestart:dev, prestart:prd, prebuild, pretest); it keeps generated_at."
   read_only: "The portal and the map only read ui/src/generated/docs.bundle.json. They write nothing to docs/source and call no runtime route. Map nodes cannot be dragged or connected."
   source_refs: "scripts/build_docs_bundle.py gives each handbook page and heading, and each docs/source file and section, a repo-relative source_path and a line. The bundle carries no machine path; vite defines __SAI_REPO_ROOT__ in serve mode only."
   editor_scheme: "在編輯器開啟 links to '<scheme><repo root>/<source_path>:<line>'. The scheme is sai.dev.editorScheme in localStorage, default cursor://file/; Settings offers cursor://file/, vscode://file/ and vscode-insiders://file/. Only a '<name>://file/' value is accepted, never http, https, javascript, data or file. 複製路徑 copies the path. Ctrl+Enter on a Ctrl+K docs row follows the editor link."

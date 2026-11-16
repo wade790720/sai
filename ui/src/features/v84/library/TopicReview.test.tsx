@@ -81,6 +81,7 @@ afterEach(() => {
   host?.remove()
   root = null
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 async function draw(node: React.ReactNode) {
@@ -164,6 +165,19 @@ describe('claims', () => {
     expect(quote?.textContent).toContain('SPEC.yaml · 來源版本 abcdef12')
     expect(quote?.textContent).toContain('引文對得上、還沒檢查意思')
     expect(quote?.textContent).not.toContain('支持')
+  })
+
+  it('shows the source version hash only in developer mode', async () => {
+    vi.stubEnv('MODE', 'prd')
+    vi.resetModules()
+    await import('../../../i18n')
+    const prd = await import('./TopicReview')
+    stub([], { claims: [claim({ support_count: 1 })] })
+    const el = await draw(<prd.TopicClaims regionId="dom_1" title={title} />)
+    await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    const quote = el.querySelector('[data-testid="v85-claim-evidence"]')
+    expect(quote?.textContent).toContain('SPEC.yaml')
+    expect(quote?.textContent).not.toContain('abcdef12')
   })
 
   it('lists a claim’s own quote counted as 反例 on the counter side with its reason, so the sides match the counts', async () => {
