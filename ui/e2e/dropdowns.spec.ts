@@ -3,9 +3,7 @@ import { setFirstRun, skipFirstRun } from './firstRun'
 
 // Every dropdown is a themed list, not the OS-drawn <select> popup, and its
 // open list is inside the viewport and on top of everything over its whole area.
-// Run against an ISOLATED mock runtime with a scratch root (scripts/ui_fixtures.py can fill it):
-//   SAI_ROOT=<scratch> SAI_REQUIRE_ISOLATED_ROOT=1 SAI_ALLOWED_ORIGINS=http://127.0.0.1:5193 python -m sai.runtime.server --mock --port 8802
-//   VITE_SAI_API=http://127.0.0.1:8802 vite on 127.0.0.1:5193;  E2E_BASE_URL=http://127.0.0.1:5193
+// `npm run test:e2e` starts the isolated runtime and its test data (playwright.config.ts).
 // E2E_SHOTS, when set, is a folder for a screenshot of each open list.
 
 const SHOTS = process.env.E2E_SHOTS
@@ -141,10 +139,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
       await page.goto('/')
       await page.keyboard.press('Control+k')
       const search = page.getByRole('combobox', { name: /search/i }).last()
-      await search.fill('e2e')
+      // A word the test data has, so the list holds rows.
+      await search.fill('ledger')
       const results = page.locator('#sai-search-results')
-      await expect(results).toBeVisible()
-      expect(await results.evaluate((el) => { const r = el.getBoundingClientRect(); return r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)) })).toBe(true)
+      await expect(results.getByRole('option').first()).toBeVisible()
+      // Polled: the dialog may still be opening.
+      await expect.poll(() => results.evaluate((el) => { const r = el.getBoundingClientRect(); return r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)) })).toBe(true)
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/quick-search-${viewport.width}x${viewport.height}.png` })
       await page.keyboard.press('Escape')
       await expect(results).toBeHidden()
