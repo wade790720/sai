@@ -118,6 +118,10 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       if (r) {
         flashTimers.current.forEach((x) => window.clearTimeout(x))
         flashTimers.current = [0, 1, 2, 3, 4].map((k) => window.setTimeout(() => paint('sai-hl-flash', k % 2 === 0 && k < 4 ? [r] : []), 350 + k * 380))
+      } else if (wrap) {
+        // No mark to flash: the whole message is what was asked for.
+        wrap.classList.add('is-focus')
+        flashTimers.current.push(window.setTimeout(() => wrap.classList.remove('is-focus'), 2400))
       }
       clearFocus()
     }, 120)

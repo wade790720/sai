@@ -1,8 +1,7 @@
 {
   "chip": {
     "real": "Real data",
-    "partial": "Partly real data",
-    "mock": "MOCK · to do"
+    "partial": "Partly real data"
   },
   "map": {
     "noConcepts": "(no concepts yet)",
@@ -125,11 +124,11 @@
     "row": {
       "lib": {
         "title": "Archive",
-        "desc": "Originals, regions, search, and what needs you. Region and source pages each have unfinished slots"
+        "desc": "Originals, regions, search, and what needs you. A source page lists the answers that cite it"
       },
       "intake": {
         "title": "New sources",
-        "desc": "Sources not activated yet and activation consent. Region suggestions and routing are MOCK"
+        "desc": "Sources not activated yet and activation consent"
       },
       "reorg": {
         "title": "Reorganize proposals",
@@ -149,7 +148,7 @@
       },
       "chats": {
         "title": "Conversation list",
-        "desc": "Your conversations, source shares, and follow-ups are real data. Answer diagrams and thought trails are MOCK"
+        "desc": "Your conversations, source shares, and follow-ups are all real data"
       },
       "review": {
         "title": "Weekly review",
@@ -161,7 +160,7 @@
       },
       "city": {
         "title": "Full star map",
-        "desc": "Regions, concepts, links, the timeline, unreached places, orbit distance and terrain are real data. The progress arc is still MOCK"
+        "desc": "Regions, concepts, links, the timeline, unreached places, orbit distance and terrain are all real data"
       },
       "district": {
         "title": "Region page",
@@ -181,7 +180,7 @@
     "aria": "Sai full screen guide",
     "lead": "Start from any page and explore Sai along clear paths.",
     "closeAria": "Close the screen index",
-    "foot": "Real data and MOCK mixed · Features marked MOCK are still to do",
+    "foot": "Every screen shows real data · Screens marked partly real say what is not connected yet",
     "esc": "Esc to close"
   },
   "docName": {
@@ -388,7 +387,6 @@
     "sources": "Sources",
     "startHere": "Start exploring from here"
   },
-  "todo": "Not built yet",
   "css": {
     "ask": "Sai wants to ask",
     "asked": "Answered"
@@ -474,8 +472,6 @@
     "ladderAria": "Current location and path"
   },
   "tools": {
-    "mockTitle": "Show or hide demo content and MOCK marks (development only)",
-    "mock": "Show MOCK",
     "helpTitle": "Colors, settings, and keyboard (?)",
     "themeTitle": "Switch dark or light (T)",
     "tourTitle": "Choose a tour topic",
@@ -522,8 +518,6 @@
     "reviewWhen": "After a full week",
     "selfWhen": "Always in the sidebar. As Sai knows you: personal context you wrote or Sai noted. As you know yourself: a note you write",
     "terrainWhen": "I suggest it past 20 regions",
-    "mockTitle": "MOCK marks",
-    "mockBody": "Unfinished parts say only \"Not built yet\" by default. Turn on Show MOCK at the top to see demo content with a dashed frame and \"MOCK · to do\". The dashed frame stays only on unfinished parts, and finished features show real data with the switch on or off. The full list is in All screens.",
     "reduceMotion": "Reduce motion",
     "reduceMotionDesc": "The orb only fades, lines do not flow, and screen transitions are skipped",
     "keyboardTitle": "Keyboard",

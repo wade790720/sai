@@ -27,7 +27,6 @@ let mounted: { view: string; shelf: string | null } | null = null
 let conceptAsked: string[] = []
 
 const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
-  mock: false,
   dev: false,
   text: zhText,
   dateline: '11 月 9 日',

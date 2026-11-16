@@ -30,7 +30,11 @@ const written: DailyLetter = {
   },
 }
 
+/** What GET /v1/library/sources returns; a test changes it to make the page rebuild. */
+let librarySources: unknown[] = []
+
 function stub(letter: DailyLetter | 'down') {
+  librarySources = []
   const calls: string[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
@@ -38,7 +42,7 @@ function stub(letter: DailyLetter | 'down') {
     if (url.includes('/v1/letter/today')) return letter === 'down' ? { ok: false, status: 500, json: async () => ({}), text: async () => '' } : json({ ok: true, letter })
     if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false })
     if (url.endsWith('/v1/library')) return json({ groups: [] })
-    if (url.includes('/v1/library/sources')) return json({ sources: [] })
+    if (url.includes('/v1/library/sources')) return json({ sources: librarySources })
     if (url.includes('/v1/providers')) return json({ providers: [] })
     if (url.includes('/v1/activity')) return json({ days: [] })
     if (url.includes('/v1/daily')) return json({ plan: null, review: null })
@@ -256,14 +260,15 @@ describe('今天 letter on the page', () => {
   }, 30_000)
 
   it('keeps what is typed when the frame is rebuilt', async () => {
-    vi.stubEnv('DEV', true)
     stub(twoAsks)
     const { host, close } = await open()
     typeInto(host.querySelectorAll<HTMLTextAreaElement>('#v84r-letter textarea')[1], '第二題的草稿')
-    for (const _setting of ['on', 'off']) {
-      await act(async () => { host.querySelector<HTMLButtonElement>('#bMock')!.click() })
-      await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
-    }
+    const frame = host.querySelector('#v84r-letter')
+    // A new refined document changes the region signature, which rebuilds the page.
+    librarySources = [{ id: 'source.ingest.a', title: 'a', source_kind: null, imported_at: null, active: true, citation_count: 0, refined: { id: 'rf_1', stale: false } }]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
+    expect(host.querySelector('#v84r-letter')).not.toBe(frame)
     const boxes = host.querySelectorAll<HTMLTextAreaElement>('#v84r-letter textarea')
     expect(Array.from(boxes, (b) => b.value)).toEqual(['', '第二題的草稿'])
     await close()

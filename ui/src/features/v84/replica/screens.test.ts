@@ -1,8 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The v8.4 screens draw real data whatever the switch says. With 「顯示 MOCK」 on, the demo of an unfinished part
- * sits inside a dashed box; with it off, that part is one line, 「這一塊還沒做」. Both carry data-mock.
+ * The v8.4 screens draw only real data. No screen carries a demo, a dashed box or 「這一塊還沒做」.
  */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,13 +11,11 @@ import { startReplica } from './engine'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
 import { MARKUP } from './markup'
 
-const TODO = '這一塊還沒做'
-
 // Words that only the prototype's demo data contains.
 const DEMO = [
   'Sai 架構', '半馬', 'SPEC.yaml', 'ADR-', '測試隔離', '系統邊界', '產品設計', '個人財務', '日語', '心率', '報稅',
   '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '這週常來',
-  'MOCK · 待補',
+  'MOCK', '這一塊還沒做', '這個回答怎麼來的', '思考軌跡', '進度弧',
 ]
 
 const emptyWeek: WeeklyReview = {
@@ -30,7 +27,6 @@ const emptyWeek: WeeklyReview = {
 }
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false,
   dev: true,
   text: zhText, dateline: '11 月 8 日 星期日',
   greeting: '早安。',
@@ -60,7 +56,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   ...over,
 })
 
-const OFF_SCREEN = '[hidden], #frame, #help, #pal, #hint, #v84index:not(.on), #terrain:not(.on), defs'
+const OFF_SCREEN = '[hidden], #help, #pal, #hint, #v84index:not(.on), #terrain:not(.on), defs'
 
 /** The text a person can read: skips what the engine hides with a class, the hidden attribute or inline style. */
 function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
@@ -77,15 +73,8 @@ function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
   return out
 }
 
-function visibleMockBlocks(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>('[data-mock]')).filter((el) => {
-    for (let e: Element | null = el; e && e !== root; e = e.parentElement) {
-      const style = (e as HTMLElement).style
-      if (e.matches(OFF_SCREEN) || style.display === 'none' || style.opacity === '0') return false
-    }
-    return true
-  })
-}
+/** What an unfinished part used to carry. None of it is drawn any more. */
+const MARKS = '[data-mock], .v84r-todo, .v84r-mockblock, .v84r-mockchip'
 
 let root: HTMLElement
 let handle: ReplicaHandle | null = null
@@ -103,7 +92,7 @@ const settle = () => new Promise((r) => setTimeout(r, 30))
 beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); localStorage.clear() })
 afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
 
-describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
+describe('empty SAI_ROOT', () => {
   const screens: [string, string][] = [
     ['今天', 'doc:letter'],
     ['對話', 'doc:chats'],
@@ -125,7 +114,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     await settle()
     const text = visibleText(root).join('\n')
     for (const word of DEMO) expect(text, word).not.toContain(word)
-    for (const block of visibleMockBlocks(root)) expect(block.textContent?.trim()).toBe(TODO)
+    expect(root.querySelector(MARKS)).toBeNull()
   })
 
   it('今天 puts no 還沒做 mark beside the finished letter', async () => {
@@ -133,7 +122,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     await settle()
     const margin = root.querySelector('#margin')!
     expect(margin.hasAttribute('data-mock')).toBe(false)
-    expect(margin.textContent).not.toContain(TODO)
+    expect(margin.textContent).not.toContain('這一塊還沒做')
   })
 
   it('導覽 button opens the real first-run flow, and the demo tour and 第一天 never start', async () => {
@@ -195,7 +184,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(doc).toContain('這一週還沒有紀錄')
     expect(doc).toContain('Sai 還沒有記到任何變化')
     for (const word of DEMO) expect(doc, word).not.toContain(word)
-    expect(visibleMockBlocks(root).some((el) => el.dataset.mock?.startsWith('今天的信'))).toBe(false)
+    expect(root.querySelector(MARKS)).toBeNull()
   })
 
   it('星圖 draws a real domain and nothing from the demo', async () => {
@@ -233,7 +222,7 @@ describe('「顯示 MOCK」 off, empty SAI_ROOT', () => {
     expect(side).not.toContain('不該畫')
     const text = visibleText(root).join('\n')
     for (const word of DEMO) expect(text, word).not.toContain(word)
-    for (const block of visibleMockBlocks(root)) expect(block.textContent?.trim()).toBe(TODO)
+    expect(root.querySelector(MARKS)).toBeNull()
   })
 
   it('星圖 with no links and no unknowns draws neither', async () => {
@@ -390,7 +379,7 @@ describe('區域頁 with stored facts', () => {
   })
 })
 
-describe('「顯示 MOCK」 on', () => {
+describe('real data on every screen', () => {
   const dom = (id: string, label: string) => ({ id, label, count: 3, concepts: [{ id: `c-${id}`, label: `${label}的概念`, n: 2 }] })
   const real: Partial<ReplicaAdapter> = {
     domains: [dom('d1', '我的領域'), dom('d2', '另一個領域')],
@@ -401,9 +390,6 @@ describe('「顯示 MOCK」 on', () => {
     threads: () => [{ id: 't1', title: '真的對話', when: '今天' }],
     letter: () => ({ props: '<div class="props"><span>讀了 1 份新來源</span></div>', html: '<p class="para">真的一句信。</p>' }),
   }
-  // The demo of an unfinished part always sits under one of these, so the rest must match the switch-off page.
-  const FINISHED_ONLY = `${OFF_SCREEN}, [data-mock], .dist.you`
-  const finishedText = () => visibleText(root, FINISHED_ONLY)
   const finished: [string, string][] = [
     ['今天', 'doc:letter'],
     ['對話', 'doc:chats'],
@@ -416,26 +402,19 @@ describe('「顯示 MOCK」 on', () => {
     ['第一次導覽', 'tour:first'],
   ]
 
-  it.each(finished)('%s shows the same real data as with the switch off', async (_name, route) => {
-    let h = start({ ...real, mock: false })
+  it.each(finished)('%s shows real data with no demo and no mark', async (_name, route) => {
+    const h = start(real)
     await settle()
     await h.go(route)
     await settle()
-    const off = finishedText()
-    h.destroy(); root.remove()
-    location.hash = ''
-    h = start({ ...real, mock: true })
-    await settle()
-    await h.go(route)
-    await settle()
-    expect(finishedText()).toEqual(off)
-    for (const word of DEMO) expect(finishedText().join('\n'), word).not.toContain(word)
+    for (const word of DEMO) expect(visibleText(root).join('\n'), word).not.toContain(word)
+    expect(root.querySelector(MARKS)).toBeNull()
   })
 
   it.each([
     ['#doc', 'doc:letter'], ['#doc', 'doc:review'], ['#doc', 'doc:self'], ['#tdoc', 'topic:rc_c-d1'], ['#margin', 'doc:letter'], ['#tmargin', 'topic:rc_c-d1'],
   ])('%s on %s has no dashed box', async (selector, route) => {
-    const h = start({ ...real, mock: true })
+    const h = start(real)
     await settle()
     await h.go(route)
     await settle()
@@ -444,7 +423,7 @@ describe('「顯示 MOCK」 on', () => {
   })
 
   it('星圖 draws only real knowledge-side domains, links and unknowns, each with no box', async () => {
-    const h = start({ ...real, mock: true })
+    const h = start(real)
     await settle()
     await h.go('city')
     await settle()
@@ -454,8 +433,8 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelectorAll('#map .serve')).toHaveLength(0)
   })
 
-  it('an empty workspace still says so, with the unfinished overlays around it', async () => {
-    const h = start({ mock: true })
+  it('an empty workspace still says so', async () => {
+    const h = start()
     await settle()
     await h.go('city')
     await settle()
@@ -464,8 +443,8 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#map g[data-mock="軌道距離"]')).toBeNull()
   })
 
-  it('keeps each unfinished part in a dashed box with its demo', async () => {
-    const h = start({ ...real, mock: true })
+  it('draws the map, timeline and terrain with no box, and 對話 has no answer diagram', async () => {
+    const h = start(real)
     await settle()
     await h.go('city')
     await settle()
@@ -486,24 +465,24 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelector('#mapside')?.textContent).toContain('地形：山體面積是知識存量')
     await h.go('doc:chats')
     await settle()
-    const box = root.querySelector('#doc [data-mock]')
-    expect(box?.textContent).toContain('這個回答怎麼來的')
-    expect(box?.textContent).toContain('思考軌跡')
+    expect(root.querySelector('#doc')?.textContent).toContain('真的對話')
+    expect(root.querySelector('#doc')?.textContent).not.toContain('這個回答怎麼來的')
+    expect(root.querySelector('#doc .agraph, #doc .steps, #doc svg.ag')).toBeNull()
+    expect(root.querySelector(MARKS)).toBeNull()
   })
 
-  it('區域頁 boxes only the part of automation that does nothing yet', async () => {
-    const h = start({ ...real, mock: true })
+  it('區域頁 keeps the automation choice and shows no demo of what it would do', async () => {
+    const h = start(real)
     await settle()
     await h.go('district:r_0')
     await settle()
-    const boxes = Array.from(root.querySelectorAll('#mapside [data-mock]'))
-    expect(boxes).toHaveLength(1)
-    expect(boxes[0].getAttribute('data-mock')).toContain('自動化')
-    expect(root.querySelector('#auto')?.closest('[data-mock]')).toBeNull()
+    expect(root.querySelectorAll('#auto button')).toHaveLength(3)
+    expect(root.querySelector('#mapside')?.textContent).not.toContain('每件事都先問你')
+    expect(root.querySelector(MARKS)).toBeNull()
   })
 
   it('未知的邊界 shows the real question and real explore buttons with no mock box', async () => {
-    const h = start({ ...real, mock: true })
+    const h = start(real)
     await settle()
     await h.go('city')
     await settle()
@@ -521,7 +500,7 @@ describe('「顯示 MOCK」 on', () => {
 
   it('一起去探索 opens a research chat and hides the frontier after reload', async () => {
     const send = vi.fn()
-    const h = start({ ...real, mock: false, send })
+    const h = start({ ...real, send })
     await settle()
     await h.go('city')
     await settle()
@@ -533,7 +512,7 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.querySelectorAll('#map .neb:not(.hidden)')).toHaveLength(0)
     expect(JSON.parse(localStorage.getItem('sai.frontier.done.v1') || '{}')).toEqual({ 'u.x': 'explored' })
     handle?.destroy(); handle = null; root.remove()
-    const again = start({ ...real, mock: false, send })
+    const again = start({ ...real, send })
     await settle()
     await again.go('city')
     await settle()
@@ -543,7 +522,7 @@ describe('「顯示 MOCK」 on', () => {
 
   it('我來補資料 opens the library and does not call send', async () => {
     const send = vi.fn()
-    const h = start({ ...real, mock: false, send })
+    const h = start({ ...real, send })
     await settle()
     await h.go('city')
     await settle()
@@ -556,25 +535,20 @@ describe('「顯示 MOCK」 on', () => {
     expect(root.classList.contains('doc') || root.dataset.view === 'doc' || !!root.querySelector('#v85lib, #doc .lib, [data-n="lib"]')).toBe(true)
   })
 
-  it('with 「顯示 MOCK」 on the 導覽 button opens the real first-run flow too', async () => {
-    const startTour = vi.fn()
-    start({ mock: true, startTour })
-    await settle()
-    root.querySelector<HTMLElement>('#bTour')!.click()
-    expect(startTour).toHaveBeenCalledTimes(1)
-    expect(root.classList.contains('day1')).toBe(false)
-  })
-
   it('the screen index marks what this page shows', async () => {
-    start({ ...real, mock: true })
+    start(real)
     await settle()
     ;(root.querySelector('#v84indexOpen') as HTMLElement).click()
     await settle()
     const row = (route: string) => root.querySelector(`#v84indexList [data-v84nav="${route}"]`)?.textContent ?? ''
     expect(row('doc:letter')).toContain('真資料')
     expect(row('doc:letter')).not.toContain('部分')
-    expect(row('doc:chats')).toContain('部分真資料')
-    expect(row('city')).toContain('部分真資料')
+    expect(row('doc:chats')).toContain('真資料')
+    expect(row('doc:chats')).not.toContain('部分')
+    expect(row('city')).not.toContain('部分')
+    expect(row('doc:lib')).not.toContain('部分')
+    expect(root.querySelector('#v84indexList')?.textContent).toContain('部分真資料')
+    expect(root.querySelector('#v84index')?.textContent).not.toContain('MOCK')
     expect(row('topic:r_0')).toBe('')
     expect(root.querySelector('#v84indexList [data-v84nav="day1"]')).toBeNull()
     expect(root.querySelector('#v84indexList [data-v84nav^="chat:"]')).toBeNull()

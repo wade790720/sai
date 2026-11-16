@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The 用語意找資料 consent block (MOCK runtime: fetch is stubbed, nothing is sent anywhere).
+ * The 用語意找資料 consent block (stubbed runtime: fetch is stubbed, nothing is sent anywhere).
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

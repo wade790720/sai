@@ -45,10 +45,8 @@ export interface ReplicaLibrary {
   reorgLabel(): string
 }
 
-/** What the prototype engine reads from the runtime. Everything not listed here is the prototype's MOCK data. */
+/** What the prototype engine reads from the runtime. */
 export interface ReplicaAdapter {
-  /** Developer switch. Real data shows either way; true adds the demo of each unfinished part in a dashed box, false shows one line for it. */
-  mock: boolean
   /** Development build: 週回顧 always shows, and `?weekly=locked` or `?weekly=new` simulates the two states. A production build passes false. */
   dev: boolean
   text(key: string, vars?: Record<string, unknown>): string

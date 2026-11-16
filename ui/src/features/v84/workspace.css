@@ -1,44 +1,20 @@
-/* Sai v8.4: the prototype (replica/replica.css) plus what this app adds to it — real-data panels and MOCK marks. Colors are tokens in design/tokens.css. */
+/* Sai v8.4: the prototype (replica/replica.css) plus what this app adds to it — real-data panels. Colors are tokens in design/tokens.css. */
 
 .v84r { position: fixed; inset: 0; }
-/* The prototype draws itself inside a demo window (an 8px gap, rounded corners, a framing border). The app fills the screen instead. */
+/* The prototype draws itself inside a demo window (an 8px gap, rounded corners). The app fills the screen instead. */
 .v84r #app { inset: 0; border-radius: 0; }
-.v84r #frame { display: none; }
 
-/* MOCK marks: a function that is not wired to real data yet. They show only while the developer switch 「顯示 MOCK」 is on. */
-.v84r.showmock [data-mock] { outline: 1px dashed var(--v84r-mock-line); outline-offset: 4px; border-radius: var(--sai-radius-6); }
-.v84r.showmock [data-mock]::before {
-  content: 'MOCK · 待補：' attr(data-mock);
-  position: absolute; z-index: 7; top: 4px; right: 4px; max-width: 240px;
-  padding: var(--sai-space-1) var(--sai-space-7); border-radius: var(--sai-radius-5); background: var(--v84r-mock-bg); color: var(--v84r-mock-text);
-  font: 500 var(--sai-fs-11)/1.6 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
-}
-.v84r .v84r-mockblock, .v84r #doc, .v84r #tdoc, .v84r .sec[data-mock], .v84r .props[data-mock] { position: relative; }
-.v84r .v84r-mockblock[data-mock]::before, .v84r .sec[data-mock]::before, .v84r .props[data-mock]::before { top: -22px; right: 0; }
-.v84r #doc[data-mock]::before, .v84r #tdoc[data-mock]::before { top: -30px; right: 0; }
-.v84r #mapView[data-mock] { outline-offset: -2px; }
-.v84r #mapView[data-mock]::before { left: 12px; right: auto; top: 8px; }
-.v84r #margin[data-mock]::before, .v84r #tmargin[data-mock]::before { display: none; }
-.v84r:not(.showmock) .v84r-mockchip { display: none; }
-/* With the switch off, a block that has no backend yet is one quiet line. */
-.v84r .v84r-todo { margin: var(--sai-space-10) 0; font-size: var(--sai-fs-13); color: var(--t3); }
-.v84r #mapside .v84r-mockblock { margin-top: var(--sai-space-28); }
-.v84r.showmock g[data-mock] { outline: none; }
-.v84r .v84r-mockframe rect { fill: none; stroke: var(--v84r-mock-line); stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-.v84r .v84r-mockframe > text:first-of-type { fill: var(--v84r-mock-text); font-size: calc(var(--sai-fs-12) * var(--ik)); }
 .v84r [hidden] { display: none !important; }
 
-.v84r .v84r-mockchip, .v84r .v84r-realchip, .v84r .v84r-partchip {
+.v84r .v84r-realchip, .v84r .v84r-partchip {
   display: inline-block; margin-left: var(--sai-space-6); padding: 0 var(--sai-space-6); border-radius: var(--sai-radius-5); vertical-align: 1px;
   font: 500 var(--sai-fs-11)/1.7 var(--font); font-style: normal; letter-spacing: 0; white-space: nowrap;
 }
-.v84r .v84r-mockchip { background: var(--v84r-mock-bg); color: var(--v84r-mock-text); }
 .v84r .v84r-realchip { background: var(--green-soft); color: var(--green); }
 .v84r .v84r-partchip { background: var(--accent-soft); color: var(--accent-2); }
-.v84r .v84r-status { margin: var(--sai-space-14) 0 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px dashed var(--v84r-mock-line); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-13); line-height: 1.9; color: var(--t3); }
+.v84r .v84r-status { margin: var(--sai-space-14) 0 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px dashed var(--line); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-13); line-height: 1.9; color: var(--t3); }
 .v84r .v84r-summary { margin: var(--sai-space-4) var(--sai-space-8) var(--sai-space-6); font-size: var(--sai-fs-12); color: var(--t3); }
 .v84r .v84entry small + em { margin: var(--sai-space-6) 0 0; }
-.v84r .v84r-mockbtn[aria-pressed=true] { border-color: var(--v84r-mock-line); color: var(--v84r-mock-text); }
 
 /* Real-data entries in the sidebar */
 .v84r .v84r-realnav { margin-top: var(--sai-space-12); padding-top: var(--sai-space-10); border-top: 1px solid var(--line); }

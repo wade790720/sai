@@ -69,7 +69,6 @@ const library: ReplicaAdapter['library'] = {
 }
 
 const adapter = (): ReplicaAdapter => ({
-  mock: false,
   dev: false,
   text: zhText,
   dateline: '11 月 14 日',

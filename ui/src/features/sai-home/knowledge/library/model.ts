@@ -122,6 +122,9 @@ export interface LibraryRevision {
   restored_from?: string
 }
 
+/** One answer that cites a source. A deleted thread still counts, with no title. */
+export interface LibraryCitedBy { thread_id: string; message_id: string; title: string; created_at: string; deleted: boolean }
+
 export interface LibraryPage extends SourcePlace {
   id: string
   title: string
@@ -142,6 +145,8 @@ export interface LibraryPage extends SourcePlace {
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
   citation_count: number
+  /** The newest answers citation_count counts (at most 20): where they are, never their text. */
+  cited_by?: LibraryCitedBy[]
   figures: LibraryFigure[]
   active: boolean
   imported_at: string | null

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The sidebar line 「我們一起走了…」 shows what the adapter gives it, or stays hidden. The MOCK switch changes nothing.
+ * The sidebar line 「我們一起走了…」 shows what the adapter gives it, or stays hidden.
  */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -10,7 +10,7 @@ import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
 const adapter = (over: Partial<ReplicaAdapter>): ReplicaAdapter => ({
-  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -36,15 +36,15 @@ beforeEach(() => {
 afterEach(() => { handle?.destroy(); handle = null; root.remove() })
 
 describe('側欄的相處時間', () => {
-  it.each([false, true])('is hidden with no record or a failed read (mock %s)', (mock) => {
-    handle = startReplica(root, adapter({ mock, together: null }))
+  it('is hidden with no record or a failed read', () => {
+    handle = startReplica(root, adapter({ together: null }))
     expect(since().hidden).toBe(true)
     expect(since().textContent).toBe('')
     expect(root.textContent).not.toContain('8 個月')
   })
 
-  it.each([false, true])('shows the real line and tooltip with no mark (mock %s)', (mock) => {
-    handle = startReplica(root, adapter({ mock, together: { label: '我們一起走了 2 年 2 個月', title: '37 則對話' } }))
+  it('shows the real line and tooltip with no mark', () => {
+    handle = startReplica(root, adapter({ together: { label: '我們一起走了 2 年 2 個月', title: '37 則對話' } }))
     expect(since().hidden).toBe(false)
     expect(since().textContent).toBe('我們一起走了 2 年 2 個月')
     expect(since().title).toBe('37 則對話')
