@@ -121,7 +121,8 @@ class RouteHealth:
         self.timeout_cooldown_s = DEFAULT_TIMEOUT_COOLDOWN_S
         self._routes: dict[tuple[str, str], RouteState] = {}
         self.path = path
-        self._lock = threading.Lock()
+        # Reentrant: each public writer holds it across its change and the save that follows.
+        self._lock = threading.RLock()
         if path is not None:
             try:
                 names = {f.name for f in fields(RouteState)}
@@ -140,10 +141,11 @@ class RouteHealth:
                 tmp = self.path.with_suffix(f".{os.getpid()}.tmp")
                 tmp.write_text(json.dumps({"routes": [asdict(s) for s in self._routes.values()]}), encoding="utf-8")
                 tmp.replace(self.path)
-            except OSError:
+            except Exception:  # noqa: BLE001
                 pass  # health is advisory; a failed write must never fail a turn
 
     def _get(self, provider: str, model: str) -> RouteState:
+        """Caller holds self._lock: an insert outside it races a save iterating the routes."""
         key = (provider, model)
         if key not in self._routes:
             self._routes[key] = RouteState(provider=provider, model=model)
@@ -153,23 +155,26 @@ class RouteHealth:
         return self._routes.get((provider, model))
 
     def record_success(self, provider: str, model: str, latency_ms: Optional[float]) -> None:
-        s = self._get(provider, model)
-        now = self._clock()
-        s.last_success_at = s.last_checked_at = now
-        s.last_latency_ms = latency_ms
-        s.cooldown_until = None
-        s.consecutive_failures = 0
-        s.unverified_since = None
-        self._save()
+        with self._lock:
+            s = self._get(provider, model)
+            now = self._clock()
+            s.last_success_at = s.last_checked_at = now
+            s.last_latency_ms = latency_ms
+            s.cooldown_until = None
+            s.consecutive_failures = 0
+            s.unverified_since = None
+            self._save()
 
     def ever_succeeded(self, provider: str) -> bool:
         """Has any model of this provider ever answered? Survives restarts when persisted."""
-        return any(s.last_success_at for (p, _), s in list(self._routes.items()) if p == provider)
+        with self._lock:
+            return any(s.last_success_at for (p, _), s in self._routes.items() if p == provider)
 
     def mark_unverified(self, provider: str, model: str) -> None:
         """The model was saved without a test: not failed, just not seen to work yet."""
-        self._get(provider, model).unverified_since = self._clock()
-        self._save()
+        with self._lock:
+            self._get(provider, model).unverified_since = self._clock()
+            self._save()
 
     def record_failure(
         self,
@@ -184,30 +189,31 @@ class RouteHealth:
     ) -> None:
         if code == E.NOT_CONFIGURED.value:
             return  # nothing was called; the route has no health to speak of
-        s = self._get(provider, model)
-        now = self._clock()
-        s.last_failure_at = s.last_checked_at = now
-        s.last_latency_ms = latency_ms
-        s.last_error_code = code
-        s.last_provider_error_code = native_code
-        s.last_safe_error_message = message
-        s.consecutive_failures += 1
-        s.unverified_since = None
-        wait: Optional[float] = None
-        if code in _BLOCKING:
-            wait = _BLOCKING[code]
-        elif code == E.TIMEOUT.value:
-            wait = self.timeout_cooldown_s
-        elif code in _TRANSIENT:
-            base, cap = _TRANSIENT[code]
-            wait = min(cap, base * 2 ** (s.consecutive_failures - 1))
-        if code == E.RATE_LIMITED.value and retry_after_s is not None:
-            # A provider can ask for a day. The transient cap already bounds
-            # every other rate-limit wait; Retry-After does not get to exceed it.
-            _, cap = _TRANSIENT[E.RATE_LIMITED.value]
-            wait = min(retry_after_s, cap)
-        s.cooldown_until = now + wait if wait else None
-        self._save()
+        with self._lock:
+            s = self._get(provider, model)
+            now = self._clock()
+            s.last_failure_at = s.last_checked_at = now
+            s.last_latency_ms = latency_ms
+            s.last_error_code = code
+            s.last_provider_error_code = native_code
+            s.last_safe_error_message = message
+            s.consecutive_failures += 1
+            s.unverified_since = None
+            wait: Optional[float] = None
+            if code in _BLOCKING:
+                wait = _BLOCKING[code]
+            elif code == E.TIMEOUT.value:
+                wait = self.timeout_cooldown_s
+            elif code in _TRANSIENT:
+                base, cap = _TRANSIENT[code]
+                wait = min(cap, base * 2 ** (s.consecutive_failures - 1))
+            if code == E.RATE_LIMITED.value and retry_after_s is not None:
+                # A provider can ask for a day. The transient cap already bounds
+                # every other rate-limit wait; Retry-After does not get to exceed it.
+                _, cap = _TRANSIENT[E.RATE_LIMITED.value]
+                wait = min(retry_after_s, cap)
+            s.cooldown_until = now + wait if wait else None
+            self._save()
 
     def cooling(self, provider: str, model: str) -> Optional[RouteState]:
         """The route's state when it is in cooldown right now, else None."""
@@ -219,12 +225,14 @@ class RouteHealth:
     def clear(self, provider: Optional[str] = None, model: Optional[str] = None) -> None:
         """Lift cooldowns — one route, one provider, or all. History stays, so
         the page can still say what went wrong last time."""
-        for (p, m), s in self._routes.items():
-            if (provider is None or p == provider) and (model is None or m == model):
-                s.cooldown_until = None
-                s.consecutive_failures = 0
-        self._save()
+        with self._lock:
+            for (p, m), s in self._routes.items():
+                if (provider is None or p == provider) and (model is None or m == model):
+                    s.cooldown_until = None
+                    s.consecutive_failures = 0
+            self._save()
 
     def snapshot(self) -> list[dict[str, Any]]:
         now = self._clock()
-        return [s.to_dict(now) for s in self._routes.values()]
+        with self._lock:
+            return [s.to_dict(now) for s in self._routes.values()]
