@@ -480,7 +480,7 @@
   "composer": {
     "placeholder": "Say something to Sai…",
     "send": "Send (Enter)",
-    "hint": "− zoom out   + zoom in   ⌘K find",
+    "hint": "− zoom out   + zoom in   ⌘ K find",
     "hintWeekly": "   R weekly review"
   },
   "help": {
@@ -514,7 +514,7 @@
     "reduceMotion": "Reduce motion",
     "reduceMotionDesc": "The orb only fades, lines do not flow, and screen transitions are skipped",
     "keyboardTitle": "Keyboard",
-    "keys1": "− + zoom · ⌘K search ·",
+    "keys1": "− + zoom · ⌘ K search ·",
     "keysWeekly": "R weekly review ·",
     "keys2": "T dark or light · ? this page · Esc close"
   },

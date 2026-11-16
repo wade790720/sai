@@ -142,7 +142,7 @@ function Frame() {
   const threads = useRef<ConversationThread[]>([])
   threads.current = conv.threads
   const lib = useLibraryData(i18n.language)
-  // The engine reads the library synchronously (breadcrumb, ⌘K, star map), so it reads the latest copy.
+  // The engine reads the library synchronously (breadcrumb, ⌘ K, star map), so it reads the latest copy.
   const libRef = useRef<LibraryStore>(lib)
   libRef.current = lib
   // A new region, a moved source or a changed refined document restarts the map. Essence reads do not, because they leave both alone.

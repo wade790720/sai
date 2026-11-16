@@ -480,7 +480,7 @@
   "composer": {
     "placeholder": "跟 Sai 說說…",
     "send": "送出（Enter）",
-    "hint": "− 往外縮  + 往內  ⌘K 找",
+    "hint": "− 往外縮  + 往內  ⌘ K 找",
     "hintWeekly": "  R 週回顧"
   },
   "help": {
@@ -514,7 +514,7 @@
     "reduceMotion": "減少動態",
     "reduceMotionDesc": "光球只淡入淡出，線條不流動，畫面切換直接跳過",
     "keyboardTitle": "鍵盤",
-    "keys1": "− + 縮放 · ⌘K 搜尋 · ",
+    "keys1": "− + 縮放 · ⌘ K 搜尋 · ",
     "keysWeekly": "R 週回顧 · ",
     "keys2": "T 深淺色 · ? 這一頁 · Esc 關閉"
   },
