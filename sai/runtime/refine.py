@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import re
 import threading
@@ -113,9 +114,12 @@ def system_prompt(max_points: int) -> str:
     )
 
 
+_log = logging.getLogger(__name__)
 _LOCK = threading.Lock()
 _RUNNING: set[tuple[str, str]] = set()
 _RUNNING_LOCK = threading.Lock()
+_MARK_LOCK = threading.RLock()  # a result row is appended under it, so mark_as_is's check-then-append is atomic
+_GATE_CHECKED: set[tuple[str, str, str]] = set()  # (store, source, content hash) the region pass found not clear
 
 
 def _now() -> str:
@@ -766,6 +770,21 @@ def _new_id(source_id: str, content_hash: Any) -> str:
 
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
             models: list[str], force: bool = False, override: bool = False) -> dict[str, Any]:
+    if not override:
+        # The gate holds no running guard: it calls no model, and mark_as_is is safe to repeat. So the automatic
+        # 不需提煉 save never makes a quick 「仍要提煉」 fail with already_running.
+        page = library.page(source_id)
+        if page is None:
+            return {"ok": False, "error": "not_found"}
+        gate = structure.skipped(list(library.segments(source_id)))
+        if gate is not None:
+            # Before any model call: a finished document is read as it is. It is kept as its own 不需提煉 draft,
+            # so the region count reads it as refined. A valid draft the source has stays.
+            kept = mark_as_is(library, source_id)
+            content_hash = page.get("content_hash")
+            return {**gate, "ok": True, "source_id": source_id, "content_hash": content_hash,
+                    "pipeline": PIPELINE_VERSION, "sources": [{"id": source_id, "content_hash": content_hash}],
+                    "refined_id": kept.get("id") if kept.get("ok") else kept.get("refined_id")}
     guard = (str(store_file(library)), source_id)
     with _RUNNING_LOCK:
         if guard in _RUNNING:
@@ -806,14 +825,6 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         return {"ok": False, "error": "not_found"}
     segments = list(library.segments(source_id))
     content_hash = page.get("content_hash")
-    gate = None if override else structure.skipped(segments)
-    if gate is not None:
-        # Before any model call: a finished document is read as it is. It is kept as its own 不需提煉 draft, so the
-        # region count reads it as refined without opening segments. A valid draft the source has stays.
-        kept = mark_as_is(library, source_id)
-        return {**gate, "ok": True, "source_id": source_id, "content_hash": content_hash,
-                "pipeline": PIPELINE_VERSION, "sources": [{"id": source_id, "content_hash": content_hash}],
-                "refined_id": kept.get("id") if kept.get("ok") else kept.get("refined_id")}
     by_id = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
     parts = understand.windows(segments)
     if not parts:
@@ -935,9 +946,10 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         },
         "calls": calls,
     }
-    _append(library, {"type": "result", "source_id": source_id, "content_hash": content_hash,
-                      "pipeline": PIPELINE_VERSION, "provider": provider, "at": result["at"],
-                      "result": result})
+    with _MARK_LOCK:  # an automatic 不需提煉 save never lands after this paid draft and hides it
+        _append(library, {"type": "result", "source_id": source_id, "content_hash": content_hash,
+                          "pipeline": PIPELINE_VERSION, "provider": provider, "at": result["at"],
+                          "result": result})
     return {**result, "stale": False, "stale_reason": None}
 
 
@@ -1006,8 +1018,11 @@ def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
 
 
 def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict[str, Any]]]:
+    return _flags(library, source_ids, _results(_rows(library)))
+
+
+def _flags(library: Any, source_ids: list[str], results: list[dict[str, Any]]) -> dict[str, Optional[dict[str, Any]]]:
     out: dict[str, Optional[dict[str, Any]]] = {}
-    results = _results(_rows(library))  # read once: a region count asks for every source
     for sid in source_ids:
         got = _saved(library, sid, results)
         if got is None:
@@ -1104,6 +1119,11 @@ def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
 
     Refused when the source already has a valid refined document; marking an as-is source again returns the
     draft it has. The stored row has the refine/2 shape, so it reads, counts and goes stale like any draft."""
+    with _MARK_LOCK:
+        return _mark_as_is(library, source_id)
+
+
+def _mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
     page = library.page(source_id)
     if page is None:
         return {"ok": False, "error": "not_found", "source_id": source_id}
@@ -1112,12 +1132,14 @@ def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
         if current.get("mode") == AS_IS:
             return {**current, "ok": True}
         return {"ok": False, "error": "has_refined", "source_id": source_id, "refined_id": current.get("id")}
-    segments = list(library.segments(source_id))
+    return _write_as_is(library, source_id, page.get("content_hash"), list(library.segments(source_id)))
+
+
+def _write_as_is(library: Any, source_id: str, content_hash: Any, segments: list[Any]) -> dict[str, Any]:
     by_seg = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
     assembled = _assemble([], as_is_sections(segments), by_seg, source_id)
     if not assembled["sections"]:
         return {"ok": False, "error": "no_text", "source_id": source_id}
-    content_hash = page.get("content_hash")
     src = structure.structure_counts(segments)
     units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
     result = {
@@ -1182,6 +1204,34 @@ def delete(library: Any, refined_id: str) -> dict[str, Any]:
     return {"ok": True, "refined_id": refined_id, "source_id": source_id, "refined": saved(library, source_id)}
 
 
+def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, Any]]:
+    """Saves a 不需提煉 draft for each source the gate would skip and that has no refine history at all. No model.
+
+    This is how a newly imported source, and one skipped before the gate saved drafts, counts as refined without
+    anyone opening 提煉. A source with any row (a draft, a failed try, a deleted draft) is left alone, so an undo
+    stays undone. Rows are only appended. Returns the rows as they are after the pass."""
+    store = str(store_file(library))
+    with _MARK_LOCK:  # rows are read under the lock, so no draft (and so no undo of it) is written in between
+        rows = _rows(library)
+        touched = {str(r.get("source_id") or "") for r in rows}
+        made = 0
+        for sid in dict.fromkeys(source_ids):
+            if sid in touched:
+                continue
+            content_hash = library.content_hash(sid)  # cheap: no page is built
+            key = (store, sid, str(content_hash))
+            if key in _GATE_CHECKED:
+                continue
+            # ponytail: the not-clear answer lives in memory only, so each runtime start reads every such source's
+            # segments once more; store it if a large library makes the first count slow.
+            segments = list(library.segments(sid)) if content_hash is not None else []
+            if segments and structure.has_clear_structure(segments)                     and _write_as_is(library, sid, content_hash, segments).get("ok"):
+                made += 1
+            else:
+                _GATE_CHECKED.add(key)
+        return _rows(library) if made else rows
+
+
 def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     """Sets `refined` = {done, total} on each Library tree group (a region, or 未歸屬).
 
@@ -1189,7 +1239,14 @@ def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     """
     superseded = library._lineage_index()["superseded"]
     ids = [[item["id"] for item in group["sources"] if item["id"] not in superseded] for group in groups]
-    flags = source_flags(library, [sid for group_ids in ids for sid in group_ids])  # one read for every group
+    all_ids = [sid for group_ids in ids for sid in group_ids]
+    try:
+        rows = _keep_clear_sources(library, all_ids)  # one read for every group
+    except Exception:
+        # A failed automatic save must not take the Library home down; the count reads the rows it has.
+        _log.exception("automatic 不需提煉 save failed; counting without it")
+        rows = _rows(library)
+    flags = _flags(library, all_ids, _results(rows))
     for group, group_ids in zip(groups, ids):
         done = sum(1 for sid in group_ids if flags[sid] and not flags[sid]["stale"])
         group["refined"] = {"done": done, "total": len(group_ids)}
