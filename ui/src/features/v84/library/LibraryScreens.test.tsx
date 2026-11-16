@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The v8.5 library screens on runtime data (MOCK runtime: fetch is stubbed, no model is called).
+ * The v8.5 library screens on runtime data (stubbed runtime: fetch is stubbed, no model is called).
  * What is sent to a model goes through a consent the Owner ticks; nothing here sends without it.
  */
 import { act } from 'react'
@@ -9,8 +9,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
-import type { LibraryJob, LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
-import { ShowMockContext } from '../mock'
+import type { LibraryCitedBy, LibraryJob, LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
 import { UNPLACED_KEY, routeKey, type LibraryRoute } from './model'
 import type { LibraryStore } from './useLibraryData'
@@ -75,7 +74,7 @@ const HEAVY = {
   omitted: [{ segment_id: 'segment.0009', text: '省略的一段' }],
 }
 
-function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown> } = {}) {
+function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown>; citedBy?: { count: number; rows: LibraryCitedBy[] } } = {}) {
   let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -146,7 +145,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
     }
     if (url.includes('/v1/library/sources/')) return json({ source: {
       id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
-      concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: 12, figures: [],
+      concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: opts.citedBy?.count ?? 12, cited_by: opts.citedBy?.rows ?? [], figures: [],
       primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'],
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
     } })
@@ -176,14 +175,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn(), showMock = false) {
-  const ctx: LibraryContext = { lib, atlas: new Set([REGION.id]), onAsk }
+async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn(), onOpenAnswer = vi.fn()) {
+  const ctx: LibraryContext = { lib, atlas: new Set([REGION.id]), onAsk, onOpenAnswer }
   host = document.createElement('div')
   document.body.appendChild(host)
   const shell = document.createElement('div')
   document.body.appendChild(shell)
   root = createRoot(shell)
-  await act(async () => { root?.render(<ShowMockContext.Provider value={showMock}><LibraryHost host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} ctx={ctx} onDrawn={() => undefined} /></ShowMockContext.Provider>) })
+  await act(async () => { root?.render(<LibraryHost host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} ctx={ctx} onDrawn={() => undefined} />) })
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
   return host
 }
@@ -343,6 +342,16 @@ describe('region essence', () => {
     expect(lib.setEssence).toHaveBeenCalledWith('dom_sys', expect.objectContaining({ summary: 'Kernel 是契約。' }))
   })
 
+  it('the essence consent names no token or cost estimate', async () => {
+    stub([], { essence: null })
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    await click(el.querySelector('[data-testid="v85-essence-ask"]'))
+    const consent = el.querySelector('[data-testid="v85-essence-consent"]')
+    expect(consent?.textContent).toContain('最多呼叫')
+    expect(consent?.textContent).not.toContain('預估')
+    expect(consent?.querySelector('[data-mock], .v84r-todo')).toBeNull()
+  })
+
   it('keeps two regions with the same name apart: each reads and shows its own essence', async () => {
     const twins: LibraryTree = {
       regions: [
@@ -499,6 +508,47 @@ describe('region page', () => {
     stub([])
     const el = await draw({ view: 'shelf', shelf: 'dom_gone' }, store())
     expect(el.textContent).toContain('找不到這個區域')
+  })
+})
+
+describe('source page: answers that cite it', () => {
+  const answer = (i: number, over: Partial<LibraryCitedBy> = {}): LibraryCitedBy => ({
+    thread_id: `t${i}`, message_id: `m${i}`, title: `對話 ${i}`, created_at: `2026-11-${String(i).padStart(2, '0')}T08:30:00Z`, deleted: false, ...over,
+  })
+  const section = (el: HTMLElement) => el.querySelector('[data-n="lcite"]')!
+
+  it('says so when no answer cites it', async () => {
+    stub([], { citedBy: { count: 0, rows: [] } })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    expect(section(el).querySelector('h3')?.textContent).toBe('引用過它的回答 · 0 則')
+    expect(section(el).textContent).toContain('還沒有回答引用這份。')
+    expect(section(el).querySelector('[data-testid="v85-cited-by"]')).toBeNull()
+  })
+
+  it('lists each answer with its thread title and time, and a click opens that answer', async () => {
+    stub([], { citedBy: { count: 3, rows: [answer(3), answer(2, { deleted: true, title: '' }), answer(1)] } })
+    const onOpenAnswer = vi.fn()
+    const el = await draw({ view: 'src', source: 'a' }, store(), vi.fn(), onOpenAnswer)
+    expect(section(el).querySelector('h3')?.textContent).toBe('引用過它的回答 · 3 則')
+    const rows = [...section(el).querySelectorAll('[data-testid="v85-cited-by"] li')]
+    expect(rows).toHaveLength(3)
+    expect(rows.map((li) => li.querySelector('button, .gone')?.textContent)).toEqual(['對話 3', '已刪除的對話', '對話 1'])
+    expect(rows[0].querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-03T08:30:00Z')
+    expect(rows[0].querySelector('time')?.textContent).not.toBe('')
+    expect(rows[1].querySelector('button')).toBeNull()
+    expect(section(el).textContent).not.toContain('顯示最近')
+    await click(rows[2].querySelector('button'))
+    expect(onOpenAnswer).toHaveBeenCalledWith('t1', 'm1')
+  })
+
+  it('shows the latest 20 and says how many there are', async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => answer(25 - i))
+    stub([], { citedBy: { count: 25, rows } })
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    expect(section(el).querySelector('h3')?.textContent).toBe('引用過它的回答 · 25 則')
+    expect(section(el).querySelectorAll('[data-testid="v85-cited-by"] li')).toHaveLength(20)
+    expect(section(el).textContent).toContain('顯示最近 20 則，共 25 則')
+    expect(section(el).querySelector('[data-mock], .v84r-todo')).toBeNull()
   })
 })
 
@@ -788,17 +838,13 @@ describe('asking again for a skipped source', () => {
 })
 
 describe('intake', () => {
-  it('lists the sources not yet activated and has no placement suggestions, with the MOCK switch off or on', async () => {
-    for (const showMock of [false, true]) {
-      stub([])
-      const el = await draw({ view: 'intake' }, store(), vi.fn(), showMock)
-      expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
-      expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
-      expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
-      expect(el.querySelector('[data-testid="v85-intake-mock"], [data-mock]')).toBeNull()
-      act(() => root?.unmount())
-      host?.remove()
-    }
+  it('lists the sources not yet activated and has no placement suggestions', async () => {
+    stub([])
+    const el = await draw({ view: 'intake' }, store())
+    expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
+    expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
+    expect(el.querySelector('[data-testid="v85-intake-consent"] [data-testid="activate-consent"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="v85-intake-mock"], [data-mock]')).toBeNull()
   })
 })
 

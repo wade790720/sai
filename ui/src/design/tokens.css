@@ -443,6 +443,3 @@
 .v84r[data-orb=ask]{--o1:#fff1d6;--o2:#f6c06a;--o3:#c27a1e;--o4:#6b3c0c;--og:rgba(242,180,90,.55)}
 .v84r[data-orb=learn]{--og:rgba(111,211,160,.45)}
 .v84r{--v84r-c1:#b4a7ff;--v84r-c2:#fff;--v84r-c3:rgba(0,0,0,.15);--v84r-c4:rgba(0,0,0,.5);--v84r-c5:#e4ddff;--v84r-c6:#a596ff;--v84r-c7:#5141c4;--v84r-c8:#2b2273;--v84r-c9:rgba(155,140,255,.45);--v84r-c10:rgba(155,140,255,.6);--v84r-c11:#0f0e1d;--v84r-c12:#ffffff;--v84r-c13:#d9d2ff;--v84r-c14:#a99bff;--v84r-c15:rgba(111,211,160,.95);--v84r-c16:rgba(169,155,255,.55);--v84r-c17:rgba(242,180,90,.38);--v84r-c18:#e2dcff;--v84r-c19:#f6c06a;--v84r-c20:#f2b45a;--v84r-c21:#86b4ff;--v84r-c22:#6fd3a0;--v84r-c23:rgba(134,180,255,.35);--v84r-c24:#1b1408;--v84r-c25:rgba(242,180,90,.18);--v84r-c26:rgba(242,180,90,.14);--v84r-c27:rgba(255,255,255,.08);--v84r-c28:rgba(242,180,90,.16);--v84r-c29:rgba(3,3,9,.72)}
-/* MOCK marks in the v8.4 workspace: amber, the color the prototype uses for "needs your decision". */
-.v84r { --v84r-mock-line: rgba(242, 196, 109, 0.55); --v84r-mock-bg: rgba(242, 196, 109, 0.14); --v84r-mock-text: #f2c46d; }
-.v84r[data-theme=light] { --v84r-mock-line: rgba(183, 121, 31, 0.55); --v84r-mock-bg: rgba(183, 121, 31, 0.1); --v84r-mock-text: #7a4e0e; }

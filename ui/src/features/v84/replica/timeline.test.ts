@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The sidebar timeline shows the change log. Real rows show whatever 「顯示 MOCK」 says, and the demo timeline is gone.
+ * The sidebar timeline shows the change log, and the demo timeline is gone.
  */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -23,7 +23,7 @@ const look: TimelineLookup = {
 }
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -96,17 +96,14 @@ describe('the sidebar timeline', () => {
     expect(tl().textContent).not.toContain('English')
   })
 
-  it('is the same with 「顯示 MOCK」 on or off, and carries no demo content or mark', async () => {
+  it('carries no demo content or mark', async () => {
     const rows = () => Promise.resolve([row('c1', 'concept_created')])
-    for (const mock of [false, true]) {
-      start({ mock, timeline: { ...adapter().timeline, load: rows } })
-      await settle()
-      expect(tl().hasAttribute('data-mock')).toBe(false)
-      expect(tl().querySelector('[data-mock]')).toBeNull()
-      expect(tl().textContent).toContain('提出概念')
-      for (const word of ['半馬', 'SPEC.yaml', '測試隔離', '我們第一次見面', '讀了 3 份']) expect(tl().textContent).not.toContain(word)
-      handle?.destroy(); root.remove()
-    }
+    start({ timeline: { ...adapter().timeline, load: rows } })
+    await settle()
+    expect(tl().hasAttribute('data-mock')).toBe(false)
+    expect(tl().querySelector('[data-mock]')).toBeNull()
+    expect(tl().textContent).toContain('提出概念')
+    for (const word of ['半馬', 'SPEC.yaml', '測試隔離', '我們第一次見面', '讀了 3 份']) expect(tl().textContent).not.toContain(word)
   })
 
   it('shows a real empty state with one next step', async () => {

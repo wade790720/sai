@@ -133,6 +133,10 @@
 .v84r .lrev li.cur::before{background:var(--accent);box-shadow:none}
 .v84r .lrev b{font-weight:500}
 .v84r .lrev span{color:var(--t3);font-size:var(--sai-fs-13)}
+.v84r .lcited{list-style:none;margin:0 0 var(--sai-space-8);padding:0}
+.v84r .lcited li{display:flex;gap:var(--sai-space-12);align-items:baseline;padding:var(--sai-space-4) 0;font-size:var(--sai-fs-14)}
+.v84r .lcited time,.v84r .lcited .gone{color:var(--t3);font-size:var(--sai-fs-13)}
+.v84r .lcited time{flex:none;white-space:nowrap}
 .v84r .ljob{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-10);margin:var(--sai-space-2) 0 var(--sai-space-14);font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .ljob .ph{display:inline-flex;align-items:center;gap:var(--sai-space-7)}
 .v84r .ljob .ph i{width:7px;height:7px;border-radius:var(--sai-radius-round);background:var(--accent)}

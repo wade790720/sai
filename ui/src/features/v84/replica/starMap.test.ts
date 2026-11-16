@@ -34,7 +34,6 @@ let mounted: { view: string; shelf: string | null; refined?: string | null } | n
 const mountedShelf = () => (mounted ? mounted.shelf : null)
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false,
   dev: false,
   text: zhText,
   dateline: '11 月 9 日',

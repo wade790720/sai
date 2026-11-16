@@ -7,7 +7,7 @@ import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
 import { ChatView } from '../sai-home/chat/ChatView'
-import { HighlightProvider } from '../sai-home/highlight/HighlightStore'
+import { HighlightProvider, useHighlights } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
@@ -24,9 +24,8 @@ import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
 import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
-import { LibraryHost } from './library/LibraryScreens'
+import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
-import { MOCK_AVAILABLE, readShowMock, saveShowMock, ShowMockContext } from './mock'
 import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
@@ -139,7 +138,6 @@ function Frame() {
   const [firstRun, setFirstRun] = useFirstRun()
   // First run writes context and sources; bumping this reloads what 今天 shows.
   const [reloadData, setReloadData] = useState(0)
-  const [showMock, setShowMock] = useState(readShowMock)
   // The letter may wait on a model, so it loads apart from the page and is patched in when it arrives.
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
@@ -289,7 +287,6 @@ function Frame() {
     const topics = new Set(stocked.flatMap((d) => d.concepts.flatMap((c) => (c.kind === 'concept' ? [c.id] : []))))
     const now = new Date()
     const adapter: ReplicaAdapter = {
-      mock: showMock,
       dev: import.meta.env.DEV,
       text: T,
       get dateline() { return dateline(now) },
@@ -403,15 +400,6 @@ function Frame() {
     engine.current = handle
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
-    root.classList.toggle('showmock', showMock)
-    if (MOCK_AVAILABLE) {
-      // The engine is built once per setting, so changing it restarts the engine on the same address.
-      const mockButton = root.querySelector<HTMLButtonElement>('#bMock')
-      mockButton?.setAttribute('aria-pressed', String(showMock))
-      if (mockButton) mockButton.onclick = () => { saveShowMock(!showMock); setShowMock(!showMock) }
-    } else {
-      root.querySelectorAll('[data-dev-only]').forEach((el) => el.remove())
-    }
     const realNav = root.querySelector<HTMLElement>('.v84r-realnav')
     if (realNav) realNav.onclick = (e) => {
       const button = (e.target as HTMLElement).closest<HTMLElement>('[data-panel]')
@@ -435,7 +423,7 @@ function Frame() {
       setLibHost(null)
       setSelfHost(null)
     }
-  }, [data, showMock, loadLetter, setFirstRun, regionSig])
+  }, [data, loadLetter, setFirstRun, regionSig])
 
   useEffect(() => {
     if (host) host.hidden = panel === null
@@ -459,7 +447,7 @@ function Frame() {
     : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} />
     : null
 
-  return <ShowMockContext.Provider value={showMock}><HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
+  return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" />
       : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
@@ -469,11 +457,17 @@ function Frame() {
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => setPanel('settings')} />, selfHost)}
-    {libHost && libRoute && <LibraryHost host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
+    {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector />
     {import.meta.env.DEV && <DataVolumeSwitch />}
-  </ResearchProvider></AttachmentsProvider></HighlightProvider></ShowMockContext.Provider>
+  </ResearchProvider></AttachmentsProvider></HighlightProvider>
+}
+
+/** The library inside the highlight store, so a citing answer opens through the same path as a highlight. */
+function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
+  const { openSource } = useHighlights()
+  return <LibraryHost {...rest} ctx={{ ...ctx, onOpenAnswer: (threadId, messageId) => openSource({ thread_id: threadId, message_id: messageId }) }} />
 }
 
 export function SaiWorkspace() { return <ToastProvider><Frame /></ToastProvider> }

@@ -14,7 +14,7 @@ import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
 import {
   batchProgress, grownLabel, jobActive, jobReasonKey, needsSettings, proposalChanges, providerErrorKey,
   quoteLocator, reasonKey, searchQuery, sourcesWithoutSuggestion,
-  type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
+  type LibraryCitedBy, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
 } from '../../sai-home/knowledge/library/model'
 import { OriginalBody } from './OriginalMarkdown'
 import {
@@ -22,7 +22,6 @@ import {
   routeId, routeKey, searchLine, stagedRunId, totals, type LibraryRoute, type Place,
 } from './model'
 import type { LibraryStore } from './useLibraryData'
-import { MockBlock } from '../mock'
 import { LibraryClaims, SummaryVersions, TopicClaims } from './TopicReview'
 import { RetrievalConsent } from './RetrievalConsent'
 import './library.css'
@@ -34,6 +33,8 @@ export interface LibraryContext {
   /** Region ids drawn on the star map, so a region page can open the same region there. */
   atlas: ReadonlySet<string>
   onAsk: Ask
+  /** Opens the thread and brings this answer into view. */
+  onOpenAnswer: (threadId: string, messageId: string) => void
 }
 
 /** Rows a Library home block shows before 「全部」 opens the region page. */
@@ -483,7 +484,6 @@ function Essence({ regionId, count, ctx }: { regionId: string; count: number; ct
     <div className="lconsent" data-testid="v85-essence-consent">
       <small>{t('library.consentLeaves')}</small>
       <p data-testid="v85-essence-consent-body">{t('library.ess.consentBody', { count, calls: essenceCallCeiling(count) })}</p>
-      <MockBlock as="p" className="why" label="萃取的預估量與費用：萃取還沒有預覽 API">預估 token 與費用：還沒有預覽，這裡先不寫數字。</MockBlock>
       <label className="tg"><input type="checkbox" data-testid="v85-essence-agree" checked={agree} onChange={(e) => { setAgree(e.target.checked); setNeedAgree(false) }} /> {t('library.ess.agree')}</label>
       {needAgree && <p className="lerr" role="alert">{t('library.ess.needAgree')}</p>}
       <div className="opts">
@@ -586,6 +586,30 @@ function toggle(set: Set<number>, i: number) {
 }
 
 /* ───────── 來源頁 ───────── */
+
+/** The answers that cite a source, newest first. Title and time only, never the answer's text. */
+function CitedBy({ rows, total, onOpen }: { rows: readonly LibraryCitedBy[]; total: number; onOpen: LibraryContext['onOpenAnswer'] }) {
+  const { t, i18n } = useTranslation('saiShell')
+  const when = (iso: string) => {
+    const d = new Date(iso)
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
+  }
+  return (
+    <>
+      <ol className="lcited" data-testid="v85-cited-by">
+        {rows.map((r) => (
+          <li key={r.message_id}>
+            {r.deleted
+              ? <span className="gone">{t('library.src.citedDeleted')}</span>
+              : <button type="button" className="lnk" onClick={() => onOpen(r.thread_id, r.message_id)}>{r.title || t('library.src.citedUntitled')}</button>}
+            <time dateTime={r.created_at}>{when(r.created_at)}</time>
+          </li>
+        ))}
+      </ol>
+      {total > rows.length && <p className="why">{t('library.src.citedShown', { shown: rows.length, count: total })}</p>}
+    </>
+  )
+}
 
 function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: LibraryContext }) {
   const { t, i18n } = useTranslation('saiShell')
@@ -966,7 +990,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       <section className="sec" data-n="lcite">
         <h3>{t('library.src.citedBy', { count: page.citation_count })}</h3>
         {page.citation_count > 0
-          ? <MockBlock as="p" className="lnone" label="引用過它的回答列表：runtime 只給次數">回答的列表還沒接上，這裡只有次數。</MockBlock>
+          ? <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
           : <p className="lnone">{t('library.citedEmpty')}</p>}
       </section>
       <section className="sec" data-n="lalias">

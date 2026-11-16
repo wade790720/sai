@@ -29,6 +29,8 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID, REJECTED_STATUS
 #: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
 #: `domain` and `topic` are no longer read by the library.
 SHELF_VERSION = 2
+#: The source page lists this many citing answers; citation_count keeps the full total.
+CITED_BY_LIMIT = 20
 _SOURCE_PREFIX = "source.ingest."
 
 
@@ -524,6 +526,7 @@ class Library:
         meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
         envelope = meta.get("source_envelope")
         from_chat = isinstance(envelope, dict) and envelope.get("provider") == "CONVERSATION"
+        citing = self._answers_citing(source_id)
         return {
             "id": source_id,
             "title": self.display_title(source_id, source),
@@ -551,7 +554,8 @@ class Library:
             },
             "concepts": concepts,
             "candidates": candidates,
-            "citation_count": self.citation_count(source_id),
+            "citation_count": len(citing),
+            "cited_by": self._cited_rows(citing[:CITED_BY_LIMIT]),
             "figures": _public_figures((getattr(source, "metadata", None) or {}).get("figures") if source is not None else None),
             **_regions(regions, source_id),
             "source_folder": source_folder(source),
@@ -713,8 +717,39 @@ class Library:
 
     def _citation_counts(self) -> Counter[str]:
         counts: Counter[str] = Counter()
+        for _message, cited in self._citing_messages():
+            counts.update(cited)
+        return counts
+
+    def _answers_citing(self, source_id: str) -> list[Any]:
+        """The answers citation_count counts, newest first."""
+        hits = [m for m, cited in self._citing_messages() if source_id in cited]
+        hits.reverse()  # within one second, the later arrival stays first
+        hits.sort(key=lambda m: m.created_at, reverse=True)
+        return hits
+
+    def _cited_rows(self, messages: list[Any]) -> list[dict[str, Any]]:
+        """Thread, message, title and time only, never the text. A deleted thread's answer still counts: no title, deleted=True."""
+        from sai.runtime.conversation import ThreadStatus
+
+        rows = []
+        for message in messages:
+            thread = self.conversations.get_thread(message.thread_id) if self.conversations is not None else None
+            deleted = thread is None or thread.status == ThreadStatus.DELETED.value
+            rows.append({
+                "thread_id": message.thread_id,
+                "message_id": message.id,
+                "title": "" if deleted else thread.title,
+                "created_at": message.created_at,
+                "deleted": deleted,
+            })
+        return rows
+
+    def _citing_messages(self) -> list[tuple[Any, set[str]]]:
+        """Each assistant message of this Workspace with the source ids it cites (one count per message)."""
         if self.conversations is None:
-            return counts
+            return []
+        out = []
         for message in self.conversations.all_messages(self.workspace_id):
             if str(message.role).upper() != "ASSISTANT":
                 continue
@@ -722,8 +757,9 @@ class Library:
             cited: set[str] = set()
             _mentioned(meta.get("citations"), cited)
             _mentioned(meta.get("post_turn_basis"), cited)
-            counts.update(cited)
-        return counts
+            if cited:
+                out.append((message, cited))
+        return out
 
     def _linked_candidates(self, keys: set[str]) -> list[Any]:
         if self.candidates is None or not keys:

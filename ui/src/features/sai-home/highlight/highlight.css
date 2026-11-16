@@ -17,6 +17,7 @@
 
 /* ── Pins in the margin ── */
 .sn-hl-msg { position: relative; }
+.sn-hl-msg.is-focus { border-radius: var(--sai-radius-10); box-shadow: 0 0 0 2px rgb(var(--sai-amber-rgb) / 0.75); transition: box-shadow 0.4s; }
 .sn-hl-msg.is-user { display: flex; flex-direction: column; }
 .sn-hl-pins { position: absolute; top: 10px; right: -22px; display: flex; flex-direction: column; gap: var(--sai-space-5); }
 .sn-hl-pins .pin { all: unset; cursor: pointer; width: 11px; height: 11px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }

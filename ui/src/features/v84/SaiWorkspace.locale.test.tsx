@@ -65,7 +65,6 @@ afterEach(async () => {
 const mapLabels = () => [...host.querySelectorAll('#map text.dl')].map((el) => el.textContent)
 const CJK = /[㐀-鿿]/
 const chineseIn = (root: Element | null | undefined) => [...(root?.querySelectorAll('*') ?? [])]
-  .filter((el) => !el.closest('[data-mock]'))
   .flatMap((el) => [
     [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join(''),
     el.getAttribute('title') ?? '', el.getAttribute('aria-label') ?? '', el.getAttribute('placeholder') ?? '',

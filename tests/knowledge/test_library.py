@@ -660,3 +660,44 @@ def test_http_markdown_original(monkeypatch, tmp_path: Path):
         assert body == "# 標題\n\n**粗**"
     finally:
         httpd.shutdown()
+
+
+def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp_path: Path):
+    conversations = ConversationStore(persist=False)
+    library = Library(WS, root=tmp_path / "knowledge", conversations=conversations)
+    src = _source("source.ingest.cited", "被引用")
+    library.add(src)
+    assert library.page(src.id)["cited_by"] == []
+
+    thread = conversations.create_thread(workspace_id=WS, title="定價的對話")
+    gone = conversations.create_thread(workspace_id=WS, title="刪掉的對話")
+    for i in range(24):
+        message = conversations.append_message(
+            thread_id=(gone if i == 0 else thread).id, role="assistant", content=f"答 {i}", workspace_id=WS,
+            metadata={"citations": [{"source_id": src.id}]},
+        )
+        message.created_at = f"2026-11-{i + 1:02d}T00:00:00+00:00"
+    conversations.update_thread(gone.id, status="DELETED")
+    # Not counted, not listed: a question, an answer citing something else, an answer in another Workspace.
+    conversations.append_message(thread_id=thread.id, role="user", content="問", workspace_id=WS,
+                                 metadata={"citations": [{"source_id": src.id}]})
+    conversations.append_message(thread_id=thread.id, role="assistant", content="別的", workspace_id=WS,
+                                 metadata={"citations": [{"source_id": "source.ingest.other"}]})
+    other = conversations.create_thread(workspace_id="workspace.other", title="別人的")
+    conversations.append_message(thread_id=other.id, role="assistant", content="答", workspace_id="workspace.other",
+                                 metadata={"citations": [{"source_id": src.id}]})
+
+    page = library.page(src.id)
+    assert page["citation_count"] == 24
+    rows = page["cited_by"]
+    assert len(rows) == 20
+    assert [r["created_at"][:10] for r in rows] == [f"2026-11-{d:02d}" for d in range(24, 4, -1)]
+    assert {r["thread_id"] for r in rows} == {thread.id}
+    assert rows[0] == {"thread_id": thread.id, "message_id": rows[0]["message_id"], "title": "定價的對話",
+                       "created_at": "2026-11-24T00:00:00+00:00", "deleted": False}
+    assert "content" not in rows[0]
+    # The full list matches the count; a deleted thread's answer is listed without its title.
+    full = library._cited_rows(library._answers_citing(src.id))
+    assert len(full) == page["citation_count"]
+    assert full[-1] == {"thread_id": gone.id, "message_id": full[-1]["message_id"], "title": "",
+                        "created_at": "2026-11-01T00:00:00+00:00", "deleted": True}

@@ -10,7 +10,7 @@ import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -45,19 +45,19 @@ beforeEach(() => { location.hash = ''; history.replaceState(null, '', '/'); loca
 afterEach(() => { handle?.destroy(); handle = null; root?.remove() })
 
 describe('星圖的新進來源', () => {
-  it.each([false, true])('is absent when nothing is staged (mock %s)', async (mock) => {
-    start({ mock, domains: domains(3), library: library(() => 0) })
+  it('is absent when nothing is staged', async () => {
+    start({ domains: domains(3), library: library(() => 0) })
     await settle()
     expect(marker()).toBeNull()
   })
 
-  it.each([false, true])('shows the staged count with no mock box (mock %s)', async (mock) => {
-    start({ mock, domains: domains(3), library: library(() => 7) })
+  it('shows the staged count with no dashed box', async () => {
+    start({ domains: domains(3), library: library(() => 7) })
     await settle()
     expect(marker()?.textContent).toContain('新進來源')
     expect(marker()?.textContent).toContain('7 份新來源')
     expect(marker()?.querySelector('.inum')?.textContent).toBe('7')
-    expect(root.querySelector('#map .intake [data-mock], #map .intake.v84r-mockframe, #map [data-mock="新進來源"]')).toBeNull()
+    expect(root.querySelector('#map [data-mock], #map .v84r-mockframe')).toBeNull()
   })
 
   it('caps the number inside the circle at 99+', async () => {

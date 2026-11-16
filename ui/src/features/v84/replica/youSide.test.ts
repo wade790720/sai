@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The star map's 你 side draws the person's real Personal Context claims, the same with 「顯示 MOCK」 on or off.
+ * The star map's 你 side draws the person's real Personal Context claims.
  * A confirmed claim is a filled node and opens 「Sai 認識的你」 at its row; a candidate is a hollow node and opens
  * the review list. With no claim the side says so and offers one next step. However many claims, no two nodes touch.
  */
@@ -13,7 +13,7 @@ import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
 const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
-  mock: false, dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
+  dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains: [], links: [], unknowns: [], districts: null, setAutomation: async () => undefined, history: null,
   concept: () => undefined, threads: () => [], openChat: () => undefined, send: () => undefined, search: () => undefined,
   openPanel: () => undefined, startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
@@ -106,15 +106,6 @@ describe('星圖的「你」這一側', () => {
   it('shows no number on a node, so no confidence leaks onto the map', async () => {
     await start({ you: [claim('ctx_a', 'self', '喜歡安靜')] })
     expect(youNodes()[0].textContent).not.toMatch(/\d/)
-  })
-
-  it('is the same with 「顯示 MOCK」 on and off', async () => {
-    await start({ you: SPARSE })
-    const off = nodeText()
-    handle!.destroy(); handle = null; root.remove()
-    await start({ you: SPARSE, mock: true })
-    expect(nodeText()).toEqual(off)
-    expect(root.querySelector('#map [data-mock="你這一側"]')).toBeNull()
   })
 
   it('with no claim says Sai does not know you yet, and its next step opens the first-run flow', async () => {

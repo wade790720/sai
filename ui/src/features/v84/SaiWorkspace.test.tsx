@@ -39,10 +39,8 @@ afterEach(() => {
 })
 
 describe('SaiWorkspace in a production build', () => {
-  it('has no 「顯示 MOCK」 switch and ignores a saved on', async () => {
+  it('has no 「顯示 MOCK」 switch', async () => {
     vi.stubEnv('DEV', false)
-    localStorage.setItem('sai.v84.showmock', 'on')
-    localStorage.setItem('sai.v84.mock', 'on')
     emptyRoot()
     const { SaiWorkspace } = await import('./SaiWorkspace')
     const host = document.createElement('div')
@@ -54,8 +52,8 @@ describe('SaiWorkspace in a production build', () => {
     const ws = host.querySelector('.v84-workspace')
     expect(ws, 'workspace drawn').not.toBeNull()
     expect(host.querySelector('#bMock')).toBeNull()
-    expect(host.querySelector('[data-dev-only]')).toBeNull()
-    expect(host.querySelector('.showmock')).toBeNull()
+    expect(host.querySelector('[data-mock], .v84r-todo, .v84r-mockblock')).toBeNull()
+    expect(host.textContent).not.toContain('MOCK')
     // One import link on an empty library, not one per empty section.
     expect(host.querySelectorAll('#doc [data-go="doc:lib"]')).toHaveLength(1)
 

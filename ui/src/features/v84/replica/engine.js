@@ -19,10 +19,8 @@ export function startReplica(ROOT, ADAPT) {
 const __ac=new AbortController();let __dead=false;
 const __on=(t,ty,fn,o)=>t.addEventListener(ty,fn,Object.assign(typeof o==='boolean'?{capture:o}:(o||{}),{signal:__ac.signal}));
 const __raf=f=>__dead?0:requestAnimationFrame(f);
-const MOCK=!!ADAPT.mock;
 const RID={};
-const MK='<em class="v84r-mockchip">MOCK · 待補</em>';const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
-const __mark=(el,label)=>{if(!el)return;if(label)el.dataset.mock=label;else{delete el.dataset.mock;el.querySelectorAll(':scope>.v84r-todo').forEach(x=>x.remove())}};
+const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
 /* A node is [key, label, n, refined id, concept id, note]: a concept (opens its page) or a refined document (opens it in the
    Library). A concept placed in two regions is drawn in each; the copy in its home region keeps the plain key (else the first
    copy drawn), so a route by concept id opens it where it lives. */
@@ -55,17 +53,16 @@ function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc
 ${__realTopicShelves(c)}`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
 function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
-function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、來源數、待提煉、概念與提煉稿、概念之間的連結、區域之間的連線、未知的邊界、新進來源、你這一側、軌道距離（關係深度）、地形。</p>`
- +`<div class="v84r-mockblock" data-mock="進度弧">${MOCK?`<p class="v84r-status">${MK} 進度弧。</p>`:`<p class="v84r-todo">${T('todo')}</p>`}</div>`}
+function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、來源數、待提煉、概念與提煉稿、概念之間的連結、區域之間的連線、未知的邊界、新進來源、你這一側、軌道距離（關係深度）、地形。</p>`}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
 const LIBDOCS=new Set(['lib','shelf','src','intake','reorg','refined']);
 const LIB={T:null,S:null,D:null,R:null};
 function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R})}
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;LIB.R=null;await openDoc('shelf')}else if(k==='src'){LIB.S=id;LIB.R=null;await openDoc('src')}else if(k==='refined'){LIB.R=id;await openDoc('refined')}else{LIB.D=id||null;LIB.R=null;await openDoc('lib')}}
-const __ST={real:['chip.real','v84r-realchip'],part:['chip.partial','v84r-partchip'],mock:['chip.mock','v84r-mockchip']};
+const __ST={real:['chip.real','v84r-realchip'],part:['chip.partial','v84r-partchip']};
 const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${T(__ST[s][0])}</em>`:'';
-function __statusSummary(){const c={real:0,part:0,mock:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}  ${__st('part')} ${T('index.count',{count:c.part})}  ${__st('mock')} ${T('index.count',{count:c.mock})}</p>`}
+function __statusSummary(){const c={real:0,part:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}  ${__st('part')} ${T('index.count',{count:c.part})}</p>`}
 
 const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>"};
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
@@ -124,7 +121,6 @@ const linkStatus=k=>k.confirmed?T('link.status.CONFIRMED'):T('link.status.'+k.st
 const linkRow=k=>`<li data-k="${esc(k.id)}"><span class="bl${k.confirmed?'':' hyp'}"><i></i>${esc(k.fromLabel)} → ${esc(k.toLabel)}</span><span>${esc(linkType(k))} · ${esc(linkStatus(k))}</span></li>`;
 const docName=k=>T('docName.'+k,{defaultValue:T('docName.today')});
 
-const AUTO_EXPL=['每件事都先問你。最安全，也最吵。','我直接整理，寫進每天的信。你隨時可以復原。','安靜處理，只在週回顧列一行。'];
 
 /* ───────── 狀態 ───────── */
 /* The order the views animate through. − and + do not read it: they follow UP and DOWN (縮放). */
@@ -315,8 +311,6 @@ let ORBL=[];
 function arcPath(r,a0,a1){const p=a=>[(Math.cos(a*Math.PI/180)*r).toFixed(1),(Math.sin(a*Math.PI/180)*r*.92).toFixed(1)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0}A${r} ${(r*.92).toFixed(1)} 0 0 1 ${x1} ${y1}`}
 function pos(d){const o=d.orb,a=d.ang*Math.PI/180,h=d.side==='you'?YOU:SAI;d.o=o;d.x=h.x+Math.cos(a)*o;d.y=h.y+Math.sin(a)*o*(d.side==='you'?1:.92)}
 function att(d){if(d.side==='you')return 1;return Math.max(.26,Math.min(1,1.3-(d.o-300)/480))}
-/* SVG has no ::before, so a demo overlay on the map draws its own dashed frame and label. */
-function mockFrame(par,x,y,w,h,label){const g=el('g',{class:'v84r-mockframe','data-mock':label},par);el('rect',{x,y,width:w,height:h,rx:12},g);el('text',{x:x+6,y:y-8},g).textContent='MOCK · 待補：'+label;return g}
 /* The marker keeps its screen size while the world shrinks, so it can only grow into space that stays empty at every zoom. Real domains never cross to the left of this point, so it grows left and down from it. */
 function drawIntake(){
  const n=ADAPT.library.staged();if(INTAKE){INTAKE.remove();INTAKE=null}
@@ -474,7 +468,6 @@ ${links}
 ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">${T('district.moreOpen',{count:P.opens_more})}</li>`:''}</ul>`:''}
 <h4>${T('district.saiCan')}</h4><div class="seg" id="auto">${AUTO_KEYS.map((a,i)=>`<button data-a="${i}" aria-pressed="${ai===i}">${T('auto.'+a)}</button>`).join('')}</div>
 <p class="expl">${d.autoErr?T('district.autoFailed'):T('district.autoSaved')}</p>
-${MOCK?`<div class="v84r-mockblock" data-mock="自動化的實際動作：Sai 照這個選擇去整理"><p class="expl">${AUTO_EXPL[ai]}</p></div>`:''}
 ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function topicBlocks(d){
  const row=t=>`<li data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></li>`;
@@ -729,7 +722,7 @@ function drawTerrainV8(){TLRESET&&TLRESET();const box=$('#terrain'),W=box.client
  const kk=Math.min(.8,(W-90)/(x1-x0),(H-190)/(y1-y0)),c={x:(x0+x1)/2,y:(y0+y1)/2+30/kk,k:kk},tx=x=>(x-c.x)*c.k+W/2,ty=y=>(y-c.y)*c.k+H/2;
  // Area ← stock (sig); peak height ← maturity only (small sample capped); glow ← activity.
  // Heights are on a fixed scale, where 1 is a fully mature region, so an immature region stays a low hill even when it is the only one.
- // MOCK regions have no claims, so their height is the prototype's confirmed share.
+ // A region without runtime data has no claims, so its height is the prototype's confirmed share.
  const pts=list.map(d=>{const known=typeof d.stock==='number'?d.stock:null;const area=Math.max(1,known==null?1:known);const th=d.real?(d.mat||{peak:0,maturity:null,insufficient:true}):{peak:d.conf??.5,maturity:d.conf??.5,insufficient:false};const amp=d.real&&th.maturity==null&&th.peak===0?0:(.35+th.peak)/1.35;return{d,x:tx(d.x),y:ty(d.y),A:amp,sig:(28+Math.sqrt(area)*3.2)*c.k,mat:th,peak:th.peak,stock:known,glow:d.glow??0.25}});
  const g=5,nx=Math.ceil(W/g)+1,ny=Math.ceil(H/g)+1,F=new Float32Array(nx*ny);
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=i*g,y=j*g;let v=0;for(const p of pts){const dx=x-p.x,dy=y-p.y,s2=2*p.sig*p.sig;if(dx*dx+dy*dy<s2*9)v+=p.A*Math.exp(-(dx*dx+dy*dy)/s2)}F[j*nx+i]=Math.min(1,v)}
@@ -755,17 +748,6 @@ $('#terrain').addEventListener('click',e=>{if(tMoved)return;const p=e.target.clo
  const f=e.target.closest('[data-fr]');if(f){starMode();selFrontier(f.dataset.fr)}});
 __on(window,'resize',()=>{const t=$('#terrain');if(t){t.dataset.ok='';syncTerrain()}});
 
-/* ───────── 回答小圖 ───────── */
-const AG={nodes:[{id:'s1',c:0,l:'SPEC.yaml v13',k:'lib'},{id:'s2',c:0,l:'ADR-062',k:'lib'},{id:'s3',c:0,l:'偏好：先看結論',k:'mem'},{id:'s4',c:0,l:'AGENTS.md',k:'red'},{id:'s5',c:0,l:'對話 10/31',k:'red'},
- {id:'c1',c:1,l:'伺服器決定 Workspace',k:'lib'},{id:'c3',c:1,l:'（推論）想共用電腦',k:'inf'},{id:'c2',c:1,l:'能不能碰真實資料？',k:'red'},{id:'ans',c:2,l:'這個回答',k:'ans'}],
- edges:[['s1','c1',.34,'lib'],['s2','c1',.24,'lib'],['s4','c2',.06,'red'],['s5','c2',.06,'red'],['c1','ans',.58,'lib'],['c3','ans',.3,'inf'],['c2','ans',.12,'red'],['s3','ans',.12,'mem']],
- map:{a1:['c1','s1'],a2:['c1','s2'],a3:['c3'],a4:['c2','s4','s5']}};
-function agHTML(){const W=600,cols=[0,212,448],cw=[178,196,130],byc=[0,1,2].map(c=>AG.nodes.filter(n=>n.c===c)),H=byc[0].length*48+36,pos={};
- byc.forEach((ns,c)=>ns.forEach((n,i)=>{pos[n.id]={x:cols[c],y:30+(H-30)*(i+.5)/ns.length,w:cw[c]}}));
- let s=`<svg class="ag" viewBox="-2 0 ${W+4} ${H}"><text x="0" y="12" class="ag-h">從哪裡</text><text x="212" y="12" class="ag-h">得到什麼</text><text x="448" y="12" class="ag-h">回答</text>`;
- for(const[a,b,w,k]of AG.edges){const p=pos[a],q=pos[b],x0=p.x+p.w,x1=q.x,mx=(x0+x1)/2;s+=`<path class="ag-e k-${k}" data-a="${a}" data-b="${b}" d="M${x0} ${p.y.toFixed(1)}C${mx} ${p.y.toFixed(1)} ${mx} ${q.y.toFixed(1)} ${x1} ${q.y.toFixed(1)}" style="stroke-width:${(1.2+w*16).toFixed(1)}px"/>`}
- for(const n of AG.nodes){const p=pos[n.id];s+=`<g class="ag-n k-${n.k}" data-n="${n.id}"><rect x="${p.x}" y="${(p.y-15).toFixed(1)}" width="${p.w}" height="30" rx="15"/><text x="${p.x+13}" y="${(p.y+4.5).toFixed(1)}">${esc(n.l)}</text></g>`}
- return s+'</svg>'}
 /* ───────── SaiCore 光球：移植 repo 的 CoreMaterial 著色方式（WebGL） ───────── */
 const CORE={
  idle:{energy:.16,turb:.1,breath:.1,rim:.38,inner:.24,spec:.4,halo:.16,orbit:0,deep:'#14122a',light:'#b9aaff'},
@@ -917,9 +899,8 @@ __on(window,'mouseup',()=>{tDrag=null;setTimeout(()=>tMoved=false,0)});
 $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);go('district')}});
 /* 對話 */
 function openThread(){openDoc('chats')}
-const TRAIL_DEMO=[['SPEC.yaml 第 13 版 §workspace','主要根據'],['ADR-062','補上原因'],['你的偏好：先看結論','決定回答的順序'],['AGENTS.md','發現矛盾，提醒你']];
 function chatsHTML(){return `<div class="dateline">${T('docName.chats')}</div><h1 class="greet">${T('chats.title')}</h1><p class="sub">${T('chats.sub')}</p>
-${__realThreads()}<div class="v84r-mockblock" data-mock="回答小圖與思考軌跡"><div class="agraph on"><h4>這個回答怎麼來的（示範）</h4>${agHTML()}</div><h4>在星圖上看思考軌跡（示範）</h4><ol class="steps">${TRAIL_DEMO.map(([src,role],i)=>`<li><b>${i+1}</b><div><p>${esc(src)}</p><small>${esc(role)}</small></div></li>`).join('')}</ol></div>`}
+${__realThreads()}`}
 $('#doc').addEventListener('click',e=>{const rr=e.target.closest('[data-real]');if(rr)ADAPT.openChat(rr.dataset.real)});
 $('#bChats').onclick=()=>openDoc('chats');
 /* ───────── 文件互動 ───────── */
@@ -1093,10 +1074,10 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
 }
 const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:review'||wkShown())}));
 const V84PAGES=[
- {title:'library',rows:[['doc:lib','lib','8.5','part'],['doc:intake','intake','8.5','part'],['doc:reorg','reorg','8.5','real']]},
+ {title:'library',rows:[['doc:lib','lib','8.5','real'],['doc:intake','intake','8.5','real'],['doc:reorg','reorg','8.5','real']]},
  {title:'real',rows:[['panel:knowledge','knowledge','8.4','real'],['panel:settings','settings','8.4','real']]},
- {title:'daily',rows:[['doc:letter','letter','8.1','real'],['doc:chats','chats','8.3','part'],['doc:review','review','8.6','real'],['doc:self','self','8.1','real']]},
- {title:'map',rows:[['city','city','8.1','part'],['district:'+(FD||'none'),'district','8.1','part'],['topic:'+(FT||'none'),'topic','8.1','real']]},
+ {title:'daily',rows:[['doc:letter','letter','8.1','real'],['doc:chats','chats','8.3','real'],['doc:review','review','8.6','real'],['doc:self','self','8.1','real']]},
+ {title:'map',rows:[['city','city','8.1','real'],['district:'+(FD||'none'),'district','8.1','part'],['topic:'+(FT||'none'),'topic','8.1','real']]},
  {title:'tour',rows:[['tour:first','tour','8.4','real']]}
 ];
 function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
@@ -1133,8 +1114,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSi
  if(LIBDOCS.has(DOC)||DOC==='self')renderNotes('doc');else renderDoc(); // a topic or map exit shows #doc without redrawing it
  $('#ctx').textContent=ctxText();v84RenderNav();
  if($('#hint').classList.contains('on'))hintDraw();
- if($('#pal').classList.contains('on'))renderPal($('#palIn').value.trim());
- $$('.v84r-todo').forEach(p=>{p.textContent=T('todo');todoTitle(p,p.parentElement)})}
+ if($('#pal').classList.contains('on'))renderPal($('#palIn').value.trim());}
 /* ───────── 啟動 ───────── */
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
@@ -1147,21 +1127,9 @@ wkSide();
 const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});
 v84Init(); // 8.4: the tour is opt-in so navigation is immediately usable.
 
-/* With MOCK off, every block marked data-mock (no backend yet) keeps one line instead of its demo content.
-   Marked blocks are drawn all over the engine, so one observer replaces them wherever they appear.
-   React draws #v84r-panel and #v85lib itself, so those blocks decide for themselves (features/v84/mock.tsx). */
-const todoTitle=(p,b)=>{p.title=ADAPT.timeline.lang()==='zh-TW'?b.dataset.mock:''};
-function __gate(){
- for(const b of $$('[data-mock]')){
-  if(!b.isConnected||b.classList.contains('v84r-todo')||b.closest('#v84r-panel,#v85lib'))continue;
-  if(b.hasAttribute('data-mock-hide')){b.hidden=true;continue}
-  if(b.childElementCount===1&&b.firstElementChild.classList.contains('v84r-todo'))continue;
-  const p=document.createElement('p');p.className='v84r-todo';todoTitle(p,b);p.textContent=T('todo');b.replaceChildren(p)}}
-const __mo=MOCK?null:new MutationObserver(__gate);
-if(__mo){__mo.observe(ROOT,{childList:true,subtree:true,attributes:true,attributeFilter:['data-mock']});__gate()}
 const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead&&SV.clientWidth)declutter(true)}):null;
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { __dead = true; __ac.abort(); if (__mo) __mo.disconnect(); if (__ro) __ro.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { __dead = true; __ac.abort(); if (__ro) __ro.disconnect() } }
 }
