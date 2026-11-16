@@ -540,9 +540,10 @@ export interface RefinedDocument {
   status: string
   ok?: boolean
   partial?: boolean
-  /** skipped: no draft was made (clear structure); the reply then carries rule and outline only. */
+  /** skipped: no model call (clear structure); the reply carries rule, outline and the id of the 不需提煉 draft kept for it. */
   /** as_is: 「不需提煉」, the source as it is, no model call. */
   mode?: 'rebuild' | 'skipped' | 'as_is'
+  refined_id?: string | null
   rule?: RefinePreview['rule']
   outline?: RefineOutlineItem[]
   key_points?: RefinedParagraph[]

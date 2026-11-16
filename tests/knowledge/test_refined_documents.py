@@ -270,8 +270,12 @@ def test_gate_skips_a_finished_document_without_any_model_call(tmp_path: Path):
     assert shown["outline"] and all(segs[o["segment_id"]]["heading"] == o["text"] for o in shown["outline"])
     got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert got["ok"] and got["mode"] == "skipped" and got["calls"] == [] and got["outline"] == shown["outline"]
-    assert not any(r.get("type") == "result" for r in refine._rows(library))
-    assert refine.saved(library, sid) is None
+    # The skip is kept as its own 不需提煉 draft, so the region count reads it as refined.
+    kept = refine.saved(library, sid)
+    assert kept["mode"] == refine.AS_IS and not kept["stale"] and got["refined_id"] == kept["id"]
+    again = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    assert again["refined_id"] == kept["id"]
+    assert sum(1 for r in refine._rows(library) if r.get("type") == "result") == 1
 
 
 def test_override_runs_refine_with_the_normal_call_count(tmp_path: Path):
