@@ -29,8 +29,10 @@
 .v84r .ldb>.lnk{display:inline-block;margin:var(--sai-space-8) var(--sai-space-4) 0;font-size:var(--sai-fs-13)}
 .v84r .lfolder .dom{margin:var(--sai-space-14) var(--sai-space-4) var(--sai-space-6);font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .lfolder .dom .n{color:var(--t3);margin-left:var(--sai-space-6)}
-.v84r .lrow-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--line)}
-.v84r .lrow-line .lrow{border-bottom:0}
+/* The actions wrap under the row before the row gets narrower than its text can read; a grid `auto` column took its full width first and left the metadata one character per line. */
+.v84r .lrow-line{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.v84r .lrow-line .lrow{border-bottom:0;flex:1 1 18em;min-width:0}
+.v84r .lrow-line .lacts{margin-left:auto;padding:var(--sai-space-4)}
 .v84r .lmove{display:inline-flex;align-items:center;gap:var(--sai-space-6);padding:0 var(--sai-space-4)}
 .v84r .lmove select{font:inherit;font-size:var(--sai-fs-13);color:var(--t2);background:var(--surface);border:1px solid var(--line2);border-radius:var(--sai-radius-8);padding:var(--sai-space-4) var(--sai-space-8);max-width:180px}
 .v84r .lmove .lerr{margin:0;font-size:var(--sai-fs-12)}
@@ -38,7 +40,6 @@
 .v84r .lplace dt{color:var(--t3)}
 .v84r .lplace dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-10)}
 .v84r .lplace .lnk{margin:0}
-@media (max-width:760px){.v84r .lrow-line{grid-template-columns:1fr}.v84r .lmove{padding:0 var(--sai-space-4) var(--sai-space-8)}}
 .v84r .lmd{min-width:0}
 .v84r .lmd .sai-prose__table-scroll,.v84r .lmd .sai-code{max-width:100%}
 
@@ -59,7 +60,7 @@
 .v84r .lrow{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sai-space-12);min-height:52px;padding:var(--sai-space-6) var(--sai-space-4);border-bottom:1px solid var(--line)}
 .v84r .lrow:hover{background:var(--hover)}
 .v84r .lrow .lt b{display:block;font-weight:500;font-size:var(--sai-fs-14);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v84r .lrow .lt small{display:block;font-size:var(--sai-fs-12);color:var(--t3);margin-top:var(--sai-space-1)}
+.v84r .lrow .lt small{display:block;overflow-wrap:anywhere;font-size:var(--sai-fs-12);color:var(--t3);margin-top:var(--sai-space-1)}
 .v84r .lrow .go{color:var(--t4)}
 .v84r .lst{font-size:var(--sai-fs-12);color:var(--t3);display:inline-flex;align-items:center;gap:var(--sai-space-6);white-space:nowrap}
 .v84r .lst::before{content:'';width:7px;height:7px;border-radius:var(--sai-radius-round);background:var(--t4)}
