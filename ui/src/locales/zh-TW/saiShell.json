@@ -775,7 +775,6 @@
       "historyLoading": "正在讀取⋯",
       "historyFailed": "讀取歷史失敗。",
       "historyRow": "第 {{n}} 版 · {{event}} · {{day}}：{{text}}",
-      "disputed": "確認之後出現了新的反例，請再看一次",
       "conditions": "成立條件：{{list}}",
       "correctedWording": "更正後的寫法",
       "editedWording": "改寫後的寫法（仍是候選）",

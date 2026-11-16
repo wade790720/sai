@@ -178,8 +178,8 @@ function ClaimCard(props: CardProps) {
   const { busy, error, act: send } = useClaimAct(props)
   const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
-  // A counter that was there before the Owner confirmed is not a dispute, but the Owner should still see it.
-  const counterHint = disputed ? 'disputed' : c.status === 'confirmed' && c.counter_count > 0 ? 'hasCounter' : null
+  // One hint for every confirmed claim with a counter, disputed or not: the decision itself lives in the menu.
+  const counterHint = c.status === 'confirmed' && c.counter_count > 0
   const label = (a: ClaimAction) => a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)
   const pick = (a: ClaimAction) => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }
   const actions = actionsFor(c)
@@ -193,7 +193,7 @@ function ClaimCard(props: CardProps) {
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
-      <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{counterHint && <span data-testid="v85-claim-counter-hint"> · {t(`library.claim.${counterHint}`)}</span>}</small>
+      <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{counterHint && <span data-testid="v85-claim-counter-hint"> · {t('library.claim.hasCounter')}</span>}</small>
       {counts.length > 0 && <small className="lcounts" data-testid="v85-claim-counts">{counts.map(([field, key]) => (
         <span key={key} data-testid={`v85-claim-${key}`}>{t(`library.claim.bucket.${key}`)} {c[field]}</span>))}
       </small>}

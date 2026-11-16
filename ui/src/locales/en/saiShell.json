@@ -775,7 +775,6 @@
       "historyLoading": "Loading…",
       "historyFailed": "Could not load the history.",
       "historyRow": "Version {{n}} · {{event}} · {{day}}: {{text}}",
-      "disputed": "A new counterexample appeared after you confirmed it. Please look again.",
       "conditions": "Holds when: {{list}}",
       "correctedWording": "Corrected wording",
       "editedWording": "Edited wording (still a candidate)",

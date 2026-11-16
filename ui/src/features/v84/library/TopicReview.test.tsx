@@ -240,7 +240,7 @@ describe('claims', () => {
   it('offers the r3 actions per status, marks a disputed claim and sends the version the Owner saw', async () => {
     const calls: Call[] = []
     stub(calls, {
-      claims: [claim({ status: 'confirmed', review: 'disputed', version: 3 })],
+      claims: [claim({ status: 'confirmed', review: 'disputed', version: 3, counter_count: 1 })],
       act: () => json({ claim: claim({ status: 'confirmed', review: 'none', version: 4 }) }),
     })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
@@ -248,7 +248,7 @@ describe('claims', () => {
     expect(card?.getAttribute('data-review')).toBe('disputed')
     expect(card?.classList.contains('red')).toBe(true)
     expect(card?.querySelector('.opt.pri')).toBeNull()
-    expect(card?.querySelector('[data-testid="v85-claim-counter-hint"]')?.textContent).toContain('確認之後出現了新的反例，請再看一次')
+    expect(card?.querySelector('[data-testid="v85-claim-counter-hint"]')?.textContent).toContain('這條主張有反例')
     expect(await openMenu(card)).toEqual(['仍然成立', '更正', '拒絕', '停用', '收起'])
     await click(card?.querySelector('[data-action="confirm"]'))
     const sent = calls.find((c) => c.method === 'POST')
