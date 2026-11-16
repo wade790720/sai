@@ -1170,9 +1170,11 @@ def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     Counts the latest version of each document; done means its refined document is valid (not stale).
     """
     superseded = library._lineage_index()["superseded"]
-    for group in groups:
-        flags = source_flags(library, [item["id"] for item in group["sources"] if item["id"] not in superseded])
-        group["refined"] = {"done": sum(1 for f in flags.values() if f and not f["stale"]), "total": len(flags)}
+    ids = [[item["id"] for item in group["sources"] if item["id"] not in superseded] for group in groups]
+    flags = source_flags(library, [sid for group_ids in ids for sid in group_ids])  # one read for every group
+    for group, group_ids in zip(groups, ids):
+        done = sum(1 for sid in group_ids if flags[sid] and not flags[sid]["stale"])
+        group["refined"] = {"done": done, "total": len(group_ids)}
 
 
 def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],

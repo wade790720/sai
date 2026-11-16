@@ -287,3 +287,16 @@ def test_region_counts_in_empty_sparse_and_heavy_libraries(tmp_path: Path, names
     for sid in skipped:
         refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert _counts(library, sids) == {"done": len(sids) - pending, "total": len(sids)}
+
+
+def test_region_counts_read_refined_documents_once_for_every_group(tmp_path: Path, monkeypatch):
+    library, _service, sid = _source(tmp_path, SHORT)
+    refine.mark_as_is(library, sid)
+    calls = []
+    real = refine._rows
+    monkeypatch.setattr(refine, "_rows", lambda lib: calls.append(1) or real(lib))
+    groups = [{"sources": [{"id": sid}]}, {"sources": []}, {"sources": [{"id": "source.missing"}]}, {"sources": []}]
+    refine.add_region_counts(library, groups)
+    assert len(calls) == 1
+    assert [g["refined"] for g in groups] == [{"done": 1, "total": 1}, {"done": 0, "total": 0},
+                                              {"done": 0, "total": 1}, {"done": 0, "total": 0}]
