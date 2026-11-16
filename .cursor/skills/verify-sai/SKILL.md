@@ -12,7 +12,7 @@ Hard rules (TEST-ISOLATION-001/002):
 - Never start or stop the Owner runtime on `127.0.0.1:8787`.
 - Never set `SAI_ROOT` to this checkout's real `data/`.
 - Never drive an instance you did not launch with the helpers below.
-- Prefer `--mock` (free, fixed replies). Use `--sandbox` only when the feature needs scripted demo content. Live keys are out of scope for this skill unless the feature file says **【正式】** and the human opts in.
+- Use `--mock` (free, fixed replies). Live keys are out of scope for this skill unless the feature file says **【正式】** and the human opts in.
 
 Default ports: runtime `8799`, UI `5199`. Override with `VERIFY_RUNTIME_PORT` / `VERIFY_UI_PORT` if busy. Evidence stays under `.cursor/skills/verify-sai/artifacts/<run_id>/` and **survives cleanup**.
 
@@ -77,7 +77,7 @@ For each proof:
 - Directory: `.cursor/skills/verify-sai/artifacts/<run_id>/<feature-id>/`
 - Capture: the user action **and** the resulting state (ARIA snapshot + screenshot with Sai chrome visible; for mutations, a second read of stored state or UI).
 - Record `feature-id`, entry point, runtime port, and `SAI_ROOT` in `meta.json`.
-- Mocks: `--mock` / `--sandbox` are production boundaries for providers; still observe UI/API side effects (thread list, status toast, shelf rows). Do not trust a button label alone.
+- Mocks: `--mock` is a production boundary for providers; still observe UI/API side effects (thread list, status toast, shelf rows). Do not trust a button label alone.
 
 Proof standards: real user path; no internal test-only setters as the only proof; side effects checked; cleanup must not delete this directory.
 

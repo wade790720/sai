@@ -27,7 +27,7 @@ provider_control:
     order: "each provider's current model first, then the rest"
     concurrency: "at most 3 checks at once; one provider never has two at once"
     skip: "a model that answered under 6 h ago, or failed under 30 min ago, is not checked; a model saved without a test (UNVERIFIED) is checked"
-    when: "(1) runtime start: after the port is bound, in the background; config/models.yaml startup_check: false turns this off. (2) Each time the UI opens: after StartupGate is ready the UI sends POST /v1/providers/check-all. Never on a timer. Not in --sandbox."
+    when: "(1) runtime start: after the port is bound, in the background; config/models.yaml startup_check: false turns this off. (2) Each time the UI opens: the v8.4 workspace (SaiWorkspace) sends POST /v1/providers/check-all once when it mounts (runtimeProviderCheckAll). Never on a timer."
     endpoint: "POST /v1/providers/check-all: starts one round in the background and answers at once with {started, ...Settings view}; started false when a round is already running (no second round). Behind the usual mutation origin guard."
     state: "GET /v1/providers (and every reply carrying the Settings view) has check_all = {running, checking: {provider: [models still waiting this round]}, started_at, finished_at}"
     failures: "a crash in one check or one model list never stops the round; a crash in the round never reaches the runtime; nothing waits on it"

@@ -24,7 +24,7 @@
 .sn-hl-pins .pin:focus-visible { outline: 2px solid var(--m, var(--sai-amber)); outline-offset: 3px; }
 
 /* ── Highlight button ── */
-.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; /* above the guided tour (80-85), below the sandbox banner (90) */ display: flex; align-items: center; font-size: var(--sai-fs-12-5); font-weight: 500; color: var(--sai-amber-deep); background: var(--sai-amber); padding: var(--sai-space-7) var(--sai-space-12); border-radius: var(--sai-radius-9); box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
+.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; display: flex; align-items: center; font-size: var(--sai-fs-12-5); font-weight: 500; color: var(--sai-amber-deep); background: var(--sai-amber); padding: var(--sai-space-7) var(--sai-space-12); border-radius: var(--sai-radius-9); box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
 .sn-hl-btn:disabled { cursor: default; opacity: 0.75; }
 .sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: var(--sai-radius-2); background: var(--sai-amber-deep); margin-right: var(--sai-space-8); transform: rotate(45deg); }
 @keyframes sn-hl-up { from { opacity: 0; margin-top: var(--sai-space-6); } }

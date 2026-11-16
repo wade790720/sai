@@ -27,4 +27,4 @@ Preconditions:
 
 - An empty scratch library still must show the Knowledge shell; do not fail solely for missing concepts.
 - Map↔Library data parity (same sources) needs fixture sources under the isolated root — if missing, report failure with that precondition, do not skip quietly.
-- Growing Knowledge or reorg that calls a model needs `--sandbox` or live keys; this feature file only covers navigation unless extended.
+- Growing Knowledge or reorg that calls a model needs `--mock` or live keys; this feature file only covers navigation unless extended.

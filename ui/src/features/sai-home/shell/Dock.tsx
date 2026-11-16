@@ -5,7 +5,7 @@ export type NextMode = 'home' | 'knowledge' | 'chat' | 'profile' | 'settings' | 
 
 type DockKey = Exclude<NextMode, 'growth' | 'skills' | 'video'> | 'search'
 
-/** DEV-DOCS-PORTAL-001: the docs cell, shown only in a dev build outside the sandbox. */
+/** DEV-DOCS-PORTAL-001: the docs cell, shown only in a dev build. */
 const DOCS: [DockKey, string] = ['docs', 'M-5,-8 h7 l4,4 v12 h-11 z M2,-8 v4 h4 M-2.5,0 h5 M-2.5,3.5 h5']
 
 const ICONS: [DockKey, string][] = [
