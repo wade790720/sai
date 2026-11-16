@@ -335,6 +335,21 @@ def test_a_research_claim_stored_under_an_older_negation_rule_is_still_found(tmp
     assert found is not None and found.id == a.id
 
 
+def test_a_tag_question_stored_while_its_comma_did_not_end_the_question_still_matches(tmp_path, monkeypatch):
+    """Under the earlier rule the ？ of 對吧？ reached back past the comma, so 不在家 read as 在不在 (no negation)."""
+    text = "他現在不在家，對吧？"
+    store = _store(tmp_path)
+    with monkeypatch.context() as old:
+        old.setattr(support, "_NOT_NEGATION", re.compile(
+            support._NOT_NEGATION.pattern.replace("(?=[^，,、：:。！!；;\\n嗎]*[？?])", "(?=[^。！!；;\\n嗎]*[？?])"), re.I))
+        a = store.propose(text, [_ref("s1", "q1", context="q1")], [OK])
+        old_key = claim_keys(text)[2]
+    assert claim_keys(text)[2] != old_key
+    before = store.file.read_text(encoding="utf-8")
+    assert store.live_match_id(text) == a.id
+    assert store.file.read_text(encoding="utf-8") == before
+
+
 def test_a_counter_quote_with_other_figures_counts_as_a_counter(tmp_path):
     store = _store(tmp_path)
     c = _candidate(store)

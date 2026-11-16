@@ -216,6 +216,13 @@ def test_a_not_a_after_a_pronoun_or_in_a_question_is_not_negation(text):
     assert support._negated(text) is False
 
 
+@pytest.mark.parametrize("text", ["他現在不在家，對吧？", "這個功能不能用，是吧？", "他現在不在家，是不是？",
+                                  "這個功能不能用, right?"])
+def test_a_tag_question_after_a_comma_does_not_hide_the_denial_before_it(text):
+    """The ？ belongs to the tag (對吧, 是吧), not to 現在不在 or 功能不能 in the clause before the comma."""
+    assert support.claim_guard(text)["negated"] is True
+
+
 def test_every_bound_word_still_reads_as_no_negation():
     words = [w for w in support._NOT_NEGATION.pattern.split("|") if w and all("一" <= ch <= "鿿" for ch in w)]
     assert len(words) > 20 and not [w for w in words if support._negated(w)]
