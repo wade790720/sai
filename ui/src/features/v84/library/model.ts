@@ -284,10 +284,11 @@ type AroundSource = Pick<LibrarySource, 'id' | 'refined'> & Pick<SourcePlace, 'p
 /**
  * What − and + need from the Library for one page, all as route keys: the region page a source or refined document
  * sits in, a region page's first source as the page lists it, and a source's refined document. Null while unknown.
+ * `ready` is false until the Library has loaded, so − can wait instead of skipping a level.
  */
-export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sources: readonly AroundSource[] | null }): { shelf: string | null; first: string | null; refined: string | null } {
-  const out = { shelf: null as string | null, first: null as string | null, refined: null as string | null }
+export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sources: readonly AroundSource[] | null }): { shelf: string | null; first: string | null; refined: string | null; ready: boolean } {
   const { tree, sources } = ctx
+  const out = { shelf: null as string | null, first: null as string | null, refined: null as string | null, ready: !!tree && !!sources }
   if (!tree || !sources) return out
   const home = (s: AroundSource) => (placeOf(tree, s) ?? findPlace(tree, UNPLACED_KEY))?.key ?? null
   if (route.view === 'shelf') {

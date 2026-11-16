@@ -242,6 +242,7 @@
 .v84r #zoom{position:absolute;right:336px;bottom:20px;z-index:6;display:grid;gap:var(--sai-space-4)}
 .v84r #zoom button{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:var(--sai-radius-6);color:var(--t2);background:var(--surface);font-size:var(--sai-fs-15)}
 .v84r #zoom button:hover{color:var(--t1);border-color:var(--accent)}
+.v84r #zoom button[aria-disabled=true]{cursor:default;opacity:.4;color:var(--t2);border-color:var(--line2)}
 .v84r #edot{position:fixed;width:8px;height:8px;margin:-var(--sai-space-4) 0 0 -var(--sai-space-4);border-radius:var(--sai-radius-round);background:var(--accent);box-shadow:0 0 14px var(--accent);z-index:45;opacity:0;pointer-events:none}
 .v84r #etag{position:fixed;right:2px;z-index:46;font-size:var(--sai-fs-12);background:var(--surface);border:1px solid var(--line2);border-left:2px solid var(--accent);color:var(--t2);border-radius:var(--sai-radius-8);padding:var(--sai-space-8) var(--sai-space-12);opacity:0;transform:translateX(10px);transition:opacity .4s,transform .4s;pointer-events:none;line-height:1.6;width:256px;box-shadow:var(--shadow)}
 .v84r #etag b{font-weight:600;color:var(--t1)}
@@ -352,15 +353,16 @@
 .v84r .dist{cursor:pointer;opacity:var(--att,1);transition:opacity .5s}
 .v84r .dist .body{fill:var(--v84r-c11);stroke:var(--accent);stroke-opacity:.28;stroke-width:1;vector-effect:non-scaling-stroke;transition:stroke-opacity .2s}
 .v84r[data-theme=light] .dist .body{fill:var(--v84r-c12)}
-.v84r .dist:hover .body{stroke-opacity:.7}
+.v84r .dist:hover:not(:has(.sats:hover)) .body{stroke-opacity:.7}
 .v84r .dist .grow{fill:none;stroke:var(--accent);stroke-opacity:.16;stroke-width:1;vector-effect:non-scaling-stroke}
 .v84r .dist .ptrack{fill:none;stroke:var(--accent);stroke-opacity:.12;stroke-width:2.5;vector-effect:non-scaling-stroke}
 .v84r .dist .prog{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .v84r .dist .halo{fill:var(--accent);opacity:0;transition:opacity .3s}
 .v84r .dist.foc .halo{opacity:.08}
 .v84r .dist.foc .body{stroke-opacity:.9}
-.v84r #map.lv-district .dist.open:hover .halo{opacity:.2}
-.v84r #map.lv-district .dist.open:hover .body{stroke-opacity:1;stroke-width:2}
+/* Concept nodes sit inside .dist; only the region's own node lights the region. */
+.v84r #map.lv-district .dist.open:hover:not(:has(.sats:hover)) .halo{opacity:.2}
+.v84r #map.lv-district .dist.open:hover:not(:has(.sats:hover)) .body{stroke-opacity:1;stroke-width:2}
 .v84r .dist.forming .body{stroke:var(--attn);stroke-opacity:.7;stroke-dasharray:3 4;fill:none}
 .v84r .dist.forming .prog,.v84r .dist.forming .ptrack{display:none}
 .v84r .dist .live{r:calc(4px*var(--ik));fill:var(--teal);animation:v84r-livep 2s ease-in-out infinite}
@@ -793,7 +795,7 @@
 
 /* Motion: a region answers the pointer, the selected one breathes, the terrain rises level by level. */
 .v84r .dist .body{transform-box:fill-box;transform-origin:center;transition:stroke-opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
-.v84r .dist:hover .body{transform:scale(1.06)}
+.v84r .dist:hover:not(:has(.sats:hover)) .body{transform:scale(1.06)}
 .v84r .dist:active .body{transform:scale(.97);transition-duration:.08s}
 .v84r .dist .halo{transform-box:fill-box;transform-origin:center}
 /* Activity only tints the halo. At full strength it paints a solid ring around the region. */

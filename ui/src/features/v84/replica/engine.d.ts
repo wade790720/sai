@@ -34,7 +34,7 @@ export interface ReplicaLibrary {
   /** Breadcrumb steps after 「檔案庫」, the last one current. */
   crumbs(route: LibraryRoute): { label: string; route: string }[]
   /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id. Null while unknown. */
-  around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null }
+  around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null; /** False until the Library has loaded. */ ready: boolean }
   /** ⌘K rows: `go` is a route such as `src:<key>`. */
   palette(): { go: string; label: string; meta: string }[]
   /** Sources that are not activated yet. */

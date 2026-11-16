@@ -38,6 +38,8 @@ const FIRST: Record<string, string> = { dom_a: 's1', dom_b: 's2' }
 let mapRoot: HTMLElement
 let handle: ReplicaHandle | null = null
 let mounted: LibraryRoute | null = null
+/** False while the Library has not loaded yet. */
+let loaded = true
 
 const library: ReplicaAdapter['library'] = {
   mount: (_el, route) => { mounted = { ...route } },
@@ -51,16 +53,16 @@ const library: ReplicaAdapter['library'] = {
     return []
   },
   around: (route) => {
-    if (route.view === 'shelf' && route.shelf) return { shelf: route.shelf, first: FIRST[route.shelf] ?? null, refined: null }
+    if (route.view === 'shelf' && route.shelf) return { shelf: route.shelf, first: FIRST[route.shelf] ?? null, refined: null, ready: loaded }
     if (route.view === 'src' && route.source) {
       const s = SOURCES[route.source]
-      return { shelf: s.shelf, first: null, refined: s.refined }
+      return { shelf: s.shelf, first: null, refined: s.refined, ready: loaded }
     }
     if (route.view === 'refined' && route.refined) {
       const s = Object.values(SOURCES).find((x) => x.refined === route.refined)
-      return { shelf: s?.shelf ?? null, first: null, refined: route.refined }
+      return { shelf: s?.shelf ?? null, first: null, refined: route.refined, ready: loaded }
     }
-    return { shelf: null, first: null, refined: null }
+    return { shelf: null, first: null, refined: null, ready: loaded }
   },
   palette: () => [],
   staged: () => 0,
@@ -136,6 +138,7 @@ beforeEach(() => {
   history.replaceState(null, '', '/')
   localStorage.clear()
   mounted = null
+  loaded = true
   void setAppLocale('zh-TW')
   mapRoot = document.createElement('div')
   document.body.append(mapRoot)
@@ -258,10 +261,41 @@ describe('檔案庫 and other pages', () => {
     await minusTo('city')
   }, 30_000)
 
-  it('− from today opens the star map', async () => {
+  it('today names itself once and − opens the star map', async () => {
     await open('doc:letter')
-    expect(labels().slice(0, 2)).toEqual(['Sai', '星圖'])
-    await minusTo('city')
+    // 「Sai」 is today, so today's breadcrumb is only its chain.
+    expect(crumbs()).toEqual([{ label: '星圖', route: 'city' }, { label: '今天的信', route: 'doc:letter' }])
+    await minus()
+    await until(() => here() === 'city')
+    expect(here()).toBe('city')
+  }, 30_000)
+})
+
+describe('a level button that would do nothing', () => {
+  const zin = () => mapRoot.querySelector<HTMLElement>('#zin')!
+  const zout = () => mapRoot.querySelector<HTMLElement>('#zout')!
+
+  it('+ on the star map with no region picked is greyed and says to pick one', async () => {
+    await open('city')
+    expect(zin().getAttribute('aria-disabled')).toBe('true')
+    expect(zin().title).toBe('先點一個區域')
+    expect(zout().getAttribute('aria-disabled')).toBe('true')
+    await open('district:dom_a', 'district:r_0')
+    expect(zin().getAttribute('aria-disabled')).toBe('false')
+    expect(zin().title).toBe('往內（+）')
+    expect(zout().getAttribute('aria-disabled')).toBe('false')
+  }, 30_000)
+
+  it('− waits while the Library loads, then walks to the region page', async () => {
+    loaded = false
+    await open('src:s3')
+    expect(zout().getAttribute('aria-disabled')).toBe('true')
+    await minus()
+    expect(here()).toBe('src:s3')
+    loaded = true
+    handle?.libraryDrawn()
+    expect(zout().getAttribute('aria-disabled')).toBe('false')
+    await minusTo('shelf:dom_b')
   }, 30_000)
 })
 

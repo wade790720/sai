@@ -534,7 +534,7 @@ function setFocusClasses(){if(LV!=='city'){CSEL=null;TLRESET&&TLRESET()}SV.class
 function ctxText(){return T('ctx.about',{name:[docName(DOC),TOP[FT]?.l,D(FD)?.l,T('map.starMap')][ORDER.indexOf(LV)]})}
 function updateUI(){
 
- $('#ladder').innerHTML=v84Breadcrumb();
+ drawLadder();
  $('#stage').className='lv-'+LV;SV.classList.toggle('lv-city',LV==='city');SV.classList.toggle('lv-district',LV!=='city');
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
  $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView()}
@@ -571,9 +571,10 @@ const UP={
  district:()=>'city',
  topic:id=>TOP[id]?'district:'+TOP[id].d:'city',
  shelf:onMap,
- src:id=>{const s=around('src',id).shelf;return s?'shelf:'+s:'city'},
+ /* Null while the Library loads: − waits (greyed) instead of skipping the region page. */
+ src:id=>{const a=around('src',id);return !a.ready?null:a.shelf?'shelf:'+a.shelf:'city'},
  /* A refined document drawn on the map sits in that region; one not drawn asks the Library for its source's region. */
- refined:id=>{const t=drawnRefined(id);if(t)return 'district:'+t.d;const s=around('refined',id).shelf;return s?onMap(s):'city'}};
+ refined:id=>{const t=drawnRefined(id);if(t)return 'district:'+t.d;const a=around('refined',id);return !a.ready?null:a.shelf?onMap(a.shelf):'city'}};
 /* + enters only a node the person opened, or the only node; it never guesses the first of many. A region with no node opens its source page. */
 function districtDown(id){const d=D(id);if(!d)return null;const ts=d.topics,t=TOP[FT]&&TOP[FT].d===id?FT:ts.length===1?ts[0][0]:null;return t?'topic:'+t:!ts.length&&d.lkey?'shelf:'+d.lkey:null}
 const DOWN={
@@ -584,7 +585,13 @@ const DOWN={
 function parentOf(r){const[k,id]=part(r);return UP[k]?UP[k](id):'city'}
 function childOf(r){const[k,id]=part(r);return DOWN[k]?DOWN[k](id):null}
 function zoomOut(){if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
-function zoomIn(){const r=childOf(here());if(r)v84Go(r);else if(LV==='district'&&D(FD)&&D(FD).topics.length)hint('pick','hint.pick')}
+function zoomIn(){const r=childOf(here());if(r)v84Go(r);else if(pickFirst())hint('pick','hint.pick')}
+function pickFirst(){return LV==='district'&&!!D(FD)&&D(FD).topics.length>0}
+/* A level button that would do nothing is greyed out; + on the star map says what to do first. */
+function syncZoom(){const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h)&&!pickFirst(),zi=$('#zin'),zo=$('#zout');
+ zo.setAttribute('aria-disabled',String(o));zi.setAttribute('aria-disabled',String(i));
+ zi.dataset.i18nTitle=i&&LV==='city'?'zoom.pickRegion':'zoom.in';zi.title=T(zi.dataset.i18nTitle)}
+function drawLadder(){$('#ladder').innerHTML=v84Breadcrumb();syncZoom()}
 $('#zout').onclick=zoomOut;$('#zin').onclick=zoomIn;$('#mini').onclick=()=>go('district');
 let wheelT=0,drag=null,dragMoved=false;
 SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-wheelT<700||busy)return;wheelT=now;
@@ -995,8 +1002,9 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
 }
 function v84Crumb(label,route,icon,current){return `<button type="button" class="v84crumb${current?' current':''}" data-v84route="${esc(route)}" title="${esc(label)}" ${current?'aria-current="page"':''}>${icon||''}<span>${esc(label)}</span></button>`}
 function v84Breadcrumb(){
- const b=[v84Crumb('Sai','doc:letter',ICON.sun,false)];
- const add=(label,route,icon,current)=>{b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
+ /* 「Sai」 opens today, so on today it would name the page twice: the chain alone stays, still naming the − target. */
+ const b=here()==='doc:letter'?[]:[v84Crumb('Sai','doc:letter',ICON.sun,false)];
+ const add=(label,route,icon,current)=>{if(b.length)b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
  const chain=[],sel=LV==='city'&&CSEL&&D(CSEL);for(let r=here();r&&chain.length<9;r=parentOf(r))chain.unshift(r);
  chain.forEach((r,i)=>{const[l,ic]=crumbOf(r);add(l,r,ic,i===chain.length-1&&!sel)});
  if(sel)add(T('crumb.selected',{name:sel.l}),'district:'+CSEL,ICON.district,true);
@@ -1018,7 +1026,7 @@ function v84RouteLabel(s){
  return docName(s.doc);
 }
 function v84RenderNav(){
- $('#ladder').innerHTML=v84Breadcrumb();
+ drawLadder();
  const s=v84Snapshot();
  const target=LV==='city'||LV==='district'||LV==='topic'?'bMap':DOC==='review'?'bReview':DOC==='self'?'bSelf':DOC==='chats'?'bChats':LIBDOCS.has(DOC)?'bLib':'bToday';
  $$('#side .navs .nav').forEach(b=>{b.classList.toggle('on',b.id===target);if(b.id===target)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
