@@ -7,6 +7,7 @@ import pytest
 
 from sai.runtime import server as srv
 from tests.test_audit_corr_001 import _serve
+from tests.test_sec_http_connection_close_001 import _in_memory
 
 pytestmark = pytest.mark.quick
 
@@ -37,8 +38,15 @@ def request(runtime, path, method="GET", headers=None, body=None):
 
 
 @pytest.mark.parametrize("path", ["/", "/today", "/chats", "/map", "/next", "/library", "/nested/route"])
-def test_extensionless_ui_routes_serve_spa(runtime, path):
-    status, headers, body = request(runtime, path)
+def test_extensionless_ui_routes_serve_spa(runtime, path, monkeypatch, tmp_path):
+    # In memory: a local filtering proxy (AdGuard) on a dev machine re-frames
+    # loopback text/html as chunked, so a socket client never sees Content-Length.
+    raw = f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n".encode()
+    _, out = _in_memory(monkeypatch, tmp_path / "mem", raw)
+    head, _, body = out.partition(b"\r\n\r\n")
+    lines = head.decode("latin-1").split("\r\n")
+    status = int(lines[0].split()[1])
+    headers = dict(line.split(": ", 1) for line in lines[1:])
     assert status == 200
     assert headers["Content-Type"].startswith("text/html")
     assert b"MOCK Sai" in body
