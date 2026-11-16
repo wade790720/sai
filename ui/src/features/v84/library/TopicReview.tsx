@@ -88,6 +88,25 @@ function freshnessText(e: ClaimEvidenceView, t: TFunction): string | null {
   return reason ? `${t('library.claim.freshness.needsReview')} · ${reason}` : t('library.claim.freshness.needsReview')
 }
 
+/** Why a counter counts: the local check that found the two sides opposite, or the model. */
+const COUNTER_BY = new Set(['numbers', 'negation', 'direction', 'unit', 'condition', 'hedge', 'model'])
+
+/** counter_count counts every evidence the store buckets as counter, on either side: a claim's own quote whose
+ * wording a check finds opposite counts too. */
+const countedCounter = (c: TopicClaim) => [...c.support, ...c.counter].filter((e) => e.counted === 'counter')
+
+/** counter_count counts each source once (independence_key), so the counter side groups quotes by source. */
+function bySource(list: ClaimEvidenceView[]): ClaimEvidenceView[][] {
+  const groups = new Map<string, ClaimEvidenceView[]>()
+  for (const e of list) groups.set(e.ref.independence_key, [...(groups.get(e.ref.independence_key) ?? []), e])
+  return [...groups.values()]
+}
+
+function CounterBy({ e, testId }: { e: ClaimEvidenceView; testId: string }) {
+  const { t } = useTranslation('saiShell')
+  return e.set_by && COUNTER_BY.has(e.set_by) ? <small data-testid={testId}>{t(`library.claim.counterBy.${e.set_by}`)}</small> : null
+}
+
 function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {
   const { t } = useTranslation('saiShell')
   const freshness = freshnessText(e, t)
@@ -153,6 +172,9 @@ function ClaimCard(props: CardProps) {
   const { busy, error, act: send } = useClaimAct(props)
   const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
+  // The sides follow the counts above: 反例 n lists exactly the n sources counted as counter, whichever list holds them.
+  const counter = countedCounter(c)
+  const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
@@ -182,9 +204,14 @@ function ClaimCard(props: CardProps) {
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
       {open && <div className="lwhy">
         <small>{t('library.claim.sideSupport')}</small>
-        {c.support.length ? c.support.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
+        {notCounter.length ? notCounter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
         <small>{t('library.claim.sideCounter')}</small>
-        {c.counter.length ? c.counter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
+        {counter.length ? bySource(counter).map((g) => <div key={g[0].ref.independence_key} data-testid="v85-claim-counter-source">
+          {g.map((e) => <div key={e.id}>
+            <Evidence e={e} title={title} />
+            <CounterBy e={e} testId="v85-claim-counter-by" />
+          </div>)}
+        </div>) : <p>{t('library.claim.none')}</p>}
         {c.version > 1 && <History id={c.id} />}
       </div>}
     </div>
@@ -342,9 +369,6 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   )
 }
 
-/** Why a counter counts: the local check that found the two sides opposite, or the model. */
-const COUNTER_BY = new Set(['numbers', 'negation', 'direction', 'unit', 'condition', 'hedge', 'model'])
-
 /** A counted counter the Owner has not decided on: a candidate, or a confirmed claim disputed since its review. */
 const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')
 
@@ -352,9 +376,7 @@ function Contradiction(props: CardProps) {
   const { t } = useTranslation('saiShell')
   const { c, title } = props
   const { busy, error, act } = useClaimAct(props)
-  // counter_count counts every evidence the store buckets as counter, on either side: a claim's own quote whose
-  // wording a check finds opposite counts too. The other side lists exactly those.
-  const theirs = [...c.support, ...c.counter].filter((e) => e.counted === 'counter')
+  const theirs = countedCounter(c)
   const mine = c.support.filter((e) => e.current && e.quote_check.label === 'SUPPORTED' && e.counted !== 'counter')
   return (
     <div className="claim red" data-testid="v85-contradiction" data-status={c.status}>
@@ -366,7 +388,7 @@ function Contradiction(props: CardProps) {
         <small>{t('library.claim.otherSide')}</small>
         {theirs.map((e) => <div key={e.id}>
           <Evidence e={e} title={title} />
-          {e.set_by && COUNTER_BY.has(e.set_by) && <small data-testid="v85-contradiction-by">{t(`library.claim.counterBy.${e.set_by}`)}</small>}
+          <CounterBy e={e} testId="v85-contradiction-by" />
           {e.ref.context && e.ref.context.replace(e.ref.quote, '').replace(/[\s。．.!?！？]/g, '') && <small data-testid="v85-contradiction-context">{t('library.claim.context', { text: e.ref.context })}</small>}
         </div>)}
       </div>
