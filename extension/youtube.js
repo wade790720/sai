@@ -3,7 +3,7 @@
   if (window.__saiYt) return;
   window.__saiYt = true;
   const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
-  const { videoIdFromUrl, extractPlayerResponse, pickCaptionTrack, json3Url, parseJson3, currentLineIndex, fmtTime, MAX_META_CHARS } =
+  const { videoIdFromUrl, extractPlayerResponse, pickCaptionTrack, json3Url, parseJson3, currentLineIndex, fmtTime } =
     await import(chrome.runtime.getURL('lib/captions.js'));
   const { collapse, MAX_QUOTE } = await import(chrome.runtime.getURL('lib/selector.js'));
 
@@ -41,11 +41,9 @@
   .line.marked .tx { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--hl) 22%, transparent) 62%); }
   .foot { padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: rgba(230,234,236,.45); }
   .foot p { margin: 0 0 8px; }
-  .send-row { display: flex; align-items: center; gap: 10px; }
   .btn { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1px solid color-mix(in srgb, var(--hl) 45%, transparent); background: none; color: var(--ink); }
   .btn:hover { border-color: var(--hl); }
   .btn:disabled { opacity: .5; cursor: default; }
-  .send-state { font-size: 11.5px; }
   .hl { position: absolute; z-index: 2; display: none; align-items: center; gap: 7px; font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px;
     border-radius: 8px; border: 0; background: var(--hl); color: var(--on-hl); cursor: pointer; box-shadow: 0 8px 24px -6px rgba(0,0,0,.7); }
   .hl i { width: 8px; height: 8px; border-radius: 2px; background: var(--on-hl); transform: rotate(45deg); }
@@ -53,7 +51,7 @@
   @media (prefers-reduced-motion: reduce) { .line { transition: none; } }
   `;
 
-  let s = null; // { id, host, root, sheet, list, lines, rows, active, meta, hlBtn, pending }
+  let s = null; // { id, host, root, sheet, list, lines, rows, active, hlBtn, pending }
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -104,17 +102,9 @@
     hlBtn.append(el('i'), document.createTextNode(t('yt_highlight')));
     const foot = el('div', 'foot');
     foot.append(el('p', null, t('yt_selectHint')));
-    const sendRow = el('div', 'send-row');
-    const send = el('button', 'btn', t('yt_send'));
-    send.type = 'button';
-    send.disabled = true;
-    const sendState = el('span', 'send-state', t('yt_storedLocal'));
-    sendState.setAttribute('role', 'status');
-    sendRow.append(send, sendState);
-    foot.append(sendRow);
     sheet.append(head, list, foot, hlBtn);
     root.append(style, sheet);
-    s = { id, host, root, sheet, list, lines: [], rows: [], active: -1, meta: {}, hlBtn, pending: null };
+    s = { id, host, root, sheet, list, lines: [], rows: [], active: -1, hlBtn, pending: null };
 
     list.addEventListener('mouseup', () => setTimeout(onSelect, 0));
     list.addEventListener('click', (e) => {
@@ -124,7 +114,6 @@
     });
     hlBtn.addEventListener('mousedown', (e) => e.preventDefault());
     hlBtn.addEventListener('click', openSticky);
-    send.addEventListener('click', () => sendTranscript(send, sendState));
 
     const column = await waitFor('#secondary');
     if (s?.host !== host) return; // navigated away while waiting
@@ -133,7 +122,7 @@
       host.style.cssText = 'position:fixed;right:16px;top:72px;width:380px;z-index:2000;';
       document.documentElement.append(host);
     }
-    load(id, send);
+    load(id);
   }
 
   function message(text, retry) {
@@ -148,7 +137,7 @@
     s.list.append(m);
   }
 
-  async function load(id, send) {
+  async function load(id) {
     const mine = s;
     const stale = () => s !== mine;
     message(t('yt_loading'));
@@ -157,8 +146,7 @@
       const html = await (await fetch(`/watch?v=${encodeURIComponent(id)}`, { credentials: 'same-origin' })).text();
       if (stale()) return;
       const pr = extractPlayerResponse(html);
-      if (!pr) return message(t('yt_cantRead'), () => load(id, send));
-      s.meta = { title: String(pr.videoDetails?.title || '').slice(0, MAX_META_CHARS), channel: String(pr.videoDetails?.author || '').slice(0, MAX_META_CHARS) };
+      if (!pr) return message(t('yt_cantRead'), () => load(id));
       const track = pickCaptionTrack(pr.captions?.playerCaptionsTracklistRenderer?.captionTracks, navigator.language);
       if (!track) return message(t('yt_noCaptions'));
       const url = json3Url(track.baseUrl);
@@ -166,11 +154,10 @@
       const body = await (await fetch(url, { credentials: 'same-origin' })).text();
       if (stale()) return;
       const lines = body ? parseJson3(JSON.parse(body)) : [];
-      if (!lines.length) return message(t('yt_noText'), () => load(id, send));
+      if (!lines.length) return message(t('yt_noText'), () => load(id));
       render(lines);
-      send.disabled = false;
     } catch {
-      if (!stale()) message(t('yt_loadFailed'), () => load(id, send));
+      if (!stale()) message(t('yt_loadFailed'), () => load(id));
     }
   }
 
@@ -252,20 +239,6 @@
         rows[p.first].querySelector('.pins').append(pin);
       },
     });
-  }
-
-  async function sendTranscript(btn, state) {
-    btn.disabled = true;
-    state.textContent = t('yt_sending');
-    let res;
-    try {
-      res = await chrome.runtime.sendMessage({ type: 'sai:transcript', payload: { video_id: s.id, ...s.meta, lines: s.lines } });
-    } catch {
-      res = { ok: false, message: t('ext_updated') };
-    }
-    state.textContent = res?.ok ? t('yt_sent') : res?.message || t('yt_storeFailed');
-    btn.disabled = false;
-    if (!res?.ok) window.__saiSticky.toast(state.textContent, 'error');
   }
 
   document.addEventListener('yt-navigate-finish', mount);

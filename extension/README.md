@@ -37,7 +37,7 @@ works the same at every address.
 - **YouTube** (`youtube.com/watch`): the **Sai · 逐字稿** (Sai · transcript) panel sits beside the player.
   The current line follows the video. Click a timestamp to seek. Select text in a line, click
   **畫重點** (Highlight), add a note and pick **為什麼重要** (intent), click **存到知識庫** (Save).
-  **把逐字稿送到 Sai** (Send transcript to Sai) stores the timed transcript in your Sai. It is sent only when you click.
+  The transcript itself stays in the browser; Sai keeps only the highlights you save.
 - **Any other page**: select text, then right-click → **用 Sai 畫重點** (Highlight with Sai), or click the toolbar
   button → **替選取的文字畫重點** (Highlight the selected text). A note card opens on the page. Quotes longer than
   500 characters are refused with a message.
@@ -64,8 +64,7 @@ YouTube content script can import them.
 
 - The extension talks only to your Sai (loopback by default, or the one address you set) and, on YouTube watch pages, to
   `www.youtube.com` itself (the watch page and its caption track, as your browser already does).
-- It sends nothing until you act: a highlight is sent when you click **Save**; a transcript is sent
-  when you click **Send transcript to Sai**.
+- It sends nothing until you act: a highlight is sent when you click **Save**. It never sends a whole transcript.
 - Sai stores the short quote, your note, and an anchor (video second, or page URL without its
   `#fragment` plus about 64 characters of context on each side). It never stores the page.
 - The token is stored hashed in Sai and in plain form in this browser's extension storage. The
@@ -90,7 +89,7 @@ node --test extension/test
 ```
 
 `test/lib.test.js` covers the pure logic in `lib/` (TextQuoteSelector, json3 parsing, current-line
-lookup, runtime-address rules, API error mapping, the runtime proof before any token is sent, payload checks). `test/static.test.js` checks the
+lookup, runtime-address rules, API error mapping, the runtime proof before any token is sent, highlight payload checks). `test/static.test.js` checks the
 manifest permissions, that no `eval`/`new Function`/remote script exists, and that shipped code names
 only loopback and youtube.com URLs. `test/i18n.test.js` checks that zh_TW and en have the same keys,
 that every key the code uses exists, that the pairing steps name the labels in `ui/src/locales/*/saiSetup.json`,
@@ -101,8 +100,7 @@ Manual check against a test runtime (never port 8787, which is the real one):
 1. Start a test Sai on another port, for example 9911, and set `http://127.0.0.1:9911` in options.
 2. Pair with a code from that runtime's Settings.
 3. On a YouTube video with captions: the panel loads, the active line follows playback, a
-   timestamp click seeks, a highlight saves (toast "Saved to Sai." and a pin on the line), and
-   **Send transcript to Sai** answers "Sent".
+   timestamp click seeks, and a highlight saves (toast "Saved to Sai." and a pin on the line).
 4. On an article: select a sentence → right-click → Highlight with Sai → Save.
 5. Stop the test runtime and try again: the card stays open and says "Sai isn't running".
 6. Revoke the pairing in Sai Settings and try again: the extension asks you to connect again.

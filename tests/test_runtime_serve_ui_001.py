@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from sai.runtime import server as srv
-from sai.sandbox.launcher import SandboxLauncher
 from tests.test_audit_corr_001 import _serve
 
 pytestmark = pytest.mark.quick
@@ -121,13 +120,6 @@ def test_own_origin_sensitive_get_and_cors(runtime):
     assert status == 200 and headers["Access-Control-Allow-Origin"] == runtime[2]
 
 
-def test_sandbox_parent_origin_propagated(tmp_path, monkeypatch):
-    monkeypatch.setenv("SAI_ALLOWED_ORIGINS", "https://app.example.com")
-    launcher = SandboxLauncher(tmp_path, parent_origins={"http://127.0.0.1:19283", "http://localhost:19283"})
-    origins = set(launcher.env()["SAI_ALLOWED_ORIGINS"].split(","))
-    assert origins == {"https://app.example.com", "http://127.0.0.1:19283", "http://localhost:19283"}
-
-
 def test_static_head_and_get_share_keepalive_socket(runtime):
     conn = http.client.HTTPConnection("127.0.0.1", runtime[0].server_port, timeout=5)
     try:
@@ -170,20 +162,6 @@ def test_sensitive_file_gets_accept_only_same_origin_metadata(runtime, path):
         ({"Origin": runtime[2]}, 404),
     ]:
         assert request(runtime, path, headers=headers)[0] == expected
-
-
-def test_sandbox_launcher_receives_configured_listener_origins(runtime, monkeypatch):
-    captured = {}
-    class FakeLauncher:
-        def __init__(self, root, *, parent_origins):
-            captured["origins"] = parent_origins
-        def status(self):
-            return {"running": False}
-    monkeypatch.setattr("sai.sandbox.launcher.SandboxLauncher", FakeLauncher)
-    monkeypatch.setattr(srv, "_SANDBOX_LAUNCHER", None)
-    assert request(runtime, "/v1/sandbox/status")[0] == 200
-    port = runtime[0].server_port
-    assert captured["origins"] == {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost", "[::1]")}
 
 
 def test_canonical_api_namespace_keeps_existing_resource_decoding(runtime, monkeypatch):

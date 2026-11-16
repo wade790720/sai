@@ -1981,8 +1981,8 @@ class SaiCore:
         """GROWTH-PROVIDER-BIND-001: a chat turn's growth, bound to the provider that answered.
 
         It never crosses providers. An unknown provider (a job or message saved before this
-        ticket) and a mock answer in a run that did not ask for mock (prefer_mock off; the
-        sandbox sets it on) skip growth with a reason and call no provider.
+        ticket) and a mock answer in a run that did not ask for mock (prefer_mock off) skip
+        growth with a reason and call no provider.
         """
         reason = self._unbound_turn(provider)
         if reason:
@@ -2262,22 +2262,15 @@ class SaiCore:
 
     def create_excerpt(self, data: dict[str, Any], *, via_capture: bool = False) -> Any:
         """quote_origin, quote_hash, workspace and confirmation are derived
-        here, never taken from the client. The Sai UI anchors chat messages
-        and in-Sai video transcripts; the paired extension anchors video and
-        web captures (ADR-067)."""
+        here, never taken from the client. The Sai UI anchors chat messages;
+        the paired extension anchors video and web captures (ADR-067)."""
         quote = excerpts_mod.clean_quote(data.get("quote"))
         note = excerpts_mod.clean_note(data.get("note"))
         intent = excerpts_mod.clean_intent(data.get("intent"))
         anchor = excerpts_mod.clean_anchor(data.get("anchor"), quote,
-                                           ("video", "web") if via_capture else ("chat", "video"))
+                                           ("video", "web") if via_capture else ("chat",))
         if anchor["kind"] != "chat":
             origin = excerpts_mod.ANCHOR_ORIGIN[anchor["kind"]]
-            if anchor["kind"] == "video" and not via_capture:
-                stored = self.capture.transcript(self.workspace_id, anchor["source_ref"].removeprefix("youtube:"))
-                if stored is None:
-                    raise ExcerptError("transcript_not_found", 404)
-                if not excerpts_mod.quote_in_transcript(quote, anchor, stored):
-                    raise ExcerptError("quote_not_in_transcript")
         else:
             if self._visible_thread(anchor["thread_id"]) is None:
                 raise ExcerptError("thread_not_found", 404)

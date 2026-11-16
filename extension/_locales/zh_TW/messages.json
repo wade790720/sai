@@ -119,18 +119,6 @@
   "sel_tooLong": {
     "message": "這段文字有 $1 個字元。Sai 的重點最多 $2 個字元。請選短一點的段落。"
   },
-  "cap_badVideoId": {
-    "message": "這個頁面沒有有效的影片 ID。"
-  },
-  "cap_noLines": {
-    "message": "沒有可以送出的逐字稿。"
-  },
-  "cap_tooManyLines": {
-    "message": "這份逐字稿有 $1 行。Sai 最多接受 $2 行。"
-  },
-  "cap_tooBig": {
-    "message": "這份逐字稿超過 400 KB，Sai 無法儲存。"
-  },
   "api_repair": {
     "message": "Sai 不再接受這個連線。請重新連線：先到 Sai「設定」→「瀏覽器擴充功能」按「連線」，再到擴充功能輸入配對碼。"
   },
@@ -254,12 +242,6 @@
   "yt_selectHint": {
     "message": "選取逐字稿的文字，就能在 Sai 畫重點。"
   },
-  "yt_send": {
-    "message": "把逐字稿送到 Sai"
-  },
-  "yt_storedLocal": {
-    "message": "存在這台電腦的 Sai，不會分享出去。"
-  },
   "yt_tryAgain": {
     "message": "再試一次"
   },
@@ -283,14 +265,5 @@
   },
   "yt_playFrom": {
     "message": "從 $1 開始播放"
-  },
-  "yt_sending": {
-    "message": "傳送中…"
-  },
-  "yt_sent": {
-    "message": "已送出，存在這台電腦的 Sai。"
-  },
-  "yt_storeFailed": {
-    "message": "Sai 無法儲存這份逐字稿。"
   }
 }

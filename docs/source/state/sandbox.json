@@ -1,7 +1,5 @@
 {
-  "task": "SAI-V4-PRODUCTION-M7 (ADR-069, decision O)",
-  "status": "IMPLEMENTED + ENGINEERING VERIFIED; UI tour not yet run end to end in a browser (the dev UI points at the Owner's real runtime); ACCEPTANCE; merged to main (PR #12, 40600f4); ACCEPTED 2026-10-25 by Fable on Owner delegation (tests + isolated sandbox): test_sandbox_m7；Fable 的隔離 E2E 多次以 --sandbox 啟動並走完首次設定、首頁、知識、成長、技能、設定。",
-  "what": "separate sandbox runtime (--sandbox, data/sandbox/root, workspace.sandbox, guarded root, no keys, egress blocked, scripted demo provider) started/reset/stopped from the person's runtime; deterministic labelled demo seed; UI sandbox mode with banner, demo-reply label and a 12-step guided tour",
-  "verified": "curl via an isolated person-runtime: start -> seeded data (5 highlights, all intents, video anchor) -> en and zh pricing questions recall the pricing highlight -> key save 403 in the sandbox -> reset -> stop",
-  "review": "security review: no P0; P1 (port identity) + P2 (key form in sandbox, shared browser keys, reset robustness) fixed; egress guard and env allowlist hardened"
+  "task": "SAI-V4-PRODUCTION-M7 (ADR-069, retired by ADR-127)",
+  "status": "REMOVED 2026-11-16 (SAI-449, Owner decision). sai/sandbox/, the --sandbox flag, /v1/sandbox/* and the UI sandbox mode, banner and tour are deleted. A sandbox root left under data/sandbox/ is not deleted.",
+  "replacement": "--mock (fixed free replies) for isolated test runtimes; no scripted demo provider exists"
 }

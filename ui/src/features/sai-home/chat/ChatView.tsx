@@ -8,7 +8,6 @@ import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
 import { useChatHighlights } from '../highlight/useChatHighlights'
 import { useMessageIds } from '../highlight/useMessageIds'
-import { DemoReplyLabel } from '../sandbox/Sandbox'
 import { useToast } from '../shell/Toast'
 import { ThreadList } from './ThreadList'
 import { AnswerShape } from './AnswerShape'
@@ -88,7 +87,6 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                   {sid && hl.pins(sid)}
                   <AnswerShape message={m} onAsk={i === messages.length - 1 && canAskFollowUp(conv) ? (q) => void conv.submit(q) : undefined} />
                   <UsedLine message={m} />
-                  <DemoReplyLabel />
                 </div>
               )
             })}

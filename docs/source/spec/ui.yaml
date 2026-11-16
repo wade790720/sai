@@ -7,16 +7,16 @@ ui:
     and citation contracts; Map helps the person see their own knowledge.
     Map is one of three pages, never the product itself, and does not restore
     the retired Cognitive Map. No prototype data fills empty or failed reads.
-    A temporary explicit legacy entrance keeps existing V4 capabilities usable.
+    There is one interface: the old V4 home and its /legacy entrance are gone (SAI-449).
   routes:
     - /
     - /today
     - /chats
     - /map
   compatibility:
-    root: Ordinary / opens Today; existing feature query links remain usable.
+    root: Ordinary / opens Today. ?thread=<id> opens that conversation, ?highlight=<id> opens that highlight and ?view=knowledge opens the knowledge panel in the workspace; the parameter is then dropped.
     next: /next and /next/* redirect to / while preserving query and hash.
-    legacy: /?legacy=1 and existing feature query links redirect to the stable /legacy host; consuming a query never unmounts the legacy conversation.
+    legacy: /legacy, and links that carry legacy, video, skill, grow or a ?view= other than settings, knowledge or (dev build) docs, redirect to a clean /.
     settings: Provider settings remain reachable from the shell.
     static_fallback: Extensionless non-API paths serve index.html; missing assets return 404.
   stack_current:

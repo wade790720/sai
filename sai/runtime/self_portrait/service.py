@@ -388,8 +388,7 @@ class PortraitService:
             resp = self._call("\n".join(inputs.lines), locale, run_id)
         except Exception as exc:  # noqa: BLE001
             return self._fail(record, generation, "model_failed", type(exc).__name__)
-        scripted = bool((resp.metadata or {}).get("scripted_portrait"))
-        if resp.status == "ok" and resp.mock and not scripted:
+        if resp.status == "ok" and resp.mock:
             # The plain mock echoes its prompt, codes included: that is no model's understanding.
             return "no_model_available"
         tokens_in, tokens_out, _ = normalize_usage(resp.usage)
@@ -405,9 +404,7 @@ class PortraitService:
             return self._fail(record, generation, "invalid_reply", type(exc).__name__)
         if draft is None:
             return self._fail(record, generation, "invalid_reply", "not_json")
-        run = {"run_id": run_id, "route": route, "tokens_in": tokens_in, "tokens_out": tokens_out,
-               # MOCK: the sandbox demo provider's scripted article, not a model's understanding.
-               **({"mock": "sandbox scripted portrait"} if scripted else {})}
+        run = {"run_id": run_id, "route": route, "tokens_in": tokens_in, "tokens_out": tokens_out}
         return self._commit(record, generation, draft, dropped, inputs, parts, locale, run)
 
     def _commit(self, record: dict[str, Any], generation: int, draft: Draft, dropped: int, inputs: Inputs,

@@ -140,18 +140,6 @@ def test_the_second_layer_is_kept_with_the_message_across_a_reload(tmp_path: Pat
     assert reloaded.stats()["skipped_lines"] == 0 and answer.content == resp.text
 
 
-def test_c5_demo_provider_answers_the_librarian_with_scripted_json() -> None:
-    from sai.sandbox.provider import DemoProvider
-
-    rows = [{"id": "S1", "title": "深度工作", "excerpt": "", "kind": "WORKSPACE", "source": None}]
-    out = DemoProvider().generate(librarian.build_prompt("我該怎麼專心", "先關掉通知。再排兩小時。", rows))
-    data = json.loads(out.text)
-    assert out.mock and [r["id"] for r in data["related"]] == ["S1", "S99"]
-    assert data["related"][0]["supports"] == "先關掉通知。"
-    kept, dropped = librarian.parse(out.text, {"S1"})
-    assert [k["id"] for k in kept] == ["S1"] and dropped == 1
-
-
 def test_f3_a_turn_with_an_empty_catalogue_skips_the_librarian(tmp_path: Path) -> None:
     """Architect decision 1: the Librarian runs only when there is a catalogue."""
     fake = LibrarianFake({"related": [{"id": "S1"}]})

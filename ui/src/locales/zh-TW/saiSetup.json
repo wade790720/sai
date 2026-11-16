@@ -187,8 +187,6 @@
     "autoLead": "Sai 判斷問題需要網路上的現況資訊時，會直接搜尋並讀幾個網頁，回答附上來源，不再每次詢問。只送出你的問題，搜尋結果不會保存。",
     "needsSearch": "請先打開網路搜尋。",
     "autoPaused": "已開啟，但暫停中：目前無法網路搜尋。",
-    "video": "影片頁",
-    "videoLead": "在 Sai 裡打開影片時，會連到 YouTube（youtube-nocookie.com）播放。YouTube 會知道影片被播放，Sai 不會送出其他資料。",
     "reflex_jev_shadow": "讓 Jev 對照 Sai 的判斷",
     "reflex_jev_shadowLead": "開啟後，Sai 只把研究時的主張與引文送到 TypeSafe 的 Jev，不送你的訊息。Jev 在旁邊做同樣的判斷，只記錄比對結果。它不會改變 Sai 的回答。本機只存雜湊值，不存原文。",
     "reflex_jev_evidence_formal": "讓 Jev 把研究引用判得更嚴（正式模式）",

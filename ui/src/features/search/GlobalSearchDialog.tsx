@@ -4,8 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
-import { inSandbox } from '../sai-home/sandbox/mode'
-import { excerptSource, videoHref } from '../sai-home/video/model'
 import { DialogShell } from '../../components/layout'
 import './global-search.css'
 
@@ -53,7 +51,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
     // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
     void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => { /* same */ })
-    if (loadDocsIndex && !inSandbox()) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => { /* Offline search still has pages. */ })
+    if (loadDocsIndex) void loadDocsIndex().then((m) => { if (mounted) setDocs({ hits: m.docsHits().map((h) => ({ ...h, kind: 'page' })), hint: m.editorHint() }) }).catch(() => { /* Offline search still has pages. */ })
     return () => {
       mounted = false
       previous?.focus()
@@ -112,11 +110,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     const highlightHits: Hit[] = highlights
       .filter((ex) => ex.quote.toLocaleLowerCase().includes(q) || ex.note.toLocaleLowerCase().includes(q))
       .slice(0, 6)
-      .map((ex): Hit => {
-        // A video highlight opens the in-Sai video page at its second; others open their card.
-        const at = excerptSource(ex)
-        return { key: `highlight:${ex.id}`, label: `“${ex.quote}”`, kind: 'highlight', path: at?.kind === 'video' ? videoHref(at.videoId, at.t) : highlightHref(ex.id) }
-      })
+      .map((ex): Hit => ({ key: `highlight:${ex.id}`, label: `“${ex.quote}”`, kind: 'highlight', path: highlightHref(ex.id) }))
     return [
       ...pages.filter(matches),
       ...(docs?.hits.filter(matches).slice(0, 8) ?? []),

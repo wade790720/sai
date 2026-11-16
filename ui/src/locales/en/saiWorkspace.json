@@ -438,17 +438,10 @@
   "today": {
     "captures_one": "Saved {{count}}",
     "captures_other": "Saved {{count}}",
-    "planConfirmed": "Plan confirmed",
-    "reviewed": "Reviewed",
-    "restDay": "Rest day",
     "noWeek": "Nothing recorded this week yet.",
-    "rest": "Today is a rest day.",
-    "noPlan": "No plan for today yet.",
-    "planInLegacy": "Plan today in the old interface →",
     "candidate": "Candidate",
     "noPending": "No Knowledge is waiting for you.",
     "thisWeek": "This week",
-    "plan": "Today's plan",
     "pending": "Knowledge to confirm"
   },
   "workspace": {
@@ -462,7 +455,6 @@
     "allScreens": "All screens",
     "realAria": "Real data entries",
     "pendingReview": "Waiting for you",
-    "legacy": "Old interface",
     "recent": "Recently visited",
     "historyAria": "Navigation history",
     "back": "Back",

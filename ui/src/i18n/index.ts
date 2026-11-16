@@ -13,11 +13,6 @@ import enSaiChat from '../locales/en/saiChat.json'
 import enSaiSetup from '../locales/en/saiSetup.json'
 import enSaiHighlight from '../locales/en/saiHighlight.json'
 import enSaiKnowledge from '../locales/en/saiKnowledge.json'
-import enSaiDaily from '../locales/en/saiDaily.json'
-import enSaiGrowth from '../locales/en/saiGrowth.json'
-import enSaiVideo from '../locales/en/saiVideo.json'
-import enSaiSkills from '../locales/en/saiSkills.json'
-import enSaiSandbox from '../locales/en/saiSandbox.json'
 import enSaiSelf from '../locales/en/saiSelf.json'
 import enSaiWorkspace from '../locales/en/saiWorkspace.json'
 
@@ -33,11 +28,6 @@ import zhSaiChat from '../locales/zh-TW/saiChat.json'
 import zhSaiSetup from '../locales/zh-TW/saiSetup.json'
 import zhSaiHighlight from '../locales/zh-TW/saiHighlight.json'
 import zhSaiKnowledge from '../locales/zh-TW/saiKnowledge.json'
-import zhSaiDaily from '../locales/zh-TW/saiDaily.json'
-import zhSaiGrowth from '../locales/zh-TW/saiGrowth.json'
-import zhSaiVideo from '../locales/zh-TW/saiVideo.json'
-import zhSaiSkills from '../locales/zh-TW/saiSkills.json'
-import zhSaiSandbox from '../locales/zh-TW/saiSandbox.json'
 import zhSaiSelf from '../locales/zh-TW/saiSelf.json'
 import zhSaiWorkspace from '../locales/zh-TW/saiWorkspace.json'
 
@@ -64,11 +54,6 @@ export const i18nNamespaces = [
   'saiSetup',
   'saiHighlight',
   'saiKnowledge',
-  'saiDaily',
-  'saiGrowth',
-  'saiVideo',
-  'saiSkills',
-  'saiSandbox',
   'saiSelf',
   'saiWorkspace',
 ] as const
@@ -87,11 +72,6 @@ const resources = {
     saiSetup: enSaiSetup,
     saiHighlight: enSaiHighlight,
     saiKnowledge: enSaiKnowledge,
-    saiDaily: enSaiDaily,
-    saiGrowth: enSaiGrowth,
-    saiVideo: enSaiVideo,
-    saiSkills: enSaiSkills,
-    saiSandbox: enSaiSandbox,
     saiSelf: enSaiSelf,
     saiWorkspace: enSaiWorkspace,
   },
@@ -108,11 +88,6 @@ const resources = {
     saiSetup: zhSaiSetup,
     saiHighlight: zhSaiHighlight,
     saiKnowledge: zhSaiKnowledge,
-    saiDaily: zhSaiDaily,
-    saiGrowth: zhSaiGrowth,
-    saiVideo: zhSaiVideo,
-    saiSkills: zhSaiSkills,
-    saiSandbox: zhSaiSandbox,
     saiSelf: zhSaiSelf,
     saiWorkspace: zhSaiWorkspace,
   },

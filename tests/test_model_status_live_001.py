@@ -176,7 +176,6 @@ def test_check_all_endpoint_starts_once(monkeypatch, tmp_path):
     router, _ = _setup(tmp_path, Clock(), {"qwen": Fake("qwen", "a", ["a"], gate=gate)})
     core = SaiCore(router=router, prefer_mock=False, development_mode=True, growth_enabled=False)
     monkeypatch.setattr(server_module, "_CORE", core)
-    monkeypatch.setattr(server_module, "_SANDBOX", False)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"

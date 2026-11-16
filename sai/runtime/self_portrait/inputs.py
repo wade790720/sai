@@ -271,7 +271,7 @@ def input_digest(core: Any, tenant_id: str, parts: dict[str, Any], version: Opti
     return sha({**parts, "failed": Checker(core, tenant_id).failed_keys(version)})
 
 
-#: The first line of every portrait prompt; the sandbox demo provider keys on it.
+#: The first line of every portrait prompt.
 PORTRAIT_PROMPT_HEAD = "PORTRAIT INPUTS\n"
 
 PORTRAIT_SYSTEM = """You write "What Sai knows about you": a short article about one person, for that person.

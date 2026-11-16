@@ -1,11 +1,16 @@
 system:
   name: Sai
-  version: "0.53"
+  version: "0.54"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-16 (SAI-449, ADR-127): version 0.54. One interface: the old V4
+    home and /legacy are removed, with the screens only it had (daily plan and
+    review, profile, video page, skills, growth, V4 tour). Transcript capture is
+    removed from the UI, the runtime and the extension. The sandbox runtime is
+    removed (SPEC sandbox and ADR-069 retired). Stored data is kept.
     2026-11-14 (SAI-368, ADR-108 amended): version 0.53. Hybrid retrieval runs on
     Sai's own OpenAI-compatible embed and rerank server by default
     (Qwen3-Embedding-0.6B at 1024 dimensions, Qwen3-Reranker-0.6B), with no

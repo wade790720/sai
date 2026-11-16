@@ -2,7 +2,7 @@
 import { callVerified, highlightProblem } from './lib/api.js';
 import { DEFAULT_RUNTIME } from './lib/address.js';
 import { buildTextQuoteSelector, pageUrl } from './lib/selector.js';
-import { transcriptProblem, MAX_META_CHARS } from './lib/captions.js';
+import { MAX_META_CHARS } from './lib/captions.js';
 import { t } from './lib/i18n.js';
 
 const NOT_PAIRED = t('bg_notPaired');
@@ -62,18 +62,6 @@ async function handle(msg) {
     const problem = highlightProblem(body);
     if (problem) return { ok: false, message: problem };
     return post('/v1/capture/highlight', body);
-  }
-  if (msg?.type === 'sai:transcript') {
-    const p = msg.payload || {};
-    const body = {
-      video_id: p.video_id,
-      title: String(p.title || '').slice(0, MAX_META_CHARS),
-      channel: String(p.channel || '').slice(0, MAX_META_CHARS),
-      lines: p.lines,
-    };
-    const problem = transcriptProblem(body);
-    if (problem) return { ok: false, message: problem };
-    return post('/v1/capture/transcript', body);
   }
   if (msg?.type === 'sai:capture-active-tab') {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
