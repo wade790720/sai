@@ -164,7 +164,7 @@
   "showcase": {
     "title": "元件展示",
     "lead": "開發模式專用。列出每個共用元件的變化型和狀態。滑過、鍵盤焦點、按下這三個狀態，用滑鼠和 Tab 鍵看。",
-    "lightTheme": "淺色主題",
+    "lightTheme": "淺色",
     "default": "預設",
     "disabled": "停用",
     "on": "開",
