@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
+import { DEV_MODE } from '../../lib/devMode'
 import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
@@ -46,7 +47,6 @@ const TOPICS_PER_DOMAIN = 6
 const TIMELINE_DAYS = 30
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
-const real = () => `<em class="v84r-realchip">${T('chip.real')}</em>`
 
 type Loaded = {
   ix: KnowledgeIndex | null
@@ -86,7 +86,7 @@ function when(iso: string) {
 
 /** The real sections of today's letter, as escaped HTML in the prototype's own classes. */
 function todayHTML(data: Loaded, topics: Set<string>) {
-  const section = (title: string, inner: string) => `<h3 class="sh">${title} ${real()}</h3>${inner}`
+  const section = (title: string, inner: string) => `<h3 class="sh">${title}</h3>${inner}`
   const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
   const failed = `<p class="empty">${T('letter.failed')}</p>`
   // Captures are the only week activity Sai still records; plans and reviews have no screen.
@@ -281,7 +281,7 @@ function Frame() {
     const topics = new Set(stocked.flatMap((d) => d.concepts.flatMap((c) => (c.kind === 'concept' ? [c.id] : []))))
     const now = new Date()
     const adapter: ReplicaAdapter = {
-      dev: import.meta.env.DEV,
+      dev: DEV_MODE,
       text: T,
       get dateline() { return dateline(now) },
       get greeting() { return greetingFor(now.getHours()) },
@@ -453,7 +453,7 @@ function Frame() {
       : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
-        <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><em className="v84r-realchip">{T('chip.real')}</em><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
+        <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => setPanel('settings')} />, selfHost)}
@@ -461,7 +461,7 @@ function Frame() {
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector />
     {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) setPanel('chat') }) }} onKnowledge={() => setPanel('knowledge')} />}
-    {import.meta.env.DEV && <DataVolumeSwitch />}
+    {DEV_MODE && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
 }
 

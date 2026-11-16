@@ -26,6 +26,8 @@ function emptyRoot(together: unknown = { since: null, today: '2026-11-09', conve
     if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
     if (url.includes('/v1/daily')) return json({ plan: null, review: null })
     if (url.includes('/v1/conversations')) return json({ threads: [] })
+    if (url.includes('gdrive')) return json({ connected: false, configured: false, picker_configured: false, imports: [] })
+    if (url.endsWith('/__sai/volume')) return json({ volumes: [['empty', '空'], ['3y', '3 年']], current: 'empty' })
     return json({})
   }))
 }
@@ -81,6 +83,35 @@ describe('SaiWorkspace in a production build', () => {
     expect(since!.textContent).toBe(text ?? '')
     expect(since!.title).toBe(title ?? '')
     expect(since!.hasAttribute('data-mock')).toBe(false)
+
+    await act(async () => { root.unmount() })
+    host.remove()
+  }, 30_000)
+})
+
+describe('developer mode in the workspace', () => {
+  it.each([
+    ['start:prd', (): void => { vi.stubEnv('MODE', 'prd') }, false],
+    ['start:dev', (): void => undefined, true],
+  ] as const)('%s: no 真資料 tag on 今天 or a panel; the 資料量 switch only in developer mode', async (_name, stub, dev) => {
+    stub()
+    emptyRoot()
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+
+    expect(host.querySelector('#doc')?.textContent).not.toContain('真資料')
+    expect(host.querySelector('.v84r-realchip, .v84r-partchip')).toBeNull()
+    expect(host.querySelector('.v84-volumes') !== null).toBe(dev)
+
+    await act(async () => { host.querySelector<HTMLElement>('.v84r-realnav [data-panel="settings"]')?.click() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    const bar = host.querySelector('.v84r-panelbar')
+    expect(bar?.textContent).toContain('設定')
+    expect(bar?.textContent).not.toContain('真資料')
 
     await act(async () => { root.unmount() })
     host.remove()

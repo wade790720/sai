@@ -535,19 +535,15 @@ describe('real data on every screen', () => {
     expect(root.classList.contains('doc') || root.dataset.view === 'doc' || !!root.querySelector('#v85lib, #doc .lib, [data-n="lib"]')).toBe(true)
   })
 
-  it('the screen index marks what this page shows', async () => {
+  it('the screen index lists each page without a data-status tag', async () => {
     start(real)
     await settle()
     ;(root.querySelector('#v84indexOpen') as HTMLElement).click()
     await settle()
     const row = (route: string) => root.querySelector(`#v84indexList [data-v84nav="${route}"]`)?.textContent ?? ''
-    expect(row('doc:letter')).toContain('真資料')
-    expect(row('doc:letter')).not.toContain('部分')
-    expect(row('doc:chats')).toContain('真資料')
-    expect(row('doc:chats')).not.toContain('部分')
-    expect(row('city')).not.toContain('部分')
-    expect(row('doc:lib')).not.toContain('部分')
-    expect(root.querySelector('#v84indexList')?.textContent).toContain('部分真資料')
+    expect(row('doc:letter')).toContain('今天的信')
+    expect(row('doc:chats')).toContain('對話列表')
+    expect(root.querySelector('#v84indexList')?.textContent).not.toContain('真資料')
     expect(root.querySelector('#v84index')?.textContent).not.toContain('MOCK')
     expect(row('topic:r_0')).toBe('')
     expect(root.querySelector('#v84indexList [data-v84nav="day1"]')).toBeNull()
@@ -821,5 +817,31 @@ describe('週回顧 appears after a finished week', () => {
     start({ dev: false, weekly: loads(emptyWeek) })
     await settle()
     expect(entries().side.hidden).toBe(true)
+  })
+})
+
+describe('developer information', () => {
+  // The sidebar group label stays until the navigation ticket renames it; nothing else says 真資料.
+  const userText = () => visibleText(root, `${OFF_SCREEN}, .v84r-navh`).join('\n')
+
+  it.each([['production', false], ['developer', true]])('%s mode: no 真資料 tag or version anywhere; status notes only in developer mode', async (_mode, dev) => {
+    const h = start({ dev })
+    await settle()
+    for (const route of ['doc:letter', 'doc:chats', 'city', 'district:none', 'topic:none', 'doc:lib']) {
+      await h.go(route)
+      await settle()
+      expect(userText(), route).not.toContain('真資料')
+      expect(root.querySelector('.v84r-realchip, .v84r-partchip'), route).toBeNull()
+    }
+    await h.go('city')
+    await settle()
+    expect(root.querySelector('#mapside .v84r-status, #stage .v84r-status') !== null).toBe(dev)
+
+    root.querySelector<HTMLElement>('#v84indexOpen')?.click()
+    await settle()
+    const drawer = root.querySelector('#v84index')?.textContent ?? ''
+    expect(drawer).not.toMatch(/v8\.|V8\.4|SAI INTELLIGENCE|真資料/)
+    expect(root.querySelectorAll('#v84index .v84r-status')).toHaveLength(dev ? 1 : 0)
+    expect(root.querySelector('#v84index [data-v84nav="panel:settings"]')?.textContent).toContain('設定')
   })
 })

@@ -2,10 +2,11 @@ import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SearchShortcut } from './features/search/SearchShortcut'
+import { DEV_MODE } from './lib/devMode'
 
 const SaiWorkspace = lazy(() => import('./features/v84/SaiWorkspace').then((m) => ({ default: m.SaiWorkspace })))
 // DEV-DOCS-PORTAL-001: a static condition, so a production build drops the portal and its chunk.
-const StandaloneDevDocs = import.meta.env.DEV
+const StandaloneDevDocs = DEV_MODE
   ? lazy(() => import('./features/dev-docs/StandaloneDevDocs').then((m) => ({ default: m.StandaloneDevDocs })))
   : null
 

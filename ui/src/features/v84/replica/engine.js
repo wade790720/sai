@@ -20,7 +20,7 @@ const __ac=new AbortController();let __dead=false;
 const __on=(t,ty,fn,o)=>t.addEventListener(ty,fn,Object.assign(typeof o==='boolean'?{capture:o}:(o||{}),{signal:__ac.signal}));
 const __raf=f=>__dead?0:requestAnimationFrame(f);
 const RID={};
-const T=(k,v)=>ADAPT.text(k,v),REAL=()=>`<em class="v84r-realchip">${T('chip.real')}</em>`;
+const T=(k,v)=>ADAPT.text(k,v);
 /* A node is [key, label, n, refined id, concept id, note]: a concept (opens its page) or a refined document (opens it in the
    Library). A concept placed in two regions is drawn in each; the copy in its home region keeps the plain key (else the first
    copy drawn), so a route by concept id opens it where it lives. */
@@ -46,23 +46,21 @@ function __applyReal(DIST,mk){
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,i,homed));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
-function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')} ${REAL()}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
-function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})} ${REAL()}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
+function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
+function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
 <section class="sec" data-n="srcs"><h3>${T('topic.basis')}</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">'+T('topic.noSources')+'</li>'}</ul></section>
 ${__realTopicShelves(c)}`}
 /* Versions and claims belong to a library topic (ADR-112), so a concept links to the topics its sources sit on. */
 function __realTopicShelves(c){const S=c.shelves;return `<section class="sec" data-n="vers"><h3>${T('topic.versions')}</h3>${S===null?'<p class="why">'+T('topic.libraryLoading')+'</p>':S.length?`<p class="why">${T('topic.versionsOn')}</p><ul class="srcs">${S.map(s=>`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`).join('')}</ul>`:'<p class="why">'+T('topic.noShelf')+'</p>'}</section>`}
-function __mapStatus(){return `<p class="v84r-status">${REAL()} 區域名稱、來源數、待提煉、概念與提煉稿、概念之間的連結、區域之間的連線、未知的邊界、新進來源、你這一側、軌道距離（關係深度）、地形。</p>`}
+// What the map draws from real data is a note for developers, so it shows in developer mode only.
+function __mapStatus(){return ADAPT.dev?`<p class="v84r-status">${T('map.status')}</p>`:''}
 /* v8.5 library: the engine owns navigation, routes and breadcrumbs; the five screens are React,
    mounted into #v85lib through ADAPT.library. Ids are already URL-safe keys made on the React side. */
 const LIBDOCS=new Set(['lib','shelf','src','intake','reorg','refined']);
 const LIB={T:null,S:null,D:null,R:null};
 function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R})}
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;LIB.R=null;await openDoc('shelf')}else if(k==='src'){LIB.S=id;LIB.R=null;await openDoc('src')}else if(k==='refined'){LIB.R=id;await openDoc('refined')}else{LIB.D=id||null;LIB.R=null;await openDoc('lib')}}
-const __ST={real:['chip.real','v84r-realchip'],part:['chip.partial','v84r-partchip']};
-const __st=s=>s&&__ST[s]?`<em class="${__ST[s][1]}">${T(__ST[s][0])}</em>`:'';
-function __statusSummary(){const c={real:0,part:0};v84Pages().forEach(s=>s.rows.forEach(r=>c[r[3]]++));return `<p class="v84r-summary">${__st('real')} ${T('index.count',{count:c.real})}  ${__st('part')} ${T('index.count',{count:c.part})}</p>`}
 
 const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>"};
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
@@ -281,7 +279,7 @@ const NOTES={
  letter:()=>[],
  review:()=>wkNotes(),
  self:()=>[]};
-function topicNotes(){return TOP[FT]?.cid?[{f:'srcs',h:T('note.topicReal')}]:[]}
+function topicNotes(){return TOP[FT]?.cid?[{f:'srcs',h:T('note.topicSources')}]:[]}
 function renderNotes(w){const T=w==='topic',a=T?$('#tdoc'):$('#doc'),m=T?$('#tmargin'):$('#margin');
  const list=T?topicNotes():NOTES[DOC]();
  $$('.note',m).forEach(x=>x.remove());
@@ -295,7 +293,7 @@ function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMo
 
 /* ───────── 概念頁 ───────── */
 function topicHTML(){const t=TOP[FT],d=D(t.d);if(t.cid){const c=ADAPT.concept(t.cid);if(c)return __realTopic(c,d)}
- return `<div class="over">${T('topic.overEmpty')} ${d.real?REAL():''}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
+ return `<div class="over">${T('topic.overEmpty')}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
 function renderMini(){const t=TOP[FT],d=D(t.d),list=DIST;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const q of list){x0=Math.min(x0,q.x-q.r);y0=Math.min(y0,q.y-q.r);x1=Math.max(x1,q.x+q.r);y1=Math.max(y1,q.y+q.r)}
  const p=30,sw=(x1-x0)/260;
@@ -472,7 +470,7 @@ ${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P
 function topicBlocks(d){
  const row=t=>`<li data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></li>`;
  const cs=d.topics.filter(t=>!t[3]),rs=d.topics.filter(t=>t[3]);
- return `<h4>${T('map.conceptsHeading')} ${REAL()}</h4>${cs.length?`<ul class="rec">${cs.map(row).join('')}</ul>`:`<p class="empty">${T('map.noConcepts')}</p>`}${rs.length?`<h4>${T('map.refinedHeading')}</h4><ul class="rec">${rs.map(row).join('')}</ul>`:''}`}
+ return `<h4>${T('map.conceptsHeading')}</h4>${cs.length?`<ul class="rec">${cs.map(row).join('')}</ul>`:`<p class="empty">${T('map.noConcepts')}</p>`}${rs.length?`<h4>${T('map.refinedHeading')}</h4><ul class="rec">${rs.map(row).join('')}</ul>`:''}`}
 /* One link: its type, status and basis. A link the person has not confirmed can be rejected; the rejection goes to the relation candidate. */
 function linkSide(k){const end=(id,label,region)=>{const c=ADAPT.concept(id),r=D(RID[region]);return `<li><b>${esc(label)}</b><span>${r?esc(r.l):''}</span></li>${c&&c.description?`<li class="expl">${esc(c.description)}</li>`:''}`};
  return `<small class="over">${T('link.over')}</small><h2>${esc(k.fromLabel)} → ${esc(k.toLabel)}</h2>
@@ -1082,17 +1080,18 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='district'||kind==='topic')await go('city');
 }
 const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:review'||wkShown())}));
+// A row's third field names a status note (index.row.<key>.status) that shows in developer mode only.
 const V84PAGES=[
- {title:'library',rows:[['doc:lib','lib','8.5','real'],['doc:intake','intake','8.5','real'],['doc:reorg','reorg','8.5','real']]},
- {title:'real',rows:[['panel:knowledge','knowledge','8.4','real'],['panel:settings','settings','8.4','real']]},
- {title:'daily',rows:[['doc:letter','letter','8.1','real'],['doc:chats','chats','8.3','real'],['doc:review','review','8.6','real'],['doc:self','self','8.1','real']]},
- {title:'map',rows:[['city','city','8.1','real'],['district:'+(FD||'none'),'district','8.1','part'],['topic:'+(FT||'none'),'topic','8.1','real']]},
- {title:'tour',rows:[['tour:first','tour','8.4','real']]}
+ {title:'library',rows:[['doc:lib','lib'],['doc:intake','intake'],['doc:reorg','reorg']]},
+ {title:'panels',rows:[['panel:knowledge','knowledge'],['panel:settings','settings']]},
+ {title:'daily',rows:[['doc:letter','letter'],['doc:chats','chats'],['doc:review','review'],['doc:self','self']]},
+ {title:'map',rows:[['city','city'],['district:'+(FD||'none'),'district',true],['topic:'+(FT||'none'),'topic']]},
+ {title:'tour',rows:[['tour:first','tour']]}
 ];
 function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true')}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
- $('#v84indexList').innerHTML=__statusSummary()+v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,ver,st],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')} · v${ver}</small>${__st(st)}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
+ $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,status],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small>${status&&ADAPT.dev?`<small class="v84r-status">${T('index.row.'+key+'.status')}</small>`:''}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
 function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
  try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();

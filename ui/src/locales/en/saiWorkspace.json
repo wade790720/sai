@@ -1,8 +1,4 @@
 {
-  "chip": {
-    "real": "Real data",
-    "partial": "Partly real data"
-  },
   "map": {
     "noConcepts": "(no concepts yet)",
     "bridgeMore_one": "{{name}} and {{count}} shared",
@@ -82,7 +78,8 @@
     "linksAll_one": "All {{count}}",
     "linksAll_other": "All {{count}}",
     "linksDrawn_one": "{{count}} link, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
-    "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses."
+    "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
+    "status": "This map is drawn from your data: region names, source counts, waiting to refine, concepts and refined documents, links between concepts, connections between regions, unknown edges, new sources, your side, orbit distance (relationship depth), terrain."
   },
   "chats": {
     "yours": "Your conversations",
@@ -113,10 +110,9 @@
     "zoomOut": "− Zoom out"
   },
   "index": {
-    "count": "{{count}}",
     "section": {
-      "library": "Archive (new in 8.5)",
-      "real": "Connected to real data",
+      "library": "Archive",
+      "panels": "Knowledge and settings",
       "daily": "Daily use and conversations",
       "map": "Knowledge and the star map",
       "tour": "First use and the tour"
@@ -144,11 +140,11 @@
       },
       "letter": {
         "title": "Today's letter",
-        "desc": "The date, greeting, this week's activity, numbers, letter content, and questions are all real data"
+        "desc": "The date, greeting, this week's activity, numbers, letter content, and questions"
       },
       "chats": {
         "title": "Conversation list",
-        "desc": "Your conversations, source shares, and follow-ups are all real data"
+        "desc": "Your conversations, source shares, and follow-ups"
       },
       "review": {
         "title": "Weekly review",
@@ -160,15 +156,16 @@
       },
       "city": {
         "title": "Full star map",
-        "desc": "Regions, concepts, links, the timeline, unreached places, orbit distance and terrain are all real data"
+        "desc": "Regions, concepts, links, the timeline, unreached places, orbit distance and terrain"
       },
       "district": {
         "title": "Region page",
-        "desc": "Growth, goals, unsettled items, and links are real data. Automation only saves your choice and does not act yet"
+        "desc": "Growth, goals, unsettled items, and links",
+        "status": "Partly connected: automation only saves your choice and does not act yet"
       },
       "topic": {
         "title": "Concept page",
-        "desc": "Description and sources are real data; claims link to the archive's region page"
+        "desc": "Description and sources; claims link to the archive's region page"
       },
       "tour": {
         "title": "First tour",
@@ -180,7 +177,6 @@
     "aria": "Sai full screen guide",
     "lead": "Start from any page and explore Sai along clear paths.",
     "closeAria": "Close the screen index",
-    "foot": "Every screen shows real data · Screens marked partly real say what is not connected yet",
     "esc": "Esc to close"
   },
   "docName": {
@@ -270,7 +266,7 @@
     "i_scan": "This scan has no text layer. Reading it needs OCR, which you can turn on in Settings later.",
     "lgrowc": "This is the only step that sends content off this computer, so I always ask first. Activating without growing Knowledge is fine too.",
     "ljob": "Organizing is an authorized job. It goes only to the service named above and never makes more model calls than the consent stated. Each finished batch lists its suggestions; only what you accept moves.",
-    "topicReal": "<b>Real data</b>  The description and sources come from your Knowledge. Claims are on the archive's region page."
+    "topicSources": "The description and sources come from your Knowledge. Claims are on the archive's region page."
   },
   "growth": {
     "unread": "Could not read the daily records, so you cannot look back for now.",
@@ -461,7 +457,8 @@
     "backTitle": "Back (Alt + ←)",
     "forward": "Forward",
     "forwardTitle": "Forward (Alt + →)",
-    "ladderAria": "Current location and path"
+    "ladderAria": "Current location and path",
+    "realGroup": "Real data"
   },
   "tools": {
     "helpTitle": "Colors, settings, and keyboard (?)",

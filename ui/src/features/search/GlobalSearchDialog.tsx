@@ -5,6 +5,7 @@ import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeU
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
 import { DialogShell } from '../../components/layout'
+import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
 type Kind = 'page' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
@@ -12,7 +13,7 @@ type Hit = { key: string; label: string; kind: Kind; path: string; source?: stri
 
 // DEV-DOCS-PORTAL-001: docs pages and headings join the Page group in a dev build only (a static condition).
 // UIUX-FIX-COPY-001: page hits use the dock's names (one name per page).
-const loadDocsIndex = import.meta.env.DEV ? () => import('../dev-docs/docsIndex') : null
+const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null
 
 /** Opens an editor link the way a click on an <a> would, so it can be observed (and stopped) like any link click. */
 function openLink(href: string) {
@@ -85,7 +86,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       { key: 'home', label: t('saiShell:nav.home'), kind: 'page', path: '/' },
       { key: 'knowledge', label: t('saiShell:nav.knowledge'), kind: 'page', path: `${HOME_NEXT_PATH}?view=knowledge` },
       // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
-      ...(import.meta.env.DEV ? [{ key: 'docs', label: t('saiShell:nav.docs'), kind: 'page' as const, path: '/docs' }] : []),
+      ...(DEV_MODE ? [{ key: 'docs', label: t('saiShell:nav.docs'), kind: 'page' as const, path: '/docs' }] : []),
     ]
     const q = trimmed.toLocaleLowerCase()
     if (!q) return pages
