@@ -12,8 +12,12 @@ those apart. Short Chinese questions are left to semantic recall, a later ticket
    main and must keep passing when semantic recall lands.
 2. Known gap: related pairs that are not recalled today. Strict xfail, so the
    change that fixes one must update it.
-3. One three-character word is one term: its two overlapping bigrams
-   no longer pass MIN_SCORE alone; two independent shared words still recall.
+3. One word is one term: the overlapping bigrams of a three- or
+   four-character word or idiom no longer pass MIN_SCORE alone, in any
+   alignment. A question that holds a concept's whole four-character name
+   keeps two terms; two independent shared words still recall.
+4. Never above main: the new count is never higher than main's chain count,
+   also for names that repeat a bigram (哈哈哈哈).
 
 Synthetic isolated stores only. No model calls.
 """
@@ -170,6 +174,13 @@ UNRELATED_BUT_RECALLED_ON_MAIN = {
     "r5 為什麼為什麼": ("為什麼為什麼", ("為什麼要問五次", "x")),
     # the question splits the word differently than the concept does
     "r6 知道 then 不知道": ("知道嗎？我不知道", ("不知道的知識", "x")),
+    # a four-character word or idiom inside a longer concept name is one term
+    "w1 亂七八糟": ("房間亂七八糟", ("亂七八糟定律", "x")),
+    "w2 不好意思": ("不好意思，打擾了", ("不好意思的心理", "x")),
+    # the concept text also splits the word in another alignment
+    "a1 不知道 in the description": ("知道嗎？我不知道", ("不知道的知識", "知道自己不知道")),
+    "a2 這麼辦 / 怎麼樣": ("就這麼辦吧，怎麼樣", ("怎麼辦清單", "那就這麼辦，怎麼樣都行")),
+    "a3 什麼 / 為什麼": ("什麼？為什麼", ("為什麼要問五次", "問什麼都可以，為什麼")),
 }
 
 
@@ -192,3 +203,79 @@ TWO_INDEPENDENT_TERMS = {
 def test_two_independent_shared_terms_still_recall(tmp_path: Path, case: str) -> None:
     question, concept = TWO_INDEPENDENT_TERMS[case]
     assert _recall(tmp_path, question, [concept]) == [concept[0]]
+
+
+# ------------------------------------------------------------ 4. never above main's rule
+
+def _main_rule(question: str, shared: set[str]) -> int:
+    """Main's chain count before SAI-455, kept here to prove the new rule only tightens."""
+    from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, _split_runs
+    from sai.text_fold import fold_script
+
+    bigrams = {t for t in shared if len(t) == 2 and all(_SPACELESS_SCRIPT.match(c) for c in t)}
+    counted: set[str] = set()
+    for word in _WORD_RE.findall(fold_script(question)):
+        for run, spaceless in _split_runs(word):
+            i = 0
+            while spaceless and i < len(run) - 1:
+                if run[i : i + 2] in bigrams:
+                    counted.add(run[i : i + 2])
+                    i += 2
+                else:
+                    i += 1
+    return len(shared - bigrams) + len(counted)
+
+
+def _scores(question: str, title: str, description: str) -> tuple[int, int]:
+    from sai.runtime.candidate_recall import _shared_terms
+    from sai.runtime.lexical_bridge import scoring_tokens
+
+    body = f"{title} {description}"
+    shared = scoring_tokens(question) & scoring_tokens(body)
+    new = _shared_terms(question, body, [title], shared)
+    old = min(_main_rule(question, shared), _main_rule(body, shared))
+    assert new <= len(shared)
+    return new, old
+
+
+@pytest.mark.parametrize("name", ["哈哈哈哈", "哈哈哈哈哈好", "呵呵呵呵呵呵"])
+def test_a_repeated_bigram_name_scores_no_higher_than_main(name: str) -> None:
+    new, old = _scores(name, name, "x")
+    assert new <= old
+
+
+def test_random_names_with_repeated_bigrams_never_score_above_main() -> None:
+    import random
+
+    rng = random.Random(455)
+    alphabet = "哈呵時間管理知道不好"
+    for _ in range(3000):
+        name = "".join(rng.choice(alphabet[: rng.randint(2, 10)]) for _ in range(rng.randint(2, 8)))
+        pad = ["".join(rng.choice(alphabet) for _ in range(rng.randint(0, 3))) for _ in range(2)]
+        question = pad[0] + name + pad[1]
+        description = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 6)))
+        new, old = _scores(question, name, description)
+        assert new <= old, (question, name, description)
+
+
+# ------------------------------------------------------------ 5. a name the tokenizer splits
+
+@pytest.mark.parametrize("name", ["ド・モルガンの法則", "ル・コルビュジエ"])
+def test_a_name_with_a_non_word_character_does_not_break_recall(tmp_path: Path, name: str) -> None:
+    assert _recall(tmp_path, f"{name}とは", [(name, "x")]) == [name]
+
+
+def test_any_spaceless_character_at_any_position_never_raises() -> None:
+    from sai.runtime.candidate_recall import _shared_terms
+    from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, scoring_tokens
+
+    # Every character _SPACELESS_SCRIPT accepts (all inside U+3000..U+9FFF), at
+    # each position of a short name, through the shared-token step that
+    # retrieve_candidates runs.
+    chars = [chr(c) for c in range(0x3000, 0xA000) if _SPACELESS_SCRIPT.match(chr(c))]
+    assert "・" in chars and "゠" in chars
+    for ch in chars:
+        for i in range(4):
+            name = "時間管理"[:i] + ch + "時間管理"[i + 1 :]
+            question, body = f"{name}とは", f"{name} x"
+            _shared_terms(question, body, [name], scoring_tokens(question) & scoring_tokens(body))
