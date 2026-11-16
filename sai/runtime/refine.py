@@ -1136,13 +1136,25 @@ def _mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
 
 
 def _write_as_is(library: Any, source_id: str, content_hash: Any, segments: list[Any]) -> dict[str, Any]:
+    result = _as_is_result(source_id, content_hash, segments)
+    return _append_as_is(library, result) if result["ok"] else result
+
+
+def _append_as_is(library: Any, result: dict[str, Any]) -> dict[str, Any]:
+    _append(library, {"type": "result", "source_id": result["source_id"], "content_hash": result["content_hash"],
+                      "pipeline": PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})
+    return {**result, "stale": False, "stale_reason": None}
+
+
+def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dict[str, Any]:
+    """The 不需提煉 draft of these segments, not yet saved. Reads and writes nothing."""
     by_seg = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
     assembled = _assemble([], as_is_sections(segments), by_seg, source_id)
     if not assembled["sections"]:
         return {"ok": False, "error": "no_text", "source_id": source_id}
     src = structure.structure_counts(segments)
     units = [u for s in assembled["sections"] for b in s["blocks"] for u in _units(b)]
-    result = {
+    return {
         "v": 2,
         "id": _new_id(source_id, f"{content_hash}\n{AS_IS}"),  # never the id of a model draft
         "sources": [{"id": source_id, "content_hash": content_hash}],
@@ -1175,9 +1187,6 @@ def _write_as_is(library: Any, source_id: str, content_hash: Any, segments: list
                    "omitted": len(assembled["omitted"]), "carried": 0, "insufficient": 0},
         "calls": [],
     }
-    _append(library, {"type": "result", "source_id": source_id, "content_hash": content_hash,
-                      "pipeline": PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})
-    return {**result, "stale": False, "stale_reason": None}
 
 
 def mark_many(library: Any, source_ids: list[str]) -> dict[str, Any]:
@@ -1209,27 +1218,38 @@ def _keep_clear_sources(library: Any, source_ids: list[str]) -> list[dict[str, A
 
     This is how a newly imported source, and one skipped before the gate saved drafts, counts as refined without
     anyone opening 提煉. A source with any row (a draft, a failed try, a deleted draft) is left alone, so an undo
-    stays undone. Rows are only appended. Returns the rows as they are after the pass."""
+    stays undone. Rows are only appended. Returns the rows as they are after the pass.
+
+    Segments are read and judged outside _MARK_LOCK: on the first count after a start that is every new source,
+    seconds on a large library, and a 不需提煉 click or a paid draft must not wait for it. The lock is held only to
+    read the rows again and append for the sources that are still untouched."""
     store = str(store_file(library))
-    with _MARK_LOCK:  # rows are read under the lock, so no draft (and so no undo of it) is written in between
-        rows = _rows(library)
-        touched = {str(r.get("source_id") or "") for r in rows}
-        made = 0
-        for sid in dict.fromkeys(source_ids):
-            if sid in touched:
-                continue
-            content_hash = library.content_hash(sid)  # cheap: no page is built
-            key = (store, sid, str(content_hash))
-            if key in _GATE_CHECKED:
-                continue
-            # ponytail: the not-clear answer lives in memory only, so each runtime start reads every such source's
-            # segments once more; store it if a large library makes the first count slow.
-            segments = list(library.segments(sid)) if content_hash is not None else []
-            if segments and structure.has_clear_structure(segments)                     and _write_as_is(library, sid, content_hash, segments).get("ok"):
-                made += 1
-            else:
-                _GATE_CHECKED.add(key)
-        return _rows(library) if made else rows
+    rows = _rows(library)
+    touched = {str(r.get("source_id") or "") for r in rows}
+    drafts: list[dict[str, Any]] = []
+    for sid in dict.fromkeys(source_ids):
+        if sid in touched:
+            continue
+        content_hash = library.content_hash(sid)  # cheap: no page is built
+        key = (store, sid, str(content_hash))
+        if key in _GATE_CHECKED:
+            continue
+        # ponytail: the not-clear answer lives in memory only, so each runtime start reads every such source's
+        # segments once more (outside the lock); store it if a large library makes the first count slow.
+        segments = list(library.segments(sid)) if content_hash is not None else []
+        draft = _as_is_result(sid, content_hash, segments) if segments and structure.has_clear_structure(segments)             else None
+        if draft is not None and draft["ok"]:
+            drafts.append(draft)
+        else:
+            _GATE_CHECKED.add(key)
+    if not drafts:
+        return rows
+    with _MARK_LOCK:  # rows are read again under the lock, so a draft (or an undo of it) written meanwhile wins
+        touched = {str(r.get("source_id") or "") for r in _rows(library)}
+        for draft in drafts:
+            if draft["source_id"] not in touched:
+                _append_as_is(library, draft)
+        return _rows(library)
 
 
 def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
