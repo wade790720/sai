@@ -95,6 +95,13 @@ const COUNTER_BY = new Set(['numbers', 'negation', 'direction', 'unit', 'conditi
  * wording a check finds opposite counts too. */
 const countedCounter = (c: TopicClaim) => [...c.support, ...c.counter].filter((e) => e.counted === 'counter')
 
+/** counter_count counts each source once (independence_key), so the counter side groups quotes by source. */
+function bySource(list: ClaimEvidenceView[]): ClaimEvidenceView[][] {
+  const groups = new Map<string, ClaimEvidenceView[]>()
+  for (const e of list) groups.set(e.ref.independence_key, [...(groups.get(e.ref.independence_key) ?? []), e])
+  return [...groups.values()]
+}
+
 function CounterBy({ e, testId }: { e: ClaimEvidenceView; testId: string }) {
   const { t } = useTranslation('saiShell')
   return e.set_by && COUNTER_BY.has(e.set_by) ? <small data-testid={testId}>{t(`library.claim.counterBy.${e.set_by}`)}</small> : null
@@ -165,7 +172,7 @@ function ClaimCard(props: CardProps) {
   const { busy, error, act: send } = useClaimAct(props)
   const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
-  // The sides follow the counts above: 反例 n lists exactly the n evidences counted as counter, whichever list holds them.
+  // The sides follow the counts above: 反例 n lists exactly the n sources counted as counter, whichever list holds them.
   const counter = countedCounter(c)
   const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
   return (
@@ -199,9 +206,11 @@ function ClaimCard(props: CardProps) {
         <small>{t('library.claim.sideSupport')}</small>
         {notCounter.length ? notCounter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
         <small>{t('library.claim.sideCounter')}</small>
-        {counter.length ? counter.map((e) => <div key={e.id}>
-          <Evidence e={e} title={title} />
-          <CounterBy e={e} testId="v85-claim-counter-by" />
+        {counter.length ? bySource(counter).map((g) => <div key={g[0].ref.independence_key} data-testid="v85-claim-counter-source">
+          {g.map((e) => <div key={e.id}>
+            <Evidence e={e} title={title} />
+            <CounterBy e={e} testId="v85-claim-counter-by" />
+          </div>)}
         </div>) : <p>{t('library.claim.none')}</p>}
         {c.version > 1 && <History id={c.id} />}
       </div>}
@@ -359,7 +368,6 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     </div>
   )
 }
-
 
 /** A counted counter the Owner has not decided on: a candidate, or a confirmed claim disputed since its review. */
 const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')

@@ -184,6 +184,21 @@ describe('claims', () => {
     expect(plain.querySelector('.lwhy')!.textContent!.split('反例這一側')[1]).toContain('沒有。')
   })
 
+  it('groups counted counters from one source into one row, so the rows on the counter side equal 反例 n', async () => {
+    const ref = (quote: string) => ({ source_id: 'c', segment_id: null, quote, independence_key: 'c', source_rev: null, origin: 'contradiction' })
+    const one = ev({ id: 'e7', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'negation', ref: ref('成本沒有降低') })
+    const two = ev({ id: 'e8', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'model', ref: ref('成本反而上升') })
+    stub([], { claims: [claim({ counter: [one, two], counter_count: 1 })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const card = el.querySelector('[data-testid="v85-claim"]')!
+    expect(card.querySelector('[data-testid="v85-claim-counter"]')?.textContent).toBe('反例 1')
+    await click([...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    const rows = card.querySelectorAll('[data-testid="v85-claim-counter-source"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].textContent).toContain('「成本沒有降低」')
+    expect(rows[0].textContent).toContain('「成本反而上升」')
+  })
+
   it('shows 待複核 with the reason beside evidence and still shows the counts', async () => {
     const reasons = [
       ['not_latest', '不是修訂鏈上的最新版'],
