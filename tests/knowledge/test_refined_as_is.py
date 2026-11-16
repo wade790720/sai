@@ -207,6 +207,51 @@ def test_a_code_fence_closes_only_on_a_fence_as_long():
     assert blocks[0]["text"] == "````\na\n```\nb\n````" and blocks[1]["kind"] == "list"
 
 
+def test_structure_counts_reads_lists_and_tables_as_the_as_is_blocks_do():
+    text = "```\n- not an item\n| a | b |\n|---|---|\n```\n- a\n- b\n\n1. one\n\n- c\n\n| x |\n|---|\n| 1 |"
+    seg = {"id": "s", "text": text, "heading": None, "page": None}
+    got = structure.structure_counts([seg])
+    blocks = refine._as_is_blocks(seg)
+    lists = [b for b in blocks if b["kind"] == "list"]
+    assert (got["lists"], got["list_items"], got["tables"], got["table_rows"]) == (3, 4, 1, 2)
+    assert got["lists"] == len(lists) and got["list_items"] == sum(len(b["items"]) for b in lists)
+    assert got["tables"] == sum(b["kind"] == "table" for b in blocks)
+
+
+def test_structure_counts_carries_a_loose_list_across_segments_by_the_same_rule():
+    def count(*texts: str) -> tuple[int, int]:
+        got = structure.structure_counts([{"text": t, "heading": "h"} for t in texts])
+        return got["lists"], got["list_items"]
+
+    assert count("- a", "- b", "- c") == (1, 3)
+    assert count("- a", "1. b") == (2, 2)
+    assert count("1. a", "   - x", "2. b") == (1, 3)
+    assert count("- a", "```\n- x\n```", "- b") == (2, 2)
+
+
+def test_a_kind_change_at_a_deeper_indent_stays_in_the_parent_list():
+    text = "1. a\n   - x\n   1. y\n2. b"
+    assert structure.run_spans(text) == [("list", 0, 4)]
+    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks] == [(True, ["a\n- x\n1. y", "b"])]
+
+
+def test_a_line_opening_with_an_inline_triple_backtick_span_is_no_fence():
+    text = "```x``` here\n- a"
+    assert structure.run_spans(text) == [("list", 1, 2)]
+    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    assert [b["kind"] for b in blocks] == ["paragraph", "list"]
+    assert structure.run_spans("```py\n- a\n```") == [("code", 0, 3)]
+
+
+def test_a_less_indented_item_of_the_other_kind_starts_a_new_list():
+    text = "intro\n  1. a\n- b"
+    assert structure.run_spans(text) == [("list", 1, 2), ("list", 2, 3)]
+    blocks = refine._as_is_blocks({"id": "s", "text": text, "heading": None, "page": None})
+    assert [(b["ordered"], [i["text"] for i in b["items"]]) for b in blocks if b["kind"] == "list"] == [
+        (True, ["a"]), (False, ["b"])]
+
+
 def test_mark_many_marks_a_region_and_the_to_refine_count_drops(tmp_path: Path):
     library, _service, sid = _source(tmp_path, SHORT)
     group = {"sources": [{"id": sid}]}

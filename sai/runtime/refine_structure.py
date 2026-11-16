@@ -4,10 +4,10 @@ Counts come from the stored segments (what Sai keeps), not from the original fil
 
 - headings: segments carry the nearest markdown heading in `heading`; the level (# count) is not stored.
   A heading counts once per change of `heading` along the segment order.
-- list items and lists: lines in segment text that start with -, *, +, •, "1." / "1)" / "1、".
-  A list is a run of such lines with no other non-empty line between them.
-- tables: a run of 2 or more lines starting with | that holds a separator row (|---|).
-  Rows are the lines of that run minus the separator.
+- list items, lists and tables: the list and table runs of `run_spans`, the same runs the as-is draft is cut
+  into. Lines inside a code fence count as nothing. A list that ends a segment goes on in the next segment under
+  the same heading when that segment opens with an item that would join it (a loose list).
+- table rows: the lines of a table run minus the separator.
 
 The refine gate (`skipped`) runs before any model call. `runs` gives the list and table runs of one segment, so
 refine can carry a list or table the model dropped into the draft as a copy.
@@ -19,7 +19,7 @@ import re
 from typing import Any
 
 LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")  # group 1: the number of a numbered item
-CODE_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+CODE_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")  # a backtick in the rest of the line makes an inline span
 TABLE_LINE = re.compile(r"^\s*\|")
 TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
@@ -45,7 +45,7 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
     body_chars leaves out heading-only segments (their text is the heading itself)."""
     headings = lists = items = tables = rows = chars = body = 0
     last_heading: Any = None
-    in_list = False  # carried across segments: a loose list (blank line between items) is one list
+    open_list: str | None = None  # first item of the list that ended the last segment, while it may go on
     for seg in segments:
         text = str(_field(seg, "text") or "")
         heading = _field(seg, "heading")
@@ -54,28 +54,37 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
             body += len(text)
         if heading and heading != last_heading:
             headings += 1
-            in_list = False
+            open_list = None
         last_heading = heading
-        run: list[str] = []
-        for line in text.split("\n") + [""]:
-            if TABLE_LINE.match(line):
-                run.append(line)
-                in_list = False
-                continue
-            if run:
-                if len(run) >= 2 and any(TABLE_SEP.match(r) for r in run):
-                    tables += 1
-                    rows += sum(1 for r in run if not TABLE_SEP.match(r))
-                run = []
-            if LIST_ITEM.match(line):
-                items += 1
-                if not in_list:
-                    lists += 1
-                in_list = True
-            elif line.strip():
-                in_list = False
+        lines = text.split("\n")
+        filled = [i for i, line in enumerate(lines) if line.strip()]
+        if not filled:
+            continue
+        spans = run_spans(text)
+        goes_on = False  # the segment's first list continues open_list
+        for kind, first, end in spans:
+            if kind == "table":
+                tables += 1
+                rows += sum(1 for line in lines[first:end] if not TABLE_SEP.match(line))
+            elif kind == "list":
+                items += sum(1 for line in lines[first:end] if LIST_ITEM.match(line))
+                goes_on = open_list is not None and first == filled[0] and not _starts_list(open_list, lines[first])
+                lists += not goes_on
+        tail = spans[-1] if spans and spans[-1][0] == "list" and spans[-1][2] - 1 == filled[-1] else None
+        open_list = None if tail is None else open_list if goes_on and tail[1] == filled[0] else lines[tail[1]]
     return {"chars": chars, "body_chars": body, "segments": len(segments), "headings": headings, "lists": lists,
             "list_items": items, "tables": tables, "table_rows": rows}
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _starts_list(first: str, line: str) -> bool:
+    """True when item `line` starts a new list after the list whose first item is `first`: a numbered item after a
+    bulleted one (or the reverse) at the first item's indentation or less. A deeper item is nested and stays."""
+    a, b = LIST_ITEM.match(first), LIST_ITEM.match(line)
+    return _indent(line) <= _indent(first) and bool(a and a.group(1)) != bool(b and b.group(1))
 
 
 def run_spans(text: str) -> list[tuple[str, int, int]]:
@@ -86,8 +95,9 @@ def run_spans(text: str) -> list[tuple[str, int, int]]:
 
     Lines inside a code fence are code, never a list or table. Otherwise the reading of structure_counts: a table is
     2 or more | lines holding a separator row; a list is a run of list-item lines with no other non-empty line
-    between them (blank lines do not break it), and a numbered item after a bulleted one (or the reverse) at the same
-    indentation starts a new list; a deeper item is nested and stays in the list. A fence closes only on a fence of
+    between them (blank lines do not break it), and a numbered item after a bulleted one (or the reverse) at the
+    indentation of the list's first item or less starts a new list; a deeper item is nested and stays in the list.
+    A line whose ``` is followed by another backtick is an inline span, not a fence. A fence closes only on a fence of
     the same character at least as long as the opening one. | lines that make no table are no run."""
     lines = text.split("\n")
     out: list[tuple[str, int, int]] = []
@@ -126,10 +136,7 @@ def run_spans(text: str) -> list[tuple[str, int, int]]:
             close_table()
         item = LIST_ITEM.match(line)
         if item:
-            indent = len(line) - len(line.lstrip())
-            peer = next((m for m in (LIST_ITEM.match(lines[r]) for r in reversed(items))
-                         if len(m.string) - len(m.string.lstrip()) == indent), None)
-            if peer and bool(peer.group(1)) != bool(item.group(1)):
+            if items and _starts_list(lines[items[0]], line):
                 close_items()
             items.append(i)
         elif line.strip():
