@@ -56,6 +56,9 @@ _REDACT_ENV_NAMES = (
     "TAVILY_API_KEY",
     "BRAVE_SEARCH_API_KEY",
     "TYPESAFE_API_KEY",
+    "GEMINI_API_KEY",
+    "YOUTUBE_API_KEY",
+    "NOTION_TOKEN",
 )
 
 
@@ -163,12 +166,12 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
     if path.is_file():
         lines = path.read_text(encoding="utf-8").splitlines()
 
-    key_eq = f"{env_name}="
+    # Every spelling python-dotenv reads as this key; otherwise a revoked key comes back on the next load.
+    key_line = re.compile(rf"\s*(?:export\s+)?{env_name}\s*=")
     replaced = False
     new_lines: list[str] = []
     for line in lines:
-        stripped = line.strip()
-        if stripped.startswith(key_eq) or stripped.startswith(f"export {key_eq}"):
+        if key_line.match(line):
             if value is not None:
                 new_lines.append(f"{env_name}={value}")
             replaced = True
