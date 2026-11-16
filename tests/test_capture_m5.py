@@ -1,5 +1,5 @@
 """SAI-V4-PRODUCTION-M5 (ADR-067): capture surface — pairing, capture token,
-video/web Excerpt anchors and person-sent transcripts."""
+video/web Excerpt anchors. Transcript capture was removed; old transcript files stay on disk unread."""
 
 from __future__ import annotations
 
@@ -23,8 +23,6 @@ UI = "http://localhost:5173"
 EXT = "chrome-extension://" + "a" * 32
 OTHER_EXT = "chrome-extension://" + "b" * 32
 VID = "dQw4w9WgXcQ"
-LINES = [{"t": 0, "text": "welcome back"}, {"t": 12.5, "text": "compound interest rewards"},
-         {"t": 15, "text": "patient investors over decades"}, {"t": 300, "text": "thanks for watching"}]
 
 
 def _req(method: str, url: str, body: Optional[dict] = None, origin: Optional[str] = UI,
@@ -156,7 +154,6 @@ def test_token_with_wrong_origin_and_on_other_routes(served):
     assert _req("POST", f"{base}/v1/context", {"category": "GOAL", "title": "x", "content": "x"},
                 origin=EXT, token=token)[0] == 403
     assert _req("DELETE", f"{base}/v1/capture/pair", origin=EXT, token=token)[0] == 403
-    assert _req("GET", f"{base}/v1/capture/transcripts/{VID}", origin=EXT, token=token)[0] == 403
     assert _req("POST", f"{base}/v1/capture/pair", origin=EXT, token=token)[0] == 403
     assert core.excerpts.stats()["active"] == 0
 
@@ -213,54 +210,26 @@ def test_capture_highlight_video_shape(served):
         assert _req("POST", f"{base}/v1/capture/highlight", _video(**bad), origin=EXT, token=token)[0] == 400
 
 
-def test_ui_video_highlight_needs_the_stored_transcript_with_the_quote(served):
-    core, base = served
-    assert _req("POST", f"{base}/v1/highlights", _video()) == (404, {"ok": False, "error": "transcript_not_found"})
-    core.capture.save_transcript(core.workspace_id, {"video_id": VID, "title": "T", "channel": "C", "lines": LINES})
-    status, body = _req("POST", f"{base}/v1/highlights", _video())
-    assert status == 201 and body["excerpt"]["quote_origin"] == "TRANSCRIPT", body
-    assert _req("POST", f"{base}/v1/highlights", _video(quote="not said here"))[1]["error"] == "quote_not_in_transcript"
-    # said in the video, but far from t_start
-    assert _req("POST", f"{base}/v1/highlights", _video(quote="thanks for watching"))[1]["error"] == \
-        "quote_not_in_transcript"
-
-
-def test_transcript_store_get_delete_and_bounds(served, tmp_path):
+def test_transcript_routes_are_gone_and_old_files_stay(served, tmp_path):
     core, base = served
     token = _pair(base)
-    url = f"{base}/v1/capture/transcript"
-    body = {"video_id": VID, "title": "Money", "channel": "Chan", "lines": LINES}
-    status, out = _req("POST", url, body, origin=EXT, token=token)
-    assert status == 201 and out["transcript"]["lines"] == 4 and out["transcript"]["authority"] == "UNOFFICIAL"
-    status, got = _req("GET", f"{base}/v1/capture/transcripts/{VID}")
-    rec = got["transcript"]
-    assert rec["claimed_origin"] == "youtube_caption_track_via_extension" and rec["workspace"] == core.workspace_id
-    assert rec["lines"] == LINES and rec["received_at"]
-    assert (tmp_path / "capture" / "transcripts" / f"{VID}.json").exists()
-    for bad, err in [({"video_id": "../../etc"}, "invalid_video_id"), ({"lines": []}, "lines_required"),
-                     ({"lines": [{"t": 5, "text": "a"}, {"t": 4, "text": "b"}]}, "invalid_line_time"),
-                     ({"lines": [{"t": -1, "text": "a"}]}, "invalid_line_time"),
-                     ({"lines": [{"t": 1, "text": "x" * 501}]}, "invalid_line_text"),
-                     ({"lines": [{"t": i, "text": ""} for i in range(4001)]}, "too_many_lines"),
-                     ({"title": "t" * 201}, "invalid_title")]:
-        assert _req("POST", url, {**body, **bad}, origin=EXT, token=token) == (400, {"ok": False, "error": err})
-    big = {**body, "lines": [{"t": i, "text": "字" * 140} for i in range(1200)]}  # ~500 KB in UTF-8
-    assert _req("POST", url, big, origin=EXT, token=token)[0] == 413
-    assert _req("POST", url, body, origin=OTHER_EXT, token=token)[0] == 403
-    assert _req("GET", f"{base}/v1/capture/transcripts/{VID}", origin="https://evil.example")[0] == 403
-    assert _req("DELETE", f"{base}/v1/capture/transcripts/{VID}") == (200, {"ok": True, "deleted": VID})
+    old = tmp_path / "capture" / "transcripts" / f"{VID}.json"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text(json.dumps({core.workspace_id: {"video_id": VID, "lines": []}}), "utf-8")
+    body = {"video_id": VID, "lines": [{"t": 0, "text": "hi"}]}
+    # No capture route by that name: the extension origin is refused like on any other non-capture route.
+    assert _req("POST", f"{base}/v1/capture/transcript", body, origin=EXT, token=token)[0] == 403
+    assert _req("POST", f"{base}/v1/capture/transcript", body)[0] == 404
     assert _req("GET", f"{base}/v1/capture/transcripts/{VID}")[0] == 404
     assert _req("DELETE", f"{base}/v1/capture/transcripts/{VID}")[0] == 404
-    assert not (tmp_path / "capture" / "transcripts" / f"{VID}.json").exists()
+    assert json.loads(old.read_text("utf-8")) == {core.workspace_id: {"video_id": VID, "lines": []}}  # kept, not rewritten
+    # The Sai UI anchors chat only; a video highlight comes from the paired extension.
+    assert _req("POST", f"{base}/v1/highlights", _video())[0] == 400
+    assert _req("POST", f"{base}/v1/capture/highlight", _video(), origin=EXT, token=token)[0] == 201
 
 
 def test_workspace_isolation(tmp_path):
     shared = CaptureStore(persist_dir=tmp_path / "capture")
-    shared.save_transcript("ws.a", {"video_id": VID, "lines": LINES})
-    assert shared.transcript("ws.b", VID) is None and shared.transcript("ws.a", VID)["workspace"] == "ws.a"
-    shared.save_transcript("ws.b", {"video_id": VID, "lines": LINES[:1]})
-    assert len(shared.transcript("ws.a", VID)["lines"]) == 4  # not overwritten by the other Workspace
-    assert shared.delete_transcript("ws.b", VID) and shared.transcript("ws.a", VID) is not None
     code = shared.new_code("ws.a")["code"]
     with pytest.raises(capture_mod.CaptureError):
         shared.complete("ws.b", code, EXT)

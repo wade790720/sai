@@ -11,7 +11,7 @@ import {
 import { useToast } from '../shell/Toast'
 import { ConceptPicker } from './ConceptPicker'
 import { useHighlights } from './HighlightStore'
-import { excerptSource, fmtTime, textFragmentUrl } from '../video/model'
+import { excerptSource, fmtTime, textFragmentUrl, youtubeWatchUrl } from '../video/model'
 import { filedAs, saveErrorKey } from './model'
 
 const INTENTS: ExcerptIntent[] = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY']
@@ -319,8 +319,10 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
     await fn()
     setBusy(false)
   }
-  const open = canOpen && !deleted && src && (src.kind === 'web'
-    ? <a className="primary" href={textFragmentUrl(src.url, src.exact)} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</a>
+  // A video highlight opens on YouTube at its second; Sai has no video page.
+  const external = src?.kind === 'web' ? textFragmentUrl(src.url, src.exact) : src?.kind === 'video' ? youtubeWatchUrl(src.videoId, src.t) : null
+  const open = canOpen && !deleted && src && (external
+    ? <a className="primary" href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</a>
     : <button type="button" className="primary" onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</button>)
 
   return (

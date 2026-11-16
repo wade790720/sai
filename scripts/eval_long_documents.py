@@ -11,7 +11,7 @@ branch is not on main); they are skipped when the benchmark is absent. L001 is a
 --spawn reruns this script in a child process with SAI_ROOT set to a new temporary folder (a copy of
 config/, an empty data/), SAI_REQUIRE_ISOLATED_ROOT=1 and every *_API_KEY removed, then only
 GROQ_API_KEY and DASHSCOPE_API_KEY added from --env-file. Keys are never written to a file or printed.
-Not --sandbox: the sandbox drops every key and blocks the network (ADR-069). No server, no port.
+No server, no port.
 """
 
 from __future__ import annotations

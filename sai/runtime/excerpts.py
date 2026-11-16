@@ -193,17 +193,6 @@ def clean_anchor(value: Any, quote: str, kinds: tuple[str, ...] = ("chat",)) -> 
             "start": start, "end": end, "quote_hash": quote_hash(quote)}
 
 
-def quote_in_transcript(quote: str, anchor: dict[str, Any], transcript: Optional[dict[str, Any]]) -> bool:
-    """The quote occurs (collapsed) in the transcript lines near t_start:
-    from 30 s before t_start to 60 s after t_end (or t_start)."""
-    if not transcript:
-        return False
-    low, high = anchor["t_start"] - 30, anchor.get("t_end", anchor["t_start"]) + 60
-    text = collapse(" ".join(ln["text"] for ln in transcript.get("lines", []) if low <= ln["t"] <= high))
-    needle = collapse(quote)
-    return bool(needle) and needle in text
-
-
 def source_fields(e: "Excerpt") -> dict[str, Any]:
     """Where an Excerpt points, for citations and excerpts_used."""
     a = e.anchor

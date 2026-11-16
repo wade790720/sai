@@ -187,8 +187,6 @@
     "autoLead": "When Sai judges that a question needs current facts from the web, it searches and reads a few pages without asking each time, and the answer cites them. It sends only your question. Search results are not saved.",
     "needsSearch": "Turn on web search first.",
     "autoPaused": "On, but paused: web search is not available now.",
-    "video": "Video page",
-    "videoLead": "Opening a video in Sai connects to YouTube (youtube-nocookie.com) to play it. YouTube sees that the video is played. Nothing else from Sai is sent.",
     "reflex_jev_shadow": "Let Jev check Sai's decisions",
     "reflex_jev_shadowLead": "When on, Sai sends only the claims and quotes from research to TypeSafe's Jev. Your messages are never sent. Jev makes the same decision on the side and only the comparison is logged. It never changes Sai's answer. Only a hash is kept on this computer, never the text.",
     "reflex_jev_evidence_formal": "Let Jev make research citations stricter (formal mode)",

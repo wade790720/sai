@@ -4,7 +4,7 @@
 # Change a section in its file. A new section is a new file plus a line here.
 # Bumping the version: spec/system.yaml system.version and system_version below.
 _index: 'DOCS-CONTEXT-BUDGET-001 (ADR-093): SPEC split into one file per top-level key'
-system_version: '0.53'
+system_version: '0.54'
 sections:
 - spec/system.yaml
 - spec/desktop.yaml
@@ -67,7 +67,6 @@ sections:
 - spec/capture_surface.yaml
 - spec/growth_loop.yaml
 - spec/skills.yaml
-- spec/sandbox.yaml
 - spec/self_document.yaml
 - spec/answer_then_relate.yaml
 - spec/test_data_cleanup.yaml
@@ -97,3 +96,4 @@ retired:
 - {"key": "core_modules", "title": "The list of v0.1 core modules", "retired_on": "2026-11-01", "replaced_by": "nothing"}
 - {"key": "memory", "title": "The list of memory types: working, episodic, semantic, procedural, personal model", "retired_on": "2026-11-01", "replaced_by": "nothing"}
 - {"key": "topics", "title": "Topic registry (topics.jsonl)", "retired_on": "2026-11-13", "replaced_by": "ADR-126 regions; claims derive region_ids (SPEC claims)"}
+- {"key": "sandbox", "title": "Sandbox runtime (removed)", "retired_on": "2026-11-16", "replaced_by": "ADR-127 (SAI-449)"}

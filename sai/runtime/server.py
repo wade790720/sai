@@ -48,7 +48,7 @@ from sai.models.routing import ModelRouter
 from sai.models.secrets import scrub_secrets
 from sai.cognition.candidates import RevisionConflict
 from sai.cognition.growth_engine import GrowthOutcome
-from sai.runtime.capture import EXTENSION_ORIGIN, MAX_TRANSCRIPT_BYTES, CaptureError
+from sai.runtime.capture import EXTENSION_ORIGIN, CaptureError
 from sai.runtime.core import SaiCore, research_summary
 from sai.runtime.excerpts import ExcerptError
 from sai.runtime.daily import DailyError
@@ -104,10 +104,6 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
-#: ADR-069: True in a `--sandbox` process (demo provider, workspace.sandbox, no keys).
-_SANDBOX = False
-_SANDBOX_LAUNCHER: Optional[Any] = None  # the person's runtime only; built on first use
-_SANDBOX_NONCE = ""  # a sandbox process: the launcher's secret, proves this listener is its child
 _GDRIVE_OAUTH: Optional[Any] = None  # LIVING-002B: one DriveOAuth per process, built on first use
 
 
@@ -190,23 +186,18 @@ def _build_core(prefer_mock: bool) -> SaiCore:
     post-key-save rebuild used to each carry a copy, and the copies drifted:
     provider settings were wired into one and not the other."""
     pub = get_default_publisher(persist=True)
-    if _SANDBOX:
-        from sai.sandbox.provider import demo_router
-
-        router, prefer_mock = demo_router(), True  # ADR-069: scripted replies, no model call
-    else:
-        # The live runtime is the one router that reads and writes the
-        # person's provider settings and usage ledger; every other router
-        # (tests, CLI) keeps them in memory.
-        workspace_id = _active_workspace_id()
-        router = ModelRouter(
-            settings=provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=workspace_id),
-            usage=usage.UsageLedger(usage.default_path(), workspace_id=workspace_id),
-            # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
-            # restart, so the model picker can say which ones work.
-            health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
-            calls=call_log.CallLog(call_log.default_path(), workspace_id=workspace_id),
-        )
+    # The live runtime is the one router that reads and writes the
+    # person's provider settings and usage ledger; every other router
+    # (tests, CLI) keeps them in memory.
+    workspace_id = _active_workspace_id()
+    router = ModelRouter(
+        settings=provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=workspace_id),
+        usage=usage.UsageLedger(usage.default_path(), workspace_id=workspace_id),
+        # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
+        # restart, so the model picker can say which ones work.
+        health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
+        calls=call_log.CallLog(call_log.default_path(), workspace_id=workspace_id),
+    )
     return SaiCore(
         router=router,
         prefer_mock=prefer_mock,
@@ -798,7 +789,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/settings/reflex", "/v1/research/cancel",
          "/v1/providers/chain",
          "/v1/settings/research-search", "/v1/highlights", "/v1/highlights/suggest", "/v1/sources/read",
-         "/v1/capture/pair/complete", "/v1/capture/highlight", "/v1/capture/transcript",
+         "/v1/capture/pair/complete", "/v1/capture/highlight",
          "/v1/skills", "/v1/skills/import", "/v1/skills/draft", "/v1/about-you/note", "/v1/about-you/settings"}
     )
     #: ADR-068: a 2 MB skill package arrives base64-encoded inside JSON.
@@ -814,7 +805,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self.headers,
                 self.connection,
                 max_bytes=(limits.import_body_bytes if path in self._SMALL_BODY
-                           else MAX_TRANSCRIPT_BYTES if path == "/v1/capture/transcript"
                            else self._SKILL_IMPORT_BODY_BYTES if path == "/v1/skills/import"
                            else limits.json_body_bytes),
                 deadline_s=limits.body_read_timeout_s,
@@ -1744,57 +1734,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     # Personal Context. This is not auth; it is an origin boundary.
     _SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
 
-    def _sandbox_route(self, method: str, path: str) -> None:
-        """ADR-069: the person's runtime starts, resets and stops the sandbox
-        process. Writes only from the Sai UI origin (explicit person action)."""
-        global _SANDBOX_LAUNCHER
-        from sai.sandbox.launcher import SandboxError, SandboxLauncher
-
-        action = path[len("/v1/sandbox/"):]
-        if _SANDBOX and (method, action) == ("GET", "identity"):
-            from sai.sandbox import CHALLENGE, WORKSPACE_ID, identity_proof, instance_id
-
-            # Never the nonce: only HMAC(nonce, challenge), so an answer cannot be replayed by another listener.
-            challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
-            if challenge is not None and not CHALLENGE.fullmatch(challenge):
-                self._json(400, {"ok": False, "error": "invalid_challenge"})
-                return
-            body = {"ok": True, "sandbox": True, "workspace_id": WORKSPACE_ID, "pid": os.getpid(),
-                    "instance_id": instance_id(_SANDBOX_NONCE)}
-            if challenge is not None:
-                body["proof"] = identity_proof(_SANDBOX_NONCE, challenge)
-            self._json(200, body)
-            return
-        if _SANDBOX or (method, action) not in {("GET", "status"), ("POST", "start"), ("POST", "reset"),
-                                                ("POST", "stop")}:
-            self._json(404, {"ok": False, "error": "not_found"})
-            return
-        if method == "POST" and not self._ui_request_allowed():
-            self._json(403, {"ok": False, "error": "forbidden_origin"})
-            return
-        if _SANDBOX_LAUNCHER is None:
-            from sai.paths import get_sai_root
-
-            _SANDBOX_LAUNCHER = SandboxLauncher(
-                get_sai_root(),
-                parent_origins=_runtime_ui_origins(self.server.server_address[1]),
-            )
-        try:
-            self._json(200, {"ok": True, **getattr(_SANDBOX_LAUNCHER, action)()})
-        except SandboxError as err:
-            self._json(err.status, {"ok": False, "error": err.code})
-        except OSError:
-            self._json(500, {"ok": False, "error": f"sandbox_{action}_failed"})
-
     def _gdrive_route(self, method: str, path: str, qs: dict[str, list[str]], data: dict[str, Any]) -> None:
         """LIVING-002B (ADR-072): Google Drive connect / pick / import / disconnect.
         An import stages only; Knowledge waits for the person's Activate."""
         from sai.connectors.gdrive import DriveError
         from sai.knowledge.ingestion.pipeline import IngestionError
 
-        if _SANDBOX:  # ADR-069: the sandbox holds no credentials of the person's
-            self._json(403, {"ok": False, "error": "sandbox"})
-            return
         oauth = _gdrive_oauth()
         core = get_core()
         sub = path[len("/v1/connectors/gdrive/"):]
@@ -1930,7 +1875,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(201, {"ok": True, "token": new_token, "workspace_label": ws}, scrub=False)
             return
 
-        if path in ("/v1/capture/highlight", "/v1/capture/transcript") or (
+        if path == "/v1/capture/highlight" or (
                 path == "/v1/capture/status" and token is not None):
             refused = store.check(ws, token, origin)
             if refused is not None:
@@ -1947,20 +1892,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if data is None:
                 return
             self._capture_cors = True
-            if path == "/v1/capture/highlight":
-                self._excerpt_write(201, lambda: core.create_excerpt(data, via_capture=True))
-                return
-            try:
-                rec = store.save_transcript(ws, data)
-            except CaptureError as err:
-                self._json(err.status, {"ok": False, "error": err.code})
-                return
-            except PersistenceError as err:
-                self._json(500, {"ok": False, "error": str(err), "durable": False})
-                return
-            self._json(201, {"ok": True, "transcript": {
-                "video_id": rec["video_id"], "lines": len(rec["lines"]), "authority": rec["authority"],
-                "received_at": rec["received_at"]}})
+            self._excerpt_write(201, lambda: core.create_excerpt(data, via_capture=True))
             return
 
         if not self._ui_request_allowed():
@@ -1983,25 +1915,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             pair = store.pairing(ws)
             extra = {"extension_origin": pair["extension_origin"], "paired_at": pair["created_at"]} if pair else {}
             self._json(200, {"ok": True, "paired": pair is not None, **extra})
-            return
-        if path.startswith("/v1/capture/transcripts/") and method in ("GET", "DELETE"):
-            video_id = path[len("/v1/capture/transcripts/"):]
-            if method == "GET":
-                rec = store.transcript(ws, video_id)
-                if rec is None:
-                    self._json(404, {"ok": False, "error": "not_found"})
-                else:
-                    self._json(200, {"ok": True, "transcript": rec})
-                return
-            try:
-                gone = store.delete_transcript(ws, video_id)
-            except PersistenceError as err:
-                self._json(500, {"ok": False, "error": str(err), "durable": False})
-                return
-            if gone:
-                self._json(200, {"ok": True, "deleted": video_id})
-            else:
-                self._json(404, {"ok": False, "error": "not_found"})
             return
         self._json(404, {"ok": False, "error": "not_found"})
 
@@ -2034,9 +1947,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._write_ui(response)
             return
         qs = parse_qs(parsed.query)
-        if path.startswith("/v1/sandbox/"):
-            self._sandbox_route("GET", path)
-            return
         if path.startswith("/v1/connectors/gdrive/"):
             self._gdrive_route("GET", path, qs, {})
             return
@@ -2795,9 +2705,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         data = self._read_json(path)
         if data is None:
             return
-        if path.startswith("/v1/sandbox/"):
-            self._sandbox_route("POST", path)
-            return
         if path.startswith("/v1/connectors/gdrive/"):
             self._gdrive_route("POST", path, {}, data)
             return
@@ -2935,7 +2842,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/providers/check-all":
             # Each time the UI opens: start one background round, answer at once.
-            started = False if _SANDBOX else _model_sweep(core.router).start()
+            started = _model_sweep(core.router).start()
             self._json(200, {"ok": True, "started": started, **scrub_secrets(control_view(core.router))})
             return
 
@@ -3673,10 +3580,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "job": requeued.to_summary_dict()})
             return
 
-        if path in ("/v1/providers/keys", "/providers/keys") and _SANDBOX:
-            self._json(403, {"ok": False, "error": "sandbox_has_no_provider_keys"})
-            return
-
         if path in ("/v1/providers/keys", "/providers/keys"):
             # Accept { openai, anthropic, kimi, groq } or env-name keys.
             # A newline in a value is a second env line; reject it before reload.
@@ -4115,11 +4018,6 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
     _CORE = _build_core(prefer_mock)
-    if _SANDBOX:
-        from sai.paths import get_sai_root
-        from sai.sandbox.seed import ensure_seeded
-
-        ensure_seeded(_CORE, get_sai_root())  # before the first request is served
     # WORLD-001E.2: runs the crash-recovery pass (any job left RUNNING by a
     # previous process becomes PENDING again) before this process accepts
     # its first request, then starts polling. See get_core()'s matching
@@ -4127,7 +4025,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     # _CORE directly rather than through get_core()).
     _CORE.cognition_worker.start()
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
-    if not _SANDBOX and _CORE.router.config.get("startup_check", True) is not False:
+    if _CORE.router.config.get("startup_check", True) is not False:
         # Background, after the port is bound: startup never waits on a model call.
         _model_sweep(_CORE.router).start()
     print(f"Sai Core runtime listening on http://{host}:{port}")
@@ -4169,41 +4067,10 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
         httpd.server_close()
 
 
-def _enter_sandbox_mode() -> None:
-    """ADR-069: before any store is opened. Refuses a root that is or holds
-    the person's data, drops every key, cuts network egress."""
-    global _SANDBOX, _SANDBOX_NONCE
-    from sai.models import secrets
-    from sai.sandbox import WORKSPACE_ID, assert_sandbox_root, install_egress_guard, scrub_env
-    from sai.sandbox.seed import prepare_root
-
-    root = assert_sandbox_root(os.environ.get("SAI_ROOT"))
-    _SANDBOX_NONCE = os.environ.pop("SAI_SANDBOX_NONCE", "")
-    for name in set(os.environ) - set(scrub_env(os.environ)):
-        del os.environ[name]
-    os.environ["SAI_WORKSPACE_ID"] = WORKSPACE_ID
-    os.environ["SAI_PREFER_MOCK"] = "1"
-    secrets.reset_dotenv_cache_for_tests()
-    install_egress_guard()
-    prepare_root(Path(root))
-    if os.environ.get("SAI_SANDBOX_PARENT_PID", "").isdigit():
-        import threading
-
-        from sai.sandbox import wait_for_process_exit
-
-        # Not a stdin-pipe watch: on Windows a pending stdin read blocks every subprocess call (git) in this process.
-        parent = int(os.environ["SAI_SANDBOX_PARENT_PID"])
-        threading.Thread(target=lambda: (wait_for_process_exit(parent), os._exit(0)), daemon=True).start()
-    _SANDBOX = True
-
-
 def main(argv: list[str] | None = None) -> int:
     from sai.paths import assert_isolated_root
 
-    if "--sandbox" in (sys.argv[1:] if argv is None else argv):
-        _enter_sandbox_mode()  # replaces TEST-ISOLATION-002: the sandbox root lives under data/sandbox/
-    else:
-        assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
+    assert_isolated_root()  # TEST-ISOLATION-002: before any store is opened
     parser = argparse.ArgumentParser(description="Sai Core local runtime HTTP seam")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
@@ -4217,8 +4084,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Prefer cloud providers first (default behavior)",
     )
-    parser.add_argument("--sandbox", action="store_true",
-                        help="ADR-069: demo runtime (workspace.sandbox, scripted replies, no keys, no network)")
     args = parser.parse_args(argv)
     # Default: live providers; --mock forces mock preference
     prefer_mock = bool(args.mock) and not args.live_prefer

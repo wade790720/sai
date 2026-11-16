@@ -1,7 +1,5 @@
 // YouTube caption helpers (pure, no chrome.*, no DOM).
 import { t } from './i18n.js';
-export const MAX_LINES = 4000;
-export const MAX_BYTES = 400 * 1024;
 export const MAX_LINE_CHARS = 500;
 export const MAX_META_CHARS = 200;
 
@@ -81,13 +79,4 @@ export function fmtTime(s) {
   s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-}
-
-// null when the transcript fits Sai's bounds, else a sentence for the person.
-export function transcriptProblem(payload) {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(payload?.video_id || '')) return t('cap_badVideoId');
-  if (!Array.isArray(payload.lines) || !payload.lines.length) return t('cap_noLines');
-  if (payload.lines.length > MAX_LINES) return t('cap_tooManyLines', payload.lines.length, MAX_LINES);
-  if (new TextEncoder().encode(JSON.stringify(payload)).length > MAX_BYTES) return t('cap_tooBig');
-  return null;
 }

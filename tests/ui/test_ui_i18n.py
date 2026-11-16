@@ -145,7 +145,7 @@ def test_relation_enum_keys_remain_canonical():
 def test_lazy_routes_preserved():
     app = APP.read_text(encoding="utf-8")
     assert "lazy(() =>" in app
-    assert "SaiHomeNext" in app
+    assert "SaiWorkspace" in app and "SaiHomeNext" not in app
     assert "LegacyNextRedirect" in app
     assert "DocsRoutes" not in app
     assert "KnowledgeUniverseApp" not in app

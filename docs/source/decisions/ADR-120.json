@@ -10,7 +10,7 @@
   "consequences": [
     "SPEC 0.45: new section self_portrait; self_document loses its flag; about_you lists the portrait_enabled key; answer_then_relate lists the digest",
     "New routes: GET /v1/self/portrait, POST /v1/self/portrait/refresh (202 while Sai writes), POST /v1/self/portrait/sections/{id}, POST /v1/self/portrait/sections/{id}/proposal; PUT /v1/about-you/settings also takes portrait_enabled",
-    "Deleted: config self.narrative_in_context and its reader; the narrative block in chat context. The legacy view /legacy keeps the per-category narratives and narratives.jsonl with no ADR behind them; they are deleted when /legacy goes",
+    "Deleted: config self.narrative_in_context and its reader; the narrative block in chat context. The per-category narratives and narratives.jsonl have no ADR behind them and no screen since /legacy went (ADR-127); deleting their code waits for an Owner ticket, and the stored file is kept",
     "Deleting a chat leaves the derived text in older version rows on disk, like the chat's own tombstone; a real delete is the Owner's later ticket (ADR-107 point 8)",
     "A failed background write is not retried for an hour, and the next written update can wait 24 hours; 立即更新 is the way around both",
     "The first version reads only the newest 12,000 characters of the person's messages; older chats reach it only through Personal Context",
@@ -37,5 +37,12 @@
     "config self.narrative_in_context",
     "ADR-110 point 1 'the confirmed narratives when the setting self.narrative_in_context is on' and the ADR-075 sentence of point 10"
   ],
-  "acceptance_note": "Owner decisions of 2026-11-08 (ticket SAI-331): Sai writes the page; on by default with no question; at most every 24 hours; a short version in every chat; ADR-075 retired. The design and its review are on the ticket. The overnight run of 2026-11-10 chose: the number ADR-120; the per-tenant files; the switch in the page's settings file; the 1-hour wait after a failure; the 180-second call limit. The Owner may revise these."
+  "acceptance_note": "Owner decisions of 2026-11-08 (ticket SAI-331): Sai writes the page; on by default with no question; at most every 24 hours; a short version in every chat; ADR-075 retired. The design and its review are on the ticket. The overnight run of 2026-11-10 chose: the number ADR-120; the per-tenant files; the switch in the page's settings file; the 1-hour wait after a failure; the 180-second call limit. The Owner may revise these.",
+  "amended": [
+    {
+      "on": "2026-11-16",
+      "by": "SAI-449 (ADR-127)",
+      "change": "/legacy is gone. The narrative routes were not deleted with it: SAI-449 scope keeps backends and stored data, so their deletion waits for an Owner ticket."
+    }
+  ]
 }

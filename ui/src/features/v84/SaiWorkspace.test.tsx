@@ -248,3 +248,49 @@ totals: {}, growth_enabled: false,
     host.remove()
   }, 30_000)
 })
+
+describe('one interface: nothing leads to the old home', () => {
+  const mount = async () => {
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+    const waitFor = async (pred: () => boolean) => {
+      for (let i = 0; i < 100 && !pred(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+      expect(pred()).toBe(true)
+    }
+    return { host, waitFor, done: async () => { await act(async () => { root.unmount() }); host.remove() } }
+  }
+  afterEach(() => history.replaceState(null, '', '/'))
+
+  it('today shows no plan section and no link to the old interface, and the sidebar has none either', async () => {
+    vi.stubEnv('DEV', false)
+    emptyRoot()
+    const { host, waitFor, done } = await mount()
+    await waitFor(() => host.querySelector('#doc .v84r-real') !== null)
+    const today = host.querySelector('#doc')?.textContent ?? ''
+    expect(today).toContain('本週')
+    expect(today).not.toContain('舊版')
+    expect(host.querySelector('a[href*="legacy"]')).toBeNull()
+    expect(host.textContent).not.toContain('舊版介面')
+    const calls = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+    expect(calls.some((url) => url.includes('/v1/daily'))).toBe(false)
+    await done()
+  }, 30_000)
+
+  it('?thread=<id> opens that conversation in the workspace and drops the parameter', async () => {
+    vi.stubEnv('DEV', false)
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).includes('/v1/conversations/t1/open')
+      ? json({ thread: { id: 't1', title: '舊的對話', messages: [] } })
+      : base(input, init)))
+    history.replaceState(null, '', '/?thread=t1')
+    const { host, waitFor, done } = await mount()
+    await waitFor(() => host.querySelector('.v84r-panelwrap') !== null)
+    expect(host.querySelector('.v84r-panelbar')?.textContent).toContain('對話')
+    expect(location.search).toBe('')
+    await done()
+  }, 30_000)
+})

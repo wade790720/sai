@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
-import { runtimeActivityYear, runtimeChanges, runtimeDaily, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -50,7 +51,6 @@ const real = () => `<em class="v84r-realchip">${T('chip.real')}</em>`
 type Loaded = {
   ix: KnowledgeIndex | null
   week: Awaited<ReturnType<typeof runtimeActivityYear>> | null
-  daily: Awaited<ReturnType<typeof runtimeDaily>> | null
   pending: { id: string; title: string }[] | null
   links: WorldLink[]
   unknowns: WorldUnknown[]
@@ -89,22 +89,17 @@ function todayHTML(data: Loaded, topics: Set<string>) {
   const section = (title: string, inner: string) => `<h3 class="sh">${title} ${real()}</h3>${inner}`
   const rows = (items: string[], empty: string, next = '') => items.length ? `<ul class="srcs">${items.join('')}</ul>` : `<p class="empty">${empty}</p>${next ? `<p class="empty">${next}</p>` : ''}`
   const failed = `<p class="empty">${T('letter.failed')}</p>`
+  // Captures are the only week activity Sai still records; plans and reviews have no screen.
   const week = data.week === null ? failed : rows(
-    data.week.filter((d) => d.captures || d.plan_confirmed || d.reviewed || d.rest).map((d) => {
-      const what = [d.captures ? T('today.captures', { count: d.captures }) : '', d.plan_confirmed ? T('today.planConfirmed') : '', d.reviewed ? T('today.reviewed') : '', d.rest ? T('today.restDay') : ''].filter(Boolean).join(' · ')
-      return `<li><b>${esc(what)}</b><span>${esc(d.date)}</span></li>`
-    }), T('today.noWeek'))
-  const plan = data.daily === null ? failed : rows(
-    (data.daily.plan?.items ?? []).map((item) => `<li><b>${item.done ? '✓ ' : ''}${esc(item.text)}</b><span>${esc(item.why ?? '')}</span></li>`),
-    data.daily.plan?.status === 'REST' ? T('today.rest') : T('today.noPlan'),
-    data.daily.plan?.status === 'REST' ? '' : `<a class="lnk" href="/legacy">${T('today.planInLegacy')}</a>`)
+    data.week.filter((d) => d.captures).map((d) => `<li><b>${esc(T('today.captures', { count: d.captures }))}</b><span>${esc(d.date)}</span></li>`),
+    T('today.noWeek'))
   const pending = data.pending === null ? failed : rows(
     data.pending.map((p) => topics.has(p.id)
       ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`
       : `<li><b>${esc(p.title)}</b><span>${T('today.candidate')}</span></li>`),
     T('today.noPending'))
   const importFirst = data.libraryEmpty ? `<p class="empty"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
-  return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.plan'), plan)}${section(T('today.pending'), pending)}${importFirst}</div>`
+  return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
 
 /** The Library regions a concept's sources sit in, once each; null until the Library has loaded. */
@@ -135,6 +130,7 @@ function Frame() {
   const [data, setData] = useState<Loaded | null>(null)
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
+  const shownPage = useRef<string | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
   // First run writes context and sources; bumping this reloads what 今天 shows.
   const [reloadData, setReloadData] = useState(0)
@@ -161,9 +157,8 @@ function Frame() {
 
   useEffect(() => {
     let alive = true
-    const today = localDate(new Date())
     // scope=library is this runtime's ClaimStore. Personal Context is a separate scope and is not read here.
-    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeDaily(today), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, w, d, k, q, z, h, o, y, cl]) => {
+    void Promise.allSettled([runtimeUniverse(), runtimeWorldGraph(), runtimeLibrarySources(), runtimeActivityYear(7), runtimeWorldLinks(), runtimeWorldUnknowns(), runtimeWorldDistricts(), runtimeWorldHistory(), runtimeTogether(), loadYouClaims(), runtimeLibraryClaims(true)]).then(([u, g, s, w, k, q, z, h, o, y, cl]) => {
       if (!alive) return
       const universe = u.status === 'fulfilled' ? u.value : null
       const graph = g.status === 'fulfilled' ? g.value : null
@@ -179,7 +174,6 @@ function Frame() {
       setData({
         ix,
         week: w.status === 'fulfilled' ? w.value : null,
-        daily: d.status === 'fulfilled' ? d.value : null,
         links: k.status === 'fulfilled' ? k.value : [],
         unknowns: q.status === 'fulfilled' ? q.value : [],
         districts: z.status === 'fulfilled' ? z.value : null,
@@ -328,7 +322,13 @@ function Frame() {
       search: openGlobalSearch,
       startTour: () => setFirstRun(true),
       openPanel: (kind) => setPanel(kind),
-      onView: () => setPanel(null),
+      // The engine reports every redraw, also of the page already showing (data arriving, a restart).
+      // Only a change of page closes the panel, so a panel opened by a link or ?view= stays open.
+      onView: () => {
+        const page = root.querySelector('#ladder')?.textContent ?? ''
+        if (page !== shownPage.current) setPanel(null)
+        shownPage.current = page
+      },
       onTheme: () => undefined,
       weekly: { load: (week) => runtimeWeeklyReview(week), write: runtimeWriteWeeklySummary },
       library: {
@@ -460,8 +460,35 @@ function Frame() {
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector />
+    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) setPanel('chat') }) }} onKnowledge={() => setPanel('knowledge')} />}
     {import.meta.env.DEV && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
+}
+
+/**
+ * ?thread=<id>, ?highlight=<id> and ?view=knowledge (global search, older links) open here once the workspace is drawn.
+ * The parameter is dropped so a reload does not reopen it; the engine's history state and hash stay.
+ */
+function DeepLinks({ onThread, onKnowledge }: { onThread: (id: string) => void; onKnowledge: () => void }) {
+  const { key } = useLocation()
+  const { inspect } = useHighlights()
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const thread = params.get('thread')
+    const highlight = params.get('highlight')
+    const knowledge = params.get('view') === 'knowledge'
+    if (!thread && !highlight && !knowledge) return
+    params.delete('thread')
+    params.delete('highlight')
+    if (knowledge) params.delete('view')
+    const rest = params.toString()
+    history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
+    if (thread) onThread(thread)
+    if (highlight) inspect(highlight)
+    if (knowledge) onKnowledge()
+    // Each navigation (a new key) is read once; the callbacks change every render and are left out on purpose.
+  }, [key, inspect])
+  return null
 }
 
 /** The library inside the highlight store, so a citing answer opens through the same path as a highlight. */

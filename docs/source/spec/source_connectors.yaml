@@ -106,7 +106,6 @@ source_connectors:
         - POST /v1/connectors/gdrive/import
         - DELETE /v1/connectors/gdrive/connection
       ui: V4 home Settings, Google Drive section
-      sandbox: every route refused (ADR-069)
       cache: data/connectors/gdrive/<file_id>.md plus <file_id>.import.json
       not_built: folder crawl, sync, webhooks, write-back, Sheets/Slides/Office, OCR
   deferred:

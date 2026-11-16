@@ -1,0 +1,29 @@
+{
+  "id": "ADR-127",
+  "title": "One interface: /legacy, the sandbox and transcript storage are removed",
+  "status": "accepted",
+  "date": "2026-11-16",
+  "spec_version": "0.54",
+  "area": "ui",
+  "context": "SAI-449. Two shells existed: the v8.4 workspace and the old V4 home behind /legacy. The workspace still sent people to the old one (a Today link to plan the day, a sidebar entry, and query links that redirected). The Owner decided on 2026-11-16 to focus on the core and remove the old shell and the extras only it had.",
+  "decision": "(1) There is one interface, the v8.4 workspace. /legacy and links that carry legacy, video, skill, grow or an unknown ?view= land on a clean /. ?thread=, ?highlight= and ?view=knowledge open in the workspace. (2) The screens only the old home had are deleted: the daily plan island, plan editing and the evening review form, the profile page, the video page, the skills page, the growth page, the per-category self document and the old home tour. Today keeps 本週 (captures only) and 待確認的知識. (3) Transcript capture is deleted in all three layers: the screen, the /v1/capture/transcript and /v1/capture/transcripts/* routes with their storage code, and the extension's send-transcript action. The extension still pairs and still highlights YouTube lines and web pages. (4) The sandbox is deleted: the --sandbox runtime, sai/sandbox/, its routes, and every sandbox branch in first run, settings and search. (5) Stored data is never deleted or rewritten: plan, review and transcript rows stay on disk. The daily plan and review backend, growth backend, self-narrative routes and skills backend stay; they have no screen now.",
+  "consequences": "SPEC 0.54: capture_surface loses transcripts and the video page; ui loses the legacy entrance; the sandbox SPEC part is retired. ADR-069 is retired. ADR-067 points 4 and 5 and ADR-109 points 1 and 2 are amended. ADR-065 (daily plan rules) stays in effect for its backend; the Owner will return to the daily features later. Testers no longer have a scripted demo runtime: --mock remains for free fixed replies.",
+  "checked_against": [
+    "ADR-065",
+    "ADR-067",
+    "ADR-069",
+    "ADR-072",
+    "ADR-078",
+    "ADR-109",
+    "ADR-111",
+    "ADR-120"
+  ],
+  "replaces": [
+    "ADR-069",
+    "ADR-067 point 4",
+    "ADR-067 point 5",
+    "ADR-109 point 1 (legacy entrance)",
+    "ADR-109 point 2 (daily read on Today)",
+    "ADR-120 consequence (narratives deleted when /legacy goes)"
+  ]
+}

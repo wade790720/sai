@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import type { ProviderCard } from '../../../lib/runtimeApi'
 import { ProviderControl } from '../../settings/ProviderControl'
-import { SandboxSettings } from '../sandbox/Sandbox'
-import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
 import { Panel, Stack } from '../../../components/layout'
@@ -23,29 +21,6 @@ const EditorSetting = import.meta.env.DEV
 
 /** The model chain (each key behind its 編輯), language, outbound switches, the browser extension and Google Drive. Decision F: no runtime process controls. */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
-  const { t } = useTranslation('saiSetup')
-  const { t: ts } = useTranslation('saiSandbox')
-  // ADR-069: the sandbox has no keys, and the person's own settings are not written from it.
-  if (inSandbox()) {
-    return (
-      <div className="sn-set-page">
-        <h1>{t('settings.title')}</h1>
-        <section aria-labelledby="sn-set-keys">
-          <h2 id="sn-set-keys">{t('keys.title')}</h2>
-          <p>{ts('personOnly')}</p>
-        </section>
-        <section aria-labelledby="sn-set-lang">
-          <h2 id="sn-set-lang">{t('language.title')}</h2>
-          <LanguageSwitcher className="sn-set-lang" />
-        </section>
-        <SandboxSettings />
-      </div>
-    )
-  }
-  return <PersonSettings onReplayFirstRun={onReplayFirstRun} />
-}
-
-function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
   return (
     <div className="sn-set-page">
@@ -70,13 +45,6 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
       <Panel gap={10} aria-labelledby="sn-set-out">
         <h2 id="sn-set-out">{t('outbound.title')}</h2>
         <OutboundSwitches />
-        {/* Not a switch: the video page is opened by the person, and this says what that connects to. */}
-        <div className="sn-set-row">
-          <div>
-            <b>{t('outbound.video')}</b>
-            <span>{t('outbound.videoLead')}</span>
-          </div>
-        </div>
       </Panel>
 
       <section aria-labelledby="sn-set-ext">
@@ -90,8 +58,6 @@ function PersonSettings({ onReplayFirstRun }: { onReplayFirstRun: () => void }) 
         <p>{t('drive.lead')}</p>
         <GoogleDriveSource />
       </section>
-
-      <SandboxSettings />
 
       {EditorSetting && <Suspense fallback={null}><EditorSetting /></Suspense>}
 

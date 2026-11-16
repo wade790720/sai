@@ -147,7 +147,6 @@ def test_router_only_providers_never_reaches_another_provider():
     assert out.provider == "mock" and called == ["mock"]
 
 
-
 # -- placement suggestions (ADR-126 point 12) ----------------------------------------------
 
 
@@ -535,26 +534,6 @@ def test_old_shelf_rows_and_old_proposals_still_load(tmp_path):
     assert err.value.code == "outdated" and reorg._current()["prop_old"] == old
     assert a in _groups(core)["未歸屬"] and core.library.page(a)["title"] == "舊名"  # domain/topic not read
     assert _suggest(core, {"source_id": a, "new_region": "醫學"})["proposals"][0]["v"] == 2
-
-
-def test_the_sandbox_mock_proposes_real_suggestions(tmp_path):
-    from sai.sandbox.provider import demo_router
-
-    core, ids = _placing(FILES, router=demo_router())
-    reorg = core.library_reorg
-    view = reorg.preview()
-    assert view["provider"] == "mock" and view["count"] == 2
-    out = organise(reorg, {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
-    first, last = out["proposals"]
-    assert first["to"]["new_region"] == "示範" and first["to"]["title"].endswith("（MOCK 整理）")
-    assert last["to"] == {"region_id": None, "region_name": None, "new_region": None, "title": last["from"]["title"]}
-    reorg.accept_all()
-    region = next(iter(core.library.region_index().names.items()))
-    assert region[1] == "示範" and _groups(core)["示範"] == {first["source_id"]}
-    # With a region in place the mock suggests it for the source still unplaced.
-    view = reorg.preview()
-    out = organise(reorg, {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
-    assert [p["to"]["region_id"] for p in out["proposals"]] == [region[0]]
 
 
 def test_http_suggest_accept_all_and_search(monkeypatch, tmp_path):

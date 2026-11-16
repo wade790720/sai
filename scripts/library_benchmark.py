@@ -14,8 +14,7 @@ and writes a dated report.
 --spawn starts `python -m sai.runtime.server` on a free port, with SAI_ROOT set
 to a new folder and SAI_REQUIRE_ISOLATED_ROOT=1. --env-file names a dotenv file;
 only GROQ_API_KEY and DASHSCOPE_API_KEY go from it into the child's environment,
-never into a file or the report. Not --sandbox: the sandbox drops every key and
-blocks the network (ADR-069), so it cannot measure a real model.
+never into a file or the report.
 """
 
 from __future__ import annotations

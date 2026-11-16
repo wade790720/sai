@@ -8,7 +8,7 @@ import { Evidence } from './Evidence'
 import { itemBadge, localDate } from './model'
 import { importOrigin, ItemOrigin } from './ReviewView'
 import { PortraitArticle } from './PortraitArticle'
-import { ChangeList, sourceLine, type Act } from './SelfDocumentView'
+import { ChangeList, sourceLine, type Act } from './changes'
 import '../growth/growth.css'
 import './selfDocument.css'
 

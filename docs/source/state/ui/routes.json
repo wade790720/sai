@@ -3,7 +3,9 @@
   "/today",
   "/chats",
   "/map",
-  "/?legacy=1",
   "/?view=settings",
-  "/?view=docs (dev only, retained legacy host)"
+  "/?view=knowledge",
+  "/?thread=<id>",
+  "/?highlight=<id>",
+  "/?view=docs (dev only)"
 ]

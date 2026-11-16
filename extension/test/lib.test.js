@@ -2,7 +2,7 @@ import './chrome-i18n-stub.js'; // messages come from _locales/zh_TW, as in a zh
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTextQuoteSelector, pageUrl } from '../lib/selector.js';
-import { videoIdFromUrl, extractPlayerResponse, pickCaptionTrack, json3Url, parseJson3, currentLineIndex, fmtTime, transcriptProblem } from '../lib/captions.js';
+import { videoIdFromUrl, extractPlayerResponse, pickCaptionTrack, json3Url, parseJson3, currentLineIndex, fmtTime } from '../lib/captions.js';
 import { parseRuntimeAddress, DEFAULT_RUNTIME } from '../lib/address.js';
 import { callRuntime, callVerified, helloProof, highlightProblem, verifyRuntime } from '../lib/api.js';
 import { createHash, createHmac } from 'node:crypto';
@@ -91,14 +91,6 @@ test('fmtTime', () => {
   assert.equal(fmtTime(3725), '1:02:05');
 });
 
-test('transcriptProblem enforces Sai bounds', () => {
-  const ok = { video_id: 'dQw4w9WgXcQ', lines: [{ t: 0, text: 'hi' }] };
-  assert.equal(transcriptProblem(ok), null);
-  assert.match(transcriptProblem({ ...ok, video_id: 'x' }), /影片 ID/);
-  assert.match(transcriptProblem({ ...ok, lines: [] }), /沒有可以送出的逐字稿/);
-  assert.match(transcriptProblem({ ...ok, lines: Array.from({ length: 4001 }, (_, i) => ({ t: i, text: 'a' })) }), /4001/);
-  assert.match(transcriptProblem({ ...ok, lines: Array.from({ length: 1000 }, (_, i) => ({ t: i, text: 'a'.repeat(500) })) }), /400 KB/);
-});
 
 test('runtime address: loopback http with explicit port only', () => {
   assert.deepEqual(parseRuntimeAddress('http://127.0.0.1:8787'), { ok: true, origin: DEFAULT_RUNTIME });

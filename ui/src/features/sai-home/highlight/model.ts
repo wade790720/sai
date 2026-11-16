@@ -78,11 +78,9 @@ export function saveErrorKey(err: unknown): string {
   if (status >= 500) return 'error.save'
   switch (code) {
     case 'quote_not_in_message':
-    case 'quote_not_in_transcript':
       return 'error.refused'
     case 'thread_not_found':
     case 'message_not_found':
-    case 'transcript_not_found':
       return 'error.sourceGone'
     case 'quote_required':
     case 'quote_too_long':

@@ -3,19 +3,17 @@ import { setFirstRun, skipFirstRun } from './firstRun'
 
 // Every dropdown is a themed list, not the OS-drawn <select> popup, and its
 // open list is inside the viewport and on top of everything over its whole area.
-// Run against an ISOLATED sandbox runtime (it seeds domains, candidates and highlights):
-//   SAI_ROOT=<scratch>/data/sandbox/e2e SAI_ALLOWED_ORIGINS=http://127.0.0.1:5193 python -m sai.runtime.server --sandbox --port 8802
+// Run against an ISOLATED mock runtime with a scratch root (scripts/ui_fixtures.py can fill it):
+//   SAI_ROOT=<scratch> SAI_REQUIRE_ISOLATED_ROOT=1 SAI_ALLOWED_ORIGINS=http://127.0.0.1:5193 python -m sai.runtime.server --mock --port 8802
 //   VITE_SAI_API=http://127.0.0.1:8802 vite on 127.0.0.1:5193;  E2E_BASE_URL=http://127.0.0.1:5193
-// E2E_API names the runtime (default :8802); E2E_SHOTS, when set, is a folder for a screenshot of each open list.
+// E2E_SHOTS, when set, is a folder for a screenshot of each open list.
 
-const API = process.env.E2E_API ?? 'http://127.0.0.1:8802'
 const SHOTS = process.env.E2E_SHOTS
 
 test.beforeEach(async ({ page }) => {
   await skipFirstRun(page)
   await page.addInitScript(() => {
     localStorage.setItem('sai.ui.locale', 'en')
-    localStorage.setItem('sai.daily.eveningOffered', new Date().toLocaleDateString('sv')) // keep the 22:30 offer away
   })
 })
 
@@ -29,7 +27,7 @@ async function listOf(page: Page, trigger: Locator): Promise<Locator> {
 async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promise<Locator> {
   // The control holds no native <select> any more.
   expect(await trigger.evaluate((el) => el.tagName)).not.toBe('SELECT')
-  expect(await trigger.evaluate((el) => (el.closest('.sai-picker, .sn-hl-pick, .sn-d-pick') ?? el.parentElement!).querySelectorAll('select').length)).toBe(0)
+  expect(await trigger.evaluate((el) => (el.closest('.sai-picker, .sn-hl-pick') ?? el.parentElement!).querySelectorAll('select').length)).toBe(0)
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   const list = await listOf(page, trigger)
@@ -109,81 +107,16 @@ async function exercise(page: Page, trigger: Locator, shot: string, outside = { 
   return picked
 }
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name }).click()
-
-const MODELS = Array.from({ length: 44 }, (_, i) => `e2e-model-${String(i).padStart(2, '0')}`)
-
-/** A configured local engine with 44 models: 1 working, 14 out of quota (「無法使用」), the rest unchecked. */
-async function stubProviders(page: Page, posts: unknown[]) {
-  let model = MODELS[0]
-  const view = async (fetched: Record<string, unknown>) => {
-    const v = fetched as { next_route: unknown; providers: Record<string, unknown>[] }
-    v.next_route = { provider: 'local_openai_compatible', model }
-    // The sandbox runtime lists no engines; this is the shape the mock runtime gives its local one.
-    v.providers = v.providers.filter((p) => p.id !== 'local_openai_compatible')
-    v.providers.push({
-      id: 'local_openai_compatible', label: 'Local model', kind: 'local', configured: true, enabled: true, credential: null,
-      model, model_source: 'config', env_var: 'SAI_LOCAL_MODEL', env_model: null, config_model: model, env_overridden: false,
-      endpoint: 'http://127.0.0.1:11434/v1', known_models: [], health: 'AVAILABLE',
-      route: { provider: 'local_openai_compatible', model: MODELS[0], health: 'AVAILABLE' },
-      other_routes: MODELS.slice(30).map((m) => ({ provider: 'local_openai_compatible', model: m, health: 'QUOTA_EXHAUSTED' })),
-      usage_observed: [], usage_provider_reported: null,
-      usage_capability: 'Local model - no provider quota.', model_chain: [], chain_next: null,
-    })
-    return v
-  }
-  await page.route(/\/v1\/providers(\?.*)?$/, async (route) => route.fulfill({ json: await view(await (await route.fetch()).json()) }))
-  await page.route(/\/v1\/providers\/[^/]+\/models(\?.*)?$/, (route) => route.fulfill({ json: { ok: true, models: MODELS } }))
-  await page.route(/\/v1\/providers\/[^/]+\/settings$/, async (route) => {
-    const body = route.request().postDataJSON() as { model: string }
-    posts.push(body)
-    model = body.model
-    const fetched = await (await page.request.get(`${API}/v1/providers`)).json()
-    await route.fulfill({ json: await view(fetched) })
-  })
-}
+/** The workspace opens its settings panel from ?view=settings. */
+const openView = (page: Page, view: 'settings') => page.goto(`/?view=${view}`)
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850 }]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport })
     const corner = { x: viewport.width - 6, y: viewport.height - 6 }
 
-    test('Home View strip: model list over the composer, saved with check:false', async ({ page }) => {
-      const posts: unknown[] = []
-      await stubProviders(page, posts)
-      await page.goto('/')
-      await page.getByRole('button', { name: 'Sai Core' }).click()
-      const trigger = page.locator('.sn-panel.open .sai-picker__trigger')
-      await expect(trigger).toBeVisible()
-      const list = await openAndCheck(page, trigger, 'home-view-strip-model')
-
-      // The bottom group 「無法使用」 is readable: scrolled to the end, its last rows are on top.
-      await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
-      const last = await list.evaluate((el) => {
-        const row = [...el.querySelectorAll('[role="option"]')].at(-1)!.getBoundingClientRect()
-        const hit = document.elementFromPoint(row.left + row.width / 2, row.top + row.height / 2)
-        return { inside: !!hit && el.contains(hit), bottom: row.bottom, h: innerHeight }
-      })
-      expect(last.inside).toBe(true)
-      expect(last.bottom).toBeLessThanOrEqual(last.h)
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-view-strip-model-bottom-${viewport.width}x${viewport.height}.png` })
-      await list.evaluate((el) => { el.scrollTop = 0 })
-
-      const picked = await pickNext(page, trigger, list)
-      expect(picked).toBe(MODELS[1])
-      await expect.poll(() => posts.length).toBe(1)
-      expect(posts[0]).toMatchObject({ model: MODELS[1], check: false })
-      await expect(trigger).toContainText(MODELS[1])
-
-      // Escape closes the list only; the strip stays open. A press outside closes the list too.
-      await escapeAndOutside(page, trigger, { x: 6, y: viewport.height / 2 })
-      await expect(page.locator('.sn-panel.open')).toBeVisible()
-      expect(posts).toHaveLength(1)
-    })
-
     test('Settings › Development › Editor', async ({ page }) => {
-      await page.goto('/')
-      await nav(page, 'Settings')
+      await openView(page, 'settings')
       const trigger = page.getByRole('combobox', { name: 'Editor' })
       await trigger.scrollIntoViewIfNeeded()
       const before = await trigger.innerText()
@@ -204,76 +137,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
       await exercise(page, trigger, 'first-run-provider', corner)
     })
 
-    test('Knowledge: Move to… on a concept', async ({ page }) => {
+    test('Quick search', async ({ page }) => {
       await page.goto('/')
-      await nav(page, 'Knowledge')
-      await page.getByRole('button', { name: /^Domain: 寫作/ }).click()
-      await page.getByRole('button', { name: /^Concept: / }).first().click()
-      const trigger = page.getByRole('combobox', { name: 'Move to domain…' })
-      await expect(trigger).toBeVisible()
-      // An action list: picking asks to confirm the move, and the trigger keeps saying "Move to domain…".
-      // Outside the list, inside the inspector: a press on the map would close the inspector too.
-      const insp = (await page.locator('.k2-inspector').boundingBox())!
-      await escapeAndOutside(page, trigger, { x: insp.x + 10, y: insp.y + 10 })
-      const list = await openAndCheck(page, trigger, 'knowledge-move-to')
-      const target = (await list.getByRole('option').nth(1).innerText()).trim()
-      await page.keyboard.press('ArrowDown')
-      await page.keyboard.press('Enter')
-      const confirm = page.getByRole('dialog', { name: 'Move a concept' })
-      await expect(confirm).toContainText(target)
-      await confirm.getByRole('button', { name: 'Cancel' }).click()
-      await expect(confirm).toBeHidden()
-    })
-
-    // Not reachable: /knowledge runs on EMPTY_KNOWLEDGE_PAYLOAD, so no concept opens ConceptWorkspace and
-    // its RelationshipExplorer (dataset, domain, source, focus). Those four use the same Select as above.
-
-    test('Highlight note: File under (ConceptPicker)', async ({ page }) => {
-      await page.goto('/')
-      await nav(page, 'Knowledge')
-      await page.getByRole('button', { name: /^Your highlight: / }).first().click()
-      const trigger = page.locator('.sn-hl-pick .p-trigger').first()
-      await expect(trigger).toBeVisible()
-      const list = await openAndCheck(page, trigger, 'highlight-file-under')
-      await page.keyboard.press('Escape')
-      await closed(trigger)
-      await trigger.click()
-      await expect(list).toBeVisible()
-      await page.mouse.click(corner.x, corner.y)
-      await closed(trigger)
-    })
-
-    test('Daily Sync: an item source (PlanEdit)', async ({ page }) => {
-      await page.goto('/')
-      await page.getByRole('button', { name: 'Daily Sync' }).click()
-      await page.getByRole('button', { name: /^Add (item|your own item)$/ }).first().click()
-      const trigger = page.locator('.sn-d-pick .p-trigger')
-      const list = await openAndCheck(page, trigger, 'daily-source')
-      await pickNext(page, trigger, list)
-      await expect(trigger).not.toContainText('Pick a project or highlight')
-      await trigger.click()
-      await page.keyboard.press('Escape')
-      await closed(trigger)
-    })
-
-    test('Chat: thread menu and quick search', async ({ page }) => {
-      await page.goto('/')
-      const ask = page.getByRole('textbox', { name: 'Ask Sai…' })
-      await ask.fill(`e2e dropdowns ${Date.now()}`)
-      await ask.press('Enter')
-      await page.getByRole('button', { name: '↗ See the full chat' }).click({ timeout: 30_000 })
-      const menuButton = page.getByRole('button', { name: /More actions for/ }).first()
-      await expect(menuButton).toBeVisible({ timeout: 30_000 })
-      await menuButton.click()
-      const menu = page.getByRole('menu')
-      await expect(menu).toBeVisible()
-      const box = (await menu.boundingBox())!
-      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
-      expect(await menu.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })).toBe(true)
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-thread-menu-${viewport.width}x${viewport.height}.png` })
-      await page.keyboard.press('Escape')
-      await expect(menu).toBeHidden()
-
       await page.keyboard.press('Control+k')
       const search = page.getByRole('combobox', { name: /search/i }).last()
       await search.fill('e2e')

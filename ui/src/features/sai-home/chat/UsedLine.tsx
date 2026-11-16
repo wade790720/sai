@@ -1,7 +1,6 @@
 import { AnimatePresence } from 'framer-motion'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
 import type { Citation, ReadSourceSummary } from '../../../lib/runtimeApi'
 import { WhyPanel } from '../../home/WhyPanel'
 import type { StreamMessage } from '../../home/types'
@@ -57,7 +56,6 @@ function recalledHighlights(used: unknown, citations: readonly Citation[]): Reca
 export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
   const { items, inspect, openSource } = useHighlights()
-  const [, setParams] = useSearchParams()
   const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | 'skills' | null>(null)
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
@@ -191,8 +189,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
             <ul className="sn-chat-used-list is-skill">
               {skills.map((s) => (
                 <li key={s.skill_id}>
-                  {/* SaiHomeNext opens the Skills page on ?skill=<id>, like ?highlight=. */}
-                  <button type="button" onClick={() => setParams((p) => { p.set('skill', s.skill_id!); return p })}>{s.name}</button>
+                  {s.name}
                 </li>
               ))}
             </ul>

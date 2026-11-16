@@ -3,8 +3,7 @@ dev_docs_portal:
   status: implemented
   source_task: DEV-DOCS-PORTAL-001
   decision: ADR-078
-  dev_only: "The docs portal exists only in a dev build (import.meta.env.DEV): /?view=docs&doc=... inside the V4 shell, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. A production build has no docs chunk and no editor link or repo path."
-  sandbox: "Never in the sandbox: the dock cell, the docs view and the Ctrl+K docs rows check inSandbox() and stay off; ?view=docs in the sandbox stays on the home view."
+  dev_only: "The docs portal exists only in a dev build (import.meta.env.DEV): /?view=docs&doc=... as its own page, the dock 文件 cell, the Ctrl+K docs rows and the Settings editor section. A production build has no docs chunk and no editor link or repo path."
   next_routes: "/next and /next/* redirect to / and keep the search and hash, so /next?view=docs&doc=... opens /?view=docs&doc=..."
   bundle_file: "ui/src/generated/docs.bundle.json is not tracked by git. npm run dev, npm run build and npm test regenerate it first (predev, prebuild, pretest); it keeps generated_at."
   read_only: "The portal and the map only read ui/src/generated/docs.bundle.json. They write nothing to docs/source and call no runtime route. Map nodes cannot be dragged or connected."

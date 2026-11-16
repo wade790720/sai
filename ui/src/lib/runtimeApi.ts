@@ -26,68 +26,9 @@ const BASE = (
   import.meta.env.VITE_SAI_API?.trim() || DEFAULT_BASE
 ).replace(/\/$/, '')
 
-const SANDBOX_KEY = 'sai.sandbox'
-
-/** The stored sandbox port, or null when storage is missing, blocked or holds no valid port. */
-export function readSandboxPort(storage: Pick<Storage, 'getItem'> | undefined): number | null {
-  try {
-    const raw = storage?.getItem(SANDBOX_KEY)
-    const n = raw ? Number(raw) : NaN
-    return Number.isInteger(n) && n > 0 && n < 65536 ? n : null
-  } catch {
-    return null
-  }
-}
-
-function pageStorage(): Storage | undefined {
-  try {
-    return globalThis.localStorage
-  } catch {
-    return undefined
-  }
-}
-
-// Read once per page load: another tab entering or leaving the sandbox must not move this tab's calls.
-let currentSandboxPort = readSandboxPort(pageStorage())
-
-/** The sandbox runtime's port while this tab is in sandbox mode (ADR-069), else null. Fixed for the page load. */
-export function sandboxPort(): number | null {
-  return currentSandboxPort
-}
-
-/** Enter (port) or leave (null) sandbox mode for this viewer. The caller reloads the page. */
-export function setSandboxPort(port: number | null): void {
-  currentSandboxPort = port
-  try {
-    if (port) localStorage.setItem(SANDBOX_KEY, String(port))
-    else localStorage.removeItem(SANDBOX_KEY)
-  } catch {
-    /* storage blocked: sandbox mode cannot be kept, the person's runtime stays */
-    currentSandboxPort = null
-  }
-}
-
-/** True when a `storage` event from another tab changed sandbox mode away from this tab's mode. */
-export function sandboxChangedElsewhere(key: string | null, storage: Pick<Storage, 'getItem'> | undefined): boolean {
-  return (key === SANDBOX_KEY || key === null) && readSandboxPort(storage) !== currentSandboxPort
-}
-
-// Another tab switched modes: reload so this tab follows instead of writing to the wrong runtime.
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('storage', (e) => {
-    if (sandboxChangedElsewhere(e.key, pageStorage())) window.location.reload()
-  })
-}
-
-/** A localStorage key for per-person UI state: sandbox mode keeps its own copy, so nothing crosses modes. */
-export function modeKey(key: string): string {
-  return sandboxPort() === null ? key : `sai.sandbox:${key}`
-}
-
-/** Every runtime call goes through this: the sandbox while sandbox mode is on, the person's runtime otherwise. */
+/** Every runtime call goes through this. */
 export function getRuntimeApiBase(): string {
-  const port = sandboxPort()
-  return port ? `http://127.0.0.1:${port}` : BASE
+  return BASE
 }
 
 export function isRuntimeApiConfigured(): boolean {
@@ -1067,11 +1008,6 @@ export async function runtimeRunSummary(runId: string): Promise<RuntimeRunSummar
   return data.summary || {}
 }
 
-export async function runtimeHomeState(): Promise<Record<string, unknown>> {
-  const data = await fetchJson<{ home: Record<string, unknown> }>('/v1/home')
-  return data.home || {}
-}
-
 export async function runtimeClearSession(): Promise<void> {
   await fetchJson('/v1/session/clear', {
     method: 'POST',
@@ -1216,11 +1152,6 @@ export type RouteCheck = {
 
 /** RUNTIME-SETTINGS-003: may Read-Now have a model transcribe a YouTube video
  *  that has no transcript? `source`: settings | config | default. */
-/** VIDEO-URL-ENTRY: read one link into Sources without a conversation. The summary carries no page text. */
-export async function runtimeReadSource(url: string): Promise<ReadSourceSummary> {
-  const data = await fetchJson<{ ok: boolean; source: ReadSourceSummary }>('/v1/sources/read', { method: 'POST', body: JSON.stringify({ url }) })
-  return data.source
-}
 
 export type ReadNowSettings = { youtube_model_transcript: boolean; source: string; active: boolean }
 
@@ -1624,22 +1555,6 @@ export async function runtimeCreateConcept(name: string, domainRef?: string): Pr
 }
 
 // --- Personal World governance (WORLD-001D) — human actions only -----------
-
-export async function runtimeConfirmSelfItem(id: string): Promise<SelfItemView> {
-  const data = await fetchJson<{ ok: boolean; item: SelfItemView }>(
-    `/v1/context/${encodeURIComponent(id)}`,
-    { method: 'PATCH', body: JSON.stringify({ confirm: true }) },
-  )
-  return data.item
-}
-
-export async function runtimeRejectSelfItem(id: string, reason = ''): Promise<SelfItemView> {
-  const data = await fetchJson<{ ok: boolean; item: SelfItemView }>(
-    `/v1/context/${encodeURIComponent(id)}`,
-    { method: 'PATCH', body: JSON.stringify({ reject: true, reason }) },
-  )
-  return data.item
-}
 
 export async function runtimeConfirmDomain(id: string): Promise<DomainCandidateView> {
   const data = await fetchJson<{ ok: boolean; domain: DomainCandidateView }>(
@@ -2137,30 +2052,6 @@ export async function runtimeDeleteHighlight(id: string, expectedRevision: numbe
 
 // --- Capture surface (SAI-V4-PRODUCTION-M5, ADR-067, SPEC capture_surface) ---
 
-export type TranscriptLine = { t: number; text: string }
-export type Transcript = { video_id: string; title?: string | null; channel?: string | null; lines: TranscriptLine[] }
-
-/** A person-sent timed transcript, or null when none is stored (404). */
-export async function runtimeTranscript(videoId: string): Promise<Transcript | null> {
-  try {
-    const data = await fetchJson<{ ok: boolean; transcript?: Transcript } & Partial<Transcript>>(`/v1/capture/transcripts/${encodeURIComponent(videoId)}`)
-    const tr = data.transcript ?? data
-    return { video_id: tr.video_id ?? videoId, title: tr.title ?? null, channel: tr.channel ?? null, lines: Array.isArray(tr.lines) ? tr.lines : [] }
-  } catch (err) {
-    if (err instanceof RuntimeHttpError && err.status === 404) return null
-    throw err
-  }
-}
-
-/** Already gone (404) counts as deleted. */
-export async function runtimeDeleteTranscript(videoId: string): Promise<void> {
-  try {
-    await fetchJson(`/v1/capture/transcripts/${encodeURIComponent(videoId)}`, { method: 'DELETE' })
-  } catch (err) {
-    if (!(err instanceof RuntimeHttpError && err.status === 404)) throw err
-  }
-}
-
 export type CaptureStatus = { paired: boolean; workspace_label?: string | null; paired_at?: string | null }
 export type CapturePairCode = { code: string; expires_at?: string | null; expires_in?: number | null }
 
@@ -2221,43 +2112,9 @@ export async function runtimeActivateStaged(runId: string, grantId?: string): Pr
 
 // --- Daily Sync (SAI-V4-PRODUCTION-M4, ADR-065) -----------------------------
 
-export type DailySource = { kind: 'PROJECT' | 'EXCERPT'; ref: string }
-export type DailyItemDraft = { text: string; source: DailySource; why: string }
-export type DailyItem = DailyItemDraft & { id: string; done: boolean }
-export type DailyPlanStatus = 'DRAFT' | 'CONFIRMED' | 'REST'
-export type DailyPlan = { id: string; date: string; items: DailyItem[]; status: DailyPlanStatus; revision: number }
-export type DailyReview = {
-  id: string
-  date: string
-  done: string[]
-  deferred: string[]
-  blocked: string
-  learned: string
-  energy: number
-  outcome_id: string | null
-  /** DAILY-RECALL-001: that day's recall answer, once given. */
-  metadata?: { recall?: { recall_id: string; answer: DailyRecallAnswer } }
-  revision: number
-}
-export type DailyRecallAnswer = 'USED' | 'NOT_USED' | 'NOT_NEEDED'
-export type DailyRecall = {
-  recall_id: string
-  quote: string
-  note: string
-  created_at: string
-  source: { kind: 'chat' | 'video' | 'web'; label: string | null }
-}
-export type DailyReviewInput = Pick<DailyReview, 'done' | 'deferred' | 'blocked' | 'learned' | 'energy'> & { expected_revision?: number }
 export type ActivityDay = { date: string; captures: number; plan_confirmed: boolean; reviewed: boolean; rest: boolean }
 /** A Personal Context item as /v1/context returns it, with the metadata an inference carries. */
 export type ContextItem = SelfItemView & { metadata?: Record<string, unknown> }
-
-const dayPath = (date: string) => `/v1/daily/${encodeURIComponent(date)}`
-
-export async function runtimeDaily(date: string): Promise<{ plan: DailyPlan | null; review: DailyReview | null }> {
-  const data = await fetchJson<{ ok: boolean; plan: DailyPlan | null; review: DailyReview | null }>(dayPath(date))
-  return { plan: data.plan, review: data.review }
-}
 
 export type LetterSentence = { text: string; refs: string[] }
 export type LetterEvidence = {
@@ -2295,71 +2152,6 @@ export async function runtimeLetter(retry = false): Promise<DailyLetter> {
   const offset = -new Date().getTimezoneOffset()
   const data = await fetchJson<{ ok: boolean; letter: DailyLetter }>(`/v1/letter/today?tz_offset_minutes=${offset}${retry ? '&retry=1' : ''}`)
   return data.letter
-}
-
-/** Writes nothing. `null` means NO_SOURCES: no project and no APPLY highlight to draft from. */
-export async function runtimeDailyDraft(date: string): Promise<DailyItemDraft[] | null> {
-  const data = await fetchJson<{ ok: boolean; plan: { items: DailyItemDraft[] } | null }>(`${dayPath(date)}/draft`, { method: 'POST', body: '{}' })
-  return data.plan?.items ?? null
-}
-
-/** A source the person may pick for a plan item: an eligible project, or an ACTIVE highlight. */
-export type DailyPickSource = DailySource & { label: string; note?: string }
-
-/** Writes nothing. Projects first, then the newest highlights; at most 30. */
-export async function runtimeDailySources(): Promise<DailyPickSource[]> {
-  const data = await fetchJson<{ ok: boolean; sources: DailyPickSource[] }>('/v1/daily/sources')
-  return data.sources || []
-}
-
-/**
- * A new day sends expected_revision 0; a stale one answers 409 (code 'revision_conflict').
- * Each item needs text (1-200 characters) and a source that exists (400 'source_not_found');
- * the server writes `why` from the source and ignores the one sent.
- */
-export async function runtimeSaveDailyPlan(
-  date: string,
-  body: { items: (DailyItemDraft & { id?: string })[]; status: DailyPlanStatus; expected_revision: number },
-): Promise<DailyPlan> {
-  const data = await fetchJson<{ ok: boolean; plan: DailyPlan }>(dayPath(date), { method: 'PUT', body: JSON.stringify(body) })
-  return data.plan
-}
-
-export async function runtimeSetDailyItemDone(date: string, itemId: string, done: boolean, expectedRevision: number): Promise<DailyPlan> {
-  const data = await fetchJson<{ ok: boolean; plan: DailyPlan }>(`${dayPath(date)}/items/${encodeURIComponent(itemId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ done, expected_revision: expectedRevision }),
-  })
-  return data.plan
-}
-
-export async function runtimeSaveDailyReview(date: string, body: DailyReviewInput): Promise<{ review: DailyReview; inferences: ContextItem[] }> {
-  const data = await fetchJson<{ ok: boolean; review: DailyReview; inferences: ContextItem[] }>(`${dayPath(date)}/review`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-  return { review: data.review, inferences: data.inferences || [] }
-}
-
-/** Newest first. */
-export async function runtimeDailyReviews(limit = 30): Promise<DailyReview[]> {
-  const data = await fetchJson<{ ok: boolean; reviews: DailyReview[] }>(`/v1/daily/reviews?limit=${limit}`)
-  return data.reviews || []
-}
-
-/** DAILY-RECALL-001: the one old highlight the evening review asks about, or null. */
-export async function runtimeDailyRecall(date: string): Promise<DailyRecall | null> {
-  // The 14-day rule compares the person's local dates.
-  const data = await fetchJson<{ ok: boolean; recall: DailyRecall | null }>(`${dayPath(date)}/recall?tz_offset_minutes=${-new Date().getTimezoneOffset()}`)
-  return data.recall
-}
-
-export async function runtimeAnswerDailyRecall(date: string, recallId: string, answer: DailyRecallAnswer): Promise<DailyReview | null> {
-  const data = await fetchJson<{ ok: boolean; review: DailyReview | null }>(`${dayPath(date)}/recall`, {
-    method: 'POST',
-    body: JSON.stringify({ answer, recall_id: recallId, tz_offset_minutes: -new Date().getTimezoneOffset() }),
-  })
-  return data.review
 }
 
 /** Oldest first, ending today in the person's local time. */
@@ -2421,11 +2213,6 @@ export async function runtimeAddContext(category: 'PROFILE' | 'PROJECT' | 'GOAL'
     method: 'POST', body: JSON.stringify({ category, title, content }),
   })
   return data.item
-}
-
-export async function runtimeContext(category: string): Promise<ContextItem[]> {
-  const data = await fetchJson<{ ok: boolean; items: ContextItem[] }>(`/v1/context?category=${encodeURIComponent(category)}`)
-  return data.items || []
 }
 
 /** An edit supersedes: the answer is a new item with a new id. */
@@ -2570,24 +2357,6 @@ export async function runtimeAnswerPortraitProposal(id: string, action: 'accept'
   })).portrait
 }
 
-/** The Owner pressed 更新. 409 owner_narrative_exists until `overwrite`; 422 no_usable_narrative when no sentence had a cite. */
-export async function runtimeGenerateNarrative(category: string, overwrite = false): Promise<{ narrative: SelfNarrative; dropped_sentences: number }> {
-  return fetchJson(`/v1/self/narrative/${encodeURIComponent(category)}/generate`, { method: 'POST', body: JSON.stringify(overwrite ? { overwrite: true } : {}) })
-}
-
-/** {text}: the Owner's rewrite; {confirm: true}: 這樣對. Neither changes a Self item. */
-export async function runtimeUpdateNarrative(category: string, body: { text: string } | { confirm: true }): Promise<SelfNarrative> {
-  return (await fetchJson<{ ok: boolean; narrative: SelfNarrative }>(`/v1/self/narrative/${encodeURIComponent(category)}`, { method: 'POST', body: JSON.stringify(body) })).narrative
-}
-
-/** A correction is a declaration: a new item supersedes this one (the answer has a new id). */
-export async function runtimeCorrectContext(id: string, content: string, title?: string): Promise<ContextItem> {
-  return (await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}/correct`, {
-    method: 'POST',
-    body: JSON.stringify(title ? { content, title } : { content }),
-  })).item
-}
-
 // --- Personal Context read as claims (ADR-112 §5): one claim per correction chain ---
 
 export type PersonalContextClaim = Pick<TopicClaim, 'id' | 'version' | 'text' | 'status' | 'at'>
@@ -2638,87 +2407,7 @@ export type AdjustmentProposal = {
   }
 }
 
-/** Newest first. */
-export async function runtimeOutcomes(limit = 50): Promise<GrowthOutcome[]> {
-  const data = await fetchJson<{ ok: boolean; outcomes: GrowthOutcome[] }>(`/v1/outcomes?limit=${limit}`)
-  return data.outcomes || []
-}
-
-export async function runtimeProposals(limit = 50): Promise<AdjustmentProposal[]> {
-  const data = await fetchJson<{ ok: boolean; proposals: AdjustmentProposal[] }>(`/v1/proposals?limit=${limit}`)
-  return data.proposals || []
-}
-
-/** Records the person's decision only. Nothing applies an approved proposal. */
-export async function runtimeSetProposalStatus(id: string, status: 'APPROVED' | 'REJECTED'): Promise<AdjustmentProposal> {
-  const data = await fetchJson<{ ok: boolean; item: AdjustmentProposal }>(`/v1/proposals/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  })
-  return data.item
-}
-
 // --- Growth loop and Skills (SAI-V4-PRODUCTION-M6b, ADR-068) -----------------
-
-export type MemoryKind = 'CASE' | 'PATTERN' | 'PROCEDURE'
-/** CASE stays OBSERVED; PATTERN and PROCEDURE are CANDIDATE until the person confirms or rejects them. */
-export type MemoryItem = {
-  id: string
-  kind: MemoryKind
-  status: 'OBSERVED' | 'CANDIDATE' | 'CONFIRMED' | 'REJECTED'
-  title: string
-  content: string
-  source_run_ids: string[]
-  independence_keys: string[]
-  evidence_count: number
-  created_at: string
-  /** A12: the data behind the English title and content. Records made before it carry none. */
-  metadata?: MemorySummary
-}
-export type MemorySummary = {
-  kind?: 'run_case' | 'review_case' | 'pattern' | string
-  capability?: string | null
-  outcome_type?: string | null
-  feedback?: string
-  learned?: string
-  blocked?: string
-  done?: string[]
-  case_count?: number
-}
-export type NorthStar = { recalled: number; used_in_decision: number; not_recalled_60d: number }
-export type SkillStatus = 'PENDING_REVIEW' | 'ENABLED' | 'DISABLED'
-export type SkillSource = { kind: 'INSTALLED' | 'GROWN'; pattern_id?: string }
-export type SkillSummary = {
-  id: string
-  name: string
-  description: string
-  status: SkillStatus
-  source: SkillSource
-  has_scripts: boolean
-  file_count: number
-  revision: number
-  created_at: string
-  updated_at: string
-}
-export type SkillView = SkillSummary & {
-  skill_md: string
-  frontmatter: Record<string, unknown>
-  files: { path: string; size: number; script: boolean }[]
-  scripts_note: string | null
-}
-export type SkillTrialCase = { id: string; title: string; content: string; created_at: string; shared_tokens: number }
-
-/** Newest first. Read-only. */
-export async function runtimeMemory(kind?: MemoryKind, limit = 100): Promise<MemoryItem[]> {
-  const q = new URLSearchParams({ limit: String(limit), ...(kind ? { kind } : {}) })
-  const data = await fetchJson<{ ok: boolean; items: MemoryItem[] }>(`/v1/memory?${q}`)
-  return data.items || []
-}
-
-/** PATTERN / PROCEDURE only: the person's decision. */
-export async function runtimeSetMemoryStatus(id: string, status: 'CONFIRMED' | 'REJECTED'): Promise<void> {
-  await fetchJson(`/v1/memory/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) })
-}
 
 /** The latest Outcome of a run, or null when it has none. */
 export async function runtimeRunOutcome(runId: string): Promise<GrowthOutcome | null> {
@@ -2737,95 +2426,6 @@ export async function runtimeRecordFeedback(runId: string, useful: boolean): Pro
     body: JSON.stringify({ outcome_type: useful ? 'ACCEPTED' : 'REJECTED', user_confirmed: true }),
   })
   return data.outcome
-}
-
-/** N5: a Self Review over recent RUN outcomes. It can only write a proposal. */
-export async function runtimeSelfReview(outcomeIds: string[]): Promise<{ proposal: AdjustmentProposal | null }> {
-  const data = await fetchJson<{ ok: boolean; proposal: AdjustmentProposal | null }>('/v1/reviews', {
-    method: 'POST',
-    body: JSON.stringify({ outcome_ids: outcomeIds }),
-  })
-  return { proposal: data.proposal ?? null }
-}
-
-export async function runtimeNorthStar(): Promise<NorthStar> {
-  const d = await fetchJson<{ ok: boolean } & NorthStar>('/v1/metrics/north-star')
-  return { recalled: d.recalled, used_in_decision: d.used_in_decision, not_recalled_60d: d.not_recalled_60d }
-}
-
-/** N4: the person turns a saved review into one Case. Idempotent: `created` is false when it already was one. */
-export async function runtimeReviewCase(date: string): Promise<{ created: boolean }> {
-  const data = await fetchJson<{ ok: boolean; created: boolean }>(`${dayPath(date)}/review/case`, { method: 'POST', body: '{}' })
-  return { created: Boolean(data.created) }
-}
-
-const skillPath = (id: string) => `/v1/skills/${encodeURIComponent(id)}`
-
-export async function runtimeSkills(): Promise<SkillSummary[]> {
-  return (await fetchJson<{ ok: boolean; skills: SkillSummary[] }>('/v1/skills')).skills || []
-}
-
-export async function runtimeSkill(id: string): Promise<SkillView> {
-  return (await fetchJson<{ ok: boolean; skill: SkillView }>(skillPath(id))).skill
-}
-
-/** Stores the package as PENDING_REVIEW; nothing is installed. */
-export async function runtimeImportSkill(zipBase64: string): Promise<SkillView> {
-  return (await fetchJson<{ ok: boolean; skill: SkillView }>('/v1/skills/import', { method: 'POST', body: JSON.stringify({ zip_base64: zipBase64 }) })).skill
-}
-
-/** Writes nothing: a SKILL.md draft from a CONFIRMED Pattern. */
-export async function runtimeDraftSkill(patternId: string): Promise<string> {
-  return (await fetchJson<{ ok: boolean; skill_md: string }>('/v1/skills/draft', { method: 'POST', body: JSON.stringify({ pattern_id: patternId }) })).skill_md
-}
-
-/** A grown skill (or a new revision of one) as PENDING_REVIEW. */
-export async function runtimeSaveGrownSkill(skillMd: string, patternId: string, replaces?: string): Promise<SkillView> {
-  const body = { skill_md: skillMd, source: { kind: 'GROWN', pattern_id: patternId }, ...(replaces ? { replaces } : {}) }
-  return (await fetchJson<{ ok: boolean; skill: SkillView }>('/v1/skills', { method: 'POST', body: JSON.stringify(body) })).skill
-}
-
-export async function runtimeInstallSkill(id: string): Promise<SkillView> {
-  return (await fetchJson<{ ok: boolean; skill: SkillView }>(`${skillPath(id)}/install`, { method: 'POST', body: '{}' })).skill
-}
-
-export async function runtimeSetSkillEnabled(id: string, enabled: boolean): Promise<SkillView> {
-  return (await fetchJson<{ ok: boolean; skill: SkillView }>(skillPath(id), { method: 'PATCH', body: JSON.stringify({ enabled }) })).skill
-}
-
-export async function runtimeDeleteSkill(id: string): Promise<void> {
-  await fetchJson(skillPath(id), { method: 'DELETE' })
-}
-
-export async function runtimeSkillTrial(id: string): Promise<SkillTrialCase[]> {
-  return (await fetchJson<{ ok: boolean; cases: SkillTrialCase[] }>(`${skillPath(id)}/trial`)).cases || []
-}
-
-/** The Claude-layout zip, as bytes. */
-export async function runtimeExportSkill(id: string): Promise<Blob> {
-  const res = await fetch(`${getRuntimeApiBase()}${skillPath(id)}/export`)
-  noteRuntimeReachable()
-  if (!res.ok) throw await httpError(res)
-  return res.blob()
-}
-
-// ── M7 sandbox launcher (ADR-069): always on the person's runtime, never the sandbox ──
-
-/** `instance_id` is a non-secret id of the one sandbox process this runtime started (null when not running). */
-export type SandboxStatus = { running: boolean; port: number | null; seeded_at: string | null; instance_id?: string | null }
-export type SandboxIdentity = { sandbox?: boolean; workspace_id?: string; instance_id?: string }
-
-/** What the listener on a sandbox port says it is. Asked of that port directly, never of the person's runtime. */
-export function runtimeSandboxIdentity(port: number): Promise<SandboxIdentity> {
-  return fetchJson('/v1/sandbox/identity', undefined, `http://127.0.0.1:${port}`)
-}
-
-export function runtimeSandboxStatus(): Promise<SandboxStatus> {
-  return fetchJson('/v1/sandbox/status', undefined, BASE)
-}
-
-export async function runtimeSandboxAction(action: 'start' | 'reset' | 'stop'): Promise<void> {
-  await fetchJson(`/v1/sandbox/${action}`, { method: 'POST', body: '{}' }, BASE)
 }
 
 // ── Region page: summary versions and the claim store (ADR-112, SAI-383) ──

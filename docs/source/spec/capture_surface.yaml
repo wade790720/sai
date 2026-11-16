@@ -1,4 +1,4 @@
-# SAI-V4-PRODUCTION-M5 — capture surface (browser extension) and in-Sai video page (ADR-067, decisions G + G2)
+# SAI-V4-PRODUCTION-M5 — capture surface (browser extension) (ADR-067, decision G; the video page and transcript storage were removed by SAI-449, ADR-127)
 capture_surface:
   status: implemented
   source_task: SAI-V4-PRODUCTION-M5
@@ -17,7 +17,7 @@ capture_surface:
     routes accept requests only with header X-Sai-Capture-Token; a present
     Origin must be chrome-extension://<the paired id>. CAPTURE-HELLO-ORIGIN-001:
     when Origin is absent (Chrome extension GETs often omit it), a matching
-    token is enough on status/highlight/transcript; a present wrong Origin is
+    token is enough on status/highlight; a present wrong Origin is
     still 403. The token never grants any other route. Before any token-bearing
     call the extension proves the listener is Sai: GET /v1/capture/hello
     ?challenge=<hex 32-128> (no token; absent Origin still proves with the
@@ -28,18 +28,16 @@ capture_surface:
     HMAC-SHA256(key = the stored sha256(token) bytes, msg = challenge)}. The
     extension sends its token only after the proof matches, and clears its
     token on a 401 only when the listener still proves the pairing.
-  extension_permissions: "Manifest V3; host permission youtube.com/watch only (transcript sidebar); any other page only through activeTab after the person clicks the extension or its context-menu item; host permission for the configured local runtime address. No 'all sites' permission, no remote code, no analytics."
+  extension_permissions: "Manifest V3; host permission youtube.com/watch only (transcript panel for highlighting); any other page only through activeTab after the person clicks the extension or its context-menu item; host permission for the configured local runtime address. No 'all sites' permission, no remote code, no analytics."
   routes: >
     POST /v1/capture/highlight {quote, note, intent, anchor} (creates an
-    Excerpt exactly like /v1/highlights, with the anchor kinds below);
-    POST /v1/capture/transcript {video_id, title, channel, lines:[{t, text}]}
-    (only after an explicit person action in the extension); GET
+    Excerpt exactly like /v1/highlights, with the anchor kinds below); GET
     /v1/capture/status (paired?, Workspace label; from the Sai UI origin it
-    also returns extension_origin and paired_at); GET and DELETE
-    /v1/capture/transcripts/{video_id} (Sai UI origin). The capture highlight
+    also returns extension_origin and paired_at). The capture highlight
     route ignores filing_ref, filing_origin and link_ids, and its Excerpt rows
-    record actor_basis CAPTURE_TOKEN. Bounds: quote 1-500, transcript ≤ 4000
-    lines, ≤ 400 KB.
+    record actor_basis CAPTURE_TOKEN. Bounds: quote 1-500. There is no
+    transcript route (SAI-449): /v1/capture/transcript and
+    /v1/capture/transcripts/* answer 404.
   excerpt_anchors: >
     Amends excerpt.anchor and excerpt.quote_origin. video: {kind: video,
     source_ref: youtube:<video_id>, t_start (seconds), t_end?, quote_hash};
@@ -49,21 +47,12 @@ capture_surface:
     person's capture claim; quote_hash is recomputed; never Evidence (as all
     Excerpts).
   transcripts: >
-    A person-sent timed transcript is stored at data/capture/transcripts/
-    <video_id>.json (gitignored), authority UNOFFICIAL, claimed_origin
-    youtube_caption_track_via_extension (youtube_connector authority rules).
-    It feeds only the in-Sai video page and video anchors; it is not
-    ingested into Knowledge and not activated. The person can delete it.
-  video_page: >
-    G2: /next?video=<id>&t=<s> embeds the official YouTube IFrame player from
-    www.youtube-nocookie.com (no download, no ad removal, no player rebuild);
-    a transcript side panel when a timed transcript exists; the person's
-    highlights of that video on the timeline and the transcript; clicking a
-    highlight anywhere in Sai opens this page and seeks to t_start. Highlights
-    can also be made from the transcript panel inside Sai (anchor video,
-    quote_origin TRANSCRIPT). If the video cannot be embedded (player errors
-    101/150), the page says so and offers youtube.com/watch?v=<id>&t=<s>.
-    Opening the page connects to YouTube; Settings' outbound list says so.
+    Sai stores no transcript. The extension's YouTube panel reads the caption
+    track in the browser only, so the person can highlight a line. Transcript
+    files saved by an older version stay in data/capture/transcripts/ and are
+    neither read nor rewritten. The Sai UI anchors chat highlights only; a
+    video highlight comes from the paired extension, and Sai opens it on
+    youtube.com/watch?v=<id>&t=<s>.
   web_return: "a web highlight opens in Sai as its highlight card (quote, note, prefix/suffix context); 'Open at source' opens url#:~:text=<exact> (Text Fragments). Sai never stores or embeds the page."
   trust_model: "the allowed-origin check is not authentication: a local process can forge the UI origin, request a code and pair (same model as every other write route). Five wrong code attempts burn the code (denial of service only). URL paths are stored as given after redact_url (userinfo, fragment and secret query values removed)."
   not_in_scope: "PDF (pdf.js) and Word — a separate step; Firefox/Safari builds; store publishing of the extension"

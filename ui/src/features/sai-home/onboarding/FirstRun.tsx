@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeFirstRunDone, runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
 import { KEY_IDS, saveModelKey, type KeyId } from '../settings/modelKeys'
-import { SandboxStart } from '../sandbox/Sandbox'
-import { inSandbox } from '../sandbox/mode'
 import { useToast } from '../shell/Toast'
 import { Select } from '../../../components/Listbox'
 import { FirstRunContext, emptyContextDraft, type ContextDraft, type SavedContext } from './FirstRunContext'
@@ -18,8 +16,6 @@ const TOUR_POINTS = ['library', 'chat', 'map', 'today', 'privacy'] as const
 /** First run, once per Workspace: tour, 連結社群, 個人脈絡, then a model key. Every step can be skipped. */
 export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const { t } = useTranslation('saiSetup')
-  const { t: ts } = useTranslation('saiSandbox')
-  const sandbox = inSandbox()
   const toast = useToast()
   const [step, setStep] = useState(0)
   const [cards, setCards] = useState<ProviderCard[]>([])
@@ -108,19 +104,16 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
         {name === 'social' && <FirstRunSocial onNext={next} imported={imported} onImported={setImported} onBusy={setStepBusy} />}
         {name === 'context' && <FirstRunContext onNext={next} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} onBusy={setStepBusy} />}
         {name === 'key' && (
-          <form onSubmit={(e) => { e.preventDefault(); if (!sandbox && value.trim()) void save() }}>
+          <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
             <h2 id="sn-set-first-title">{t('first.keyTitle')}</h2>
             <p>{t('keys.lead')}</p>
-            <SandboxStart variant="link" />
-            {sandbox ? <p>{ts('noKeys')}</p> : (
-              <div className="sn-set-first__key">
-                <Select value={provider} onChange={(v) => setProvider(v as KeyId)} label={t('keys.provider')} options={KEY_IDS.map((id) => ({ value: id, label: label(id) }))} />
-                <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
-              </div>
-            )}
+            <div className="sn-set-first__key">
+              <Select value={provider} onChange={(v) => setProvider(v as KeyId)} label={t('keys.provider')} options={KEY_IDS.map((id) => ({ value: id, label: label(id) }))} />
+              <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+            </div>
             <div className="sn-set-actions">
               <button type="button" onClick={() => { setValue(''); finish() }}>{t('first.skip')}</button>
-              {!sandbox && <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>}
+              <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
             </div>
           </form>
         )}

@@ -1,21 +1,32 @@
 import { Suspense, lazy } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SearchShortcut } from './features/search/SearchShortcut'
-import { inSandbox } from './features/sai-home/sandbox/mode'
 
-const SaiHomeNext = lazy(() =>
-  import('./features/sai-home/SaiHomeNext').then((m) => ({ default: m.SaiHomeNext })),
-)
 const SaiWorkspace = lazy(() => import('./features/v84/SaiWorkspace').then((m) => ({ default: m.SaiWorkspace })))
+// DEV-DOCS-PORTAL-001: a static condition, so a production build drops the portal and its chunk.
+const StandaloneDevDocs = import.meta.env.DEV
+  ? lazy(() => import('./features/dev-docs/StandaloneDevDocs').then((m) => ({ default: m.StandaloneDevDocs })))
+  : null
+
+/** Views the workspace opens itself; any other ?view= is an old link. */
+const WORKSPACE_VIEWS = ['settings', 'knowledge']
+/** Parameters of screens that no longer exist; a link that carries one lands on a clean /. */
+const GONE_PARAMS = ['legacy', 'video', 'skill', 'grow']
+
+function DevDocs() {
+  const navigate = useNavigate()
+  return StandaloneDevDocs && <StandaloneDevDocs onMode={(next) => { if (next !== 'docs') navigate('/') }} />
+}
 
 function HomeEntry() {
-  const { pathname, search, hash } = useLocation()
-  if (!['/', '/today', '/chats', '/map', '/legacy'].includes(pathname)) return <Navigate to="/" replace />
+  const { pathname, search } = useLocation()
+  if (!['/', '/today', '/chats', '/map'].includes(pathname)) return <Navigate to="/" replace />
   const params = new URLSearchParams(search)
-  const legacy = inSandbox() || params.has('legacy') || params.has('video') || params.has('thread') || params.has('highlight') || params.has('skill') || params.has('grow') || (params.has('view') && params.get('view') !== 'settings')
-  if (legacy && pathname !== '/legacy') return <Navigate to={{ pathname: '/legacy', search, hash }} replace />
-  return pathname === '/legacy' ? <><a style={{ position: 'fixed', right: 20, bottom: 12, zIndex: 100 }} href="/today">v8.4</a><SaiHomeNext /></> : <SaiWorkspace />
+  const view = params.get('view')
+  if (StandaloneDevDocs && view === 'docs') return <DevDocs />
+  if (GONE_PARAMS.some((p) => params.has(p)) || (view !== null && !WORKSPACE_VIEWS.includes(view))) return <Navigate to="/" replace />
+  return <SaiWorkspace />
 }
 
 function RouteFallback() {

@@ -17,7 +17,7 @@ from sai.models.call_log import call_scope
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.citations import HUMAN_SOURCE_TYPES
 
-#: The demo provider recognises a Librarian prompt by this first line (MOCK, sandbox only).
+#: The first line of every Librarian prompt; a test provider can tell the request apart by it.
 LIBRARIAN_PROMPT_HEAD = "LIBRARIAN TASK (RUNTIME-ANSWER-THEN-RELATE-001)"
 ANSWER_CHARS = 400
 EXCERPT_CHARS = 300

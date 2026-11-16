@@ -70,7 +70,7 @@ def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optio
     task types keep the chat / capability order. Filters: configured, enabled,
     not cooling down, and not stuck on a lasting failure (payment, key, quota, model).
     When network engines exist but none can answer, there is no engine: nothing is sent.
-    Only when no network engine is set up at all (sandbox, development) is the local
+    Only when no network engine is set up at all (development) is the local
     mock used. A router without these methods (tests) uses the first eligible one.
     """
     if router is None:

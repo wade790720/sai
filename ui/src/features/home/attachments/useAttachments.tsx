@@ -5,7 +5,6 @@ import {
   runtimeAttachmentPreview,
   runtimeDeleteAttachment,
   runtimeUploadAttachment,
-  modeKey,
 } from '../../../lib/runtimeApi'
 import {
   admit,
@@ -31,7 +30,7 @@ const CONSENT_KEY = 'sai.visionConsent.v1'
 
 function loadApprovals(): Set<string> {
   try {
-    const raw = localStorage.getItem(modeKey(CONSENT_KEY))
+    const raw = localStorage.getItem(CONSENT_KEY)
     return new Set(Array.isArray(JSON.parse(raw || '[]')) ? (JSON.parse(raw || '[]') as string[]) : [])
   } catch {
     return new Set()
@@ -40,7 +39,7 @@ function loadApprovals(): Set<string> {
 
 function saveApprovals(keys: Set<string>) {
   try {
-    localStorage.setItem(modeKey(CONSENT_KEY), JSON.stringify([...keys]))
+    localStorage.setItem(CONSENT_KEY, JSON.stringify([...keys]))
   } catch {
     /* private window: approval lasts for this page only */
   }

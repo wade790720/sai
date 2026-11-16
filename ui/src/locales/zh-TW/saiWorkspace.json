@@ -438,17 +438,10 @@
   "today": {
     "captures_one": "收錄 {{count}}",
     "captures_other": "收錄 {{count}}",
-    "planConfirmed": "計畫已確認",
-    "reviewed": "已回顧",
-    "restDay": "休息日",
     "noWeek": "這一週還沒有紀錄。",
-    "rest": "今天是休息日。",
-    "noPlan": "今天還沒有計畫。",
-    "planInLegacy": "到舊版介面排今天的計畫 →",
     "candidate": "候選",
     "noPending": "目前沒有待確認的知識。",
     "thisWeek": "本週動態",
-    "plan": "今天的計畫",
     "pending": "待確認的知識"
   },
   "workspace": {
@@ -462,7 +455,6 @@
     "allScreens": "所有畫面",
     "realAria": "真資料入口",
     "pendingReview": "待你確認",
-    "legacy": "舊版介面",
     "recent": "最近造訪",
     "historyAria": "導覽歷史",
     "back": "返回上一頁",

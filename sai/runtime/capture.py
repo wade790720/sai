@@ -1,12 +1,12 @@
 """Capture surface — SAI-V4-PRODUCTION-M5 (ADR-067, SPEC `capture_surface`).
 
 The browser extension pairs with one Workspace through a one-time code, then
-sends highlights and person-sent timed transcripts with a capture token. The
+sends highlights with a capture token. The
 token is stored only as its sha256 and grants nothing outside /v1/capture/*.
 
 Storage (gitignored): data/capture/pairing.json {workspace_id: {token_sha256,
-extension_origin, created_at}} and data/capture/transcripts/<video_id>.json
-{workspace_id: record}. Pending codes live in memory only.
+extension_origin, created_at}}. Pending codes live in memory only. Transcripts
+saved by an older version stay in data/capture/transcripts/; nothing reads them.
 """
 
 from __future__ import annotations
@@ -28,12 +28,7 @@ from sai.paths import get_sai_root
 
 CODE_TTL_S = 300
 MAX_CODE_ATTEMPTS = 5
-MAX_TRANSCRIPT_LINES = 4000
-MAX_TRANSCRIPT_BYTES = 400 * 1024
-MAX_LINE_CHARS = 500
-MAX_META_CHARS = 200
 EXTENSION_ORIGIN = re.compile(r"chrome-extension://[a-p]{32}")
-VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 CHALLENGE = re.compile(r"[0-9a-f]{32,128}")
 
 
@@ -76,7 +71,6 @@ class CaptureStore:
         # A pairing file that exists but does not parse reads as "not paired"; health reports it.
         self._degraded = bool(persist and not self._pairings and (self._dir / "pairing.json").is_file()
                               and (self._dir / "pairing.json").stat().st_size > 2)
-        self._transcripts: dict[str, dict[str, Any]] = {}  # memory-only mode
 
     # -- files ---------------------------------------------------------------
 
@@ -185,69 +179,3 @@ class CaptureStore:
         if origin is not None and origin != pair["extension_origin"]:
             return 403, "forbidden_origin"
         return None
-
-    # -- transcripts ---------------------------------------------------------
-
-    def _tpath(self, video_id: str) -> Path:
-        return self._dir / "transcripts" / f"{video_id}.json"
-
-    def _by_ws(self, video_id: str) -> dict[str, Any]:
-        if not self._persist:
-            return self._transcripts.setdefault(video_id, {})
-        return self._read(self._tpath(video_id))
-
-    def save_transcript(self, workspace_id: str, data: dict[str, Any]) -> dict[str, Any]:
-        video_id = data.get("video_id")
-        if not (isinstance(video_id, str) and VIDEO_ID.fullmatch(video_id)):
-            raise CaptureError("invalid_video_id")
-        lines = data.get("lines")
-        if not isinstance(lines, list) or not lines:
-            raise CaptureError("lines_required")
-        if len(lines) > MAX_TRANSCRIPT_LINES:
-            raise CaptureError("too_many_lines")
-        clean, last = [], 0.0
-        for line in lines:
-            if not isinstance(line, dict) or not is_number(line.get("t")) or line["t"] < last:
-                raise CaptureError("invalid_line_time")
-            text = line.get("text")
-            if not isinstance(text, str) or len(text) > MAX_LINE_CHARS:
-                raise CaptureError("invalid_line_text")
-            last = line["t"]
-            clean.append({"t": line["t"], "text": text})
-        record = {
-            "video_id": video_id,
-            "title": _text(data.get("title"), MAX_META_CHARS, "invalid_title"),
-            "channel": _text(data.get("channel"), MAX_META_CHARS, "invalid_channel"),
-            "lines": clean,
-            "authority": "UNOFFICIAL",
-            "claimed_origin": "youtube_caption_track_via_extension",
-            "received_at": _utcnow(),
-            "workspace": workspace_id,
-        }
-        if len(json.dumps(record, ensure_ascii=False).encode("utf-8")) > MAX_TRANSCRIPT_BYTES:
-            raise CaptureError("transcript_too_large", 413)
-        with self._lock:
-            by_ws = self._by_ws(video_id)
-            by_ws[workspace_id] = record
-            if self._persist:
-                self._write(self._tpath(video_id), by_ws)
-        return record
-
-    def transcript(self, workspace_id: str, video_id: str) -> Optional[dict[str, Any]]:
-        if not VIDEO_ID.fullmatch(video_id or ""):
-            return None
-        return self._by_ws(video_id).get(workspace_id)
-
-    def delete_transcript(self, workspace_id: str, video_id: str) -> bool:
-        if not VIDEO_ID.fullmatch(video_id or ""):
-            return False
-        with self._lock:
-            by_ws = self._by_ws(video_id)
-            if by_ws.pop(workspace_id, None) is None:
-                return False
-            if self._persist:
-                if by_ws:
-                    self._write(self._tpath(video_id), by_ws)
-                else:
-                    self._tpath(video_id).unlink(missing_ok=True)
-        return True

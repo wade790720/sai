@@ -119,18 +119,6 @@
   "sel_tooLong": {
     "message": "That passage has $1 characters. Sai keeps quotes up to $2. Select a shorter passage."
   },
-  "cap_badVideoId": {
-    "message": "This page has no valid video id."
-  },
-  "cap_noLines": {
-    "message": "There is no transcript to send."
-  },
-  "cap_tooManyLines": {
-    "message": "This transcript has $1 lines. Sai accepts up to $2."
-  },
-  "cap_tooBig": {
-    "message": "This transcript is larger than 400 KB, so Sai cannot store it."
-  },
   "api_repair": {
     "message": "Sai no longer accepts this connection. Connect again: Sai Settings → Browser extension → Connect, then the extension popup."
   },
@@ -254,12 +242,6 @@
   "yt_selectHint": {
     "message": "Select transcript text to highlight it in Sai."
   },
-  "yt_send": {
-    "message": "Send transcript to Sai"
-  },
-  "yt_storedLocal": {
-    "message": "Stored in your Sai on this computer. Not shared."
-  },
   "yt_tryAgain": {
     "message": "Try again"
   },
@@ -283,14 +265,5 @@
   },
   "yt_playFrom": {
     "message": "Play from $1"
-  },
-  "yt_sending": {
-    "message": "Sending…"
-  },
-  "yt_sent": {
-    "message": "Sent. Stored in your Sai on this computer."
-  },
-  "yt_storeFailed": {
-    "message": "Sai could not store the transcript."
   }
 }

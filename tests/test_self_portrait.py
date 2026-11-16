@@ -647,17 +647,6 @@ def test_http_routes(stores, monkeypatch):
     assert len(stub.prompts) == 1
 
 
-def test_the_sandbox_provider_writes_a_mock_article(stores):
-    from sai.sandbox.provider import demo_router
-
-    item(stores, "沉澱", "決策前需要時間沉澱")
-    say(stores, "我最近在學陶藝")
-    core = SaiCore(router=demo_router(), prefer_mock=True, development_mode=True, workspace_id=WS, **stores)
-    run(core, "open")
-    v = latest(core)
-    assert v is not None and v.run["mock"] == "sandbox scripted portrait" and v.title.startswith("MOCK")
-
-
 def test_the_article_never_reaches_growth_or_world(stores):
     import pathlib
 
