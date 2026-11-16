@@ -591,14 +591,48 @@ class LibraryJobs:
         plan = grant.get("plan") or {}
         if not plan:
             raise ReorgError("outdated_grant", 409)  # a one-call grant from before batches: consent again
-        ids = [s["id"] for s in grant["sources"]]
         with self._lock:
-            for job in self.list(limit=10_000):
-                # A second press (another tab, a double click) while a run moves over the same sources would pay
-                # for them twice: it gets the running job instead, and its own grant pays nothing.
-                if job.get("kind") == PURPOSE and job["state"] in (PENDING, RUNNING) and \
-                        set(ids) & {s["id"] for s in job["inputs"]["sources"]}:
-                    return job
+            # A source in an unfinished batch belongs to at most one unfinished job. A waiting, failed or partial job
+            # can still be retried, and a second job over those sources would pay for them twice. So they are refused:
+            # the new job takes only the sources no unfinished job holds, and its grant pays for those alone. A retry
+            # never resends a done batch, so a stopped job does not hold its sources: one the Owner asks about again
+            # gets a new job. An answered batch stays held until it is written. A moving job holds all its sources.
+            held, holders = {}, []
+            wanted = {s["id"] for s in grant["sources"]}
+            for job in self.list(limit=10_000):  # newest first
+                if (job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION
+                        or job["state"] in (SUCCEEDED, CANCELLED)):
+                    continue  # an outdated row is never retried, so it holds nothing
+                if job["state"] in (PENDING, RUNNING):
+                    mine = {s["id"] for s in job["inputs"]["sources"]}
+                else:
+                    mine = {sid for b in job["batches"] if b["status"] != BATCH_DONE
+                            for sid in b["source_ids"]}
+                if mine & wanted:
+                    holders.append(job)
+                held.update({sid: job["id"] for sid in mine & wanted if sid not in held})
+            sources = [s for s in grant["sources"] if s["id"] not in held]
+            if not sources:
+                # Every source is in a job already. A press while one moves gets that job and pays nothing. Else the
+                # press is the Owner's retry, under this new grant, of the newest stopped job that still has a wanted
+                # source to organise. Its sources that left the preview are dropped: this grant does not cover them.
+                moving = [j for j in holders if j["state"] in (PENDING, RUNNING)]
+                if moving:
+                    return moving[0]
+                for job in holders:
+                    rest = {sid for b in job["batches"] if b["status"] != BATCH_DONE
+                            for sid in b["source_ids"]}
+                    if rest & wanted:
+                        fresh = {s["id"]: s for s in grant["sources"]}
+                        kept = [fresh.get(s["id"], s) for s in job["inputs"]["sources"]
+                                if s["id"] in fresh or s["id"] not in rest]
+                        # A source dropped on an earlier resume stays in its batch; back in the preview, it is sent.
+                        have = {s["id"] for s in kept}
+                        kept += [fresh[sid] for sid in sorted(rest & wanted) if sid not in have]
+                        # The provider that runs is the new grant's: the suggestions carry its name.
+                        return self._resume({**job, "grant_id": grant_id, "provider": grant["provider"],
+                                             "inputs": {**job["inputs"], "sources": kept}})
+            ids = [s["id"] for s in sources]
             # Written under the same lock as the check: two presses at once must not both find no run.
             size = plan["batch_size"]
             return self._append(self.jobs_file, {
@@ -607,7 +641,8 @@ class LibraryJobs:
                 "workspace_id": self.library.workspace_id,
                 "kind": PURPOSE,
                 "grant_id": grant_id,
-                "inputs": {"sources": grant["sources"], "scope": grant["scope"], **plan},
+                "inputs": {"sources": sources, "scope": grant["scope"], **plan, "batches": math.ceil(len(ids) / size),
+                           "held_by_jobs": held},
                 "pipeline_version": PIPELINE_VERSION,
                 "state": PENDING,
                 "reason": None,
@@ -699,11 +734,14 @@ class LibraryJobs:
                 if grant["scope"] != job["inputs"]["scope"]:
                     raise ReorgError("consent_mismatch", 409)
                 job = {**job, "grant_id": grant_id}
-            # Finished batches keep their suggestions, and an answered batch is written from its checkpoint
-            # without a new call; every other batch runs again and pays again.
-            batches = [b if b["status"] in (BATCH_DONE, ANSWERED)
-                       else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0} for b in job["batches"]]
-            return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
+            return self._resume(job)
+
+    def _resume(self, job: dict[str, Any]) -> dict[str, Any]:
+        # Finished batches keep their suggestions, and an answered batch is written from its checkpoint
+        # without a new call; every other batch runs again and pays again.
+        batches = [b if b["status"] in (BATCH_DONE, ANSWERED)
+                   else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0} for b in job["batches"]]
+        return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
 
     def _retry_domain_report(self, job: dict[str, Any], grant_id: Optional[str]) -> dict[str, Any]:
         """The Owner's retry continues from the last answered step. A step that was sent with no
