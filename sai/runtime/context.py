@@ -196,9 +196,9 @@ GROUNDING_READ_NOW = (
 # Nothing of the person's was found for this question: no Library passage, no Personal
 # Context beyond the language preference, no learned experience, candidate or highlight.
 GROUNDING_OWN_KNOWLEDGE = (
-    "GROUNDING. 這一題在使用者的圖書館與個人資料裡沒有找到相關內容，所以這裡沒有任何使用者資料或來源。"
+    "GROUNDING. 這一題在使用者的檔案庫與個人資料裡沒有找到相關內容，所以這裡沒有任何使用者資料或來源。"
     "用你自己的知識回答，不要引用，不要假裝查過。若這一題是在問知識或做法，先用一句話說明："
-    "圖書館裡沒有找到相關內容，以下是你自己的知識。寒暄或閒聊不必說。\n"
+    "檔案庫裡沒有找到相關內容，以下是你自己的知識。寒暄或閒聊不必說。\n"
     f"{GROUNDING_NO_SOURCES}"
 )
 
