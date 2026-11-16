@@ -1265,3 +1265,28 @@ def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkey
     export.sync()
     assert _files(root) == {f"新區/s{n}.txt": f"original {n}".encode() for n in range(6)}
     assert writes.count("archive.json") == 2
+
+
+class _Crash(BaseException):
+    """Not an Exception, so `sync` cannot catch it, like a killed process."""
+
+
+def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_name(tmp_path: Path, monkeypatch):
+    """The ledger is saved every `_SAVE_EVERY` new copies, so a crash strands at most that many."""
+    library, export, root, _originals = _open_on_disk(tmp_path, count=11)
+    monkeypatch.setattr(archive_module, "_SAVE_EVERY", 4)
+    real, created = archive_module._create, []
+
+    def create(dest: Path, data: bytes) -> bool:
+        if len(created) == 10:
+            raise _Crash  # the process dies: nothing after this point runs
+        created.append(dest.relative_to(root).as_posix())
+        return real(dest, data)
+
+    monkeypatch.setattr(archive_module, "_create", create)
+    library.domains.rename(next(iter(library.region_index().names)), new_label="新區")
+    with pytest.raises(_Crash):
+        export.sync()
+    named = {row["rel"] for row in json.loads(export.ledger_path.read_text(encoding="utf-8"))["entries"].values()}
+    assert len(created) == 10
+    assert len([rel for rel in created if rel not in named]) <= 4

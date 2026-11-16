@@ -485,8 +485,13 @@ class ArchiveExport:
             log.exception("archive ledger")
 
 
+#: New copies a round may write before the ledger is saved: a crash leaves at most this many it does not name.
+_SAVE_EVERY = 100
+
+
 class _Sync:
-    """One pass over the plan. Every change to the folder is followed by a ledger write.
+    """One pass over the plan. Each round's new copies are followed by one ledger write (also after every
+    `_SAVE_EVERY` copies), before any old copy is deleted.
 
     Ledger: `entries` (source id -> the path Sai wrote and its hash), `cleanup` (old paths Sai wrote that
     no source uses now, with their hash; cleared once handled) and `kept` (old paths the person changed,
@@ -499,7 +504,8 @@ class _Sync:
         self.ledger: dict[str, dict[str, str]] = state["entries"]
         self.cleanup: list[dict[str, str]] = state["cleanup"]
         self.kept: list[str] = state["kept"]
-        self.save = save
+        self._save_ledger = save
+        self.unsaved = 0
         self.held: list[dict[str, str]] = []
         self.errors: list[str] = []
         self.touched: set[str] = set()
@@ -523,8 +529,9 @@ class _Sync:
             for row in list(self.ledger.values()) + self.cleanup:
                 self._claim(row["rel"])
             waiting = [sid for sid in pending if not self._step(sid, *planned[sid])]
-            # One ledger write per round, before any old copy is deleted: a crash before it leaves new
-            # copies the ledger does not name yet, which the next sync adopts because their bytes match.
+            # One ledger write per round (and every `_SAVE_EVERY` copies), before any old copy is deleted: a
+            # crash before it leaves new copies the ledger does not name yet, which the next sync adopts
+            # because their bytes match.
             self.save()
             self._clean()
             if len(waiting) < len(pending):
@@ -544,6 +551,15 @@ class _Sync:
         self._drop_empty_dirs()
         recorded = {row["rel"].lower() for row in self.ledger.values()}
         self.kept[:] = sorted({rel for rel in self.kept if rel.lower() not in recorded})
+
+    def save(self) -> None:
+        self._save_ledger()
+        self.unsaved = 0
+
+    def _wrote(self) -> None:
+        self.unsaved += 1
+        if self.unsaved >= _SAVE_EVERY:
+            self.save()
 
     def _step(self, source_id: str, rel: str, original: "_Original") -> bool:
         """Handle one source. False: its path is still Sai's copy of another source; try again later."""
@@ -588,6 +604,7 @@ class _Sync:
                 self.held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
                 return
         self.ledger[source_id] = _recorded(rel, digest, original, dest)
+        self._wrote()
 
     def _write_new(self, source_id: str, rel: str, original: "_Original") -> None:
         """No ledger row, or one at another path: write the target, record it, then clean the old path."""
@@ -608,6 +625,7 @@ class _Sync:
         self._claim(rel)
         if previous is not None:
             self.cleanup.append(previous)  # deleted after the round's ledger write
+        self._wrote()
 
     def _clean(self) -> None:
         """Delete each old path whose bytes are still Sai's; a changed one stays and is listed."""
