@@ -39,7 +39,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   setAutomation: async () => undefined,
   history: null,
   concept: () => undefined,
-  threads: () => [],
+  newChat: () => undefined,
   openChat: () => undefined,
   send: () => undefined,
   search: () => undefined,
@@ -387,7 +387,6 @@ describe('real data on every screen', () => {
     unknowns: [{ id: 'u.x', question: '還答不好的問題', asked: 2, near: 'd2' }],
     districts: { d1: district(), d2: district() },
     concept: () => ({ label: '我的領域的概念', description: '真的描述', confirmed: true, sources: [{ label: '真的來源' }], shelves: [{ label: '邊界', go: 'shelf:11' }] }),
-    threads: () => [{ id: 't1', title: '真的對話', when: '今天' }],
     letter: () => ({ props: '<div class="props"><span>讀了 1 份新來源</span></div>', html: '<p class="para">真的一句信。</p>' }),
   }
   const finished: [string, string][] = [
@@ -465,7 +464,8 @@ describe('real data on every screen', () => {
     expect(root.querySelector('#mapside')?.textContent).toContain('地形：山體面積是知識存量')
     await h.go('doc:chats')
     await settle()
-    expect(root.querySelector('#doc')?.textContent).toContain('真的對話')
+    // The conversation page is React, drawn over the stage; the engine draws nothing of its own there.
+    expect(root.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('#doc')?.textContent).not.toContain('這個回答怎麼來的')
     expect(root.querySelector('#doc .agraph, #doc .steps, #doc svg.ag')).toBeNull()
     expect(root.querySelector(MARKS)).toBeNull()
@@ -541,8 +541,13 @@ describe('real data on every screen', () => {
     ;(root.querySelector('#v84indexOpen') as HTMLElement).click()
     await settle()
     const row = (route: string) => root.querySelector(`#v84indexList [data-v84nav="${route}"]`)?.textContent ?? ''
-    expect(row('doc:letter')).toContain('今天的信')
-    expect(row('doc:chats')).toContain('對話列表')
+    expect(row('doc:letter')).toContain('今天')
+    expect(row('doc:chats')).toContain('對話')
+    expect(row('doc:settings')).toContain('設定')
+    // 待你確認 and the knowledge map left the sidebar; 所有畫面 still opens them.
+    expect(row('panel:review')).toContain('待你確認')
+    expect(row('panel:knowledge')).toContain('知識地圖')
+    expect(row('panel:settings')).toBe('')
     expect(root.querySelector('#v84indexList')?.textContent).not.toContain('真資料')
     expect(root.querySelector('#v84index')?.textContent).not.toContain('MOCK')
     expect(row('topic:r_0')).toBe('')
@@ -820,9 +825,20 @@ describe('週回顧 appears after a finished week', () => {
   })
 })
 
+describe('週回顧 is a sidebar page', () => {
+  it('its breadcrumb is Sai / 週回顧 and it has no zoom control', async () => {
+    const h = start()
+    await settle()
+    await h.go('doc:review')
+    for (let i = 0; i < 40 && root.querySelector('#ladder .v84crumb.current')?.getAttribute('data-v84route') !== 'doc:review'; i++) await new Promise((r) => setTimeout(r, 50))
+    expect([...root.querySelectorAll('#ladder .v84crumb')].map((c) => c.textContent)).toEqual(['Sai', '週回顧'])
+    expect(root.querySelector('#zoom')?.hasAttribute('hidden')).toBe(true)
+    expect(root.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(root.querySelector('#bReview svg')?.outerHTML)
+  })
+})
+
 describe('developer information', () => {
-  // The sidebar group label stays until the navigation ticket renames it; nothing else says 真資料.
-  const userText = () => visibleText(root, `${OFF_SCREEN}, .v84r-navh`).join('\n')
+  const userText = () => visibleText(root, OFF_SCREEN).join('\n')
 
   it.each([['production', false], ['developer', true]])('%s mode: no 真資料 tag or version anywhere; status notes only in developer mode', async (_mode, dev) => {
     const h = start({ dev })
@@ -842,6 +858,6 @@ describe('developer information', () => {
     const drawer = root.querySelector('#v84index')?.textContent ?? ''
     expect(drawer).not.toMatch(/v8\.|V8\.4|SAI INTELLIGENCE|真資料/)
     expect(root.querySelectorAll('#v84index .v84r-status')).toHaveLength(dev ? 1 : 0)
-    expect(root.querySelector('#v84index [data-v84nav="panel:settings"]')?.textContent).toContain('設定')
+    expect(root.querySelector('#v84index [data-v84nav="doc:settings"]')?.textContent).toContain('設定')
   })
 })

@@ -107,11 +107,13 @@ describe('developer mode in the workspace', () => {
     expect(host.querySelector('.v84r-realchip, .v84r-partchip')).toBeNull()
     expect(host.querySelector('.v84-volumes') !== null).toBe(dev)
 
-    await act(async () => { host.querySelector<HTMLElement>('.v84r-realnav [data-panel="settings"]')?.click() })
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
-    const bar = host.querySelector('.v84r-panelbar')
-    expect(bar?.textContent).toContain('設定')
-    expect(bar?.textContent).not.toContain('真資料')
+    await act(async () => { host.querySelector<HTMLElement>('#bSettings')?.click() })
+    for (let i = 0; i < 40 && !host.querySelector('.v84r-panelwrap .sn-set-page'); i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    // Settings is a page: no close bar, the breadcrumb names it.
+    expect(host.querySelector('.v84r-panelwrap .sn-set-page')).not.toBeNull()
+    expect(host.querySelector('.v84r-panelbar')).toBeNull()
+    expect(host.querySelector('#ladder')?.textContent).toContain('設定')
+    expect(host.querySelector('#side')?.textContent).not.toContain('真資料')
 
     await act(async () => { root.unmount() })
     host.remove()
@@ -319,9 +321,47 @@ describe('one interface: nothing leads to the old home', () => {
       : base(input, init)))
     history.replaceState(null, '', '/?thread=t1')
     const { host, waitFor, done } = await mount()
-    await waitFor(() => host.querySelector('.v84r-panelwrap') !== null)
-    expect(host.querySelector('.v84r-panelbar')?.textContent).toContain('對話')
+    await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') !== null)
+    await waitFor(() => host.querySelector('.sn-chat-head h2')?.textContent === '舊的對話')
+    expect(host.querySelector('#ladder')?.textContent).toContain('對話')
     expect(location.search).toBe('')
+    await done()
+  }, 30_000)
+
+  it('the sidebar 對話 opens the conversation page on a blank new conversation and saves nothing', async () => {
+    vi.stubEnv('DEV', false)
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    const open = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/conversations/t1/open')) { open(); return json({ thread: { id: 't1', title: '舊的對話', messages: [{ id: 'm1', role: 'USER', content: '你好' }] } }) }
+      if (url.includes('/v1/conversations?')) return json({ threads: [{ id: 't1', title: '舊的對話', updated_at: '2026-11-15T10:00:00Z' }] })
+      return base(input, init)
+    }))
+    // The last conversation is remembered, so the page would reopen it without the new-conversation step.
+    localStorage.setItem('sai.lastThreadId', 't1')
+    const { host, waitFor, done } = await mount()
+    await waitFor(() => host.querySelector('#bChats') !== null)
+    await waitFor(() => open.mock.calls.length > 0)
+    const writes = () => (fetch as unknown as { mock: { calls: [unknown, RequestInit | undefined][] } }).mock.calls.filter(([, init]) => init?.method && init.method !== 'GET').length
+    const before = writes()
+    await act(async () => { host.querySelector<HTMLElement>('#bChats')?.click() })
+    await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') !== null)
+    await waitFor(() => host.querySelector('.sn-chat-head h2')?.textContent !== '舊的對話')
+    // The list on the left, a blank conversation on the right, one input box, no close button.
+    expect(host.querySelector('.sn-chat-list')?.textContent).toContain('舊的對話')
+    expect(host.querySelector('.sn-chat-stream')?.textContent).not.toContain('你好')
+    expect(host.querySelector('.v84r-panelbar')).toBeNull()
+    expect(host.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
+    expect(host.querySelector('#ladder')?.textContent).toBe('Sai/對話')
+    // Leaving and coming back writes nothing: no empty conversation is saved.
+    await act(async () => { host.querySelector<HTMLElement>('#bToday')?.click() })
+    await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') === null)
+    await act(async () => { host.querySelector<HTMLElement>('#bChats')?.click() })
+    await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') !== null)
+    expect(writes()).toBe(before)
+    localStorage.removeItem('sai.lastThreadId')
     await done()
   }, 30_000)
 })

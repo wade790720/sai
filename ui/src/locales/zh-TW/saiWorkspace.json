@@ -81,13 +81,6 @@
     "linksDrawn_other": "{{count}} 條，星圖上畫出 {{drawn}} 條。實線是你已確認的，虛線是還沒確認的假設。",
     "status": "這張圖從你的資料畫出：區域名稱、來源數、待提煉、概念與提煉稿、概念之間的連結、區域之間的連線、未知的邊界、新進來源、你這一側、軌道距離（關係深度）、地形。"
   },
-  "chats": {
-    "yours": "你的對話",
-    "none": "還沒有對話。在下方輸入，就會開始第一個。",
-    "title": "我們聊過的事",
-    "sub": "點一則就能接著聊。每一則都記得它用了哪些來源。",
-    "untitled": "未命名的對話"
-  },
   "topic": {
     "over": "{{domain}} 區域 · 概念",
     "confirmed": "你已確認",
@@ -112,9 +105,9 @@
   "index": {
     "section": {
       "library": "檔案庫",
-      "panels": "知識與設定",
-      "daily": "日常與對話",
-      "map": "知識與星圖",
+      "panels": "待你確認與知識地圖",
+      "daily": "日常、對話與設定",
+      "map": "星圖",
       "tour": "首次使用與導覽"
     },
     "row": {
@@ -139,12 +132,12 @@
         "desc": "模型供應商、金鑰與外送開關"
       },
       "letter": {
-        "title": "今天的信",
+        "title": "今天",
         "desc": "日期、問候、本週動態、數字、信的內容與問題"
       },
       "chats": {
-        "title": "對話列表",
-        "desc": "你的對話、來源比例與接著問"
+        "title": "對話",
+        "desc": "左邊是你的對話，右邊是一個新的對話"
       },
       "review": {
         "title": "週回顧",
@@ -170,6 +163,10 @@
       "tour": {
         "title": "第一次導覽",
         "desc": "Sai 是什麼、連結社群、寫幾條個人脈絡"
+      },
+      "pending": {
+        "title": "待你確認",
+        "desc": "Sai 提出、還等你確認的知識與個人脈絡"
       }
     },
     "entries_one": "{{count}} 個入口",
@@ -181,7 +178,7 @@
   },
   "docName": {
     "today": "今天",
-    "letter": "今天的信",
+    "letter": "今天",
     "chats": "對話",
     "review": "週回顧",
     "self": "關於你",
@@ -189,7 +186,8 @@
     "shelf": "區域",
     "src": "來源",
     "intake": "新進來源",
-    "reorg": "整理提議"
+    "reorg": "整理提議",
+    "settings": "設定"
   },
   "auto": {
     "suggest": "只建議",
@@ -449,7 +447,6 @@
     "today": "今天",
     "indexTitle": "開啟完整畫面索引（G）",
     "allScreens": "所有畫面",
-    "realAria": "真資料入口",
     "pendingReview": "待你確認",
     "recent": "最近造訪",
     "historyAria": "導覽歷史",
@@ -457,8 +454,7 @@
     "backTitle": "返回上一頁（Alt + ←）",
     "forward": "前往下一頁",
     "forwardTitle": "前往下一頁（Alt + →）",
-    "ladderAria": "目前位置與導覽路徑",
-    "realGroup": "真資料"
+    "ladderAria": "目前位置與導覽路徑"
   },
   "tools": {
     "helpTitle": "顏色規則、設定、鍵盤（?）",

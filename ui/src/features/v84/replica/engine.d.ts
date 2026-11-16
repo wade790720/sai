@@ -3,7 +3,8 @@ import type { YouClaim } from '../../sai-home/self/claims'
 import type { MapLink } from './conceptLinks'
 import type { TimelineItem } from '../timeline'
 
-export type ReplicaPanel = 'chat' | 'settings' | 'knowledge' | 'review'
+/** Views drawn over a page with a close button. The conversation and settings are pages, not panels. */
+export type ReplicaPanel = 'knowledge' | 'review'
 
 export interface ReplicaConcept {
   label: string
@@ -73,14 +74,17 @@ export interface ReplicaAdapter {
   /** Saves the person's automation level for a domain. A rejected promise puts the old level back. */
   setAutomation(domainId: string, level: DistrictAutomation): Promise<void>
   concept(id: string): ReplicaConcept | undefined
-  threads(): { id: string; title: string; when: string }[]
+  /** Opens the conversation page on this thread. */
   openChat(id: string): void
+  /** Empties the conversation page for a new conversation. Saves nothing. */
+  newChat(): void
   send(text: string): void
   search(): void
   /** Opens the first-run flow again (the real tour). */
   startTour(): void
-  openPanel(kind: Exclude<ReplicaPanel, 'chat'>): void
-  onView(): void
+  openPanel(kind: ReplicaPanel): void
+  /** Called on every redraw with the page showing: a doc kind (`chats`, `settings`, …) or a map level. */
+  onView(page: string): void
   onTheme(theme: 'light' | 'dark'): void
   /** The weekly review (週回顧). `load` never calls a model; `write` asks for the summary and rejects when the model fails. */
   weekly: {

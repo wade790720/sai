@@ -85,17 +85,17 @@ describe('SaiWorkspace on a language switch', () => {
     expect(drawn?.isConnected, 'the first drawn markup is still in the page').toBe(true)
   }, 30_000)
 
-  it('keeps the settings panel open', async () => {
+  it('keeps the settings page open', async () => {
     stubRuntime()
     await open()
     await openingTransition()
-    await act(async () => { host.querySelector<HTMLElement>('.v84r-realnav [data-panel="settings"]')?.click() })
-    await settle()
-    expect(host.querySelector('.v84r-panelwrap'), 'panel opened').not.toBeNull()
+    await act(async () => { host.querySelector<HTMLElement>('#bSettings')?.click() })
+    for (let i = 0; i < 40 && !host.querySelector('.v84r-panelwrap'); i++) await settle()
+    expect(host.querySelector('.v84r-panelwrap'), 'page opened').not.toBeNull()
 
     await switchTo('en')
 
-    expect(host.querySelector('.v84r-panelwrap'), 'panel still open').not.toBeNull()
+    expect(host.querySelector('.v84r-panelwrap'), 'page still open').not.toBeNull()
   }, 30_000)
 
   it('renames the unplaced domain on the map to the new language', async () => {
