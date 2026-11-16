@@ -20,16 +20,6 @@
   min-width: 0;
 }
 
-.sai-card {
-  box-sizing: border-box;
-  padding: var(--sai-card-pad, var(--sai-space-16));
-  border: 1px solid var(--sai-hairline-strong);
-  border-radius: var(--sai-card-radius, var(--sai-radius-12));
-  background: var(--sai-surface-2);
-  color: var(--sai-text);
-  min-width: 0;
-}
-
 .sai-panel {
   box-sizing: border-box;
   display: flex;

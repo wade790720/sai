@@ -4,6 +4,9 @@
  * Tab or a click outside closes it.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { cx, layerRoot } from './cx'
+import { usePopStyle } from './Listbox'
 
 export interface MenuItem {
   key: string
@@ -19,7 +22,12 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
   children: ReactNode
   items: MenuItem[]
   className?: string
+  /** Leave out for the shared look (a secondary button). */
   triggerClass?: string
+  /**
+   * A screen's own list class. With it the list is drawn in place with the screen's styles (the look before the
+   * shared controls); without it the list has the shared look and is placed next to the trigger, above the page.
+   */
   menuClass?: string
   disabled?: boolean
   testId?: string
@@ -28,14 +36,23 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
   const wrap = useRef<HTMLSpanElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const own = menuClass !== undefined
+  const style = usePopStyle(open && !own, wrap, 'down', 160)
+  // The shared list is hidden until it has a position; a hidden element cannot take focus.
+  const placed = own || style.visibility !== 'hidden'
 
   useEffect(() => {
     if (!open) return
-    list.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-    const outside = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
+    const outside = (e: MouseEvent) => {
+      if (![wrap, list].some((r) => r.current?.contains(e.target as Node))) setOpen(false)
+    }
     document.addEventListener('mousedown', outside)
     return () => document.removeEventListener('mousedown', outside)
   }, [open])
+
+  useEffect(() => {
+    if (open && placed && !list.current?.contains(document.activeElement)) list.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [open, placed])
 
   const close = () => { setOpen(false); trigger.current?.focus() }
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -49,22 +66,33 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
     else if (e.key === 'Escape') { e.preventDefault(); close() }
     else if (e.key === 'Tab') setOpen(false)
   }
+  const item = (it: MenuItem, danger: string) => (
+    <button key={it.key} type="button" role="menuitem" tabIndex={-1} data-action={it.key} className={it.danger ? danger : undefined}
+      onClick={() => { close(); it.onSelect() }}>
+      {it.label}
+    </button>
+  )
 
   return (
-    <span ref={wrap} className={className}>
-      <button ref={trigger} type="button" className={triggerClass} aria-label={label} aria-haspopup="menu" aria-expanded={open}
+    <span ref={wrap} className={own ? className : cx('sai-menu', className)}>
+      <button ref={trigger} type="button" className={triggerClass ?? 'd-btn d-btn-secondary'} aria-label={label} aria-haspopup="menu" aria-expanded={open}
         disabled={disabled} data-testid={testId} onClick={() => setOpen(!open)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true) } }}>
         {children}
       </button>
-      {open && (
+      {open && own && (
         <div ref={list} className={menuClass} role="menu" aria-label={label} onKeyDown={move}>
-          {items.map((it) => (
-            <button key={it.key} type="button" role="menuitem" tabIndex={-1} data-action={it.key} className={it.danger ? 'is-danger' : undefined}
-              onClick={() => { close(); it.onSelect() }}>
-              {it.label}
-            </button>))}
+          {items.map((it) => item(it, 'is-danger'))}
         </div>
+      )}
+      {open && !own && createPortal(
+        <div ref={list} className="sai-pop" style={style} onKeyDown={move}>
+          {/* daisyUI styles menu rows as children of <li>; role="none" keeps the menu > menuitem tree for assistive tech. */}
+          <ul className="d-menu" role="menu" aria-label={label}>
+            {items.map((it) => <li key={it.key} role="none">{item(it, 'sai-menu-danger')}</li>)}
+          </ul>
+        </div>,
+        layerRoot(),
       )}
     </span>
   )

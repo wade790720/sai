@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SearchShortcut } from './features/search/SearchShortcut'
 import { DEV_MODE } from './lib/devMode'
+import { ComponentShowcase } from './components/showcase/entry'
 
 const SaiWorkspace = lazy(() => import('./features/v84/SaiWorkspace').then((m) => ({ default: m.SaiWorkspace })))
 // DEV-DOCS-PORTAL-001: a static condition, so a production build drops the portal and its chunk.
@@ -26,6 +27,7 @@ function HomeEntry() {
   const params = new URLSearchParams(search)
   const view = params.get('view')
   if (StandaloneDevDocs && view === 'docs') return <DevDocs />
+  if (ComponentShowcase && view === 'components') return <ComponentShowcase />
   if (GONE_PARAMS.some((p) => params.has(p)) || (view !== null && !WORKSPACE_VIEWS.includes(view))) return <Navigate to="/" replace />
   return <SaiWorkspace />
 }

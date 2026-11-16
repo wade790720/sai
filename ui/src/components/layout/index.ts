@@ -1,4 +1,3 @@
-export { Card } from './Card'
 export { DialogShell } from './DialogShell'
 export { Inset } from './Inset'
 export { Panel } from './Panel'

@@ -1,0 +1,31 @@
+import type { ButtonHTMLAttributes } from 'react'
+import { cx } from './cx'
+
+export type ButtonVariant = 'primary' | 'secondary' | 'text' | 'danger'
+
+const VARIANT: Record<ButtonVariant, string> = {
+  primary: 'd-btn-primary',
+  secondary: 'd-btn-secondary',
+  text: 'd-btn-ghost',
+  danger: 'd-btn-error',
+}
+
+/** A button, 32px high. `busy` shows a spinner and ignores presses; the button keeps focus. */
+export function Button({ variant = 'secondary', busy, className, children, onClick, ...rest }: {
+  variant?: ButtonVariant
+  busy?: boolean
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={cx('d-btn', VARIANT[variant], className)}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
+      onClick={busy ? undefined : onClick}
+    >
+      {busy && <span className="d-loading d-loading-spinner d-loading-xs" aria-hidden="true" />}
+      {children}
+    </button>
+  )
+}

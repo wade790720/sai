@@ -11,6 +11,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import '../features/settings/model-picker.css'
+import { layerRoot } from './cx'
 
 const GAP = 6
 const MARGIN = 8
@@ -92,7 +93,7 @@ export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | n
 export type SelectOption = { value: string; label: string; disabled?: boolean }
 
 /** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
-export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down' }: {
+export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', shared = false }: {
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
@@ -104,6 +105,8 @@ export function Select({ value, options, onChange, label, disabled, className, t
   triggerRef?: Ref<HTMLButtonElement>
   testId?: string
   prefer?: 'down' | 'up'
+  /** The shared look (components/Select). False draws the look from before the shared controls. */
+  shared?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -163,14 +166,16 @@ export function Select({ value, options, onChange, label, disabled, className, t
     keys[e.key]()
   }
 
+  // daisyUI styles list rows as children of <li>; role="none" keeps the listbox > option tree for assistive tech.
+  const List = shared ? 'ul' : 'div'
   return (
-    <div className="sai-picker sai-select" ref={root} onKeyDown={onKey}>
+    <div className={shared ? 'sai-listbox' : 'sai-picker sai-select'} ref={root} onKeyDown={onKey}>
       <button
         ref={triggerRef}
         type="button"
         role="combobox"
         data-testid={testId}
-        className={`sai-picker__trigger${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
+        className={`${shared ? 'd-btn d-btn-secondary sai-listbox__trigger' : `sai-picker__trigger${open ? ' is-open' : ''}`}${className ? ` ${className}` : ''}`}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -179,15 +184,20 @@ export function Select({ value, options, onChange, label, disabled, className, t
         aria-label={label}
         onClick={() => (open ? close() : show())}
       >
-        <span className="sai-picker__id">{current?.label ?? ''}</span>
-        <svg className="sai-picker__chev" viewBox="0 0 16 16" aria-hidden>
+        <span className={shared ? undefined : 'sai-picker__id'}>{current?.label ?? ''}</span>
+        <svg className={shared ? 'sai-listbox__chev' : 'sai-picker__chev'} viewBox="0 0 16 16" aria-hidden>
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && createPortal(
-        <div className="sai-picker__pop is-fixed sai-select__pop" ref={pop} style={style}>
-          <div className="sai-picker__list" role="listbox" id={`${id}-list`} aria-label={label}>
-            {options.map((o, i) => (
+        // The shared list is at least as wide as its trigger and grows to its longest row (.sai-listbox__pop);
+        // a trigger as narrow as its value would else wrap the longer rows.
+        // ponytail: the left edge is placed for the trigger's width, so a much wider list next to the right
+        // edge of the window can leave it; measure the list in placePop if a screen shows that.
+        <div className={shared ? 'sai-pop sai-listbox__pop' : 'sai-picker__pop is-fixed sai-select__pop'} ref={pop} style={shared ? { ...style, width: undefined, minWidth: style.width } : style}>
+          <List className={shared ? 'd-menu' : 'sai-picker__list'} role="listbox" id={`${id}-list`} aria-label={label}>
+            {options.map((o, i) => {
+              const row = (
               <div
                 key={o.value}
                 id={`${id}-${i}`}
@@ -195,17 +205,21 @@ export function Select({ value, options, onChange, label, disabled, className, t
                 data-index={i}
                 aria-selected={o.value === value}
                 aria-disabled={o.disabled || undefined}
-                className={`sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
+                className={shared
+                  ? `${i === active ? 'd-menu-focus' : ''}${o.value === value ? ' d-menu-active' : ''}`.trim()
+                  : `sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
                 onMouseEnter={() => !o.disabled && setActive(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(o)}
               >
-                <span className="sai-picker__id">{o.label}</span>
+                <span className={shared ? undefined : 'sai-picker__id'}>{o.label}</span>
               </div>
-            ))}
-          </div>
+              )
+              return shared ? <li key={o.value} role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row}</li> : row
+            })}
+          </List>
         </div>,
-        document.body,
+        shared ? layerRoot() : document.body,
       )}
     </div>
   )

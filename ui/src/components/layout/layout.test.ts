@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Card, DialogShell, Inset, Panel, Stack } from './index'
+import { DialogShell, Inset, Panel, Stack } from './index'
 import { RADIUS_STEPS, SPACE_STEPS, radiusVar, spaceVar } from './space'
 
 describe('layout space tokens (UIUX-LAYOUT-PRIMITIVES-001)', () => {
@@ -15,10 +15,9 @@ describe('layout space tokens (UIUX-LAYOUT-PRIMITIVES-001)', () => {
     expect(RADIUS_STEPS).toContain('round')
   })
 
-  it('exports Stack, Inset, Card, Panel, and DialogShell', () => {
+  it('exports Stack, Inset, Panel, and DialogShell', () => {
     expect(Stack).toBeTypeOf('function')
     expect(Inset).toBeTypeOf('function')
-    expect(Card).toBeTypeOf('function')
     expect(Panel).toBeTypeOf('function')
     expect(DialogShell).toBeTypeOf('function')
     expect(DialogShell.Header).toBeTypeOf('function')

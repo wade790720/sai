@@ -2,6 +2,16 @@
 /* The v8.4 prototype engine names classes like "ring" and "grow"; they must not become Tailwind utilities. */
 @source not "./features/v84/replica";
 @import "./design/tokens.css";
+/* The class library under the shared controls (ui/src/components): daisyUI with the prefix d-, no daisyUI theme and
+   no JavaScript. `include` lists only the parts in use; without it daisyUI adds global base styles.
+   Dropdown lists and menus use `menu`; daisyUI's `dropdown` has no effect on a list React positions itself. */
+@plugin "daisyui" {
+  prefix: "d-";
+  themes: false;
+  logs: false;
+  include: button, toggle, menu, checkbox, input, textarea, badge, tab, card, link, alert, loading, skeleton;
+}
+@import "./design/components.css";
 @import "./features/home/home.css";
 /* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.
    Lazy routes must not re-import either sheet and change the cascade order. */
