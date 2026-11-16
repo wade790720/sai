@@ -171,9 +171,17 @@
   letter-spacing: 0.1em;
 }
 
-/* The web-search key sits alone in its row: name and dots left, buttons right. */
+/* The web-search key belongs to the 網路搜尋 row above: no divider right under its description,
+   so the line does not hug the text; name and dots left, buttons right. */
 .sn-set-switches .sn-set-key {
   grid-template-columns: minmax(0, 1fr);
+  padding: var(--sai-space-4) 0 var(--sai-space-12);
+  border-top: 0;
+}
+
+/* The download button follows the path field (or the file lists); it needs its own row space. */
+.sn-set-archive__download {
+  margin-top: var(--sai-space-12);
 }
 
 .sn-set-key__form button {

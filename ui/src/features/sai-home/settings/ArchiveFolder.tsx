@@ -123,7 +123,7 @@ export function ArchiveFolder() {
           </ul>
         </div>
       )}
-      <button type="button" onClick={() => void download()} disabled={busy}>{t('archive.download')}</button>
+      <button type="button" className="sn-set-archive__download" onClick={() => void download()} disabled={busy}>{t('archive.download')}</button>
     </section>
   )
 }
