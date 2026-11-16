@@ -10,6 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from sai.backup import require_runtime_stopped
 from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 
@@ -49,7 +50,10 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Override staging root (default: data/knowledge/staging)",
     )
+    parser.add_argument("--port", type=int, default=8787,
+                        help="port of the Sai that owns this data; writing stops while it listens")
     args = parser.parse_args(argv)
+    require_runtime_stopped(args.port)
 
     request = IngestionRequest(
         source_path=str(Path(args.source)),

@@ -15,9 +15,13 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from sai.backup import require_runtime_stopped
 from sai.paths import ensure_data_dirs, get_sai_root
 
 console = Console()
+# Commands that write data/ stop while the Sai that owns it listens on this port.
+_port_option = click.option("--port", default=8787, show_default=True, type=int,
+                            help="Port of the Sai that owns this data; the command stops while it listens")
 
 
 def _print_json(data: Any) -> None:
@@ -191,8 +195,10 @@ def test_perception() -> None:
 @click.argument("episode_id")
 @click.argument("outcome", type=click.Choice(["positive", "neutral", "negative"]))
 @click.option("--note", default="", help="Optional evaluation note")
-def record_outcome(episode_id: str, outcome: str, note: str) -> None:
+@_port_option
+def record_outcome(episode_id: str, outcome: str, note: str, port: int) -> None:
     """Manually record outcome for a decision episode."""
+    require_runtime_stopped(port)
     from sai.core.learning_engine import LearningEngine
     from sai.core.event_bus import default_bus, EventType
 
@@ -252,12 +258,14 @@ def notion_status() -> None:
 @click.option("--max-pages", default=None, type=int, help="Cap on pages in one tree import")
 @click.option("--max-child-depth", default=None, type=int, help="How deep to follow child pages")
 @click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
+@_port_option
 def notion_import(
     page: str,
     include_child_pages: bool,
     max_pages: Optional[int],
     max_child_depth: Optional[int],
     as_json: bool,
+    port: int,
 ) -> None:
     """Import a Notion page into Knowledge STAGING.
 
@@ -268,6 +276,7 @@ def notion_import(
     Nothing is activated either way: run `/v1/knowledge/<run_id>/activate` or
     use the Knowledge UI afterwards if you want it live.
     """
+    require_runtime_stopped(port)
     from sai.connectors.notion import NotionAdapter, NotionError, NotionInputError
 
     kwargs = {}
@@ -374,6 +383,7 @@ def youtube() -> None:
 )
 @click.option("--offline", is_flag=True, help="Skip the metadata lookup entirely")
 @click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
+@_port_option
 def youtube_import(
     video: str,
     transcript: Optional[Path],
@@ -382,6 +392,7 @@ def youtube_import(
     auto_transcript: bool,
     offline: bool,
     as_json: bool,
+    port: int,
 ) -> None:
     """Import a YouTube video's transcript into Knowledge STAGING.
 
@@ -392,6 +403,7 @@ def youtube_import(
     the transcript panel on YouTube, or any tool you already trust, and pass
     the file. Nothing is activated.
     """
+    require_runtime_stopped(port)
     from sai.connectors.youtube import (
         GeminiTranscriptProvider,
         TranscriptError,
@@ -480,8 +492,9 @@ def notebooklm() -> None:
     help="Mark a file as NotebookLM-GENERATED synthesis, not an original source. Repeatable.",
 )
 @click.option("--json", "as_json", is_flag=True, help="Print the machine-readable summary")
+@_port_option
 def notebooklm_import(
-    path: Path, title: Optional[str], notes: tuple, as_json: bool
+    path: Path, title: Optional[str], notes: tuple, as_json: bool, port: int
 ) -> None:
     """Import an exported NotebookLM notebook as a SourceCollection.
 
@@ -493,6 +506,7 @@ def notebooklm_import(
     are kept distinguishable from the sources they were written about, so a
     summary can never be quoted as if it were the interview.
     """
+    require_runtime_stopped(port)
     from sai.connectors.notebooklm import NotebookLMBridge, NotebookLMError
 
     try:

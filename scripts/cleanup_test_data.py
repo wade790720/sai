@@ -35,6 +35,7 @@ from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from sai.backup import runtime_listening  # noqa: E402
 from sai.jsonl_store import read_jsonl_safe  # noqa: E402
 from sai.paths import _canonical, _inside, get_sai_root, real_data_dirs  # noqa: E402
 
@@ -266,39 +267,9 @@ def _is_real_root(root: Path) -> bool:
     return any(_inside(data, real) or _inside(real, data) for real in real_data_dirs())
 
 
-def _runtime_listening(port: int = RUNTIME_PORT) -> bool:
-    """Reads the OS listening table (netstat); never opens a connection to the port.
-    Raises Refused when the table cannot be read, so an unknown state never passes."""
-    import subprocess
-
-    try:
-        out = subprocess.run(["netstat", "-ano" if os.name == "nt" else "-an"], capture_output=True,
-                             timeout=30, check=True).stdout.decode("utf-8", errors="replace")
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise Refused(f"cannot read the listening table to check port {port}: {exc}")
-    return listening_in(out, port)
-
-
-def listening_in(netstat_text: str, port: int) -> bool:
-    for line in netstat_text.splitlines():
-        toks = line.split()
-        if not toks or not toks[0].lower().startswith("tcp"):
-            continue
-        addrs = [t for t in toks[1:] if ":" in t or t.count(".") == 4]
-        if len(addrs) < 2:
-            continue
-        local, foreign = addrs[0], addrs[1]
-        local_port = re.split(r"[:.]", local)[-1]
-        # a localized state column is still covered: a listening socket has no remote end
-        listening = "LISTEN" in line.upper() or foreign.endswith((":0", ":*", ".*"))
-        if local_port == str(port) and listening:
-            return True
-    return False
-
-
-def guard_runtime_stopped() -> None:
-    if _runtime_listening():
-        raise Refused(f"the Sai runtime is listening on 127.0.0.1:{RUNTIME_PORT}. Stop the runtime first "
+def guard_runtime_stopped(port: int = RUNTIME_PORT) -> None:
+    if runtime_listening([port]):
+        raise Refused(f"the Sai runtime is listening on 127.0.0.1:{port}. Stop the runtime first "
                       "(it keeps rows in memory and would override or ignore this change), then run again")
 
 
@@ -371,7 +342,7 @@ def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: st
 
 
 def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, allow_real_root: bool,
-          member_ids: Optional[list[str]] = None) -> dict:
+          member_ids: Optional[list[str]] = None, *, port: int = RUNTIME_PORT) -> dict:
     if confirm != CONFIRM:
         raise Refused(f"typed confirmation required: --confirm {CONFIRM}")
     try:
@@ -395,7 +366,7 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
         if outside:
             raise Refused(f"--members id(s) not in groups {group_ids} of that preview: {outside}")
     guard_write_root(root, allow_real_root)
-    guard_runtime_stopped()
+    guard_runtime_stopped(port)
 
     current = build_preview(root, saved.get("before"))
     if current["grouping_fingerprint"] != saved.get("grouping_fingerprint"):
@@ -426,9 +397,9 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
             "groups": results, "archived_ids": archived_ids, "restore_command": restore}
 
 
-def restore(root: Path, snapshot_id: str, allow_real_root: bool) -> dict:
+def restore(root: Path, snapshot_id: str, allow_real_root: bool, *, port: int = RUNTIME_PORT) -> dict:
     guard_write_root(root, allow_real_root)
-    guard_runtime_stopped()
+    guard_runtime_stopped(port)
     service, _ = _service(root)
     result = service.restore(snapshot_id=snapshot_id, actor=ACTOR)
     return {"ticket": TICKET, "mode": "restore", "root": str(root), **result.to_dict()}
@@ -455,6 +426,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--members", help="apply: comma-separated item ids inside --groups; archive only these")
     ap.add_argument("--confirm", default="")
     ap.add_argument("--allow-real-root", action="store_true")
+    ap.add_argument("--port", type=int, default=RUNTIME_PORT,
+                    help="apply/restore: port of the Sai that owns this data; they stop while it listens")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # a cp950 console must not crash on a title
@@ -476,9 +449,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         members = None if args.members is None else [m.strip() for m in args.members.split(",") if m.strip()]
         if members is not None and not groups:
             raise Refused("--members needs --groups (the groups those ids belong to)")
-        out = apply(root, args.from_preview, groups, args.confirm, args.allow_real_root, members)
+        out = apply(root, args.from_preview, groups, args.confirm, args.allow_real_root, members, port=args.port)
     else:
-        out = restore(root, args.restore, args.allow_real_root)
+        out = restore(root, args.restore, args.allow_real_root, port=args.port)
     print(json.dumps(out, ensure_ascii=False, indent=1))
     if args.apply:
         print(f"\nsnapshot: {out['snapshot_id']}\nrestore with: {out['restore_command']}")

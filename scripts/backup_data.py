@@ -29,10 +29,6 @@ from sai.backup import (  # noqa: E402
 from sai.paths import get_data_dir  # noqa: E402
 
 
-def _ports(args) -> list[int]:
-    return sorted({8787, *([args.port] if getattr(args, "port", None) else [])})
-
-
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -40,7 +36,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("create")
     p.add_argument("--dest", type=Path)
     p.add_argument("--keep", type=int, default=DEFAULT_KEEP)
-    p.add_argument("--port", type=int, help="also treat this port as the runtime's")
+    p.add_argument("--port", type=int, default=8787, help="port of the Sai that owns this data")
     p = sub.add_parser("list")
     p.add_argument("--dest", type=Path)
     p = sub.add_parser("verify")
@@ -50,13 +46,14 @@ def main(argv=None) -> int:
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--to", type=Path)
     g.add_argument("--replace-live", action="store_true")
-    p.add_argument("--port", type=int)
+    p.add_argument("--port", type=int, default=8787,
+                   help="port of the Sai that owns this data; --replace-live stops while it listens")
     sub.add_parser("check")
     args = parser.parse_args(argv)
     data_dir = get_data_dir()
     try:
         if args.cmd == "create":
-            r = create_backup(data_dir, args.dest, keep=args.keep, ports=_ports(args))
+            r = create_backup(data_dir, args.dest, keep=args.keep, ports=[args.port])
             print(f"backup: {r.path} ({r.files} files, {r.bytes:,} bytes)")
             if r.runtime_running:
                 print(f"note: a runtime was answering on {r.runtime_running}; JSONL tails in progress were left out")
@@ -79,7 +76,7 @@ def main(argv=None) -> int:
             return 1 if problems else 0
         if args.cmd == "restore":
             target = restore_backup(args.archive, to=args.to, data_dir=data_dir, replace_live=args.replace_live,
-                                    ports=_ports(args))
+                                    ports=[args.port])
             print(f"restored into {target}")
             return 0
         if args.cmd == "check":
