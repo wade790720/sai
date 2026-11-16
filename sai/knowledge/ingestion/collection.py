@@ -209,6 +209,8 @@ class CollectionService:
         self.blobs = AttachmentStore(root=self.root)
         self._lock = threading.RLock()
         self.library = None
+        #: collection id -> (state file size, mtime, file id; parsed state), for `_read_only`.
+        self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     @property
     def staging_root(self) -> Path:
@@ -232,6 +234,21 @@ class CollectionService:
             raise CollectionError(404, "collection_not_found", "no such collection")
         return state
 
+    def _read_only(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
+        """`_load`, parsed again only when the state file changed. The result is shared: never modify it."""
+        try:
+            st = self._state_path(collection_id).stat()
+            key = (st.st_size, st.st_mtime_ns, st.st_ino)
+        except OSError:
+            key = None
+        cached = self._parsed.get(collection_id)
+        if key is not None and cached is not None and cached[0] == key and cached[1].get("workspace_id") == workspace_id:
+            return cached[1]
+        state = self._load(collection_id, workspace_id)
+        if key is not None:
+            self._parsed[collection_id] = (key, state)
+        return state
+
     def original(self, workspace_id: str, uri: str) -> Optional[tuple[Path, str]]:
         """The stored bytes of one collection file, by its source uri `collection:<id>/<path>`.
 
@@ -244,7 +261,7 @@ class CollectionService:
         if not collection_id or not path or "/" in collection_id or "\\" in collection_id:
             return None
         try:
-            state = self._load(collection_id, workspace_id)
+            state = self._read_only(collection_id, workspace_id)
         except CollectionError:
             return None
         files = state.get("files") or {}

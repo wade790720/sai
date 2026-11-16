@@ -557,8 +557,9 @@ class _PlanExport(ArchiveExport):
         self.plan: dict[str, str] = {}
         self.data: dict[str, bytes] = {}
 
-    def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
-        return [(sid, rel, self.data.get(sid, f"sai {sid}".encode())) for sid, rel in sorted(self.plan.items())]
+    def _planned(self, root_units: int = 0) -> list[tuple[str, str, archive_module._Original]]:
+        return [(sid, rel, archive_module._Original.of(self.data.get(sid, f"sai {sid}".encode())))
+                for sid, rel in sorted(self.plan.items())]
 
 
 def _start(base: Path, plan: dict[str, str]) -> tuple[_PlanExport, Path]:
@@ -1132,3 +1133,90 @@ def test_startup_asks_for_one_sync(monkeypatch):
     monkeypatch.setattr(ArchiveExport, "request_sync", lambda self: asked.append(self))
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
     assert asked == [core.library.archive_export]
+
+
+# --- A sync with nothing to do reads no original and hashes no copy ---
+
+
+def _open_on_disk(tmp_path: Path, count: int = 3):
+    """Originals as files, the way collection blobs are handed over; export on and synced once."""
+    library, export, _blobs = _open(tmp_path)
+    originals = tmp_path / "originals"
+    originals.mkdir()
+    for n in range(count):
+        (originals / f"s{n}").write_bytes(f"original {n}".encode())
+        _put(library, _source(f"s{n}", f"題{n}"), "區")
+    export.read_upload = lambda source: (f"{source.id}.txt", originals / source.id)
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    return library, export, root, originals
+
+
+def _forbid_reads(monkeypatch, originals: Path) -> None:
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: pytest.fail(f"read {self}") if self.parent == originals
+                        else real(self))
+    monkeypatch.setattr(archive_module, "_sha", lambda data: pytest.fail("hash"))
+    monkeypatch.setattr(archive_module, "_sha_file", lambda path: pytest.fail(f"hash {path}"))
+
+
+def test_a_sync_with_nothing_changed_reads_and_hashes_nothing(tmp_path: Path, monkeypatch):
+    _library, export, root, originals = _open_on_disk(tmp_path)
+    assert _files(root) == {f"區/s{n}.txt": f"original {n}".encode() for n in range(3)}
+    _forbid_reads(monkeypatch, originals)
+    export.sync()
+    assert export.status()["last_error"] == ""
+    assert _files(root) == {f"區/s{n}.txt": f"original {n}".encode() for n in range(3)}
+
+
+def test_an_edited_copy_is_still_found_and_kept(tmp_path: Path):
+    """The quick check only skips work. A copy the person changed is hashed, kept and listed."""
+    _library, export, root, originals = _open_on_disk(tmp_path)
+    (root / "區" / "s1.txt").write_bytes(b"mine")
+    export.sync()
+    assert export.status()["modified"] == ["區/s1.txt"]
+    (originals / "s1-new").write_bytes(b"original 1, revised")
+    export.read_upload = lambda source: (f"{source.id}.txt", originals / ("s1-new" if source.id == "s1" else source.id))
+    export.sync()
+    assert (root / "區" / "s1.txt").read_bytes() == b"mine"  # its hash is not the ledger's: never overwritten
+    assert export.status()["modified"] == ["區/s1.txt"]
+
+
+def test_a_new_original_replaces_the_unchanged_copy(tmp_path: Path):
+    _library, export, root, originals = _open_on_disk(tmp_path)
+    (originals / "s0-new").write_bytes(b"revised")
+    export.read_upload = lambda source: (f"{source.id}.txt", originals / ("s0-new" if source.id == "s0" else source.id))
+    export.sync()
+    assert (root / "區" / "s0.txt").read_bytes() == b"revised"
+
+
+def test_a_ledger_row_from_before_the_quick_check_still_loads(tmp_path: Path, monkeypatch):
+    """Rows written before `src` and `stat` existed load, are hashed once, then get them."""
+    _library, export, root, originals = _open_on_disk(tmp_path)
+    ledger = json.loads(export.ledger_path.read_text(encoding="utf-8"))
+    ledger["entries"] = {sid: {"rel": row["rel"], "sha256": row["sha256"]} for sid, row in ledger["entries"].items()}
+    export.ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
+    export.sync()
+    rows = json.loads(export.ledger_path.read_text(encoding="utf-8"))["entries"]
+    assert all(set(row) == {"rel", "sha256", "src", "stat"} for row in rows.values())
+    _forbid_reads(monkeypatch, originals)
+    export.sync()
+    assert _files(root) == {f"區/s{n}.txt": f"original {n}".encode() for n in range(3)}
+
+
+def test_added_evidence_that_keeps_the_region_runs_no_sync(tmp_path: Path, monkeypatch):
+    core, export, region = _core_with_source(tmp_path)
+    export.update(enabled=True, path=str(tmp_path / "out"))
+    runs = []
+    real = export._sync_locked
+    monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
+    core.domain_placements.record_or_reinforce(
+        workspace_id=WS, knowledge_ref="s-a", domain_ref=region,
+        observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
+                                         observation_ref="turn:more", reason="chat"))
+    _settle(export)
+    assert runs == []
+    core.domain_candidates.rename(region, new_label="新名")  # a write that does move the folder still syncs
+    _settle(export)
+    assert runs == [1]
+    assert _files(tmp_path / "out") == {"新名/a.txt": b"aaa"}

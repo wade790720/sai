@@ -10,6 +10,10 @@ file only while its hash still equals the ledger hash for that path; every other
 the person's. A layout change writes the new copy first, then records it, then removes
 the old copy if nobody changed it. Each step is safe to run again after a crash: the
 worst case is one extra copy.
+
+A sync that finds nothing changed reads no original and hashes no copy: a ledger row also keeps the
+original's version and the copy's size, modification time and file id, and a copy that still matches
+both is left as it is. Every other case reads and hashes as above.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ import os
 import re
 import secrets
 import shutil
+import stat as stat_module
 import threading
 import time
 import zipfile
@@ -238,9 +243,10 @@ def _http_url(uri: str) -> str:
 
 
 class ArchiveExport:
-    """Workspace-scoped. `read_upload(source)` returns `(file name, bytes)` or None."""
+    """Workspace-scoped. `read_upload(source)` returns None or `(file name, content)`. Content is the bytes,
+    or the path of a file whose bytes never change, such as a content-addressed blob."""
 
-    def __init__(self, library: Any, read_upload: Callable[[Any], Optional[tuple[str, bytes]]]) -> None:
+    def __init__(self, library: Any, read_upload: Callable[[Any], Optional[tuple[str, "bytes | Path"]]]) -> None:
         self.library = library
         self.read_upload = read_upload
         self._lock = threading.Lock()
@@ -250,6 +256,9 @@ class ArchiveExport:
         self._wanted = 0  # requests made so far
         self._covered = 0  # requests that a sync started after them has covered
         self._worker: Optional[threading.Thread] = None
+        #: Source regions and region names of the last plan, and of the last sync that left nothing to do.
+        self._regions_planned: Optional[tuple] = None
+        self._regions_used: Optional[tuple] = None
 
     @property
     def ledger_path(self) -> Path:
@@ -329,6 +338,13 @@ class ArchiveExport:
                 if self._covered >= self._wanted:
                     self._worker = None
                     return
+                wanted = self._wanted
+            # Requests come from region, placement and concept writes, which change only the region
+            # folders. Added evidence that leaves every source in its region needs no pass over the folder.
+            if self._regions_used is not None and not self._regions_changed():
+                with self._requests:
+                    self._covered = max(self._covered, wanted)
+                continue
             self.sync()
 
     def zip_bytes(self) -> bytes:
@@ -337,8 +353,8 @@ class ArchiveExport:
             planned = self._planned(_root_units(_root_of(self._load())))
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for _source_id, rel, data in sorted(planned, key=lambda item: item[1]):
-                archive.writestr(rel, data)
+            for _source_id, rel, original in sorted(planned, key=lambda item: item[1]):
+                archive.writestr(rel, original.data)
         return buffer.getvalue()
 
     def _sync_locked(self) -> None:
@@ -348,6 +364,7 @@ class ArchiveExport:
                     leftover.unlink()  # a save that crashed before its replace, under any process id
                 except OSError:
                     pass
+        self._regions_used = None
         state = self._load()
         if not state.get("enabled"):
             return
@@ -364,7 +381,7 @@ class ArchiveExport:
             return
         root_units = _root_units(root)
         try:
-            planned = {source_id: (rel, data) for source_id, rel, data in self._planned(root_units)}
+            planned = {source_id: (rel, original) for source_id, rel, original in self._planned(root_units)}
         except (OSError, UnsafePath) as exc:
             state["last_error"] = "路徑不能離開檔案庫根目錄" if isinstance(exc, UnsafePath) else str(exc)
             self._save(state)
@@ -375,31 +392,44 @@ class ArchiveExport:
         except OSError as exc:
             sync.errors.append(str(exc))
         errors = sync.errors
+        if not errors and not sync.held:
+            self._regions_used = self._regions_planned
         state["held"] = sorted(sync.held, key=lambda row: (row["rel"], row["reason"], row["source_id"]))
         state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
         self._save(state)
 
-    def _planned(self, root_units: int = 0) -> list[tuple[str, str, bytes]]:
-        """`(source id, relative posix path, bytes)` for each visible source, from `plan_paths`."""
+    def _planned(self, root_units: int = 0) -> list[tuple[str, str, "_Original"]]:
+        """`(source id, relative posix path, original)` for each visible source, from `plan_paths`."""
         from sai.knowledge.library import source_folder
 
         library = self.library
-        ids, _shelves, index, regions = library._catalog(library._rows())
-        data_of: dict[str, bytes] = {}
+        rows = library._rows()
+        ids, shelves, index, regions = library._catalog(rows)
+        self._regions_planned = _regions_key(regions)
+        titles = library._owner_titles(rows)
+        original_of: dict[str, _Original] = {}
         entries: list[tuple[str, Optional[str], str, str]] = []
         for source_id in ids:
             source = library._find_source(source_id) if source_id not in index["hidden"] else None
             if source is None:
                 continue
-            filename, data = _bytes_for(source, self.read_upload, library)
-            data_of[source_id] = data
+            filename, original = _original_for(source, self.read_upload, library, shelves.get(source_id), titles)
+            original_of[source_id] = original
             entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
-        planned: list[tuple[str, str, bytes]] = []
+        planned: list[tuple[str, str, _Original]] = []
         for source_id, rel in plan_paths(entries, regions.names, root_units).items():
             if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):
                 raise UnsafePath(rel)
-            planned.append((source_id, rel, data_of[source_id]))
+            planned.append((source_id, rel, original_of[source_id]))
         return planned
+
+    def _regions_changed(self) -> bool:
+        """Whether a source's region, or a region name, differs from what the last plan used."""
+        try:
+            return _regions_key(self.library.region_index()) != self._regions_used
+        except Exception:  # noqa: BLE001 - when unsure, sync
+            log.exception("archive export regions")
+            return True
 
     def _load(self) -> dict[str, Any]:
         path = self.ledger_path
@@ -471,9 +501,9 @@ class _Sync:
         self.errors: list[str] = []
         self.touched: set[str] = set()
 
-    def run(self, planned: dict[str, tuple[str, bytes]]) -> None:
+    def run(self, planned: dict[str, tuple[str, "_Original"]]) -> None:
         tracked = [row["rel"] for row in self.ledger.values()] + [row["rel"] for row in self.cleanup]
-        _remove_temp_files(self.root, tracked + [rel for rel, _data in planned.values()])
+        _remove_temp_files(self.root, tracked + [rel for rel, _original in planned.values()])
         self.kept[:] = [rel for rel in self.kept if self._file(rel) is not None]
         for source_id in sorted(self.ledger):
             if source_id not in planned:  # withdrawn or deleted
@@ -501,7 +531,7 @@ class _Sync:
         recorded = {row["rel"].lower() for row in self.ledger.values()}
         self.kept[:] = sorted({rel for rel in self.kept if rel.lower() not in recorded})
 
-    def _step(self, source_id: str, rel: str, data: bytes) -> bool:
+    def _step(self, source_id: str, rel: str, original: "_Original") -> bool:
         """Handle one source. False: its path is still Sai's copy of another source; try again later."""
         if not fits(self.root_units, rel):
             self.errors.append(f"路徑太長，沒有寫出：{rel}。請選一個較短的匯出資料夾路徑。")
@@ -509,12 +539,14 @@ class _Sync:
             return True
         previous = self.ledger.get(source_id)
         try:
+            if previous is not None and previous["rel"] == rel and _unchanged(previous, original, self.root / rel):
+                return True  # nothing to read, hash or write
             if previous is not None and self._same(previous["rel"], rel):
-                self._refresh(source_id, rel, data)
+                self._refresh(source_id, rel, original)
                 return True
             if self._claimed(rel):
                 return False
-            self._write_new(source_id, rel, data)
+            self._write_new(source_id, rel, original)
         except UnsafePath:
             self.errors.append("路徑不能離開檔案庫根目錄")
         except OSError as exc:
@@ -522,9 +554,10 @@ class _Sync:
             self._note_if_edited(source_id)
         return True
 
-    def _refresh(self, source_id: str, rel: str, data: bytes) -> None:
+    def _refresh(self, source_id: str, rel: str, original: "_Original") -> None:
         """The ledger path is the target. Overwrite only Sai's unchanged copy."""
         dest = contained(self.root, rel)
+        data = original.data
         digest = _sha(data)
         entry = self.ledger[source_id]
         if not dest.exists() and not dest.is_symlink():
@@ -540,13 +573,15 @@ class _Sync:
             if current != digest and (current != entry["sha256"] or not _overwrite(dest, data, entry["sha256"])):
                 self.held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
                 return
-        if entry != {"rel": rel, "sha256": digest}:
-            self.ledger[source_id] = {"rel": rel, "sha256": digest}
+        row = _recorded(rel, digest, original, dest)
+        if entry != row:
+            self.ledger[source_id] = row
             self.save()
 
-    def _write_new(self, source_id: str, rel: str, data: bytes) -> None:
+    def _write_new(self, source_id: str, rel: str, original: "_Original") -> None:
         """No ledger row, or one at another path: write the target, record it, then clean the old path."""
         dest = contained(self.root, rel)
+        data = original.data
         digest = _sha(data)
         created = False
         if not dest.exists() and not dest.is_symlink():
@@ -558,7 +593,7 @@ class _Sync:
             self._note_if_edited(source_id)
             return
         previous = self.ledger.get(source_id)
-        self.ledger[source_id] = {"rel": rel, "sha256": digest}
+        self.ledger[source_id] = _recorded(rel, digest, original, dest)
         if previous is not None:
             self.cleanup.append(previous)
         self.save()
@@ -590,7 +625,7 @@ class _Sync:
         self.cleanup[:] = remaining
         self.save()
 
-    def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, bytes]]) -> Optional[str]:
+    def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, "_Original"]]) -> Optional[str]:
         """The smallest waiting source whose current copy sits on another waiting source's target."""
         targets = {planned[sid][0].lower() for sid in waiting}
         for sid in waiting:
@@ -705,10 +740,17 @@ def _root_units(root: Path) -> int:
     return units(str(root.absolute()))
 
 
-def _row(raw: Any) -> Optional[dict[str, str]]:
-    if isinstance(raw, dict) and raw.get("rel") and raw.get("sha256"):
-        return {"rel": str(raw["rel"]), "sha256": str(raw["sha256"])}
-    return None
+def _row(raw: Any) -> Optional[dict[str, Any]]:
+    """`rel` and `sha256`. An entry may also hold `src` and `stat`, added with no version change: a row
+    without them is read and hashed once, then gets them."""
+    if not (isinstance(raw, dict) and raw.get("rel") and raw.get("sha256")):
+        return None
+    row: dict[str, Any] = {"rel": str(raw["rel"]), "sha256": str(raw["sha256"])}
+    stat = raw.get("stat")
+    if (isinstance(raw.get("src"), str) and isinstance(stat, list) and len(stat) == 3
+            and all(type(n) is int for n in stat)):
+        row["src"], row["stat"] = raw["src"], list(stat)
+    return row
 
 
 def _entries(raw: Any) -> dict[str, dict[str, str]]:
@@ -722,19 +764,72 @@ def _entries(raw: Any) -> dict[str, dict[str, str]]:
     return found
 
 
-def _bytes_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, bytes]]], library: Any) -> tuple[str, bytes]:
+class _Original:
+    """One source's original. `version` changes when its bytes may have; the bytes are read only on use."""
+
+    def __init__(self, version: str, load: Callable[[], bytes]) -> None:
+        self.version = version
+        self._load = load
+        self._data: Optional[bytes] = None
+
+    @classmethod
+    def of(cls, content: "bytes | Path") -> "_Original":
+        if isinstance(content, (bytes, bytearray)):
+            data = bytes(content)
+            return cls(_sha(data), lambda: data)
+        path = Path(content)
+        return cls(f"file:{path}", path.read_bytes)
+
+    @property
+    def data(self) -> bytes:
+        if self._data is None:
+            self._data = self._load()
+        return self._data
+
+
+def _stat_key(path: Path) -> Optional[list[int]]:
+    """Size, modification time and file id of a regular file, without following a link; else None."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    return [st.st_size, st.st_mtime_ns, st.st_ino] if stat_module.S_ISREG(st.st_mode) else None
+
+
+def _unchanged(entry: dict[str, Any], original: _Original, dest: Path) -> bool:
+    """The original is the version recorded, and the copy is the same file, untouched since Sai recorded it."""
+    # ponytail: an edit that keeps size, modification time and file id reads as unchanged. This path deletes
+    # and overwrites nothing; the edit is found when the original next changes.
+    return entry.get("src") == original.version and "stat" in entry and entry["stat"] == _stat_key(dest)
+
+
+def _recorded(rel: str, digest: str, original: _Original, dest: Path) -> dict[str, Any]:
+    """The ledger row for a copy that was just checked or written to hold `digest`."""
+    row: dict[str, Any] = {"rel": rel, "sha256": digest}
+    stat = _stat_key(dest)
+    if stat is not None:
+        row["src"], row["stat"] = original.version, stat
+    return row
+
+
+def _regions_key(regions: Any) -> tuple:
+    return tuple(sorted(regions.primary.items())), tuple(sorted(regions.names.items()))
+
+
+def _original_for(source: Any, read_upload: Callable[[Any], Optional[tuple[str, "bytes | Path"]]], library: Any,
+                  row: Optional[dict[str, Any]], titles: dict[str, Any]) -> tuple[str, _Original]:
+    """File name and original of one source. `row` is its current shelf row, `titles` the Owner's names."""
     uploaded = read_upload(source)
     if uploaded is not None:
-        name, data = uploaded
-        return sanitize_filename(name), data
+        name, content = uploaded
+        return sanitize_filename(name), _Original.of(content)
     from sai.knowledge.library import _imported_at
 
-    row = library._current(source.id)
     url = _http_url(str(getattr(source, "uri", "") or ""))
-    title = str(library.display_title(source.id, source) or source.id)
+    title = str(library.display_title(source.id, source, titles) or source.id)
     filename = title if title.lower().endswith(".md") else f"{title}.md"
     when = str(_imported_at(source, row) or "")
-    return sanitize_filename(filename), stand_in(url, when)
+    return sanitize_filename(filename), _Original.of(stand_in(url, when))
 
 
 def _replace_durably(tmp: Path, data: bytes, dest: Path) -> None:
