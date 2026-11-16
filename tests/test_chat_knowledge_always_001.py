@@ -143,6 +143,8 @@ def test_an_unrelated_question_has_no_knowledge_block(tmp_path: Path, question: 
     assert got.citation_catalog == [] and got.knowledge_used == []
     assert "Workspace Knowledge" not in got.prompt and "GOAL_SENTINEL" not in got.prompt
     assert got.system.endswith(GROUNDING_OWN_KNOWLEDGE)
+    # The model repeats this sentence to the person, so it must use the UI's name 檔案庫.
+    assert "檔案庫裡沒有找到相關內容" in got.system and "圖書館" not in got.system
 
 
 def test_ask_this_source_puts_that_source_in_the_prompt(tmp_path: Path) -> None:
