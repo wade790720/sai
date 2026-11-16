@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -395,13 +396,100 @@ def _drop_fixtures(tmp_path: Path, names: list[str]):
     return library, [_sid(item) for item in items.values()]
 
 
-def test_a_skipped_source_counts_as_refined_in_its_region(tmp_path: Path):
+def test_a_clear_source_counts_as_refined_before_anyone_opens_refine(tmp_path: Path):
     library, sid = _fixture(tmp_path, "finished_guide.md")
-    router = NoCallRouter()
-    assert _counts(library, [sid]) == {"done": 0, "total": 1}
-    got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
-    assert got["mode"] == "skipped"
+    assert not refine.store_file(library).exists()
+    assert _counts(library, [sid]) == {"done": 1, "total": 1}  # no POST refine, no model
+    draft = refine.saved(library, sid)
+    assert draft["mode"] == refine.AS_IS and draft["calls"] == []
+    rows = refine.store_file(library).read_bytes()
+    # Opening 提煉 later finds the same draft and appends nothing.
+    got = refine.respond(library, NoCallRouter(), ("mock", "mock-a"), sid, _consent(library, NoCallRouter(), sid))
+    assert got["mode"] == "skipped" and got["refined_id"] == draft["id"]
     assert _counts(library, [sid]) == {"done": 1, "total": 1}
+    assert refine.store_file(library).read_bytes() == rows
+
+
+def test_backfill_appends_only_and_runs_once(tmp_path: Path, monkeypatch):
+    # Sources skipped before the gate saved drafts: refined.jsonl has rows, none for these sources.
+    library, sids = _drop_fixtures(tmp_path, ["finished_guide.md", "finished_memo.md", "loose_notes.md"])
+    loose = sids[2]
+    refine.mark_as_is(library, loose)
+    refine.delete(library, refine.saved(library, loose)["id"])  # an undone 不需提煉 stays undone
+    before = refine.store_file(library).read_bytes()
+    first = _counts(library, sids)
+    after = refine.store_file(library).read_bytes()
+    assert after.startswith(before) and len(after.splitlines()) == len(before.splitlines()) + 2
+    assert first == {"done": 2, "total": 3}
+    monkeypatch.setattr(library, "segments", lambda sid: (_ for _ in ()).throw(AssertionError("read again")))
+    assert _counts(library, sids) == first
+    assert refine.store_file(library).read_bytes() == after
+
+
+def test_a_source_that_needs_refining_is_read_once_and_not_marked(tmp_path: Path, monkeypatch):
+    library, _service, sid = _source(tmp_path, SHORT)
+    assert _counts(library, [sid]) == {"done": 0, "total": 1}
+    assert not refine.store_file(library).exists()
+    monkeypatch.setattr(library, "segments", lambda s: (_ for _ in ()).throw(AssertionError("read again")))
+    assert _counts(library, [sid]) == {"done": 0, "total": 1}
+
+
+def test_auto_save_does_not_block_a_quick_refine_anyway(tmp_path: Path, monkeypatch):
+    # Only proves the override is not refused with already_running while an automatic save is running.
+    from tests.knowledge.test_refined_documents import _override
+
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    router = Router(omit_last=False)
+    override = _override(library, router, sid)
+    real = refine._mark_as_is
+    seen = {}
+
+    def mark_while_the_person_clicks(lib, source_id):
+        seen["override"] = refine.respond(lib, router, ("mock", "mock-a"), source_id, override)
+        return real(lib, source_id)
+
+    monkeypatch.setattr(refine, "_mark_as_is", mark_while_the_person_clicks)
+    auto = refine.respond(library, NoCallRouter(), ("mock", "mock-a"), sid, _consent(library, NoCallRouter(), sid))
+    assert auto["mode"] == "skipped"
+    assert seen["override"]["ok"] and seen["override"]["mode"] == "rebuild"
+
+
+def test_a_paid_draft_is_saved_after_an_automatic_save_in_progress(tmp_path: Path):
+    from tests.knowledge.test_refined_documents import _override
+
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    router = Router(omit_last=False)
+    override = _override(library, router, sid)
+    got = {}
+    worker = threading.Thread(target=lambda: got.update(
+        made=refine.respond(library, router, ("mock", "mock-a"), sid, override)))
+    with refine._MARK_LOCK:  # an automatic save is between its check and its append
+        worker.start()
+        worker.join(0.5)
+        assert worker.is_alive() and refine.saved(library, sid) is None  # the model draft waits
+        refine.mark_as_is(library, sid)
+    worker.join(10)
+    assert got["made"]["mode"] == "rebuild" and refine.saved(library, sid)["id"] == got["made"]["id"]
+
+
+def test_an_undo_during_a_count_stays_undone(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    counted = {}
+    other_tab = threading.Thread(target=lambda: counted.update(c=_counts(library, [sid])))
+    with refine._MARK_LOCK:  # one count is saving; a second count waits for it
+        other_tab.start()
+        other_tab.join(0.3)
+        refine.delete(library, refine.mark_as_is(library, sid)["id"])  # saved, then the person clicks 撤銷
+    other_tab.join(10)
+    assert counted["c"] == {"done": 0, "total": 1}
+    assert refine.saved(library, sid) is None
+
+
+def test_a_failed_automatic_save_still_returns_counts(tmp_path: Path, monkeypatch, caplog):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    monkeypatch.setattr(refine, "_append", lambda lib, row: (_ for _ in ()).throw(OSError("disk full")))
+    assert _counts(library, [sid]) == {"done": 0, "total": 1}
+    assert "automatic 不需提煉 save failed" in caplog.text
 
 
 def test_refine_anyway_after_a_skip_still_counts_as_refined(tmp_path: Path):
@@ -423,12 +511,17 @@ def test_refine_anyway_after_a_skip_still_counts_as_refined(tmp_path: Path):
       "daily_notes.md"] * 4, 12),  # heavy
 ])
 def test_region_counts_in_empty_sparse_and_heavy_libraries(tmp_path: Path, names: list[str], pending: int):
+    import time
+
     library, sids = _drop_fixtures(tmp_path, names)
-    router = NoCallRouter()
-    skipped = [s for s in sids if refine.preview(library, router, ("mock", "mock-a"), s)["mode"] == "skipped"]
-    for sid in skipped:
-        refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
-    assert _counts(library, sids) == {"done": len(sids) - pending, "total": len(sids)}
+    start = time.perf_counter()
+    first = _counts(library, sids)  # nobody opened 提煉: clear sources are saved as 不需提煉 here
+    first_ms = (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    again = _counts(library, sids)
+    again_ms = (time.perf_counter() - start) * 1000
+    print(f"region count, {len(sids)} sources: first {first_ms:.0f} ms, again {again_ms:.0f} ms")
+    assert first == again == {"done": len(sids) - pending, "total": len(sids)}
 
 
 def test_region_counts_read_refined_documents_once_for_every_group(tmp_path: Path, monkeypatch):
