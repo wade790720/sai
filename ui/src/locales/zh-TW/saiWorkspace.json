@@ -482,7 +482,8 @@
   },
   "zoom": {
     "in": "往內（+）",
-    "out": "往外縮（−）"
+    "out": "往外縮（−）",
+    "pickRegion": "先點一個區域"
   },
   "composer": {
     "placeholder": "跟 Sai 說說…",

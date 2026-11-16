@@ -62,7 +62,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
     palette: () => [],
     staged: () => 0,
     proposals: () => 0,
-    reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null }),
+    reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }),
   },
   self: { mount: () => undefined },
   you: [],

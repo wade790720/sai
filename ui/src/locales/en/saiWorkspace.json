@@ -482,7 +482,8 @@
   },
   "zoom": {
     "in": "Zoom in (+)",
-    "out": "Zoom out (−)"
+    "out": "Zoom out (−)",
+    "pickRegion": "Pick a region first"
   },
   "composer": {
     "placeholder": "Say something to Sai…",

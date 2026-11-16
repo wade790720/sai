@@ -334,7 +334,7 @@ function Frame() {
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
-        around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources }),
+        around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources, failed: libRef.current.failed }),
         palette: () => (libRef.current.sources ?? []).map((x) => ({
           go: `src:${routeKey(x.id)}`, label: x.title, meta: T('pal.source', { where: x.primary_region?.name ?? shellT('library.unplaced') }),
         })),
