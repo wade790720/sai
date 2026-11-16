@@ -1,7 +1,8 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Conversation } from '../../home/useConversation'
+import { Menu } from '../../v84/Menu'
 import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../shell/Toast'
 import { filterThreads, groupThreads } from './threadGroups'
@@ -12,26 +13,11 @@ export function ThreadList({ conv }: { conv: Conversation }) {
   const toast = useToast()
   const highlights = useHighlights()
   const [query, setQuery] = useState('')
-  const [menu, setMenu] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   // Enter or Escape unmounts the input; a blur that follows must not act a second time.
   const settled = useRef(false)
   const groups = useMemo(() => groupThreads(filterThreads(conv.threads, query)), [conv.threads, query])
-
-  useEffect(() => {
-    if (!menu) return
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
-      setMenu(null)
-    }
-    document.addEventListener('click', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('click', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [menu])
 
   const finishRename = (save: boolean) => {
     const r = renaming
@@ -119,29 +105,17 @@ export function ThreadList({ conv }: { conv: Conversation }) {
                   >
                     {title}
                   </button>
-                  <button
-                    type="button"
-                    className="sn-chat-item-more"
-                    aria-label={t('list.more', { title })}
-                    aria-haspopup="menu"
-                    aria-expanded={menu === th.id}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setMenu(menu === th.id ? null : th.id)
-                    }}
+                  <Menu
+                    label={t('list.more', { title })}
+                    triggerClass="sn-chat-item-more"
+                    menuClass="sn-chat-menu"
+                    items={[
+                      { key: 'rename', label: t('list.rename'), onSelect: () => setRenaming({ id: th.id, title: th.title }) },
+                      { key: 'delete', label: t('list.delete'), onSelect: () => setConfirming(th.id), danger: true },
+                    ]}
                   >
                     <MoreHorizontal size={15} strokeWidth={1.8} aria-hidden />
-                  </button>
-                  {menu === th.id && (
-                    <div className="sn-chat-menu" role="menu">
-                      <button type="button" role="menuitem" onClick={() => setRenaming({ id: th.id, title: th.title })}>
-                        {t('list.rename')}
-                      </button>
-                      <button type="button" role="menuitem" className="is-danger" onClick={() => setConfirming(th.id)}>
-                        {t('list.delete')}
-                      </button>
-                    </div>
-                  )}
+                  </Menu>
                 </div>
               )
             })}

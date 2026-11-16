@@ -129,7 +129,7 @@
   text-align: left;
   cursor: pointer;
 }
-.sn-chat-menu button:hover { background: var(--sai-surface-1); color: var(--sai-text); }
+.sn-chat-menu button:hover, .sn-chat-menu button:focus-visible { background: var(--sai-surface-1); color: var(--sai-text); }
 .sn-chat-menu .is-danger, .sn-chat-confirm-row .is-danger { color: var(--sai-sem-critical); }
 
 .sn-chat-item.is-confirm {
