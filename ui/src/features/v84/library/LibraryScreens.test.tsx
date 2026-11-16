@@ -76,6 +76,7 @@ const HEAVY = {
 }
 
 function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResult | null; essenceFor?: Record<string, EssenceResult | null>; claims?: unknown[]; proposals?: LibraryProposal[]; moveFails?: boolean; markdown?: boolean; location?: string; job?: LibraryJob; jobs?: LibraryJob[]; refined?: Record<string, unknown>; refinePreview?: Record<string, unknown>; refineResult?: Record<string, unknown> } = {}) {
+  let kept: Record<string, unknown> | null = null
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -110,7 +111,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
       const ids = ((init?.body ? JSON.parse(String(init.body)) : {}).source_ids ?? []) as string[]
       return json({ ok: true, marked: ids.length, sources: Object.fromEntries(ids.map((id) => [id, { ok: true, id: `ref_${id}`, error: null }])) })
     }
-    if (url.includes('/v1/library/refined/') && method === 'DELETE') return json({ ok: true, refined: null })
+    if (url.includes('/v1/library/refined/') && method === 'DELETE') { kept = null; return json({ ok: true, refined: null }) }
     if (url.includes('/v1/library/refined/')) {
       return json({
         ok: true,
@@ -126,10 +127,16 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
           scope: 'scope-a', sources: [{ id: 'a', content_hash: 'h1' }], mode: 'rebuild',
           ...opts.refinePreview,
         },
-        result: opts.refineResult ?? null,
+        result: kept ?? opts.refineResult ?? null,
       })
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'POST') {
+      // The gate's default (no 「仍要提煉」) keeps the source as its own 不需提煉 draft, as the server does.
+      const consent = (init?.body ? JSON.parse(String(init.body)) : {}).consent ?? {}
+      if (opts.refinePreview?.mode === 'skipped' && !consent.override) {
+        kept = { ...HEAVY, id: 'ref_a', mode: 'as_is', stale: false }
+        return json({ ok: true, mode: 'skipped', refined_id: 'ref_a', rule: opts.refinePreview.rule, outline: opts.refinePreview.outline })
+      }
       return json({ ...HEAVY, ok: true, omitted: [] })
     }
     if (url.endsWith('/delete')) {
@@ -590,7 +597,10 @@ describe('source page', () => {
     expect([...el.querySelectorAll('[data-testid="v85-refine-outline"] li')].map((li) => li.getAttribute('data-segment-id')))
       .toEqual(['segment.0002', 'segment.0005'])
     expect(el.querySelector('[data-testid="v85-refine-consent"]')).toBeNull()
-    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/refine'))).toBe(false)
+    // Opening the skip keeps the source as 不需提煉: one refine without 仍要提煉.
+    const kept = calls.filter((c) => c.method === 'POST' && c.url.includes('/refine'))
+    expect(kept).toHaveLength(1)
+    expect((kept[0].body as { consent: Record<string, unknown> }).consent.override).toBeUndefined()
     const override = el.querySelector('[data-testid="v85-refine-override"]')
     expect(override?.textContent).toBe('仍要提煉')
     await click(override)
@@ -598,7 +608,7 @@ describe('source page', () => {
     await act(async () => { el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!.click() })
     await click(el.querySelector('[data-testid="v85-refine-send"]'))
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    const post = calls.find((c) => c.method === 'POST' && c.url.includes('/refine'))
+    const post = calls.filter((c) => c.method === 'POST' && c.url.includes('/refine')).at(-1)
     expect(post?.body).toMatchObject({ consent: { purpose: 'library_refine', override: true, calls: 2 } })
   })
 })
@@ -861,16 +871,20 @@ describe('提煉稿 actions and the Library layout', () => {
     expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: expect.stringContaining('/v1/library/refined/ref_a'), body: null }])
   })
 
-  it('source page: the structure gate offers 不需提煉 next to 仍要提煉, and it sends no refine', async () => {
+  it('source page: the structure gate keeps the source as 不需提煉 by itself, next to 仍要提煉, and it can be undone', async () => {
     const calls: Call[] = []
     stub(calls, { refinePreview: { mode: 'skipped', calls: 0, override_calls: 1, rule: { headings: 4, tables: 1, chars: 900 }, outline: [] } })
-    const el = await draw({ view: 'src', source: 'a' }, store())
+    const lib = store()
+    const el = await draw({ view: 'src', source: 'a' }, lib)
     await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual([expect.stringContaining('/sources/a/refine')])
+    expect(lib.refresh).toHaveBeenCalled()
     const gate = el.querySelector('[data-testid="v85-refine-skip"]')!
-    expect([...gate.querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['仍要提煉', '不需提煉', '取消'])
-    expect(gate.textContent).toContain('不呼叫模型')
-    await click(gate.querySelector('[data-testid="v85-keep-as-is"]'))
-    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ source_ids: ['a'] }])
+    expect([...gate.querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['仍要提煉', '取消「不需提煉」', '取消'])
+    expect(gate.textContent).toContain('沒有呼叫模型')
+    await click(gate.querySelector('[data-testid="v85-keep-as-is-undo"]'))
+    expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url)).toEqual([expect.stringContaining('/v1/library/refined/ref_a')])
     expect(el.querySelector('[data-testid="v85-refine-skip"]')).toBeNull()
   })
 

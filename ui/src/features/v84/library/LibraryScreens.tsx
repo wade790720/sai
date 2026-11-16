@@ -649,7 +649,17 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
 
   const reload = useCallback(() => { setRevision((n) => n + 1); lib.refresh() }, [lib])
   const refinedFlag: RefinedFlag = refineResult ? { id: refineResult.id, stale: Boolean(refineResult.stale), as_is: refineResult.mode === 'as_is' } : null
-  const openRefine = () => { setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false) }
+  const openRefine = () => {
+    setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false)
+    // A source the gate skips is kept as its own 不需提煉 draft, so its region does not count it as waiting.
+    // If that save fails, the 不需提煉 button stays in the panel and does the same.
+    if (id && refinePreview?.mode === 'skipped' && !(refinedFlag && !refinedFlag.stale)) {
+      void runtimeLibraryRefine(id, refinePreview).then(() => {
+        window.dispatchEvent(new Event('sai:library'))
+        reload()
+      }, () => undefined)
+    }
+  }
 
   if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
   if (deleted) {
@@ -857,7 +867,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
                 setRefineBusy(true); setRefineError(null)
                 void runtimeLibraryRefine(id, refinePreview, refineOverride).then((doc) => {
                   setRefineBusy(false)
-                  // A skip reply makes no draft: the skip panel stays, with what the server just reported.
+                  // A skip reply makes no model draft: the skip panel stays, with what the server just reported.
                   if (doc.mode === 'skipped') {
                     setRefinePreview({ ...refinePreview, mode: 'skipped', calls: 0, override_calls: refinePreview.windows, rule: doc.rule, outline: doc.outline })
                     setRefineOverride(false)

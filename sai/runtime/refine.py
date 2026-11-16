@@ -6,8 +6,8 @@
           no call, outline only   the next call               the model dropped is carried as a copy
 
 - The gate (`refine_structure.skipped`) runs before any model call. A source that already has clear
-  structure gets no draft and no call, only its own headings as an outline. The person can still ask for
-  a draft (`override`); their choice wins.
+  structure gets no call, only its own headings as an outline, and is kept as its own 不需提煉 draft. The
+  person can still ask for a model draft (`override`); their choice wins.
 - The body only rearranges source wording. It never adds facts the source does not hold. Editor notes stay
   empty in this stage.
 - Every key point, paragraph, list item and table row carries its own citations. A failed citation or figure
@@ -808,9 +808,12 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     content_hash = page.get("content_hash")
     gate = None if override else structure.skipped(segments)
     if gate is not None:
-        # Before any model call: a finished document is read as it is. Nothing is stored.
+        # Before any model call: a finished document is read as it is. It is kept as its own 不需提煉 draft, so the
+        # region count reads it as refined without opening segments. A valid draft the source has stays.
+        kept = mark_as_is(library, source_id)
         return {**gate, "ok": True, "source_id": source_id, "content_hash": content_hash,
-                "pipeline": PIPELINE_VERSION, "sources": [{"id": source_id, "content_hash": content_hash}]}
+                "pipeline": PIPELINE_VERSION, "sources": [{"id": source_id, "content_hash": content_hash}],
+                "refined_id": kept.get("id") if kept.get("ok") else kept.get("refined_id")}
     by_id = {str(_field(s, "id")): s for s in segments if _field(s, "id")}
     parts = understand.windows(segments)
     if not parts:
@@ -957,9 +960,13 @@ def _results(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
+    return _saved(library, source_id, _results(_rows(library)))
+
+
+def _saved(library: Any, source_id: str, results: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
     latest = None
     newer_failed = None
-    for row in _results(_rows(library)):
+    for row in results:
         if row["source_id"] != source_id:
             continue
         result = row["result"]
@@ -995,8 +1002,9 @@ def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
 
 def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict[str, Any]]]:
     out: dict[str, Optional[dict[str, Any]]] = {}
+    results = _results(_rows(library))  # read once: a region count asks for every source
     for sid in source_ids:
-        got = saved(library, sid)
+        got = _saved(library, sid, results)
         if got is None:
             out[sid] = None
         else:
@@ -1162,9 +1170,11 @@ def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     Counts the latest version of each document; done means its refined document is valid (not stale).
     """
     superseded = library._lineage_index()["superseded"]
-    for group in groups:
-        flags = source_flags(library, [item["id"] for item in group["sources"] if item["id"] not in superseded])
-        group["refined"] = {"done": sum(1 for f in flags.values() if f and not f["stale"]), "total": len(flags)}
+    ids = [[item["id"] for item in group["sources"] if item["id"] not in superseded] for group in groups]
+    flags = source_flags(library, [sid for group_ids in ids for sid in group_ids])  # one read for every group
+    for group, group_ids in zip(groups, ids):
+        done = sum(1 for sid in group_ids if flags[sid] and not flags[sid]["stale"])
+        group["refined"] = {"done": done, "total": len(group_ids)}
 
 
 def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],

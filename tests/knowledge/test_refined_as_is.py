@@ -234,3 +234,69 @@ def test_as_is_blocks_round_trip_every_refine_fixture(tmp_path: Path):
             if not text.strip() or text.strip() == seg.get("heading"):
                 continue  # a heading-only segment is the section heading, not a block
             assert _block_text(refine._as_is_blocks(seg)) == _plain(text), (path.name, seg["id"])
+
+
+def _counts(library, sids: list[str]) -> dict:
+    group = {"sources": [{"id": s} for s in sids]}
+    refine.add_region_counts(library, [group])
+    return group["refined"]
+
+
+def _drop_fixtures(tmp_path: Path, names: list[str]):
+    from tests.knowledge.test_refined_documents import FIXTURES
+    from tests.knowledge.test_source_revisions import _drop, _setup, _sid
+
+    library, service = _setup(tmp_path)
+    if not names:
+        return library, []
+    items = _drop(service, {f"notes/{i:03d}-{n}": (FIXTURES / n).read_bytes() for i, n in enumerate(names)})
+    return library, [_sid(item) for item in items.values()]
+
+
+def test_a_skipped_source_counts_as_refined_in_its_region(tmp_path: Path):
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    router = NoCallRouter()
+    assert _counts(library, [sid]) == {"done": 0, "total": 1}
+    got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    assert got["mode"] == "skipped"
+    assert _counts(library, [sid]) == {"done": 1, "total": 1}
+
+
+def test_refine_anyway_after_a_skip_still_counts_as_refined(tmp_path: Path):
+    from tests.knowledge.test_refined_documents import _override
+
+    library, sid = _fixture(tmp_path, "finished_guide.md")
+    refine.respond(library, NoCallRouter(), ("mock", "mock-a"), sid, _consent(library, NoCallRouter(), sid))
+    router = Router(omit_last=False)
+    made = refine.respond(library, router, ("mock", "mock-a"), sid, _override(library, router, sid))
+    assert made["ok"] and made["mode"] == "rebuild"
+    assert refine.saved(library, sid)["id"] == made["id"]
+    assert _counts(library, [sid]) == {"done": 1, "total": 1}
+
+
+@pytest.mark.parametrize("names,pending", [
+    ([], 0),  # empty: no source
+    (["finished_guide.md", "loose_notes.md"], 1),  # sparse: one skipped, one that still needs refining
+    (["finished_guide.md", "finished_memo.md", "finished_policy.md", "loose_notes.md", "chat_log.txt",
+      "daily_notes.md"] * 4, 12),  # heavy
+])
+def test_region_counts_in_empty_sparse_and_heavy_libraries(tmp_path: Path, names: list[str], pending: int):
+    library, sids = _drop_fixtures(tmp_path, names)
+    router = NoCallRouter()
+    skipped = [s for s in sids if refine.preview(library, router, ("mock", "mock-a"), s)["mode"] == "skipped"]
+    for sid in skipped:
+        refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
+    assert _counts(library, sids) == {"done": len(sids) - pending, "total": len(sids)}
+
+
+def test_region_counts_read_refined_documents_once_for_every_group(tmp_path: Path, monkeypatch):
+    library, _service, sid = _source(tmp_path, SHORT)
+    refine.mark_as_is(library, sid)
+    calls = []
+    real = refine._rows
+    monkeypatch.setattr(refine, "_rows", lambda lib: calls.append(1) or real(lib))
+    groups = [{"sources": [{"id": sid}]}, {"sources": []}, {"sources": [{"id": "source.missing"}]}, {"sources": []}]
+    refine.add_region_counts(library, groups)
+    assert len(calls) == 1
+    assert [g["refined"] for g in groups] == [{"done": 1, "total": 1}, {"done": 0, "total": 0},
+                                              {"done": 0, "total": 1}, {"done": 0, "total": 0}]
