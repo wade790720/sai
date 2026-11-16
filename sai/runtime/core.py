@@ -476,12 +476,12 @@ class SaiCore:
             self.assembler.knowledge_retriever.withdrawn = self.library.withdrawn_refs
         from sai.knowledge.archive_export import ArchiveExport
 
-        def _archive_upload(source: Any) -> Optional[tuple[str, bytes]]:
+        def _archive_upload(source: Any) -> Optional[tuple[str, Any]]:
             found = self.collections.original(self.workspace_id, str(getattr(source, "uri", "") or ""))
             if found is None:
                 return None
             blob, name = found
-            return name, blob.read_bytes()
+            return name, blob  # content-addressed: new bytes get a new path, so the export reads it only on change
 
         # ADR-116: optional copy of originals. Off until Settings turns it on.
         self.library.archive_export = ArchiveExport(self.library, _archive_upload)
