@@ -7,7 +7,7 @@
   font-family: var(--sai-font);
 }
 
-.sn-set-page button,
+.sn-set-page button:where(:not(.btn, .switch)),
 .sn-set-first button,
 .sn-set-startup button {
   font: inherit;
@@ -29,7 +29,7 @@
   font-weight: 500;
 }
 
-.sn-set-page button:disabled,
+.sn-set-page button:where(:not(.btn, .switch)):disabled,
 .sn-set-first button:disabled {
   opacity: 0.35;
   cursor: default;

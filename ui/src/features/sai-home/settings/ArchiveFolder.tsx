@@ -74,12 +74,10 @@ export function ArchiveFolder() {
           role="switch"
           aria-checked={on}
           aria-label={t('archive.toggle')}
-          className={`sn-set-switch${on ? ' is-on' : ''}`}
+          className="switch switch-accent"
           disabled={status === null || busy || needsPath}
           onClick={() => void apply({ enabled: !on })}
-        >
-          <i aria-hidden />
-        </button>
+        ></button>
       </div>
       {needsPath && <p className="sn-set-reason" role="alert">{t('archive.needsPath')}</p>}
       <form className="sn-set-key__form" onSubmit={(event) => { event.preventDefault(); if (pathDirty) void apply({ path }) }}>
@@ -90,7 +88,7 @@ export function ArchiveFolder() {
           spellCheck={false}
           disabled={status === null || busy}
         />
-        <button type="submit" disabled={!pathDirty || busy}>{busy ? t('archive.saving') : t('archive.save')}</button>
+        <button type="submit" className="btn btn-secondary" disabled={!pathDirty || busy}>{busy ? t('archive.saving') : t('archive.save')}</button>
       </form>
       {status?.last_error && <p className="sn-set-reason">{status.last_error}</p>}
       {modified.length > 0 && (
@@ -123,7 +121,7 @@ export function ArchiveFolder() {
           </ul>
         </div>
       )}
-      <button type="button" className="sn-set-archive__download" onClick={() => void download()} disabled={busy}>{t('archive.download')}</button>
+      <button type="button" className="btn btn-secondary sn-set-archive__download" onClick={() => void download()} disabled={busy}>{t('archive.download')}</button>
     </section>
   )
 }

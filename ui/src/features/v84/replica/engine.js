@@ -244,7 +244,7 @@ function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';rende
 function wkHTML(){const d=WK.data;
  if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('wk.thisWeek')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>`;
  const n=d.numbers,w=d.week;
- const nav=`<div class="rvbar"><button class="opt" data-wk="-1">${T('wk.prev')}</button><button class="opt" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
+ const nav=`<div class="rvbar"><button class="btn btn-secondary" data-wk="-1">${T('wk.prev')}</button><button class="btn btn-secondary" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
  const head=`<div class="dateline">${T('docName.review')} · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">${T('wk.thisWeek')}</h1>${nav}`;
  if(n.empty)return head+`<p class="empty">${T('wk.empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
  const rows=[];let bar="";

@@ -2,6 +2,15 @@
 /* The v8.4 prototype engine names classes like "ring" and "grow"; they must not become Tailwind utilities. */
 @source not "./features/v84/replica";
 @import "./design/tokens.css";
+/* SAI-462 phase 1 TRIAL (not for merge): FlyonUI classes for three components, no FlyonUI theme, no FlyonUI JavaScript. */
+@plugin "flyonui" {
+  themes: false;
+  logs: false;
+  include: button, switches, dropdown;
+}
+/* The engine markup (features/v84/replica) is not scanned, so the classes it uses are listed here. */
+@source inline("btn btn-secondary btn-primary btn-text");
+@import "./design/flyon-sai.css";
 @import "./features/home/home.css";
 /* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.
    Lazy routes must not re-import either sheet and change the cascade order. */

@@ -98,13 +98,13 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
       {editing ? (
         <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
           <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
-          {card.configured && <button type="button" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
-          <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+          {card.configured && <button type="button" className="btn btn-secondary" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
+          <button type="submit" className="btn btn-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
         </form>
       ) : (
         <span className="sn-set-key__form">
           <span className="sn-set-key__mask">{t('keys.label')} <span aria-hidden>••••••••</span></span>
-          <button type="button" onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: card.label })}>{t('keys.replace')}</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: card.label })}>{t('keys.replace')}</button>
         </span>
       )}
     </div>

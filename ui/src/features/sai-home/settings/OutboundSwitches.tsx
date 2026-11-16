@@ -125,9 +125,7 @@ function SwitchRow({ label, lead, reason, on, disabled, onToggle }: {
         <span>{lead}</span>
         {reason && <span className="sn-set-reason">{reason}</span>}
       </div>
-      <button type="button" role="switch" aria-checked={on} aria-label={label} className={`sn-set-switch${on ? ' is-on' : ''}`} disabled={disabled} onClick={onToggle}>
-        <i aria-hidden />
-      </button>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch switch-accent" disabled={disabled} onClick={onToggle}></button>
     </div>
   )
 }
@@ -172,14 +170,14 @@ function SearchKeyRow({ configured, onChanged }: { configured: boolean; onChange
       {configured && !editing ? (
         <span className="sn-set-key__form">
           <span className="sn-set-key__mask">{t('outbound.searchKey')} <span aria-hidden>••••••••</span></span>
-          <button type="button" disabled={busy} onClick={() => setEditing(true)} aria-label={t('outbound.searchKeyEdit')}>{t('keys.replace')}</button>
-          <button type="button" disabled={busy} onClick={() => void remove()} aria-label={t('outbound.searchKeyRemoveLabel')}>{t('outbound.searchKeyRemove')}</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditing(true)} aria-label={t('outbound.searchKeyEdit')}>{t('keys.replace')}</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void remove()} aria-label={t('outbound.searchKeyRemoveLabel')}>{t('outbound.searchKeyRemove')}</button>
         </span>
       ) : (
         <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
           <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('outbound.searchKeyPlaceholder')} aria-label={t('outbound.searchKeyPlaceholder')} />
-          {configured && <button type="button" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
-          <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+          {configured && <button type="button" className="btn btn-secondary" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
+          <button type="submit" className="btn btn-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
         </form>
       )}
       {!configured && <span className="sn-set-reason">{t('outbound.searchKeyNone')}</span>}

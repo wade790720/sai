@@ -87,7 +87,7 @@ export function ProviderControl({
       <div className="sai-engines__section-head">
         <h2 id="sai-engines-title">{copy('模型供應商')}</h2>
         {view && (
-          <button type="button" className="sai-engines__add" onClick={() => setDrawer({ kind: 'add' })}>
+          <button type="button" className="btn btn-secondary" data-testid="engines-add" onClick={() => setDrawer({ kind: 'add' })}>
             {copy('+ 新增供應商')}
           </button>
         )}
@@ -501,7 +501,7 @@ function AddEngineDrawer({
         <div className="sai-drawer__body">
           <label className="sai-drawer__field">
             <span>{copy("服務商")}</span>
-            <Select value={preset} onChange={setPreset} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p.id, label: copy(p.label) }))} />
+            <Select look="fly" value={preset} onChange={setPreset} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p.id, label: copy(p.label) }))} />
           </label>
           <label className="sai-drawer__field">
             <span>{copy("模型")}</span>
@@ -513,7 +513,7 @@ function AddEngineDrawer({
                 onChange={(e) => setModel(e.target.value)}
               />
             ) : (
-              <Select value={model} onChange={setModel} label={copy("模型")} options={(card?.known_models?.length ? card.known_models : [model || '']).map((m) => ({ value: m, label: m }))} />
+              <Select look="fly" value={model} onChange={setModel} label={copy("模型")} options={(card?.known_models?.length ? card.known_models : [model || '']).map((m) => ({ value: m, label: m }))} />
             )}
           </label>
           {!isCustom && (
@@ -538,7 +538,7 @@ function AddEngineDrawer({
           <p className="sai-settings__consequence">{copy('金鑰只透過原有的安全流程送到執行環境。新增模型可能呼叫供應商，並產生費用。')}</p>
           {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
           <div className="sai-drawer__actions">
-            <button type="button" disabled={busy} onClick={() => void submit()}>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submit()}>
               {busy ? copy('新增中…') : copy('新增')}
             </button>
           </div>

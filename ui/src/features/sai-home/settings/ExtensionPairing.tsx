@@ -62,8 +62,8 @@ export function ExtensionPairing() {
         </span>
         <span className="sn-set-key__form">
           {paired
-            ? <button type="button" disabled={busy} onClick={() => void disconnect()}>{t('extension.disconnect')}</button>
-            : !code && <button type="button" className="is-primary" disabled={busy || unread} onClick={() => void connect()}>{t('extension.connect')}</button>}
+            ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void disconnect()}>{t('extension.disconnect')}</button>
+            : !code && <button type="button" className="btn btn-primary" disabled={busy || unread} onClick={() => void connect()}>{t('extension.connect')}</button>}
         </span>
       </div>
       {code && !paired && (

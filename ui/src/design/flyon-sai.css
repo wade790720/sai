@@ -1,0 +1,109 @@
+/* SAI-462 phase 1 TRIAL (not for merge). FlyonUI classes with Sai tokens.
+   Part 1 is the theme: FlyonUI's variables read Sai tokens. It sits on .v84-workspace, not :root, because the
+   --v-* tokens live there and change with [data-theme=light]; one block serves both themes.
+   Part 2 is what the variables cannot express: the Sai control size, the secondary border and the focus ring. */
+
+/* ── Part 1: theme ── */
+.v84-workspace {
+  --color-base-100: var(--v-surface);
+  --color-base-200: var(--v-surface2);
+  --color-base-300: var(--v-panel);
+  --color-base-content: var(--v-t1);
+  --color-primary: var(--v-accent);
+  --color-primary-content: var(--v-on-accent);
+  --color-secondary: var(--v-surface2);
+  --color-secondary-content: var(--v-t1);
+  --color-accent: var(--sai-accent);
+  --color-accent-content: var(--v-bg);
+  --color-neutral: var(--v-t3);
+  --color-neutral-content: var(--v-bg);
+  --color-info: var(--v-blue);
+  --color-info-content: var(--v-bg);
+  --color-success: var(--v-green);
+  --color-success-content: var(--v-bg);
+  --color-warning: var(--v-attn);
+  --color-warning-content: var(--v-bg);
+  --color-error: var(--v-red);
+  --color-error-content: var(--v-bg);
+  --radius-selector: var(--sai-radius-pill);
+  --radius-field: var(--sai-radius-9);
+  --radius-box: var(--sai-radius-12);
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ── Part 2: Sai layer ── */
+
+/* Button: the 32px contract of the 星圖 engine (.opt). */
+.v84-workspace .btn {
+  --size: 32px;
+  --btn-p: var(--sai-space-14);
+  --btn-shadow: 0 0 transparent;
+  font-family: inherit;
+  font-size: var(--sai-fs-13);
+}
+
+.v84-workspace .btn-secondary {
+  --btn-border: var(--v-line2);
+}
+
+/* One focus ring for every control (--sai-focus-ring), not the per-colour outline of FlyonUI. */
+.v84-workspace .btn:focus-visible,
+.v84-workspace .switch:focus-visible {
+  outline: var(--sai-focus-ring);
+  outline-offset: var(--sai-focus-offset);
+}
+
+/* Switch: 36x20, the size of the 設定 switch today. The FlyonUI size classes only apply to input[type=checkbox]. */
+.v84-workspace .switch {
+  --size: 20px;
+  --switch-p: 2px;
+  --border: 0px;
+  color: var(--sai-text);
+}
+
+/* FlyonUI hides the knob of a disabled switch; then on and off look the same. Sai keeps the knob. */
+.v84-workspace .switch:disabled::before {
+  background-color: currentColor;
+}
+
+/* Dropdown: React decides open and closed, so the list is only in the page while open.
+   FlyonUI hides .dropdown-menu until its script adds the open state. */
+.v84-workspace .sai-fly-select__trigger {
+  width: 100%;
+  justify-content: space-between;
+  font-weight: 400;
+  text-align: left;
+}
+
+.v84-workspace .sai-fly-select__trigger.is-open .sai-picker__chev {
+  transform: rotate(180deg);
+}
+
+.v84-workspace .sai-fly-select__menu {
+  z-index: 1000;
+  margin-top: 0;
+  overflow-y: auto;
+  border: 1px solid var(--v-line2);
+  font-size: var(--sai-fs-13);
+  opacity: 1;
+  box-shadow: var(--v-shadow);
+}
+
+.v84-workspace .sai-fly-select__menu .dropdown-item {
+  padding-block: var(--sai-space-7);
+  padding-inline: var(--sai-space-12);
+  cursor: pointer;
+}
+
+/* The keyboard row: focus stays on the trigger (aria-activedescendant), so :focus never matches a row. */
+.v84-workspace .sai-fly-select__menu .dropdown-item.is-active:not(.dropdown-active) {
+  background-color: var(--v-hover);
+}
+
+.v84-workspace .sai-fly-select__menu .dropdown-item.is-active {
+  outline: 1px solid var(--v-line2);
+}

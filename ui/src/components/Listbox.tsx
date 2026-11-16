@@ -92,7 +92,7 @@ export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | n
 export type SelectOption = { value: string; label: string; disabled?: boolean }
 
 /** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
-export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down' }: {
+export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', look }: {
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
@@ -104,6 +104,8 @@ export function Select({ value, options, onChange, label, disabled, className, t
   triggerRef?: Ref<HTMLButtonElement>
   testId?: string
   prefer?: 'down' | 'up'
+  /** SAI-462 phase 1 trial: 'fly' draws the trigger and the list with FlyonUI classes. The behaviour is the same code. */
+  look?: 'fly'
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -135,6 +137,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
     return from
   }
 
+  const fly = look === 'fly'
   const onKey = (e: React.KeyboardEvent) => {
     if (disabled) return
     if (!open) {
@@ -164,13 +167,13 @@ export function Select({ value, options, onChange, label, disabled, className, t
   }
 
   return (
-    <div className="sai-picker sai-select" ref={root} onKeyDown={onKey}>
+    <div className={fly ? 'sai-fly-select' : 'sai-picker sai-select'} ref={root} onKeyDown={onKey}>
       <button
         ref={triggerRef}
         type="button"
         role="combobox"
         data-testid={testId}
-        className={`sai-picker__trigger${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
+        className={`${fly ? 'btn btn-secondary sai-fly-select__trigger' : 'sai-picker__trigger'}${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -179,14 +182,14 @@ export function Select({ value, options, onChange, label, disabled, className, t
         aria-label={label}
         onClick={() => (open ? close() : show())}
       >
-        <span className="sai-picker__id">{current?.label ?? ''}</span>
+        <span className={fly ? undefined : 'sai-picker__id'}>{current?.label ?? ''}</span>
         <svg className="sai-picker__chev" viewBox="0 0 16 16" aria-hidden>
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && createPortal(
-        <div className="sai-picker__pop is-fixed sai-select__pop" ref={pop} style={style}>
-          <div className="sai-picker__list" role="listbox" id={`${id}-list`} aria-label={label}>
+        <div className={fly ? 'dropdown-menu sai-fly-select__menu' : 'sai-picker__pop is-fixed sai-select__pop'} ref={pop} style={style}>
+          <div className={fly ? undefined : 'sai-picker__list'} role="listbox" id={`${id}-list`} aria-label={label}>
             {options.map((o, i) => (
               <div
                 key={o.value}
@@ -195,17 +198,19 @@ export function Select({ value, options, onChange, label, disabled, className, t
                 data-index={i}
                 aria-selected={o.value === value}
                 aria-disabled={o.disabled || undefined}
-                className={`sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
+                className={fly
+                  ? `dropdown-item${i === active ? ' is-active' : ''}${o.value === value ? ' dropdown-active' : ''}${o.disabled ? ' dropdown-disabled' : ''}`
+                  : `sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
                 onMouseEnter={() => !o.disabled && setActive(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(o)}
               >
-                <span className="sai-picker__id">{o.label}</span>
+                <span className={fly ? undefined : 'sai-picker__id'}>{o.label}</span>
               </div>
             ))}
           </div>
         </div>,
-        document.body,
+        (fly && root.current?.closest<HTMLElement>('.v84-workspace')) || document.body,
       )}
     </div>
   )
