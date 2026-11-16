@@ -255,6 +255,126 @@ def test_budgets_are_checked_before_the_call(tmp_path):
     assert router.calls == [] and jobs.get_grant(grant["id"])["used_calls"] == 0
 
 
+# -- one unfinished job per source (SAI-412) --------------------------------------------
+
+
+def _organise_jobs(jobs):
+    return [j for j in jobs.list(limit=100) if j.get("kind") == "library_reorg"]
+
+
+@pytest.mark.parametrize("stopped", [WAITING_APPROVAL, FAILED, PARTIAL])
+def test_a_press_on_sources_of_a_stopped_job_resumes_it_and_pays_once(tmp_path, stopped):
+    """A waiting, failed or partial job still holds its sources: a second press resumes it under the new grant."""
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    router.reply = _reply(ids)
+    grant, job = _job(jobs, reorg, max_tokens=100)
+    assert jobs.process(job["id"])["state"] == WAITING_APPROVAL and router.calls == []
+    if stopped != WAITING_APPROVAL:
+        jobs._save(jobs.get(job["id"]), state=stopped)
+    grant2, again = _job(jobs, reorg)
+    assert again["id"] == job["id"] and again["state"] == PENDING and again["grant_id"] == grant2["id"]
+    assert jobs.create(grant2["id"])["id"] == job["id"]  # a press while it waits to run pays nothing either
+    assert jobs.process(job["id"])["state"] == SUCCEEDED and len(router.calls) == 1
+    assert len(_organise_jobs(jobs)) == 1
+    with pytest.raises(ReorgError):
+        jobs.retry(job["id"])  # finished: no second payment for the same sources
+
+
+def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp_path):
+    """Sources an unfinished job holds are refused; the new job covers only the rest and names who holds the others."""
+    router = FakeRouter()
+    jobs, reorg, service, ids = _setup(tmp_path, router)
+    _grant, held = _job(jobs, reorg, max_tokens=100)
+    assert jobs.process(held["id"])["state"] == WAITING_APPROVAL
+    cid = service.create(WS, "later")["id"]
+    service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
+    new = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
+    router.reply = _reply(ids + new)
+    grant2, job = _job(jobs, reorg)
+    assert sorted(s["id"] for s in grant2["sources"]) == sorted(ids + new)
+    assert job["id"] != held["id"] and [s["id"] for s in job["inputs"]["sources"]] == new
+    assert [b["source_ids"] for b in job["batches"]] == [new] and job["inputs"]["batches"] == 1
+    assert job["inputs"]["held_by_jobs"] == {sid: held["id"] for sid in ids}
+    assert jobs.process(job["id"])["state"] == SUCCEEDED
+    assert jobs.retry(held["id"], grant_id=None)["state"] == PENDING
+    jobs._append(jobs.grants_file, {**jobs.get_grant(held["grant_id"]), "max_tokens": 10**9})
+    assert jobs.process(held["id"])["state"] == SUCCEEDED
+    assert len(router.calls) == 2 and sorted(p["source_id"] for p in reorg.pending()) == sorted(ids + new)
+
+
+@pytest.mark.parametrize("leaves", ["withdraw", "move_to_region"])
+def test_a_press_after_a_source_left_a_stopped_job_organises_the_rest_once(tmp_path, leaves):
+    """A source of a waiting job leaves the preview: the next press resumes the job for the source still wanted."""
+    from tests.knowledge.test_claim_store_library import regions
+
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _g, job = _job(jobs, reorg, max_tokens=100)
+    assert jobs.process(job["id"])["state"] == WAITING_APPROVAL
+    if leaves == "withdraw":
+        reorg.library.withdraw(ids[0], reason="owner")
+    else:
+        reorg.library.move_to_region(ids[0], regions(reorg.library, "護理")[0])
+    assert reorg.preview()["source_ids"] == [ids[1]]
+    router.reply = _reply([ids[1]])
+    grant2, again = _job(jobs, reorg)
+    assert again["id"] == job["id"] and again["state"] == PENDING and again["grant_id"] == grant2["id"]
+    assert [s["id"] for s in again["inputs"]["sources"]] == [ids[1]]  # the new grant does not cover the one that left
+    assert jobs.process(job["id"])["state"] == SUCCEEDED
+    assert len(router.calls) == 1 and [p["source_id"] for p in reorg.pending()] == [ids[1]]
+    assert len(_organise_jobs(jobs)) == 1 and len(router.calls) == 1
+
+
+def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_path, monkeypatch):
+    """A done batch is never resent, so a partial job does not hold its sources: asking again starts a new job."""
+    import sai.knowledge.library_reorg as lr
+    from tests.knowledge.test_claim_store_library import regions
+
+    monkeypatch.setattr(lr, "BATCH_SIZE", 1)
+    router = FakeRouter()
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    statuses = iter(["ok", "error"])  # batch 0 answers, batch 1 gets a provider error
+
+    def on_call():
+        router.reply, router.status = _reply(ids), next(statuses)
+    router.on_call = on_call
+    _g, job = _job(jobs, reorg)
+    job = jobs.process(job["id"])
+    assert job["state"] == PARTIAL and len(job["batches"]) == 2
+    done, failed = job["batches"][0]["source_ids"][0], job["batches"][1]["source_ids"][0]
+    reorg.reject(next(p["id"] for p in reorg.pending() if p["source_id"] == done))
+    reorg.ask_again(done)
+    reorg.library.move_to_region(failed, regions(reorg.library, "護理")[0])
+    assert reorg.preview()["source_ids"] == [done]
+    router.on_call, router.status, router.reply = None, "ok", _reply([done])
+    _g2, again = _job(jobs, reorg)
+    assert again["id"] != job["id"] and [s["id"] for s in again["inputs"]["sources"]] == [done]
+    assert again["inputs"]["held_by_jobs"] == {}
+    assert jobs.process(again["id"])["state"] == SUCCEEDED
+    assert jobs.get(job["id"])["state"] == PARTIAL  # the failed batch was not sent again
+    assert len(router.calls) == 3 and [p["source_id"] for p in reorg.pending()] == [done]
+
+
+def test_a_resume_under_a_new_grant_labels_suggestions_with_the_provider_that_ran(tmp_path, monkeypatch):
+    """The engine changed between presses: the resumed run goes to the new grant's provider and says so."""
+    router = FakeRouter()
+    router.providers["prov2"] = router.providers["fakeprov"]
+    real = router.generate_request
+    router.generate_request = lambda request, **kw: SimpleNamespace(
+        **{**vars(real(request, **kw)), "provider": kw.get("provider")})
+    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    _g, job = _job(jobs, reorg, max_tokens=100)
+    assert jobs.process(job["id"])["state"] == WAITING_APPROVAL and job["provider"] == "fakeprov"
+    monkeypatch.setattr(reorg, "route", lambda: ("prov2", "fake-model"))
+    router.reply = _reply(ids)
+    grant2, again = _job(jobs, reorg)
+    assert grant2["provider"] == "prov2" and again["id"] == job["id"] and again["provider"] == "prov2"
+    assert jobs.process(job["id"])["state"] == SUCCEEDED
+    assert [c.get("provider") for c in router.calls] == ["prov2"]
+    assert {p["provider"] for p in reorg.pending()} == {"prov2"}
+
+
 def test_a_run_sends_only_the_sources_and_versions_the_grant_covers(tmp_path):
     """A source added after the consent is not part of the run; a source gone since is skipped, not sent."""
     router = FakeRouter()
