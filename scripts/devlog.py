@@ -4,7 +4,7 @@ Sai development log helper (Living Docs).
 
 Append-only writer for:
   - docs/source/LOG.jsonl   (canonical)
-  - data/dev/executions.jsonl (mirror)
+  - data/dev/executions.jsonl (mirror; only when it already exists)
 
 Never truncates existing history.
 """
@@ -35,11 +35,11 @@ def ensure_files(root: Path) -> tuple[Path, Path]:
     canon = root / "docs" / "source" / "LOG.jsonl"
     mirror = root / "data" / "dev" / "executions.jsonl"
     canon.parent.mkdir(parents=True, exist_ok=True)
-    mirror.parent.mkdir(parents=True, exist_ok=True)
     if not canon.exists():
         canon.write_text("", encoding="utf-8")
-    if not mirror.exists():
-        mirror.write_text("", encoding="utf-8")
+    # The mirror is untracked machine data. A new one-row mirror in a fresh
+    # checkout would hide the frozen fixture that verify_log_corrections.py
+    # falls back to, so only an existing full mirror is appended to.
     return canon, mirror
 
 
@@ -124,17 +124,19 @@ def normalize_entry(
     }
 
 
-def append_entry(entry: dict[str, Any]) -> None:
-    root = project_root()
-    canon, mirror = ensure_files(root)
+def append_entry(entry: dict[str, Any], root: Path | None = None) -> None:
+    canon, mirror = ensure_files(root or project_root())
     line = json.dumps(entry, ensure_ascii=False) + "\n"
     with canon.open("a", encoding="utf-8") as f:
         f.write(line)
-    with mirror.open("a", encoding="utf-8") as f:
-        f.write(line)
     print(f"Appended: [{entry['timestamp']}] {entry['task_id']}")
     print(f"  → {canon}")
-    print(f"  → {mirror}")
+    if mirror.is_file():
+        with mirror.open("a", encoding="utf-8") as f:
+            f.write(line)
+        print(f"  → {mirror}")
+    else:
+        print(f"  (no {mirror.name} here; mirror skipped)")
 
 
 def cmd_add(args: argparse.Namespace) -> None:
