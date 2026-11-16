@@ -1220,3 +1220,73 @@ def test_added_evidence_that_keeps_the_region_runs_no_sync(tmp_path: Path, monke
     _settle(export)
     assert runs == [1]
     assert _files(tmp_path / "out") == {"新名/a.txt": b"aaa"}
+
+
+def test_one_edited_copy_does_not_turn_the_evidence_skip_off(tmp_path: Path, monkeypatch):
+    """An edited copy stays held until the person acts; added evidence still runs no sync."""
+    core, export, region = _core_with_source(tmp_path)
+    root = tmp_path / "out"
+    export.update(enabled=True, path=str(root))
+    (root / "舊名" / "a.txt").write_bytes(b"mine")
+    export.sync()
+    assert export.status()["modified"] == ["舊名/a.txt"]
+    runs = []
+    real = export._sync_locked
+    monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
+    core.domain_placements.record_or_reinforce(
+        workspace_id=WS, knowledge_ref="s-a", domain_ref=region,
+        observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
+                                         observation_ref="turn:more", reason="chat"))
+    _settle(export)
+    assert runs == []
+    assert (root / "舊名" / "a.txt").read_bytes() == b"mine"
+
+
+def test_an_occupied_path_keeps_requested_syncs_running(tmp_path: Path):
+    """An occupied path can clear without a library write, so the next request still syncs."""
+    core, export, _region_id = _core_with_source(tmp_path)
+    root = tmp_path / "out"
+    (root / "舊名").mkdir(parents=True)
+    (root / "舊名" / "a.txt").write_bytes(b"the person's")
+    export.update(enabled=True, path=str(root))
+    assert export.status()["blocked"] == ["舊名/a.txt"]
+    assert export._regions_used is None
+
+
+def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkeypatch):
+    """Moving a region's copies writes the ledger once before the old copies go and once after, not per source."""
+    library, export, root, _originals = _open_on_disk(tmp_path, count=6)
+    writes = []
+    real = archive_module._replace_durably
+    monkeypatch.setattr(archive_module, "_replace_durably",
+                        lambda tmp, data, dest: (writes.append(dest.name), real(tmp, data, dest)))
+    region = next(iter(library.region_index().names))
+    library.domains.rename(region, new_label="新區")
+    export.sync()
+    assert _files(root) == {f"新區/s{n}.txt": f"original {n}".encode() for n in range(6)}
+    assert writes.count("archive.json") == 2
+
+
+class _Crash(BaseException):
+    """Not an Exception, so `sync` cannot catch it, like a killed process."""
+
+
+def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_name(tmp_path: Path, monkeypatch):
+    """The ledger is saved every `_SAVE_EVERY` new copies, so a crash strands at most that many."""
+    library, export, root, _originals = _open_on_disk(tmp_path, count=11)
+    monkeypatch.setattr(archive_module, "_SAVE_EVERY", 4)
+    real, created = archive_module._create, []
+
+    def create(dest: Path, data: bytes) -> bool:
+        if len(created) == 10:
+            raise _Crash  # the process dies: nothing after this point runs
+        created.append(dest.relative_to(root).as_posix())
+        return real(dest, data)
+
+    monkeypatch.setattr(archive_module, "_create", create)
+    library.domains.rename(next(iter(library.region_index().names)), new_label="新區")
+    with pytest.raises(_Crash):
+        export.sync()
+    named = {row["rel"] for row in json.loads(export.ledger_path.read_text(encoding="utf-8"))["entries"].values()}
+    assert len(created) == 10
+    assert len([rel for rel in created if rel not in named]) <= 4

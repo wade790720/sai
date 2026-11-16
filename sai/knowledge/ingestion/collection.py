@@ -244,7 +244,11 @@ class CollectionService:
         cached = self._parsed.get(collection_id)
         if key is not None and cached is not None and cached[0] == key and cached[1].get("workspace_id") == workspace_id:
             return cached[1]
-        state = self._load(collection_id, workspace_id)
+        try:
+            state = self._load(collection_id, workspace_id)
+        except CollectionError:
+            self._parsed.pop(collection_id, None)  # a deleted or unreadable collection keeps no parsed state
+            raise
         if key is not None:
             self._parsed[collection_id] = (key, state)
         return state

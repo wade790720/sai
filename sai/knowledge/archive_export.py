@@ -392,7 +392,10 @@ class ArchiveExport:
         except OSError as exc:
             sync.errors.append(str(exc))
         errors = sync.errors
-        if not errors and not sync.held:
+        # A copy the person edited stays held until they act, and that edit is found on the next library
+        # or region write. Only an error or an occupied path can clear without one, so only they keep
+        # requested syncs running.
+        if not errors and not any(row["reason"] == "occupied" for row in sync.held):
             self._regions_used = self._regions_planned
         state["held"] = sorted(sync.held, key=lambda row: (row["rel"], row["reason"], row["source_id"]))
         state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
@@ -482,8 +485,13 @@ class ArchiveExport:
             log.exception("archive ledger")
 
 
+#: New copies a round may write before the ledger is saved: a crash leaves at most this many it does not name.
+_SAVE_EVERY = 100
+
+
 class _Sync:
-    """One pass over the plan. Every change to the folder is followed by a ledger write.
+    """One pass over the plan. Each round's new copies are followed by one ledger write (also after every
+    `_SAVE_EVERY` copies), before any old copy is deleted.
 
     Ledger: `entries` (source id -> the path Sai wrote and its hash), `cleanup` (old paths Sai wrote that
     no source uses now, with their hash; cleared once handled) and `kept` (old paths the person changed,
@@ -496,10 +504,14 @@ class _Sync:
         self.ledger: dict[str, dict[str, str]] = state["entries"]
         self.cleanup: list[dict[str, str]] = state["cleanup"]
         self.kept: list[str] = state["kept"]
-        self.save = save
+        self._save_ledger = save
+        self.unsaved = 0
         self.held: list[dict[str, str]] = []
         self.errors: list[str] = []
         self.touched: set[str] = set()
+        #: Lower-case paths the ledger and cleanup hold, and every folder above them; see `_claimed`.
+        self.claimed_files: set[str] = set()
+        self.claimed_folders: set[str] = set()
 
     def run(self, planned: dict[str, tuple[str, "_Original"]]) -> None:
         tracked = [row["rel"] for row in self.ledger.values()] + [row["rel"] for row in self.cleanup]
@@ -512,7 +524,16 @@ class _Sync:
         self._clean()
         pending = sorted(planned)
         while pending:
+            self.claimed_files.clear()
+            self.claimed_folders.clear()
+            for row in list(self.ledger.values()) + self.cleanup:
+                self._claim(row["rel"])
             waiting = [sid for sid in pending if not self._step(sid, *planned[sid])]
+            # One ledger write per round (and every `_SAVE_EVERY` copies), before any old copy is deleted: a
+            # crash before it leaves new copies the ledger does not name yet, which the next sync adopts
+            # because their bytes match.
+            self.save()
+            self._clean()
             if len(waiting) < len(pending):
                 pending = waiting
                 continue
@@ -530,6 +551,15 @@ class _Sync:
         self._drop_empty_dirs()
         recorded = {row["rel"].lower() for row in self.ledger.values()}
         self.kept[:] = sorted({rel for rel in self.kept if rel.lower() not in recorded})
+
+    def save(self) -> None:
+        self._save_ledger()
+        self.unsaved = 0
+
+    def _wrote(self) -> None:
+        self.unsaved += 1
+        if self.unsaved >= _SAVE_EVERY:
+            self.save()
 
     def _step(self, source_id: str, rel: str, original: "_Original") -> bool:
         """Handle one source. False: its path is still Sai's copy of another source; try again later."""
@@ -573,10 +603,8 @@ class _Sync:
             if current != digest and (current != entry["sha256"] or not _overwrite(dest, data, entry["sha256"])):
                 self.held.append({"source_id": source_id, "rel": rel, "reason": "modified"})
                 return
-        row = _recorded(rel, digest, original, dest)
-        if entry != row:
-            self.ledger[source_id] = row
-            self.save()
+        self.ledger[source_id] = _recorded(rel, digest, original, dest)
+        self._wrote()
 
     def _write_new(self, source_id: str, rel: str, original: "_Original") -> None:
         """No ledger row, or one at another path: write the target, record it, then clean the old path."""
@@ -594,10 +622,10 @@ class _Sync:
             return
         previous = self.ledger.get(source_id)
         self.ledger[source_id] = _recorded(rel, digest, original, dest)
+        self._claim(rel)
         if previous is not None:
-            self.cleanup.append(previous)
-        self.save()
-        self._clean()
+            self.cleanup.append(previous)  # deleted after the round's ledger write
+        self._wrote()
 
     def _clean(self) -> None:
         """Delete each old path whose bytes are still Sai's; a changed one stays and is listed."""
@@ -635,10 +663,17 @@ class _Sync:
         return None
 
     def _claimed(self, rel: str) -> bool:
-        """The path, a folder above it or a file below it is still recorded as Sai's (this source's old copy too)."""
+        """The path, a folder above it or a file below it is still recorded as Sai's (this source's old copy too).
+        Rows only leave the ledger and cleanup between rounds, when the sets are built again."""
         key = rel.lower()
-        recorded = [row["rel"] for row in self.ledger.values()] + [row["rel"] for row in self.cleanup]
-        return any(_overlaps(other.lower(), key) for other in recorded)
+        parts = key.split("/")
+        return (key in self.claimed_files or key in self.claimed_folders
+                or any("/".join(parts[:index]) in self.claimed_files for index in range(1, len(parts))))
+
+    def _claim(self, rel: str) -> None:
+        parts = rel.lower().split("/")
+        self.claimed_files.add("/".join(parts))
+        self.claimed_folders.update("/".join(parts[:index]) for index in range(1, len(parts)))
 
     def _same(self, recorded: str, rel: str) -> bool:
         """Two spellings of one file: equal, or equal but for case on a folder that ignores case."""
