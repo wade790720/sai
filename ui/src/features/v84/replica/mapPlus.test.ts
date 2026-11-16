@@ -43,7 +43,7 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
     conceptAsked.push(id)
     return id === CONCEPT ? { label: '檢索', description: '概念正文', confirmed: true, sources: [], shelves: [] } : undefined
   },
-  threads: () => [],
+  newChat: () => undefined,
   openChat: () => undefined,
   send: () => undefined,
   search: () => undefined,

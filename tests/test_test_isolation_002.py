@@ -133,7 +133,7 @@ def test_npm_dev_is_the_only_real_opt_in() -> None:
     pkg = json.loads((UI / "package.json").read_text(encoding="utf-8"))
     assert pkg["scripts"]["start:dev"] == "node scripts/dev.mjs"
     assert pkg["scripts"]["start:prd"] == "node scripts/dev.mjs --mode prd"
-    assert pkg["scripts"]["dev"] == "npm run start:dev"
+    assert pkg["scripts"]["dev"] == "npm run start:dev --"
     dev = (UI / "scripts" / "dev.mjs").read_text(encoding="utf-8")
     assert "SAI_AUTOSTART: process.env.SAI_AUTOSTART || 'real'" in dev
     cfg = (UI / "vite.config.ts").read_text(encoding="utf-8")

@@ -81,13 +81,6 @@
     "linksDrawn_other": "{{count}} links, {{drawn}} drawn on the map. Solid lines are confirmed by you; dashed lines are unconfirmed hypotheses.",
     "status": "This map is drawn from your data: region names, source counts, waiting to refine, concepts and refined documents, links between concepts, connections between regions, unknown edges, new sources, your side, orbit distance (relationship depth), terrain."
   },
-  "chats": {
-    "yours": "Your conversations",
-    "none": "No conversations yet. Type below to start the first one.",
-    "title": "What we have talked about",
-    "sub": "Click one to keep talking. Each remembers which sources it used.",
-    "untitled": "Untitled conversation"
-  },
   "topic": {
     "over": "{{domain}} region · Concept",
     "confirmed": "You confirmed this",
@@ -112,9 +105,9 @@
   "index": {
     "section": {
       "library": "Archive",
-      "panels": "Knowledge and settings",
-      "daily": "Daily use and conversations",
-      "map": "Knowledge and the star map",
+      "panels": "Waiting for you and the knowledge map",
+      "daily": "Daily use, conversations and settings",
+      "map": "Star map",
       "tour": "First use and the tour"
     },
     "row": {
@@ -139,12 +132,12 @@
         "desc": "Model providers, keys, and sending switches"
       },
       "letter": {
-        "title": "Today's letter",
+        "title": "Today",
         "desc": "The date, greeting, this week's activity, numbers, letter content, and questions"
       },
       "chats": {
-        "title": "Conversation list",
-        "desc": "Your conversations, source shares, and follow-ups"
+        "title": "Conversations",
+        "desc": "Your conversations on the left, a new conversation on the right"
       },
       "review": {
         "title": "Weekly review",
@@ -170,6 +163,10 @@
       "tour": {
         "title": "First tour",
         "desc": "What Sai is, connecting communities, and writing some personal context"
+      },
+      "pending": {
+        "title": "Waiting for you",
+        "desc": "Knowledge and personal context Sai proposed that wait for your confirmation"
       }
     },
     "entries_one": "{{count}} entry",
@@ -181,7 +178,7 @@
   },
   "docName": {
     "today": "Today",
-    "letter": "Today's letter",
+    "letter": "Today",
     "chats": "Conversations",
     "review": "Weekly review",
     "self": "About you",
@@ -189,7 +186,8 @@
     "shelf": "Region",
     "src": "Source",
     "intake": "New sources",
-    "reorg": "Reorganize proposals"
+    "reorg": "Reorganize proposals",
+    "settings": "Settings"
   },
   "auto": {
     "suggest": "Only suggest",
@@ -449,7 +447,6 @@
     "today": "Today",
     "indexTitle": "Open the full screen index (G)",
     "allScreens": "All screens",
-    "realAria": "Real data entries",
     "pendingReview": "Waiting for you",
     "recent": "Recently visited",
     "historyAria": "Navigation history",
@@ -457,8 +454,7 @@
     "backTitle": "Back (Alt + ←)",
     "forward": "Forward",
     "forwardTitle": "Forward (Alt + →)",
-    "ladderAria": "Current location and path",
-    "realGroup": "Real data"
+    "ladderAria": "Current location and path"
   },
   "tools": {
     "helpTitle": "Colors, settings, and keyboard (?)",

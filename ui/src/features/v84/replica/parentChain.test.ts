@@ -52,6 +52,7 @@ const library: ReplicaAdapter['library'] = {
       return [{ label: NAMES[s.shelf], route: `shelf:${s.shelf}` }, { label: s.title, route: `src:${route.source}` }]
     }
     if (route.view === 'refined' && route.refined) return [{ label: '提煉稿', route: `refined:${route.refined}` }]
+    if (route.view === 'intake') return [{ label: '新進來源', route: 'doc:intake' }]
     return []
   },
   around: (route) => {
@@ -87,7 +88,7 @@ const adapter = (): ReplicaAdapter => ({
   setAutomation: async () => undefined,
   history: null,
   concept: () => undefined,
-  threads: () => [],
+  newChat: () => undefined,
   openChat: () => undefined,
   send: () => undefined,
   search: () => undefined,
@@ -257,21 +258,72 @@ describe('提煉稿', () => {
 })
 
 describe('檔案庫 and other pages', () => {
-  it('− from the Library home opens the star map; + does nothing', async () => {
+  it('the Library home is a top page: Sai / 檔案庫, − and + do nothing', async () => {
     await open('doc:lib')
-    expect(labels()).toEqual(['Sai', '星圖', '檔案庫'])
+    expect(labels()).toEqual(['Sai', '檔案庫'])
     await plus()
     expect(here()).toBe('doc:lib')
-    await minusTo('city')
+    expect(mapRoot.querySelector('#zout')?.getAttribute('aria-disabled')).toBe('true')
+    await minus()
+    expect(here()).toBe('doc:lib')
   }, 30_000)
 
-  it('today names itself once and − opens the star map', async () => {
-    await open('doc:letter')
-    // 「Sai」 is today, so today's breadcrumb is only its chain.
-    expect(crumbs()).toEqual([{ label: '星圖', route: 'city' }, { label: '今天的信', route: 'doc:letter' }])
-    await minus()
+  it('新進來源 sits under the Library: − opens the Library home', async () => {
+    await open('doc:intake')
+    expect(labels()).toEqual(['Sai', '檔案庫', '新進來源'])
+    await minusTo('doc:lib')
+  }, 30_000)
+})
+
+/* The sidebar's pages are side by side: each breadcrumb is Sai / its name, and only the star map and the Library have levels. */
+describe('sidebar pages', () => {
+  const zoomShown = () => !mapRoot.querySelector('#zoom')?.hasAttribute('hidden')
+  const levelsLabel = () => mapRoot.querySelector('#ladder .v84label') !== null
+  const PAGES: [string, string, string, boolean][] = [
+    ['#bToday', '今天', 'doc:letter', false],
+    ['#bChats', '對話', 'doc:chats', false],
+    ['#bLib', '檔案庫', 'doc:lib', true],
+    ['#bSelf', '關於你', 'doc:self', false],
+    ['#bMap', '星圖', 'city', true],
+    ['#bSettings', '設定', 'doc:settings', false],
+  ]
+
+  it.each(PAGES)('%s: the breadcrumb is Sai / %s; the zoom control only on the star map and the Library', async (button, label, route, zoom) => {
+    if (route !== 'doc:letter') await open('city')
+    mapRoot.querySelector<HTMLElement>(button)?.click()
+    await until(() => here() === route)
+    await settle()
+    expect(here()).toBe(route)
+    expect(labels()).toEqual(['Sai', label])
+    expect(zoomShown()).toBe(zoom)
+    expect(levelsLabel()).toBe(zoom)
+    // The sidebar button and the breadcrumb draw the same icon.
+    expect(mapRoot.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(mapRoot.querySelector(`${button} svg`)?.outerHTML)
+  }, 30_000)
+
+  it('the − and + keys do nothing on a page without levels', async () => {
+    await open('doc:chats')
+    for (const key of ['-', '+']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await settle()
+    expect(here()).toBe('doc:chats')
+    await open('district:dom_b', 'district:r_1')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }))
     await until(() => here() === 'city')
     expect(here()).toBe('city')
+  }, 30_000)
+
+  it('the sidebar has no 真資料 group, settings is its last entry, and 所有畫面 and 最近造訪 use the page icons', async () => {
+    expect(mapRoot.querySelector('.v84r-realnav')).toBeNull()
+    expect(mapRoot.querySelector('#side')?.textContent).not.toContain('真資料')
+    expect([...mapRoot.querySelectorAll('#side .navs .nav')].at(-1)?.id).toBe('bSettings')
+    const icon = (sel: string) => mapRoot.querySelector(`${sel} svg`)?.outerHTML
+    await open('doc:chats')
+    await open('doc:settings')
+    expect(icon('#v84recent .v84recent')).toBe(icon('#bChats'))
+    mapRoot.querySelector<HTMLElement>('#v84indexOpen')?.click()
+    for (const [route, button] of [['doc:letter', '#bToday'], ['doc:chats', '#bChats'], ['doc:lib', '#bLib'], ['doc:self', '#bSelf'], ['city', '#bMap'], ['doc:settings', '#bSettings']]) {
+      expect(icon(`#v84indexList [data-v84nav="${route}"]`), route).toBe(icon(button))
+    }
   }, 30_000)
 })
 

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type ConversationThread, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -41,7 +41,7 @@ import './workspace.css'
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
 const currentLanguage = () => i18n.language
-const PANEL_TITLE: Record<ReplicaPanel, string> = { chat: 'docName.chats', settings: 'index.row.settings.title', knowledge: 'index.row.knowledge.title', review: 'nav.pendingReview' }
+const PANEL_TITLE: Record<ReplicaPanel, string> = { knowledge: 'index.row.knowledge.title', review: 'nav.pendingReview' }
 const TOPICS_PER_DOMAIN = 6
 /** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
@@ -129,6 +129,8 @@ function Frame() {
   const engine = useRef<ReplicaHandle | null>(null)
   const [data, setData] = useState<Loaded | null>(null)
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
+  // The page the engine shows. The conversation and settings pages are React, drawn over the stage.
+  const [page, setPage] = useState<string | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const shownPage = useRef<string | null>(null)
   const [firstRun, setFirstRun] = useFirstRun()
@@ -139,8 +141,6 @@ function Frame() {
   const letterRef = useRef<LetterState>(letter)
   letterRef.current = letter
   const letterDrafts = useRef(new Map<number, string>())
-  const threads = useRef<ConversationThread[]>([])
-  threads.current = conv.threads
   const lib = useLibraryData(i18n.language)
   // The engine reads the library synchronously (breadcrumb, ⌘ K, star map), so it reads the latest copy.
   const libRef = useRef<LibraryStore>(lib)
@@ -246,6 +246,13 @@ function Frame() {
     if (!data || !root) return
     // The engine changes its markup as it runs, so every start begins from a fresh copy.
     root.innerHTML = MARKUP
+    // ?view=settings (older links, the About you page without a shell) opens the settings page.
+    const query = new URLSearchParams(location.search)
+    if (query.get('view') === 'settings') {
+      query.delete('view')
+      const rest = query.toString()
+      history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + '#/settings')
+    }
     if (!location.hash) {
       const hash = location.pathname === '/chats' ? '#/conversations' : location.pathname === '/map' ? '#/atlas' : '#/today'
       history.replaceState(history.state, '', location.pathname + location.search + hash)
@@ -310,13 +317,12 @@ function Frame() {
           shelves: conceptShelves(c.sources.map((s) => data.refs.get(s.id)), libRef.current),
         }
       },
-      threads: () => threads.current.map((th) => ({ id: th.id, title: th.title || T('chats.untitled'), when: when(th.updated_at) })),
-      openChat: (id) => { void actions.current.openThread(id); setPanel('chat') },
+      openChat: (id) => { void actions.current.openThread(id); void engine.current?.go('doc:chats') },
+      newChat: () => actions.current.startNewThread(),
       send: (text) => {
         void engine.current?.go('doc:chats').then(() => {
           actions.current.startNewThread()
           setPendingSend(text)
-          setPanel('chat')
         })
       },
       search: openGlobalSearch,
@@ -324,10 +330,11 @@ function Frame() {
       openPanel: (kind) => setPanel(kind),
       // The engine reports every redraw, also of the page already showing (data arriving, a restart).
       // Only a change of page closes the panel, so a panel opened by a link or ?view= stays open.
-      onView: () => {
-        const page = root.querySelector('#ladder')?.textContent ?? ''
-        if (page !== shownPage.current) setPanel(null)
-        shownPage.current = page
+      onView: (shown) => {
+        setPage(shown)
+        const crumbs = root.querySelector('#ladder')?.textContent ?? ''
+        if (crumbs !== shownPage.current) setPanel(null)
+        shownPage.current = crumbs
       },
       onTheme: () => undefined,
       weekly: { load: (week) => runtimeWeeklyReview(week), write: runtimeWriteWeeklySummary },
@@ -400,18 +407,12 @@ function Frame() {
     engine.current = handle
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
-    const realNav = root.querySelector<HTMLElement>('.v84r-realnav')
-    if (realNav) realNav.onclick = (e) => {
-      const button = (e.target as HTMLElement).closest<HTMLElement>('[data-panel]')
-      if (button) setPanel(button.dataset.panel as ReplicaPanel)
-    }
     // The engine does not redraw when its page is already showing, so a click on its own navigation closes the panel here.
     const closeOnNav = (e: Event) => {
       const target = e.target as HTMLElement
-      if (target.closest('#side .navs:not(.v84r-realnav) .nav, #ladder button, #v84history button')) setPanel(null)
+      if (target.closest('#side .navs .nav, #ladder button, #v84history button')) setPanel(null)
     }
     root.addEventListener('click', closeOnNav, true)
-    if (new URLSearchParams(location.search).get('view') === 'settings') setPanel('settings')
     return () => {
       root.removeEventListener('click', closeOnNav, true)
       root.removeEventListener('click', onLetterClick)
@@ -425,26 +426,29 @@ function Frame() {
     }
   }, [data, loadLetter, setFirstRun, regionSig])
 
+  const onPage = page === 'chats' || page === 'settings'
   useEffect(() => {
-    if (host) host.hidden = panel === null
-  }, [host, panel])
+    if (host) host.hidden = panel === null && !onPage
+  }, [host, panel, onPage])
 
+  const openChatPage = useCallback(() => { void engine.current?.go('doc:chats') }, [])
   const openFromHighlight = useCallback(async (id: string) => {
-    setPanel('chat')
+    openChatPage()
     return openThread(id)
-  }, [openThread])
+  }, [openThread, openChatPage])
   const askSource = (source: { id: string; title: string; summary: string }) => {
     conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
-    setPanel('chat')
+    openChatPage()
   }
   // Region ids drawn on the star map, so a region page links there only when the map has it.
   const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: 0, concepts: [] })), lib.tree, null, '').filter((d) => !d.unplaced).map((d) => d.id))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
-  const panelBody = panel === 'chat' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
-    : panel === 'review' ? <ReviewView />
-    : panel === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
+  const panelBody = panel === 'review' ? <ReviewView />
     : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} />
+    : null
+  const pageBody = page === 'chats' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
+    : page === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
     : null
 
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
@@ -456,11 +460,12 @@ function Frame() {
         <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
-    {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => setPanel('settings')} />, selfHost)}
+    {host && !panel && pageBody && createPortal(<div className="v84r-panelwrap"><div className="v84r-panelbody">{pageBody}</div></div>, host)}
+    {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} />, selfHost)}
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector />
-    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) setPanel('chat') }) }} onKnowledge={() => setPanel('knowledge')} />}
+    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onKnowledge={() => setPanel('knowledge')} />}
     {DEV_MODE && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
 }

@@ -20,5 +20,5 @@
     "review_report": "docs/reports/2026-10-30-architecture-atlas-v3-fidelity-review.md",
     "unresolved_mapping": "Canonical Roadmap currently has no LIB-IDEAL-001 through 010 ticket URL mappings. The UI retains themes, explicitly reports missing mappings and does not infer Notion status or invent URLs."
   },
-  "bundle_untracked": "DOCS-BUNDLE-UNTRACK-001 (2026-11-07): ui/src/generated/docs.bundle.json is no longer tracked by git (.gitignore). npm test regenerates it first (pretest), like npm run dev (predev) and npm run build (prebuild); the dev docs watcher is unchanged. Running dev or build no longer leaves a diff, and branches no longer conflict on its generated_at."
+  "bundle_untracked": "DOCS-BUNDLE-UNTRACK-001 (2026-11-07): ui/src/generated/docs.bundle.json is no longer tracked by git (.gitignore). npm test regenerates it first (pretest), like npm run start:dev (prestart:dev) and npm run build (prebuild); the dev docs watcher is unchanged. Running dev or build no longer leaves a diff, and branches no longer conflict on its generated_at."
 }

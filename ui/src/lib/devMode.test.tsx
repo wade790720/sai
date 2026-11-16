@@ -3,6 +3,7 @@
  *
  * Developer mode has one switch (DEV_MODE). `npm run start:prd` (`--mode prd`) and a production build turn it off;
  * then the docs entry and the editor setting are gone. fetch is stubbed; no model is called.
+ * The docs portal and the workspace are stand-ins (MOCK): only whether App mounts the portal is checked.
  */
 import { act, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,6 +11,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+vi.mock('../features/dev-docs/StandaloneDevDocs', () => ({ StandaloneDevDocs: () => <p id="mock-docs-portal">MOCK docs portal</p> }))
+vi.mock('../features/v84/SaiWorkspace', () => ({ SaiWorkspace: () => <p id="mock-workspace">MOCK workspace</p> }))
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
 
@@ -27,11 +31,11 @@ const MODES = [
   ['start:dev', () => undefined, true],
 ] as const
 
-async function draw(node: React.ReactNode) {
+async function draw(node: React.ReactNode, router = true) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  await act(async () => { root.render(<MemoryRouter><Suspense fallback={null}>{node}</Suspense></MemoryRouter>) })
+  await act(async () => { root.render(router ? <MemoryRouter><Suspense fallback={null}>{node}</Suspense></MemoryRouter> : node) })
   for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
   return { host, unmount: () => act(() => root.unmount()) }
 }
@@ -69,5 +73,27 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
     expect(labels.length).toBeGreaterThan(0)
     expect(labels.some((l) => l.endsWith(` · ${docs}`))).toBe(dev)
     await unmount()
+  }, 30_000)
+
+  it(`the surface shell ${dev ? 'links' : 'does not link'} to /docs`, async () => {
+    stub()
+    await import('../i18n')
+    const { SaiSurfaceShell } = await import('../components/SaiSurfaceShell')
+    const { host, unmount } = await draw(<SaiSurfaceShell active="settings"><p>page</p></SaiSurfaceShell>)
+    expect(host.querySelector('a[href="/docs"]') !== null).toBe(dev)
+    expect(host.querySelector('a[href="/settings"]')).not.toBeNull()
+    await unmount()
+  }, 30_000)
+
+  it(`App at /?view=docs ${dev ? 'mounts' : 'does not mount'} the docs portal`, async () => {
+    stub()
+    history.replaceState(null, '', '/?view=docs')
+    await import('../i18n')
+    const { default: App } = await import('../App')
+    const { host, unmount } = await draw(<App />, false)
+    expect(host.querySelector('#mock-docs-portal') !== null).toBe(dev)
+    expect(host.querySelector('#mock-workspace') !== null).toBe(!dev)
+    await unmount()
+    history.replaceState(null, '', '/')
   }, 30_000)
 })

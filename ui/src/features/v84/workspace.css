@@ -10,11 +10,6 @@
 /* Developer mode only: what a screen does not draw yet, under its row in 所有畫面. */
 .v84r .v84entry .v84r-status { display: block; margin: var(--sai-space-6) 0 0; padding: 0; border: 0; font-size: var(--sai-fs-12); line-height: 1.5; }
 
-/* Real-data entries in the sidebar */
-.v84r .v84r-realnav { margin-top: var(--sai-space-12); padding-top: var(--sai-space-10); border-top: 1px solid var(--line); }
-.v84r .v84r-navh { padding: 0 var(--sai-space-10) var(--sai-space-4); font-size: var(--sai-fs-12); color: var(--t4); }
-.v84r .v84r-realnav a.nav { text-decoration: none; }
-
 /* Real sections inside today's letter */
 .v84r .v84r-real { margin: 0 0 var(--sai-space-36); }
 .v84r .v84r-real .sh { display: flex; align-items: center; }
@@ -27,7 +22,7 @@
 .v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-13); }
 .v84r #v84self .sn-g-head h1 { margin: var(--sai-space-10) 0 var(--sai-space-6); font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 
-/* Real-data panels (conversation, settings, library, knowledge map) over the stage */
+/* The conversation and settings pages, and the panels with a close button (待你確認, knowledge map), over the stage */
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }
 .v84r #v84r-panel[hidden] { display: none; }
 .v84r .v84r-panelbar { flex: none; display: flex; align-items: center; gap: var(--sai-space-10); height: 44px; padding: 0 var(--sai-space-14) 0 var(--sai-space-18); border-bottom: 1px solid var(--line); font-size: var(--sai-fs-13); color: var(--t2); }
@@ -75,7 +70,7 @@
   .v84r #stage::after { right: 0; }
   .v84r #composer { right: 48px; }
   .v84r #zoom { right: 12px; }
-  .v84r .v84r-navh, .v84r #bTour { display: none; }
+  .v84r #bTour { display: none; }
   .v84r .sn-chat { grid-template-columns: minmax(0, 1fr); }
   .v84r .sn-chat-list { display: none; }
   .v84r .sn-chat-scroll { padding: 0 var(--sai-space-18); }

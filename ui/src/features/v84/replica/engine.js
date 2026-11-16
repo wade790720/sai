@@ -46,7 +46,6 @@ function __applyReal(DIST,mk){
  rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,i,homed));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
-function __realThreads(){const R=ADAPT.threads();return `<h3 class="sh">${T('chats.yours')}</h3><div class="thrs">${R.length?R.map(t=>`<button class="thr" data-real="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(t.when)}</span><i>→</i></button>`).join(''):'<p class="sub">'+T('chats.none')+'</p>'}</div>`}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
 <section class="sec" data-n="ess"><h3>${T('topic.description')}</h3><p class="ess">${c.description?esc(c.description):T('topic.noDescription')}</p></section>
 <section class="sec" data-n="srcs"><h3>${T('topic.basis')}</h3><ul class="srcs">${c.sources.length?c.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join(''):'<li class="muted">'+T('topic.noSources')+'</li>'}</ul></section>
@@ -62,7 +61,10 @@ const LIB={T:null,S:null,D:null,R:null};
 function __libMount(){const el=$('#v85lib');if(el)ADAPT.library.mount(el,{view:DOC,shelf:LIB.T,source:LIB.S,domain:LIB.D,refined:LIB.R})}
 async function libOpen(k,id){LIB.D=null;if(k==='shelf'){LIB.T=id;LIB.R=null;await openDoc('shelf')}else if(k==='src'){LIB.S=id;LIB.R=null;await openDoc('src')}else if(k==='refined'){LIB.R=id;await openDoc('refined')}else{LIB.D=id||null;LIB.R=null;await openDoc('lib')}}
 
-const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>"};
+const ICON={"doc": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3M6 8.5h4M6 11h3\"/></svg>", "topic": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M6.2 2.5 5 13.5M11 2.5l-1.2 11M3 6h10.5M2.5 10H13\"/></svg>", "district": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M8 2 13.2 5v6L8 14 2.8 11V5z\"/></svg>", "city": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M2.5 8h11M8 2.5c1.8 1.8 1.8 9.2 0 11M8 2.5c-1.8 1.8-1.8 9.2 0 11\"/></svg>", "sun": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1\"/></svg>", "moon": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6z\"/></svg>", "today": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"2\"/><path d=\"M2.5 9h3l1 1.5h3l1-1.5h3\"/></svg>", "chats": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M2.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H7l-3 2.5v-2.5h0a2 2 0 0 1-1.5-2z\"/></svg>", "lib": "<svg class=\"i\" viewBox=\"0 0 16 16\"><path d=\"M3 2.5h2.6v11H3zM6.8 2.5h2.6v11H6.8zM10.6 3.3l2.4-.6 1.9 10.3-2.4.5z\"/></svg>", "review": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2.5\" y=\"3.5\" width=\"11\" height=\"10\" rx=\"2\"/><path d=\"M2.5 6.5h11M5.5 2v3M10.5 2v3M6 10l1.4 1.4 2.6-2.6\"/></svg>", "self": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"5.5\" r=\"2.5\"/><path d=\"M3 13.5c.8-2.5 2.7-3.5 5-3.5s4.2 1 5 3.5\"/></svg>", "index": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"2\" y=\"9\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"9\" y=\"9\" width=\"5\" height=\"5\" rx=\"1\"/></svg>", "settings": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"2.2\"/><path d=\"M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4\"/></svg>", "pending": "<svg class=\"i\" viewBox=\"0 0 16 16\"><rect x=\"2.5\" y=\"2.5\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5.5 8.2 7.2 9.9l3.4-3.6\"/></svg>", "knowledge": "<svg class=\"i\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"2\"/><circle cx=\"3\" cy=\"4\" r=\"1.3\"/><circle cx=\"13\" cy=\"4\" r=\"1.3\"/><circle cx=\"4\" cy=\"13\" r=\"1.3\"/><path d=\"M6.4 7 4 5M9.6 7 12 5M6.6 9.4 5 12\"/></svg>"};
+/* The one icon of a page: the sidebar, the breadcrumb, 所有畫面 and 最近造訪 all draw it from here. */
+const PAGEICON={'doc:letter':'today','doc:chats':'chats','doc:lib':'lib','doc:review':'review','doc:self':'self','doc:settings':'settings',city:'city','panel:review':'pending','panel:knowledge':'knowledge'};
+const iconOf=r=>ICON[PAGEICON[r]||r.split(':')[0]]||ICON.doc;
 const $=(s,r=ROOT)=>r.querySelector(s),$$=(s,r=ROOT)=>[...r.querySelectorAll(s)];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -216,7 +218,7 @@ $('#tl').addEventListener('click',e=>{if(e.target.closest('[data-tl-retry]')){tl
 
 $('#tl').addEventListener('scroll',e=>{const t=e.currentTarget;if(TLS.older!=='failed'&&t.scrollTop+t.clientHeight>=t.scrollHeight-80)tlMore()});
 
-function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');
+function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');nv('#bSettings',LV==='doc'&&DOC==='settings');
  $$('.te').forEach(t=>t.classList.toggle('cur',(LV==='doc'&&t.dataset.go==='doc:'+DOC)||(LV==='topic'&&t.dataset.go==='topic:'+FT)))}
 
 /* ───────── 文件 ───────── */
@@ -226,7 +228,8 @@ const DOCS={
 <h1 class="greet">${esc(ADAPT.greeting)}</h1></div></div>
 <p class="hstat" id="hstat" data-s="${ORB}">${esc($('#pstat').textContent)}</p>
 ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
- chats:()=>chatsHTML(),
+ /* The conversation and settings are React pages drawn over the stage; the engine only routes to them. */
+ chats:()=>'',settings:()=>'',
  review:()=>{if(WK.state==='idle')queueMicrotask(()=>wkLoad(WK.week));return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
 const wkind=k=>T('kind.'+k,{defaultValue:k});
@@ -275,7 +278,7 @@ const NOTES={
   {f:'lgrowc',h:T('note.lgrowc')}],
  reorg:()=>[{f:'ljob',h:T('note.ljob')}],
  refined:()=>[],
- chats:()=>[],
+ chats:()=>[],settings:()=>[],
  letter:()=>[],
  review:()=>wkNotes(),
  self:()=>[]};
@@ -535,7 +538,7 @@ function updateUI(){
  drawLadder();
  $('#stage').className='lv-'+LV;SV.classList.toggle('lv-city',LV==='city');SV.classList.toggle('lv-district',LV!=='city');
  setFocusClasses();if(LV==='city'||LV==='district')renderSide();
- $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView()}
+ $('#ctx').textContent=ctxText();markTL();syncTerrain();v84QueueSync();ADAPT.onView&&ADAPT.onView(LV==='doc'?DOC:LV)}
 $('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)go(b.dataset.l)});
 function enter(v,from){v.style.transition='none';v.style.transform=from||'none';v.style.opacity=0;v.offsetWidth;v.style.transition='';v.style.transform='none';v.style.opacity=1;v.style.pointerEvents='auto';v.inert=false}
 function leave(v,to,origin){v.style.transformOrigin=origin||'50% 45%';v.style.transform=to||'none';v.style.opacity=0;v.style.pointerEvents='none';v.inert=true}
@@ -557,7 +560,7 @@ async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district
  finally{busy=false}}
 /* − and + are levels; ← → are history. A page is a route (city, district:<id>, topic:<id>, shelf:<key>, src:<key>,
    refined:<id>, doc:<kind>). Each page has one parent (UP, −) and at most one child (DOWN, +). The breadcrumb walks the
-   same parents, so it always names the − target. A page kind not in UP (the Library home, today, …) has the star map as parent. */
+   same parents, so it always names the − target. */
 const part=r=>{const i=r.indexOf(':');return i<0?[r,'']:[r.slice(0,i),r.slice(i+1)]};
 function here(){return LV==='city'?'city':LV==='district'?'district:'+FD:LV==='topic'?'topic:'+FT:DOC==='shelf'?'shelf:'+LIB.T:DOC==='src'?'src:'+LIB.S:DOC==='refined'?'refined:'+LIB.R:'doc:'+DOC}
 const libRoute=(k,id)=>({view:k,shelf:k==='shelf'?id:null,source:k==='src'?id:null,domain:null,refined:k==='refined'?id:null});
@@ -566,6 +569,8 @@ const onMap=key=>{const d=DIST.find(x=>x.lkey&&x.lkey===key);return d?'district:
 const drawnRefined=id=>Object.values(TOP).find(t=>t.rf&&t.rf===id);
 const UP={
  city:()=>null,
+ /* The sidebar pages sit side by side with no parent; only 新進來源 and 整理提議 sit under 檔案庫. */
+ doc:id=>id==='intake'||id==='reorg'?'doc:lib':null,
  district:()=>'city',
  topic:id=>TOP[id]?'district:'+TOP[id].d:'city',
  shelf:onMap,
@@ -583,11 +588,14 @@ const DOWN={
  src:id=>{const r=around('src',id).refined;return r?'refined:'+r:null}};
 function parentOf(r){const[k,id]=part(r);return UP[k]?UP[k](id):'city'}
 function childOf(r){const[k,id]=part(r);return DOWN[k]?DOWN[k](id):null}
-function zoomOut(){if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
-function zoomIn(){const r=childOf(here());if(r)v84Go(r);else if(pickFirst())hint('pick','hint.pick')}
+/* Only 星圖 and 檔案庫 have levels; on every other page − and + do nothing and are not shown. */
+const zoomable=()=>LV!=='doc'||LIBDOCS.has(DOC);
+function zoomOut(){if(!zoomable())return;if(LV==='city'&&CSEL){clearCsel();return}const r=parentOf(here());if(r)v84Go(r)}
+function zoomIn(){if(!zoomable())return;const r=childOf(here());if(r)v84Go(r);else if(pickFirst())hint('pick','hint.pick')}
 function pickFirst(){return LV==='district'&&!!D(FD)&&D(FD).topics.length>0}
 /* A level button that would do nothing is greyed out; + on the star map says what to do first. */
-function syncZoom(){const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h)&&!pickFirst(),zi=$('#zin'),zo=$('#zout');
+/* The conversation page has its own input, so the stage's composer is not shown there. */
+function syncZoom(){$('#zoom').hidden=!zoomable();$('#composer').hidden=LV==='doc'&&DOC==='chats';const h=here(),o=!(LV==='city'&&CSEL)&&!parentOf(h),i=!childOf(h)&&!pickFirst(),zi=$('#zin'),zo=$('#zout');
  zo.setAttribute('aria-disabled',String(o));zi.setAttribute('aria-disabled',String(i));
  zi.dataset.i18nTitle=i&&LV==='city'?'zoom.pickRegion':'zoom.in';zi.title=T(zi.dataset.i18nTitle)}
 function drawLadder(){$('#ladder').innerHTML=v84Breadcrumb();syncZoom()}
@@ -904,11 +912,8 @@ __on(window,'mousemove',e=>{if(!tDrag)return;const dx=e.clientX-tDrag.x,dy=e.cli
 __on(window,'mouseup',()=>{tDrag=null;setTimeout(()=>tMoved=false,0)});
 $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);go('district')}});
 /* 對話 */
-function openThread(){openDoc('chats')}
-function chatsHTML(){return `<div class="dateline">${T('docName.chats')}</div><h1 class="greet">${T('chats.title')}</h1><p class="sub">${T('chats.sub')}</p>
-${__realThreads()}`}
-$('#doc').addEventListener('click',e=>{const rr=e.target.closest('[data-real]');if(rr)ADAPT.openChat(rr.dataset.real)});
-$('#bChats').onclick=()=>openDoc('chats');
+/* The sidebar's 對話 opens a blank conversation; nothing is saved until its first message. */
+$('#bChats').onclick=()=>{ADAPT.newChat();openDoc('chats')};
 /* ───────── 文件互動 ───────── */
 function wireArticle(a){a.addEventListener('click',e=>{
  const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}const wf=e.target.closest('[data-wkf]');if(wf){WK.f=wf.dataset.wkf;renderDoc();return}if(e.target.id==='wkwrite')wkWrite()})}
@@ -919,7 +924,7 @@ __on(document,'click',e=>{
 async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
  if(k==='district'){await v84Go(spec);return}
- if(k==='chat'){openThread(id);return}
+ if(k==='chat'){ADAPT.openChat(id);return}
  if(k==='doc')return openDoc(id);
  if(k!=='topic'||!TOP[id])return;
  await openMapped(id,async()=>{
@@ -932,7 +937,7 @@ $('#bReview').onclick=openReview;$('#bLib').onclick=()=>libOpen('lib');$('#bMap'
 const curTheme=()=>ROOT.dataset.theme||'dark';
 function setTheme(t){ROOT.dataset.theme=t;{const tr=$('#terrain');if(tr){tr.dataset.ok='';if(typeof VIEWMODE!=='undefined'&&VIEWMODE==='terrain'&&LV==='city')setTimeout(drawTerrainV8,30)}}try{localStorage.setItem('sai-theme',t)}catch(e){}ADAPT.onTheme&&ADAPT.onTheme(t);$('#bTheme').innerHTML=t==='light'?ICON.moon:ICON.sun}
 function toggleTheme(){setTheme(curTheme()==='light'?'dark':'light')}
-$('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');
+$('#bTheme').onclick=toggleTheme;$('#bSelf').onclick=()=>openDoc('self');$('#bSettings').onclick=()=>openDoc('settings');
 
 /* ───────── 問答 ───────── */
 async function submitAsk(){const i=$('#cin'),q=i.value.trim();if(!q)return;i.value='';i.blur();ADAPT.send(q)}
@@ -986,6 +991,7 @@ function v84Url(s){
  if(s.doc==='review')return '#/review';
  if(s.doc==='lib')return '#/library';if(s.doc==='shelf')return '#/library/shelf/'+encodeURIComponent(s.lt);if(s.doc==='src')return '#/library/source/'+encodeURIComponent(s.ls);if(s.doc==='intake')return '#/library/intake';if(s.doc==='reorg')return '#/library/reorg';if(s.doc==='refined')return '#/library/refined/'+encodeURIComponent(s.lr);
  if(s.doc==='self')return '#/self';
+ if(s.doc==='settings')return '#/settings';
  return '#/today';
 }
 function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
@@ -994,6 +1000,7 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
  if(v==='/review')return{kind:'doc',doc:'review'};
  if(v==='/library')return{kind:'doc',doc:'lib'};if(v==='/library/intake')return{kind:'doc',doc:'intake'};if(v==='/library/reorg')return{kind:'doc',doc:'reorg'};if(v.startsWith('/library/shelf/')&&v.split('/')[3])return{kind:'doc',doc:'shelf',lt:v.split('/')[3]};if(v.startsWith('/library/source/')&&v.split('/')[3])return{kind:'doc',doc:'src',ls:v.split('/')[3]};if(v.startsWith('/library/refined/')&&v.split('/')[3])return{kind:'doc',doc:'refined',lr:v.split('/')[3]};
  if(v==='/self')return{kind:'doc',doc:'self'};
+ if(v==='/settings')return{kind:'doc',doc:'settings'};
  if(v==='/conversations')return{kind:'doc',doc:'chats'};
  if(v.startsWith('/conversations/'))return{kind:'doc',doc:'chats'};
  if(v.startsWith('/atlas')){const p=v.split('?')[0].split('/').filter(Boolean);const q=new URLSearchParams(v.split('?')[1]||'');if(p.length===1)return{kind:'city',d:FD,selected:q.get('selected'),mode:'star'};if(p.length===2&&D(p[1]))return{kind:'district',d:p[1]};if(p.length===3&&TOP[p[2]])return{kind:'topic',t:p[2]};return{kind:'city',d:FD,selected:null,mode:'star'}}
@@ -1001,23 +1008,22 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
 }
 function v84Crumb(label,route,icon,current){return `<button type="button" class="v84crumb${current?' current':''}" data-v84route="${esc(route)}" title="${esc(label)}" ${current?'aria-current="page"':''}>${icon||''}<span>${esc(label)}</span></button>`}
 function v84Breadcrumb(){
- /* 「Sai」 opens today, so on today it would name the page twice: the chain alone stays, still naming the − target. */
- const b=here()==='doc:letter'?[]:[v84Crumb('Sai','doc:letter',ICON.sun,false)];
+ const b=[v84Crumb('Sai','doc:letter','',false)];
  const add=(label,route,icon,current)=>{if(b.length)b.push('<span class="v84slash" aria-hidden="true">/</span>');b.push(v84Crumb(label,route,icon,current))};
  const chain=[],sel=LV==='city'&&CSEL&&D(CSEL);for(let r=here();r&&chain.length<9;r=parentOf(r))chain.unshift(r);
  chain.forEach((r,i)=>{const[l,ic]=crumbOf(r);add(l,r,ic,i===chain.length-1&&!sel)});
  if(sel)add(T('crumb.selected',{name:sel.l}),'district:'+CSEL,ICON.district,true);
- return b.join('')+`<span class="v84label">${T('crumb.zoomLevels')}</span>`;
+ return b.join('')+(zoomable()?`<span class="v84label">${T('crumb.zoomLevels')}</span>`:'');
 }
-function crumbOf(r){const[k,id]=part(r);
- if(k==='city')return[T('map.starMap'),ICON.city];
- if(k==='district')return[D(id)?.l||T('map.area'),ICON.district];
- if(k==='topic')return[TOP[id]?.l||T('crumb.topic'),ICON.topic];
- if(k==='shelf'&&parentOf(r)!=='city')return[T('crumb.sources'),ICON.doc];
- if(k==='refined'&&drawnRefined(id))return[drawnRefined(id).l,ICON.doc];
- if(k==='doc'&&id==='lib')return[T('docName.lib'),ICON.doc];
- if(k==='doc'&&!LIBDOCS.has(id))return[docName(id),ICON.doc];
- const c=ADAPT.library.crumbs(libRoute(k==='doc'?id:k,id));return[c.length?c[c.length-1].label:T('docName.lib'),ICON.doc]}
+function crumbOf(r){const[k,id]=part(r),ic=iconOf(r);
+ if(k==='city')return[T('map.starMap'),ic];
+ if(k==='district')return[D(id)?.l||T('map.area'),ic];
+ if(k==='topic')return[TOP[id]?.l||T('crumb.topic'),ic];
+ if(k==='shelf'&&parentOf(r)!=='city')return[T('crumb.sources'),ic];
+ if(k==='refined'&&drawnRefined(id))return[drawnRefined(id).l,ic];
+ if(k==='doc'&&id==='lib')return[T('docName.lib'),ic];
+ if(k==='doc'&&!LIBDOCS.has(id))return[docName(id),ic];
+ const c=ADAPT.library.crumbs(libRoute(k==='doc'?id:k,id));return[c.length?c[c.length-1].label:T('docName.lib'),ic]}
 function v84RouteLabel(s){
  if(s.kind==='city')return s.selected?T('map.starMap')+' · '+(D(s.selected)?.l||T('crumb.select')):T('map.starMap');
  if(s.kind==='district')return D(s.d)?.l||T('map.area');
@@ -1027,12 +1033,12 @@ function v84RouteLabel(s){
 function v84RenderNav(){
  drawLadder();
  const s=v84Snapshot();
- const target=LV==='city'||LV==='district'||LV==='topic'?'bMap':DOC==='review'?'bReview':DOC==='self'?'bSelf':DOC==='chats'?'bChats':LIBDOCS.has(DOC)?'bLib':'bToday';
+ const target=LV==='city'||LV==='district'||LV==='topic'?'bMap':DOC==='review'?'bReview':DOC==='self'?'bSelf':DOC==='chats'?'bChats':DOC==='settings'?'bSettings':LIBDOCS.has(DOC)?'bLib':'bToday';
  $$('#side .navs .nav').forEach(b=>{b.classList.toggle('on',b.id===target);if(b.id===target)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  $('#v84back').disabled=V84.index<=0;
  $('#v84forward').disabled=V84.index<0||V84.index>=V84.items.length-1;
  const rec=V84.recent.filter(x=>!v84Match(x,s)).slice(0,3);
- $('#v84recent').innerHTML=rec.length?rec.map((r,i)=>`<button class="v84recent" data-recent="${i}" title="${esc(v84RouteLabel(r))}"><i></i>${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
+ $('#v84recent').innerHTML=rec.length?rec.map((r,i)=>`<button class="v84recent" data-recent="${i}" title="${esc(v84RouteLabel(r))}">${iconOf(r.kind==='doc'?'doc:'+r.doc:r.kind)}${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
  if($('#v84index').classList.contains('on'))v84DrawIndex();
 }
 function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);V84.queue=setTimeout(()=>{if(__dead)return;if(busy){v84QueueSync();return}v84Commit()},280)}
@@ -1074,7 +1080,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='topic'&&TOP[id]){await goTo('topic:'+id);return}
  if(kind==='doc'){await openDoc(id||'letter');return}
  if(kind==='shelf'||kind==='src'||kind==='lib'||kind==='refined'){await libOpen(kind,id);return}
- if(kind==='chat'){openThread(id);return}
+ if(kind==='chat'){ADAPT.openChat(id);return}
  if(kind==='panel'){ADAPT.openPanel(id);return}
  if(kind==='tour'){ADAPT.startTour();return}
  if(kind==='district'||kind==='topic')await go('city');
@@ -1083,19 +1089,20 @@ const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:revi
 // A row's third field names a status note (index.row.<key>.status) that shows in developer mode only.
 const V84PAGES=[
  {title:'library',rows:[['doc:lib','lib'],['doc:intake','intake'],['doc:reorg','reorg']]},
- {title:'panels',rows:[['panel:knowledge','knowledge'],['panel:settings','settings']]},
- {title:'daily',rows:[['doc:letter','letter'],['doc:chats','chats'],['doc:review','review'],['doc:self','self']]},
+ {title:'daily',rows:[['doc:letter','letter'],['doc:chats','chats'],['doc:review','review'],['doc:self','self'],['doc:settings','settings']]},
+ {title:'panels',rows:[['panel:review','pending'],['panel:knowledge','knowledge']]},
  {title:'map',rows:[['city','city'],['district:'+(FD||'none'),'district',true],['topic:'+(FT||'none'),'topic']]},
  {title:'tour',rows:[['tour:first','tour']]}
 ];
 function v84OpenIndex(){$('#v84index').classList.add('on');$('#v84index').setAttribute('aria-hidden','false');v84DrawIndex();$('#v84close').focus()}
 function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').setAttribute('aria-hidden','true')}
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
- $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,status],i)=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small>${status&&ADAPT.dev?`<small class="v84r-status">${T('index.row.'+key+'.status')}</small>`:''}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
+ $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,status])=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}">${iconOf(route)}<span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small>${status&&ADAPT.dev?`<small class="v84r-status">${T('index.row.'+key+'.status')}</small>`:''}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
 function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
  try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();
- if(first&&!v84Match(first,initial)){setTimeout(()=>{if(__dead)return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
+ /* A page opened before this restore (a ?thread= link, a click) wins over the address it started with. */
+ if(first&&!v84Match(first,initial)){setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
 }
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
@@ -1108,6 +1115,7 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
 __on(window,'popstate',e=>{const s=e.state?.saiV84?e.state.snapshot:v84FromUrl();if(!s)return;V84.index=typeof e.state?.index==='number'?e.state.index:Math.max(0,V84.items.findIndex(x=>v84Match(x,s)));v84Restore(s)});
 
+function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
  ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
@@ -1127,7 +1135,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSi
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
-setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
+applyIcons();setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
@@ -1139,5 +1147,5 @@ const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { __dead = true; __ac.abort(); if (__ro) __ro.disconnect() } }
+return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { /* A restart (new data) starts from the URL, so a page change still waiting to be written there is written now. */ clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect() } }
 }
