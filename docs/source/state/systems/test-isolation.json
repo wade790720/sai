@@ -11,5 +11,8 @@
   },
   "followups_2026_11_08": {
     "SAI-339": "scripts/ui_fixtures.py --scenario empty|1m|3m|3y|10y --root <folder> writes one data volume into an isolated SAI_ROOT through the real stores (no model call, no key). The stores run under a moved clock and seeded ids, so every row is dated inside the volume's span and the same arguments and --as-of give the same files. The launch sai-ui-volumes (.claude/launch.json, SAI_DATA_VOLUMES=1, runtime on 8811, UI on 5221) shows a switch on the v8.4 main screen: POST /__sai/volume/<id> on the vite dev server writes the volume if new, restarts the isolated runtime on the same port with that root, and the page reloads. The route answers only in that launch; no production build holds it. The root carries .sai-ui-fixture; a root with data/ and no marker is refused, and the real data/ is refused by sai.paths.real_data_dirs."
+  },
+  "followups_2026_11_16": {
+    "SAI-451": "pytest -m quick is green on a dev machine with a local filtering proxy (AdGuard). The SPA Content-Length check and the malformed absolute-form 400 check now read the handler's own output in memory, because the proxy re-frames loopback text/html as chunked and resets targets without a leading slash. The attachment state-machine check skips with a reason when ui/node_modules has no typescript. The vite layer of TEST-ISOLATION-002 moved to tests/test_test_isolation_002_vite.py, outside the quick subset (real vite children, up to 60 s each; locally they hit the same proxy resets, WinError 10054, and share a vite cache through the worktree's node_modules junction); the full suite still runs it. Local quick after: 1022 passed, 1 skipped, 0 failed (was 9 failed in these files plus the vite layer)."
   }
 }
