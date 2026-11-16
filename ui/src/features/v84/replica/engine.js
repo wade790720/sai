@@ -573,7 +573,8 @@ const UP={
  shelf:onMap,
  /* Null while the Library loads: − waits (greyed) instead of skipping the region page. */
  src:id=>{const a=around('src',id);return !a.ready?null:a.shelf?'shelf:'+a.shelf:'city'},
- /* A refined document drawn on the map sits in that region; one not drawn asks the Library for its source's region. */
+ /* A refined document drawn on the map sits in that region; one not drawn asks the Library for its source's region.
+    Its page does not redraw when the Library loads; the engine rebuild on the region signature redraws − then. */
  refined:id=>{const t=drawnRefined(id);if(t)return 'district:'+t.d;const a=around('refined',id);return !a.ready?null:a.shelf?onMap(a.shelf):'city'}};
 /* + enters only a node the person opened, or the only node; it never guesses the first of many. A region with no node opens its source page. */
 function districtDown(id){const d=D(id);if(!d)return null;const ts=d.topics,t=TOP[FT]&&TOP[FT].d===id?FT:ts.length===1?ts[0][0]:null;return t?'topic:'+t:!ts.length&&d.lkey?'shelf:'+d.lkey:null}

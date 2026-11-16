@@ -183,6 +183,7 @@ describe('search line, breadcrumb and dates', () => {
     expect(at(r('refined', 'rf_w'))).toEqual({ shelf: UNPLACED_KEY, first: null, refined: 'rf_w', ready: true })
     expect(at(r('shelf', 'dom_none'))).toEqual({ shelf: null, first: null, refined: null, ready: true })
     expect(around(r('src', 'a'), { tree: null, sources: list })).toEqual({ shelf: null, first: null, refined: null, ready: false })
+    expect(around(r('src', 'a'), { tree: null, sources: null, failed: true })).toEqual({ shelf: null, first: null, refined: null, ready: true })
   })
 
   it('writes a month and day from an ISO date', () => {

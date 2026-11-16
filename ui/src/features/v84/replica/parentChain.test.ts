@@ -40,6 +40,8 @@ let handle: ReplicaHandle | null = null
 let mounted: LibraryRoute | null = null
 /** False while the Library has not loaded yet. */
 let loaded = true
+/** True when the Library load failed: ready, but nothing known, as `around()` reports it. */
+let failed = false
 
 const library: ReplicaAdapter['library'] = {
   mount: (_el, route) => { mounted = { ...route } },
@@ -53,6 +55,7 @@ const library: ReplicaAdapter['library'] = {
     return []
   },
   around: (route) => {
+    if (failed) return { shelf: null, first: null, refined: null, ready: true }
     if (route.view === 'shelf' && route.shelf) return { shelf: route.shelf, first: FIRST[route.shelf] ?? null, refined: null, ready: loaded }
     if (route.view === 'src' && route.source) {
       const s = SOURCES[route.source]
@@ -139,6 +142,7 @@ beforeEach(() => {
   localStorage.clear()
   mounted = null
   loaded = true
+  failed = false
   void setAppLocale('zh-TW')
   mapRoot = document.createElement('div')
   document.body.append(mapRoot)
@@ -296,6 +300,13 @@ describe('a level button that would do nothing', () => {
     handle?.libraryDrawn()
     expect(zout().getAttribute('aria-disabled')).toBe('false')
     await minusTo('shelf:dom_b')
+  }, 30_000)
+
+  it('− falls back to the star map when the Library load failed', async () => {
+    failed = true
+    await open('src:s3')
+    expect(zout().getAttribute('aria-disabled')).toBe('false')
+    await minusTo('city')
   }, 30_000)
 })
 
