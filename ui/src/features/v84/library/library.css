@@ -168,6 +168,10 @@
 .v84r .claim .lwhy{display:block}
 .v84r .claim .opts{margin-top:var(--sai-space-8)}
 .v84r .claim .lcounts span+span::before{content:' · ';color:var(--t4)}
+.v84r .lmenu{position:relative;display:inline-flex}
+.v84r .lmenu-list{position:absolute;z-index:5;top:calc(100% + 4px);left:0;display:flex;flex-direction:column;min-width:160px;padding:var(--sai-space-4);background:var(--panel);border:1px solid var(--line2);border-radius:var(--sai-radius-9);box-shadow:var(--shadow)}
+.v84r .lmenu-list button{all:unset;cursor:pointer;padding:var(--sai-space-6) var(--sai-space-10);border-radius:var(--sai-radius-7);font-size:var(--sai-fs-13);color:var(--t1)}
+.v84r .lmenu-list button:hover,.v84r .lmenu-list button:focus-visible{background:var(--surface2)}
 .v84r .claim.flash{animation:v85flash 1.5s ease-out}
 @keyframes v85flash{0%,40%{box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}100%{box-shadow:0 0 0 2px transparent;background:transparent}}
 .v84r.rm .claim.flash{animation:none;outline:3px solid var(--accent)}

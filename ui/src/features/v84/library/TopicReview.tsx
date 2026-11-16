@@ -11,6 +11,8 @@ import {
   type ClaimAction, type ClaimCheckJob, type ClaimCheckKind, type ClaimCheckOutcome, type ClaimCheckRecord, type ClaimCheckState, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity,
   type ClaimStatus, type SummaryVersion, type TopicClaim,
 } from '../../../lib/runtimeApi'
+import { MoreHorizontal } from 'lucide-react'
+import { Menu } from '../Menu'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
 
@@ -59,6 +61,10 @@ const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
 }
 const actionsFor = (c: TopicClaim): ClaimAction[] =>
   c.status === 'confirmed' && c.review === 'disputed' ? ['confirm', ...ACTIONS.confirmed] : ACTIONS[c.status]
+/** Taking no stand is normal: a candidate shows one primary action, a confirmed claim none; the rest sit in a menu.
+ * The other statuses are rare and keep their few actions on the card. */
+const MENU_STATUS: ClaimStatus[] = ['candidate', 'confirmed']
+const PRIMARY: Partial<Record<ClaimStatus, ClaimAction>> = { candidate: 'confirm' }
 
 const ACT_ERRORS = ['stale_version', 'bad_transition', 'duplicate_of', 'text_empty', 'text_too_long']
 
@@ -172,16 +178,25 @@ function ClaimCard(props: CardProps) {
   const { busy, error, act: send } = useClaimAct(props)
   const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
+  // A counter that was there before the Owner confirmed is not a dispute, but the Owner should still see it.
+  const counterHint = disputed ? 'disputed' : c.status === 'confirmed' && c.counter_count > 0 ? 'hasCounter' : null
+  const label = (a: ClaimAction) => a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)
+  const pick = (a: ClaimAction) => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }
+  const actions = actionsFor(c)
+  const inMenu = MENU_STATUS.includes(c.status)
+  const primary = inMenu ? actions.filter((a) => a === PRIMARY[c.status]) : actions
+  const rest = inMenu ? actions.filter((a) => a !== PRIMARY[c.status]) : []
+  const counts = BUCKETS.filter(([field]) => c[field] > 0)
   // The sides follow the counts above: 反例 n lists exactly the n sources counted as counter, whichever list holds them.
   const counter = countedCounter(c)
   const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
   return (
     <div className={`claim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
       <p>{c.text}</p>
-      <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{disputed && ` · ${t('library.claim.disputed')}`}</small>
-      <small className="lcounts">{BUCKETS.map(([field, key]) => (
+      <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{counterHint && <span data-testid="v85-claim-counter-hint"> · {t(`library.claim.${counterHint}`)}</span>}</small>
+      {counts.length > 0 && <small className="lcounts" data-testid="v85-claim-counts">{counts.map(([field, key]) => (
         <span key={key} data-testid={`v85-claim-${key}`}>{t(`library.claim.bucket.${key}`)} {c[field]}</span>))}
-      </small>
+      </small>}
       {c.conditions.length > 0 && <small>{t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}</small>}
       {editing
         ? <div className="lconsent">
@@ -192,11 +207,12 @@ function ClaimCard(props: CardProps) {
           </div>
         </div>
         : <div className="opts">
-          {actionsFor(c).map((a) => (
-            <button key={a} type="button" className="opt" data-action={a} disabled={busy}
-              onClick={() => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }}>
-              {a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)}
-            </button>))}
+          {primary.map((a) => (
+            <button key={a} type="button" className={inMenu ? 'opt pri' : 'opt'} data-action={a} disabled={busy} onClick={() => pick(a)}>{label(a)}</button>))}
+          {rest.length > 0 && <Menu label={t('library.claim.moreActions')} className="lmenu" triggerClass="opt quiet" menuClass="lmenu-list" disabled={busy}
+            testId="v85-claim-menu" items={rest.map((a) => ({ key: a, label: label(a), onSelect: () => pick(a) }))}>
+            <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden />
+          </Menu>}
           <button type="button" className="opt quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: c.support.length + c.counter.length })}
           </button>
