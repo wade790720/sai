@@ -29,7 +29,7 @@ from sai.runtime import understand_numbers as numbers
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/4"
+SUPPORT_VERSION = "support/5"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
@@ -37,9 +37,10 @@ CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
 # -- cue lists. shortcut: fixed en/zh lists; a cue said in other words is left to the model. ----------------
 
 # Words that hold a negation cue but do not negate, bound phrases read by the direction check, double negations,
-# and the Y of "X rather than Y" / "並非 Y 而是 X" / "not Y but X" (the claim is about X).
+# the Y of "X rather than Y" / "並非 Y 而是 X" / "not Y but X" (the claim is about X), and A-not-A questions
+# (能不能, 可不可以, 有沒有, whether or not): they ask, as 能否 does, and deny nothing.
 _NOT_NEGATION = re.compile(
-    r"不同|不過|不斷|不只|不僅|不但|不錯|不論|不管|不久|不少於|不少|不妨|不超過|不得超過|不到|非常|非但|並非只|"
+    r"([一-鿿])[不沒]\1|\bwhether or not\b|\bor not\b(?=\s*(?:[?,.;]|$))|不同|不過|不斷|不只|不僅|不但|不錯|不論|不管|不久|不少於|不少|不妨|不超過|不得超過|不到|非常|非但|並非只|"
     r"無論|無疑|毫無疑問|毋庸置疑|未來|未必|無法確定|避免|以免|難免|免疫|不能不|不得不|"
     r"並非[^，。；,;]*?而是|(?:而不是|而非)[^，。；,;]*|"
     r"\bno (?:more|less|fewer) than\b|\bnot (?:more|less|fewer) than\b|\bno later than\b|\bno earlier than\b|"

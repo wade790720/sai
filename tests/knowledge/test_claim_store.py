@@ -7,6 +7,7 @@ source's primary region. SAI-383: a claim's regions are derived from it when rea
 from __future__ import annotations
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -267,7 +268,24 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
     before = store.file.read_text(encoding="utf-8")
     monkeypatch.setattr(support, "SUPPORT_VERSION", "support/999")
     again = store.get(c.id)[0]
-    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/4"
+    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/5"
+    assert store.file.read_text(encoding="utf-8") == before
+
+
+def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_path, monkeypatch):
+    """Rows saved while A-not-A questions (能不能) still read as negation: the stored checks say CONTRADICTED, the
+    read under the new SUPPORT_VERSION runs them again, and the file is not rewritten."""
+    claim, quote = "Sai 的核心策略問題，是能否運用對使用者過去的理解，提升當下協助的價值。",         "Sai 能不能因為了解一個人的過去，在今天給出更有價值的協助"
+    store = _store(tmp_path)
+    with monkeypatch.context() as old:
+        old.setattr(support, "SUPPORT_VERSION", "support/4")
+        pattern = support._NOT_NEGATION.pattern
+        old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))  # before A-not-A
+        c = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])
+        assert c.counter_count == 1 and c.support[0].support_label == "CONTRADICTED"
+    before = store.file.read_text(encoding="utf-8")
+    again = store.get(c.id)[0]
+    assert again.counter_count == 0 and again.support[0].support_label != "CONTRADICTED"
     assert store.file.read_text(encoding="utf-8") == before
 
 
