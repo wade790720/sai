@@ -8,6 +8,8 @@ import { startFakeModel } from './fakeModel.mjs'
 // No key from the shell reaches the runtime (a TYPESAFE_API_KEY or OPENAI_API_KEY there would reach
 // the network). The runtime's local model is the MOCK server below, never Ollama or a cloud model.
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/API_KEY|TOKEN|SECRET|PASSWORD/i.test(k)))
+// The ChatGPT subscription logs in through ~/.codex, not an env key; =1 would put the real codex CLI first.
+env.SAI_CODEX_SUBSCRIPTION = '0'
 env.SAI_LOCAL_BASE_URL = `http://127.0.0.1:${env.E2E_MODEL_PORT}/v1`
 // Anything that still tries the internet (a provider check with the test key) goes to a closed port.
 for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) env[k] = 'http://127.0.0.1:9'

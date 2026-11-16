@@ -12,12 +12,18 @@ import path from 'node:path'
 const UI_PORT = process.env.E2E_UI_PORT ??= '18810'
 const API_PORT = process.env.E2E_API_PORT ??= '18811'
 process.env.E2E_MODEL_PORT ??= '18812' // e2e/fakeModel.mjs, the MOCK model
-const ROOT = process.env.E2E_SAI_ROOT ??= fs.mkdtempSync(path.join(os.tmpdir(), 'sai-e2e-'))
+// A root the config makes is deleted by e2e/teardown.ts; one from the shell is left alone. `--list` starts nothing, so it makes none.
+if (!process.env.E2E_SAI_ROOT && !process.argv.includes('--list')) {
+  process.env.E2E_SAI_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'sai-e2e-'))
+  process.env.E2E_SAI_ROOT_OWNED = '1'
+}
+const ROOT = process.env.E2E_SAI_ROOT ?? ''
 process.env.E2E_API = `http://127.0.0.1:${API_PORT}`
 
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/warmup.ts',
+  globalTeardown: './e2e/teardown.ts',
   // One isolated runtime, one conversation session: tests must not interleave turns.
   workers: 1,
   timeout: 60_000,

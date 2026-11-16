@@ -63,9 +63,12 @@ test('提煉一份原件', async ({ page }) => {
 
 test('執行整理並接受一個提議', async ({ page }) => {
   await open(page)
-  await side(page).getByRole('button', { name: /^所有畫面/ }).click()
-  await page.locator('#v84index').getByRole('button', { name: /^整理提議/ }).click()
-  await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
+  const openProposals = async () => {
+    await side(page).getByRole('button', { name: /^所有畫面/ }).click()
+    await page.locator('#v84index').getByRole('button', { name: /^整理提議/ }).click()
+    await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
+  }
+  await openProposals()
   await page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' }).check()
   await page.getByRole('button', { name: '送出並取得提議' }).click()
   const first = page.getByTestId('v85-proposal').first()
@@ -75,6 +78,13 @@ test('執行整理並接受一個提議', async ({ page }) => {
   await proposal.getByRole('button', { name: '接受', exact: true }).click()
   await expect(proposal).toContainText('已接受')
   await expect(proposal.getByRole('button', { name: '接受', exact: true })).toHaveCount(0)
+  // The page may show the decision before the server stores it. After a reload the page lists only
+  // the stored pending proposals: the others are there, the accepted one is not.
+  await page.reload()
+  await openProposals()
+  await expect(page.getByRole('heading', { name: /^提議 · \d+ 筆待決定$/, level: 3 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('v85-proposal').first()).toBeVisible()
+  await expect(proposal).toHaveCount(0)
 })
 
 test('在主張審查頁確認一條主張', async ({ page }) => {
@@ -87,6 +97,9 @@ test('在主張審查頁確認一條主張', async ({ page }) => {
   await row.getByRole('button', { name: '確認', exact: true }).click()
   await expect(row).toContainText('你已確認')
   await expect(row.getByRole('button', { name: '確認', exact: true })).toHaveCount(0)
+  await page.reload()
+  await side(page).getByRole('button', { name: '檔案庫' }).click()
+  await expect(row).toContainText('你已確認', { timeout: 30_000 })
 })
 
 test('在設定頁儲存和移除一個金鑰', async ({ page }) => {

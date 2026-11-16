@@ -22,7 +22,7 @@ To check a screen at a data volume (empty, 1 month, 3 months, 3 years, 10 years)
 npm run test:e2e
 ```
 
-Playwright starts everything itself (`e2e/serve.mjs`): a scratch `SAI_ROOT` with the 1-month test data, vite on 18810 with `SAI_AUTOSTART=isolated`, the runtime on 18811 and a MOCK model on 18812 (`e2e/fakeModel.mjs`). No real model, no network, never :8787 or `data/`. The ports must be free. Windows uses the installed Edge; Linux needs `npx playwright install chromium`. CI runs it on every PR (`.github/workflows/ci.yml`, job `e2e`, on sai-wsl).
+Playwright starts everything itself (`e2e/serve.mjs`): a scratch `SAI_ROOT` with the 1-month test data (deleted after the run; one set in `E2E_SAI_ROOT` is kept), vite on 18810 with `SAI_AUTOSTART=isolated`, the runtime on 18811 and a MOCK model on 18812 (`e2e/fakeModel.mjs`). No real model, no network, never :8787 or `data/`. The ports must be free. Windows uses the installed Edge; Linux needs `npx playwright install chromium`. CI runs it on every PR (`.github/workflows/ci.yml`, job `e2e`, on sai-wsl).
 
 Screenshot baselines (a later PR adds them under `e2e/__screenshots__/<platform>/`): after an intended change to a screen, run `npm run test:e2e -- --update-snapshots` on Linux and commit the new images; the PR diff shows the old and new image.
 
