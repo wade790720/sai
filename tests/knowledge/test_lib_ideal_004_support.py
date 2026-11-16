@@ -203,7 +203,8 @@ def test_real_negations_still_count(text, negated):
 
 @pytest.mark.parametrize("claim, quote", [
     ("他現在在家", "他現在不在家"), ("每個人都同意", "但是不是每個人都同意"), ("這個功能能用", "這個功能不能用"),
-    ("機會會再來", "機會不會再來"), ("第一一定最好", "第一不一定最好"), ("AI 智能能取代人類", "AI 智能不能取代人類")])
+    ("機會會再來", "機會不會再來"), ("第一一定最好", "第一不一定最好"), ("AI 智能能取代人類", "AI 智能不能取代人類"),
+    ("他現在在家", "他現在不在家嗎？")])
 def test_a_real_negation_inside_a_compound_is_not_read_as_a_question(claim, quote):
     """現在不在 has the shape of 在不在, but the 不 denies: it must stay a negation and contradict the claim."""
     assert support._negated(quote) is True
