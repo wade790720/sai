@@ -100,6 +100,9 @@ sections:
       - id: google-drive-setup
         title: Google Drive 設定
         path: reference/developer/google-drive-setup.md
+      - id: design-rules
+        title: 設計規範：共用元件和代號
+        path: reference/developer/design-rules.md
 
   - id: tester
     title: 測試指引

@@ -1,0 +1,52 @@
+{
+  "about": "Files outside ui/src/components that still write a native <button>, <input>, <select> or <textarea>. Checked by nativeControls.lint.test.ts: count must equal the file's real count. Lower an entry when you convert; never raise one. Rules: docs/handbook/reference/developer/design-rules.md",
+  "entries": [
+    { "file": "features/sai-home/chat/ChatComposer.tsx", "count": 1, "reason": "exception: the hidden <input type=file> the paperclip opens (tabIndex -1, aria-hidden); no shared control picks files" },
+
+    { "file": "features/v84/replica/engine.js", "count": 27, "reason": "not converted yet: 星圖 engine (HTML strings; the engine PR lowers this)" },
+    { "file": "features/v84/replica/markup.ts", "count": 21, "reason": "not converted yet: 星圖 engine (HTML strings; the engine PR lowers this)" },
+    { "file": "features/v84/letter.ts", "count": 3, "reason": "not converted yet: 星圖 engine (the letter's HTML strings)" },
+    { "file": "features/v84/SaiWorkspace.tsx", "count": 1, "reason": "not converted yet: 星圖 engine (the panel bar 關閉, button.tb)" },
+    { "file": "features/sai-home/shell/Dock.tsx", "count": 1, "reason": "not converted yet: the dock beside the 星圖 engine" },
+
+    { "file": "features/sai-home/highlight/ConceptPicker.tsx", "count": 3, "reason": "not converted yet: 劃重點 (needs its own area PR)" },
+    { "file": "features/sai-home/highlight/Sticky.tsx", "count": 17, "reason": "not converted yet: 劃重點 (needs its own area PR)" },
+    { "file": "features/sai-home/highlight/useChatHighlights.tsx", "count": 2, "reason": "not converted yet: 劃重點 (the margin pins and the floating 劃重點 button)" },
+
+    { "file": "features/sai-home/knowledge/DomainReport.tsx", "count": 14, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
+    { "file": "features/sai-home/knowledge/KnowledgeInspector.tsx", "count": 10, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
+    { "file": "features/sai-home/knowledge/KnowledgeView.tsx", "count": 8, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
+
+    { "file": "features/sai-home/onboarding/FirstRun.tsx", "count": 6, "reason": "not converted yet: first run" },
+    { "file": "features/sai-home/onboarding/FirstRunContext.tsx", "count": 5, "reason": "not converted yet: first run" },
+    { "file": "features/sai-home/onboarding/FirstRunSocial.tsx", "count": 4, "reason": "not converted yet: first run" },
+    { "file": "i18n/LanguageSwitcher.tsx", "count": 1, "reason": "not converted yet: the old look of the language switch, used by first run and the docs page (設定頁 uses the shared look)" },
+
+    { "file": "features/search/GlobalSearchDialog.tsx", "count": 3, "reason": "not converted yet: the global search dialog" },
+    { "file": "features/runtime/RuntimeCircuit.tsx", "count": 4, "reason": "not converted yet: the runtime circuit panel" },
+    { "file": "features/settings/RuntimeControl.tsx", "count": 2, "reason": "not converted: no file imports it (dead code, in followups)" },
+    { "file": "features/v84/DataVolumeSwitch.tsx", "count": 1, "reason": "not converted yet: the developer-mode test data switch (空/少/多)" },
+
+    { "file": "features/dev-docs/RoadmapMapView.tsx", "count": 6, "reason": "not converted yet: dev-docs (protected path)" },
+    { "file": "features/dev-docs/SourceActions.tsx", "count": 1, "reason": "not converted yet: dev-docs (protected path)" },
+    { "file": "features/dev-docs/StandaloneDevDocs.tsx", "count": 1, "reason": "not converted yet: dev-docs (protected path)" },
+
+    { "file": "features/docs/ArchitectureAtlas.tsx", "count": 6, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/components/AnimatedLoop.tsx", "count": 1, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/views/DecisionsView.tsx", "count": 1, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/views/DevelopmentView.tsx", "count": 2, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/views/LearningView.tsx", "count": 1, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/views/PackagesView.tsx", "count": 2, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/views/SpecView.tsx", "count": 2, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/views/StateView.tsx", "count": 1, "reason": "not converted yet: docs page" }
+  ],
+  "notCounted": [
+    { "file": "features/v84/library/LibraryScreens.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
+    { "file": "features/v84/library/LibraryScreens.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
+    { "file": "features/v84/library/TopicReview.tsx", "marker": "<progress", "reason": "exception: <progress> of the support check; no shared control" },
+    { "file": "features/home/ResearchPanel.tsx", "marker": "<details", "reason": "exception: <details>/<summary> of the research card; the browser's own disclosure" },
+    { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "TaskItem.configure", "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX" },
+    { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "role=\"option\"", "reason": "exception: the slash-menu rows are div role=option; focus stays in the editor, which handles the keys" },
+    { "file": "features/home/CitationMark.tsx", "marker": "role=\"button\"", "reason": "exception: the [S1] mark is a span role=button; it stays inside a line of the answer text" }
+  ]
+}
