@@ -27,8 +27,8 @@ const T=(k,v)=>ADAPT.text(k,v);
    Library). A concept placed in two regions is drawn in each; the copy in its home region keeps the plain key (else the first
    copy drawn), so a route by concept id opens it where it lives. */
 const __KEYS=new Set();
-function __topicTuple(c,i,homed){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
- const k='rc_'+c.id,key=c.home||(!homed.has(c.id)&&!__KEYS.has(k))?k:k+'~'+i;__KEYS.add(key);return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
+function __topicTuple(c,rid,homed){if(c.kind==='refined')return ['rf_'+c.id,c.label,1,c.id,'',c.stale?T('map.stale'):''];
+ const k='rc_'+c.id,key=c.home||(!homed.has(c.id)&&!__KEYS.has(k))?k:k+'~'+rid;__KEYS.add(key);return [key,c.label,c.n,'',c.id,c.alsoIn&&c.alsoIn.length?T('map.alsoIn',{names:c.alsoIn.join(T('map.nameSep'))}):'']}
 function __count(v){return typeof v==='number'&&isFinite(v)?v:null}
 /* Listed children are topics and candidates. They are never a stand-in for a missing count. */
 /* Unknown stock is not a measured zero, and a partial concept count must not size the circle. */
@@ -45,7 +45,7 @@ function __applyReal(DIST,mk){
  const inputs=rows.map(__metric);
  const metrics=computeDomainMetrics(inputs,loadDepthEvents());
  const homed=new Set(rows.flatMap(r=>r.concepts.filter(c=>c.home).map(c=>c.id)));
- rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,i,homed));
+ rows.forEach((r,i)=>{RID[r.id]='r_'+i;const topics=r.concepts.map(c=>__topicTuple(c,r.id,homed));
   const inp=inputs[i],since=Date.parse(ADAPT.districts?.[r.id]?.since),mo=isNaN(since)?0:(Date.now()-since)/2592e6,rings=mo<1?0:mo<3?1:mo<12?2:mo<36?3:4,m=metrics[i]||{orb:565,radius:16+Math.sqrt(1)*1.9,glow:.25,stock:0,depth:0,activity:0,ring:2};
   DIST.push(mk({id:'r_'+i,l:r.label,ang:rows.length===1?0:-70+i*140/(rows.length-1),orb:m.orb,src:r.count,nsrc:__count(r.sources),toRefine:__count(r.toRefine),lkey:r.libraryKey||'',unp:!!r.unplaced,conf:null,q:rings,real:1,rid:r.id,r:inp.stock==null?INSUFFICIENT_ORBIT_R:m.radius,glow:m.glow,stock:inp.stock,mat:inp.mat,depth:m.depth,ring:m.ring,disputed:inp.disputed,unplaced:inp.unplaced,claimsMissing:inp.claimsMissing,last:'',since:'',topics}))})}
 function __realTopic(c,d){return `<div class="over">${T('topic.over',{domain:esc(d.l)})}</div><h1 class="ttl">${esc(c.label)}</h1><div class="meta">${c.confirmed?T('topic.confirmed'):T('topic.candidate')} · ${T('topic.sources',{count:c.sources.length})}</div>
@@ -554,7 +554,7 @@ async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#
  else if(a==='topic'&&b==='doc'){leave(tv,'scale(1.06)');enter(dv,'scale(.92)');LV='doc';updateUI();await sleep(620*T)}}
 async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district'&&!D(FD))lv='city';
  if(busy||lv===LV)return;
- if(LV==='doc'&&v84Restart(lv==='city'?{kind:'city'}:lv==='district'?{kind:'district',d:FD}:{kind:'topic',t:FT}))return;
+ if(LV==='doc'&&v84Restart(lv==='city'?{kind:'city'}:lv==='district'?{kind:'district',d:v84Sid(FD)}:{kind:'topic',t:FT}))return;
  busy=true;
  if(lv==='district'){const d=D(FD);if(d&&d.rid)recordDepthEvent(d.rid,'openDistrict')}
  try{const a=ORDER.indexOf(LV),b=ORDER.indexOf(lv);
@@ -977,6 +977,8 @@ $('#bTour').onclick=()=>ADAPT.startTour();
    Existing zoom, world simulation and conversations are retained
    without creating a competing secondary router.
    ───────────────────────────────────────────────────────────── */
+/* History entries keep this engine's snapshots; another engine (a restart for new data) reads the URL instead. */
+const V84ENG=Math.random().toString(36).slice(2);
 const V84={ready:false,restoring:false,queue:null,items:[],index:-1,recent:[],nativeHistory:false};
 const v84Match=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function v84Snapshot(){
@@ -985,10 +987,12 @@ function v84Snapshot(){
  if(LV==='topic')return{kind:'topic',t:FT};
  return{kind:'doc',doc:DOC,lt:DOC==='shelf'?LIB.T:null,ls:DOC==='src'?LIB.S:null,lr:DOC==='refined'?LIB.R:null};
 }
+/* An engine region id is its row (r_i) and names another region once the rows change, so a URL carries the region's own id. */
+const v84Sid=id=>D(id)?.rid||id;
 function v84Url(s){
- if(s.kind==='city')return '#/atlas'+(s.selected?'?selected='+encodeURIComponent(s.selected):'');
- if(s.kind==='district')return '#/atlas/'+encodeURIComponent(s.d);
- if(s.kind==='topic')return '#/atlas/'+encodeURIComponent(TOP[s.t]?.d||'')+'/'+encodeURIComponent(s.t);
+ if(s.kind==='city')return '#/atlas'+(s.selected?'?selected='+encodeURIComponent(v84Sid(s.selected)):'');
+ if(s.kind==='district')return '#/atlas/'+encodeURIComponent(v84Sid(s.d));
+ if(s.kind==='topic')return '#/atlas/'+encodeURIComponent(v84Sid(TOP[s.t]?.d||''))+'/'+encodeURIComponent(s.t);
  if(s.doc==='letter')return '#/today';
  if(s.doc==='chats')return '#/conversations';
  if(s.doc==='review')return '#/review';
@@ -1006,7 +1010,7 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
  if(v==='/settings')return{kind:'doc',doc:'settings'};
  if(v==='/conversations')return{kind:'doc',doc:'chats'};
  if(v.startsWith('/conversations/'))return{kind:'doc',doc:'chats'};
- if(v.startsWith('/atlas')){const p=v.split('?')[0].split('/').filter(Boolean);const q=new URLSearchParams(v.split('?')[1]||'');if(p.length===1)return{kind:'city',d:FD,selected:q.get('selected'),mode:'star'};const d=D(p[1])?p[1]:RID[p[1]];if(p.length===2&&D(d))return{kind:'district',d};if(p.length===3&&TOP[p[2]])return{kind:'topic',t:p[2]};return{kind:'city',d:FD,selected:null,mode:'star'}}
+ if(v.startsWith('/atlas')){const p=v.split('?')[0].split('/').filter(Boolean);const q=new URLSearchParams(v.split('?')[1]||'');const sel=q.get('selected');if(p.length===1)return{kind:'city',d:FD,selected:sel&&(RID[sel]||sel),mode:'star'};const d=RID[p[1]]||p[1];if(p.length===2&&D(d))return{kind:'district',d};if(p.length===3&&TOP[p[2]])return{kind:'topic',t:p[2]};return{kind:'city',d:FD,selected:null,mode:'star'}}
  return null;
 }
 function v84Crumb(label,route,icon,current){return `<button type="button" class="v84crumb${current?' current':''}" data-v84route="${esc(route)}" title="${esc(label)}" ${current?'aria-current="page"':''}>${icon||''}<span>${esc(label)}</span></button>`}
@@ -1049,7 +1053,7 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
  if(v84Match(s,old)){v84RenderNav();return}
  V84.items=V84.items.slice(0,V84.index+1);V84.items.push(s);V84.index=V84.items.length-1;
  V84.recent=[...(old?[old]:[]),...V84.recent].filter((x,i,ar)=>ar.findIndex(y=>v84Match(y,x))===i).slice(0,8);
- try{history.pushState({saiV84:true,snapshot:s,index:V84.index},'',v84Url(s));V84.nativeHistory=true}catch(e){V84.nativeHistory=false}
+ try{history.pushState({saiV84:true,eng:V84ENG,snapshot:s,index:V84.index},'',v84Url(s));V84.nativeHistory=true}catch(e){V84.nativeHistory=false}
  v84RenderNav();
 }
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
@@ -1074,7 +1078,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
 }
 function v84Move(direction){const i=V84.index+direction;if(i<0||i>=V84.items.length)return;
  if(V84.nativeHistory){history.go(direction);return}
- V84.index=i;const s=V84.items[i];try{history.replaceState({saiV84:true,snapshot:s,index:i},'',v84Url(s))}catch(e){}v84Restore(s)}
+ V84.index=i;const s=V84.items[i];try{history.replaceState({saiV84:true,eng:V84ENG,snapshot:s,index:i},'',v84Url(s))}catch(e){}v84Restore(s)}
 function v84Back(){v84Move(-1)}
 function v84Forward(){v84Move(1)}
 async function v84Go(route){v84CloseIndex();if(!route)return;
@@ -1105,10 +1109,10 @@ function v84CloseIndex(){$('#v84index').classList.remove('on');$('#v84index').se
 function v84DrawIndex(){const s=v84Snapshot();const active=s.kind==='doc'?'doc:'+s.doc:s.kind==='topic'?'topic:'+s.t:s.kind==='district'?'district:'+s.d:'city';
  $('#v84indexList').innerHTML=v84Pages().map(s=>`<section class="v84section"><div class="v84sectiontitle">${T('index.section.'+s.title)}<em>${T('index.entries',{count:s.rows.length})}</em></div>${s.rows.map(([route,key,status])=>`<button class="v84entry${active===route?' current':''}" data-v84nav="${route}">${iconOf(route)}<span class="entryBody"><strong>${T('index.row.'+key+'.title')}</strong><small>${T('index.row.'+key+'.desc')}</small>${status&&ADAPT.dev?`<small class="v84r-status">${T('index.row.'+key+'.status')}</small>`:''}</span><span class="arrow">›</span></button>`).join('')}</section>`).join('')}
 function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snapshot();V84.items=[initial];V84.index=0;
- try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
+ try{history.replaceState({saiV84:true,eng:V84ENG,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();
  /* A page opened before this restore (a ?thread= link, a click) wins over the address it started with. */
- if(first&&v84Url(first)!==v84Url(initial)){setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
+ if(first&&v84Url(first)!==v84Url(initial)){setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,eng:V84ENG,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
 }
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
@@ -1119,7 +1123,7 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
-__on(window,'popstate',e=>{const s=e.state?.saiV84?e.state.snapshot:v84FromUrl();if(!s)return;V84.index=typeof e.state?.index==='number'?e.state.index:Math.max(0,V84.items.findIndex(x=>v84Match(x,s)));v84Restore(s)});
+__on(window,'popstate',e=>{const own=e.state?.saiV84&&e.state.eng===V84ENG,s=own?e.state.snapshot:v84FromUrl();if(!s)return;V84.index=own&&typeof e.state.index==='number'?e.state.index:Math.max(0,V84.items.findIndex(x=>v84Match(x,s)));v84Restore(s)});
 
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));

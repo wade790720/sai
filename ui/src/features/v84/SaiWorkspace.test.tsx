@@ -298,7 +298,33 @@ describe('the star map reads the Library regions', () => {
     const link = () => host.querySelector<HTMLElement>('[data-region-id="dom_new"] [data-testid="v85-region-on-map"]')
     await waitFor(() => !!link())
     await act(async () => { link()?.click() })
-    await waitFor(() => /^#\/atlas\/r_\d+$/.test(location.hash) && (host.querySelector('#ladder')?.textContent ?? '').includes('新區域'))
+    await waitFor(() => location.hash === '#/atlas/dom_new' && (host.querySelector('#ladder')?.textContent ?? '').includes('新區域'))
+    await unmount()
+  }, 30_000)
+
+  it('「在星圖看」 after a region left the held map opens the region asked for, not the one now at its row', async () => {
+    vi.stubEnv('DEV', false)
+    const at = (id: string, name: string) => ({ id, name })
+    const jia = at('dom_jia', '甲區'), yi = at('dom_yi', '乙區'), bing = at('dom_bing', '丙區')
+    let sources = [librarySource('a', '甲的筆記', jia), librarySource('b', '乙的筆記', yi), librarySource('c', '丙的筆記', bing)]
+    libraryRoot(() => sources)
+    location.hash = '#/library/shelf/dom_yi'
+    const { host, wait, waitFor, unmount } = await mount()
+    await waitFor(() => (host.textContent ?? '').includes('乙的筆記'))
+    await wait(1000)
+
+    // 甲's only source moves to 丙: 甲 leaves, and 乙 and 丙 move up a row. The map waits behind the Library screen.
+    sources = [sources[1], sources[2], librarySource('a', '甲的筆記', bing)]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await wait(500)
+    const link = () => host.querySelector<HTMLElement>('[data-region-id="dom_yi"] [data-testid="v85-region-on-map"]')
+    await waitFor(() => !!link())
+    await act(async () => { link()?.click() })
+    await waitFor(() => location.hash.startsWith('#/atlas/') && !!host.querySelector('#ladder') && !(host.querySelector('#ladder')?.textContent ?? '').includes('今天'))
+    await wait(500)
+    expect(host.querySelector('#ladder')?.textContent).toContain('乙區')
+    expect(host.querySelector('#ladder')?.textContent).not.toContain('丙區')
+    expect(location.hash).toBe('#/atlas/dom_yi')
     await unmount()
   }, 30_000)
 
