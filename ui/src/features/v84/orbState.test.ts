@@ -9,24 +9,29 @@ const fresh: Seen = { v: 1, letter: '', pending: [] }
 
 describe('orb state from real events', () => {
   it('is idle when nothing happens', () => {
-    expect(orbState({ reasoning: false, phase: -1 }, none)).toBe('idle')
+    expect(orbState({ revealing: false, reasoning: false, phase: -1 }, none)).toBe('idle')
   })
 
   it('thinks from the send until the runtime reports the answer', () => {
-    for (const phase of [-1, 0, 1, 2, 3]) expect(orbState({ reasoning: true, phase }, none)).toBe('think')
+    for (const phase of [-1, 0, 1, 2, 3]) expect(orbState({ revealing: false, reasoning: true, phase }, none)).toBe('think')
   })
 
   it('answers while the runtime is writing the answer', () => {
-    expect(orbState({ reasoning: true, phase: 4 }, none)).toBe('answer')
+    expect(orbState({ revealing: false, reasoning: true, phase: 4 }, none)).toBe('answer')
+  })
+
+  it('answers while the chat reveals the answer, over something new, until the reveal ends', () => {
+    expect(orbState({ revealing: true, reasoning: false, phase: -1 }, { letter: true, pending: 2 })).toBe('answer')
+    expect(orbState({ revealing: false, reasoning: false, phase: -1 }, { letter: true, pending: 0 })).toBe('new')
   })
 
   it('goes back to idle when the turn ends or fails', () => {
-    expect(orbState({ reasoning: true, phase: -2 }, none)).toBe('idle')
-    expect(orbState({ reasoning: false, phase: 4 }, none)).toBe('idle')
+    expect(orbState({ revealing: false, reasoning: true, phase: -2 }, none)).toBe('idle')
+    expect(orbState({ revealing: false, reasoning: false, phase: 4 }, none)).toBe('idle')
   })
 
   it('a running turn wins over something new', () => {
-    expect(orbState({ reasoning: true, phase: 0 }, { letter: true, pending: 2 })).toBe('think')
+    expect(orbState({ revealing: false, reasoning: true, phase: 0 }, { letter: true, pending: 2 })).toBe('think')
   })
 
   it('shows new for an unread written letter, not for a failed or empty one', () => {
@@ -34,19 +39,19 @@ describe('orb state from real events', () => {
     expect(unseenOf(letter('failed'), null, fresh).letter).toBe(false)
     expect(unseenOf(letter('empty'), null, fresh).letter).toBe(false)
     expect(unseenOf('loading', null, fresh).letter).toBe(false)
-    expect(orbState({ reasoning: false, phase: -1 }, unseenOf(letter('written'), null, fresh))).toBe('new')
+    expect(orbState({ revealing: false, reasoning: false, phase: -1 }, unseenOf(letter('written'), null, fresh))).toBe('new')
   })
 
   it('counts pending knowledge the person has not seen listed', () => {
     expect(unseenOf('error', [{ id: 'a' }, { id: 'b' }], { v: 1, letter: '', pending: ['a'] }).pending).toBe(1)
     expect(unseenOf('error', null, fresh).pending).toBe(0)
-    expect(orbState({ reasoning: false, phase: -1 }, { letter: false, pending: 1 })).toBe('new')
+    expect(orbState({ revealing: false, reasoning: false, phase: -1 }, { letter: false, pending: 1 })).toBe('new')
   })
 
   it('goes back to idle once seen', () => {
     const pending = [{ id: 'a' }]
     const seen = markSeen(fresh, { letter: letter('written'), pending })
-    expect(orbState({ reasoning: false, phase: -1 }, unseenOf(letter('written'), pending, seen))).toBe('idle')
+    expect(orbState({ revealing: false, reasoning: false, phase: -1 }, unseenOf(letter('written'), pending, seen))).toBe('idle')
     // A letter written on another day is new again.
     expect(unseenOf(letter('written', '2026-11-17'), pending, seen).letter).toBe(true)
   })

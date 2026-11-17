@@ -16,9 +16,11 @@ export interface Unseen {
 
 /**
  * A running turn wins over anything new: think until the runtime reports the answer is being written, then answer.
+ * The answer stays while the chat reveals its text, and ends when the last character shows.
  * Phase -2 is an observed failure, so the orb is idle again before the request settles.
  */
-export function orbState(turn: { reasoning: boolean; phase: number }, unseen: Unseen): OrbState {
+export function orbState(turn: { reasoning: boolean; phase: number; revealing: boolean }, unseen: Unseen): OrbState {
+  if (turn.revealing) return 'answer'
   if (turn.reasoning && turn.phase !== -2) return turn.phase === RESPONDING ? 'answer' : 'think'
   return unseen.letter || unseen.pending > 0 ? 'new' : 'idle'
 }
