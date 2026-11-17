@@ -14,6 +14,8 @@ export function diff(a,b){const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&am
  for(const s of r){if(s.t==='='){fl();o.push(s)}else if(s.t==='-')del+=s.s;else ins+=s.s}fl();
  return o.map(s=>s.t==='='?esc(s.s):s.t==='-'?`<del>${esc(s.s)}</del>`:`<ins>${esc(s.s)}</ins>`).join('')}
 
+// The theme the engine starts in; the loading screen before the engine uses it too, so a reload shows no flash of the other theme.
+export function storedTheme(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}return t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
 export function startReplica(ROOT, ADAPT) {
 
 const __ac=new AbortController();let __dead=false;
@@ -1131,7 +1133,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
  if($('#hint').classList.contains('on'))hintDraw();
  if($('#pal').classList.contains('on'))renderPal($('#palIn').value.trim());}
 /* ───────── 啟動 ───────── */
-(function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
+setTheme(storedTheme());
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
 applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();

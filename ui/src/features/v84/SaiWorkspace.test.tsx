@@ -411,3 +411,22 @@ describe('the orb after the navigation change', () => {
     host.remove()
   }, 30_000)
 })
+
+describe('the loading screen before the data arrives', () => {
+  it.each(['light', 'dark'])('is drawn in the saved %s theme, not the default', async (theme) => {
+    localStorage.setItem('sai-theme', theme)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+
+    const loading = host.querySelector<HTMLElement>('.v84r-loading')
+    expect(loading, 'still loading').not.toBeNull()
+    expect(loading!.dataset.theme).toBe(theme)
+
+    await act(async () => { root.unmount() })
+    host.remove()
+  })
+})

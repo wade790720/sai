@@ -131,9 +131,13 @@ test('切換深色和淺色主題', async ({ page }) => {
   await expect(root).toHaveAttribute('data-theme', other)
   await expect.poll(background).not.toBe(before)
   await page.reload()
-  await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', other)
-  await page.getByRole('button', { name: '切換深色/淺色（T）' }).click()
-  await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', first!)
+  // The loading screen already shows the saved theme. The workspace replaces it after the data arrives,
+  // which can take more than 5 s on a busy runner, so wait for it as open() does, then check the theme again.
+  await expect(root).toHaveAttribute('data-theme', other)
+  await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 30_000 })
+  await expect(root).toHaveAttribute('data-theme', other)
+  await toggle.click()
+  await expect(root).toHaveAttribute('data-theme', first!)
 })
 
 test('用側欄走過每一頁並檢查麵包屑', async ({ page }) => {

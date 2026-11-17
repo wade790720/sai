@@ -122,6 +122,8 @@ export interface ReplicaHandle {
   destroy(): void
 }
 
+/** The saved theme ('sai-theme'), else the system preference. */
+export function storedTheme(): string
 export function startReplica(root: HTMLElement, adapter: ReplicaAdapter): ReplicaHandle
 
 /** Character diff of two texts as escaped HTML with `<del>` and `<ins>`. */
