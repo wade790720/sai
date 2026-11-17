@@ -62,7 +62,6 @@
   --sai-sage: rgb(var(--sai-sage-rgb));
   --sai-amber: rgb(var(--sai-amber-rgb)); /* V4 highlight (was --sn-hl) */
   --sai-amber-pale: rgb(var(--sai-amber-pale-rgb));
-  --sai-amber-deep: rgb(var(--sai-amber-deep-rgb));
   --sai-violet-1: rgb(var(--sai-violet-1-rgb));
   --sai-violet-2: rgb(var(--sai-violet-2-rgb));
   --sai-violet-3: rgb(var(--sai-violet-3-rgb));
@@ -272,6 +271,34 @@
   --sai-chat-composer-surface: #181b23;
   --sai-chat-composer-border: #333541;
   --sai-map-tooltip-surface: rgba(8, 11, 15, 0.94);
+  /* The highlight layer (sai-home/highlight): the note, its picker and the landing card. Dark values are the original ones. */
+  --sai-note-surface: rgb(18 16 10 / 0.97);
+  --sai-note-well: rgb(var(--sai-black-rgb) / 0.25);
+  --sai-note-shadow: 0 24px 70px -14px rgb(var(--sai-black-rgb) / 0.85);
+  --sai-note-tag: rgb(212 169 94 / 0.9);
+  --sai-note-kind: rgb(var(--sai-amber-rgb) / 0.8);
+  --sai-fly-surface: rgb(36 29 12 / 0.97);
+  --sai-fly-core: #fff7e0;
+  --sai-on-amber: rgb(var(--sai-amber-deep-rgb));
+  --sai-danger-fill: rgb(220 80 80 / 0.85);
+  --sai-on-danger: #ffffff;
+  --sai-intent-disagree-rgb: 224 139 139;
+  --sai-intent-apply-rgb: 111 211 184;
+  /* The chat composer's focus border. */
+  --sai-composer-focus: #a99fe0;
+}
+
+/* The old Home shell (components/SaiSurfaceShell.tsx): its own dark palette. */
+.sai-home {
+  --sai-text: #eeede9;
+  --sai-text-secondary: #b7b8c3;
+  --sai-muted: #9496a6;
+  --sai-hairline: rgba(211, 213, 230, 0.1);
+  --sai-hairline-strong: rgba(211, 213, 230, 0.2);
+  --sai-sem-critical: #e4a3a3;
+  --sai-shell-selection: #454064;
+  --sai-shell-scrollbar: #535666;
+  --sai-shell-chip: #242335;
 }
 
 .v84-workspace {
@@ -417,6 +444,18 @@
   --sai-amber-rgb: 126 89 20;
   --sai-amber-pale-rgb: 126 89 20;
   --sai-sem-attention-rgb: 126 89 20;
+  /* The highlight layer: a white note with dark amber, white text on the amber and red buttons. */
+  --sai-note-surface: rgb(255 255 255 / 0.98);
+  --sai-note-well: rgb(40 30 110 / 0.04);
+  --sai-note-shadow: 0 24px 70px -14px rgba(40, 30, 110, 0.22);
+  --sai-note-tag: rgb(var(--sai-amber-rgb) / 0.9);
+  --sai-note-kind: var(--sai-amber);
+  --sai-fly-surface: rgb(255 248 230 / 0.97);
+  --sai-on-amber: #ffffff;
+  --sai-danger-fill: var(--v-red);
+  --sai-intent-disagree-rgb: 185 64 58;
+  --sai-intent-apply-rgb: 31 158 140;
+  --sai-composer-focus: var(--v-accent);
 }
 
 :root {

@@ -523,7 +523,8 @@ function Frame() {
     {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} />, selfHost)}
     {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
-    <HighlightInspector />
+    {/* host sits in the drawn workspace root; its root, not one read at render, takes the inspector. */}
+    <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
     {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onKnowledge={() => setPanel('knowledge')} />}
     {DEV_MODE && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider>

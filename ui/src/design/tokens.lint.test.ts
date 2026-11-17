@@ -13,13 +13,8 @@ const LEFT: Record<string, number> = {
   'features/dev-docs/roadmap-map.css': 8, // the roadmap status colors and node fills
   'features/docs/docs.css': 20,
   'features/docs/sai-flow.css': 14,
-  'features/home/home.css': 12,
-  'features/home/homeUx.css': 15,
   'features/runtime/runtimeCircuit.css': 9,
-  'features/sai-home/highlight/highlight.css': 9,
   'features/sai-home/knowledge/knowledge.css': 6,
-  'features/sai-home/shell/sai-home-next.css': 9,
-  'i18n/LanguageSwitcher.css': 6,
 }
 
 // The style files the new interface (the workspace, its screens and the shared controls) draws with: no colour
@@ -30,11 +25,16 @@ const NEW_UI = [
   'features/v84/',
   'features/search/',
   'features/settings/',
+  'features/home/home.css',
+  'features/home/homeUx.css',
   'features/home/attachments/',
   'features/sai-home/chat/',
+  'features/sai-home/highlight/',
   'features/sai-home/self/',
+  'features/sai-home/shell/',
   'features/sai-home/settings/',
   'features/sai-home/growth/',
+  'i18n/LanguageSwitcher.css',
 ]
 
 const SPACE_LEFT: Record<string, number> = {

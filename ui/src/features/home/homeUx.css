@@ -1,22 +1,16 @@
-/* SAI-UX-002: extend the existing Home. Tokens stay local to this surface. */
+/* SAI-UX-002: extend the existing Home. Its local colour tokens live in design/tokens.css (.sai-home). */
 .sai-home {
   --sai-bg: var(--sai-night-1);
-  --sai-text: #eeede9;
-  --sai-text-secondary: #b7b8c3;
-  --sai-muted: #9496a6;
-  --sai-hairline: rgba(211, 213, 230, 0.1);
-  --sai-hairline-strong: rgba(211, 213, 230, 0.2);
   --sai-fs-body: var(--sai-fs-15);
   --sai-fs-meta: var(--sai-fs-12);
-  --sai-sem-critical: #e4a3a3;
   height: 100dvh;
   width: 100%;
   background: var(--sai-bg);
   font-family: var(--sai-font);
   color-scheme: dark;
 }
-.sai-home ::selection { background: #454064; color: var(--sai-white); }
-.sai-home * { scrollbar-width: thin; scrollbar-color: #535666 transparent; }
+.sai-home ::selection { background: var(--sai-shell-selection); color: var(--sai-white); }
+.sai-home * { scrollbar-width: thin; scrollbar-color: var(--sai-shell-scrollbar) transparent; }
 .sai-home button, .sai-home a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .sai-home button:focus-visible, .sai-home a:focus-visible, .sai-home input:focus-visible {
   outline: 2px solid var(--sai-sem-cognition-soft);
@@ -31,14 +25,13 @@
 .sai-home__icon-btn { width: 44px; height: 44px; flex-shrink: 0; }
 .sai-home .sai-home__language { border: 0; background: transparent; padding: 0; }
 .sai-home .sai-home__language button { min-height: 44px; min-width: 44px; padding: var(--sai-space-7) var(--sai-space-10); font-size: var(--sai-fs-12); letter-spacing: 0; }
-.sai-home .sai-home__language button.is-active { background: #242335; color: var(--sai-sem-cognition-soft); }
+.sai-home .sai-home__language button.is-active { background: var(--sai-shell-chip); color: var(--sai-sem-cognition-soft); }
 
 .sai-presence { pointer-events: none; gap: var(--sai-space-12); }
 .sai-presence > .sai-rc, .sai-presence > .sai-rc__summary { pointer-events: auto; }
 .sai-presence__orb { width: min(320px, 32dvh); height: min(320px, 32dvh); animation: none; opacity: 1; }
 .sai-presence__orb.is-attentive { transform: none; }
 .sai-presence__state { font-family: var(--sai-font); font-size: var(--sai-fs-12); letter-spacing: 0; text-transform: none; }
-.sai-presence__state::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 var(--sai-space-8) var(--sai-space-2) 0; border-radius: var(--sai-radius-round); background: #b5a9e8; }
 .sai-presence__headline { font-size: clamp(var(--sai-fs-26), 2.5vw, var(--sai-fs-36)); font-weight: 500; letter-spacing: -0.025em; text-wrap: balance; }
 .sai-presence__subline { font-size: var(--sai-fs-16); line-height: 1.8; max-width: 38ch; text-wrap: balance; }
 .sai-presence__greeting { display: none; }
@@ -50,7 +43,7 @@
 
 .sai-composer { flex-direction: column; align-items: stretch; min-width: 0; }
 .sai-composer__inner { flex-direction: column; align-items: stretch; gap: var(--sai-space-16); padding: var(--sai-space-18) var(--sai-space-16) var(--sai-space-12); width: 100%; background: var(--sai-chat-composer-surface); border-color: var(--sai-chat-composer-border); border-radius: var(--sai-radius-16); }
-.sai-composer__inner:focus-within { border-color: #a99fe0; }
+.sai-composer__inner:focus-within { border-color: var(--sai-composer-focus); }
 .sai-composer__input { display: block; width: 100%; min-height: 32px; flex: none; resize: none; font-size: var(--sai-fs-16); line-height: 1.65; caret-color: var(--sai-sem-cognition-soft); }
 .sai-composer__controls { display: flex; justify-content: space-between; align-items: center; gap: var(--sai-space-12); }
 .sai-composer__hint { font-size: var(--sai-fs-11); color: var(--sai-muted); }
@@ -64,17 +57,9 @@
 .sai-stage--expanded .sai-presence { padding-right: 58%; }
 .sai-stage--compact .sai-presence__orb { width: min(280px, 30dvh); height: min(280px, 30dvh); }
 .sai-stage--expanded .sai-presence__orb { width: min(220px, 26dvh); height: min(220px, 26dvh); }
-.sai-surface { background: #12151c; backdrop-filter: none; border-color: #292c37; box-shadow: none; }
-.sai-surface--compact { width: min(480px, 44%); height: 76%; right: 28px; bottom: 28px; }
-.sai-surface--expanded { width: 55%; min-width: 460px; right: 28px; bottom: 28px; height: calc(100% - 56px); }
-.sai-surface--full { background: var(--sai-bg); }
-.sai-surface__head { padding: var(--sai-space-12) var(--sai-space-14) var(--sai-space-12) var(--sai-space-22); }
-.sai-surface__mark { background: #a69acc; box-shadow: none; width: 5px; height: 5px; }
 .sai-stream { padding: var(--sai-space-24) var(--sai-space-24) var(--sai-space-8); }
 .sai-stream__inner--full { max-width: 74ch; }
-.sai-surface--full .sai-composer--panel { width: min(820px, 100%); align-self: center; }
 .sai-msg--user .sai-msg__body { border: 0; background: var(--sai-chat-user-surface); }
-.sai-home__history { background: #11141b; }
 .sai-home__error { line-height: 1.7; }
 
 @media (max-width: 1100px) {
@@ -86,9 +71,6 @@
   .sai-stage--compact .sai-presence__orb { width: min(170px, 20dvh); height: min(170px, 20dvh); }
   .sai-stage--expanded .sai-presence { padding: var(--sai-space-6) var(--sai-space-16) 0; justify-content: flex-start; gap: var(--sai-space-2); }
   .sai-stage--expanded .sai-presence__orb { width: 64px; height: 64px; }
-  .sai-surface--compact, .sai-surface--expanded { right: 0; bottom: 0; width: 100%; min-width: 0; border-radius: var(--sai-radius-16) var(--sai-radius-16) 0 0; }
-  .sai-surface--compact { height: 58%; min-height: 260px; }
-  .sai-surface--expanded { height: calc(100% - 104px); }
 }
 @media (max-width: 640px) {
   .sai-home { position: relative; padding-bottom: calc(var(--sai-space-66) + env(safe-area-inset-bottom)); }
@@ -103,9 +85,6 @@
   .sai-stage--idle .sai-presence__orb { width: min(230px, 29dvh); height: min(230px, 29dvh); }
   .sai-presence__headline { font-size: var(--sai-fs-26); }
   .sai-presence__subline { font-size: var(--sai-fs-14); max-width: 27ch; }
-  .sai-home__history { position: absolute; top: 60px; bottom: calc(66px + env(safe-area-inset-bottom)); left: 0; z-index: 6; width: min(320px, 90%); border-right: 1px solid var(--sai-hairline-strong); }
-  .sai-surface__head { padding: var(--sai-space-8) var(--sai-space-10) var(--sai-space-8) var(--sai-space-16); gap: var(--sai-space-4); }
-  .sai-surface__title { font-size: var(--sai-fs-13); }
   .sai-stream { padding: var(--sai-space-16) var(--sai-space-18) var(--sai-space-8); }
   .sai-composer--panel { padding: var(--sai-space-8) var(--sai-space-12) var(--sai-space-12); }
 }
