@@ -74,12 +74,15 @@ test('執行整理並接受一個提議', async ({ page }) => {
   const first = page.getByTestId('v85-proposal').first()
   await expect(first).toContainText('MOCK 提議', { timeout: 60_000 })
   // The list re-sorts once a proposal is decided, so follow this one by its id.
-  const proposal = page.locator(`[data-proposal-id="${await first.getAttribute('data-proposal-id')}"]`)
+  const id = await first.getAttribute('data-proposal-id')
+  const proposal = page.locator(`[data-proposal-id="${id}"]`)
+  const accepted = page.waitForResponse((r) => r.url().endsWith(`/v1/library/proposals/${id}/accept`) && r.request().method() === 'POST')
   await proposal.getByRole('button', { name: '接受', exact: true }).click()
-  await expect(proposal).toContainText('已接受')
+  expect((await accepted).ok()).toBe(true)
+  // Not 已接受: that row lasts only until the move redraws the workspace, which drops the screen and its decided list.
+  // What stays is that the proposal no longer asks for a decision. After a reload the page lists only the stored
+  // pending proposals: the others are there, the accepted one is not.
   await expect(proposal.getByRole('button', { name: '接受', exact: true })).toHaveCount(0)
-  // The page may show the decision before the server stores it. After a reload the page lists only
-  // the stored pending proposals: the others are there, the accepted one is not.
   await page.reload()
   await openProposals()
   await expect(page.getByRole('heading', { name: /^提議 · \d+ 筆待決定$/, level: 3 })).toBeVisible({ timeout: 30_000 })
