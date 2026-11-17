@@ -27,7 +27,7 @@
 .v84r #v84r-panel[hidden] { display: none; }
 .v84r .v84r-panelbar { flex: none; display: flex; align-items: center; gap: var(--sai-space-10); height: 44px; padding: 0 var(--sai-space-14) 0 var(--sai-space-18); border-bottom: 1px solid var(--line); font-size: var(--sai-fs-13); color: var(--t2); }
 .v84r .v84r-panelbar b { font-weight: 500; color: var(--t1); }
-.v84r .v84r-panelbar .tb { margin-left: auto; }
+.v84r .v84r-panelbar .d-btn { margin-left: auto; }
 .v84r .v84r-panelbody { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .v84r .v84r-panelbody > .sn-chat { position: absolute; inset: 0; }
 .v84r .v84r-panelbody .sn-set-page { position: relative; padding: var(--sai-space-32) var(--sai-space-48); }
@@ -56,7 +56,7 @@
 .v84r .v84r-panelwrap { display: flex; flex-direction: column; height: 100%; }
 
 /* Narrow screens. The prototype only collapses the sidebar; its 340px margin column then squeezes the page to zero width. One column instead, without the margin notes. */
-.v84r #top .tb { white-space: nowrap; }
+.v84r #bTour { white-space: nowrap; }
 @media (max-width: 760px) {
   /* shortcut: the map's side panel (#mapside is also .margin) is hidden too; make it a bottom sheet if the map is used on phones */
   .v84r .grid, .v84r .mgrid { grid-template-columns: minmax(0, 1fr); }

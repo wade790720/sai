@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
+import { Button } from '../../components/Button'
 import { DEV_MODE } from '../../lib/devMode'
 import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
@@ -102,7 +103,7 @@ function todayHTML(data: Loaded, topics: Set<string>) {
       ? `<li><a data-go="topic:rc_${esc(p.id)}">${esc(p.title)}</a><span>${T('today.candidate')}</span></li>`
       : `<li><b>${esc(p.title)}</b><span>${T('today.candidate')}</span></li>`),
     T('today.noPending'))
-  const importFirst = data.libraryEmpty ? `<p class="empty"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
+  const importFirst = data.libraryEmpty ? `<p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>` : ''
   return `<div class="v84r-real">${section(T('today.thisWeek'), week)}${section(T('today.pending'), pending)}${importFirst}</div>`
 }
 
@@ -503,7 +504,7 @@ function Frame() {
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()} role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
-        <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
+        <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><Button variant="text" onClick={() => setPanel(null)}>{T('workspace.close')}</Button></div>
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {host && !panel && pageBody && createPortal(<div className="v84r-panelwrap"><div className="v84r-panelbody">{pageBody}</div></div>, host)}

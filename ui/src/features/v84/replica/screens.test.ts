@@ -30,7 +30,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   dev: true,
   text: zhText, dateline: '11 月 8 日 星期日',
   greeting: '早安。',
-  todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="lnk" data-go="doc:lib">到檔案庫匯入第一份來源 →</a></p></div>',
+  todayHTML: '<div class="v84r-real"><h3 class="sh">本週動態</h3><p class="empty">這一週還沒有紀錄。</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">到檔案庫匯入第一份來源 →</a></p></div>',
   letter: () => ({ props: '', html: '<p class="empty">Sai 還沒有記到任何變化。</p>' }),
   domains: [],
   links: [],

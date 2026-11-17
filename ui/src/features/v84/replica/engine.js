@@ -171,9 +171,9 @@ function tlBody(){
 
  if(TLS.state==='loading')return `<p class="empty">${tlT('loading')}</p>`;
 
- if(TLS.state==='failed')return `<p class="empty">${tlT('failed')}</p><p class="empty"><button class="opt" data-tl-retry>${tlT('retry')}</button></p>`;
+ if(TLS.state==='failed')return `<p class="empty">${tlT('failed')}</p><p class="empty"><button class="d-btn d-btn-secondary" data-tl-retry>${tlT('retry')}</button></p>`;
 
- if(!TLS.rows.length&&TLS.older==='done')return `<p class="empty">${tlT('empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${tlT('emptyNext')}</a></p>`;
+ if(!TLS.rows.length&&TLS.older==='done')return `<p class="empty">${tlT('empty')}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${tlT('emptyNext')}</a></p>`;
 
  const items=ADAPT.timeline.resolve(TLS.rows).slice(0,TLS.shown),now=new Date();let h='',day='';
 
@@ -185,11 +185,11 @@ function tlBody(){
 
  if(day)h+='</div>';
 
- if(TLS.shown<TLS.rows.length||TLS.older==='idle')h+=`<p class="tlend"><button class="opt quiet" data-tl-more>${tlT('more')}</button></p>`;
+ if(TLS.shown<TLS.rows.length||TLS.older==='idle')h+=`<p class="tlend"><button class="d-btn d-btn-ghost" data-tl-more>${tlT('more')}</button></p>`;
 
  else if(TLS.older==='loading')h+=`<p class="tlend">${tlT('loading')}</p>`;
 
- else if(TLS.older==='failed')h+=`<p class="tlend">${tlT('olderFailed')} <button class="opt quiet" data-tl-more>${tlT('retry')}</button></p>`;
+ else if(TLS.older==='failed')h+=`<p class="tlend">${tlT('olderFailed')} <button class="d-btn d-btn-ghost" data-tl-more>${tlT('retry')}</button></p>`;
 
  else h+=`<p class="tlend">${tlT('end')}</p>`;
 
@@ -247,12 +247,12 @@ function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';rende
 function wkHTML(){const d=WK.data;
  if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('wk.thisWeek')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>`;
  const n=d.numbers,w=d.week;
- const nav=`<div class="rvbar"><button class="opt" data-wk="-1">${T('wk.prev')}</button><button class="opt" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
+ const nav=`<div class="rvbar"><button class="d-btn d-btn-secondary" data-wk="-1">${T('wk.prev')}</button><button class="d-btn d-btn-secondary" data-wk="1"${w.start>=(WK.cur||wkEnded())?' disabled':''}>${T('wk.next')}</button></div>`;
  const head=`<div class="dateline">${T('docName.review')} · ${wkDay(w.start)}–${wkDay(w.end)}</div><h1 class="greet">${T('wk.thisWeek')}</h1>${nav}`;
- if(n.empty)return head+`<p class="empty">${T('wk.empty')}</p><p class="empty"><a class="lnk" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
+ if(n.empty)return head+`<p class="empty">${T('wk.empty')}</p><p class="empty"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('wk.importOne')}</a></p>`;
  const rows=[];let bar="";
  if(n.changes){const only=WKFILTER.find(x=>x[0]===WK.f)[1],ent=Object.entries(n.changes_by_kind).filter(([k])=>!only||only.includes(k)),sum=ent.reduce((a,[,c])=>a+c,0);
-  bar=`<div class="rvbar" role="group" aria-label="${T('wk.filterAria')}">${WKFILTER.map(([id])=>`<button class="opt${id===WK.f?' pri':''}" data-wkf="${id}" aria-pressed="${id===WK.f}">${T('wk.filter.'+id)}</button>`).join('')}</div>`;
+  bar=`<div class="rvbar" role="group" aria-label="${T('wk.filterAria')}">${WKFILTER.map(([id])=>`<button class="d-btn ${id===WK.f?'d-btn-primary':'d-btn-secondary'}" data-wkf="${id}" aria-pressed="${id===WK.f}">${T('wk.filter.'+id)}</button>`).join('')}</div>`;
   rows.push(sum?`<li><b>${T('wk.changes',{count:sum})}</b><span>${ent.map(([k,c])=>`${esc(wkind(k))} ${c}`).join(' · ')}</span></li>`:`<li><b>${T('wk.noneOfKind')}</b><span>${T('wk.pickAll')}</span></li>`)}
  if(n.plans_confirmed)rows.push(`<li><b>${T('wk.plans',{count:n.plans_confirmed})}</b><span>${T('wk.planItems',{done:n.plan_items_done,total:n.plan_items})}</span></li>`);
  if(n.reviews)rows.push(`<li><b>${T('wk.reviews',{count:n.reviews})}</b></li>`);
@@ -260,7 +260,7 @@ function wkHTML(){const d=WK.data;
  const obs=d.evidence.filter(e=>e.kind==='observation');
  const s=d.summary;
  const sum=s?`<p class="para">${s.sentences.map((x,i)=>`<span class="s ink" data-n="w${i}">${esc(x.text)}</span>`).join('')}</p>${s.stale?'<p class="para small">'+T('wk.staleNote')+'</p>':''}`:'';
- const ask=(!s||s.stale)?`<p class="para small"><button class="opt pri" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?T('wk.writing'):s?T('wk.rewrite'):T('wk.write')}</button></p>`:'';
+ const ask=(!s||s.stale)?`<p class="para small"><button class="d-btn d-btn-primary" id="wkwrite"${WK.writing?' disabled':''}>${WK.writing?T('wk.writing'):s?T('wk.rewrite'):T('wk.write')}</button></p>`:'';
  return head+`<h3 class="sh">${T('wk.numbers')}</h3>${bar}<ul class="srcs">${rows.join('')}</ul>${obs.length?`<h3 class="sh">${T('wk.observations')}</h3><ul class="srcs">${obs.map(o=>`<li><b>${esc(o.text)}</b></li>`).join('')}</ul>`:''}<h3 class="sh">${T('wk.summary')}</h3>${sum}${WK.msg?`<p class="empty">${esc(T(WK.msg))}</p>`:''}${ask}`}
 function wkNotes(){const d=WK.data,s=d&&d.summary;if(!s)return[];const ev=Object.fromEntries(d.evidence.map(e=>[e.id,e]));
  return s.sentences.map((x,i)=>({f:'w'+i,h:T('topic.basisNote')+x.cites.map(c=>ev[c]?esc(ev[c].text):'').filter(Boolean).join('<br>')}))}
@@ -298,7 +298,7 @@ function renderDoc(){$('#doc').innerHTML=DOCS[DOC]();if(LIBDOCS.has(DOC))__libMo
 
 /* ───────── 概念頁 ───────── */
 function topicHTML(){const t=TOP[FT],d=D(t.d);if(t.cid){const c=ADAPT.concept(t.cid);if(c)return __realTopic(c,d)}
- return `<div class="over">${T('topic.overEmpty')}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
+ return `<div class="over">${T('topic.overEmpty')}</div><h1 class="ttl">${esc(d.l)}</h1><p class="empty">${T('topic.areaEmpty')}</p><p class="expl"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('topic.areaImport')}</a></p>`}
 function renderMini(){const t=TOP[FT],d=D(t.d),list=DIST;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
  for(const q of list){x0=Math.min(x0,q.x-q.r);y0=Math.min(y0,q.y-q.r);x1=Math.max(x1,q.x+q.r);y1=Math.max(y1,q.y+q.r)}
  const p=30,sw=(x1-x0)/260;
@@ -364,7 +364,7 @@ function buildGrowthTL(){
  let paint;if(!H)paint=()=>{box.innerHTML=`<p class="empty">${T('growth.unread')}</p>`};
  else if(last<1){if(!DIST.length)return;paint=()=>{box.innerHTML=!U.length?`<p class="empty">${T('growth.none')}</p>`:`<p class="empty">${T('growth.since',{date:md(U[0].date)})}</p>`}}
  else{
-  box.innerHTML=`<button class="opt" id="gtlPlay" aria-pressed="false"></button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}"><span id="gtlLab" aria-live="polite"></span>`;
+  box.innerHTML=`<button class="d-btn d-btn-secondary" id="gtlPlay" aria-pressed="false"></button><input id="gtlRange" type="range" min="0" max="${last}" step="1" value="${last}"><span id="gtlLab" aria-live="polite"></span>`;
   const RREV={};for(const k in RID)RREV[RID[k]]=k;
   const KNOWN=new Set(U.flatMap(x=>x.domains.map(y=>y.id)));
   const range=box.querySelector('#gtlRange'),play=box.querySelector('#gtlPlay'),lab=box.querySelector('#gtlLab');
@@ -471,7 +471,7 @@ ${links}
 ${P.opens.length?`<h4>${T('district.unresolved')}</h4><ul class="rec opens">${P.opens.map(o=>`<li ${o.ref&&TOP['rc_'+o.ref]?`data-go="topic:rc_${esc(o.ref)}"`:''}><span class="ok-${OPEN_CLS[o.k]}"><i></i>${esc(OPEN_TXT[o.k](o))}</span></li>`).join('')}${P.opens_more>0?`<li class="expl">${T('district.moreOpen',{count:P.opens_more})}</li>`:''}</ul>`:''}
 <h4>${T('district.saiCan')}</h4><div class="seg" id="auto">${AUTO_KEYS.map((a,i)=>`<button data-a="${i}" aria-pressed="${ai===i}">${T('auto.'+a)}</button>`).join('')}</div>
 <p class="expl">${d.autoErr?T('district.autoFailed'):T('district.autoSaved')}</p>
-${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="opt" data-nd="yes">${T('district.nudgeYes')}</button><button class="opt quiet" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
+${P.tidy>0&&ai===0&&!NUDGED?`<div class="nudge"><p>${T('district.nudge',{count:P.tidy})}</p><div class="opts"><button class="d-btn d-btn-secondary" data-nd="yes">${T('district.nudgeYes')}</button><button class="d-btn d-btn-ghost" data-nd="no">${T('district.nudgeNo')}</button></div></div>`:''}`}
 function topicBlocks(d){
  const row=t=>`<li data-t="${esc(t[0])}">${esc(t[1])}${t[5]?` <span class="rf">${esc(t[5])}</span>`:''}<span>${t[3]?T('map.refinedNode'):T('topic.sources',{count:t[2]})}</span></li>`;
  const cs=d.topics.filter(t=>!t[3]),rs=d.topics.filter(t=>t[3]);
@@ -484,14 +484,14 @@ ${k.confirmed?'':`<p class="expl">${T('link.hypNote')}</p>`}
 <h4>${T('link.basis')}</h4><p class="expl">${k.notes?esc(k.notes):T('link.noNotes')}</p><ul class="rec">${end(k.from,k.fromLabel,k.fromRegion)}${end(k.to,k.toLabel,k.toRegion)}</ul>
 ${k.sources.length?`<h4>${T('link.sources')}</h4><ul class="rec">${k.sources.map(s=>s.go?`<li data-go="${esc(s.go)}"><b>${esc(s.label)}</b></li>`:`<li><b>${esc(s.label)}</b></li>`).join('')}</ul>`:''}
 ${k.err?`<p class="empty" role="alert">${T('link.rejectFailed')}</p>`:''}
-<div class="zrow">${k.confirmed?'':`<button class="opt" data-kreject${k.busy?' disabled':''}>${T('link.reject')}</button>`}<button class="opt quiet" data-kclose>${T('link.close')}</button></div>`}
+<div class="zrow">${k.confirmed?'':`<button class="d-btn d-btn-secondary" data-kreject${k.busy?' disabled':''}>${T('link.reject')}</button>`}<button class="d-btn d-btn-ghost" data-kclose>${T('link.close')}</button></div>`}
 function selLink(id){if(!KALL.some(k=>k.id===id&&!k.gone))return;LSEL=id;starMode();updateUI()}
 function rejectLink(k){k.busy=true;k.err=false;renderSide();
  Promise.resolve().then(()=>ADAPT.rejectLink(k.id)).then(()=>{k.gone=true;if(k.g){k.g.remove();k.g=null}if(LSEL===k.id)LSEL=null;updateUI()},()=>{k.busy=false;k.err=true;renderSide()})}
 /* Every link is listed, so one that is not drawn can still be opened and rejected. A long list shows its first rows until 全部 N 條. */
 const KOPEN=new Set();
 function linksBlock(key,head,list,cap){if(!list.length)return '';const drawn=list.filter(k=>k.g).length,all=KOPEN.has(key)||list.length<=cap;
- return `<h4>${head}</h4><p class="expl">${T('map.linksDrawn',{count:list.length,drawn})}</p><ul class="rec">${(all?list:list.slice(0,cap)).map(linkRow).join('')}</ul>${all?'':`<button type="button" class="opt quiet" data-kmore="${esc(key)}">${T('map.linksAll',{count:list.length})}</button>`}`}
+ return `<h4>${head}</h4><p class="expl">${T('map.linksDrawn',{count:list.length,drawn})}</p><ul class="rec">${(all?list:list.slice(0,cap)).map(linkRow).join('')}</ul>${all?'':`<button type="button" class="d-btn d-btn-ghost" data-kmore="${esc(key)}">${T('map.linksAll',{count:list.length})}</button>`}`}
 function setAuto(d,i){NUDGED=true;
  const P=ADAPT.districts&&ADAPT.districts[d.rid];if(!P)return;
  const prev=P.automation;P.automation=AUTO_KEYS[i];d.autoErr=false;renderSide();
@@ -502,7 +502,7 @@ function renderSide(){const s=$('#mapside');if(FSEL&&LV==='city'){s.innerHTML=fr
  if(LSEL){const k=KALL.find(x=>x.id===LSEL&&!x.gone);if(k){s.innerHTML=linkSide(k);return}LSEL=null}
  if(LV==='city'&&!CSEL){const list=DIST;
   s.innerHTML=`<small class="over">${VIEWMODE==='terrain'?T('map.terrain'):T('map.starMap')}</small><h2>${T('map.now')}</h2><p class="meta">${T('map.areas',{count:list.length})}${__claimTotal()}</p>
-${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class="lnk" data-go="doc:lib">${T('map.importFirst')}</a></p>`:''}
+${!list.length?`<p class="empty">${T('map.noAreas')}</p><p class="expl"><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('map.importFirst')}</a></p>`:''}
 <p class="lead">${T('map.lead')}</p>${__mapStatus()}
 <h4>${T('map.style')}</h4><div class="seg" id="vmode"><button type="button" data-vm="star" aria-pressed="${VIEWMODE==='star'}">${T('map.starMap')}</button><button type="button" data-vm="terrain" aria-pressed="${VIEWMODE==='terrain'}">${T('map.terrain')}</button></div>
 <p class="expl">${VIEWMODE==='terrain'?T('map.terrainExpl'):T('map.starExpl')}</p>
@@ -510,7 +510,7 @@ ${frontierList()}${linksBlock('cross',T('map.crossLinks'),kLive().filter(k=>k.cr
 <p class="expl" style="margin-top:26px">${T('map.helpHint')}</p>`;return}
  const d=D(FD),brs=BRIDGES.filter(b=>b.a===d.id||b.b===d.id),P=d.real&&ADAPT.districts?ADAPT.districts[d.rid]:null,
   realLinks=brs.length?`<h4>${T('map.connectsTo')}</h4><ul class="rec">${brs.map(b=>`<li data-b="${b.id}"><span class="bl"><i></i>${esc(D(b.a===d.id?b.b:b.a).l)}</span><span>${T('map.shared',{count:b.w})}</span></li>${bridgeNames(b)}`).join('')}</ul>`:'';
- s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="opt pri" data-zin>${T('map.enter')}</button><button class="opt quiet" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
+ s.innerHTML=`${LV==='city'?`<div class="zrow"><button class="d-btn d-btn-primary" data-zin>${T('map.enter')}</button><button class="d-btn d-btn-ghost" data-cclose>${T('map.back')}</button></div>`:''}<small class="over">${T('map.area')}</small><h2>${esc(d.l)}</h2>
 <p class="meta">${P?esc(districtMeta(d,P)):[T('map.concepts',{count:d.src}),d.nsrc!=null?T('district.sources',{count:d.nsrc}):'',esc(__stockText(d))].filter(Boolean).join(' · ')}</p>
 ${d.real?(P?districtBlocks(d,P,realLinks):(d.unp?realLinks:`${realLinks}<p class="empty">${T('map.detailsFailed')}</p>`)):''}
 ${d.lkey&&d.nsrc?`<h4>${T('map.originals')}</h4><ul class="rec"><li data-go="shelf:${esc(d.lkey)}">${T('map.seeShelf')}<span>${T('map.shelfCount',{count:d.nsrc})}</span></li><li data-go="shelf:${esc(d.lkey)}" data-to-refine>${T('map.toRefine',{count:d.toRefine||0})}<span>→</span></li>${d.unp&&!ADAPT.library.proposals()?`<li data-go="doc:reorg" data-reorg>${esc(ADAPT.library.reorgLabel())}<span>→</span></li>`:''}</ul>`:''}${topicBlocks(d)}${linksBlock('r:'+d.rid,T('map.conceptLinks'),kLive().filter(k=>k.fromRegion===d.rid||k.toRegion===d.rid),12)}`}
@@ -656,13 +656,13 @@ function buildFrontier(){
 function frontierList(){const fs=FRONTIER.filter(f=>f.state!=='hidden');if(!fs.length)return '';
  return `<h4>${T('frontier.heading')}</h4><ul class="rec">${fs.map(f=>`<li data-fr="${f.id}"><span class="bl"><i class="nb"></i>${esc(f.l)}</span><span>${T('frontier.asked',{count:f.asked})}</span></li>`).join('')}</ul>`}
 function frontierSide(){const f=FRONTIER.find(x=>x.id===FSEL);if(!f||f.state==='hidden')return '';
- const act=`<div class="opts" style="margin-top:22px" data-testid="v84-frontier-acts"><button type="button" class="opt pri" data-fx="go">${T('frontier.go')}</button><button type="button" class="opt" data-fx="add">${T('frontier.add')}</button></div>`;
+ const act=`<div class="opts" style="margin-top:22px" data-testid="v84-frontier-acts"><button type="button" class="d-btn d-btn-primary" data-fx="go">${T('frontier.go')}</button><button type="button" class="d-btn d-btn-secondary" data-fx="add">${T('frontier.add')}</button></div>`;
  return `<small class="over">${T('frontier.over')}</small><h2>${esc(f.l)}</h2><p class="meta">${f.near?T('frontier.near',{name:esc(NEAR(f).l)}):''}${T('frontier.youAsked',{count:f.asked})}</p>
 <p class="lead">${T('frontier.lead')}</p>
 <h4>${T('frontier.asked2')}</h4><p class="qline2">${T('frontier.question',{q:esc(f.q)})}</p>
 <h4>${T('frontier.whyHeading')}</h4><p class="expl">${esc(T('frontier.why',{count:f.asked}))}</p>
-<h4>${T('frontier.forward')}</h4><ul class="rec"><li><a class="lnk" data-go="doc:lib">${T('frontier.import')}</a></li></ul>
-${act}<div class="opts" style="margin-top:20px"><button type="button" class="opt quiet" data-fx="close">${T('map.back')}</button></div>`}
+<h4>${T('frontier.forward')}</h4><ul class="rec"><li><a class="d-link d-link-hover d-link-primary" data-go="doc:lib">${T('frontier.import')}</a></li></ul>
+${act}<div class="opts" style="margin-top:20px"><button type="button" class="d-btn d-btn-ghost" data-fx="close">${T('map.back')}</button></div>`}
 function selFrontier(id){CSEL=null;starMode();hint('frontier','hint.frontier');FSEL=id;$$('.neb').forEach(n=>n.classList.toggle('sel',n.dataset.fr===id));
  const f=FRONTIER.find(x=>x.id===id),n=NEAR(f);FRONTIER.forEach(x=>x.path.classList.toggle('on',x.id===id));updateUI();
  const W=SV.clientWidth,H=SV.clientHeight,x0=Math.min(0,n.x,f.x)-140,x1=Math.max(n.x,f.x)+260,y0=Math.min(0,n.y,f.y)-130,y1=Math.max(0,n.y,f.y)+130,k=Math.min(1.25,(W-80)/(x1-x0),(H-220)/(y1-y0));
@@ -894,7 +894,7 @@ function clearCsel(){if(!CSEL)return;CSEL=null;updateUI()}
 /* 第一次遇到某個概念，才說明一次 */
 const SEEN=new Set(),HQ=[];let HT=0;
 function hint(key,text,btn){if(SEEN.has(key))return;SEEN.add(key);HQ.push({text,btn});if(!$('#hint').classList.contains('on'))nextHint()}
-function hintDraw(){const el=$('#hint'),h=el._h;el.innerHTML=`<small>${T('hint.first')}</small><p>${T(h.text)}</p><div class="opts">${h.btn?`<button class="opt pri" data-hb>${h.btn[0]}</button>`:''}<button class="opt quiet" data-hx>${T('hint.gotIt')}</button></div>`}
+function hintDraw(){const el=$('#hint'),h=el._h;el.innerHTML=`<small>${T('hint.first')}</small><p>${T(h.text)}</p><div class="opts">${h.btn?`<button class="d-btn d-btn-primary" data-hb>${h.btn[0]}</button>`:''}<button class="d-btn d-btn-ghost" data-hx>${T('hint.gotIt')}</button></div>`}
 function nextHint(){const h=HQ.shift(),el=$('#hint');if(!h){el.classList.remove('on');return}
  el._h=h;hintDraw();
  el._btn=h.btn;el.classList.add('on');clearTimeout(HT);HT=setTimeout(dismissHint,h.btn?11000:8000)}
@@ -922,8 +922,8 @@ function wireArticle(a){a.addEventListener('click',e=>{
  const wk=e.target.closest('[data-wk]');if(wk){if(!wk.disabled)wkLoad(wkShift(WK.data.week.start,7*+wk.dataset.wk));return}const wf=e.target.closest('[data-wkf]');if(wf){WK.f=wf.dataset.wkf;renderDoc();return}if(e.target.id==='wkwrite')wkWrite()})}
 wireArticle($('#doc'));wireArticle($('#tdoc'));
 __on(document,'click',e=>{
- // The nearest of the two wins: an .opt inside a [data-go] row keeps its own click; an .opt that carries data-go navigates.
- const g=e.target.closest('[data-go],.opt');if(g&&g.dataset.go)goTo(g.dataset.go)});
+ // The nearest of the two wins: a button (.d-btn) inside a [data-go] row keeps its own click; one that carries data-go navigates.
+ const g=e.target.closest('[data-go],.d-btn');if(g&&g.dataset.go)goTo(g.dataset.go)});
 async function goTo(spec){const[k,id]=spec.split(':');
  if(k==='shelf'||k==='src'||k==='lib'||k==='refined'){await libOpen(k,id);return}
  if(k==='district'){await v84Go(spec);return}
