@@ -46,7 +46,7 @@
     { "file": "features/settings/settings.css", "count": 2, "reason": "to clean up: .sai-drawer__adv-toggle (a class named -toggle) and layout on the shared Input inner <input>" },
     { "file": "features/sai-home/self/aboutYou.css", "count": 2, "reason": "to clean up: .sn-note-switch is the label row around the shared Switch (rename it); .sn-note-prose checkbox is the Tiptap to-do box" },
     { "file": "features/sai-home/self/selfDocument.css", "count": 1, "reason": "to clean up: font size on .d-link in the portrait section head" },
-    { "file": "features/sai-home/chat/chat.css", "count": 4, "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant)" },
+    { "file": "features/sai-home/chat/chat.css", "count": 5, "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant); the first text button under an answer starts on the answer edge" },
     { "file": "features/v84/library/library.css", "count": 2, "reason": "to clean up: font size on .d-link / .d-link-primary in the library header" },
     { "file": "features/home/home.css", "count": 1, "reason": "exception: the read-only checkbox a Markdown task list draws in an answer" },
     { "file": "features/home/homeUx.css", "count": 5, "reason": "not converted yet: the old home shell (button reset, focus ring, language buttons)" },
