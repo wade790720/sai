@@ -321,23 +321,30 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
   return out
 }
 
-export type ImportOutcome = 'added' | 'duplicate' | 'too_large' | 'unsupported' | 'unreadable' | 'offline' | 'failed'
+export type ImportOutcome = 'added' | 'duplicate' | 'figure' | 'image' | 'too_large' | 'unsupported' | 'unreadable' | 'offline' | 'failed'
 
 /**
  * What one 「匯入檔案」 batch did, one row per file. Upload failures come first; then each inventoried
  * file. Same bytes as an earlier import is a hidden copy, so it is shown as already in the library.
+ * An image a page uses is saved with that page; any other image is not an original.
  */
 export function importOutcomes(
-  items: readonly Pick<CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as'>[],
+  items: readonly Pick<CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'reason' | 'run_id'>[],
   failedUploads: readonly { path: string; code: string }[],
-): { path: string; outcome: ImportOutcome; code?: string }[] {
+): { path: string; outcome: ImportOutcome; code?: string; sourceId?: string }[] {
   const failed = failedUploads.map(({ path, code }) => (
     code === 'file_too_large' ? { path, outcome: 'too_large' as const }
       : code === 'network' ? { path, outcome: 'offline' as const }
         : { path, outcome: 'failed' as const, code }))
-  return [...failed, ...items.map((i) => ({
-    path: i.original_path || i.path,
-    outcome: i.status === 'STAGED' ? (i.same_bytes_as ? 'duplicate' as const : 'added' as const)
-      : i.status === 'UNREADABLE' ? 'unreadable' as const : 'unsupported' as const,
-  }))]
+  const outcome = (i: (typeof items)[number]): ImportOutcome => {
+    if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : 'added'
+    if (i.status === 'FIGURE') return 'figure'
+    if (i.status === 'IMAGE' || i.reason === 'image_not_knowledge') return 'image'
+    if (i.reason === 'file_too_large') return 'too_large' // a member of a zip
+    return i.status === 'UNREADABLE' ? 'unreadable' : 'unsupported'
+  }
+  return [...failed, ...items.map((i) => {
+    const o = outcome(i)
+    return { path: i.original_path || i.path, outcome: o, ...(o === 'added' && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}) }
+  })]
 }

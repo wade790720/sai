@@ -56,12 +56,12 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
   const report = page.getByTestId('v85-lib-import-report')
   const unplaced = page.getByTestId('v85-lib-unplaced')
   await pickFile()
-  await expect(report.getByRole('status')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+  await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
   // No reload: the new original is listed under 未歸屬.
   await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
   // The same file again is not a second original.
   await pickFile()
-  await expect(report.getByRole('status')).toHaveText('匯入完成：新增 0 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+  await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 0 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
   await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已經在檔案庫。沒有再存一份。`)
   await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
 })

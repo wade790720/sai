@@ -29,6 +29,9 @@ export interface LibraryStore extends LibraryData {
 }
 
 /** The Library as the workspace shows it. Reads only: nothing here calls a model. */
+/** 「匯入檔案」: two different files that share a name are two originals. */
+export const LIBRARY_IMPORT = { looseIsNew: true } as const
+
 export function useLibraryData(language: string): LibraryStore {
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState<LibraryData>({ tree: null, sources: null, proposals: [], essences: new Map(), failed: false })
@@ -84,7 +87,7 @@ export function useLibraryData(language: string): LibraryStore {
     return row ? { title: row.title, primary_region: row.primary_region } : pages.current.get(id)
   }, [sources])
 
-  const imports = useCollectionImport()
+  const imports = useCollectionImport(LIBRARY_IMPORT)
   const imported = imports.phase === 'ready' || imports.phase === 'failed'
   // Staged files are on the shelf already: every Library screen and the star map reload.
   useEffect(() => { if (imported) window.dispatchEvent(new Event('sai:library')) }, [imported])

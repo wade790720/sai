@@ -282,20 +282,28 @@ describe('map skeleton', () => {
 describe('importOutcomes', () => {
   it('lists upload failures first, then each inventoried file by its uploaded path', () => {
     expect(importOutcomes([
-      { path: 'a.md', original_path: 'drop/a.md', status: 'STAGED' },
+      { path: 'a.md', original_path: 'drop/a.md', status: 'STAGED', run_id: 'col_1-0000' },
       { path: 'b.md', status: 'STAGED', same_bytes_as: 'source.ingest.x' },
       { path: 'c.png', status: 'IMAGE' },
       { path: 'd.exe', status: 'UNSUPPORTED' },
       { path: 'e.pdf', status: 'UNREADABLE' },
+      { path: 'img/fig.png', status: 'FIGURE' },
+      { path: 'pic.png', status: 'UNSUPPORTED', reason: 'image_not_knowledge' },
+      { path: 'z/huge.pdf', status: 'UNREADABLE', reason: 'file_too_large' },
     ], [{ path: 'big.pdf', code: 'file_too_large' }, { path: 'f.txt', code: 'network' }, { path: 'g.txt', code: 'http_500' }])).toEqual([
       { path: 'big.pdf', outcome: 'too_large' },
       { path: 'f.txt', outcome: 'offline' },
       { path: 'g.txt', outcome: 'failed', code: 'http_500' },
-      { path: 'drop/a.md', outcome: 'added' },
+      { path: 'drop/a.md', outcome: 'added', sourceId: 'source.ingest.col_1-0000' },
       { path: 'b.md', outcome: 'duplicate' },
-      { path: 'c.png', outcome: 'unsupported' },
+      { path: 'c.png', outcome: 'image' },
       { path: 'd.exe', outcome: 'unsupported' },
       { path: 'e.pdf', outcome: 'unreadable' },
+      // An image a page uses is saved with that page; any other image is not an original.
+      { path: 'img/fig.png', outcome: 'figure' },
+      { path: 'pic.png', outcome: 'image' },
+      // A member of a zip over the size limit.
+      { path: 'z/huge.pdf', outcome: 'too_large' },
     ])
   })
 })
