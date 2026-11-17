@@ -12,7 +12,11 @@ import {
   type ClaimStatus, type SummaryVersion, type TopicClaim,
 } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
 import { Menu } from '../../../components/Menu'
+import { RowButton } from '../../../components/RowButton'
+import { Textarea } from '../../../components/Textarea'
 import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/engine'
 import { monthDay } from './model'
@@ -38,10 +42,10 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
     const cur = versions[sel - 1] ?? versions[versions.length - 1]
     const prev = versions[cur.n - 2]
     return <>
-      <div className="vers">{versions.map((v) => (
-        <button key={v.id} type="button" aria-pressed={v.n === cur.n} data-testid="v85-version" onClick={() => setSel(v.n)}>
+      <div className="opts opts--before" role="group" aria-label={t('library.ver.heading')}>{versions.map((v) => (
+        <Button key={v.id} variant="text" aria-pressed={v.n === cur.n} data-testid="v85-version" onClick={() => setSel(v.n)}>
           <b>{t('library.versionN', { n: v.n })}</b><span>{monthDay(v.at)}</span>
-        </button>))}
+        </Button>))}
       </div>
       {prev
         ? <p className="ess" data-testid="v85-version-diff" dangerouslySetInnerHTML={{ __html: diff(prev.text, cur.text) }} />
@@ -201,22 +205,22 @@ function ClaimCard(props: CardProps) {
       {c.conditions.length > 0 && <small>{t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}</small>}
       {editing
         ? <div className="lconsent">
-          <label><small>{t(editing === 'edit' ? 'library.claim.editedWording' : 'library.claim.correctedWording')}</small><textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
+          <label><small>{t(editing === 'edit' ? 'library.claim.editedWording' : 'library.claim.correctedWording')}</small><Textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
           <div className="opts">
-            <button type="button" className="opt pri" disabled={busy} onClick={() => void act(editing)}>{t(editing === 'edit' ? 'library.claim.saveEdit' : 'library.claim.saveNew')}</button>
-            <button type="button" className="opt quiet" onClick={() => { setEditing(null); setText(c.text) }}>{t('library.cancel')}</button>
+            <Button variant="primary" disabled={busy} onClick={() => void act(editing)}>{t(editing === 'edit' ? 'library.claim.saveEdit' : 'library.claim.saveNew')}</Button>
+            <Button variant="text" onClick={() => { setEditing(null); setText(c.text) }}>{t('library.cancel')}</Button>
           </div>
         </div>
         : <div className="opts">
           {primary.map((a) => (
-            <button key={a} type="button" className={inMenu ? 'opt pri' : 'opt'} data-action={a} disabled={busy} onClick={() => pick(a)}>{label(a)}</button>))}
-          {rest.length > 0 && <Menu label={t('library.claim.moreActions')} className="lmenu" triggerClass="opt quiet" menuClass="lmenu-list" disabled={busy}
+            <Button key={a} variant={inMenu ? 'primary' : 'secondary'} data-action={a} disabled={busy} onClick={() => pick(a)}>{label(a)}</Button>))}
+          {rest.length > 0 && <Menu icon label={t('library.claim.moreActions')} disabled={busy}
             testId="v85-claim-menu" items={rest.map((a) => ({ key: a, label: label(a), onSelect: () => pick(a) }))}>
             <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden />
           </Menu>}
-          <button type="button" className="opt quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Button variant="text" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: c.support.length + c.counter.length })}
-          </button>
+          </Button>
         </div>}
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
       {open && <div className="lwhy">
@@ -281,9 +285,9 @@ function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKin
         <small>{t('library.check.jumpHint')}</small>
         <ul>{rec.results.map((r, i) => (
           <li key={`${r.claim_id}:${i}`}>
-            <button type="button" className="lres" data-testid={`${id}-row`} data-outcome={r.outcome} onClick={() => jumpToClaim(r.claim_id)}>
+            <RowButton className="lcrow" data-testid={`${id}-row`} data-outcome={r.outcome} onClick={() => jumpToClaim(r.claim_id)}>
               <b>{label(r.outcome)}</b><span>{r.text}</span>
-            </button>
+            </RowButton>
           </li>))}
         </ul>
       </>}
@@ -346,10 +350,10 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   if (!asking) return (
     <div className="lcheckbox" data-testid={`${id}-box`}>
       <div className="opts">
-        <button type="button" className="opt" data-testid={`${id}-ask`} disabled={nothing || Boolean(running) || state === undefined}
+        <Button data-testid={`${id}-ask`} disabled={nothing || Boolean(running) || state === undefined}
           onClick={() => { setAsking(true); setError(null); load() }}>
           {nothing ? t('library.check.allDone') : shown ? t(`library.check.${kind}.askN`, { count: shown.evidence }) : t(`library.check.${kind}.ask`)}
-        </button>
+        </Button>
       </div>
       <p className="why" data-testid={`${id}-explain`}>{t(`library.check.${kind}.explain`)}</p>
       {state === null && <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>}
@@ -369,7 +373,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     return <>
       <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to: shown.provider ?? '' })}</p>
       <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.length ? shown.models.join(' → ') : t('library.check.defaultModel', { provider: shown.provider }), tokens: shown.tokens_est.toLocaleString() })}</p>
-      <label className="tg"><input type="checkbox" data-testid={`${id}-agree`} checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {t('library.check.agree', { provider: shown.provider })}</label>
+      <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: shown.provider })}</label>
     </>
   }
   const ready = Boolean(shown && shown.ok && agree && !busy)
@@ -379,8 +383,8 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       {body()}
       {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
       <div className="opts">
-        <button type="button" className="opt pri" data-testid={`${id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? t('library.check.checking') : t('library.check.send')}</button>
-        <button type="button" className="opt quiet" onClick={() => { setAsking(false); setAgree(false) }}>{t('library.cancel')}</button>
+        <Button variant="primary" data-testid={`${id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? t('library.check.checking') : t('library.check.send')}</Button>
+        <Button variant="text" onClick={() => { setAsking(false); setAgree(false) }}>{t('library.cancel')}</Button>
       </div>
     </div>
   )
@@ -411,8 +415,8 @@ function Contradiction(props: CardProps) {
       </div>
       <small>{t('library.claim.decideNote')}</small>
       <div className="opts">
-        <button type="button" className="opt" data-action="confirm" disabled={busy} onClick={() => void act('confirm')}>{t('library.claim.holds')}</button>
-        <button type="button" className="opt" data-action="reject" disabled={busy} onClick={() => void act('reject')}>{t('library.claim.doesNotHold')}</button>
+        <Button data-action="confirm" disabled={busy} onClick={() => void act('confirm')}>{t('library.claim.holds')}</Button>
+        <Button data-action="reject" disabled={busy} onClick={() => void act('reject')}>{t('library.claim.doesNotHold')}</Button>
       </div>
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
     </div>
@@ -458,7 +462,7 @@ export function TopicClaims({ regionId, title, stamp }: { regionId: string | nul
   const head = <h3>{t('library.claim.heading')}</h3>
   if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone">{t('library.claim.noneYet')}</p></section>
   if (data === undefined) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
-  if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">{t('library.claim.failed')}</p><div className="opts"><button type="button" className="opt" onClick={load}>{t('library.retry')}</button></div></section>
+  if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">{t('library.claim.failed')}</p><div className="opts"><Button onClick={load}>{t('library.retry')}</Button></div></section>
   const lost = data.integrity.skipped_lines + data.integrity.invalid_ops
   return (<>
     <Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} />
@@ -470,9 +474,9 @@ export function TopicClaims({ regionId, title, stamp }: { regionId: string | nul
         ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
         : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
-        <button type="button" className="opt quiet" data-testid="v85-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
+        <Button variant="text" data-testid="v85-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
-        </button>
+        </Button>
       </div>
       {data.claims.length > 0 && <SupportCheck regionId={regionId} onChecked={load} />}
     </section>
@@ -500,7 +504,7 @@ export function LibraryClaims({ title, stamp }: { title: (id: string) => string;
       <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">
         {head}
         <p className="lerr" role="alert">{t('library.claim.failed')}</p>
-        <div className="opts"><button type="button" className="opt" onClick={load}>{t('library.retry')}</button></div>
+        <div className="opts"><Button onClick={load}>{t('library.retry')}</Button></div>
       </section>
     )
   }
@@ -515,9 +519,9 @@ export function LibraryClaims({ title, stamp }: { title: (id: string) => string;
         ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
         : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
-        <button type="button" className="opt quiet" data-testid="v85-library-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
+        <Button variant="text" data-testid="v85-library-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
-        </button>
+        </Button>
       </div>
     </section>
   )

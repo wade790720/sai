@@ -191,6 +191,17 @@ const click = async (el: Element | null | undefined) => {
   expect(el).toBeTruthy()
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
+/** Picks a row of a shared dropdown: opens it by its trigger, then presses the row with this text. */
+const choose = async (trigger: Element | null | undefined, text: string) => {
+  await click(trigger)
+  await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === text))
+}
+/** A 區域 page row's 「⋯」 menu: opens it, then presses the item with this action key. Returns the dialog, if one opened. */
+const rowAction = async (el: HTMLElement, id: string, action: string) => {
+  await click(el.querySelector(`[data-source-id="${id}"] + .lacts [data-testid="v85-row-actions"]`))
+  await click(document.querySelector(`[role="menuitem"][data-action="${action}"]`))
+  return document.querySelector<HTMLElement>('[role="dialog"]')
+}
 const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelectorAll(sel)].find((x) => x.textContent?.includes(text))
 
 describe('library home', () => {
@@ -202,13 +213,13 @@ describe('library home', () => {
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.getAttribute('data-go'))).toEqual(['src:a', 'src:source.ingest.run1'])
     expect(blocks[0].querySelector('[data-testid="v85-source-row"] small')?.textContent).toBe('檔案 · specs · 11/5 匯入 · 被引用 12 次 · 待提煉')
-    expect(blocks[0].querySelector('.nm')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(blocks[0].querySelector('.etag')?.textContent).toBe('精華過時')
-    expect(blocks[0].querySelector('.ldh .lnk')?.getAttribute('data-go')).toBe('district:dom_sys')
-    expect(blocks[1].querySelector('.ldh .lnk')).toBeNull()
+    expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')
+    expect(blocks[0].querySelector('.ldh [data-go^="district:"]')?.getAttribute('data-go')).toBe('district:dom_sys')
+    expect(blocks[1].querySelector('.ldh [data-go^="district:"]')).toBeNull()
     expect(blocks[1].textContent).toContain('這裡沒有來源。')
     const unplaced = el.querySelector('[data-testid="v85-lib-unplaced"]')
-    expect(unplaced?.querySelector('.nm')?.textContent).toBe('未歸屬')
+    expect(unplaced?.querySelector('[data-testid="v85-region-name"]')?.textContent).toBe('未歸屬')
     expect([...unplaced!.querySelectorAll('[data-testid="v85-lib-folder"]')].map((f) => f.getAttribute('data-folder'))).toEqual(['下載/2026'])
     expect(unplaced?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:u1')
     expect([...el.querySelectorAll('.ldom')].at(-1)).toBe(unplaced)
@@ -362,7 +373,7 @@ describe('region essence', () => {
     }
     stub([])
     const home = await draw({}, store({ tree: twins, sources: [], essences: new Map([['dom_a', { ...saved, stale: true }], ['dom_b', saved]]) }))
-    const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('.etag')?.textContent)
+    const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('[data-testid="v85-essence-tag"]')?.textContent)
     expect(tags[0]).toBe('精華過時')
     expect(tags[1]).not.toBe('精華過時')
     act(() => root?.unmount())
@@ -415,20 +426,26 @@ describe('region page', () => {
     const heard = vi.fn()
     window.addEventListener('sai:library', heard)
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-source-id="a"] + .lacts .lmove select')!
-    expect([...menu.options].map((o) => o.textContent)).toEqual(['移到區域…', '跑步'])
-    await act(async () => {
-      menu.value = 'dom_run'
-      menu.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
-    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    const trigger = el.querySelector<HTMLButtonElement>('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]')!
+    expect(trigger.getAttribute('aria-label')).toBe('「SPEC.yaml」的動作')
+    await click(trigger)
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((o) => o.textContent)).toEqual(['不需提煉', '移到區域…'])
+    await click(trigger)
+    const dialog = await rowAction(el, 'a', 'move')
+    expect(dialog?.textContent).toContain('把「SPEC.yaml」移到區域')
+    const menu = dialog!.querySelector<HTMLElement>('[data-testid="v85-move-region"]')!
+    expect(document.activeElement).toBe(menu)
+    expect(menu.textContent).toBe('移到區域…')
+    await click(menu)
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['跑步'])
+    await click(document.querySelector('[role="option"]'))
+    expect(menu.textContent).toBe('跑步')
+    const go = dialog!.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
     expect(go?.getAttribute('aria-label')).toBe('把「SPEC.yaml」移過去')
     await click(go)
-    // The choice is cleared on success, so a second press sends nothing while the screens reload.
-    expect(go?.disabled).toBe(true)
-    expect(menu.value).toBe('')
-    await act(async () => { go?.click(); await new Promise((r) => setTimeout(r, 0)) })
+    // The dialog closes on success and the focus goes back to the row's 「⋯」.
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
     window.removeEventListener('sai:library', heard)
     expect(calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', url: expect.stringContaining('/v1/library/sources/a/region'), body: { region_id: 'dom_run' } }])
     expect(lib.refresh).toHaveBeenCalled()
@@ -440,14 +457,11 @@ describe('region page', () => {
     stub(calls)
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
-    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    const dialog = await rowAction(el, 'a', 'move')
+    const menu = dialog!.querySelector<HTMLElement>('[data-testid="v85-move-region"]')!
+    const go = dialog!.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
     expect(go?.disabled).toBe(true)
-    await act(async () => {
-      menu.value = 'dom_run'
-      menu.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
+    await choose(menu, '跑步')
     await act(async () => {
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
       await new Promise((r) => setTimeout(r, 0))
@@ -463,7 +477,7 @@ describe('region page', () => {
     const routed: string[] = []
     const onClick = (e: Event) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (go) routed.push(go) }
     document.addEventListener('click', onClick)
-    const name = el.querySelector<HTMLElement>('[data-testid="v85-lib-region"] .nm')!
+    const name = el.querySelector<HTMLElement>('[data-testid="v85-lib-region"] [data-testid="v85-region-name"]')!
     expect(name).toBeInstanceOf(HTMLButtonElement)
     name.focus()
     expect(document.activeElement).toBe(name)
@@ -481,14 +495,10 @@ describe('region page', () => {
     stub([], { moveFails: true })
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
-    await act(async () => {
-      menu.value = 'dom_run'
-      menu.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
-    await click(menu.parentElement?.querySelector('[data-testid="v85-move-go"]'))
-    expect(el.textContent).toContain('那個區域已經不在了')
+    const dialog = await rowAction(el, 'a', 'move')
+    await choose(dialog!.querySelector('[data-testid="v85-move-region"]'), '跑步')
+    await click(dialog!.querySelector('[data-testid="v85-move-go"]'))
+    expect(dialog!.textContent).toContain('那個區域已經不在了')
     expect(lib.refresh).not.toHaveBeenCalled()
   })
 
@@ -501,7 +511,9 @@ describe('region page', () => {
     expect(el.querySelector('[data-testid="v85-unplaced-no-record"]')?.textContent).toContain('未歸屬不是一個區域')
     expect(calls.filter((c) => /\/v1\/(essence|claims|versions)/.test(c.url))).toEqual([])
     expect(el.querySelector('[data-testid="v85-lib-folder"]')?.getAttribute('data-folder')).toBe('下載/2026')
-    expect([...el.querySelectorAll<HTMLSelectElement>('[data-testid="v85-move-region"]')[0].options].map((o) => o.value)).toEqual(['', 'dom_sys', 'dom_run'])
+    const dialog = await rowAction(el, el.querySelector('[data-testid="v85-source-row"]')!.getAttribute('data-source-id')!, 'move')
+    await click(dialog!.querySelector('[data-testid="v85-move-region"]'))
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['系統', '跑步'])
   })
 
   it('says a region that is gone is not found', async () => {
@@ -558,22 +570,21 @@ describe('source page', () => {
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
     expect(el.querySelector('.over')?.textContent).toBe('檔案庫')
-    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.textContent).toBe('系統')
+    expect(el.querySelector('[data-testid="v85-source-region"] [data-go]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(el.querySelector('[data-testid="v85-source-region"] [data-go]')?.textContent).toBe('系統')
     expect(el.querySelector('[data-testid="v85-source-also-in"]')?.textContent).toBe('跑步')
     expect(el.querySelector('[data-testid="v85-source-folder"]')?.textContent).toBe('specs')
     expect(el.textContent).toContain('同區域的其他來源')
     expect(byText(el, '.sec', '同區域的其他來源')?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')).toBe('source.ingest.run1')
     expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
     expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
-    expect(el.querySelector('.lrev .lnk')?.getAttribute('data-go')).toBe('src:a0')
-    expect(byText(el, '.lc', '規格書')).toBeTruthy()
-    expect(byText(el, '.lc.ok', '系統邊界')).toBeTruthy()
+    expect(el.querySelector('.lrev [data-go]')?.getAttribute('data-go')).toBe('src:a0')
+    expect(byText(el, '.d-badge', '規格書')).toBeTruthy()
+    expect(byText(el, '.d-badge-primary', '系統邊界')).toBeTruthy()
     await click(el.querySelector('[data-testid="v85-ask"]'))
     expect(onAsk).toHaveBeenCalledWith({ id: 'a', title: 'SPEC.yaml', summary: '開頭' })
     const rename = el.querySelector('[data-testid="v85-rename"]')
     expect(rename?.getAttribute('aria-label')).toBe('改名稱')
-    expect(rename?.getAttribute('title')).toBe('改名稱')
     expect(rename?.textContent).not.toContain('改名稱')
     expect(el.querySelector('[data-testid="v85-move"]')).toBeNull()
     expect(el.querySelector('[data-testid="lib-read-via-original"]')?.textContent).toContain('開啟原件')
@@ -610,7 +621,7 @@ describe('source page', () => {
     })
     await act(async () => { input.form?.requestSubmit(); await new Promise((r) => setTimeout(r, 0)) })
     expect(calls.find((c) => c.url.endsWith('/v1/library/sources/a/aliases'))?.body).toEqual({ alias: 'Spec' })
-    expect(byText(el, '.lc', 'Spec')).toBeTruthy()
+    expect(byText(el, '.d-badge', 'Spec')).toBeTruthy()
   })
 
   it('opens 提煉 consent listing provider and chain, then saves a refined draft', async () => {
@@ -673,22 +684,25 @@ describe('deleting a source', () => {
     expect(open?.textContent).toBe('刪除')
     expect(open?.tagName).toBe('BUTTON')
     await click(open)
-    const confirm = el.querySelector('[data-testid="v85-delete-confirm"]')
-    expect(confirm?.getAttribute('role')).toBe('alertdialog')
-    expect(confirm?.textContent).toContain('要刪除「SPEC.yaml」嗎？')
+    // The shared blocking dialog: the rest of the page cannot be reached until it closes.
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(dialog?.textContent).toContain('要刪除「SPEC.yaml」嗎？')
+    const confirm = document.querySelector('[data-testid="v85-delete-confirm"]')
     expect(confirm?.textContent).toContain('共 2 份')
-    expect(el.querySelector('[data-testid="v85-delete-refined"]')?.textContent).toBe('1 份提煉稿不再顯示。')
-    expect(el.querySelector('[data-testid="v85-delete-claims"]')?.textContent).toContain('3 筆主張的證據改為待複核')
-    expect(el.querySelector('[data-testid="v85-delete-concepts"]')?.textContent).toContain('1 個概念保留')
+    expect(document.querySelector('[data-testid="v85-delete-refined"]')?.textContent).toBe('1 份提煉稿不再顯示。')
+    expect(document.querySelector('[data-testid="v85-delete-claims"]')?.textContent).toContain('3 筆主張的證據改為待複核')
+    expect(document.querySelector('[data-testid="v85-delete-concepts"]')?.textContent).toContain('1 個概念保留')
     expect(confirm?.textContent).toContain('原件仍留在磁碟上')
     expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-cancel')
+    expect(document.querySelector('[data-testid="v85-delete-send"]')?.className).toContain('d-btn-error')
     expect(calls.filter((c) => c.url.endsWith('/delete')).map((c) => c.method)).toEqual(['GET'])
-    await click(el.querySelector('[data-testid="v85-delete-cancel"]'))
-    expect(el.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
+    await click(document.querySelector('[data-testid="v85-delete-cancel"]'))
+    expect(document.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
     expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-open')
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
     await click(el.querySelector('[data-testid="v85-delete-open"]'))
-    await click(el.querySelector('[data-testid="v85-delete-send"]'))
+    await click(document.querySelector('[data-testid="v85-delete-send"]'))
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/v1/library/sources/a/delete'))?.body).toEqual({ confirm: true })
     expect(el.querySelector('[data-testid="v85-source-deleted"]')?.textContent).toContain('已刪除「SPEC.yaml」。原件仍在磁碟上。')
     expect(el.querySelector('[data-testid="v85-source-deleted"] [data-go="doc:lib"]')).toBeTruthy()
@@ -700,10 +714,10 @@ describe('deleting a source', () => {
     stub(calls)
     const el = await draw({ view: 'src', source: 'a' }, store())
     await click(el.querySelector('[data-testid="v85-delete-open"]'))
-    const confirm = el.querySelector('[data-testid="v85-delete-confirm"]')
+    const confirm = document.querySelector('[data-testid="v85-delete-confirm"]')
     expect(confirm?.textContent).toContain('對話也不再引用它')
-    await act(async () => { confirm?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-    expect(el.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(document.querySelector('[data-testid="v85-delete-confirm"]')).toBeNull()
     expect(document.activeElement?.getAttribute('data-testid')).toBe('v85-delete-open')
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/delete'))).toBe(false)
   })
@@ -891,7 +905,7 @@ describe('提煉稿 actions and the Library layout', () => {
     const el = await draw({ view: 'shelf', shelf: KEY }, store())
     const bulk = el.querySelector<HTMLButtonElement>('[data-testid="v85-region-keep-as-is"]')!
     expect(bulk.textContent).toBe('這個區域全部不需提煉（2 份）')
-    await click(el.querySelector('.lrow-line [data-testid="v85-keep-as-is"]'))
+    await rowAction(el, 'a', 'keep-as-is')
     await click(bulk)
     window.removeEventListener('sai:library', heard)
     const posts = calls.filter((c) => c.method === 'POST')
@@ -904,6 +918,26 @@ describe('提煉稿 actions and the Library layout', () => {
     expect(el.textContent).toContain('已標記 2 份不需提煉。')
   })
 
+  it('region page: while a row 不需提煉 runs, the 「⋯」 keeps the focus and only the item is disabled', async () => {
+    stub([])
+    const real = globalThis.fetch
+    let release = () => {}
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/v1/library/refined/as-is')
+        ? new Promise((done) => { release = () => done(real(input, init)) })
+        : real(input, init)))
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    const trigger = el.querySelector<HTMLButtonElement>('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]')!
+    await rowAction(el, 'a', 'keep-as-is')
+    expect(trigger.disabled).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+    await click(trigger)
+    const item = document.querySelector<HTMLButtonElement>('[role="menuitem"][data-action="keep-as-is"]')!
+    expect(item.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(item)
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 0)) })
+  })
+
   it('region page: a marked source reads 不需提煉 and can be undone; a fully marked region has no bulk button', async () => {
     const calls: Call[] = []
     stub(calls)
@@ -911,7 +945,8 @@ describe('提煉稿 actions and the Library layout', () => {
     const el = await draw({ view: 'shelf', shelf: KEY }, store({ sources: marked }))
     expect(el.querySelector('[data-testid="v85-region-keep-as-is"]')).toBeNull()
     expect(el.querySelector('[data-source-id="a"] small')?.textContent).toContain('不需提煉')
-    const undo = el.querySelector('[data-source-id="a"] + .lacts [data-testid="v85-keep-as-is-undo"]')
+    await click(el.querySelector('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]'))
+    const undo = document.querySelector('[role="menuitem"][data-action="keep-as-is-undo"]')
     expect(undo?.textContent).toBe('取消「不需提煉」')
     await click(undo)
     expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: expect.stringContaining('/v1/library/refined/ref_a'), body: null }])

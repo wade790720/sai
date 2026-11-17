@@ -429,7 +429,8 @@
       "sub": "I have read and organized them, but I never change an original. Sources are grouped by region, the same classification as the star map.",
       "regions": "Regions",
       "noRegions": "No region yet. When Sai grows concepts from your sources, regions show here and on the star map.",
-      "empty": "The archive has no source yet. Go to Home and use Files or Folder next to the input to import a source.",
+      "emptyTitle": "The archive has no source yet.",
+      "empty": "Go to Home and use Files or Folder next to the input to import a source.",
       "allSources_one": "All {{count}} source →",
       "allSources_other": "All {{count}} sources →",
       "unplacedNote": "These sources have no region yet. They are grouped by source folder. You can move one to a region on its page."
@@ -659,6 +660,7 @@
     },
     "unplaced": "Unplaced",
     "noFolder": "No source folder",
+    "rowActions": "Actions for “{{title}}”",
     "move": {
       "menu": "Move to region…",
       "label": "Move “{{title}}” to a region",

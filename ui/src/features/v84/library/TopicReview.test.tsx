@@ -99,10 +99,10 @@ const click = async (el: Element | null | undefined) => {
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
 const title = (id: string) => (id === 'a' ? 'SPEC.yaml' : id)
-/** Opens a claim card's action menu and returns the labels in it. */
+/** Opens a claim card's action menu and returns the labels in it. The shared menu's list is drawn outside the card. */
 const openMenu = async (card: Element | null | undefined) => {
   await click(card?.querySelector('[data-testid="v85-claim-menu"]'))
-  return [...card!.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)
+  return [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)
 }
 /** Waits past one status poll of a running check job. */
 const poll = () => act(async () => { await new Promise((r) => setTimeout(r, 1100)) })
@@ -261,10 +261,10 @@ describe('claims', () => {
     const card = el.querySelector('[data-testid="v85-claim"]')
     expect(card?.getAttribute('data-review')).toBe('disputed')
     expect(card?.classList.contains('red')).toBe(true)
-    expect(card?.querySelector('.opt.pri')).toBeNull()
+    expect(card?.querySelector('.d-btn-primary')).toBeNull()
     expect(card?.querySelector('[data-testid="v85-claim-counter-hint"]')?.textContent).toContain('這條主張有反例')
     expect(await openMenu(card)).toEqual(['仍然成立', '更正', '拒絕', '停用', '收起'])
-    await click(card?.querySelector('[data-action="confirm"]'))
+    await click(document.querySelector('[role="menuitem"][data-action="confirm"]'))
     const sent = calls.find((c) => c.method === 'POST')
     expect(sent?.url).toContain('/v1/claims/clm_1/confirm')
     expect(sent?.body).toEqual({ version: 3 })
@@ -277,11 +277,11 @@ describe('claims', () => {
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const card = el.querySelector('[data-testid="v85-claim"]')
     expect([...card!.querySelectorAll('.opts > [data-action]')].map((b) => b.textContent)).toEqual(['確認'])
-    expect(card?.querySelector('[data-action="confirm"]')?.classList.contains('pri')).toBe(true)
-    expect(card?.querySelector('[role="menu"]')).toBeNull()
+    expect(card?.querySelector('[data-action="confirm"]')?.classList.contains('d-btn-primary')).toBe(true)
+    expect(document.querySelector('[role="menu"]')).toBeNull()
     expect([...card!.querySelectorAll('button')].some((b) => b.textContent?.startsWith('看證據'))).toBe(true)
     expect(await openMenu(card)).toEqual(['改寫（仍是候選）', '更正', '拒絕', '收起'])
-    await click(card?.querySelector('[data-action="reject"]'))
+    await click(document.querySelector('[role="menuitem"][data-action="reject"]'))
     const sent = calls.find((c) => c.method === 'POST')
     expect(sent?.url).toContain('/v1/claims/clm_1/reject')
     expect(sent?.body).toEqual({ version: 2 })
@@ -320,7 +320,7 @@ describe('claims', () => {
     trigger.focus()
     await key(trigger, 'ArrowDown')
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    const items = [...el.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     expect(document.activeElement).toBe(items[0])
     await key(items[0], 'ArrowDown')
     expect(document.activeElement).toBe(items[1])
@@ -328,7 +328,7 @@ describe('claims', () => {
     await key(items[0], 'ArrowUp')
     expect(document.activeElement).toBe(items[items.length - 1])
     await key(items[items.length - 1], 'Escape')
-    expect(el.querySelector('[role="menu"]')).toBeNull()
+    expect(document.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(trigger)
   })
 
@@ -374,7 +374,7 @@ describe('claims', () => {
     stub(calls, { claims: [claim({})], act: () => json({ ok: false, error: 'stale_version', version: 2 }, 409) })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     await openMenu(el.querySelector('[data-testid="v85-claim"]'))
-    await click(el.querySelector('[data-action="correct"]'))
+    await click(document.querySelector('[role="menuitem"][data-action="correct"]'))
     const box = el.querySelector<HTMLTextAreaElement>('[data-testid="v85-claim-text"]')
     expect(box?.value).toBe('成本降低 30%')
     await click([...el.querySelectorAll('button')].find((b) => b.textContent === '存成新版'))

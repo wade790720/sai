@@ -17,6 +17,7 @@ import { IconButton } from './IconButton'
 import { Input } from './Input'
 import { Link } from './Link'
 import { Menu } from './Menu'
+import { RowButton } from './RowButton'
 import { Select } from './Select'
 import { Skeleton } from './Skeleton'
 import { Spinner } from './Spinner'
@@ -369,6 +370,23 @@ describe('Checkbox', () => {
   })
 })
 
+describe('Menu with an icon trigger', () => {
+  it('draws a square button with no ground and keeps the name', () => {
+    const host = draw(<Menu icon label="More" items={[{ key: 'a', label: 'A', onSelect: () => undefined }]}><i /></Menu>)
+    const trigger = host.querySelector('button')!
+    expect(trigger.className).toBe('d-btn d-btn-square d-btn-ghost')
+    expect(trigger.getAttribute('aria-label')).toBe('More')
+  })
+})
+
+describe('Button', () => {
+  it('hands its ref to the button, so a screen can move the focus to it', () => {
+    const ref = { current: null as HTMLButtonElement | null }
+    const host = draw(<Button ref={ref}>x</Button>)
+    expect(ref.current).toBe(host.querySelector('button'))
+  })
+})
+
 describe('Input and Textarea', () => {
   it('map the variant to the input type and mark an error with aria-invalid', () => {
     const host = draw(<><Input aria-label="n" /><Input variant="password" aria-label="p" /><Input variant="search" invalid aria-label="s" /><Input readOnly disabled aria-label="r" /></>)
@@ -568,8 +586,8 @@ describe('the engine class contract', () => {
     ['button text', <Button variant="text">x</Button>, '<button type="button" class="d-btn d-btn-ghost">x</button>'],
     ['button danger', <Button variant="danger">x</Button>, '<button type="button" class="d-btn d-btn-error">x</button>'],
     ['icon button', <IconButton label="More">x</IconButton>, '<button type="button" aria-label="More" class="d-btn d-btn-square d-btn-ghost">x</button>'],
-    ['link', <Link href="#">x</Link>, '<a href="#" class="d-link d-link-primary">x</a>'],
-    ['quiet link', <Link variant="quiet" href="#">x</Link>, '<a href="#" class="d-link sai-link-quiet">x</a>'],
+    ['link', <Link href="#">x</Link>, '<a href="#" class="d-link d-link-hover d-link-primary">x</a>'],
+    ['quiet link', <Link variant="quiet" href="#">x</Link>, '<a href="#" class="d-link d-link-hover sai-link-quiet">x</a>'],
     ['checkbox', <Checkbox checked onChange={noop} />, '<input type="checkbox" checked class="d-checkbox d-checkbox-primary">'],
     ['input', <Input />, '<input type="text" class="d-input">'],
     ['textarea', <Textarea />, '<textarea class="d-textarea"></textarea>'],
@@ -578,6 +596,12 @@ describe('the engine class contract', () => {
     ['badge success', <Badge tone="success">x</Badge>, '<span class="d-badge d-badge-soft d-badge-success">x</span>'],
     ['badge warning', <Badge tone="warning">x</Badge>, '<span class="d-badge d-badge-soft d-badge-warning">x</span>'],
     ['badge error', <Badge tone="error">x</Badge>, '<span class="d-badge d-badge-soft d-badge-error">x</span>'],
+    ['dashed badge', <Badge dashed>x</Badge>, '<span class="d-badge d-badge-soft sai-badge-dashed">x</span>'],
+    ['dot badge', <Badge dot tone="accent" dashed>x</Badge>, '<span class="d-badge d-badge-soft d-badge-primary sai-badge-dashed sai-badge-dot">x</span>'],
+    ['plain link', <Link variant="plain">x</Link>, '<button type="button" class="d-link d-link-hover sai-link-plain">x</button>'],
+    ['row button', <RowButton>x</RowButton>, '<button type="button" class="sai-row">x</button>'],
+    ['number input', <Input variant="number" />, '<input type="number" class="d-input">'],
+    ['input with an icon', <Input variant="search" icon={<i />} className="wide" aria-label="Find" />, '<label class="d-input wide"><i></i><input aria-label="Find" type="search"></label>'],
     ['card', <Card>x</Card>, '<div class="d-card d-card-border sai-card">x</div>'],
     ['inset card', <Card variant="inset">x</Card>, '<div class="d-card d-card-border sai-card sai-card-inset">x</div>'],
     ['toast', <Toast>x</Toast>, '<div role="status" class="d-alert d-alert-soft sai-toast">x</div>'],

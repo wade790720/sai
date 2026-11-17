@@ -4,7 +4,7 @@
 .v84r *{box-sizing:border-box}
 .v84r,.v84r{margin:0;height:100%;background:var(--outer);color:var(--t1);font:400 var(--sai-fs-13)/1.55 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
 /* The shared controls (ui/src/components) bring their own font, colour and focus ring; this reset and the ring below leave them alone. */
-.v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link)){font:inherit;color:inherit}
+.v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link,.sai-row)){font:inherit;color:inherit}
 .v84r svg.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .v84r #app{position:fixed;inset:8px;display:grid;grid-template-columns:244px 1fr;grid-template-rows:44px 1fr;border-radius:var(--sai-radius-12);overflow:hidden;background:var(--bg)}
 .v84r #side{grid-row:1/3;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:var(--sai-space-10) var(--sai-space-8) 0}
@@ -153,13 +153,6 @@
 .v84r .meta{font-size:var(--sai-fs-13);color:var(--t3)}
 .v84r .sec{margin-top:var(--sai-space-52)}
 .v84r .sec h3{font-size:var(--sai-fs-13);font-weight:500;color:var(--t3);margin:0 0 var(--sai-space-16);padding-bottom:var(--sai-space-10);border-bottom:1px solid var(--line)}
-.v84r .vers{display:inline-flex;gap:var(--sai-space-2);margin-bottom:var(--sai-space-14);padding:var(--sai-space-2);border-radius:var(--sai-radius-8);background:var(--surface2);border:1px solid var(--line)}
-.v84r .vers button{all:unset;cursor:pointer;padding:var(--sai-space-4) var(--sai-space-10);border-radius:var(--sai-radius-6);font-size:var(--sai-fs-12);color:var(--t3);display:flex;gap:var(--sai-space-6);align-items:baseline}
-.v84r .vers button b{font-weight:500;color:var(--t2)}
-.v84r .vers button span{font-size:var(--sai-fs-11);color:var(--t4)}
-.v84r .vers button:hover b{color:var(--t1)}
-.v84r .vers button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 2px var(--v84r-c3),0 0 0 1px var(--line2)}
-.v84r .vers button[aria-pressed=true] b{color:var(--t1)}
 .v84r .ess{font-size:var(--sai-fs-16);line-height:1.9;margin:0}
 .v84r .ess ins{text-decoration:none;background:var(--green-soft);color:var(--green);border-radius:var(--sai-radius-3);padding:var(--sai-space-1) var(--sai-space-1)}
 .v84r .ess del{color:var(--t4);text-decoration:line-through;text-decoration-color:var(--red)}
@@ -265,7 +258,7 @@
 .v84r .tbtn button:hover{color:var(--t1)}
 .v84r .tbtn .end{margin-left:auto;background:var(--accent);color:var(--v84r-c2);border-color:var(--accent)}
 .v84r .tbtn kbd{font:var(--sai-fs-11) var(--font);opacity:.6;margin-left:var(--sai-space-5)}
-.v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link)):focus-visible,.v84r .opt:focus-visible,.v84r .nav:focus-visible,.v84r .tb:focus-visible,.v84r .ib:focus-visible,.v84r #ladder button:focus-visible,.v84r .seg button:focus-visible,.v84r .vers button:focus-visible,.v84r #zoom button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link,.sai-row)):focus-visible,.v84r .opt:focus-visible,.v84r .nav:focus-visible,.v84r .tb:focus-visible,.v84r .ib:focus-visible,.v84r #ladder button:focus-visible,.v84r .seg button:focus-visible,.v84r #zoom button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .v84r,.v84r{font-size:var(--sai-fs-14);line-height:1.65}
 .v84r #app{inset:8px;grid-template-columns:268px 1fr;grid-template-rows:52px 1fr;border-radius:var(--sai-radius-14);background:var(--glow),var(--bg)}
 .v84r #side{padding:var(--sai-space-14) var(--sai-space-10) 0;background:transparent}

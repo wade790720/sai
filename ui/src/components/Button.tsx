@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { cx } from './cx'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'text' | 'danger'
@@ -11,14 +11,16 @@ const VARIANT: Record<ButtonVariant, string> = {
 }
 
 /** A button, 32px high. `busy` shows a spinner and ignores presses (a submit button does not submit); the button keeps focus. */
-export function Button({ variant = 'secondary', busy, className, children, onClick, ...rest }: {
+export function Button({ variant = 'secondary', busy, className, children, onClick, ref, ...rest }: {
   variant?: ButtonVariant
   busy?: boolean
+  ref?: Ref<HTMLButtonElement>
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
       {...rest}
+      ref={ref}
       className={cx('d-btn', VARIANT[variant], className)}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}

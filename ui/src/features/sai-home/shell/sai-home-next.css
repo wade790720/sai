@@ -317,5 +317,3 @@
 .sn-growth-consent p { margin: 0; opacity: 0.8; }
 .sn-growth-consent label { display: flex; align-items: center; gap: var(--sai-space-8); cursor: pointer; }
 .sn-growth-consent__actions { display: flex; gap: var(--sai-space-8); }
-.sn-growth-consent button { cursor: pointer; font: inherit; color: inherit; background: none; padding: var(--sai-space-5) var(--sai-space-12); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-white-rgb) / 0.2); }
-.sn-growth-consent button:disabled { opacity: 0.45; cursor: default; }

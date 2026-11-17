@@ -4,6 +4,9 @@ import {
   RuntimeHttpError, runtimeLibraryGrantRevoke, runtimeLibraryRetrieval, runtimeLibraryRetrievalGrant, type LibraryRetrieval,
 } from '../../../lib/runtimeApi'
 import { asRetrievalFallback } from '../../../lib/retrievalFallback'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
+import { Link } from '../../../components/Link'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'provider_not_allowed']
@@ -74,7 +77,7 @@ export function RetrievalConsent() {
       <h4>{t('library.retrieval.title')}</h4>
       {view === null && <p>{t('library.retrieval.loading')}</p>}
       {view === 'missing' && <p data-testid="v85-retrieval-missing">{t('library.retrieval.missing')}</p>}
-      {view === 'failed' && <p className="lerr" role="alert">{t('library.retrieval.failed')} <button type="button" className="lnk" onClick={() => void load()}>{t('library.retrieval.retry')}</button></p>}
+      {view === 'failed' && <p className="lerr" role="alert">{t('library.retrieval.failed')} <Link onClick={() => void load()}>{t('library.retrieval.retry')}</Link></p>}
       {preview && <>
         <p>{t('library.retrieval.lead')}</p>
         <p data-testid="v85-retrieval-sent" data-provider={preview.provider} data-host={preview.egress_host}>
@@ -93,13 +96,13 @@ export function RetrievalConsent() {
           })}</p>
           <p className="why">{t('library.retrieval.onNote')}</p>
         </>}
-        {grant && <div className="opts"><button type="button" className="opt" data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</button></div>}
+        {grant && <div className="opts"><Button data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</Button></div>}
       </>}
       {!on && (preview || view === 'missing') && <>
-        <label className="tg"><input type="checkbox" data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
-          onChange={(e) => { setAgree(e.target.checked); setNote(null) }} /> {preview?.self_hosted ? t('library.retrieval.agreeSelfHosted') : t('library.retrieval.agree', { provider: preview?.provider ?? '' })}</label>
-        <div className="opts"><button type="button" className="opt pri" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>
-          {busy ? t('library.retrieval.opening') : t('library.retrieval.open')}</button></div>
+        <label className="tg"><Checkbox data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
+          onChange={(on) => { setAgree(on); setNote(null) }} /> {preview?.self_hosted ? t('library.retrieval.agreeSelfHosted') : t('library.retrieval.agree', { provider: preview?.provider ?? '' })}</label>
+        <div className="opts"><Button variant="primary" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>
+          {busy ? t('library.retrieval.opening') : t('library.retrieval.open')}</Button></div>
       </>}
       {note && <p className="lerr" role="alert" data-testid="v85-retrieval-note">{t(`library.retrieval.${note}`)}</p>}
     </section>
