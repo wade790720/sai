@@ -1,9 +1,11 @@
 /**
  * A small action menu: a trigger button and a list of items. Keyboard: Enter, Space or ArrowDown opens it and
  * focuses the first item; ArrowUp/ArrowDown/Home/End move; Escape closes and returns focus to the trigger;
- * Tab or a click outside closes it.
+ * Tab or a click outside closes it. An item with `checked` is an on/off item (menuitemcheckbox) and shows a mark
+ * while on; picking it closes the menu like any other item.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { cx, layerRoot } from './cx'
 import { usePopStyle } from './Listbox'
@@ -15,7 +17,14 @@ export interface MenuItem {
   danger?: boolean
   /** The item stays in the list but cannot be picked, e.g. while its action runs. It keeps focus so the arrow keys still work. */
   disabled?: boolean
+  /** A small icon before the label. */
+  icon?: ReactNode
+  /** Set for an on/off item: true while it is on. */
+  checked?: boolean
 }
+
+/** Every kind of menu row the keyboard moves through. */
+const ROWS = '[role="menuitem"],[role="menuitemcheckbox"]'
 
 export function Menu({ label, children, items, className, triggerClass, menuClass, icon, disabled, testId }: {
   /** The trigger's accessible name. */
@@ -55,12 +64,12 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
   }, [open])
 
   useEffect(() => {
-    if (open && placed && !list.current?.contains(document.activeElement)) list.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    if (open && placed && !list.current?.contains(document.activeElement)) list.current?.querySelector<HTMLElement>(ROWS)?.focus()
   }, [open, placed])
 
   const close = () => { setOpen(false); trigger.current?.focus() }
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
-    const all = [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const all = [...(list.current?.querySelectorAll<HTMLElement>(ROWS) ?? [])]
     const at = all.indexOf(document.activeElement as HTMLElement)
     const go = (i: number) => { e.preventDefault(); all[(i + all.length) % all.length]?.focus() }
     if (e.key === 'ArrowDown') go(at + 1)
@@ -73,9 +82,12 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
     else if (e.key === 'Tab') { if (!own) trigger.current?.focus(); setOpen(false) }
   }
   const item = (it: MenuItem, danger: string) => (
-    <button key={it.key} type="button" role="menuitem" tabIndex={-1} data-action={it.key} className={it.danger ? danger : undefined} aria-disabled={it.disabled || undefined}
+    <button key={it.key} type="button" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} tabIndex={-1} data-action={it.key}
+      className={it.danger ? danger : undefined} aria-disabled={it.disabled || undefined}
       onClick={() => { if (it.disabled) return; close(); it.onSelect() }}>
-      {it.label}
+      {it.icon}
+      {it.icon || it.checked !== undefined ? <span className="sai-menu-label">{it.label}</span> : it.label}
+      {it.checked && <Check className="sai-menu-check" size={14} strokeWidth={2} aria-hidden="true" />}
     </button>
   )
 

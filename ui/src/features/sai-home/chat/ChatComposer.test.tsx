@@ -1,0 +1,106 @@
+/**
+ * @vitest-environment happy-dom
+ *
+ * The composer's tools sit in the + menu at the left; the right side keeps only send. The menu works with the
+ * keyboard alone, and while research mode is on a mark in the composer says so and turns it off.
+ */
+import { act, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ResearchProvider, type ResearchUi } from '../../home/ResearchPanel'
+import { AttachmentsProvider, type AttachmentsApi } from '../../home/attachments/useAttachments'
+import { ChatComposer } from './ChatComposer'
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+vi.mock('../../../lib/runtimeApi', async (real) => ({ ...(await real<object>()), runtimeResearchList: async () => [] }))
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let root: Root | null = null
+afterEach(() => {
+  act(() => root?.unmount())
+  root = null
+  document.body.innerHTML = ''
+})
+
+const att = { busy: false, ids: [], chips: [], addFiles: vi.fn() } as unknown as AttachmentsApi
+
+function Harness() {
+  const [armed, setArmed] = useState(false)
+  const research: ResearchUi = { armed, setArmed, activeKey: null, searchChoice: 'existing', setSearchChoice: () => undefined, searchStatus: null }
+  return (
+    <ResearchProvider value={research}>
+      <AttachmentsProvider value={att}>
+        <ChatComposer value="" onChange={() => undefined} onSubmit={() => undefined} disabled={false} variant="panel" />
+      </AttachmentsProvider>
+    </ResearchProvider>
+  )
+}
+
+function draw() {
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  act(() => root!.render(<Harness />))
+  return host
+}
+
+const key = (k: string) =>
+  act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })) })
+const plus = () => document.querySelector<HTMLButtonElement>('[aria-label="input.tools"]')!
+const focused = () => (document.activeElement as HTMLElement).dataset.action
+const chip = () => [...document.querySelectorAll('button[aria-pressed=true]')].find((b) => b.textContent === 'research.mode') as HTMLButtonElement | undefined
+
+describe('the + menu of the chat composer', () => {
+  it('holds the tools at the left; the controls row has only + and send', () => {
+    const host = draw()
+    const buttons = [...host.querySelectorAll('.sai-composer__controls button')].map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual(['input.tools', 'input.send'])
+    act(() => plus().click())
+    expect([...document.querySelectorAll('[role=menu] button')].map((b) => b.textContent)).toEqual(['attachments.add', 'research.mode', 'research.history'])
+  })
+
+  it('works with the keyboard alone: open, move, pick research mode, and Escape gives the focus back to +', () => {
+    draw()
+    act(() => plus().focus())
+    key('ArrowDown')
+    expect(focused()).toBe('file')
+    key('ArrowDown')
+    expect(focused()).toBe('research')
+    expect(document.activeElement!.getAttribute('aria-checked')).toBe('false')
+    // Enter on a native button is a click.
+    act(() => (document.activeElement as HTMLElement).click())
+    expect(document.querySelector('[role=menu]')).toBeNull()
+    expect(document.activeElement).toBe(plus())
+    expect(chip()).toBeTruthy()
+
+    key('ArrowDown')
+    key('ArrowDown')
+    expect(document.activeElement!.getAttribute('aria-checked')).toBe('true')
+    key('Escape')
+    expect(document.querySelector('[role=menu]')).toBeNull()
+    expect(document.activeElement).toBe(plus())
+  })
+
+  it('shows the research mark while on; pressing the mark turns research off', () => {
+    draw()
+    expect(chip()).toBeUndefined()
+    act(() => plus().click())
+    act(() => document.querySelector<HTMLElement>('[data-action=research]')!.click())
+    act(() => chip()!.click())
+    expect(chip()).toBeUndefined()
+    // The mark is gone; the focus goes to the text box, not to the page.
+    expect(document.activeElement?.tagName).toBe('TEXTAREA')
+  })
+
+  it('新增檔案或相片 opens the file picker; 研究紀錄 opens the history panel', () => {
+    const host = draw()
+    const pick = vi.spyOn(host.querySelector<HTMLInputElement>('input[type=file]')!, 'click').mockImplementation(() => undefined)
+    act(() => plus().click())
+    act(() => document.querySelector<HTMLElement>('[data-action=file]')!.click())
+    expect(pick).toHaveBeenCalledTimes(1)
+    act(() => plus().click())
+    act(() => document.querySelector<HTMLElement>('[data-action=history]')!.click())
+    expect(document.querySelector('[role=dialog][aria-label="research.history"]')).toBeTruthy()
+  })
+})

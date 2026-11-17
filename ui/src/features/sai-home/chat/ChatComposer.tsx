@@ -1,18 +1,19 @@
-import { ArrowUp, Paperclip } from 'lucide-react'
-import { ResearchLive, ResearchSwitch } from '../../home/ResearchPanel'
+import { ArrowUp, FlaskConical, History, Paperclip, Plus } from 'lucide-react'
+import { ResearchChip, ResearchHistory, ResearchLive, useResearch } from '../../home/ResearchPanel'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from '../../../components/IconButton'
+import { Menu, type MenuItem } from '../../../components/Menu'
 import { Textarea } from '../../../components/Textarea'
-import { Tooltip } from '../../../components/Tooltip'
 import { AttachmentTray } from '../../home/attachments/AttachmentTray'
 import { ACCEPT } from '../../home/attachments/model'
 import { useAttachments } from '../../home/attachments/useAttachments'
 
 /**
- * The sticky composer inside the V4 chat panel. ResearchSwitch and ResearchLive
- * need ResearchProvider above (SaiHomeNext). Home uses HomeComposer instead.
- * Attachments stay here so the paperclip and consent tray are not lost.
+ * The sticky composer inside the V4 chat panel. The + menu at the left holds
+ * the tools (add a file, research mode, research history), so the right side
+ * keeps only send and a new tool has a place. The research parts need
+ * ResearchProvider above (SaiHomeNext).
  */
 
 /** Auto-grow bounds. Beyond MAX the textarea scrolls internally rather than
@@ -62,6 +63,8 @@ export function ChatComposer({
   const att = useAttachments()
   const fileRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
+  const research = useResearch()
+  const [historyOpen, setHistoryOpen] = useState(false)
   const canSend = !disabled && !att?.busy && Boolean(value.trim() || att?.ids.length)
 
   useLayoutEffect(() => {
@@ -121,6 +124,17 @@ export function ChatComposer({
     [send, softKeyboard],
   )
 
+  const tools: MenuItem[] = [
+    ...(att ? [{ key: 'file', label: t('attachments.add'), icon: <Paperclip size={15} strokeWidth={1.8} aria-hidden />,
+      disabled, onSelect: () => fileRef.current?.click() }] : []),
+    ...(research ? [
+      { key: 'research', label: t('research.mode'), icon: <FlaskConical size={15} strokeWidth={1.8} aria-hidden />,
+        checked: research.armed, disabled, onSelect: () => research.setArmed(!research.armed) },
+      { key: 'history', label: t('research.history'), icon: <History size={15} strokeWidth={1.8} aria-hidden />,
+        onSelect: () => setHistoryOpen(true) },
+    ] : []),
+  ]
+
   return (
     <div className={`sai-composer sai-composer--${variant}${dragging ? ' is-dragging' : ''}`} {...dropHandlers}>
       <ResearchLive />
@@ -148,37 +162,36 @@ export function ChatComposer({
           aria-label={t('input.placeholder')}
         />
         <div className="sai-composer__controls">
-          <span className="sai-composer__hint">{t(softKeyboard ? 'input.touchHint' : 'input.keyboardHint')}</span>
           <div className="sai-composer__tools">
-        {att && (
-          <>
-            {/* The browser's file picker has no shared control: this input is never seen, the paperclip opens it. */}
-            <input
-              ref={fileRef}
-              className="sai-att__file"
-              type="file"
-              multiple
-              accept={ACCEPT}
-              tabIndex={-1}
-              aria-hidden
-              onChange={(e) => {
-                att.addFiles(Array.from(e.target.files ?? []))
-                e.target.value = '' // the same file can be chosen again
-              }}
-            />
-            <Tooltip label={t('attachments.addHint')}>
-              <IconButton onClick={() => fileRef.current?.click()} disabled={disabled} label={t('attachments.add')}>
-                <Paperclip size={15} strokeWidth={1.8} aria-hidden />
-              </IconButton>
-            </Tooltip>
-          </>
-        )}
-        <ResearchSwitch disabled={disabled} />
-        <IconButton variant="primary" onClick={send} disabled={!canSend} label={att?.busy ? t('attachments.waitUpload') : t('input.send')}>
-          <ArrowUp size={18} strokeWidth={1.8} aria-hidden />
-        </IconButton>
+            {att && (
+              // The browser's file picker has no shared control: this input is never seen, the + menu opens it.
+              <input
+                ref={fileRef}
+                className="sai-att__file"
+                type="file"
+                multiple
+                accept={ACCEPT}
+                tabIndex={-1}
+                aria-hidden
+                onChange={(e) => {
+                  att.addFiles(Array.from(e.target.files ?? []))
+                  e.target.value = '' // the same file can be chosen again
+                }}
+              />
+            )}
+            {tools.length > 0 && (
+              <Menu icon label={t('input.tools')} items={tools} testId="composer-plus">
+                <Plus size={18} strokeWidth={1.8} aria-hidden />
+              </Menu>
+            )}
+            <ResearchChip disabled={disabled} onOff={() => ref.current?.focus()} />
           </div>
+          <span className="sai-composer__hint">{t(softKeyboard ? 'input.touchHint' : 'input.keyboardHint')}</span>
+          <IconButton variant="primary" onClick={send} disabled={!canSend} label={att?.busy ? t('attachments.waitUpload') : t('input.send')}>
+            <ArrowUp size={18} strokeWidth={1.8} aria-hidden />
+          </IconButton>
         </div>
+        {historyOpen && <ResearchHistory onClose={() => setHistoryOpen(false)} />}
       </div>
     </div>
   )

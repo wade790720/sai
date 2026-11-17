@@ -23,6 +23,7 @@
   "input": {
     "placeholder": "問 Sai…",
     "send": "送出",
+    "tools": "加入檔案和工具",
     "rejected": "Sai 拒絕了這次請求。請確認訊息後再試一次",
     "sending": "傳送中，等待執行紀錄…",
     "keyboardHint": "Enter 送出 · Shift + Enter 換行",
@@ -239,8 +240,7 @@
     }
   },
   "attachments": {
-    "add": "附加檔案",
-    "addHint": "附加檔案（圖片、PDF、TXT、MD；也可拖放或貼上）",
+    "add": "新增檔案或相片",
     "defaultPrompt": "幫我看看這份附件",
     "waitUpload": "等附件上傳完成",
     "listLabel": "{{count}} 個附件",

@@ -1501,19 +1501,6 @@
 }
 
 /* LIVING-004B — minimal Research UI */
-.sai-research__tools {
-  position: relative;
-  display: inline-flex;
-  gap: var(--sai-space-4);
-}
-
-.sai-research__tools {
-  position: relative;
-  display: inline-flex;
-  gap: var(--sai-space-4);
-  align-items: center;
-}
-
 /* LIVING-004B.1: the banner sits above the input, like the attachment tray. */
 .sai-composer:has(> .sai-research__live) {
   flex-direction: column;
@@ -1545,7 +1532,7 @@
   position: absolute;
   z-index: 30;
   bottom: calc(100% + 8px);
-  right: 0;
+  left: 0;
   width: min(300px, 80vw);
   max-height: 60vh;
   overflow: auto;
@@ -1584,7 +1571,7 @@
   position: absolute;
   z-index: 29;
   bottom: calc(100% + 8px);
-  right: 0;
+  left: 0;
   width: min(300px, 80vw);
   padding: var(--sai-space-8) var(--sai-space-10);
   border: 1px solid var(--sai-hairline);
@@ -1678,8 +1665,4 @@
    composer — anchored to the tools row they covered the text box and ate its clicks. */
 .sai-composer__inner {
   position: relative;
-}
-
-.sai-composer__inner .sai-research__tools {
-  position: static;
 }

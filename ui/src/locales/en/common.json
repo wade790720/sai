@@ -183,6 +183,7 @@
     "quiet": "Quiet link",
     "plain": "Plain link",
     "iconOnly": "Icon only",
+    "toggleItem": "Icons and an on/off item",
     "withIcon": "With icon",
     "bare": "Inside a box",
     "send": "Send",
