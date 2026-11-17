@@ -22,6 +22,7 @@ export function ThreadList({ conv }: { conv: Conversation }) {
   // Enter or Escape unmounts the input; a blur that follows must not act a second time.
   const settled = useRef(false)
   const cancel = useRef<HTMLButtonElement>(null)
+  const newButton = useRef<HTMLButtonElement>(null)
   const groups = useMemo(() => groupThreads(filterThreads(conv.threads, query)), [conv.threads, query])
 
   const finishRename = (save: boolean) => {
@@ -44,13 +45,15 @@ export function ThreadList({ conv }: { conv: Conversation }) {
     // The runtime keeps a deleted chat's highlights (marked "source deleted"); say so, then re-read them.
     const kept = highlights.items.filter((e) => e.anchor?.kind === 'chat' && e.anchor.thread_id === id).length
     if (!(await conv.removeThread(id))) return
+    // The deleted row's 「⋯」 is gone with it; a keyboard user keeps a place in the list.
+    newButton.current?.focus()
     toast(kept ? t('list.deletedKeepsHighlights', { count: kept }) : t('list.deleted'))
     if (kept) void highlights.refresh()
   }
 
   return (
     <aside className="sn-chat-list" aria-label={t('list.label')}>
-      <Button onClick={conv.startNewThread}>
+      <Button ref={newButton} onClick={conv.startNewThread}>
         <Plus size={15} strokeWidth={1.8} aria-hidden />
         {t('list.new')}
       </Button>
@@ -75,7 +78,6 @@ export function ThreadList({ conv }: { conv: Conversation }) {
                 return (
                   <Input
                     key={th.id}
-                    className="sn-chat-rename"
                     autoFocus
                     value={renaming.title}
                     aria-label={t('list.rename')}

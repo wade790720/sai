@@ -103,7 +103,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
       {/* Amber and first: the person's own highlights are the most prominent thing (plan §1). */}
       {highlights.length > 0 && (
         <div className="sn-chat-used-row">
-          <Button variant="text" aria-expanded={open === 'highlights'} onClick={() => toggle('highlights')}>
+          <Button variant="text" className="is-hl" aria-expanded={open === 'highlights'} onClick={() => toggle('highlights')}>
             <i className="sn-chat-used-mark is-hl" aria-hidden />
             {t('used.highlights', { count: highlights.length })}
           </Button>
@@ -152,7 +152,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
       )}
       {reads.length > 0 && (
         <div className="sn-chat-used-row">
-          <Button variant="text" aria-expanded={open === 'web'} onClick={() => toggle('web')}>
+          <Button variant="text" className="is-web" aria-expanded={open === 'web'} onClick={() => toggle('web')}>
             <i className="sn-chat-used-mark is-web" aria-hidden />
             {readOk ? t('used.web', { count: readOk }) : t('used.webFailed', { count: reads.length })}
           </Button>
@@ -182,7 +182,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
       )}
       {skills.length > 0 && (
         <div className="sn-chat-used-row" style={{ ['--cs' as string]: PALETTES[readTheme()].skills }}>
-          <Button variant="text" aria-expanded={open === 'skills'} onClick={() => toggle('skills')}>
+          <Button variant="text" className="is-skill" aria-expanded={open === 'skills'} onClick={() => toggle('skills')}>
             <i className="sn-chat-used-mark is-skill" aria-hidden />
             {t('used.skill', { count: skills.length, names: skills.map((s) => s.name).join(', ') })}
           </Button>

@@ -1,8 +1,8 @@
 /**
  * @vitest-environment happy-dom
  *
- * Deleting a conversation asks first in a blocking dialog: the safe answer has the focus, Escape keeps the
- * conversation, and only 刪除 inside the dialog removes it.
+ * Deleting a conversation asks first in a blocking dialog: the safe answer has the focus; Escape, ✕ and the
+ * backdrop keep the conversation; only 刪除 inside the dialog removes it, and the focus never falls to the page.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -58,6 +58,20 @@ describe('deleting a conversation', () => {
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     expect(document.querySelector('[role=dialog]')).toBeNull()
     expect(removeThread).not.toHaveBeenCalled()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('list.more')
+  })
+
+  it('✕ and a press on the backdrop close it without deleting', () => {
+    const removeThread = vi.fn(async () => true)
+    draw(removeThread)
+    askDelete()
+    act(() => document.querySelector<HTMLElement>('[role=dialog] .sai-dialog-shell__header button')!.click())
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+    askDelete()
+    const backdrop = document.querySelector('.sai-dialog-shell__backdrop')!
+    act(() => { backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })) })
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+    expect(removeThread).not.toHaveBeenCalled()
   })
 
   it('removes it only from the danger button in the dialog', async () => {
@@ -69,5 +83,7 @@ describe('deleting a conversation', () => {
     await act(async () => danger.click())
     expect(removeThread).toHaveBeenCalledWith('t1')
     expect(document.querySelector('[role=dialog]')).toBeNull()
+    // The deleted row's 「⋯」 is gone; the focus goes to 新對話, not to the page.
+    expect(document.activeElement?.textContent).toBe('list.new')
   })
 })

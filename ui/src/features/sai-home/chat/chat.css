@@ -90,6 +90,11 @@
 .sn-chat-used-mark.is-web { background: var(--sai-text-secondary); }
 .sn-chat-used-mark.is-hl { background: var(--sai-amber); }
 .sn-chat-used-mark.is-skill { background: var(--cs); }
+/* The line keeps the colour of what it used: the person's highlights amber, a skill its own colour, the web secondary. */
+.sn-chat-used-row .d-btn.is-hl, .sn-chat-used-row .d-btn.is-hl:hover { color: var(--sai-amber); }
+.sn-chat-used-row .d-btn.is-skill, .sn-chat-used-row .d-btn.is-skill:hover { color: var(--cs); }
+.sn-chat-used-row .d-btn.is-web { color: var(--sai-text-secondary); }
+.sn-chat-used-list.is-hl .d-link { font-style: italic; color: var(--sai-amber-pale); }
 .sn-chat-used-note { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; color: var(--sai-text-secondary); }
 .sn-chat-used-note i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; }
 .sn-chat-used-list {

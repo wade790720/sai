@@ -1364,29 +1364,6 @@
   color: var(--sai-muted);
 }
 
-.sai-code__copy {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-5);
-  padding: var(--sai-space-3) var(--sai-space-8);
-  border: none;
-  border-radius: var(--sai-radius-6);
-  background: transparent;
-  color: var(--sai-muted);
-  font-family: var(--sai-font);
-  font-size: var(--sai-fs-meta);
-  cursor: pointer;
-  transition:
-    color var(--sai-dur-fast) var(--sai-ease),
-    background var(--sai-dur-fast) var(--sai-ease);
-}
-
-.sai-code__copy:hover,
-.sai-code__copy:focus-visible {
-  color: var(--sai-text);
-  background: rgb(var(--sai-white-rgb) / 0.06);
-}
-
 .sai-code__body {
   margin: 0;
   padding: var(--sai-space-11) var(--sai-space-12);
