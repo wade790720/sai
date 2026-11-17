@@ -10,9 +10,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
 import type { LibraryCitedBy, LibraryJob, LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
+import { useCollectionImport } from '../../sai-home/collection/useCollectionImport'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
 import { UNPLACED_KEY, routeKey, type LibraryRoute } from './model'
-import type { LibraryStore } from './useLibraryData'
+import { LIBRARY_IMPORT, type LibraryStore } from './useLibraryData'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -157,7 +158,7 @@ function stub(calls: Call[], opts: { excluded?: string[]; essence?: EssenceResul
   }))
 }
 
-function store(over: Partial<LibraryStore> = {}): LibraryStore {
+function store(over: Partial<LibraryStore> = {}): Omit<LibraryStore, 'imports'> {
   return {
     tree, sources, proposals: [], essences: new Map(), failed: false,
     refresh: vi.fn(), setProposals: vi.fn(), setEssence: vi.fn(), notePage: vi.fn(),
@@ -175,14 +176,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function draw(route: Partial<LibraryRoute>, lib: LibraryStore, onAsk = vi.fn(), onOpenAnswer = vi.fn()) {
-  const ctx: LibraryContext = { lib, atlas: new Set([REGION.id]), onAsk, onOpenAnswer }
+/** The store's import state is a real hook, as in useLibraryData. */
+function Host({ lib, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { lib: Omit<LibraryStore, 'imports'>; ctx: Omit<LibraryContext, 'lib'> }) {
+  const imports = useCollectionImport(LIBRARY_IMPORT)
+  return <LibraryHost {...rest} ctx={{ ...rest.ctx, lib: { ...lib, imports } }} />
+}
+
+async function draw(route: Partial<LibraryRoute>, lib: Omit<LibraryStore, 'imports'>, onAsk = vi.fn(), onOpenAnswer = vi.fn()) {
+  const ctx: Omit<LibraryContext, 'lib'> = { atlas: new Set([REGION.id]), onAsk, onOpenAnswer }
   host = document.createElement('div')
   document.body.appendChild(host)
   const shell = document.createElement('div')
   document.body.appendChild(shell)
   root = createRoot(shell)
-  await act(async () => { root?.render(<LibraryHost host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} ctx={ctx} onDrawn={() => undefined} />) })
+  await act(async () => { root?.render(<Host host={host!} route={{ view: 'lib', shelf: null, source: null, domain: null, ...route }} lib={lib} ctx={ctx} onDrawn={() => undefined} />) })
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
   return host
 }
@@ -234,7 +241,10 @@ describe('library home', () => {
     stub([])
     const el = await draw({}, store({ tree: { regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: [] }))
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('0 份來源0 個區域0 份未歸屬0 次被回答引用')
-    expect(el.querySelector('[data-testid="v85-lib-empty"]')?.textContent).toContain('「資料夾」匯入來源')
+    const empty = el.querySelector('[data-testid="v85-lib-empty"]')
+    expect(empty?.textContent).toContain('按「匯入檔案」，或把檔案拖進這一頁。')
+    expect(empty?.textContent).not.toContain('資料夾')
+    expect(empty?.querySelector('button[data-testid="v85-lib-import"]')?.textContent).toBe('匯入檔案')
     expect(el.querySelector('[data-testid="v85-lib-region"], [data-testid="v85-lib-unplaced"], #libq')).toBeNull()
   })
 
@@ -283,6 +293,168 @@ describe('library home', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 260)) })
     expect(calls.some((c) => c.url.includes('/v1/library/sources?q=Workspace'))).toBe(true)
     expect(el.querySelector('[data-testid="v85-lib-search-meta"]')?.textContent).toBe('找到 1 份 · 已用同義詞擴展搜尋：Workspace → 工作區')
+  })
+})
+
+describe('importing files on the library home', () => {
+  type Upload = { path: string; collection: string }
+  /** The runtime's collection intake, MOCK: what each uploaded name answers, then the inventory of what was kept. */
+  function intake(calls: Call[], uploads: Upload[], answer: (path: string) => { status: number; code?: string; item?: Record<string, unknown> }) {
+    const fallback = globalThis.fetch
+    const kept: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const headers = (init?.headers ?? {}) as Record<string, string>
+      if (url.endsWith('/v1/collections') && init?.method === 'POST') {
+        calls.push({ method: 'POST', url, body: JSON.parse(String(init.body)) })
+        return json({ collection: { id: 'col_1', items: [], status: 'OPEN' } }, 201)
+      }
+      if (url.endsWith('/v1/attachments')) {
+        const path = decodeURIComponent(headers['X-Sai-Path'])
+        uploads.push({ path, collection: headers['X-Sai-Collection'] })
+        const a = answer(path)
+        if (a.status >= 400) return json({ ok: false, error: a.code }, a.status)
+        kept.push({ path, original_path: path, folder: '', kind: 'txt', ...a.item })
+        return json({ ok: true }, 201)
+      }
+      if (url.endsWith('/v1/collections/col_1/inventory')) {
+        calls.push({ method: 'POST', url, body: null })
+        if (!kept.length) return json({ ok: false, error: 'collection_empty' }, 400)
+        return json({ collection: { id: 'col_1', status: 'INVENTORIED', items: kept, summary: null } })
+      }
+      return fallback(input, init)
+    }))
+  }
+  const file = (name: string) => new File(['內容'], name, { type: 'text/plain' })
+  const pick = async (el: HTMLElement, files: File[]) => {
+    const input = el.querySelector<HTMLInputElement>('[data-testid="v85-lib-import-input"]')!
+    Object.defineProperty(input, 'files', { value: files, configurable: true })
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+  }
+  /** Waits until the live region says something that `done` accepts. */
+  const settled = async (el: HTMLElement, done = (text: string) => text.startsWith('匯入完成')) => {
+    const status = () => el.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent ?? ''
+    for (let i = 0; i < 100 && !done(status()); i++) {
+      await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
+    }
+    return el.querySelector('[data-testid="v85-lib-import-report"]')!
+  }
+  const summary = (report: Element) => report.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent
+  const rows = (report: Element) => [...report.querySelectorAll('li')].map((li) => [li.getAttribute('data-outcome'), li.textContent])
+
+  it('imports picked files into one collection, says how each went, without refining or organising', async () => {
+    const calls: Call[] = []
+    const uploads: Upload[] = []
+    stub(calls)
+    intake(calls, uploads, (path) => (
+      path === 'big.pdf' ? { status: 413, code: 'file_too_large' }
+        : path === 'tool.exe' ? { status: 201, item: { status: 'UNSUPPORTED', reason: 'type_unsupported' } }
+          : path === 'again.md' ? { status: 201, item: { status: 'STAGED', run_id: 'col_1-0001', same_bytes_as: 'source.ingest.old' } }
+            : { status: 201, item: { status: 'STAGED', run_id: 'col_1-0000' } }))
+    const el = await draw({}, store())
+    expect(el.querySelector('.limport-bar [data-testid="v85-lib-import"]')?.textContent).toBe('匯入檔案')
+    await pick(el, [file('note.txt'), file('again.md'), file('tool.exe'), file('big.pdf')])
+    const report = await settled(el)
+    expect(new Set(uploads.map((u) => u.collection))).toEqual(new Set(['col_1']))
+    expect(uploads.map((u) => u.path).sort()).toEqual(['again.md', 'big.pdf', 'note.txt', 'tool.exe'])
+    expect(summary(report)).toBe('匯入完成：新增 1 份原件，1 份已在檔案庫，2 份沒有匯入。')
+    // Upload order across the parallel workers is not fixed, so compare as a set.
+    expect(new Set(rows(report).map((r) => r.join('|')))).toEqual(new Set([
+      'too_large|big.pdf 檔案太大。一份最多 20 MB。請分成較小的檔案再匯入。',
+      'added|note.txt 已放進檔案庫，在「未歸屬」。 打開',
+      'duplicate|again.md 已經在檔案庫。沒有再存一份。',
+      'unsupported|tool.exe 格式不支援。可以匯入 PDF、Markdown、HTML、純文字檔和 zip。',
+    ]))
+    // Originals only: the batch is never released, confirmed or activated, and nothing is refined or organised.
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.replace(/^.*\/v1\//, ''))).toEqual(['collections', 'collections/col_1/inventory'])
+  })
+
+  it('says why when every file failed, and when the runtime does not answer', async () => {
+    stub([])
+    intake([], [], () => ({ status: 413, code: 'file_too_large' }))
+    let el = await draw({}, store())
+    await pick(el, [file('big.pdf')])
+    let report = await settled(el)
+    expect(summary(report)).toBe('匯入完成：新增 0 份原件，0 份已在檔案庫，1 份沒有匯入。')
+    expect(rows(report)).toEqual([['too_large', 'big.pdf 檔案太大。一份最多 20 MB。請分成較小的檔案再匯入。']])
+    act(() => root?.unmount()); host?.remove()
+    stub([])
+    el = await draw({}, store())
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    await pick(el, [file('note.txt')])
+    report = await settled(el, (text) => text.startsWith('執行環境'))
+    expect(summary(report)).toBe('執行環境沒有回應。請確認 Sai 正在執行，再匯入一次。')
+  })
+
+  it('takes files dropped on the page, also from the empty state', async () => {
+    const uploads: Upload[] = []
+    stub([])
+    intake([], uploads, () => ({ status: 201, item: { status: 'STAGED', run_id: 'col_1-0000' } }))
+    const el = await draw({}, store({ tree: { regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: [] }))
+    const home = el.querySelector<HTMLElement>('[data-testid="v85-lib-home"]')!
+    const drag = (type: string) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(ev, 'dataTransfer', { value: { types: ['Files'], items: [], files: [file('drop.txt')] } })
+      return ev
+    }
+    const over = drag('dragover')
+    await act(async () => { home.dispatchEvent(over) })
+    expect(over.defaultPrevented).toBe(true)
+    expect(home.classList.contains('ldrop')).toBe(true)
+    await act(async () => { home.dispatchEvent(drag('drop')) })
+    const report = await settled(el)
+    expect(home.classList.contains('ldrop')).toBe(false)
+    expect(uploads.map((u) => u.path)).toEqual(['drop.txt'])
+    expect(rows(report)).toEqual([['added', 'drop.txt 已放進檔案庫，在「未歸屬」。 打開']])
+  })
+
+  it('makes each batch its own originals, reads the rows in the live region, and links a new original to its page', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    intake(calls, [], (path) => (path === 'big.pdf' ? { status: 413, code: 'file_too_large' } : { status: 201, item: { status: 'STAGED', run_id: 'col_1-0000' } }))
+    const el = await draw({}, store())
+    await pick(el, [file('notes.txt'), file('big.pdf')])
+    const report = await settled(el)
+    // The runtime makes a loose file of this batch a new original, never a version of an earlier file by name.
+    expect(calls.find((c) => c.url.endsWith('/v1/collections'))?.body).toEqual({ name: '', loose_is_new: true })
+    // One polite live region holds the summary and every row, so a failure's reason is read with it.
+    const live = report.querySelector('[role="status"]')!
+    expect(live.querySelector('[data-testid="v85-lib-import-summary"]')).toBeTruthy()
+    expect(live.querySelector('li[data-outcome="too_large"]')?.textContent).toContain('檔案太大')
+    // 打開 goes to the new original's page, where 刪除 is.
+    expect(live.querySelector('li[data-outcome="added"] [data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.col_1-0000')
+  })
+
+  it('says so when a drop comes while a batch runs, or the drop cannot be read', async () => {
+    stub([])
+    let release = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    const fallback = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/v1/collections')) { await gate; return json({ collection: { id: 'col_1', items: [], status: 'OPEN' } }, 201) }
+      return fallback(input, init)
+    }))
+    const el = await draw({}, store())
+    const home = el.querySelector<HTMLElement>('[data-testid="v85-lib-home"]')!
+    const drop = (items: unknown[]) => {
+      const ev = new Event('drop', { bubbles: true, cancelable: true })
+      Object.defineProperty(ev, 'dataTransfer', { value: { types: ['Files'], items, files: [file('drop.txt')] } })
+      return ev
+    }
+    await pick(el, [file('a.txt')])
+    await act(async () => { home.dispatchEvent(drop([])) })
+    const note = () => el.querySelector('[data-testid="v85-lib-import-drop-note"]')?.textContent
+    expect(note()).toBe('上一批還在匯入。等它完成，再把檔案拖進來。')
+    release()
+    act(() => root?.unmount()); host?.remove()
+    stub([])
+    const el2 = await draw({}, store())
+    const home2 = el2.querySelector<HTMLElement>('[data-testid="v85-lib-home"]')!
+    // A folder entry the browser cannot read.
+    const broken = { webkitGetAsEntry: () => ({ isFile: true, fullPath: '/x.txt', file: (_ok: unknown, fail: (e: Error) => void) => fail(new Error('NotReadableError')) }) }
+    await act(async () => { home2.dispatchEvent(drop([broken])) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)) })
+    expect(el2.querySelector('[data-testid="v85-lib-import-drop-note"]')?.textContent).toBe('讀不到拖進來的檔案。請改按「匯入檔案」選擇檔案。')
   })
 })
 

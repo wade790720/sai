@@ -36,8 +36,11 @@ export type CollectionImport = {
   close: () => void
 }
 
-/** Upload one collection, inventory it; Knowledge shelves on confirm (with optional growth grant). */
-export function useCollectionImport(): CollectionImport {
+/**
+ * Upload one collection, inventory it; Knowledge shelves on confirm (with optional growth grant).
+ * `looseIsNew`: a loose file in a batch is a new original even when an earlier file had its name.
+ */
+export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boolean } = {}): CollectionImport {
   const [phase, setPhase] = useState<Phase>('idle')
   const [done, setDone] = useState(0)
   const [total, setTotal] = useState(0)
@@ -57,7 +60,7 @@ export function useCollectionImport(): CollectionImport {
     const name = files[0].path.includes('/') ? files[0].path.split('/')[0] : ''
     void (async () => {
       try {
-        const created = await runtimeCreateCollection(name)
+        const created = await runtimeCreateCollection(name, looseIsNew)
         let next = 0
         const worker = async () => {
           while (next < files.length && !ctl.signal.aborted) {
@@ -84,7 +87,7 @@ export function useCollectionImport(): CollectionImport {
         setPhase('failed')
       }
     })()
-  }, [])
+  }, [looseIsNew])
 
   const run = useCallback((busy: Phase, fn: () => Promise<Collection>) => {
     setPhase(busy)

@@ -192,6 +192,13 @@ def identity_key(uploaded_path: str) -> str:
     return f"path:{uploaded_path.lower()}"
 
 
+def _identity_path(collection_id: str, uploaded: str, entry: Optional[dict[str, Any]]) -> str:
+    """A loose file (no folder, not from a zip) in a `loose_is_new` collection is its own
+    original: its identity is scoped to its collection, so a later file with the same bare
+    name is a new original, not a revision. A folder or zip path keeps LIB-IDEAL-002."""
+    return f"{collection_id}/{uploaded}" if (entry or {}).get("loose") else uploaded
+
+
 class CollectionService:
     def __init__(self, *, persist: bool = False, root: Optional[Path] = None,
                  staging_root: Optional[Path] = None) -> None:
@@ -300,10 +307,10 @@ class CollectionService:
                     raise
                 time.sleep(wait)
 
-    def create(self, workspace_id: str, name: str = "") -> dict[str, Any]:
+    def create(self, workspace_id: str, name: str = "", *, loose_is_new: bool = False) -> dict[str, Any]:
         state = {"id": f"col_{secrets.token_hex(10)}", "workspace_id": workspace_id,
                  "name": str(name or "")[:120], "created_at": _now(), "status": OPEN,
-                 "files": {}, "items": [], "summary": None}
+                 "files": {}, "items": [], "summary": None, **({"loose_is_new": True} if loose_is_new else {})}
         with self._lock:
             self._save(state)
         return self.view(state)
@@ -333,6 +340,7 @@ class CollectionService:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
             if len(state["files"]) >= MAX_FILES:
                 raise CollectionError(413, "collection_too_many_files", f"a collection holds at most {MAX_FILES} files")
+            loose = bool(state.get("loose_is_new")) and "/" not in path
         ext = _ext(path)
         if ext not in DOC_TYPES and ext not in IMAGE_EXT and ext != ZIP_EXT:
             stream(lambda _chunk: None)  # read and drop: the inventory only needs the name
@@ -344,7 +352,8 @@ class CollectionService:
             entries = self._expand_zip(self.blobs.blob_path(sha), posixpath.dirname(path))
             self._record(collection_id, workspace_id, entries)
             return {"path": path, "archive": True, "files": len(entries)}
-        return self._record(collection_id, workspace_id, {path: {"sha": sha, "size": size}})[path] | {"path": path}
+        entry = {"sha": sha, "size": size, **({"loose": True} if loose else {})}
+        return self._record(collection_id, workspace_id, {path: entry})[path] | {"path": path}
 
     def _add_instagram(self, collection_id: str, workspace_id: str, path: str,
                        stream: Callable[[Callable[[bytes], None]], int]) -> dict[str, Any]:
@@ -588,7 +597,8 @@ class CollectionService:
                     number = int(item.get("revision") or 1)
                     revisions.append((number, at, item["run_id"], {
                         "run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
-                        "revision": number, "path": uploaded, "sha": sha,
+                        "revision": number, "path": _identity_path(str(state.get("id") or ""), uploaded, files.get(uploaded)),
+                        "sha": sha,
                         "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
         prior: dict[str, dict[str, Any]] = {}
         for _at, sha, copy in sorted(found, key=lambda row: row[0]):
@@ -622,7 +632,7 @@ class CollectionService:
         # LIB-IDEAL-002: the same uploaded path with other bytes is a new revision. It is
         # the same witness, so it keeps the chain's independence key. Earlier versions
         # stay staged as they were, so a citation of one still resolves to it.
-        uploaded = str((files.get(path) or {}).get("original_path") or path)
+        uploaded = _identity_path(collection_id, str((files.get(path) or {}).get("original_path") or path), files.get(path))
         earlier = (prior or {}).get(identity_key(uploaded))
         if earlier is not None and not earlier.get("independence_key"):
             earlier = None

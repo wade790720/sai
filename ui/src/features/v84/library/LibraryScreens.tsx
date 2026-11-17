@@ -31,6 +31,7 @@ import {
   quoteLocator, reasonKey, searchQuery, sourcesWithoutSuggestion,
   type LibraryCitedBy, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
 } from '../../sai-home/knowledge/library/model'
+import { useLibraryImport } from './LibraryImport'
 import { OriginalBody } from './OriginalMarkdown'
 import {
   ESSENCE_TAG, EVIDENCE, UNPLACED_KEY, byFolder, essenceCallCeiling, essenceState, findPlace, inPlace, monthDay, needs, placeOf, recent,
@@ -291,6 +292,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   const [hits, setHits] = useState<{ sources: LibrarySource[]; search: LibrarySearchMeta | null } | 'failed' | null>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const root = useRef<HTMLDivElement>(null)
+  const imp = useLibraryImport(lib.imports)
 
   useEffect(() => {
     const id = window.setTimeout(() => setQ(searchQuery(query)), 200)
@@ -334,8 +336,10 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
   }
 
   return (
-    <div ref={root} data-testid="v85-lib-home">
+    <div ref={root} data-testid="v85-lib-home" className={imp.dragging ? 'ldrop' : undefined} {...imp.dropProps}>
       <Header />
+      {sources.length > 0 && <div className="limport-bar">{imp.button}<span className="lnone">{t('library.import.dropHint')}</span></div>}
+      {imp.report}
       <div className="libstats" data-testid="v85-lib-stats">
         <span><b>{all.sources}</b> {t('library.home.stat.sources', { count: all.sources })}</span>
         <span><b>{all.regions}</b> {t('library.home.stat.regions', { count: all.regions })}</span>
@@ -343,7 +347,7 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
         <span><b>{all.cited.toLocaleString(i18n.language)}</b> {t('library.home.stat.cited', { count: all.cited })}</span>
       </div>
       {sources.length === 0
-        ? <Card data-testid="v85-lib-empty"><EmptyState title={t('library.home.emptyTitle')}>{t('library.home.empty')}</EmptyState></Card>
+        ? <Card data-testid="v85-lib-empty"><EmptyState title={t('library.home.emptyTitle')} action={imp.button}>{t('library.home.empty')}</EmptyState></Card>
         : <>
           <div className="libsearch" data-n="libsearch">
             <Input id="libq" variant="search" icon={<Search size={16} aria-hidden="true" />} data-testid="v85-lib-search" placeholder={t('library.home.searchPlaceholder')} aria-label={t('library.search')} autoComplete="off" value={query}

@@ -228,8 +228,10 @@ export async function runtimeUploadAttachment(file: Blob, name: string, signal?:
 }
 
 /** INTAKE-COLLECTION-001: one collection (folder, zip or multi-file drop). Types in features/sai-home/collection/model. */
-export async function runtimeCreateCollection(name: string): Promise<Collection> {
-  return (await fetchJson<{ collection: Collection }>('/v1/collections', { method: 'POST', body: JSON.stringify({ name }) })).collection
+/** `looseIsNew`: a loose file (no folder, not from a zip) is its own original; it never versions an earlier file by name. */
+export async function runtimeCreateCollection(name: string, looseIsNew = false): Promise<Collection> {
+  const body = looseIsNew ? { name, loose_is_new: true } : { name }
+  return (await fetchJson<{ collection: Collection }>('/v1/collections', { method: 'POST', body: JSON.stringify(body) })).collection
 }
 
 /** One file of a collection, through the attachment upload path. `path` is its place inside the collection, never a disk path. */

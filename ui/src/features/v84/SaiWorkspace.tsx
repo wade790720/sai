@@ -50,6 +50,8 @@ const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
 /** Engine pages whose body is a React screen: the five Library screens, 關於你, the conversation and settings. */
 const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
+/** The engine pages drawn by the Library screens. */
+const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
@@ -150,6 +152,16 @@ function Frame() {
   // The engine reads the library synchronously (breadcrumb, ⌘ K, star map), so it reads the latest copy.
   const libRef = useRef<LibraryStore>(lib)
   libRef.current = lib
+  // A finished 「匯入檔案」 result belongs to that visit: leaving 檔案庫 clears it. A running batch keeps going.
+  // Left means another page on screen for a second: a data change remounts the engine, which draws today's page first.
+  useEffect(() => {
+    if (!page || LIBRARY_PAGES.has(page)) return
+    const timer = setTimeout(() => {
+      const imp = libRef.current.imports
+      if (imp.phase === 'ready' || imp.phase === 'failed') imp.close()
+    }, SEEN_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [page])
   // A new region, a moved source or a changed refined document restarts the map. Essence reads do not, because they leave both alone.
   const regionSig = regionSignature(lib.tree, lib.sources)
   const [libHost, setLibHost] = useState<HTMLElement | null>(null)
@@ -548,5 +560,6 @@ function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'
   const { openSource } = useHighlights()
   return <LibraryHost {...rest} ctx={{ ...ctx, onOpenAnswer: (threadId, messageId) => openSource({ thread_id: threadId, message_id: messageId }) }} />
 }
+
 
 export function SaiWorkspace() { return <ToastProvider><Frame /></ToastProvider> }

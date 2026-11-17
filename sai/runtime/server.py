@@ -1546,7 +1546,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             elif method != "POST":
                 self._json(404, {"ok": False, "error": "not_found"})
             elif parts == [""]:
-                self._json(201, {"ok": True, "collection": core.collections.create(core.workspace_id, str(data.get("name") or ""))})
+                self._json(201, {"ok": True, "collection": core.collections.create(
+                    core.workspace_id, str(data.get("name") or ""), loose_is_new=data.get("loose_is_new") is True)})
             elif len(parts) == 2 and parts[1] == "inventory":
                 self._json(200, {"ok": True, "collection": core.collections.inventory(parts[0], core.workspace_id)})
             elif len(parts) == 2 and parts[1] == "confirm":

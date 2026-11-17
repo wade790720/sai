@@ -153,3 +153,16 @@
 .v84r .lcrow:hover span{text-decoration:underline}
 .v84r .claim .d-textarea{display:block;width:100%;margin:var(--sai-space-6) 0 var(--sai-space-4)}
 .v84r .lload{display:grid;gap:var(--sai-space-8);max-width:420px}
+
+/* 「匯入檔案」: the button and a drop hint, the batch progress, then one line per file. */
+.v84r .limport-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-12);margin:var(--sai-space-12) 0 var(--sai-space-4)}
+.v84r .limport-bar .lnone{margin:0;font-size:var(--sai-fs-13)}
+.v84r .limport [role="status"]:not(:empty){margin:var(--sai-space-8) 0 var(--sai-space-4);font-size:var(--sai-fs-14);color:var(--t2)}
+.v84r .limport [role="status"] p{margin:0 0 var(--sai-space-4)}
+.v84r .limport progress{display:block;width:240px;accent-color:var(--accent)}
+.v84r .limport ul{list-style:none;margin:var(--sai-space-4) 0 var(--sai-space-12);padding:0;font-size:var(--sai-fs-13);color:var(--t2)}
+.v84r .limport li{margin:0 0 var(--sai-space-4)}
+.v84r .limport li.lerr{font-size:var(--sai-fs-13);margin:0 0 var(--sai-space-4)}
+.v84r .limport li b{font-weight:500;color:var(--t1);margin-right:var(--sai-space-6)}
+/* A file dragged over the Library home: the whole page is the drop target. */
+.v84r .ldrop{outline:2px dashed var(--accent);outline-offset:var(--sai-space-8);border-radius:var(--sai-radius-12)}

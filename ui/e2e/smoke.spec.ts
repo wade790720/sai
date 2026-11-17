@@ -44,9 +44,26 @@ test('送出一則對話並看到回答', async ({ page }) => {
   await expect(crumbs(page).getByRole('button', { name: '對話' })).toBeVisible()
 })
 
-test.fixme('匯入一份檔案並在檔案庫看到它', async () => {
-  // The interface has no entry that imports a file into 檔案庫 (only the first-run Instagram zip,
-  // Google Drive and chat attachments). Write this flow when an import entry exists.
+test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
+  await open(page)
+  await side(page).getByRole('button', { name: '檔案庫' }).click()
+  const name = 'e2e 匯入的筆記'
+  const pickFile = async () => {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '匯入檔案', exact: true }).click()
+    await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from('這是 E2E 匯入的一份原件。\n第二行。') })
+  }
+  const report = page.getByTestId('v85-lib-import-report')
+  const unplaced = page.getByTestId('v85-lib-unplaced')
+  await pickFile()
+  await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+  // No reload: the new original is listed under 未歸屬.
+  await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
+  // The same file again is not a second original.
+  await pickFile()
+  await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 0 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+  await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已經在檔案庫。沒有再存一份。`)
+  await expect(unplaced.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(1)
 })
 
 test('提煉一份原件', async ({ page }) => {
