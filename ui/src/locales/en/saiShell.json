@@ -660,6 +660,7 @@
     },
     "unplaced": "Unplaced",
     "noFolder": "No source folder",
+    "rowActions": "Actions for “{{title}}”",
     "move": {
       "menu": "Move to region…",
       "label": "Move “{{title}}” to a region",

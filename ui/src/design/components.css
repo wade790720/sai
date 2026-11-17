@@ -169,9 +169,14 @@
   background-color: var(--color-base-200);
 }
 
-/* Link: a quiet variant for secondary places; a link drawn on a <button> keeps the text's font. */
+/* Link: a quiet variant for secondary places; a link drawn on a <button> keeps the text's font.
+   daisyUI's link-hover underlines only on hover; a keyboard user gets the same underline with the focus ring. */
 .d-link {
   font: inherit;
+}
+
+.d-link-hover:focus-visible {
+  text-decoration-line: underline;
 }
 
 .sai-link-quiet {
@@ -182,7 +187,7 @@
   color: var(--color-base-content);
 }
 
-/* A heading or a name that is also a link: the text's own colour; daisyUI's link-hover underlines it on hover. */
+/* A heading or a name that is also a link: the text's own colour. */
 .sai-link-plain {
   color: inherit;
 }

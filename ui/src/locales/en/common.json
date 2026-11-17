@@ -197,6 +197,8 @@
     "rename": "Rename",
     "more": "More actions",
     "pin": "Pin",
+    "inText": "In a sentence",
+    "linkSentence": "The underline shows only on hover or keyboard focus.",
     "learnMore": "Learn more",
     "placeholder": "Type here",
     "search": "Search",

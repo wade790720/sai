@@ -21,8 +21,8 @@
 .v84r .lfolder .dom{margin:var(--sai-space-14) var(--sai-space-4) var(--sai-space-6);font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .lfolder .dom .n{color:var(--t3);margin-left:var(--sai-space-6)}
 /* The actions wrap under the row before the row gets narrower than its text can read; a grid `auto` column took its full width first and left the metadata one character per line. */
-.v84r .lrow-line{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
-.v84r .lrow-line .lrow{border-bottom:0;flex:1 1 18em;min-width:0}
+.v84r .lrow-line{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.v84r .lrow-line .lrow{border-bottom:0;flex:1 1 auto;min-width:0}
 .v84r .lrow-line .lacts{margin-left:auto;padding:var(--sai-space-4)}
 .v84r .lmove{display:inline-flex;align-items:center;gap:var(--sai-space-6);padding:0 var(--sai-space-4)}
 .v84r .lmove .sai-listbox{max-width:180px}

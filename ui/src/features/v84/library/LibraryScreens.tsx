@@ -2,15 +2,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ChevronDown, ChevronRight, Pencil, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Search } from 'lucide-react'
 import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
 import { Card } from '../../../components/Card'
 import { Checkbox } from '../../../components/Checkbox'
+import { Dialog } from '../../../components/Dialog'
 import { EmptyState } from '../../../components/EmptyState'
 import { IconButton } from '../../../components/IconButton'
 import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
+import { Menu, type MenuItem } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
 import { Select } from '../../../components/Select'
 import { Skeleton } from '../../../components/Skeleton'
@@ -146,12 +148,10 @@ function MoveToRegion({ source, regions, onMoved }: {
 type RefinedFlag = LibrarySource['refined']
 
 /** 「不需提煉」 on a source with no valid 提煉稿; 「取消「不需提煉」」 on one whose valid 提煉稿 is the source as it is. No model call. */
-function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: RefinedFlag; onDone?: () => void }) {
-  const { t } = useTranslation('saiShell')
+function useKeepAsIs(sourceId: string, refined: RefinedFlag, onDone?: () => void) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const valid = refined && !refined.stale
-  if (valid && !refined.as_is) return null
+  const valid = !!refined && !refined.stale
   const run = async () => {
     setBusy(true); setFailed(false)
     try {
@@ -164,12 +164,49 @@ function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: Re
       onDone?.()
     } catch { setFailed(true) } finally { setBusy(false) }
   }
+  return {
+    shown: !(valid && !refined.as_is), valid, busy, run,
+    label: valid ? 'library.src.undoKeepAsIs' : 'library.src.keepAsIs',
+    error: failed ? (valid ? 'library.src.removeRefinedFailed' : 'library.src.keepAsIsFailed') : null,
+  }
+}
+
+function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: RefinedFlag; onDone?: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const keep = useKeepAsIs(sourceId, refined, onDone)
+  if (!keep.shown) return null
   return (
     <span className="lkeep">
-      <Button variant="text" data-testid={valid ? 'v85-keep-as-is-undo' : 'v85-keep-as-is'} disabled={busy} onClick={() => void run()}>
-        {t(valid ? 'library.src.undoKeepAsIs' : 'library.src.keepAsIs')}
+      <Button variant="text" data-testid={keep.valid ? 'v85-keep-as-is-undo' : 'v85-keep-as-is'} disabled={keep.busy} onClick={() => void keep.run()}>
+        {t(keep.label)}
       </Button>
-      {failed && <span className="lerr" role="alert">{t(valid ? 'library.src.removeRefinedFailed' : 'library.src.keepAsIsFailed')}</span>}
+      {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
+    </span>
+  )
+}
+
+/**
+ * A 區域 page row's actions in one 「⋯」 menu. Inline they need about 300px, half of the widest row, and push the
+ * row onto two lines below a 1300px window; the menu keeps the row on one line at every width.
+ * 「移到區域…」 opens a dialog with the region list (smaller than a submenu, which Menu does not have).
+ */
+function RowActions({ source, regions, onMoved }: { source: LibrarySource; regions: readonly RegionRef[]; onMoved: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const keep = useKeepAsIs(source.id, source.refined)
+  const [moving, setMoving] = useState(false)
+  const items: MenuItem[] = []
+  if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run() })
+  if (regions.some((r) => r.id !== source.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
+  if (!items.length) return null
+  return (
+    <span className="lacts">
+      {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
+      <Menu icon label={t('library.rowActions', { title: source.title })} items={items} disabled={keep.busy} testId="v85-row-actions">
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </Menu>
+      <Dialog open={moving} onClose={() => setMoving(false)} title={t('library.move.label', { title: source.title })} closeLabel={t('library.cancel')}>
+        <MoveToRegion source={source} regions={regions} onMoved={() => { setMoving(false); onMoved() }} />
+      </Dialog>
     </span>
   )
 }
@@ -200,14 +237,12 @@ function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: Refined
   )
 }
 
-/** Source rows of one place; with `regions`, each row has 「不需提煉」 and 「移到區域」. */
+/** Source rows of one place; with `regions`, each row has a 「⋯」 menu with 「不需提煉」 and 「移到區域」. */
 function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void }) {
   return (
     <div className="lrows">
       {list.map((s) => regions
-        ? <div key={s.id} className="lrow-line"><SourceRow s={s} />
-          <span className="lacts"><KeepAsIs sourceId={s.id} refined={s.refined} /><MoveToRegion source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></span>
-        </div>
+        ? <div key={s.id} className="lrow-line"><SourceRow s={s} /><RowActions source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
         : <SourceRow key={s.id} s={s} />)}
     </div>
   )
@@ -654,7 +689,8 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const deleteOpen = useRef<HTMLButtonElement>(null)
   const deleteWasOpen = useRef(false)
   const { notePage } = lib
-  // Focus goes to 取消 when the confirmation opens, and back to 刪除 when it closes without a delete.
+  // Focus goes to 取消 when the confirmation opens (the shared Dialog alone would pick its close button, the body
+  // has no control), and back to 刪除 when it closes without a delete.
   useEffect(() => {
     if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
     else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
@@ -836,10 +872,13 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         <Button variant="text" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
           onClick={() => void askDelete()}>{t('library.src.delete')}</Button>
       </div>
-      {deleteImpact && (
-        <section className="lconsent" data-testid="v85-delete-confirm" role="alertdialog" aria-modal="false" aria-labelledby="v85-delete-title"
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDeleteImpact(null) } }}>
-          <h3 id="v85-delete-title">{t('library.src.deleteTitle', { title: deleteImpact.title ?? page.title })}</h3>
+      <Dialog open={deleteImpact !== null} onClose={() => setDeleteImpact(null)} closeLabel={t('library.cancel')}
+        title={t('library.src.deleteTitle', { title: deleteImpact?.title ?? page.title })}
+        footer={<>
+          <Button variant="text" ref={deleteCancel} data-testid="v85-delete-cancel" onClick={() => setDeleteImpact(null)}>{t('library.cancel')}</Button>
+          <Button variant="danger" data-testid="v85-delete-send" disabled={deleteBusy} onClick={() => void confirmDelete()}>{t('library.src.deleteConfirm')}</Button>
+        </>}>
+        {deleteImpact && <div data-testid="v85-delete-confirm">
           <ul>
             <li>{(deleteImpact.ids?.length ?? 1) > 1 ? t('library.src.deleteWholeMany', { count: deleteImpact.ids?.length }) : t('library.src.deleteWhole')}</li>
             <li data-testid="v85-delete-refined">{t('library.src.deleteRefined', { count: deleteImpact.refined ?? 0 })}</li>
@@ -847,12 +886,8 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
             <li data-testid="v85-delete-concepts">{t('library.src.deleteConcepts', { count: deleteImpact.concepts ?? 0 })}</li>
           </ul>
           <p>{t('library.src.deleteKeep')}</p>
-          <div className="opts">
-            <Button variant="text" ref={deleteCancel} data-testid="v85-delete-cancel" onClick={() => setDeleteImpact(null)}>{t('library.cancel')}</Button>
-            <Button data-testid="v85-delete-send" disabled={deleteBusy} onClick={() => void confirmDelete()}>{t('library.src.deleteConfirm')}</Button>
-          </div>
-        </section>
-      )}
+        </div>}
+      </Dialog>
       {deleteFailed && <p className="lerr" role="alert">{t('library.src.deleteFailed')}</p>}
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       {refineOpen && refinePreview && refinePreview.mode === 'skipped' && !refineOverride && (

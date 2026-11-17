@@ -660,6 +660,7 @@
     },
     "unplaced": "未歸屬",
     "noFolder": "沒有來源資料夾",
+    "rowActions": "「{{title}}」的動作",
     "move": {
       "menu": "移到區域…",
       "label": "把「{{title}}」移到區域",

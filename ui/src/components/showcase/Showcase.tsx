@@ -135,6 +135,7 @@ export function Showcase() {
         </Row>
         <Row label={t('quiet')}><Link variant="quiet" href="#showcase">{t('learnMore')}</Link></Row>
         <Row label={t('plain')}><Link variant="plain" onClick={noop}><b>{t('regionA')}</b></Link></Row>
+        <Row label={t('inText')}><span>{t('linkSentence')} <Link onClick={noop}>{t('learnMore')}</Link></span></Row>
       </Section>
 
       <Section name="Select">
