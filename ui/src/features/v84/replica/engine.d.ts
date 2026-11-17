@@ -86,6 +86,10 @@ export interface ReplicaAdapter {
   openPanel(kind: ReplicaPanel): void
   /** Called on every redraw with the page showing: a doc kind (`chats`, `settings`, …) or a map level. */
   onView(page: string): void
+  /** True while the map was drawn from older data than the workspace has (it waited while a React screen showed). */
+  stale?(): boolean
+  /** Draws the map again from the current data; the engine has written the page to open into the URL. */
+  restart?(): void
   onTheme(theme: 'light' | 'dark'): void
   /** The weekly review (週回顧). `load` never calls a model; `write` asks for the summary and rejects when the model fails. */
   weekly: {

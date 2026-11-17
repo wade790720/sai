@@ -553,7 +553,9 @@ async function trans(a,b,fast){const dv=$('#docView'),tv=$('#topicView'),mv=$('#
  else if(a==='district'&&b==='topic'){const p=tween(camTopic(TOP[FT]),800*T);await sleep(430*T);leave(mv,'none');renderTopic();$('#topicView .grid').scrollTop=0;tv.style.transformOrigin='50% 45%';enter(tv,'scale(.86)');LV='topic';updateUI();await p}
  else if(a==='topic'&&b==='doc'){leave(tv,'scale(1.06)');enter(dv,'scale(.92)');LV='doc';updateUI();await sleep(620*T)}}
 async function go(lv){if(lv==='topic'&&!TOP[FT])lv='city';else if(lv==='district'&&!D(FD))lv='city';
- if(busy||lv===LV)return;busy=true;
+ if(busy||lv===LV)return;
+ if(LV==='doc'&&v84Restart(lv==='city'?{kind:'city'}:lv==='district'?{kind:'district',d:FD}:{kind:'topic',t:FT}))return;
+ busy=true;
  if(lv==='district'){const d=D(FD);if(d&&d.rid)recordDepthEvent(d.rid,'openDistrict')}
  try{const a=ORDER.indexOf(LV),b=ORDER.indexOf(lv);
   if(a>=2&&b===0){leave($('#mapView'),'scale(1.04)');enter($('#docView'),'scale(.92)');LV='doc';updateUI();await sleep(620)}
@@ -1004,7 +1006,7 @@ function v84FromUrl(){const v=decodeURIComponent(location.hash.slice(1));
  if(v==='/settings')return{kind:'doc',doc:'settings'};
  if(v==='/conversations')return{kind:'doc',doc:'chats'};
  if(v.startsWith('/conversations/'))return{kind:'doc',doc:'chats'};
- if(v.startsWith('/atlas')){const p=v.split('?')[0].split('/').filter(Boolean);const q=new URLSearchParams(v.split('?')[1]||'');if(p.length===1)return{kind:'city',d:FD,selected:q.get('selected'),mode:'star'};if(p.length===2&&D(p[1]))return{kind:'district',d:p[1]};if(p.length===3&&TOP[p[2]])return{kind:'topic',t:p[2]};return{kind:'city',d:FD,selected:null,mode:'star'}}
+ if(v.startsWith('/atlas')){const p=v.split('?')[0].split('/').filter(Boolean);const q=new URLSearchParams(v.split('?')[1]||'');if(p.length===1)return{kind:'city',d:FD,selected:q.get('selected'),mode:'star'};const d=D(p[1])?p[1]:RID[p[1]];if(p.length===2&&D(d))return{kind:'district',d};if(p.length===3&&TOP[p[2]])return{kind:'topic',t:p[2]};return{kind:'city',d:FD,selected:null,mode:'star'}}
  return null;
 }
 function v84Crumb(label,route,icon,current){return `<button type="button" class="v84crumb${current?' current':''}" data-v84route="${esc(route)}" title="${esc(label)}" ${current?'aria-current="page"':''}>${icon||''}<span>${esc(label)}</span></button>`}
@@ -1051,6 +1053,8 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
  v84RenderNav();
 }
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
+/* A map drawn from older data (it waited while a React screen showed) is drawn again from the new data, opened at the page asked for. */
+function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);v84Commit();try{history.pushState(null,'',v84Url(s))}catch(e){}ADAPT.restart();return true}
 async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);v84CloseIndex();toggleHelp(false);closePal();
  try{
   await v84WaitIdle();
@@ -1084,6 +1088,7 @@ async function v84Go(route){v84CloseIndex();if(!route)return;
  if(kind==='chat'){ADAPT.openChat(id);return}
  if(kind==='panel'){ADAPT.openPanel(id);return}
  if(kind==='tour'){ADAPT.startTour();return}
+ if(kind==='district'&&v84Restart({kind:'district',d:rid}))return;
  if(kind==='district'||kind==='topic')await go('city');
 }
 const v84Pages=()=>V84PAGES.map(s=>({...s,rows:s.rows.filter(r=>r[0]!=='doc:review'||wkShown())}));
@@ -1103,7 +1108,7 @@ function v84Init(){V84.ready=true;const first=v84FromUrl();const initial=v84Snap
  try{history.replaceState({saiV84:true,index:0,snapshot:initial},'',v84Url(initial))}catch(e){}
  v84RenderNav();
  /* A page opened before this restore (a ?thread= link, a click) wins over the address it started with. */
- if(first&&!v84Match(first,initial)){setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
+ if(first&&v84Url(first)!==v84Url(initial)){setTimeout(()=>{if(__dead||!v84Match(v84Snapshot(),initial))return;(first.doc==='review'?WKBOOT:Promise.resolve()).then(()=>__dead?undefined:v84Restore(first)).then(()=>{if(__dead)return;V84.items=[v84Snapshot()];V84.index=0;try{history.replaceState({saiV84:true,index:0,snapshot:V84.items[0]},'',v84Url(V84.items[0]))}catch(e){}v84RenderNav()})},80)}
 }
 $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84route]');if(c)v84Go(c.dataset.v84route)});
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
@@ -1136,9 +1141,16 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT)
 setTheme(storedTheme());
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
-applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
-['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true});
-updateUI();Object.assign(cam,camCity());applyCam();
+applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();
+/* A start (also a restart for new data) opens the page in the URL at once; 今天 is not drawn first. 本週回顧 waits for its week, so it opens later in v84Init. */
+const __first=v84FromUrl();
+if(__first?.kind==='doc'&&__first.doc!=='review'){DOC=__first.doc;if(__first.lt)LIB.T=__first.lt;if(__first.ls)LIB.S=__first.ls;if(__first.lr)LIB.R=__first.lr}
+else if(__first?.kind==='city'){LV='city';CSEL=__first.selected&&D(__first.selected)?__first.selected:null}
+else if(__first?.kind==='district'){LV='district';setFD(__first.d)}
+else if(__first?.kind==='topic'&&!TOP[__first.t].rf){LV='topic';FT=__first.t;FD=TOP[FT].d}
+renderDoc();if(LV==='topic')renderTopic();initMapOrb();initGLOrb();ambient();
+{const shown=LV==='doc'?'#docView':LV==='topic'?'#topicView':'#mapView';['#docView','#topicView','#mapView'].forEach(s=>{if(s===shown)return;const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true})}
+updateUI();Object.assign(cam,LV==='district'?camDist(D(FD)):LV==='topic'?camTopic(TOP[FT]):camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
 wkSide();
 const WKBOOT=ADAPT.weekly.load().then(d=>{LEW=(d&&d.latest_ended_week)||null;if(d?.week)WK.cur=d.week.start}).catch(()=>{}).then(()=>{if(!__dead)wkSide()});

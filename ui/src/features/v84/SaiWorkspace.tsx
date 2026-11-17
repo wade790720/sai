@@ -180,8 +180,12 @@ function Frame() {
 
   // A restart redraws every page and so unmounts the React screen in it, with its state: a 已接受 row, the scroll, an open menu, typed text.
   // While such a screen shows, the map keeps the data it was started with and restarts once the person leaves it.
-  const held = panel !== null || (page !== null && REACT_PAGES.has(page))
+  // The first start never waits: before it there is no map, and a panel has no place to show.
   const [started, setStarted] = useState({ data, regionSig })
+  const held = started.data !== null && (panel !== null || (page !== null && REACT_PAGES.has(page)))
+  // A move to the map, or to a region the map does not have yet, restarts it at once from this data (adapter stale/restart).
+  const staleRef = useRef<typeof started | null>(null)
+  staleRef.current = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
   useEffect(() => {
     if (held || (started.data === data && started.regionSig === regionSig)) return
     let alive = true
@@ -366,6 +370,8 @@ function Frame() {
       search: openGlobalSearch,
       startTour: () => setFirstRun(true),
       openPanel: (kind) => setPanel(kind),
+      stale: () => staleRef.current !== null,
+      restart: () => { const next = staleRef.current; if (next) setStarted(next) },
       // The engine reports every redraw, also of the page already showing (data arriving, a restart).
       // Only a change of page closes the panel, so a panel opened by a link or ?view= stays open.
       onView: (shown) => {

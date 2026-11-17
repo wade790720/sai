@@ -32,6 +32,47 @@ function emptyRoot(together: unknown = { since: null, today: '2026-11-09', conve
   }))
 }
 
+const SAI = { id: 'dom_sai', name: 'Sai' }
+const librarySource = (id: string, title: string, region = SAI) => ({ id, title, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, primary_region: region, also_in: [], source_folder: '' })
+type LibrarySource = ReturnType<typeof librarySource>
+
+/** A Library with the regions its sources sit in. The map data waits for `ready`. */
+function libraryRoot(sources: () => LibrarySource[], ready: Promise<void> = Promise.resolve()) {
+  const groups = () => [...new Map(sources().map((x) => [x.primary_region.id, x.primary_region])).values()].map((r) => {
+    const inside = sources().filter((x) => x.primary_region.id === r.id)
+    return { region_id: r.id, name: r.name, count: inside.length, sources: inside.map(({ id, title }) => ({ id, title })) }
+  })
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.includes('/v1/library/sources')) return json({ sources: sources() })
+    if (url.includes('/v1/library/proposals')) return json({ proposals: [] })
+    if (url.endsWith('/v1/library/retrieval')) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'not_available' }) }
+    if (url.includes('/v1/claims?')) return json({ claims: [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
+    if (url.includes('/v1/essence')) return json({ ok: true, essence: null })
+    if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({ groups: groups() })
+    if (url.includes('/v1/universe')) { await ready; return json({ ok: true, candidates: [], totals: {}, growth_enabled: false, universe: {} }) }
+    if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [], placements: [], links: [] } })
+    if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
+    if (url.includes('/v1/workspace/together')) return json({ ok: true, since: null, today: '2026-11-09', conversations: 0 })
+    return json({})
+  }))
+}
+
+async function mount() {
+  const { SaiWorkspace } = await import('./SaiWorkspace')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => { root.render(<MemoryRouter initialEntries={['/']}><SaiWorkspace /></MemoryRouter>) })
+  const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+  const waitFor = async (pred: () => boolean) => {
+    for (let i = 0; i < 100; i++) { if (pred()) return; await wait(50) }
+    throw new Error(`timed out: ${(host.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
+  }
+  const unmount = async () => { await act(async () => { root.unmount() }); host.remove() }
+  return { host, wait, waitFor, unmount }
+}
+
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -195,38 +236,13 @@ describe('the star map reads the Library regions', () => {
     host.remove()
   }, 30_000)
 
-  // shortcut: claim tallies need claims placed by region; until SAI-383 the Library sends no topic ids, so they read as unknown.
   it('keeps the Library screen mounted when a region count changes, and the map shows the new count after leaving', async () => {
     vi.stubEnv('DEV', false)
-    const sai = { id: 'dom_sai', name: 'Sai' }
-    const src = (id: string, title: string) => ({ id, title, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, primary_region: sai, also_in: [], source_folder: '' })
+    const src = librarySource
     let sources = [src('a', '檢索筆記甲'), src('b', '檢索筆記乙')]
-    const groups = () => [{ region_id: 'dom_sai', name: 'Sai', count: sources.length, sources: sources.map(({ id, title }) => ({ id, title })) }]
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url.includes('/v1/library/sources')) return json({ sources })
-      if (url.includes('/v1/library/proposals')) return json({ proposals: [] })
-      if (url.endsWith('/v1/library/retrieval')) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'not_available' }) }
-      if (url.includes('/v1/claims?')) return json({ claims: [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
-      if (url.includes('/v1/essence')) return json({ ok: true, essence: null })
-      if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({ groups: groups() })
-      if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false, universe: {} })
-      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [], placements: [], links: [] } })
-      if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
-      if (url.includes('/v1/workspace/together')) return json({ ok: true, since: null, today: '2026-11-09', conversations: 0 })
-      return json({})
-    }))
+    libraryRoot(() => sources)
     location.hash = '#/library/shelf/dom_sai'
-    const { SaiWorkspace } = await import('./SaiWorkspace')
-    const host = document.createElement('div')
-    document.body.append(host)
-    const root = createRoot(host)
-    await act(async () => { root.render(<MemoryRouter initialEntries={['/']}><SaiWorkspace /></MemoryRouter>) })
-    const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
-    const waitFor = async (pred: () => boolean) => {
-      for (let i = 0; i < 100; i++) { if (pred()) return; await wait(50) }
-      throw new Error(`timed out: ${(host.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
-    }
+    const { host, wait, waitFor, unmount } = await mount()
     const regionPage = () => host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]')
     await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記乙'))
     // Let the first restart (the Library arriving after the map data) settle before marking the screen.
@@ -259,11 +275,58 @@ describe('the star map reads the Library regions', () => {
     expect(bar?.isConnected).toBe(true)
     await act(async () => { host.querySelector<HTMLElement>('.v84r-panelbar button')?.click() })
     await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('4 份來源'))
-
-    await act(async () => { root.unmount() })
-    host.remove()
+    await unmount()
   }, 30_000)
 
+  it('「在星圖看」 on a region added while the map waits opens that region', async () => {
+    vi.stubEnv('DEV', false)
+    let sources = [librarySource('a', '檢索筆記甲')]
+    libraryRoot(() => sources)
+    location.hash = '#/library/shelf/dom_sai'
+    const { host, wait, waitFor, unmount } = await mount()
+    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲'))
+    await wait(1000)
+
+    // A source lands in a new region, as when an accepted proposal makes one. The map still has the old regions.
+    sources = [...sources, librarySource('n', '新區域的筆記', { id: 'dom_new', name: '新區域' })]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await wait(500)
+    const go = document.createElement('button')
+    go.dataset.go = 'shelf:dom_new'
+    host.append(go)
+    await act(async () => { go.click() })
+    const link = () => host.querySelector<HTMLElement>('[data-region-id="dom_new"] [data-testid="v85-region-on-map"]')
+    await waitFor(() => !!link())
+    await act(async () => { link()?.click() })
+    await waitFor(() => /^#\/atlas\/r_\d+$/.test(location.hash) && (host.querySelector('#ladder')?.textContent ?? '').includes('新區域'))
+    await unmount()
+  }, 30_000)
+
+  it('a panel opened before the first data load does not stop the first map start', async () => {
+    vi.stubEnv('DEV', false)
+    let release = () => {}
+    libraryRoot(() => [librarySource('a', '檢索筆記甲')], new Promise<void>((r) => { release = r }))
+    // First run ends with an import before the map data has arrived, and so opens 待你確認.
+    vi.doMock('../sai-home/onboarding/useFirstRun', async () => {
+      const { useState } = await import('react')
+      return { useFirstRun: () => { const [open, setOpen] = useState(true); return [open, setOpen, true] } }
+    })
+    vi.doMock('../sai-home/onboarding/FirstRun', async () => {
+      const { useEffect } = await import('react')
+      return { FirstRun: ({ onDone }: { onDone: (review: boolean) => void }) => { useEffect(() => onDone(true), [onDone]); return null } }
+    })
+    try {
+      const { host, waitFor, unmount } = await mount()
+      await act(async () => { release() })
+      await waitFor(() => !!host.querySelector('#ladder'))
+      await unmount()
+    } finally {
+      vi.doUnmock('../sai-home/onboarding/useFirstRun')
+      vi.doUnmock('../sai-home/onboarding/FirstRun')
+    }
+  }, 30_000)
+
+  // shortcut: claim tallies need claims placed by region; until SAI-383 the Library sends no topic ids, so they read as unknown.
   it('stocks the district from confirmed concepts, entailed claims by region id and distinct sources', async () => {
     vi.stubEnv('DEV', false)
     const source = (id: string) => ({
