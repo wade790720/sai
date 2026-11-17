@@ -110,8 +110,16 @@
 - `ui/src/components` 以外的原始檔，不可以寫原生的 `<button>`、`<input>`、`<select>`、`<textarea>`。
 - JSX 檔（`.tsx`、`.jsx`）：每一個原生標籤都算。要用元件。
 - 字串檔（`.ts`、`.js`，例如引擎）：帶共用類別（`d-*` 或 `sai-row`）的標籤不算，沒有的才算。
-- 註解不算。測試檔不檢查。
-- 例外列在 `native-controls.allowlist.json`。`entries` 每一筆有檔案、數量、原因。數量要和檔案裡的實際數量相同：多一個會失敗，少一個也會失敗。所以換掉控制項之後，要把數量降低；降到 0 就刪掉那一筆。數量不可以調高。
+- `document.createElement('button')` 這類用程式建立的原生控制項也算。
+- 註解不算。只有在一行開頭或 `{/*` 開始的註解才當註解，所以字串裡的 `/*` 不會藏住後面的程式。測試檔不檢查。
+- `ui/src/features` 底下的每個 CSS 檔，也不可以自己定義控制項的樣式。一條規則符合下面任一項，就算一條：
+  - 選擇器寫到原生的 `button`、`input`、`select`、`textarea`。屬性是什麼都算，包括版面。
+  - 選擇器寫到名稱以 `-switch` 或 `-toggle` 結尾的類別（共用的 `d-*` 除外）。
+  - 規則設定 `appearance`。
+  - 選擇器寫到共用類別（`d-*` 或 `sai-row`），而且設定了版面以外的屬性。
+- 版面屬性只有這些：`display`、`position`、`top`、`right`、`bottom`、`left`、`inset`、`z-index`、`width`、`height`（含 `min-`、`max-`）、`margin`、`flex`、`grid`、`align-self`、`justify-self`、`place-self`、`order`、`vertical-align`。例如 `.libsearch .d-input { width: 100% }` 不算，`.x .d-btn { color: red }` 算。
+- 控制項的外觀只寫在 `components.css`。畫面要不同的外觀時，在共用元件加變化型。
+- 例外列在 `native-controls.allowlist.json`。`entries` 管原始檔的標籤，`css` 管 CSS 檔的規則。每一筆有檔案、數量、原因。數量要和檔案裡的實際數量相同：多一個會失敗，少一個也會失敗。所以換掉控制項之後，要把數量降低；降到 0 就刪掉那一筆。數量不可以調高。
 - `notCounted` 列出檢查數不到的例外（`<details>`、`<progress>`、`role="button"` 的 `div` 等）。檔案裡沒有那個標記時，檢查失敗，那一筆要刪掉。
 - 新的例外要有理由。理由寫在那一筆的 `reason`，並在 PR 說明。
 

@@ -1,7 +1,8 @@
 {
-  "about": "Files outside ui/src/components that still write a native <button>, <input>, <select> or <textarea>. Checked by nativeControls.lint.test.ts: count must equal the file's real count. Lower an entry when you convert; never raise one. Rules: docs/handbook/reference/developer/design-rules.md",
+  "about": "Files outside ui/src/components that still write a native <button>, <input>, <select> or <textarea>. Checked by nativeControls.lint.test.ts: count must equal the file's real count. `css`: rules in ui/src/features/**/*.css that style a control (native element or *-switch/*-toggle selector, appearance, or a non-layout property on a shared class). Lower an entry when you convert; never raise one. Rules: docs/handbook/reference/developer/design-rules.md",
   "entries": [
     { "file": "features/sai-home/chat/ChatComposer.tsx", "count": 1, "reason": "exception: the hidden <input type=file> the paperclip opens (tabIndex -1, aria-hidden); no shared control picks files" },
+    { "file": "features/home/copyText.ts", "count": 1, "reason": "exception: the off-screen document.createElement('textarea') of the clipboard fallback (no clipboard API); never shown" },
 
     { "file": "features/v84/replica/engine.js", "count": 27, "reason": "not converted yet: 星圖 engine (HTML strings; the engine PR lowers this)" },
     { "file": "features/v84/replica/markup.ts", "count": 21, "reason": "not converted yet: 星圖 engine (HTML strings; the engine PR lowers this)" },
@@ -39,6 +40,27 @@
     { "file": "features/docs/views/PackagesView.tsx", "count": 2, "reason": "not converted yet: docs page" },
     { "file": "features/docs/views/SpecView.tsx", "count": 2, "reason": "not converted yet: docs page" },
     { "file": "features/docs/views/StateView.tsx", "count": 1, "reason": "not converted yet: docs page" }
+  ],
+  "css": [
+    { "file": "features/sai-home/settings/sai-setup.css", "count": 10, "reason": "not converted yet: first run styles its own button/input/select (.sn-set-first, .sn-set-lang); .sn-set-key__form input sets layout on the shared Input inner <input> (select .d-input instead)" },
+    { "file": "features/settings/settings.css", "count": 2, "reason": "to clean up: .sai-drawer__adv-toggle (a class named -toggle) and layout on the shared Input inner <input>" },
+    { "file": "features/sai-home/self/aboutYou.css", "count": 2, "reason": "to clean up: .sn-note-switch is the label row around the shared Switch (rename it); .sn-note-prose checkbox is the Tiptap to-do box" },
+    { "file": "features/sai-home/self/selfDocument.css", "count": 1, "reason": "to clean up: font size on .d-link in the portrait section head" },
+    { "file": "features/sai-home/chat/chat.css", "count": 4, "reason": "to clean up: colours on .d-btn / .d-link in the used line (needs a shared tone variant)" },
+    { "file": "features/v84/library/library.css", "count": 2, "reason": "to clean up: font size on .d-link / .d-link-primary in the library header" },
+    { "file": "features/home/home.css", "count": 1, "reason": "exception: the read-only checkbox a Markdown task list draws in an answer" },
+    { "file": "features/home/homeUx.css", "count": 5, "reason": "not converted yet: the old home shell (button reset, focus ring, language buttons)" },
+    { "file": "features/search/global-search.css", "count": 5, "reason": "not converted yet: global search" },
+    { "file": "features/v84/workspace.css", "count": 2, "reason": "not converted yet: the dev-mode data-volume switch" },
+    { "file": "features/sai-home/shell/sai-home-next.css", "count": 31, "reason": "not converted yet: the shell and the dock beside the 星圖 engine" },
+    { "file": "features/sai-home/highlight/highlight.css", "count": 20, "reason": "not converted yet: 劃重點 (needs its own area PR)" },
+    { "file": "features/sai-home/knowledge/knowledge.css", "count": 23, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
+    { "file": "features/v84/replica/replica.css", "count": 22, "reason": "not converted yet: 星圖 engine (the engine PR lowers this)" },
+    { "file": "features/docs/docs.css", "count": 9, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/reading.css", "count": 6, "reason": "not converted yet: docs page" },
+    { "file": "features/docs/architecture-atlas.css", "count": 7, "reason": "not converted yet: docs page" },
+    { "file": "features/dev-docs/dev-docs.css", "count": 3, "reason": "protected path: dev-docs" },
+    { "file": "features/dev-docs/roadmap-map.css", "count": 1, "reason": "protected path: dev-docs" }
   ],
   "notCounted": [
     { "file": "features/v84/library/LibraryScreens.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
