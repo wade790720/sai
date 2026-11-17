@@ -48,6 +48,7 @@
     "rule": "每一句都要標出根據的項目。沒有標的句子，Sai 不會存。"
   },
   "item": {
+    "actions": "「{{title}}」的動作",
     "badge": {
       "said": "你說的",
       "confirmed": "你已確認",

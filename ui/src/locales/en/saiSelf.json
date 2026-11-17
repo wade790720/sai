@@ -48,6 +48,7 @@
     "rule": "Each sentence must name the line it is based on. Sai does not keep a sentence that does not."
   },
   "item": {
+    "actions": "Actions for “{{title}}”",
     "badge": {
       "said": "You said",
       "confirmed": "You confirmed",

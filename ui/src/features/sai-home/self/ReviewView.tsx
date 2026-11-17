@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SelfDocItem } from '../../../lib/runtimeApi'
+import { X } from 'lucide-react'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
+import { IconButton } from '../../../components/IconButton'
+import { Textarea } from '../../../components/Textarea'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
 import { Evidence } from './Evidence'
@@ -127,8 +132,8 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
           <p>{t('review.subtitle')}</p>
         </div>
         <div className="sn-g-actions">
-          {onDocument && <button type="button" onClick={onDocument}>{t('review.toDocument')}</button>}
-          {onClose && <button type="button" onClick={onClose} aria-label={t('close')}>×</button>}
+          {onDocument && <Button onClick={onDocument}>{t('review.toDocument')}</Button>}
+          {onClose && <IconButton label={t('close')} onClick={onClose}><X size={16} aria-hidden /></IconButton>}
         </div>
       </header>
 
@@ -144,13 +149,13 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
       {ids.length > 0 && (
         <div className="sn-rv-bar">
           <label className="sn-rv-check">
-            <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(ids))} />
+            <Checkbox checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(ids))} />
             {t('review.pickAll', { count: ids.length })}
           </label>
           <div className="sn-g-actions">
-            <button type="button" className="primary" disabled={busy || picked.size === 0} onClick={() => void confirmPicked()}>
+            <Button variant="primary" disabled={busy || picked.size === 0} onClick={() => void confirmPicked()}>
               {t('review.confirmPicked', { count: picked.size })}
-            </button>
+            </Button>
           </div>
           <p className="sn-g-note">{t('review.keys')}</p>
         </div>
@@ -178,20 +183,19 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
                       onKeyDown={(e) => { if (e.key === 'Escape') setDraft(null) }}
                     >
                       <label className="sn-self-field">{t('item.contentField')}
-                        <textarea className="sn-self-input" rows={3} autoFocus value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} />
+                        <Textarea className="sn-self-input" rows={3} autoFocus value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} />
                       </label>
                       <p className="sn-g-note">{t('review.rewriteNote')}</p>
                       <div className="sn-g-actions">
-                        <button type="submit" className="primary" disabled={busy || !draft.content.trim()}>{t('review.saveRewrite')}</button>
-                        <button type="button" onClick={() => setDraft(null)}>{t('item.cancel')}</button>
+                        <Button type="submit" variant="primary" disabled={busy || !draft.content.trim()}>{t('review.saveRewrite')}</Button>
+                        <Button variant="text" onClick={() => setDraft(null)}>{t('item.cancel')}</Button>
                       </div>
                     </form>
                   ) : (
                     <div className="sn-rv-row">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={picked.has(item.id)}
-                        aria-label={t('review.pick', { title: item.title })}
+                        label={t('review.pick', { title: item.title })}
                         onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n })}
                       />
                       <div className="sn-rv-body">
@@ -200,10 +204,10 @@ export function ReviewView({ onClose, onDocument, source = defaultSource }: { on
                         <Evidence source={item.source} />
                         <ItemOrigin item={item} />
                         <div className="sn-g-actions">
-                          <button type="button" className="primary" disabled={busy} onClick={() => void confirm(item.id)}>{t('review.confirm')} <kbd>Y</kbd></button>
-                          <button type="button" disabled={busy} onClick={() => startRewrite(item)}>{t('review.rewrite')} <kbd>E</kbd></button>
-                          <button type="button" disabled={busy} onClick={() => void reject(item.id)}>{t('review.notMe')} <kbd>N</kbd></button>
-                          <button type="button" disabled={busy} onClick={() => void putAway(item.id)}>{t('review.putAway')}</button>
+                          <Button variant="primary" disabled={busy} onClick={() => void confirm(item.id)}>{t('review.confirm')} <kbd>Y</kbd></Button>
+                          <Button disabled={busy} onClick={() => startRewrite(item)}>{t('review.rewrite')} <kbd>E</kbd></Button>
+                          <Button disabled={busy} onClick={() => void reject(item.id)}>{t('review.notMe')} <kbd>N</kbd></Button>
+                          <Button disabled={busy} onClick={() => void putAway(item.id)}>{t('review.putAway')}</Button>
                         </div>
                       </div>
                     </div>

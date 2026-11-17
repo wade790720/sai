@@ -18,20 +18,12 @@
 .sn-g-row { display: grid; grid-template-columns: 56px auto 1fr; align-items: baseline; gap: var(--sai-space-10); padding: var(--sai-space-7) 0; border-top: 1px solid var(--sai-border); font-size: var(--sai-fs-12-5); }
 .sn-g-row b { font: 500 var(--sai-fs-11) var(--sai-mono); color: var(--sai-text-3); }
 .sn-g-row p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
-.sn-g-chip { justify-self: start; font-size: var(--sai-fs-10-5); padding: var(--sai-space-2) var(--sai-space-7); border-radius: var(--sai-radius-pill); white-space: nowrap; color: var(--sai-text-2); border: 1px solid var(--sai-border); }
-.sn-g-chip.refl { color: var(--sai-amber); border-color: rgb(var(--sai-amber-rgb) / 0.4); }
-.sn-g-chip.run, .sn-g-chip.st-proposed { color: var(--ce); border-color: color-mix(in srgb, var(--ce) 45%, transparent); }
-.sn-g-chip.st-approved { color: var(--sai-green); border-color: rgb(var(--sai-green-rgb) / 0.4); }
 .sn-g-prop { padding: var(--sai-space-10) 0; border-top: 1px solid var(--sai-border); }
 .sn-g-prop-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-8); margin-bottom: var(--sai-space-6); }
 .sn-g-meta { font-size: var(--sai-fs-10-5); color: var(--sai-text-3); }
 .sn-g-prop p { margin: var(--sai-space-4) 0; font-size: var(--sai-fs-12-5); line-height: 1.45; overflow-wrap: anywhere; }
 .sn-g-prop p small { display: block; font-size: var(--sai-fs-10-5); color: var(--sai-text-3); }
-.sn-g-actions { display: flex; gap: var(--sai-space-8); margin-top: var(--sai-space-8); }
-.sn-g-actions button { all: unset; cursor: pointer; font-size: var(--sai-fs-11-5); padding: var(--sai-space-5) var(--sai-space-11); border-radius: var(--sai-radius-8); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
-.sn-g-actions button.primary { color: var(--sai-text); background: color-mix(in srgb, var(--ce) 22%, transparent); border-color: color-mix(in srgb, var(--ce) 50%, transparent); }
-.sn-g-actions button:hover { color: var(--sai-white); }
-.sn-g-actions button:focus-visible { outline: 2px solid var(--ce); outline-offset: 2px; }
+.sn-g-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-8); margin-top: var(--sai-space-8); }
 
 @media (max-width: 640px) {
   .sn-g { padding: var(--sai-space-84) var(--sai-space-16) var(--sai-space-96); }
@@ -39,11 +31,6 @@
   .sn-g-row { grid-template-columns: 48px 1fr; }
   .sn-g-row p { grid-column: 1 / -1; }
 }
-
-/* The way from Profile to Growth. */
-.sn-g-link { all: unset; cursor: pointer; display: inline-block; margin-top: var(--sai-space-10); font-size: var(--sai-fs-12); padding: var(--sai-space-5) var(--sai-space-11); border-radius: var(--sai-radius-8); color: var(--sai-text-2); border: 1px solid var(--sai-border); }
-.sn-g-link:hover { color: var(--sai-white); background: rgb(var(--sai-white-rgb) / 0.05); }
-.sn-g-link:focus-visible { outline: 2px solid var(--sai-amber); outline-offset: 2px; }
 
 /* M6b: north-star tiles, the memory list, the self-review button. */
 .sn-g-ns { margin-top: var(--sai-space-18); }
@@ -57,14 +44,6 @@
 .sn-g-sub { margin: var(--sai-space-14) 0 var(--sai-space-4); font-size: var(--sai-fs-11); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sai-text-3); }
 .sn-g-sub:first-of-type { margin-top: 0; }
 .sn-g-dim { color: var(--sai-text-2); }
-.sn-g-chip.st-candidate { color: var(--ce); border-style: dashed; border-color: color-mix(in srgb, var(--ce) 45%, transparent); }
-.sn-g-chip.st-confirmed { color: var(--sai-green); border-color: rgb(var(--sai-green-rgb) / 0.4); }
-.sn-g-chip.st-rejected { color: var(--sai-text-3); }
-.sn-g-actions button.skill { color: var(--sai-text); background: color-mix(in srgb, var(--cs) 18%, transparent); border-color: color-mix(in srgb, var(--cs) 50%, transparent); }
-.sn-g-review { margin-bottom: var(--sai-space-6); }
-.sn-g-review .sn-g-link { margin-top: 0; }
-.sn-g-link:disabled { opacity: 0.5; cursor: default; }
-.sn-g-card.sk .sn-g-link:focus-visible { outline-color: var(--cs); }
 @media (max-width: 640px) {
   .sn-g-ns-tiles { grid-template-columns: 1fr; }
 }

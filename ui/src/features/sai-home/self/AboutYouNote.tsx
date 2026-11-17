@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RuntimeHttpError, runtimeAboutYou, runtimeSaveAboutYou, runtimeSetAboutYouReading } from '../../../lib/runtimeApi'
+import { Button } from '../../../components/Button'
+import { Link } from '../../../components/Link'
+import { Switch } from '../../../components/Switch'
 import { MarkdownEditor } from './MarkdownEditor'
 
 /** Where the note stands against the runtime. Only `dirty` waits for the 5-second pause. */
@@ -221,7 +224,7 @@ export function AboutYouNote() {
 
   if (loaded === 'loading') return <p className="sn-g-empty">{t('loading')}</p>
   if (loaded === 'failed') return (
-    <p className="sn-g-empty" role="alert">{t('note.loadFailed')} <button type="button" onClick={() => { setLoaded('loading'); void load(true) }}>{t('note.retry')}</button></p>
+    <p className="sn-g-empty" role="alert">{t('note.loadFailed')} <Link onClick={() => { setLoaded('loading'); void load(true) }}>{t('note.retry')}</Link></p>
   )
 
   const count = chars(value)
@@ -229,23 +232,23 @@ export function AboutYouNote() {
     <div className="sn-note">
       <p className="sn-note-lead">{t('note.lead')}</p>
       <div className="sn-note-reading">
-        <button type="button" role="switch" aria-checked={reading} className="sn-note-switch" onClick={() => void toggleReading()}>
-          <i aria-hidden />{t('note.reading')}
-        </button>
+        <label className="sn-note-switch">
+          <Switch checked={reading} onChange={() => void toggleReading()} />{t('note.reading')}
+        </label>
         <small>{reading ? t('note.readingOn') : t('note.readingOff')}</small>
       </div>
       {offer !== null && (
         <div className="sn-note-draft" role="alert">
           <span>{t('note.draft.found')}</span>
-          <button type="button" onClick={restoreDraft} disabled={value !== live.current.saved || status !== 'saved'}>{t('note.draft.restore')}</button>
-          <button type="button" onClick={discardDraft}>{t('note.draft.discard')}</button>
+          <Button onClick={restoreDraft} disabled={value !== live.current.saved || status !== 'saved'}>{t('note.draft.restore')}</Button>
+          <Button variant="text" onClick={discardDraft}>{t('note.draft.discard')}</Button>
         </div>
       )}
       {value.trim() === '' && (
         <div className="sn-note-suggest" aria-label={t('note.suggestLabel')} role="group">
           <span>{t('note.suggestLead')}</span>
           {SUGGESTED.map((k) => (
-            <button key={k} type="button" onClick={() => { onChange(`## ${t(`note.suggest.${k}`)}`); setPicked((n) => n + 1) }}>{t(`note.suggest.${k}`)}</button>
+            <Button key={k} onClick={() => { onChange(`## ${t(`note.suggest.${k}`)}`); setPicked((n) => n + 1) }}>{t(`note.suggest.${k}`)}</Button>
           ))}
         </div>
       )}
@@ -254,11 +257,11 @@ export function AboutYouNote() {
       </div>
       <div className="sn-note-foot">
         <span role="status" aria-live="polite" className={`sn-note-status is-${status}`}>{t(`note.status.${status}`, { max: maxChars.toLocaleString() })}</span>
-        {status === 'failed' && <button type="button" onClick={() => void save()}>{t('note.retry')}</button>}
+        {status === 'failed' && <Button onClick={() => void save()}>{t('note.retry')}</Button>}
         {status === 'conflict' && (
           <>
-            <button type="button" onClick={() => void load(false)}>{t('note.loadOther')}</button>
-            <button type="button" onClick={() => void keepMine()}>{t('note.keepMine')}</button>
+            <Button onClick={() => void load(false)}>{t('note.loadOther')}</Button>
+            <Button onClick={() => void keepMine()}>{t('note.keepMine')}</Button>
           </>
         )}
         <span className={`sn-note-count${count > maxChars ? ' is-over' : ''}`}>{t('note.count', { count: count.toLocaleString(), max: maxChars.toLocaleString() })}</span>

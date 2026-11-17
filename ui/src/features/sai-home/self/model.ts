@@ -11,6 +11,15 @@ export function targetForOrbitItem(id: string): SelfTarget | null {
   return id.startsWith('m-') ? { category: id.slice(2) } : null
 }
 
+import type { BadgeTone } from '../../../components/Badge'
+
+/** How each badge reads: the person's words (warm), confirmed (green), Sai's inference (not settled: dashed). */
+export const ITEM_BADGE: Record<'said' | 'confirmed' | 'inferred', { tone: BadgeTone; dashed?: boolean }> = {
+  said: { tone: 'warning' },
+  confirmed: { tone: 'success' },
+  inferred: { tone: 'accent', dashed: true },
+}
+
 /** The badge under an item: the person's own words, a confirmed inference, or Sai's inference. */
 export function itemBadge(item: Pick<SelfDocItem, 'origin' | 'lifecycle' | 'needs_reconfirmation'>): 'said' | 'confirmed' | 'inferred' {
   if (item.origin !== 'INFERRED') return 'said'

@@ -146,17 +146,20 @@ export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: strin
   return (
     <div className="sn-note-editor">
       <EditorContent editor={editor} />
+      {/* The shared dropdown look. Focus stays in the editor (the slash keys drive the list), so rows are options, not buttons. */}
       {menu && (
-        <ul className="sn-note-menu" role="listbox" aria-label={t('note.menuLabel')}
-          style={menu.rect ? { position: 'fixed', top: menu.rect.bottom + 4, left: menu.rect.left } : undefined}>
-          {menu.items.map((b, i) => (
-            <li key={b.id} role="option" aria-selected={i === menu.index}>
-              <button type="button" onMouseDown={(e) => { e.preventDefault(); if (editor) { b.run(editor, menu.range); setMenu(null) } }}>
-                {label(b.id)}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="sai-pop sn-note-menu" style={menu.rect ? { top: menu.rect.bottom + 4, left: menu.rect.left } : undefined}>
+          <ul className="d-menu" role="listbox" aria-label={t('note.menuLabel')}>
+            {menu.items.map((b, i) => (
+              <li key={b.id} role="none">
+                <div role="option" aria-selected={i === menu.index} className={i === menu.index ? 'd-menu-focus' : undefined}
+                  onMouseDown={(e) => { e.preventDefault(); if (editor) { b.run(editor, menu.range); setMenu(null) } }}>
+                  {label(b.id)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

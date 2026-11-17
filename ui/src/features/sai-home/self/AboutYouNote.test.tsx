@@ -223,6 +223,9 @@ describe('AboutYouNote', () => {
     await draw()
     const sw = document.querySelector('[role="switch"]') as HTMLButtonElement
     expect(sw.getAttribute('aria-checked')).toBe('true')
+    // The one shared switch (36x20, accent), not a page-coloured one; its visible label names it.
+    expect(sw.className).toContain('d-toggle')
+    expect(sw.closest('label')?.textContent).toBe('回答時參考這一頁')
     await act(async () => { sw.click() })
     await flush()
     expect(puts.map((p) => [p.path, p.body])).toEqual([['/v1/about-you/settings', { reading_enabled: false }]])

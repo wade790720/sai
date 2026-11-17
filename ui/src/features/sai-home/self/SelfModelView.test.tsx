@@ -94,6 +94,17 @@ const text = () => document.body.textContent ?? ''
 const headings = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent)
 const buttonIn = (claimId: string, label: string) =>
   [...document.querySelectorAll(`[data-claim-id="${claimId}"] button`)].find((b) => b.textContent === label) as HTMLButtonElement | undefined
+/** Opens the row's 「⋯」 menu; its items are drawn above the page, not inside the row. */
+const openMenu = async (claimId: string) => {
+  await act(async () => { document.querySelector<HTMLButtonElement>(`[data-claim-id="${claimId}"] [aria-haspopup="menu"]`)!.click() })
+}
+const menuItems = async (claimId: string) => {
+  await openMenu(claimId)
+  const labels = [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)
+  await act(async () => { document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })) })
+  return labels
+}
+const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent === label)
 
 describe('SelfModelView', () => {
   it('shows a real empty state that leads to 你認識的你', async () => {
@@ -124,13 +135,15 @@ describe('SelfModelView', () => {
     expect(text()).not.toContain('87%')
     // One word per action; 確認 only for what Sai guessed.
     expect(buttonIn('ctx_v', '確認')).toBeUndefined()
-    expect(['確認', '更正', '劃掉', '收起來'].every((l) => buttonIn('ctx_g', l))).toBe(true)
+    expect(['確認', '更正'].every((l) => buttonIn('ctx_g', l))).toBe(true)
+    expect(await menuItems('ctx_g')).toEqual(['劃掉', '收起來'])
   })
 
   it('crosses out with the version the person saw', async () => {
     const { posts } = runtime([row('ctx_v', 'VALUE', '你重視邊界', {}, 'confirmed', 3)])
     await draw()
-    await act(async () => { buttonIn('ctx_v', '劃掉')!.click() })
+    await openMenu('ctx_v')
+    await act(async () => { menuItem('劃掉')!.click() })
     await settle()
     expect(posts).toEqual([{ path: '/v1/claims/ctx_v/reject', body: { version: 3 } }])
     expect(text()).toContain('已劃掉')
@@ -139,7 +152,8 @@ describe('SelfModelView', () => {
   it('says so when the sentence changed elsewhere', async () => {
     runtime([row('ctx_v', 'VALUE', '你重視邊界')], { status: 409, error: 'stale_version' })
     await draw()
-    await act(async () => { buttonIn('ctx_v', '收起來')!.click() })
+    await openMenu('ctx_v')
+    await act(async () => { menuItem('收起來')!.click() })
     await settle()
     expect(text()).toContain('這一句剛在別處改過')
   })
