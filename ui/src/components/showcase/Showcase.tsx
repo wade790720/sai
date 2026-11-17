@@ -4,13 +4,14 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pin } from 'lucide-react'
+import { MoreHorizontal, Pin, Trash2 } from 'lucide-react'
 import { Badge, type BadgeTone } from '../Badge'
 import { Button, type ButtonVariant } from '../Button'
 import { Card } from '../Card'
 import { Checkbox } from '../Checkbox'
 import { Dialog } from '../Dialog'
 import { EmptyState } from '../EmptyState'
+import { HoldButton } from '../HoldButton'
 import { IconButton } from '../IconButton'
 import { Input } from '../Input'
 import { Link } from '../Link'
@@ -20,8 +21,9 @@ import { Skeleton } from '../Skeleton'
 import { Spinner } from '../Spinner'
 import { Switch } from '../Switch'
 import { Tabs } from '../Tabs'
+import { ThoughtLine } from '../ThoughtLine'
 import { Textarea } from '../Textarea'
-import { Toast } from '../Toast'
+import { Toast, type ToastCloseReason } from '../Toast'
 import { Tooltip } from '../Tooltip'
 import './showcase.css'
 
@@ -57,6 +59,11 @@ export function Showcase() {
   const [tab, setTab] = useState('overview')
   const [dialog, setDialog] = useState<'center' | 'drawer' | null>(null)
   const [picked, setPicked] = useState('')
+  const [still, setStill] = useState(false)
+  const [thinking, setThinking] = useState(true)
+  const [deleted, setDeleted] = useState(0)
+  const [notice, setNotice] = useState<'info' | 'error' | null>(null)
+  const [closedBy, setClosedBy] = useState<ToastCloseReason | null>(null)
   const noop = () => undefined
 
   const regions = [
@@ -71,22 +78,30 @@ export function Showcase() {
     { id: 'settings', label: t('tabSettings') },
     { id: 'archived', label: t('tabArchived'), disabled: true },
   ]
+  const steps = [t('step1'), t('step2'), t('step3')]
+  const said = (seconds: number) => t('thoughtAnnounce', { seconds: seconds.toFixed(1) })
   const menuItems = [
     { key: 'rename', label: t('rename'), onSelect: () => setPicked('rename') },
     { key: 'delete', label: t('delete'), onSelect: () => setPicked('delete'), danger: true },
   ]
 
   return (
-    <div className="v84-workspace sai-showcase" data-theme={light ? 'light' : 'dark'} data-testid="component-showcase">
+    <div className={still ? 'v84-workspace sai-showcase rm' : 'v84-workspace sai-showcase'} data-theme={light ? 'light' : 'dark'} data-testid="component-showcase">
       <header className="sai-showcase__head">
         <div>
           <h1>{t('title')}</h1>
           <p>{t('lead')}</p>
         </div>
-        <label className="sai-showcase__theme">
-          <Switch checked={light} onChange={setLight} data-testid="showcase-theme" />
-          {t('lightTheme')}
-        </label>
+        <div className="sai-showcase__switches">
+          <label className="sai-showcase__theme">
+            <Switch checked={light} onChange={setLight} data-testid="showcase-theme" />
+            {t('lightTheme')}
+          </label>
+          <label className="sai-showcase__theme">
+            <Switch checked={still} onChange={setStill} data-testid="showcase-still" />
+            {t('reduceMotion')}
+          </label>
+        </div>
       </header>
 
       <Section name="Switch">
@@ -213,6 +228,20 @@ export function Showcase() {
       <Section name="Toast">
         <Row label={t('info')}><Toast>{t('toast')}</Toast></Row>
         <Row label={t('error')}><Toast tone="error">{t('toastError')}</Toast></Row>
+        <Row label={t('closable')}>
+          <Button onClick={() => { setClosedBy(null); setNotice('info') }} data-testid="showcase-toast-open">{t('toastShow')}</Button>
+          <Button onClick={() => { setClosedBy(null); setNotice('error') }} data-testid="showcase-toast-open-error">{t('toastShowError')}</Button>
+          {closedBy && <Badge>{t('toastClosed', { reason: t('reason_' + closedBy) })}</Badge>}
+        </Row>
+        <Row label="">
+          <div className="sai-showcase__toast-slot">
+            {notice && (
+              <Toast key={notice} tone={notice} duration={6000} closeLabel={t('close')} onClose={(reason) => { setNotice(null); setClosedBy(reason) }}>
+                {notice === 'error' ? t('toastError') : t('toast')}
+              </Toast>
+            )}
+          </div>
+        </Row>
       </Section>
 
       <Section name="EmptyState">
@@ -233,6 +262,30 @@ export function Showcase() {
             <Skeleton width="90%" />
             <Skeleton width="40%" />
           </div>
+        </Row>
+      </Section>
+
+      <Section name="ThoughtLine">
+        <Row label={t('thinkingState')}><ThoughtLine working label={t('thinking')} doneLabel={t('thoughtDone')} announce={said} steps={steps} /></Row>
+        <Row label={t('doneState')}><ThoughtLine working={false} elapsed={4.2} label={t('thinking')} doneLabel={t('thoughtDone')} announce={said} steps={steps} /></Row>
+        <Row label={t('noSteps')}><ThoughtLine working label={t('thinking')} doneLabel={t('thoughtDone')} announce={said} /></Row>
+        <Row label={t('live')}>
+          <ThoughtLine working={thinking} label={t('thinking')} doneLabel={t('thoughtDone')} announce={said} steps={steps} />
+          <Button onClick={() => setThinking(!thinking)} data-testid="showcase-thought-toggle">{thinking ? t('finish') : t('thinkAgain')}</Button>
+        </Row>
+      </Section>
+
+      <Section name="HoldButton">
+        <Row label={t('default')}>
+          <HoldButton confirmLabel={t('holdConfirm')} doneLabel={t('holdDone')} hint={t('holdHint')} progressLabel={t('holdProgress')} onConfirm={() => setDeleted((n) => n + 1)}>
+            <Trash2 size={14} aria-hidden="true" />{t('holdDelete')}
+          </HoldButton>
+          <span data-testid="showcase-hold-count"><Badge>{t('deletedCount', { count: String(deleted) })}</Badge></span>
+        </Row>
+        <Row label={t('disabled')}>
+          <HoldButton disabled confirmLabel={t('holdConfirm')} doneLabel={t('holdDone')} hint={t('holdHint')} progressLabel={t('holdProgress')} onConfirm={noop}>
+            <Trash2 size={14} aria-hidden="true" />{t('holdDelete')}
+          </HoldButton>
         </Row>
       </Section>
     </div>

@@ -369,3 +369,302 @@
 .d-skeleton {
   border-radius: var(--sai-radius-6);
 }
+
+/* ── React Bits trial (SAI-471): ThoughtLine, HoldButton, the dismissible Toast ──
+   Every animation below changes only transform or opacity. Reduced motion has two switches: the system setting,
+   and Sai's own, which puts the class `rm` on an ancestor. */
+
+/* Text for assistive technology only. */
+.sai-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ThoughtLine */
+.sai-thought {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sai-space-6);
+  color: var(--v-t2);
+  font-size: var(--sai-fs-13);
+  line-height: 1.4;
+}
+
+.sai-thought__head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sai-space-6);
+  margin: 0;
+  padding: var(--sai-space-2) var(--sai-space-4);
+  border: 0;
+  border-radius: var(--sai-radius-6);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+
+button.sai-thought__head {
+  cursor: pointer;
+}
+
+button.sai-thought__head:focus-visible {
+  outline: 2px solid var(--sai-sem-cognition-soft);
+  outline-offset: var(--sai-focus-offset);
+}
+
+.sai-thought__glyph {
+  display: inline-flex;
+  color: var(--color-primary);
+}
+
+.sai-thought__text {
+  transition: opacity var(--sai-dur) var(--sai-ease);
+}
+
+@starting-style {
+  .sai-thought__text {
+    opacity: 0;
+  }
+}
+
+.sai-thought[data-working] :is(.sai-thought__glyph, .sai-thought__text, .sai-thought__pulse) {
+  animation: sai-thought-breath 1.6s ease-in-out infinite;
+}
+
+@keyframes sai-thought-breath {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.sai-thought__timer {
+  color: var(--v-t3);
+  font-variant-numeric: tabular-nums;
+}
+
+.sai-thought__chevron {
+  display: inline-flex;
+  color: var(--v-t3);
+  transition: transform var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-thought[data-open] .sai-thought__chevron {
+  transform: rotate(180deg);
+}
+
+.sai-thought__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sai-space-6);
+  margin: 0;
+  padding: 0 0 0 var(--sai-space-24);
+  list-style: none;
+  font-size: var(--sai-fs-12-5);
+}
+
+.sai-thought__steps[hidden] {
+  display: none;
+}
+
+.sai-thought__step {
+  display: flex;
+  align-items: center;
+  gap: var(--sai-space-8);
+  transition: opacity var(--sai-dur-fast) var(--sai-ease), transform var(--sai-dur-fast) var(--sai-ease);
+}
+
+@starting-style {
+  .sai-thought__step {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.sai-thought__step[data-done] {
+  color: var(--v-t3);
+}
+
+.sai-thought__mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+.sai-thought__pulse {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--sai-radius-round);
+  background: var(--color-primary);
+}
+
+/* HoldButton: the look of a secondary button; the fill is the danger colour. */
+.sai-hold {
+  position: relative;
+  display: inline-flex;
+}
+
+.sai-hold__button {
+  --hb-p: 0;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: transform var(--sai-dur-fast) var(--sai-ease);
+}
+
+.sai-hold__button[data-phase='holding'] {
+  transform: scale(0.97);
+}
+
+.sai-hold__button[data-phase='confirm'] {
+  --d-btn-border: var(--color-error);
+  color: var(--color-error);
+}
+
+.sai-hold__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sai-space-6);
+  white-space: nowrap;
+}
+
+.sai-hold__fill,
+.sai-hold__fill > .sai-hold__label {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+}
+
+.sai-hold__fill {
+  overflow: hidden;
+  background: var(--color-error);
+  color: var(--color-error-content);
+  transform: translateX(calc((var(--hb-p) - 1) * 100%));
+}
+
+.sai-hold__fill > .sai-hold__label {
+  transform: translateX(calc((1 - var(--hb-p)) * 100%));
+}
+
+/* Dismissible Toast */
+.sai-toast-lift {
+  width: fit-content;
+  max-width: 100%;
+  transition: opacity var(--sai-dur) var(--sai-ease), transform var(--sai-dur-slow) var(--sai-ease);
+}
+
+@starting-style {
+  .sai-toast-lift {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+.sai-toast--closable {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sai-space-10);
+  overflow: hidden;
+  padding-right: var(--sai-space-8);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.sai-toast--closable:active {
+  cursor: grabbing;
+}
+
+.sai-toast--closable[data-leaving] {
+  pointer-events: none;
+}
+
+.sai-toast__close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sai-radius-6);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sai-toast__close:hover {
+  background: var(--v-hover);
+}
+
+.sai-toast__close:focus-visible {
+  outline: 2px solid var(--sai-sem-cognition-soft);
+  outline-offset: -2px;
+}
+
+.sai-toast__fuse {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.6;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* Reduced motion, once for each switch; the selectors repeat the state so they win over the rules above.
+   The hold fill fades in instead of sliding. The toast timer keeps running with its line hidden (the line is what
+   counts the time, so it stays in the page). */
+.rm .sai-thought[data-working] :is(.sai-thought__glyph, .sai-thought__text, .sai-thought__pulse) {
+  animation: none;
+}
+
+.rm :is(.sai-thought__text, .sai-thought__chevron, .sai-thought__step, .sai-toast-lift, .sai-hold__button, .sai-hold__button[data-phase]) {
+  transition: none;
+}
+
+.rm :is(.sai-hold__button[data-phase], .sai-hold__fill, .sai-hold__fill > .sai-hold__label) {
+  transform: none;
+}
+
+.rm .sai-hold__fill {
+  opacity: var(--hb-p);
+}
+
+.rm .sai-toast__fuse {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sai-thought[data-working] :is(.sai-thought__glyph, .sai-thought__text, .sai-thought__pulse) {
+    animation: none;
+  }
+
+  :is(.sai-thought__text, .sai-thought__chevron, .sai-thought__step, .sai-toast-lift, .sai-hold__button, .sai-hold__button[data-phase]) {
+    transition: none;
+  }
+
+  :is(.sai-hold__button[data-phase], .sai-hold__fill, .sai-hold__fill > .sai-hold__label) {
+    transform: none;
+  }
+
+  .sai-hold__fill {
+    opacity: var(--hb-p);
+  }
+
+  .sai-toast__fuse {
+    opacity: 0;
+  }
+}

@@ -6,3 +6,10 @@ export const cx = (...parts: (string | false | null | undefined)[]) => parts.fil
  * drawn on document.body would lose the theme (and stay dark in the light theme).
  */
 export const layerRoot = (): HTMLElement => document.querySelector<HTMLElement>('.v84-workspace') ?? document.body
+
+/**
+ * True when motion should be reduced for this element: the system setting, or Sai's own 「減少動態」 switch,
+ * which puts the class `rm` on an ancestor.
+ */
+export const prefersStill = (el: Element | null | undefined): boolean =>
+  Boolean(el?.closest('.rm')) || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)

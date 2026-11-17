@@ -45,7 +45,7 @@ describe('component showcase entry', () => {
     const page = host.querySelector<HTMLElement>('[data-testid=component-showcase]')!
     expect([...page.querySelectorAll('[data-component]')].map((s) => s.getAttribute('data-component'))).toEqual([
       'Switch', 'Button', 'IconButton', 'Link', 'Select', 'Menu', 'Checkbox', 'Input', 'Textarea', 'Badge',
-      'Tabs', 'Card', 'Dialog', 'Tooltip', 'Toast', 'EmptyState', 'Spinner', 'Skeleton',
+      'Tabs', 'Card', 'Dialog', 'Tooltip', 'Toast', 'EmptyState', 'Spinner', 'Skeleton', 'ThoughtLine', 'HoldButton',
     ])
     expect(page.dataset.theme).toBe('dark')
     await act(async () => { page.querySelector<HTMLElement>('[data-testid=showcase-theme]')!.click() })
