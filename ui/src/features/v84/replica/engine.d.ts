@@ -111,6 +111,8 @@ export interface ReplicaAdapter {
 
 export interface ReplicaHandle {
   go(route: string): Promise<void>
+  /** Resolves once a page change in progress has finished (at most about 2 s), so a restart then reads the new page from the URL. */
+  idle(): Promise<void>
   /** Draws one orb state on all three orbs and the line under the sidebar orb. A repeat of the current state changes nothing, so a screen reader hears each change once. */
   setOrb(state: OrbState, text: string): void
   relabelDomain(domainId: string, label: string): void

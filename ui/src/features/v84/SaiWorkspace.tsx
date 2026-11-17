@@ -47,6 +47,8 @@ const TOPICS_PER_DOMAIN = 6
 /** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
 const SEEN_AFTER_MS = 1000
+/** Engine pages whose body is a React screen: the five Library screens, 關於你, the conversation and settings. */
+const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 
@@ -176,6 +178,18 @@ function Frame() {
     return () => clearTimeout(timer)
   }, [onToday, panel, letter, data, seen])
 
+  // A restart redraws every page and so unmounts the React screen in it, with its state: a 已接受 row, the scroll, an open menu, typed text.
+  // While such a screen shows, the map keeps the data it was started with and restarts once the person leaves it.
+  const held = panel !== null || (page !== null && REACT_PAGES.has(page))
+  const [started, setStarted] = useState({ data, regionSig })
+  useEffect(() => {
+    if (held || (started.data === data && started.regionSig === regionSig)) return
+    let alive = true
+    // A page change still in progress has not reached the URL yet, and a restart opens the page in the URL.
+    void (engine.current?.idle() ?? Promise.resolve()).then(() => { if (alive) setStarted({ data, regionSig }) })
+    return () => { alive = false }
+  }, [held, data, regionSig, started])
+
   useEffect(() => { void runtimeProviderCheckAll().catch(() => undefined) }, [])
 
   useEffect(() => {
@@ -266,6 +280,7 @@ function Frame() {
 
   useLayoutEffect(() => {
     const root = rootRef.current
+    const { data } = started
     if (!data || !root) return
     // The engine changes its markup as it runs, so every start begins from a fresh copy.
     root.innerHTML = MARKUP
@@ -449,7 +464,7 @@ function Frame() {
       setLibHost(null)
       setSelfHost(null)
     }
-  }, [data, loadLetter, setFirstRun, regionSig])
+  }, [started, loadLetter, setFirstRun])
 
   const onPage = page === 'chats' || page === 'settings'
   useEffect(() => {

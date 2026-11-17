@@ -196,6 +196,74 @@ describe('the star map reads the Library regions', () => {
   }, 30_000)
 
   // shortcut: claim tallies need claims placed by region; until SAI-383 the Library sends no topic ids, so they read as unknown.
+  it('keeps the Library screen mounted when a region count changes, and the map shows the new count after leaving', async () => {
+    vi.stubEnv('DEV', false)
+    const sai = { id: 'dom_sai', name: 'Sai' }
+    const src = (id: string, title: string) => ({ id, title, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, primary_region: sai, also_in: [], source_folder: '' })
+    let sources = [src('a', '檢索筆記甲'), src('b', '檢索筆記乙')]
+    const groups = () => [{ region_id: 'dom_sai', name: 'Sai', count: sources.length, sources: sources.map(({ id, title }) => ({ id, title })) }]
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/v1/library/sources')) return json({ sources })
+      if (url.includes('/v1/library/proposals')) return json({ proposals: [] })
+      if (url.endsWith('/v1/library/retrieval')) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'not_available' }) }
+      if (url.includes('/v1/claims?')) return json({ claims: [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
+      if (url.includes('/v1/essence')) return json({ ok: true, essence: null })
+      if (url.endsWith('/v1/library') || url.includes('/v1/library?')) return json({ groups: groups() })
+      if (url.includes('/v1/universe')) return json({ ok: true, candidates: [], totals: {}, growth_enabled: false, universe: {} })
+      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [], placements: [], links: [] } })
+      if (url.includes('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
+      if (url.includes('/v1/workspace/together')) return json({ ok: true, since: null, today: '2026-11-09', conversations: 0 })
+      return json({})
+    }))
+    location.hash = '#/library/shelf/dom_sai'
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter initialEntries={['/']}><SaiWorkspace /></MemoryRouter>) })
+    const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+    const waitFor = async (pred: () => boolean) => {
+      for (let i = 0; i < 100; i++) { if (pred()) return; await wait(50) }
+      throw new Error(`timed out: ${(host.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
+    }
+    const regionPage = () => host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]')
+    await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記乙'))
+    // Let the first restart (the Library arriving after the map data) settle before marking the screen.
+    await wait(1000)
+    const before = regionPage()
+    expect(before).not.toBeNull()
+
+    // A source lands in the region: its count changes, as when an accepted proposal moves a source.
+    sources = [...sources, src('c', '檢索筆記丙')]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記丙'))
+    await wait(1000)
+    expect(before?.isConnected).toBe(true)
+    expect(regionPage()).toBe(before)
+
+    await act(async () => { host.querySelector<HTMLElement>('#bMap')?.click() })
+    await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('3 份來源'))
+    // The restart opens the page in the URL a moment after it starts.
+    await waitFor(() => location.hash === '#/atlas' && !(host.querySelector('#ladder')?.textContent ?? '').includes('今天'))
+
+    // An open panel stays open through a data change too; the map restarts once it is closed.
+    const panelBar = () => host.querySelector('.v84r-panelbar')
+    await act(async () => { host.querySelector<HTMLElement>('#v84indexOpen')?.click() })
+    await act(async () => { host.querySelector<HTMLElement>('[data-v84nav="panel:review"]')?.click() })
+    await waitFor(() => !!panelBar())
+    const bar = panelBar()
+    sources = [...sources, src('d', '檢索筆記丁')]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await wait(1500)
+    expect(bar?.isConnected).toBe(true)
+    await act(async () => { host.querySelector<HTMLElement>('.v84r-panelbar button')?.click() })
+    await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('4 份來源'))
+
+    await act(async () => { root.unmount() })
+    host.remove()
+  }, 30_000)
+
   it('stocks the district from confirmed concepts, entailed claims by region id and distinct sources', async () => {
     vi.stubEnv('DEV', false)
     const source = (id: string) => ({
