@@ -24,7 +24,7 @@
 .sn-set-startup button {
   border-color: transparent;
   background: var(--sai-sem-cognition);
-  color: #0b0920;
+  color: var(--sai-night-1);
   font-weight: 500;
 }
 

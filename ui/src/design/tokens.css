@@ -309,6 +309,7 @@
   /* The shared Switch: the knob, and the track when it is off. */
   --sai-switch-knob: var(--v-t1);
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 22%, transparent);
+  --sai-switch-on: var(--sai-accent);
   --v-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   --v-scrim: rgba(2, 4, 6, 0.55);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(120, 128, 170, 0.05), transparent 62%);
@@ -360,6 +361,7 @@
   --sai-sem-knowledge: var(--sai-signal);
   --sai-sem-cognition: rgb(var(--sai-sem-cognition-rgb));
   --sai-sem-cognition-soft: rgb(var(--sai-sem-cognition-soft-rgb));
+  --sai-sem-attention: rgb(var(--sai-sem-attention-rgb));
 }
 
 .v84-workspace[data-theme=light] {
@@ -374,7 +376,7 @@
   --v-t1: #1d1b2e;
   --v-t2: #46435d;
   --v-t3: #5d5a75;
-  --v-t4: #6f6c88;
+  --v-t4: #686581;
   --v-line: rgba(40, 30, 110, 0.07);
   --v-line2: rgba(40, 30, 110, 0.12);
   --v-accent: #6b5ce7;
@@ -382,17 +384,20 @@
   --v-accent-soft: rgba(107, 92, 231, 0.1);
   --v-teal: #1f9e8c;
   --v-teal-soft: rgba(31, 158, 140, 0.09);
-  --v-attn: #b7791f;
-  --v-attn-line: rgba(183, 121, 31, 0.4);
-  --v-red: #d0524a;
-  --v-red-soft: rgba(208, 82, 74, 0.08);
-  --v-red-line: rgba(208, 82, 74, 0.5);
-  --v-green: #2f9e6b;
-  --v-green-soft: rgba(47, 158, 107, 0.12);
+  /* Text colours below reach 4.5:1 on every light surface (white, panel, soft tints). */
+  --v-attn: #93600f;
+  --v-attn-line: rgba(147, 96, 15, 0.4);
+  --v-red: #b9403a;
+  --v-red-soft: rgba(185, 64, 58, 0.08);
+  --v-red-line: rgba(185, 64, 58, 0.5);
+  --v-green: #237a52;
+  --v-green-soft: rgba(35, 122, 82, 0.12);
   --v-blue: #3f74d8;
   /* Light theme: a white knob. The off track is darker than in the dark theme, so the white knob has 3:1 against it. */
   --sai-switch-knob: #ffffff;
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 70%, transparent);
+  /* The light accent (32 107 95) is dark enough for text, too dark for a lit switch; the teal keeps 3:1 with the knob. */
+  --sai-switch-on: var(--v-teal);
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
   --v-scrim: rgba(40, 30, 80, 0.16);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(107, 92, 231, 0.07), transparent 62%);
@@ -411,6 +416,7 @@
   --sai-signal-rgb: 65 80 143;
   --sai-amber-rgb: 126 89 20;
   --sai-amber-pale-rgb: 126 89 20;
+  --sai-sem-attention-rgb: 126 89 20;
 }
 
 :root {

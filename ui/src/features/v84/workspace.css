@@ -30,7 +30,9 @@
 .v84r .v84r-panelbar .d-btn { margin-left: auto; }
 .v84r .v84r-panelbody { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .v84r .v84r-panelbody > .sn-chat { position: absolute; inset: 0; }
-.v84r .v84r-panelbody .sn-set-page { position: relative; padding: var(--sai-space-32) var(--sai-space-48); }
+/* In the panel the page is in the flow: `inset` from the fixed layout would push it 60px right, past the window at 1024.
+   The padding keeps the 70px top and 60px left offsets, so the page sits where it did at 1440. */
+.v84r .v84r-panelbody .sn-set-page { position: relative; inset: auto; padding: calc(var(--sai-space-72) + var(--sai-space-30)) var(--sai-space-48) var(--sai-space-32) calc(var(--sai-space-48) + var(--sai-space-60)); }
 
 /* Shared conversation view, set in the prototype's reading type */
 .v84r .sn-chat { grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--t1); }

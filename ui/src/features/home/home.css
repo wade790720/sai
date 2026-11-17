@@ -1347,6 +1347,11 @@
   overflow: hidden;
 }
 
+/* In the light theme 34% black turns into a grey slab; the second surface reads as a code panel. */
+.v84-workspace[data-theme='light'] .sai-code {
+  background: var(--v-surface2);
+}
+
 .sai-code__head {
   display: flex;
   align-items: center;

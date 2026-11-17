@@ -108,6 +108,11 @@
   color: var(--color-primary);
 }
 
+/* On the light soft ground the accent is 4.3:1; its darker step reads. */
+.v84-workspace[data-theme='light'] .d-btn-ghost[aria-pressed='true'] {
+  color: var(--v-accent-2);
+}
+
 /* Switch: 36x20 with the accent colour. daisyUI draws an outlined track with a coloured knob; Sai's track is filled
    and the knob has its own token (the text colour in the dark theme, white in the light theme). */
 .d-toggle {
@@ -119,7 +124,7 @@
 }
 
 .d-toggle[aria-checked='true'] {
-  background-color: var(--d-input-color);
+  background-color: var(--sai-switch-on);
 }
 
 /* The 36x20 switch keeps its look; this invisible layer makes the hit area 44x28. */
@@ -490,6 +495,11 @@
 
 /* Dialog: the panel of components/layout (DialogShell); the drawer variant is a full-height panel on the right. */
 /* Two classes each: these must win over the centred panel in components/layout, whose sheet can load later. */
+/* The light theme dims the page with its own scrim, as the engine's drawers do, not with 70% black. */
+.v84-workspace[data-theme='light'] .sai-dialog-shell__backdrop {
+  background: var(--v-scrim);
+}
+
 .sai-dialog-shell__backdrop.sai-dialog-shell__backdrop--drawer {
   align-items: stretch;
   justify-content: flex-end;

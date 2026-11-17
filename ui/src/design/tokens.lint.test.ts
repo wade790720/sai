@@ -13,16 +13,29 @@ const LEFT: Record<string, number> = {
   'features/dev-docs/roadmap-map.css': 8, // the roadmap status colors and node fills
   'features/docs/docs.css': 20,
   'features/docs/sai-flow.css': 14,
-  'features/home/home.css': 13,
-  'features/home/homeUx.css': 17,
+  'features/home/home.css': 12,
+  'features/home/homeUx.css': 15,
   'features/runtime/runtimeCircuit.css': 9,
   'features/sai-home/highlight/highlight.css': 9,
   'features/sai-home/knowledge/knowledge.css': 6,
-  'features/sai-home/settings/sai-setup.css': 1,
   'features/sai-home/shell/sai-home-next.css': 9,
-  'features/settings/settings.css': 1,
   'i18n/LanguageSwitcher.css': 6,
 }
+
+// The style files the new interface (the workspace, its screens and the shared controls) draws with: no colour
+// literal at all, so the light theme reaches every one of them through the tokens.
+const NEW_UI = [
+  'components/',
+  'design/components.css',
+  'features/v84/',
+  'features/search/',
+  'features/settings/',
+  'features/home/attachments/',
+  'features/sai-home/chat/',
+  'features/sai-home/self/',
+  'features/sai-home/settings/',
+  'features/sai-home/growth/',
+]
 
 const SPACE_LEFT: Record<string, number> = {
   // SAI-369 cleared replica.css. Keep the map for future one-off residuals.
@@ -78,6 +91,13 @@ describe('design tokens (UIUX-FIX-TOKENS-001)', () => {
       .map((f) => ({ file: f.rel, now: colorLiterals(f.text), allowed: LEFT[f.rel] ?? 0 }))
       .filter((r) => r.now > r.allowed)
     expect(over, 'use a --sai-* color token (design/tokens.css) instead of a hex/rgb value').toEqual([])
+  })
+
+  it('keeps the new interface free of colour literals', () => {
+    const own = files.filter((f) => NEW_UI.some((p) => f.rel.startsWith(p)))
+    expect(own.length).toBeGreaterThan(10)
+    const bad = own.filter((f) => colorLiterals(f.text) > 0 || f.rel in LEFT).map((f) => `${f.rel}: ${colorLiterals(f.text)}`)
+    expect(bad, 'the new interface takes colours from design/tokens.css only').toEqual([])
   })
 
   it('writes every font size through a --sai-fs-* step', () => {
