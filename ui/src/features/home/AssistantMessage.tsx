@@ -2,6 +2,7 @@ import { AnimatePresence } from 'framer-motion'
 import { Check, Copy } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../components/Button'
 import { AttachmentReadReceipt } from './attachments/MessageAttachments'
 import { ResearchCard } from './ResearchPanel'
 import type { ResearchSummary } from '../../lib/runtimeApi'
@@ -167,31 +168,21 @@ export function AssistantMessage({
 
       <div className="sai-msg__actions">
         {!minimal && message.run_id && (
-          <button
-            type="button"
-            className="sai-msg__action"
-            onClick={() => setWhyOpen((v) => !v)}
-            aria-expanded={whyOpen}
-          >
+          <Button variant="text" onClick={() => setWhyOpen((v) => !v)} aria-expanded={whyOpen}>
             {whyOpen ? t('why.hide') : t('why.show')}
-          </button>
+          </Button>
         )}
         {!minimal && message.run_id && (
           // WORLD-UI-003: the recorded execution path of this turn (modules,
           // order, provider, counts) — replayed under Sai Core. Not reasoning.
-          <button type="button" className="sai-msg__action" onClick={() => onTraceReplay(message.run_id!)}>
+          <Button variant="text" onClick={() => onTraceReplay(message.run_id!)}>
             {t('circuit.traceAction')}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="sai-msg__action"
-          onClick={() => void copy()}
-          aria-label={t('actions.copyResponse')}
-        >
-          {copied ? <Check size={12} strokeWidth={2.2} /> : <Copy size={12} strokeWidth={1.7} />}
+        <Button variant="text" onClick={() => void copy()} aria-label={t('actions.copyResponse')}>
+          {copied ? <Check size={12} strokeWidth={2.2} aria-hidden /> : <Copy size={12} strokeWidth={1.7} aria-hidden />}
           {copied ? t('actions.copied') : t('actions.copy')}
-        </button>
+        </Button>
       </div>
 
       <AnimatePresence initial={false}>

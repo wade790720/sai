@@ -48,9 +48,9 @@ def test_every_new_code_has_zh_and_en_copy() -> None:
 
 def test_evidence_view_is_keyboard_and_screen_reader_friendly() -> None:
     src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
-    assert "aria-expanded" in src and 'role="dialog"' in src and 'aria-modal="true"' in src
-    assert "Escape" in src and "aria-labelledby" in src and 'aria-live="polite"' in src
-    assert ".focus()" in src  # evidence jumps to its source; the dialog returns focus on close
+    # The preview is the shared Dialog: it is a named modal, Escape closes it and the focus goes back on close.
+    assert "aria-expanded" in src and "<Dialog open onClose={onClose} title=" in src and 'aria-live="polite"' in src
+    assert ".focus()" in src  # evidence jumps to its source
     panel = (UI / "features" / "home" / "ResearchPanel.tsx").read_text("utf-8")
     assert "tabIndex={s.cite_id ? -1 : undefined}" in panel and "sourceAnchor(" in panel
 
@@ -89,5 +89,5 @@ def test_proposal_dialog_keeps_focus_across_parent_rerenders() -> None:
     """Found in the Epic smoke: the effect depended on the inline onClose, so every
     parent re-render refetched the preview and pulled focus out of the dialog."""
     src = (UI / "features" / "home" / "ResearchEvidence.tsx").read_text("utf-8")
-    assert "}, [run.research_run_id, index])" in src and "close.current()" in src
+    assert "}, [run.research_run_id, index])" in src
     assert "}, [run.research_run_id, index, onClose])" not in src

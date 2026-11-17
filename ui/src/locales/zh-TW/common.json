@@ -184,6 +184,8 @@
     "plain": "標題連結",
     "iconOnly": "只有圖示",
     "withIcon": "附圖示",
+    "bare": "在框裡",
+    "send": "送出",
     "number": "數字",
     "dashed": "未定",
     "dot": "狀態點",

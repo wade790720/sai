@@ -1,6 +1,10 @@
 import { FileText, Image as ImageIcon, RotateCcw, X } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '../../../components/Badge'
+import { Checkbox } from '../../../components/Checkbox'
+import { IconButton } from '../../../components/IconButton'
+import { Link } from '../../../components/Link'
 import type { AttachmentsApi } from './useAttachments'
 import type { Chip, EgressRoute } from './model'
 import './attachments.css'
@@ -46,19 +50,17 @@ function ChipView({ chip, preview, api }: { chip: Chip; preview?: string; api: A
           {chip.name}
         </span>
         <span className="sai-att__meta">
-          {kind} · {size(chip.size)} · <span className="sai-att__status">{status}</span>
+          {kind} · {size(chip.size)} · <Badge dot tone={tone === 'bad' ? 'error' : tone === 'ok' ? 'success' : 'neutral'}>{status}</Badge>
         </span>
       </span>
       {chip.status === 'failed' && chip.retryable && (
-        <button type="button" className="sai-att__btn" onClick={() => api.retry(chip.key)}
-          aria-label={t('attachments.retryLabel', { name: chip.name })}>
-          <RotateCcw size={13} strokeWidth={1.9} />
-        </button>
+        <IconButton onClick={() => api.retry(chip.key)} label={t('attachments.retryLabel', { name: chip.name })}>
+          <RotateCcw size={13} strokeWidth={1.9} aria-hidden />
+        </IconButton>
       )}
-      <button type="button" className="sai-att__btn" onClick={() => api.remove(chip.key)}
-        disabled={chip.status === 'removing'} aria-label={t('attachments.removeLabel', { name: chip.name })}>
-        <X size={13} strokeWidth={2} />
-      </button>
+      <IconButton onClick={() => api.remove(chip.key)} disabled={chip.status === 'removing'} label={t('attachments.removeLabel', { name: chip.name })}>
+        <X size={13} strokeWidth={2} aria-hidden />
+      </IconButton>
     </li>
   )
 }
@@ -86,7 +88,7 @@ function EgressNotice({ api }: { api: AttachmentsApi }) {
       </p>
       {api.approvalChanged && <p className="sai-att__warn">{t('attachments.egress.changed')}</p>}
       <label className="sai-att__consent" htmlFor={checkboxId}>
-        <input id={checkboxId} type="checkbox" checked={api.approved} onChange={(e) => api.setApproved(e.target.checked)} />
+        <Checkbox id={checkboxId} checked={api.approved} onChange={api.setApproved} />
         <span>{t('attachments.egress.approve')}</span>
       </label>
       {!api.approved && <p className="sai-att__muted">{t('attachments.egress.notApproved')}</p>}
@@ -114,10 +116,10 @@ function DeliveryBanner({ api }: { api: AttachmentsApi }) {
                 : t('attachments.delivery.unknown')}
       </span>
       {d.kind === 'unknown' && api.onReconcile && (
-        <button type="button" className="sai-att__link" onClick={api.onReconcile}>{t('attachments.delivery.check')}</button>
+        <Link onClick={api.onReconcile}>{t('attachments.delivery.check')}</Link>
       )}
       {(d.kind === 'not_delivered' || d.kind === 'failed' || d.kind === 'unanswered') && api.onResend && (
-        <button type="button" className="sai-att__link" onClick={api.onResend}>{t('attachments.delivery.resend')}</button>
+        <Link onClick={api.onResend}>{t('attachments.delivery.resend')}</Link>
       )}
     </div>
   )

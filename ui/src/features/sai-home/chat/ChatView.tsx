@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Badge, type BadgeTone } from '../../../components/Badge'
+import { Button } from '../../../components/Button'
+import { EmptyState } from '../../../components/EmptyState'
 import { AssistantMessage } from '../../home/AssistantMessage'
 import { ChatComposer } from './ChatComposer'
 import { UserMessage } from '../../home/UserMessage'
@@ -85,7 +88,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
             <h2>{conv.threadTitle || t(messages.length ? 'untitled' : 'main.newTitle')}</h2>
           </header>
           <div className="sn-chat-stream">
-            {messages.length === 0 && !reasoning && !attachments.delivery && <p className="sn-chat-empty">{t('main.empty')}</p>}
+            {messages.length === 0 && !reasoning && !attachments.delivery && <EmptyState title={t('main.empty')} />}
             {messages.map((m, i) => {
               // Only a message with its server id can be highlighted (the anchor stores that id).
               const sid = idOf(m)
@@ -151,6 +154,9 @@ export function PhaseLine({ phase }: { phase: number }) {
   )
 }
 
+/** Not sent is an error; still being checked is neutral; the rest (may be saved, no answer yet) need a look. */
+const UNSENT_TONE: Partial<Record<string, BadgeTone>> = { failed: 'error', not_delivered: 'error', checking: 'neutral' }
+
 /**
  * A send that did not land stays on screen as the person's own message
  * (plan §1 principle 3). Retry calls submit() with the same text, which reuses
@@ -166,17 +172,17 @@ function UnsentMessage({ conv }: { conv: Conversation }) {
   return (
     <div className="sai-msg sai-msg--user sn-chat-unsent">
       {conv.input.trim() && <div className="sai-msg__body">{conv.input}</div>}
-      <div className={`sn-chat-unsent-state is-${d.kind}`} role="status">
-        <span>{t(`unsent.${d.kind}`)}</span>
+      <div className="sn-chat-unsent-state" role="status">
+        <Badge tone={UNSENT_TONE[d.kind] ?? 'warning'}>{t(`unsent.${d.kind}`)}</Badge>
         {canRetry && (
-          <button type="button" onClick={() => void conv.submit()} disabled={busy}>
+          <Button onClick={() => void conv.submit()} disabled={busy}>
             {t('unsent.retry')}
-          </button>
+          </Button>
         )}
         {d.kind === 'unknown' && (
-          <button type="button" onClick={() => void conv.reconcile()} disabled={busy}>
+          <Button onClick={() => void conv.reconcile()} disabled={busy}>
             {t('unsent.check')}
-          </button>
+          </Button>
         )}
       </div>
     </div>

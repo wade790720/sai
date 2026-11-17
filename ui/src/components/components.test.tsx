@@ -17,6 +17,7 @@ import { IconButton } from './IconButton'
 import { Input } from './Input'
 import { Link } from './Link'
 import { Menu } from './Menu'
+import { Radio } from './Radio'
 import { RowButton } from './RowButton'
 import { Select } from './Select'
 import { Skeleton } from './Skeleton'
@@ -370,6 +371,22 @@ describe('Checkbox', () => {
   })
 })
 
+describe('Radio', () => {
+  it('is a native radio that reports its choice, and does nothing while disabled', () => {
+    const onA = vi.fn()
+    const onB = vi.fn()
+    const host = draw(<><Radio name="g" checked onChange={onA} /><Radio name="g" checked={false} onChange={onB} /><Radio name="g" checked={false} onChange={onB} disabled /></>)
+    const [a, b, off] = host.querySelectorAll('input')
+    expect([a.type, a.name, a.checked]).toEqual(['radio', 'g', true])
+    click(b)
+    expect(onB).toHaveBeenCalledTimes(1)
+    click(off)
+    expect(off.disabled).toBe(true)
+    expect(onB).toHaveBeenCalledTimes(1)
+    expect(onA).not.toHaveBeenCalled()
+  })
+})
+
 describe('Menu with an icon trigger', () => {
   it('draws a square button with no ground and keeps the name', () => {
     const host = draw(<Menu icon label="More" items={[{ key: 'a', label: 'A', onSelect: () => undefined }]}><i /></Menu>)
@@ -395,6 +412,12 @@ describe('Input and Textarea', () => {
     expect(text.hasAttribute('aria-invalid')).toBe(false)
     expect(search.getAttribute('aria-invalid')).toBe('true')
     expect(off.disabled && off.readOnly).toBe(true)
+  })
+
+  it('textarea hands its ref on, so a screen can grow it with its text and move the focus to it', () => {
+    const ref = { current: null as HTMLTextAreaElement | null }
+    const host = draw(<Textarea bare ref={ref} aria-label="t" />)
+    expect(ref.current).toBe(host.querySelector('textarea'))
   })
 
   it('textarea: the same error and disabled marks', () => {
@@ -610,6 +633,9 @@ describe('the engine class contract', () => {
     ['small spinner', <Spinner size="sm" label="Loading" />, '<span role="status" aria-label="Loading" class="d-loading d-loading-spinner d-loading-sm"></span>'],
     ['skeleton', <Skeleton />, '<span aria-hidden="true" class="d-skeleton"></span>'],
     ['empty state', <EmptyState title="t" />, '<div class="sai-empty"><p class="sai-empty__title">t</p></div>'],
+    ['primary icon button', <IconButton variant="primary" label="Send">x</IconButton>, '<button type="button" aria-label="Send" class="d-btn d-btn-square d-btn-primary">x</button>'],
+    ['bare textarea', <Textarea bare />, '<textarea class="d-textarea sai-textarea-bare"></textarea>'],
+    ['radio', <Radio checked onChange={noop} />, '<input type="radio" checked class="d-radio d-radio-primary">'],
   ]
   const classes = (el: Element) => [el, ...el.querySelectorAll('*')].map((e) => `${e.tagName} ${[...e.classList].sort().join(' ')}`)
 

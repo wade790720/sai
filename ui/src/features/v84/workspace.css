@@ -36,12 +36,8 @@
 .v84r .sn-chat { grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--t1); }
 .v84r .sn-chat-list { padding: var(--sai-space-14) var(--sai-space-10) var(--sai-space-20); border-right: 1px solid var(--line); }
 .v84r .sn-chat-list > * { flex: none; }
-.v84r .sn-chat-new { min-height: 36px; border-radius: var(--sai-radius-9); border-color: var(--line); background: var(--hover); color: var(--t2); font-size: var(--sai-fs-14); }
-.v84r .sn-chat-search { border: 1px solid var(--line); background: var(--surface); border-radius: var(--sai-radius-9); font-size: var(--sai-fs-13); color: var(--t1); }
 .v84r .sn-chat-group-label { padding: var(--sai-space-18) var(--sai-space-8) var(--sai-space-4); font: 500 var(--sai-fs-12) var(--font); letter-spacing: 0; text-transform: none; color: var(--t3); }
-.v84r .sn-chat-item { border-radius: var(--sai-radius-8); color: var(--t2); font-size: var(--sai-fs-13); }
-.v84r .sn-chat-item:hover, .v84r .sn-chat-item:focus-within { background: var(--hover); color: var(--t1); }
-.v84r .sn-chat-item.is-on { background: var(--active); color: var(--t1); }
+.v84r .sn-chat-item { color: var(--t2); font-size: var(--sai-fs-13); }
 .v84r .sn-chat-scroll { padding: 0 var(--sai-space-56); }
 .v84r .sn-chat-head, .v84r .sn-chat-stream, .v84r .sn-chat-composer { width: min(620px, 100%); }
 .v84r .sn-chat-head { padding: var(--sai-space-40) 0 var(--sai-space-16); border-bottom-color: var(--line); }
@@ -52,7 +48,6 @@
 .v84r .sn-chat-composer { padding-bottom: var(--sai-space-18); background: linear-gradient(transparent, var(--bg) 30%); }
 .v84r .sai-composer__inner { border-radius: var(--sai-radius-14); box-shadow: var(--shadow); }
 .v84r .sai-composer__inner:focus-within { border-color: var(--accent); }
-.v84r .sai-composer__send { border-radius: var(--sai-radius-9); background: var(--accent); color: var(--v84r-c2); }
 
 /* Shared knowledge map inside its panel */
 .v84r .v84r-panelbody .sn-k-root { position: absolute; inset: 0; }

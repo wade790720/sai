@@ -46,6 +46,7 @@
 .d-btn:focus-visible,
 .d-toggle:focus-visible,
 .d-checkbox:focus-visible,
+.d-radio:focus-visible,
 .d-link:focus-visible,
 .d-input:focus,
 .d-input:focus-within,
@@ -146,6 +147,14 @@
 .d-checkbox:disabled {
   opacity: 0.5;
 }
+/* Radio: the 16px of the checkbox, round. */
+.d-radio {
+  --d-size: var(--sai-space-16);
+  padding: var(--sai-space-3);
+}
+.d-radio:disabled {
+  opacity: 0.5;
+}
 
 /* Text fields: the 32px row of the button; errors and read-only are read from the attributes. */
 .d-input,
@@ -162,6 +171,18 @@
 .d-textarea {
   padding: var(--sai-space-8) var(--sai-space-12);
   line-height: 1.5;
+}
+/* A field inside a box that draws the border and the focus (the chat input with its tools below it). The box also
+   sets the padding and the height. */
+.d-textarea.sai-textarea-bare {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+}
+.d-textarea.sai-textarea-bare:focus {
+  outline: none;
 }
 
 .d-input[aria-invalid='true'],
@@ -212,6 +233,11 @@
 
 .sai-row:hover {
   background-color: var(--v-hover);
+}
+/* The row of the item that is open now (aria-current): the active ground and the full text colour. */
+.sai-row[aria-current='true'] {
+  background-color: var(--v-active);
+  color: var(--color-base-content);
 }
 
 .sai-row:focus-visible {

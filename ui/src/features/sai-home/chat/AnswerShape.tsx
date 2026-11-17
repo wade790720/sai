@@ -1,4 +1,5 @@
 ﻿import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
 import type { StreamMessage } from '../../home/types'
 import { followUpsOf, mixOf } from './answerMix'
 
@@ -25,7 +26,7 @@ export function AnswerShape({ message, onAsk }: { message: StreamMessage; onAsk?
       {asks.length > 0 && (
         <div className="sn-chat-asks" data-testid="follow-ups">
           <span>{t('mix.next')}</span>
-          {asks.map((q) => <button key={q} type="button" onClick={() => onAsk?.(q)}>{q}</button>)}
+          {asks.map((q) => <Button key={q} onClick={() => onAsk?.(q)}>{q}</Button>)}
         </div>
       )}
     </div>

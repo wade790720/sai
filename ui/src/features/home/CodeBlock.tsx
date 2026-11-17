@@ -1,6 +1,8 @@
 import { Check, Copy } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../components/Button'
+import { Tooltip } from '../../components/Tooltip'
 import { copyText } from './copyText'
 
 /**
@@ -29,16 +31,12 @@ export function CodeBlock({ code, language }: { code: string; language?: string 
     <div className="sai-code">
       <div className="sai-code__head">
         <span className="sai-code__lang">{language || t('code.plain')}</span>
-        <button
-          type="button"
-          className="sai-code__copy"
-          onClick={() => void copy()}
-          aria-label={t('actions.copyCode')}
-          title={t('actions.copyCode')}
-        >
-          {copied ? <Check size={12} strokeWidth={2.2} /> : <Copy size={12} strokeWidth={1.8} />}
-          {copied ? t('actions.copied') : t('actions.copy')}
-        </button>
+        <Tooltip label={t('actions.copyCode')}>
+          <Button variant="text" onClick={() => void copy()} aria-label={t('actions.copyCode')}>
+            {copied ? <Check size={12} strokeWidth={2.2} aria-hidden /> : <Copy size={12} strokeWidth={1.8} aria-hidden />}
+            {copied ? t('actions.copied') : t('actions.copy')}
+          </Button>
+        </Tooltip>
       </div>
       <pre className="sai-code__body">
         <code>{code}</code>

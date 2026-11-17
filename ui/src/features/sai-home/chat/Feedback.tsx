@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
 import { runtimeRecordFeedback, runtimeRunOutcome } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 import { feedbackOf, type Feedback as State } from '../skills/model'
@@ -34,8 +35,8 @@ export function Feedback({ runId }: { runId: string }) {
 
   return (
     <span className="sn-chat-fb" role="group" aria-label={t('feedback.label')}>
-      <button type="button" aria-pressed={state === 'useful'} disabled={busy} onClick={() => void choose(true)}>{t('feedback.useful')}</button>
-      <button type="button" aria-pressed={state === 'notUseful'} disabled={busy} onClick={() => void choose(false)}>{t('feedback.notUseful')}</button>
+      <Button variant="text" aria-pressed={state === 'useful'} disabled={busy} onClick={() => void choose(true)}>{t('feedback.useful')}</Button>
+      <Button variant="text" aria-pressed={state === 'notUseful'} disabled={busy} onClick={() => void choose(false)}>{t('feedback.notUseful')}</Button>
     </span>
   )
 }

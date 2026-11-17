@@ -21,33 +21,6 @@
   border-right: 1px solid var(--sai-hairline);
 }
 
-.sn-chat-new {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-8);
-  min-height: 40px;
-  padding: 0 var(--sai-space-12);
-  border: 1px solid var(--sai-hairline);
-  border-radius: var(--sai-radius-10);
-  background: transparent;
-  color: var(--sai-text);
-  font-size: var(--sai-fs-13);
-  cursor: pointer;
-}
-.sn-chat-new:hover { background: var(--sai-surface-1); }
-
-.sn-chat-search {
-  margin: var(--sai-space-6) 0 var(--sai-space-4);
-  padding: var(--sai-space-8) var(--sai-space-12);
-  border: 1px solid transparent;
-  border-radius: var(--sai-radius-9);
-  background: var(--sai-surface-1);
-  color: var(--sai-text);
-  font-size: var(--sai-fs-12-5);
-}
-.sn-chat-search::placeholder { color: var(--sai-muted); }
-.sn-chat-search:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
-
 .sn-chat-list-empty { padding: var(--sai-space-14) var(--sai-space-10); font-size: var(--sai-fs-12-5); line-height: 1.5; color: var(--sai-muted); }
 
 .sn-chat-group-label {
@@ -63,106 +36,29 @@
   display: flex;
   align-items: center;
   width: 100%;
-  border-radius: var(--sai-radius-9);
   color: var(--sai-text-secondary);
   font-size: var(--sai-fs-13);
 }
-.sn-chat-item:hover, .sn-chat-item:focus-within { background: var(--sai-surface-1); color: var(--sai-text); }
-.sn-chat-item.is-on { background: color-mix(in srgb, var(--sai-sem-cognition) 12%, transparent); color: var(--sai-white); }
 
 .sn-chat-item-title {
   flex: 1;
   min-width: 0;
-  min-height: 36px;
   padding: 0 var(--sai-space-10);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+  border-radius: var(--sai-radius-8);
+  line-height: 36px;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
 }
 
-.sn-chat-item-more {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--sai-radius-7);
-  background: none;
-  color: var(--sai-muted);
-  opacity: 0;
-  cursor: pointer;
-}
+/* The 「⋯」 shows on the row under the pointer, the open row and while it has the focus or its menu is open. */
+.sn-chat-item-more { opacity: 0; }
 .sn-chat-item:hover .sn-chat-item-more,
-.sn-chat-item.is-on .sn-chat-item-more,
-.sn-chat-item-more:focus-visible,
-.sn-chat-item-more[aria-expanded='true'] { opacity: 1; }
-.sn-chat-item-more:hover { color: var(--sai-text); }
+.sn-chat-item:has([aria-current='true']) .sn-chat-item-more,
+.sn-chat-item-more:focus-within,
+.sn-chat-item-more:has([aria-expanded='true']) { opacity: 1; }
 @media (hover: none) { .sn-chat-item-more { opacity: 1; } }
-
-.sn-chat-menu {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% - 2px);
-  right: 6px;
-  display: flex;
-  flex-direction: column;
-  min-width: 128px;
-  padding: var(--sai-space-4);
-  border: 1px solid var(--sai-hairline-strong);
-  border-radius: var(--sai-radius-10);
-  background: var(--sai-surface-2);
-  box-shadow: var(--sai-shadow-1);
-}
-.sn-chat-menu button {
-  padding: var(--sai-space-8) var(--sai-space-10);
-  border: 0;
-  border-radius: var(--sai-radius-7);
-  background: none;
-  color: var(--sai-text-secondary);
-  font-size: var(--sai-fs-12-5);
-  text-align: left;
-  cursor: pointer;
-}
-.sn-chat-menu button:hover, .sn-chat-menu button:focus-visible { background: var(--sai-surface-1); color: var(--sai-text); }
-.sn-chat-menu .is-danger, .sn-chat-confirm-row .is-danger { color: var(--sai-sem-critical); }
-
-.sn-chat-item.is-confirm {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sai-space-3);
-  padding: var(--sai-space-9) var(--sai-space-10);
-  border: 1px solid color-mix(in srgb, var(--sai-sem-critical) 40%, transparent);
-  background: color-mix(in srgb, var(--sai-sem-critical) 7%, transparent);
-}
-.sn-chat-item.is-confirm b { font-weight: 500; font-size: var(--sai-fs-12-5); color: var(--sai-text); }
-.sn-chat-item.is-confirm span { font-size: var(--sai-fs-11-5); color: var(--sai-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-chat-confirm-row { display: flex; justify-content: flex-end; gap: var(--sai-space-6); margin-top: var(--sai-space-4); }
-.sn-chat-confirm-row button {
-  min-height: 30px;
-  padding: 0 var(--sai-space-10);
-  border: 1px solid var(--sai-hairline-strong);
-  border-radius: var(--sai-radius-7);
-  background: none;
-  color: var(--sai-text);
-  font-size: var(--sai-fs-12);
-  cursor: pointer;
-}
-
-.sn-chat-item.is-rename {
-  min-height: 36px;
-  padding: 0 var(--sai-space-10);
-  border: 1px solid var(--sai-accent-dim);
-  background: var(--sai-surface-1);
-  color: var(--sai-text);
-  font: inherit;
-  font-size: var(--sai-fs-13);
-}
 
 /* --- conversation column ---------------------------------------------------- */
 
@@ -185,29 +81,22 @@
 .sn-chat-head h2 { font-size: var(--sai-fs-16); font-weight: 500; overflow-wrap: anywhere; }
 
 .sn-chat-stream { display: flex; flex-direction: column; gap: var(--sai-space-18); padding: var(--sai-space-22) 0 var(--sai-space-28); }
-.sn-chat-empty { padding: var(--sai-space-40) 0; font-size: var(--sai-fs-13-5); color: var(--sai-muted); text-align: center; }
 
 .sn-chat-used { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-4) var(--sai-space-14); margin-top: var(--sai-space-6); }
 .sn-chat-retrieval-fallback { flex-basis: 100%; margin: 0; font-size: var(--sai-fs-12); line-height: 1.45; color: var(--sai-text-secondary); }
 .sn-chat-used-row { display: contents; }
-.sn-chat-used-toggle, .sn-chat-used-why {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-7);
-  min-height: 28px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--sai-fs-12);
-  cursor: pointer;
-}
-.sn-chat-used-toggle { color: var(--sai-sem-knowledge); }
-.sn-chat-used-toggle i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
-.sn-chat-used-toggle.is-web { color: var(--sai-text-secondary); }
+/* The mark before each line says what kind of thing the answer used (a diamond: the person's notes and highlights). */
+.sn-chat-used-mark { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: var(--sai-sem-knowledge); transform: rotate(45deg); }
+.sn-chat-used-mark.is-web { background: var(--sai-text-secondary); }
+.sn-chat-used-mark.is-hl { background: var(--sai-amber); }
+.sn-chat-used-mark.is-skill { background: var(--cs); }
+/* The line keeps the colour of what it used: the person's highlights amber, a skill its own colour, the web secondary. */
+.sn-chat-used-row .d-btn.is-hl, .sn-chat-used-row .d-btn.is-hl:hover { color: var(--sai-amber); }
+.sn-chat-used-row .d-btn.is-skill, .sn-chat-used-row .d-btn.is-skill:hover { color: var(--cs); }
+.sn-chat-used-row .d-btn.is-web { color: var(--sai-text-secondary); }
+.sn-chat-used-list.is-hl .d-link { font-style: italic; color: var(--sai-amber-pale); }
 .sn-chat-used-note { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; color: var(--sai-text-secondary); }
 .sn-chat-used-note i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; }
-.sn-chat-used-why { color: var(--sai-muted); text-decoration: underline; text-underline-offset: 3px; }
-.sn-chat-used-toggle:hover, .sn-chat-used-why:hover { color: var(--sai-text); }
 .sn-chat-used-list {
   flex-basis: 100%;
   display: flex;
@@ -232,28 +121,18 @@
 .sn-chat-mix i.is-model { background: var(--sai-muted); }
 .sn-chat-asks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sai-space-6) var(--sai-space-10); font-size: var(--sai-fs-12-5); }
 .sn-chat-asks span { color: var(--sai-muted); }
-.sn-chat-asks button { padding: var(--sai-space-4) var(--sai-space-10); border: 1px solid var(--sai-hairline-strong); border-radius: var(--sai-radius-pill); background: none; color: var(--sai-text-secondary); font: inherit; cursor: pointer; }
-.sn-chat-asks button:hover { color: var(--sai-text); }
 .sn-chat-used-list .is-failed { color: var(--sai-muted); }
 .sn-chat-used .sai-why__body { flex-basis: 100%; }
 /* M6b: skills keep their own calm color (--cs, the orbit's Skills color); amber stays for highlights. */
-.sn-chat-used-toggle.is-skill, .sn-chat-used-toggle.is-skill:hover { color: var(--cs); }
 .sn-chat-used-list.is-skill { border-left-color: color-mix(in srgb, var(--cs) 55%, transparent); }
-.sn-chat-used-list.is-skill button { all: unset; cursor: pointer; font-family: var(--sai-mono); font-size: var(--sai-fs-12); color: var(--sai-text); }
-.sn-chat-used-list.is-skill button:hover, .sn-chat-used-list.is-skill button:focus-visible { text-decoration: underline; }
 /* RUNTIME-ANSWER-THEN-RELATE-001: the lower layer, apart from the answer; amber like highlights. */
 .sn-chat-related { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--sai-space-2); }
 .sn-chat-related-head { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; margin: 0; font-size: var(--sai-fs-12); color: var(--sai-amber, var(--sai-sem-knowledge)); }
 .sn-chat-related-head i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 .sn-chat-related-list { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
 .sn-chat-related-why { color: var(--sai-muted); }
-/* Useful / Not useful: quiet until chosen; the chosen one stays marked. */
+/* Useful / Not useful: two text buttons; the chosen one is pressed. */
 .sn-chat-fb { display: inline-flex; gap: var(--sai-space-2); }
-.sn-chat-fb button { min-height: 28px; padding: 0 var(--sai-space-9); border: 1px solid transparent; border-radius: var(--sai-radius-pill); background: none; font-size: var(--sai-fs-12); color: var(--sai-muted); cursor: pointer; }
-.sn-chat-fb button:hover:not(:disabled) { color: var(--sai-text); border-color: var(--sai-hairline-strong); }
-.sn-chat-fb button[aria-pressed='true'] { color: var(--sai-text); border-color: var(--sai-hairline-strong); background: rgb(var(--sai-white-rgb) / 0.05); }
-.sn-chat-fb button[aria-pressed='true']::before { content: '\2713\00a0' / ''; }
-.sn-chat-fb button:focus-visible { outline: 2px solid var(--sai-sem-knowledge); outline-offset: 2px; }
 
 .sn-chat-phase { display: flex; align-items: center; gap: var(--sai-space-8); font-size: var(--sai-fs-13); color: var(--sai-muted); }
 .sn-chat-phase-dot {
@@ -275,23 +154,7 @@
   justify-content: flex-end;
   gap: var(--sai-space-6) var(--sai-space-10);
   margin-top: var(--sai-space-6);
-  font-size: var(--sai-fs-12-5);
-  color: var(--sai-sem-attention);
 }
-.sn-chat-unsent-state.is-failed, .sn-chat-unsent-state.is-not_delivered { color: var(--sai-sem-critical); }
-.sn-chat-unsent-state.is-checking { color: var(--sai-muted); }
-.sn-chat-unsent-state button {
-  min-height: 30px;
-  padding: 0 var(--sai-space-12);
-  border: 1px solid currentColor;
-  border-radius: var(--sai-radius-8);
-  background: none;
-  color: inherit;
-  font-size: var(--sai-fs-12);
-  font-weight: 500;
-  cursor: pointer;
-}
-.sn-chat-unsent-state button:disabled { opacity: 0.5; cursor: default; }
 
 .sn-chat-composer {
   position: sticky;
