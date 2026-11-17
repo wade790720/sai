@@ -101,13 +101,13 @@
 }
 
 /* Switch: 36x20 with the accent colour. daisyUI draws an outlined track with a coloured knob; Sai's track is filled
-   and the knob keeps the text colour. */
+   and the knob has its own token (the text colour in the dark theme, white in the light theme). */
 .d-toggle {
   --d-size: var(--sai-space-20);
   --d-toggle-p: var(--sai-space-2);
   --border: 0px;
-  background-color: color-mix(in oklab, var(--color-neutral) 22%, transparent);
-  color: var(--sai-text);
+  background-color: var(--sai-switch-off);
+  color: var(--sai-switch-knob);
 }
 
 .d-toggle[aria-checked='true'] {
@@ -238,7 +238,7 @@
   list-style: none;
 }
 
-.sai-pop .d-menu li:not(.d-menu-title) > * {
+.sai-pop .d-menu li:not(.d-menu-title) > :not(ul) {
   width: 100%;
   padding: var(--sai-space-7) var(--sai-space-12);
   border-radius: 0;
@@ -298,6 +298,17 @@
 .sai-listbox__label {
   flex: 1;
   min-width: 0;
+}
+
+/* A group of rows is a list inside the list; it has no indent and no guide line (daisyUI draws both for a submenu). */
+.sai-pop .d-menu .sai-listbox__group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sai-pop .d-menu .sai-listbox__group::before {
+  content: none;
 }
 
 /* A group heading with the count of its rows. */

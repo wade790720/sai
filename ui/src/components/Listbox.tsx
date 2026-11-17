@@ -8,7 +8,7 @@
  * covered the View strip's model list this way). From body it is always on top.
  */
 
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import '../features/settings/model-picker.css'
 import { layerRoot } from './cx'
@@ -178,7 +178,8 @@ export function Select({ value, options, onChange, label, disabled, className, t
   }
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (disabled) return
+    // While an input method composes text (注音), Enter and the arrows belong to it, not the list.
+    if (disabled || e.nativeEvent.isComposing) return
     if (!open) {
       if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
         e.preventDefault()
@@ -209,6 +210,33 @@ export function Select({ value, options, onChange, label, disabled, className, t
 
   // daisyUI styles list rows as children of <li>; role="none" keeps the listbox > option tree for assistive tech.
   const List = shared ? 'ul' : 'div'
+  const row = (o: SelectOption, i: number) => (
+    <div
+      key={o.value}
+      id={`${id}-${i}`}
+      role="option"
+      data-index={i}
+      aria-selected={o.value === value}
+      aria-disabled={o.disabled || undefined}
+      className={shared
+        ? `${i === active ? 'd-menu-focus' : ''}${o.value === value ? ' d-menu-active' : ''}`.trim()
+        : `sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
+      onMouseEnter={() => !o.disabled && setActive(i)}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => pick(o)}
+    >
+      {shared && o.before}
+      <span className={shared ? 'sai-listbox__label' : 'sai-picker__id'}>{o.label}</span>
+      {shared && o.after}
+    </div>
+  )
+  // Rows that follow each other with the same group are one run; a run with a group is drawn as a named group.
+  const runs: { group?: string; rows: [SelectOption, number][] }[] = []
+  shown.forEach((o, i) => {
+    const last = runs[runs.length - 1]
+    if (last && last.group === o.group) last.rows.push([o, i])
+    else runs.push({ group: o.group, rows: [[o, i]] })
+  })
   return (
     <div className={shared ? 'sai-listbox' : 'sai-picker sai-select'} ref={root} onKeyDown={onKey}>
       <button
@@ -259,37 +287,22 @@ export function Select({ value, options, onChange, label, disabled, className, t
             </div>
           )}
           <List className={shared ? 'd-menu' : 'sai-picker__list'} role="listbox" id={`${id}-list`} aria-label={label}>
-            {shown.map((o, i) => {
-              const row = (
-              <div
-                key={o.value}
-                id={`${id}-${i}`}
-                role="option"
-                data-index={i}
-                aria-selected={o.value === value}
-                aria-disabled={o.disabled || undefined}
-                className={shared
-                  ? `${i === active ? 'd-menu-focus' : ''}${o.value === value ? ' d-menu-active' : ''}`.trim()
-                  : `sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
-                onMouseEnter={() => !o.disabled && setActive(i)}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(o)}
-              >
-                {shared && o.before}
-                <span className={shared ? 'sai-listbox__label' : 'sai-picker__id'}>{o.label}</span>
-                {shared && o.after}
-              </div>
-              )
-              if (!shared) return row
-              return (
-                <Fragment key={o.value}>
-                  {o.group !== undefined && o.group !== shown[i - 1]?.group && (
-                    <li role="presentation" className="d-menu-title">{o.group}<span>{shown.filter((x) => x.group === o.group).length}</span></li>
-                  )}
-                  <li role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row}</li>
-                </Fragment>
-              )
-            })}
+            {shared
+              ? runs.map((run) => {
+                  const items = run.rows.map(([o, i]) => <li key={o.value} role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row(o, i)}</li>)
+                  if (run.group === undefined) return items
+                  const head = `${id}-g-${run.rows[0][1]}`
+                  // The group's name is its label; the count is for the eye only.
+                  return (
+                    <li key={head} role="none">
+                      <ul role="group" aria-labelledby={head} className="sai-listbox__group">
+                        <li role="presentation" className="d-menu-title"><span id={head}>{run.group}</span><span aria-hidden>{run.rows.length}</span></li>
+                        {items}
+                      </ul>
+                    </li>
+                  )
+                })
+              : shown.map(row)}
             {shared && !shown.length && emptyText && <li role="presentation" className="sai-listbox__empty">{emptyText}</li>}
           </List>
           {shared && foot && <p className="sai-listbox__foot">{foot}</p>}

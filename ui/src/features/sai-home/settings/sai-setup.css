@@ -448,9 +448,20 @@
 }
 
 /* A dropdown at the end of a row keeps a readable width. */
-.sn-set-row .sai-listbox {
+.sn-set-row .sai-listbox,
+.sn-set-row .sai-select {
   flex: none;
   min-width: 180px;
+}
+
+/* The 開發 section's dropdown still has the look from before the shared controls; here it is clear and
+   rounded like the page's other controls, so it reads in both themes. It goes when that dropdown is converted. */
+.sn-set-row .sai-picker__trigger {
+  padding: var(--sai-space-8) var(--sai-space-10);
+  border-radius: var(--sai-radius-9);
+  background: transparent;
+  color: var(--sai-text-secondary);
+  font-size: var(--sai-fs-13);
 }
 
 .sn-set-actions {

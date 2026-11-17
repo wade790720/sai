@@ -199,10 +199,29 @@ describe('Select', () => {
       expect(trigger.querySelector('[data-mark="1"]')).not.toBeNull()
       expect(trigger.querySelector('.d-badge')?.textContent).toBe('ok')
       click(trigger)
-      expect([...document.querySelectorAll('.d-menu-title')].map((h) => h.textContent)).toEqual(['Ready4', 'Unchecked6'])
+      // Each group is a named group of options for assistive tech; the count is not in the name.
+      const groups = [...document.querySelectorAll('[role=listbox] [role=group]')]
+      const name = (g: Element) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent
+      expect(groups.map(name)).toEqual(['Ready', 'Unchecked'])
+      expect(groups.map((g) => g.querySelectorAll('[role=option]').length)).toEqual([4, 6])
+      expect(groups.map((g) => g.querySelector('[aria-hidden]')!.textContent)).toEqual(['4', '6'])
       expect(document.querySelectorAll('[role=option]')).toHaveLength(10)
       expect(q('[role=option] .d-badge').textContent).toBe('ok')
       expect(q('.sai-listbox__foot').textContent).toBe('A note')
+    })
+
+    it('Enter that ends an input-method composition does not pick a row', () => {
+      const onChange = vi.fn()
+      draw(<Rich onChange={onChange} />)
+      click(q('[role=combobox]'))
+      const search = q<HTMLInputElement>('input[aria-label="Search models"]')
+      key(search, 'ArrowDown', { isComposing: true })
+      key(search, 'Enter', { isComposing: true })
+      expect(onChange).not.toHaveBeenCalled()
+      expect(document.querySelector('[role=listbox]')).not.toBeNull()
+      key(search, 'ArrowDown')
+      key(search, 'Enter')
+      expect(onChange).toHaveBeenCalledWith('m-2')
     })
 
     it('the search field takes the focus, filters, and Enter picks the first match', () => {
@@ -217,7 +236,7 @@ describe('Select', () => {
         search.dispatchEvent(new Event('input', { bubbles: true }))
       })
       expect([...document.querySelectorAll('[role=option]')].map((o) => o.querySelector('.sai-listbox__label')!.textContent)).toEqual(['Model 7'])
-      expect(q('.d-menu-title').textContent).toBe('Unchecked1')
+      expect(q('[role=group] [aria-hidden]').textContent).toBe('1')
       key(search, ' ') // a space is text in the search field, not a pick
       expect(onChange).not.toHaveBeenCalled()
       key(search, 'Enter')

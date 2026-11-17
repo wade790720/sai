@@ -308,7 +308,7 @@ describe('the background model check', () => {
       ? { ok: true, models: ['gpt-x', 'gpt-y'], source: 'live', error: null }
       : { ...view(card), check_all: { running: true, checking: { openai: ['gpt-y'] }, started_at: null, finished_at: null } })
     await vi.waitFor(async () => expect(await openPicker(drawer)).toContain('gpt-y'))
-    const groups = [...document.querySelectorAll('.d-menu-title')].map((g) => g.firstChild?.textContent)
+    const groups = [...document.querySelectorAll('[role="listbox"] [role="group"]')].map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent)
     expect(groups).toEqual(['可用', '檢查中'])
     const row = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('gpt-y'))!
     expect(row.querySelector('.d-badge')?.textContent).toBe('檢查中')
