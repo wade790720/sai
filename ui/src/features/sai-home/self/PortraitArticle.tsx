@@ -5,9 +5,14 @@ import {
   RuntimeHttpError, runtimeAnswerPortraitProposal, runtimeEditPortraitSection, runtimePortrait, runtimeRefreshPortrait,
   type Portrait, type PortraitSection, type PortraitSentence, type PortraitState,
 } from '../../../lib/runtimeApi'
+import { Badge } from '../../../components/Badge'
+import { Button } from '../../../components/Button'
+import { Input } from '../../../components/Input'
+import { Link } from '../../../components/Link'
+import { Textarea } from '../../../components/Textarea'
 import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../shell/Toast'
-import { localDate } from './model'
+import { ITEM_BADGE, localDate } from './model'
 
 const POLL_MS = 1500
 
@@ -92,12 +97,12 @@ export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, on
     <section className="sn-portrait" aria-label={t('portrait.label')}>
       <p className="sn-portrait-lead">
         {t(state.reading_page ? 'portrait.readsWithPage' : 'portrait.reads')} {routeText}{' '}
-        <button type="button" className="sn-self-link" onClick={openSettings}>{t('portrait.settings')}</button>
+        <Link onClick={openSettings}>{t('portrait.settings')}</Link>
       </p>
 
       {!state.enabled && (
         <p className="sn-portrait-note" role="status">{t('portrait.off')}{' '}
-          <button type="button" className="sn-self-link" onClick={openSettings}>{t('portrait.settings')}</button>
+          <Link onClick={openSettings}>{t('portrait.settings')}</Link>
         </p>
       )}
       {state.enabled && !route && <p className="sn-portrait-note" role="status">{t('portrait.noModel')}</p>}
@@ -112,8 +117,8 @@ export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, on
         <div className="sn-g-card sn-portrait-empty">
           <p className="sn-g-empty">{t('portrait.empty')}</p>
           <div className="sn-g-actions">
-            {onOpenNote && <button type="button" className="primary" onClick={onOpenNote}>{t('portrait.toNote')}</button>}
-            {onStart && <button type="button" onClick={onStart}>{t('model.start')}</button>}
+            {onOpenNote && <Button variant="primary" onClick={onOpenNote}>{t('portrait.toNote')}</Button>}
+            {onStart && <Button onClick={onStart}>{t('model.start')}</Button>}
           </div>
         </div>
       )}
@@ -124,7 +129,7 @@ export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, on
             <h2>{portrait.title || t('portrait.untitled')}</h2>
             <div className="sn-portrait-meta">
               <span>{t('portrait.updated', { date: localDate(portrait.updated_at) })}</span>
-              <button type="button" disabled={state.running || !state.enabled} onClick={() => void refresh('button')}>{t('portrait.refresh')}</button>
+              <Button disabled={state.running || !state.enabled} onClick={() => void refresh('button')}>{t('portrait.refresh')}</Button>
             </div>
           </header>
           {portrait.sections.map((section) => (
@@ -134,7 +139,7 @@ export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, on
         </article>
       )}
       {!portrait && state.enabled && route && state.has_material && !state.running && (
-        <div className="sn-g-actions"><button type="button" onClick={() => void refresh('button')}>{t('portrait.refresh')}</button></div>
+        <div className="sn-g-actions"><Button onClick={() => void refresh('button')}>{t('portrait.refresh')}</Button></div>
       )}
     </section>
   )
@@ -165,8 +170,8 @@ function PortraitSectionView({ section, basis, onSaved, onStale }: {
     <section className="sn-portrait-sec" id={`portrait-section-${section.id}`} aria-label={section.heading}>
       <div className="sn-portrait-sec-head">
         <h3>{section.heading}</h3>
-        {section.author === 'USER' && <span className="sn-g-chip ib-said">{t('portrait.yours')}</span>}
-        {editing === null && <button type="button" className="sn-self-link" onClick={() => setEditing({ heading: section.heading, text: body })}>{t('portrait.edit')}</button>}
+        {section.author === 'USER' && <Badge {...ITEM_BADGE.said}>{t('portrait.yours')}</Badge>}
+        {editing === null && <Link onClick={() => setEditing({ heading: section.heading, text: body })}>{t('portrait.edit')}</Link>}
       </div>
       {editing !== null ? (
         <form onSubmit={(e) => {
@@ -175,15 +180,15 @@ function PortraitSectionView({ section, basis, onSaved, onStale }: {
             .then((ok) => ok && setEditing(null))
         }}>
           <label className="sn-self-field">{t('portrait.headingField')}
-            <input className="sn-self-input" value={editing.heading} onChange={(e) => setEditing({ ...editing, heading: e.target.value })} />
+            <Input className="sn-self-input" value={editing.heading} onChange={(e) => setEditing({ ...editing, heading: e.target.value })} />
           </label>
           <label className="sn-self-field">{t('portrait.textField')}
-            <textarea className="sn-self-input" rows={5} autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+            <Textarea className="sn-self-input" rows={5} autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
           </label>
           <p className="sn-g-meta">{t('portrait.editNote')}</p>
           <div className="sn-g-actions">
-            <button type="submit" className="primary" disabled={!editing.text.trim()}>{t('portrait.save')}</button>
-            <button type="button" onClick={() => setEditing(null)}>{t('item.cancel')}</button>
+            <Button type="submit" variant="primary" disabled={!editing.text.trim()}>{t('portrait.save')}</Button>
+            <Button variant="text" onClick={() => setEditing(null)}>{t('item.cancel')}</Button>
           </div>
         </form>
       ) : section.author === 'USER' ? (
@@ -196,8 +201,8 @@ function PortraitSectionView({ section, basis, onSaved, onStale }: {
           <b>{t('portrait.proposal')}</b>
           <p>{section.proposal.text}</p>
           <div className="sn-g-actions">
-            <button type="button" className="primary" onClick={() => void run(() => runtimeAnswerPortraitProposal(section.id, 'accept', section.rev), 'portrait.accepted')}>{t('portrait.accept')}</button>
-            <button type="button" onClick={() => void run(() => runtimeAnswerPortraitProposal(section.id, 'dismiss', section.rev), 'portrait.dismissed')}>{t('portrait.dismiss')}</button>
+            <Button variant="primary" onClick={() => void run(() => runtimeAnswerPortraitProposal(section.id, 'accept', section.rev), 'portrait.accepted')}>{t('portrait.accept')}</Button>
+            <Button onClick={() => void run(() => runtimeAnswerPortraitProposal(section.id, 'dismiss', section.rev), 'portrait.dismissed')}>{t('portrait.dismiss')}</Button>
           </div>
         </div>
       )}
@@ -213,8 +218,8 @@ function SentenceView({ sentence }: { sentence: PortraitSentence }) {
   const label = sentence.basis === 'GUESS' ? 'guess' : sentence.basis === 'SELF_PAGE' ? 'selfPage' : null
   return (
     <span className={`sn-portrait-sentence${open ? ' is-open' : ''}`} data-basis={sentence.basis}>
-      <button type="button" className="sn-portrait-say" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{sentence.text}</button>
-      {label && <span className={`sn-g-chip ib-${label === 'guess' ? 'inferred' : 'said'}`}>{t(`portrait.basis.${label}`)}</span>}
+      <Link variant="plain" className="sn-portrait-say" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{sentence.text}</Link>
+      {label && <Badge {...ITEM_BADGE[label === 'guess' ? 'inferred' : 'said']}>{t(`portrait.basis.${label}`)}</Badge>}
       {open && (
         <span className="sn-portrait-sources" role="group" aria-label={t('portrait.sources')}>
           {sentence.cites.map((c, i) => (
@@ -223,7 +228,7 @@ function SentenceView({ sentence }: { sentence: PortraitSentence }) {
               {c.kind === 'msg' && (
                 <>
                   {t('portrait.cite.msg', { date: localDate(c.at), title: c.thread_title })}「{c.text}」{' '}
-                  <button type="button" className="sn-self-link" onClick={() => openSource({ thread_id: c.thread_id, message_id: c.id })}>{t('item.evidence.open')}</button>
+                  <Link onClick={() => openSource({ thread_id: c.thread_id, message_id: c.id })}>{t('item.evidence.open')}</Link>
                 </>
               )}
               {c.kind === 'page' && <>{t('portrait.cite.page')}「{c.quote}」</>}

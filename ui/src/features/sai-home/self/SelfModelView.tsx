@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeClaimAct, type ClaimAction, type Portrait, type PortraitSection } from '../../../lib/runtimeApi'
+import { MoreHorizontal } from 'lucide-react'
+import { Badge } from '../../../components/Badge'
+import { Button } from '../../../components/Button'
+import { Menu } from '../../../components/Menu'
+import { Textarea } from '../../../components/Textarea'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
 import { useToast } from '../shell/Toast'
 import { claimErrorKey, LAYERS, loadSelfModel, PERIODS, type SelfModel, type Statement } from './claims'
 import { Evidence } from './Evidence'
-import { itemBadge, localDate } from './model'
+import { ITEM_BADGE, itemBadge, localDate } from './model'
 import { importOrigin, ItemOrigin } from './ReviewView'
 import { PortraitArticle } from './PortraitArticle'
 import { ChangeList, sourceLine, type Act } from './changes'
@@ -65,7 +70,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
         </div>
         {model && (
           <div className="sn-g-actions">
-            <button type="button" aria-expanded={showChanges} onClick={() => setShowChanges((s) => !s)}>{t('model.changes')}</button>
+            <Button aria-expanded={showChanges} onClick={() => setShowChanges((s) => !s)}>{t('model.changes')}</Button>
           </div>
         )}
       </header>
@@ -121,11 +126,11 @@ function StatementRow({ statement: { claim, item }, act }: { statement: Statemen
     <li className="sn-self-item">
       <form onSubmit={(e) => { e.preventDefault(); void run('correct', 'item.corrected', editing.trim()).then((ok) => ok && setEditing(null)) }}>
         <label className="sn-self-field">{t('item.contentField')}
-          <textarea className="sn-self-input" rows={3} autoFocus value={editing} onChange={(e) => setEditing(e.target.value)} />
+          <Textarea className="sn-self-input" rows={3} autoFocus value={editing} onChange={(e) => setEditing(e.target.value)} />
         </label>
         <div className="sn-g-actions">
-          <button type="submit" className="primary" disabled={!editing.trim()}>{t('item.save')}</button>
-          <button type="button" onClick={() => setEditing(null)}>{t('item.cancel')}</button>
+          <Button type="submit" variant="primary" disabled={!editing.trim()}>{t('item.save')}</Button>
+          <Button variant="text" onClick={() => setEditing(null)}>{t('item.cancel')}</Button>
         </div>
       </form>
     </li>
@@ -135,16 +140,21 @@ function StatementRow({ statement: { claim, item }, act }: { statement: Statemen
     <li className="sn-self-item" data-claim-id={claim.id}>
       <div className="sn-g-prop-top">
         <b>{claim.text}</b>
-        <span className={`sn-g-chip ib-${badge}`}>{t(`item.badge.${badge}`)}</span>
+        <Badge {...ITEM_BADGE[badge]}>{t(`item.badge.${badge}`)}</Badge>
       </div>
       {item && (importOrigin(item) ? <ItemOrigin item={item} />
         : <p className="sn-g-meta">{sourceLine(t, item.source)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>)}
       {item && <Evidence source={item.source} />}
       <div className="sn-g-actions">
-        {claim.status === 'candidate' && <button type="button" className="primary" onClick={() => void run('confirm', 'review.confirmed')}>{t('review.confirm')}</button>}
-        <button type="button" onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</button>
-        <button type="button" onClick={() => void run('reject', 'claim.rejected')}>{t('review.notMe')}</button>
-        <button type="button" onClick={() => void run('archive', 'item.archived')}>{t('review.putAway')}</button>
+        {claim.status === 'candidate' && <Button variant="primary" onClick={() => void run('confirm', 'review.confirmed')}>{t('review.confirm')}</Button>}
+        <Button onClick={() => setEditing(claim.text)}>{t('review.rewrite')}</Button>
+        {/* 劃掉 and 收起來 sit in 「⋯」 so the row stays one line at 1024 with 32px buttons. */}
+        <Menu icon label={t('item.actions', { title: claim.text })} items={[
+          { key: 'reject', label: t('review.notMe'), onSelect: () => void run('reject', 'claim.rejected') },
+          { key: 'archive', label: t('review.putAway'), onSelect: () => void run('archive', 'item.archived') },
+        ]}>
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </Menu>
       </div>
     </li>
   )

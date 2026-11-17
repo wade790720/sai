@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { SelfDocItem } from '../../../lib/runtimeApi'
+import { Link } from '../../../components/Link'
 import { useHighlights } from '../highlight/HighlightStore'
 import { evidenceOf } from './model'
 
@@ -15,9 +16,9 @@ export function Evidence({ source }: { source: SelfDocItem['source'] }) {
       <blockquote>「{ev.text}」</blockquote>
       <p className="sn-g-meta">
         {t('item.evidence.said', { date: ev.date })} ·{' '}
-        <button type="button" className="sn-self-link" onClick={() => openSource({ thread_id: ev.threadId, message_id: ev.messageId })}>
+        <Link onClick={() => openSource({ thread_id: ev.threadId, message_id: ev.messageId })}>
           {t('item.evidence.open')}
-        </button>
+        </Link>
       </p>
     </div>
   )
