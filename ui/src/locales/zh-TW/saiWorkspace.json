@@ -359,10 +359,10 @@
   "orb": {
     "idle": "在這裡，一切都很安靜",
     "think": "正在想…",
-    "ctx": "正在用 3 個來源",
-    "learn": "我學到一件事",
-    "ask": "有事想問你",
-    "here": "在這裡"
+    "answer": "正在回答…",
+    "newLetter": "今天的信寫好了",
+    "newPending_one": "有 {{count}} 項知識等你確認",
+    "newPending_other": "有 {{count}} 項知識等你確認"
   },
   "pal": {
     "originals": "所有原件",

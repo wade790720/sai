@@ -2,6 +2,7 @@ import type { ChangeRow, DistrictAutomation, WeeklyReview, WorldDistrict } from 
 import type { YouClaim } from '../../sai-home/self/claims'
 import type { MapLink } from './conceptLinks'
 import type { TimelineItem } from '../timeline'
+import type { OrbState } from '../orbState'
 
 /** Views drawn over a page with a close button. The conversation and settings are pages, not panels. */
 export type ReplicaPanel = 'knowledge' | 'review'
@@ -110,6 +111,8 @@ export interface ReplicaAdapter {
 
 export interface ReplicaHandle {
   go(route: string): Promise<void>
+  /** Draws one orb state on all three orbs and the line under the sidebar orb. A repeat of the current state changes nothing, so a screen reader hears each change once. */
+  setOrb(state: OrbState, text: string): void
   relabelDomain(domainId: string, label: string): void
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void

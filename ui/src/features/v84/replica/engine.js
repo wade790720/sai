@@ -676,27 +676,27 @@ $('#mapside').addEventListener('click',e=>{
 
 const rad=a=>a*Math.PI/180;
 /* ───────── Sai 的五種狀態 ───────── */
-let ORB='idle',TRANS=false,MORB=null;
+let ORB='idle',ORBTXT='',MORB=null;
 
 function orbHTML(c){return `<span class="orbx ${c}"><i class="core"></i><i class="ring"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="adot"></i></span>`}
-function setOrb(s,text){ORB=s;TRANS=s==='think'||s==='ctx'||s==='learn';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='ctx');
- const t=text||T('orb.'+s);$('#pstat').textContent=t;const h=$('#hstat');if(h){h.textContent=t;h.dataset.s=s}updateMapOrb()}
-function ambient(){setOrb('idle');TRANS=false;renderTL()}
-function flashLearn(text){setOrb('learn',text);clearTimeout(flashLearn.t);flashLearn.t=setTimeout(ambient,3400)}
+/* The four states come from the page (ADAPT through the handle); the engine only draws them. */
+function setOrb(s,text){ORB=s;ORBTXT=text||'';ROOT.dataset.orb=s;ROOT.classList.toggle('busy',s==='think'||s==='answer');
+ const t=text||T('orb.'+s),p=$('#pstat');if(p.textContent!==t)p.textContent=t;const h=$('#hstat');if(h){if(h.textContent!==t)h.textContent=t;h.dataset.s=s}updateMapOrb()}
+function ambient(){setOrb('idle');renderTL()}
 function initMapOrb(){const og=$('.orb');if(!og)return;
  SV.querySelector('defs').insertAdjacentHTML('beforeend',`<radialGradient id="ogc" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#e2edff"/><stop offset=".3" stop-color="#86b4ff"/><stop offset=".75" stop-color="#3a66d4"/><stop offset="1" stop-color="#1c2e78"/></radialGradient><radialGradient id="oga" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#fff1d6"/><stop offset=".3" stop-color="#f6c06a"/><stop offset=".75" stop-color="#c27a1e"/><stop offset="1" stop-color="#6b3c0c"/></radialGradient>`);
  const cg=el('g',{class:'octxg'});WORLD.insertBefore(cg,$('#gdist'));
  MORB={g:og,core:og.querySelector('.ocore'),cg,ell:el('ellipse',{rx:120,ry:36,transform:'rotate(-18)',class:'othink'},og),tp:[0,1,2,3].map(()=>el('circle',{r:4.5,class:'otp'},og)),
-  askr:el('circle',{r:100,class:'oaskr'},og),ad:el('circle',{r:6.5,class:'oad'},og),learn:el('path',{d:'M30 -48.5A57 57 0 0 1 30 48.5',class:'olearn'},og)};
+  askr:el('circle',{r:100,class:'oaskr'},og),ad:el('circle',{r:6.5,class:'oad'},og)};
  og.appendChild(MORB.core);updateMapOrb()}
-function updateMapOrb(){if(!MORB)return;const s=ORB;MORB.core.setAttribute('fill',s==='ctx'?'url(#ogc)':s==='ask'?'url(#oga)':'url(#og)');
- ['idle','think','ctx','learn','ask'].forEach(x=>MORB.g.classList.toggle('st-'+x,x===s));
+function updateMapOrb(){if(!MORB)return;const s=ORB;MORB.core.setAttribute('fill',s==='answer'?'url(#ogc)':s==='new'?'url(#oga)':'url(#og)');
+ ['idle','think','answer','new'].forEach(x=>MORB.g.classList.toggle('st-'+x,x===s));
  MORB.cg.innerHTML=''}
-function orbLoop(now){const T=now/1000,rot=-18*Math.PI/180,cr=Math.cos(rot),sr=Math.sin(rot);
- if(ORB==='think'||ORB==='ask')for(const o of $$('.orbx')){const w=o.clientWidth;if(w<20)continue;
+function orbLoop(now){const T=RM?0:now/1000,rot=-18*Math.PI/180,cr=Math.cos(rot),sr=Math.sin(rot);
+ if(ORB==='think'||ORB==='new')for(const o of $$('.orbx')){const w=o.clientWidth;if(w<20)continue;
   o.querySelectorAll('.dot').forEach((d,i)=>{const a=T*(1.15+i*.22)+i*2.1,x=Math.cos(a)*w*.95,y=Math.sin(a)*w*.31;d.style.transform=`translate(${(x*cr-y*sr).toFixed(1)}px,${(x*sr+y*cr).toFixed(1)}px)`;d.style.zIndex=Math.sin(a)>0?2:0});
   const ad=o.querySelector('.adot'),a=T*.7;ad.style.transform=`translate(${(Math.cos(a)*w*.85).toFixed(1)}px,${(Math.sin(a)*w*.85).toFixed(1)}px)`}
- if(MORB&&(ORB==='think'||ORB==='ask')){MORB.tp.forEach((c,i)=>{const a=T*(1.1+i*.18)+i*1.6,x=Math.cos(a)*120,y=Math.sin(a)*36;c.setAttribute('cx',(x*cr-y*sr).toFixed(1));c.setAttribute('cy',(x*sr+y*cr).toFixed(1))});
+ if(MORB&&(ORB==='think'||ORB==='new')){MORB.tp.forEach((c,i)=>{const a=T*(1.1+i*.18)+i*1.6,x=Math.cos(a)*120,y=Math.sin(a)*36;c.setAttribute('cx',(x*cr-y*sr).toFixed(1));c.setAttribute('cy',(x*sr+y*cr).toFixed(1))});
   const a=T*.55;MORB.ad.setAttribute('cx',(Math.cos(a)*100).toFixed(1));MORB.ad.setAttribute('cy',(Math.sin(a)*100).toFixed(1))}
  __raf(orbLoop)}
 __raf(orbLoop);
@@ -766,9 +766,8 @@ __on(window,'resize',()=>{const t=$('#terrain');if(t){t.dataset.ok='';syncTerrai
 const CORE={
  idle:{energy:.16,turb:.1,breath:.1,rim:.38,inner:.24,spec:.4,halo:.16,orbit:0,deep:'#14122a',light:'#b9aaff'},
  think:{energy:.55,turb:.34,breath:.24,rim:.7,inner:.52,spec:.5,halo:.32,orbit:.5,deep:'#1a1440',light:'#cbb8ff'},
- ctx:{energy:.42,turb:.22,breath:.18,rim:.8,inner:.44,spec:.45,halo:.52,orbit:.45,deep:'#101a33',light:'#8fb4ff'},
- learn:{energy:.46,turb:.16,breath:.16,rim:.85,inner:.46,spec:.45,halo:.56,orbit:.2,deep:'#0d2220',light:'#7fe0b4'},
- ask:{energy:.5,turb:.18,breath:.2,rim:.9,inner:.48,spec:.48,halo:.6,orbit:.6,deep:'#241a0e',light:'#ffc47a'}};
+ answer:{energy:.42,turb:.22,breath:.18,rim:.8,inner:.44,spec:.45,halo:.52,orbit:.45,deep:'#101a33',light:'#8fb4ff'},
+ new:{energy:.5,turb:.18,breath:.2,rim:.9,inner:.48,spec:.48,halo:.6,orbit:.6,deep:'#241a0e',light:'#ffc47a'}};
 const hex3=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const GLO={gl:null,cv:null,u:{},P:null,deep:null,light:null,el:0,last:0};
 const ORINGS=[{tilt:[Math.PI/2.15,0,.42],r:1.52,pts:[0,2.3]},{tilt:[Math.PI/1.72,.5,-.3],r:1.78,pts:[1.1]}];
@@ -1119,7 +1118,7 @@ function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.i
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));
  $$('[data-i18n]').forEach(x=>{x.innerHTML=T(x.dataset.i18n)});
  ROOT.style.setProperty('--v84r-ask',JSON.stringify(T('css.ask')));ROOT.style.setProperty('--v84r-asked',JSON.stringify(T('css.asked')));const y=$('.youl');if(y)y.style.fontSize=y.textContent.length>1?'calc(var(--sai-fs-13)*var(--ik)*.62)':''}
-function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSince();
+function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB,ORBTXT);drawSince();
  ORBL.forEach((t,i)=>{t.textContent=T(['map.orbitNear','map.orbitMid','map.orbitFar'][i])});
  for(const b of BRIDGES){b.l=bridgeLabel(b);b.t.textContent=b.l}
  for(const f of FRONTIER)if(!f.state)f.sub.textContent=frontierSub(f);
@@ -1135,7 +1134,7 @@ function relabel(){applyText();for(const c of YCAPS)c.lb=null;setOrb(ORB);drawSi
 (function(){let t=null;try{t=localStorage.getItem('sai-theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))})();
 function drawSince(){const since=$('.since'),x=ADAPT.together;if(x){since.textContent=x.label;since.title=x.title;since.hidden=false}}
 drawSince();
-applyIcons();setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
+applyIcons();$('#pstat').setAttribute('role','status');setRM(RM);buildMap();buildGrowthTL();buildFrontier();drawYou();applyText();tlLoad();renderDoc();initMapOrb();initGLOrb();ambient();
 ['#topicView','#mapView'].forEach(s=>{const v=$(s);v.style.opacity=0;v.style.pointerEvents='none';v.inert=true});
 updateUI();Object.assign(cam,camCity());applyCam();
 document.fonts&&document.fonts.ready.then(()=>renderNotes('doc'));
@@ -1147,5 +1146,5 @@ const __ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!__dead
 if(__ro)__ro.observe(SV);
 document.fonts?.ready.then(()=>{if(__dead)return;for(const d of ALL.concat(YCAPS))d.lb=null;declutter(true)});
 
-return { go: v84Go, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { /* A restart (new data) starts from the URL, so a page change still waiting to be written there is written now. */ clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect() } }
+return { go: v84Go, setOrb(s,text) { if (!__dead && (s!==ORB||(text||'')!==ORBTXT)) setOrb(s,text) }, relabelDomain(id,label) { const d=D(RID[id]); if (!d) return; d.l=label; d.lab.textContent=label; d.tt.textContent=label; d.lb=null; declutter(true); const peak=$(`.tpeak[data-dist="${d.id}"] .tpk`); if (peak) peak.textContent='▲ '+label; if (LV==='city'||LV==='district') renderSide(); else if (LV==='topic'&&FD===d.id) renderTopic(); if (LV==='district'&&FD===d.id) $('#ctx').textContent=ctxText(); v84RenderNav() }, relabel() { if (!__dead) relabel() }, libraryDrawn() { if (__dead || !LIBDOCS.has(DOC) || LV !== 'doc') return; v84RenderNav(); renderNotes('doc') }, redrawTimeline() { if (!__dead) { renderTL(); drawIntake(); if (LV==='city'||LV==='district') renderSide() } }, destroy() { /* A restart (new data) starts from the URL, so a page change still waiting to be written there is written now. */ clearTimeout(V84.queue); if (V84.ready && !V84.restoring && !busy) v84Commit(); __dead = true; __ac.abort(); if (__ro) __ro.disconnect() } }
 }

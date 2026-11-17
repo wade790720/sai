@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   runtimeChat,
@@ -23,6 +23,7 @@ import { classifySendFailure, pendingSend, type PendingSend } from './attachment
 import { useAttachmentsState } from './attachments/useAttachments'
 import { ConversationLifecycle } from './conversationOwnership'
 import { phaseIndexFor } from './phases'
+import { createReveal } from './reveal'
 import type { StreamMessage } from './types'
 
 const PHASE_POLL_MS = 450
@@ -146,6 +147,10 @@ export function useConversation() {
   // component has to recombine correctly — see conversationOwnership.ts.
   // `reasoning` mirrors lifecycle.isReasoning() at every site that changes it.
   const [lifecycle] = useState(() => new ConversationLifecycle())
+  // A new answer appears step by step; another thread or a new send shows it in full at once.
+  const [reveal] = useState(() => createReveal())
+  const revealing = useSyncExternalStore(reveal.subscribe, reveal.active)
+  useEffect(() => () => reveal.finish(), [reveal])
   // WORLD-UI-003: what THIS turn actually used, drawn under Sai Core.
   const circuit = useRuntimeCircuit()
   const { begin: beginCircuit, tick: circuitTick, complete: completeCircuit, load: loadCircuit, clear: clearCircuit } = circuit
@@ -208,6 +213,7 @@ export function useConversation() {
         const now = lifecycle.current()
         if (now.conversationEpoch !== before.conversationEpoch || now.requestSeq !== before.requestSeq) return
         lifecycle.switchTo(detail.id)
+        reveal.finish()
         setThreadId(detail.id)
         setThreadTitle(detail.title ?? '')
         setMessages(detail.messages ?? [])
@@ -298,6 +304,7 @@ export function useConversation() {
     // Mutable on purpose: a first message sent from a blank conversation
     // adopts the thread the backend creates for it, and that adoption is the
     // same request continuing, not a conversation change.
+    reveal.finish()
     let owned = lifecycle.beginRequest()
     const optimisticId = `pending-${Date.now()}`
     setMessages((prev) => [
@@ -367,6 +374,8 @@ export function useConversation() {
           metadata: replyMetadata(response.metadata),
         },
       ])
+      // an errors-only or warnings-only reply is not an answer: it shows at once, and the orb never says 回答中
+      if (response.text) reveal.start(`assistant-${response.run_id}`, [...replyText].length)
       void refreshThreads()
     } catch (err) {
       // RUNTIME-CHAT-003D: a 4xx is a definite refusal — nothing was recorded,
@@ -444,6 +453,7 @@ export function useConversation() {
       // request has lost ownership of the visible conversation, and the
       // screen is no longer the one waiting for it.
       lifecycle.switchTo(id)
+      reveal.finish()
       setReasoning(false)
       try {
         const detail = await runtimeOpenThread(id)
@@ -482,6 +492,7 @@ export function useConversation() {
     // so the generation is what invalidates the in-flight request. It has to
     // happen here, synchronously, not in an effect.
     lifecycle.switchTo(null)
+    reveal.finish()
     setReasoning(false)
     setThreadId(null)
     setThreadTitle('')
@@ -524,6 +535,7 @@ export function useConversation() {
         // unable to clear `reasoning` on its way out, stranding the composer
         // disabled on a screen the request no longer owned.
         lifecycle.switchTo(null)
+        reveal.finish()
         setReasoning(false)
         setThreadId(null)
         setThreadTitle('')
@@ -548,6 +560,8 @@ export function useConversation() {
     setInput,
     reasoning,
     phase,
+    reveal,
+    revealing,
     error,
     scrollRef,
     circuit,

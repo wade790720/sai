@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantMessage } from '../../home/AssistantMessage'
 import { ChatComposer } from './ChatComposer'
@@ -29,6 +29,19 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const { scrollRef, messages, reasoning, phase, error, attachments } = conv
   const idOf = useMessageIds(conv.threadId, messages, reasoning)
   const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
+  // Only the newest answer can be revealing; how much of it shows comes from the same store the orbs read.
+  const last = messages[messages.length - 1]
+  const { reveal } = conv
+  const revealShown = useSyncExternalStore(reveal.subscribe, () => (last ? reveal.shown(last.id) : null))
+  const revealOn = revealShown !== null
+
+  // Any key shows the whole answer at once.
+  useEffect(() => {
+    if (!revealOn) return
+    const skip = () => reveal.finish()
+    window.addEventListener('keydown', skip)
+    return () => window.removeEventListener('keydown', skip)
+  }, [revealOn, reveal])
 
   // Transient (plan §1 principle 4): a failure is a toast. UIUX-FIX-COPY-001: it says what
   // went wrong (unreachable, refused, not found), so it is the conversation's own text.
@@ -40,7 +53,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
-  }, [messages, reasoning, attachments.delivery, scrollRef])
+  }, [messages, reasoning, attachments.delivery, scrollRef, revealShown])
 
   // A drop on the composer is already handled there; one sent while a reply is
   // pending would be marked sent with that reply, so it is refused like the '+' button.
@@ -80,6 +93,14 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
                 <div key={m.id} className="sn-hl-msg is-user" data-message-id={sid ?? undefined}>
                   <UserMessage message={m} />
                   {sid && hl.pins(sid)}
+                </div>
+              ) : m === last && revealOn ? (
+                // Sighted readers see the text grow and can click to see it all; screen readers get the full answer once.
+                <div key={m.id} className="sn-chat-turn sn-hl-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
+                  <div aria-hidden>
+                    <AssistantMessage message={{ ...m, content: [...m.content].slice(0, revealShown).join('') }} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
+                  </div>
+                  <p className="sr-only">{m.content}</p>
                 </div>
               ) : (
                 <div key={m.id} className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>

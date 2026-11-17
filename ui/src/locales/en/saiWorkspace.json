@@ -359,10 +359,10 @@
   "orb": {
     "idle": "Here, and all is quiet",
     "think": "Thinking…",
-    "ctx": "Using 3 sources",
-    "learn": "I learned something",
-    "ask": "I have something to ask",
-    "here": "Here"
+    "answer": "Answering…",
+    "newLetter": "Today's letter is ready",
+    "newPending_one": "{{count}} item waits for you to confirm",
+    "newPending_other": "{{count}} items wait for you to confirm"
   },
   "pal": {
     "originals": "All originals",

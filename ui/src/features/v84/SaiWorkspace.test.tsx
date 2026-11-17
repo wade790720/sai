@@ -365,3 +365,49 @@ describe('one interface: nothing leads to the old home', () => {
     await done()
   }, 30_000)
 })
+
+describe('the orb after the navigation change', () => {
+  // MOCK: one PROPOSED candidate so the orb has something new.
+  function withPending() {
+    emptyRoot()
+    const base = globalThis.fetch as unknown as (input: RequestInfo | URL) => Promise<unknown>
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/v1/universe')
+      ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'PROPOSED', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: {}, metadata: {} }] })
+      : base(input)))
+  }
+  const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+  // Short steps: one long act() would hold the page change back until it ends.
+  const settle = async () => { for (let i = 0; i < 26; i++) await wait(50) }
+
+  it.each([
+    ['今天', async (host: HTMLElement) => { host.querySelector<HTMLElement>('#side [data-go="doc:letter"]')!.click() }],
+    ['待你確認 from 所有畫面', async (host: HTMLElement) => {
+      host.querySelector<HTMLElement>('#v84indexOpen')!.click()
+      host.querySelector<HTMLElement>('[data-v84nav="panel:review"]')!.click()
+    }],
+  ])('new stays on 設定 and clears after a second on %s', async (_name, open) => {
+    vi.stubEnv('DEV', false)
+    withPending()
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+    const pstat = () => host.querySelector('#pstat')?.textContent ?? ''
+    for (let i = 0; i < 40 && !pstat().includes('等你確認'); i++) await wait(50)
+    expect(pstat()).toContain('有 1 項知識等你確認')
+
+    await act(async () => { host.querySelector<HTMLElement>('#bSettings')!.click() })
+    await settle()
+    expect(host.querySelector('#ladder')?.textContent).toContain('設定')
+    expect(pstat(), 'the 設定 page does not count as seen').toContain('有 1 項知識等你確認')
+
+    await act(async () => { await open(host) })
+    await settle()
+    expect(pstat()).not.toContain('等你確認')
+    expect(JSON.parse(localStorage.getItem('sai-orb-seen') ?? '{}').pending).toEqual(['mock-pending-1'])
+
+    await act(async () => { root.unmount() })
+    host.remove()
+  }, 30_000)
+})
