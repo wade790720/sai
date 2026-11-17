@@ -23,6 +23,7 @@
   "input": {
     "placeholder": "問 Sai…",
     "send": "送出",
+    "tools": "加入檔案和工具",
     "rejected": "Sai 拒絕了這次請求。請確認訊息後再試一次",
     "sending": "傳送中，等待執行紀錄…",
     "keyboardHint": "Enter 送出 · Shift + Enter 換行",
@@ -239,8 +240,7 @@
     }
   },
   "attachments": {
-    "add": "附加檔案",
-    "addHint": "附加檔案（圖片、PDF、TXT、MD；也可拖放或貼上）",
+    "add": "新增檔案或相片",
     "defaultPrompt": "幫我看看這份附件",
     "waitUpload": "等附件上傳完成",
     "listLabel": "{{count}} 個附件",
@@ -366,6 +366,7 @@
   "research": {
     "mode": "研究模式",
     "switchHint": "完整研究：下一則訊息會先規劃，再讀你附上的連結（最多 8 個）與已啟用的知識；你允許時也上網搜尋多個來源，整理證據帳本後回答。只套用一次。一般對話需要時會自己上網。",
+    "markLabel": "研究模式（按下關閉）",
     "history": "研究紀錄",
     "active": "研究中",
     "cancel": "取消研究",

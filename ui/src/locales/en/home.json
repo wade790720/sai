@@ -23,6 +23,7 @@
   "input": {
     "placeholder": "Ask Sai…",
     "send": "Send",
+    "tools": "Add files and tools",
     "rejected": "Sai refused this request. Check the message and try again",
     "sending": "Sending. Waiting for execution records…",
     "keyboardHint": "Enter to send · Shift + Enter for a new line",
@@ -239,8 +240,7 @@
     }
   },
   "attachments": {
-    "add": "Attach files",
-    "addHint": "Attach files (images, PDF, TXT, MD — you can also drop or paste)",
+    "add": "Add files or photos",
     "defaultPrompt": "Take a look at this attachment",
     "waitUpload": "Wait for attachments to finish uploading",
     "listLabel": "{{count}} attachments",
@@ -366,6 +366,7 @@
   "research": {
     "mode": "Research mode",
     "switchHint": "Full research: Sai plans the next message, reads the links you include (up to 8) and your activated knowledge, searches several web sources if you allow it, and builds an evidence ledger before it answers. Applies once. Normal chat searches the web by itself when needed.",
+    "markLabel": "Research mode (press to turn off)",
     "history": "Research history",
     "active": "Researching",
     "cancel": "Cancel research",

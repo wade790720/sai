@@ -387,6 +387,33 @@ describe('Radio', () => {
   })
 })
 
+describe('Menu with an on/off item', () => {
+  it('reports the state with menuitemcheckbox, shows the mark only while on, and the arrows reach it', () => {
+    const onSelect = vi.fn()
+    const menu = (checked: boolean) => (
+      <Menu label="Tools" items={[
+        { key: 'file', label: 'File', icon: <i className="ic" />, onSelect: () => undefined },
+        { key: 'mode', label: 'Mode', checked, onSelect },
+      ]}>+</Menu>
+    )
+    draw(menu(false))
+    key(q('[aria-haspopup=menu]'), 'ArrowDown')
+    expect(q('[data-action=file] .ic')).toBeTruthy()
+    key(document.activeElement!, 'ArrowDown')
+    const mode = document.activeElement as HTMLElement
+    expect(mode.getAttribute('role')).toBe('menuitemcheckbox')
+    expect(mode.getAttribute('aria-checked')).toBe('false')
+    expect(mode.querySelector('.sai-menu-check')).toBeNull()
+    click(mode)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    act(() => root!.render(menu(true)))
+    click(q('[aria-haspopup=menu]'))
+    const on = q('[data-action=mode]')
+    expect(on.getAttribute('aria-checked')).toBe('true')
+    expect(on.querySelector('.sai-menu-check')).toBeTruthy()
+  })
+})
+
 describe('Menu with an icon trigger', () => {
   it('draws a square button with no ground and keeps the name', () => {
     const host = draw(<Menu icon label="More" items={[{ key: 'a', label: 'A', onSelect: () => undefined }]}><i /></Menu>)

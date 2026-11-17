@@ -1501,19 +1501,6 @@
 }
 
 /* LIVING-004B — minimal Research UI */
-.sai-research__tools {
-  position: relative;
-  display: inline-flex;
-  gap: var(--sai-space-4);
-}
-
-.sai-research__tools {
-  position: relative;
-  display: inline-flex;
-  gap: var(--sai-space-4);
-  align-items: center;
-}
-
 /* LIVING-004B.1: the banner sits above the input, like the attachment tray. */
 .sai-composer:has(> .sai-research__live) {
   flex-direction: column;
@@ -1545,7 +1532,7 @@
   position: absolute;
   z-index: 30;
   bottom: calc(100% + 8px);
-  right: 0;
+  left: 0;
   width: min(300px, 80vw);
   max-height: 60vh;
   overflow: auto;
@@ -1584,13 +1571,20 @@
   position: absolute;
   z-index: 29;
   bottom: calc(100% + 8px);
-  right: 0;
+  left: 0;
   width: min(300px, 80vw);
   padding: var(--sai-space-8) var(--sai-space-10);
   border: 1px solid var(--sai-hairline);
   background: var(--sai-surface);
   font-size: var(--sai-fs-12);
   color: var(--sai-text-secondary);
+}
+
+/* The + menu, the history panel and the search choice all open above the composer's left edge, and at 1024 there
+   is no room side by side. One shows at a time: while the menu or the history is open the search choice steps
+   aside, keeping the choice made, and it comes back when they close. */
+.sai-composer:has([data-testid='composer-plus'][aria-expanded='true'], .sai-research__history) .sai-research__search {
+  display: none;
 }
 
 .sai-research__search-option {
@@ -1678,8 +1672,4 @@
    composer — anchored to the tools row they covered the text box and ate its clicks. */
 .sai-composer__inner {
   position: relative;
-}
-
-.sai-composer__inner .sai-research__tools {
-  position: static;
 }

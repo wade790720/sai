@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import { FlaskConical, History, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { FlaskConical, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
@@ -20,7 +20,7 @@ import { ClaimEvidence, sourceAnchor } from './ResearchEvidence'
 /**
  * LIVING-004B — the minimal Research UI.
  *
- * - The switch arms Research for the NEXT send only (I3). Arming sends nothing;
+ * - The + menu of the composer arms Research for the NEXT send only (I3). Arming sends nothing;
  *   the page turns it off again when that send finishes.
  * - While a send is pending, the banner shows its research run's real state
  *   (persisted by the runtime at each stage) and offers a cooperative cancel.
@@ -45,27 +45,25 @@ export const useResearch = () => useContext(ResearchContext)
 
 const TERMINAL = new Set(['COMPLETED', 'PARTIAL', 'CANCELLED', 'TIMED_OUT', 'FAILED'])
 
-export function ResearchSwitch({ disabled }: { disabled: boolean }) {
+/**
+ * While research is armed, the composer shows it: the pressed 研究模式 mark. Pressing it turns research off.
+ * The + menu of the composer turns it on. `onOff` runs after it turns off: the mark is gone, so the focus needs a new place.
+ */
+export function ResearchChip({ disabled, onOff }: { disabled: boolean; onOff: () => void }) {
   const research = useResearch()
   const { t } = useTranslation('home')
-  const [historyOpen, setHistoryOpen] = useState(false)
-  if (!research) return null
+  if (!research?.armed) return null
   return (
-    <span className="sai-research__tools">
+    <>
       <Tooltip label={t('research.switchHint')}>
-        <Button variant="text" aria-pressed={research.armed} disabled={disabled} onClick={() => research.setArmed(!research.armed)}>
+        <Button variant="text" aria-pressed aria-label={t('research.markLabel')} disabled={disabled} onClick={() => { research.setArmed(false); onOff() }}>
           <FlaskConical size={14} strokeWidth={1.8} aria-hidden />
           <span>{t('research.mode')}</span>
+          <X size={14} strokeWidth={1.8} aria-hidden />
         </Button>
       </Tooltip>
-      <Tooltip label={t('research.history')}>
-        <IconButton label={t('research.history')} aria-expanded={historyOpen} onClick={() => setHistoryOpen((v) => !v)}>
-          <History size={14} strokeWidth={1.8} aria-hidden />
-        </IconButton>
-      </Tooltip>
-      {historyOpen && <ResearchHistory onClose={() => setHistoryOpen(false)} />}
-      {research.armed && research.searchStatus?.available && <SearchChoice />}
-    </span>
+      {research.searchStatus?.available && <SearchChoice />}
+    </>
   )
 }
 
@@ -254,18 +252,22 @@ export function ResearchCard({ run }: { run: ResearchSummary }) {
   )
 }
 
-function ResearchHistory({ onClose }: { onClose: () => void }) {
+/** Opens with the focus on its close button; Escape closes it. `onClose` puts the focus back where the panel was opened. */
+export function ResearchHistory({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('home')
   const [runs, setRuns] = useState<ResearchSummary[] | null>(null)
   const [detail, setDetail] = useState<ResearchSummary | null>(null)
   const [failed, setFailed] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     runtimeResearchList(20).then(setRuns).catch(() => setFailed(true))
   }, [])
+  useEffect(() => panel.current?.querySelector<HTMLElement>('button')?.focus(), [])
 
   return (
-    <div className="sai-research__history" role="dialog" aria-label={t('research.history')}>
+    <div ref={panel} className="sai-research__history" role="dialog" aria-label={t('research.history')}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
       <header>
         <strong>{t('research.history')}</strong>
         <IconButton label={t('research.close')} onClick={onClose}>

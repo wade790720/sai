@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, MoreHorizontal, Pin, Search } from 'lucide-react'
+import { ArrowUp, MoreHorizontal, Pin, Plus, Search } from 'lucide-react'
 import { Badge, type BadgeTone } from '../Badge'
 import { Button, type ButtonVariant } from '../Button'
 import { Card } from '../Card'
@@ -61,6 +61,7 @@ export function Showcase() {
   const [tab, setTab] = useState('overview')
   const [dialog, setDialog] = useState<'center' | 'drawer' | null>(null)
   const [picked, setPicked] = useState('')
+  const [pinnedTool, setPinnedTool] = useState(false)
   const noop = () => undefined
 
   const regions = [
@@ -85,6 +86,11 @@ export function Showcase() {
   const menuItems = [
     { key: 'rename', label: t('rename'), onSelect: () => setPicked('rename') },
     { key: 'delete', label: t('delete'), onSelect: () => setPicked('delete'), danger: true },
+  ]
+  // Rows with an icon, and one on/off row (menuitemcheckbox) that shows a mark while on.
+  const toolItems = [
+    { key: 'search', label: t('search'), icon: <Search size={15} aria-hidden="true" />, onSelect: () => setPicked('search') },
+    { key: 'pin', label: t('pin'), icon: <Pin size={15} aria-hidden="true" />, checked: pinnedTool, onSelect: () => setPinnedTool(!pinnedTool) },
   ]
 
   return (
@@ -159,6 +165,7 @@ export function Showcase() {
         </Row>
         <Row label={t('iconOnly')}><Menu icon label={t('more')} items={menuItems}><MoreHorizontal size={16} aria-hidden="true" /></Menu></Row>
         <Row label={t('disabled')}><Menu label={t('more')} items={menuItems} disabled>{t('more')}</Menu></Row>
+        <Row label={t('toggleItem')}><Menu icon label={t('more')} items={toolItems} testId="showcase-menu-tools"><Plus size={16} aria-hidden="true" /></Menu></Row>
       </Section>
 
       <Section name="Checkbox">

@@ -60,7 +60,6 @@
 /* The gold .c-box border is the focus indicator: no second dashed outline inside it. */
 .sn-composer textarea:focus-visible { outline: none; }
 .sn-composer textarea::placeholder { color: var(--sai-text-3); }
-.sn-composer .sai-research__tools { flex: 1; justify-content: flex-end; flex-wrap: wrap; }
 .sn-composer .sai-research__search { flex-basis: 100%; }
 .sn-composer .c-tools { display: flex; justify-content: flex-end; align-items: center; gap: var(--sai-space-8); flex-wrap: wrap; }
 .sn-composer .c-send { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: var(--sai-radius-10); display: grid; place-items: center; background: var(--sai-text); color: var(--sai-canvas); font-weight: 600; flex: none; }

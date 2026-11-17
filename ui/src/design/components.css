@@ -57,7 +57,8 @@
 
 /* A tab and a menu row sit inside a clipped strip or list; their ring is drawn inside the box. */
 .d-tab:focus-visible,
-.d-menu [role='menuitem']:focus-visible {
+.d-menu [role='menuitem']:focus-visible,
+.d-menu [role='menuitemcheckbox']:focus-visible {
   outline: 2px solid var(--sai-sem-cognition-soft);
   outline-offset: -2px;
 }
@@ -467,6 +468,24 @@
 
 .sai-menu {
   display: inline-block;
+}
+
+/* A menu row with an icon or an on/off mark: icon, label, and the mark at the right edge. */
+.sai-pop .d-menu [role='menuitem']:has(.sai-menu-label),
+.sai-pop .d-menu [role='menuitemcheckbox'] {
+  display: flex;
+  align-items: center;
+  gap: var(--sai-space-8);
+}
+
+.sai-menu-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.sai-menu-check {
+  flex: none;
+  color: var(--color-primary);
 }
 
 /* Dialog: the panel of components/layout (DialogShell); the drawer variant is a full-height panel on the right. */
