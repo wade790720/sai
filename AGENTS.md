@@ -93,6 +93,7 @@ Step2..
 - A new stored format carries a version field; changing one ships a test that today's rows still load. Never rewrite append-only rows (`docs/handbook/reference/developer/data-safety.md`).
 - Label mocks **MOCK**. Log failures; never hide them. Prefer exists-unverified over a false SUCCESS.
 - Code comments say why, not which ticket. History lives in LOG. Do not mass-rewrite old comments.
+- UI: build only from the shared controls in `ui/src/components` and follow [`DESIGN.md`](DESIGN.md). A new native control fails `nativeControls.lint.test.ts`.
 
 ## Completion sequence
 
