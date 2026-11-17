@@ -16,7 +16,7 @@ test('settings lists one engine row per provider', async ({ page }) => {
   const rows = page.locator('.sai-chain__row')
   await expect(rows).toHaveCount(expected.length, { timeout: 20_000 })
   // The local row is the MOCK model the e2e runtime answers with (e2e/fakeModel.mjs), so it is the one 可用.
-  const pills = rows.locator('.sai-engines__pill')
+  const pills = rows.locator('[data-testid="provider-status"]')
   await expect(pills.filter({ hasText: /^可用$/ })).toHaveCount(1)
   await expect(pills.filter({ hasText: /未設定金鑰|停用|尚未檢查/ })).toHaveCount(expected.length - 1)
 })

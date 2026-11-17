@@ -56,7 +56,7 @@ describe('model chain order', () => {
     expect(host.textContent).toContain('按量付費')
     expect(host.textContent).toContain('免費額度')
     expect(host.textContent).toContain('本機模型')
-    expect([...host.querySelectorAll('.sai-engines__pill')].map((p) => p.textContent)).toEqual(['可用', '停用', '尚未檢查'])
+    expect([...host.querySelectorAll('[data-testid="provider-status"]')].map((p) => p.textContent)).toEqual(['可用', '停用', '尚未檢查'])
     expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
     expect(host.textContent).not.toMatch(/[↑↓]/)
   })

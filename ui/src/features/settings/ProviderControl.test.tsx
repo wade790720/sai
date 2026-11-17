@@ -79,8 +79,8 @@ async function mount(card: unknown, onFetch: OnFetch = () => view(card)) {
   root = createRoot(host)
   await act(async () => { root!.render(<ProviderControl />) })
   await vi.waitFor(() => expect(host.querySelector('.sai-chain__row')).toBeTruthy())
-  await act(async () => { host.querySelector<HTMLButtonElement>('.sai-chain__edit')!.click() })
-  return document.querySelector<HTMLElement>('.sai-drawer')!
+  await act(async () => { host.querySelector<HTMLButtonElement>('.sai-chain__row button')!.click() })
+  return document.querySelector<HTMLElement>('[role="dialog"]')!
 }
 
 const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim())
@@ -108,7 +108,7 @@ describe('subscription sign in, in the editor', () => {
     const drawer = await mount(codexCard({ state: 'SIGNED_OUT', in_progress: false }))
     expect(buttons(drawer)).toContain('登入')
     expect(buttons(drawer)).not.toContain('登出')
-    expect(drawer.querySelector('.sai-engines__pill')?.textContent).toBe('尚未登入')
+    expect(drawer.querySelector('[data-testid="provider-status"]')?.textContent).toBe('尚未登入')
     expect(drawer.textContent).not.toContain('未設定金鑰')
   })
 
@@ -133,7 +133,7 @@ describe('subscription sign in, in the editor', () => {
       )
       signedIn = true
       await act(async () => { await vi.advanceTimersByTimeAsync(2100) })
-      const drawer = document.querySelector<HTMLElement>('.sai-drawer')!
+      const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
       expect(buttons(drawer)).toContain('登出')
       expect(drawer.textContent).not.toContain('請在瀏覽器完成')
     } finally {
@@ -152,8 +152,8 @@ const signedIn = { state: 'SIGNED_IN', in_progress: false }
 
 const fallbackSwitch = (drawer: HTMLElement) =>
   drawer.querySelector<HTMLButtonElement>('[role="switch"][aria-label$="可以當備援"]')!
-const rowStatus = () => document.querySelector('.sai-chain__row .sai-engines__pill')?.textContent
-const drawerStatus = (drawer: HTMLElement) => drawer.querySelector('.sai-engines__pill')?.textContent
+const rowStatus = () => document.querySelector('.sai-chain__row [data-testid="provider-status"]')?.textContent
+const drawerStatus = (drawer: HTMLElement) => drawer.querySelector('[data-testid="provider-status"]')?.textContent
 
 const available = (model: string) => ({
   provider: 'openai', model, health: 'AVAILABLE', last_checked_at: '2026-11-06T01:00:00+00:00',
@@ -162,8 +162,8 @@ const available = (model: string) => ({
 })
 
 async function openPicker(drawer: HTMLElement) {
-  await act(async () => { drawer.querySelector<HTMLButtonElement>('.sai-picker__trigger')!.click() })
-  return [...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector('.sai-picker__id')?.textContent)
+  await act(async () => { drawer.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')!.click() })
+  return [...document.querySelectorAll('[role="option"]')].map((o) => o.querySelector('.sai-listbox__label')?.textContent)
 }
 
 describe('the editor', () => {
@@ -172,7 +172,7 @@ describe('the editor', () => {
     expect(drawer.querySelector('[role="switch"]')).toBeTruthy()
     expect(drawer.textContent).toContain('可以當備援')
     expect(buttons(drawer)).toEqual(expect.arrayContaining(['上移', '下移', '測試連線', '儲存']))
-    expect(drawer.querySelector('.sai-picker__trigger')).toBeTruthy()
+    expect(drawer.querySelector('[aria-haspopup="listbox"]')).toBeTruthy()
     for (const gone of ['設為首選', '首選', '帳戶用量', '設定追蹤額度', 'Sai 已使用', '查看主控台', 'API 費用', '目前提供']) {
       expect(drawer.textContent).not.toContain(gone)
     }
@@ -207,9 +207,9 @@ describe('the editor', () => {
   it('the provider under the subscription cannot move above it', async () => {
     const codex = { ...codexCard({ state: 'SIGNED_IN', in_progress: false }), pinned_first: true }
     await mount(codex, () => view(codex, keyCard('openai', 'OpenAI'), keyCard('groq', 'Groq')))
-    await act(async () => { document.querySelector<HTMLButtonElement>('.sai-drawer__close')!.click() })
-    await act(async () => { document.querySelectorAll<HTMLButtonElement>('.sai-chain__edit')[1].click() })
-    const drawer = document.querySelector<HTMLElement>('.sai-drawer')!
+    await act(async () => { document.querySelector<HTMLButtonElement>('[role="dialog"] [aria-label="關閉"]')!.click() })
+    await act(async () => { document.querySelectorAll<HTMLButtonElement>('.sai-chain__row button')[1].click() })
+    const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
     expect(button(drawer, '上移').disabled).toBe(true)
     expect(button(drawer, '下移').disabled).toBe(false)
     expect(drawer.textContent).not.toContain('固定排第一')
@@ -308,9 +308,9 @@ describe('the background model check', () => {
       ? { ok: true, models: ['gpt-x', 'gpt-y'], source: 'live', error: null }
       : { ...view(card), check_all: { running: true, checking: { openai: ['gpt-y'] }, started_at: null, finished_at: null } })
     await vi.waitFor(async () => expect(await openPicker(drawer)).toContain('gpt-y'))
-    const groups = [...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))
+    const groups = [...document.querySelectorAll('.d-menu-title')].map((g) => g.firstChild?.textContent)
     expect(groups).toEqual(['可用', '檢查中'])
     const row = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('gpt-y'))!
-    expect(row.querySelector('.sai-picker__tag')?.textContent).toBe('檢查中')
+    expect(row.querySelector('.d-badge')?.textContent).toBe('檢查中')
   })
 })

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { Badge } from '../../components/Badge'
+import { Button } from '../../components/Button'
 import { runtimeProviderChain, type ControlCenter, type ProviderCard } from '../../lib/runtimeApi'
 import { useSettingsCopy } from './settingsCopy'
-import { providerStatus } from './statusLanguage'
+import { TONE_BADGE, providerStatus } from './statusLanguage'
 
 const BILLING: Record<string, string> = {
   subscription: '訂閱',
@@ -84,10 +86,9 @@ export function ChainOrder({ view, onView, onEdit }: {
               <span className="sai-chain__grip" aria-hidden="true">⋮⋮</span>
               <span className="sai-chain__pos">{i + 1}</span>
               <strong className="sai-chain__name">{label(c)}</strong>
-              {c.billing && <span className="sai-chain__billing">{copy(BILLING[c.billing] ?? c.billing)}</span>}
-              <span className={`sai-engines__pill is-${status.tone}`}>{copy(status.text)}</span>
-              <button type="button" className="sai-chain__edit" onClick={() => onEdit(c)}
-                aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</button>
+              {c.billing && <Badge>{copy(BILLING[c.billing] ?? c.billing)}</Badge>}
+              <Badge tone={TONE_BADGE[status.tone]} className="sai-chain__status" data-testid="provider-status">{copy(status.text)}</Badge>
+              <Button onClick={() => onEdit(c)} aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</Button>
             </li>
           )
         })}

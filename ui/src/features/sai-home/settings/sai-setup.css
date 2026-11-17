@@ -7,7 +7,7 @@
   font-family: var(--sai-font);
 }
 
-.sn-set-page button,
+/* The settings page draws its controls with the shared components; these rules are first run's and the startup page's. */
 .sn-set-first button,
 .sn-set-startup button {
   font: inherit;
@@ -20,7 +20,6 @@
   cursor: pointer;
 }
 
-.sn-set-page button.is-primary,
 .sn-set-first button.is-primary,
 .sn-set-startup button {
   border-color: transparent;
@@ -29,20 +28,17 @@
   font-weight: 500;
 }
 
-.sn-set-page button:disabled,
 .sn-set-first button:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-.sn-set-page :focus-visible,
 .sn-set-first :focus-visible,
 .sn-set-startup :focus-visible {
   outline: var(--sai-focus-ring);
   outline-offset: var(--sai-focus-offset);
 }
 
-.sn-set-page input,
 .sn-set-first input,
 .sn-set-first select {
   min-width: 0;
@@ -82,16 +78,6 @@
   background: var(--sai-surface-1);
 }
 
-/* The provider switch is not a page button. */
-.sn-set-page .sai-engine-switch {
-  padding: var(--sai-space-2) 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--sai-muted);
-}
-
 .sn-set-page h2 {
   margin: 0 0 var(--sai-space-6);
   font-size: var(--sai-fs-13-5);
@@ -104,16 +90,10 @@
   color: var(--sai-text-secondary);
 }
 
-.sn-set-page button.sn-set-link,
+/* A quiet link under a block (the shared Link): only its place and size. */
 .sn-set-link {
   margin-top: var(--sai-space-18);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--sai-text-secondary);
   font-size: var(--sai-fs-12);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .sn-set-reason .sn-set-link {
@@ -286,45 +266,6 @@
   color: var(--sai-sem-attention);
 }
 
-.sn-set-page button.sn-set-switch,
-.sn-set-first button.sn-set-switch {
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--sai-radius-pill);
-  background: var(--sai-hairline-strong);
-}
-
-/* T-11: the 36x20 switch keeps its look; this invisible layer makes the hit area 44x28. */
-.sn-set-switch::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-}
-
-.sn-set-switch i {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--sai-radius-round);
-  background: var(--sai-text);
-  transition: transform var(--sai-dur-fast) var(--sai-ease);
-}
-
-.sn-set-page button.sn-set-switch.is-on,
-.sn-set-first button.sn-set-switch.is-on {
-  background: var(--sai-accent);
-}
-
-.sn-set-switch.is-on i {
-  transform: translateX(16px);
-}
-
 /* First run */
 .sn-set-modal {
   position: fixed;
@@ -371,7 +312,6 @@
   margin-left: auto;
 }
 
-.sn-set-page .sn-set-lang,
 .sn-set-first .sn-set-lang {
   width: fit-content;
   justify-self: start;
@@ -383,21 +323,14 @@
   background: rgb(var(--sai-white-rgb) / 0.05);
 }
 
-.sn-set-page .sn-set-lang button,
 .sn-set-first .sn-set-lang button {
-  padding: var(--sai-space-6) var(--sai-space-12);
+  padding: var(--sai-space-3) var(--sai-space-8);
   border: 0;
   border-radius: var(--sai-radius-7);
-  font-size: var(--sai-fs-13);
+  font-size: var(--sai-fs-11);
   letter-spacing: 0;
 }
 
-.sn-set-first .sn-set-lang button {
-  padding: var(--sai-space-3) var(--sai-space-8);
-  font-size: var(--sai-fs-11);
-}
-
-.sn-set-page .sn-set-lang button.is-active,
 .sn-set-first .sn-set-lang button.is-active {
   color: var(--sai-text);
   background: rgb(var(--sai-violet-4-rgb) / 0.2);
@@ -508,14 +441,14 @@
   flex: 1;
 }
 
-.sn-set-first__key .sai-picker__trigger,
-.sn-set-row .sai-picker__trigger {
+.sn-set-first__key .sai-picker__trigger {
   padding: var(--sai-space-8) var(--sai-space-10);
   border-radius: var(--sai-radius-9);
   font-size: var(--sai-fs-13);
 }
 
-.sn-set-row .sai-select {
+/* A dropdown at the end of a row keeps a readable width. */
+.sn-set-row .sai-listbox {
   flex: none;
   min-width: 180px;
 }
@@ -580,8 +513,4 @@
 
 @media (max-width: 480px) {
   .sn-set-first__key { flex-direction: column; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sn-set-switch i { transition: none; }
 }

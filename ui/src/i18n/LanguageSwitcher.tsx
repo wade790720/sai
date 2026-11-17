@@ -1,9 +1,16 @@
 import { useTranslation } from 'react-i18next'
+import { Button } from '../components/Button'
 import { setAppLocale } from './index'
 import { SUPPORTED_LOCALES, type AppLocale } from './locales'
 import './LanguageSwitcher.css'
 
-export function LanguageSwitcher({ className = '' }: { className?: string }) {
+const CHOICES: { locale: AppLocale; label: string }[] = [
+  { locale: 'zh-TW', label: 'app.langZh' },
+  { locale: 'en', label: 'app.langEn' },
+]
+
+/** `shared` draws the two choices with the shared Button (the chosen one is pressed); without it, the look from before the shared controls. */
+export function LanguageSwitcher({ className = '', shared = false }: { className?: string; shared?: boolean }) {
   const { i18n, t } = useTranslation('common')
   const current = (SUPPORTED_LOCALES.includes(i18n.language as AppLocale)
     ? i18n.language
@@ -13,26 +20,23 @@ export function LanguageSwitcher({ className = '' }: { className?: string }) {
 
   return (
     <div
-      className={`sai-lang ${className}`.trim()}
+      className={`${shared ? 'sai-lang-shared' : 'sai-lang'} ${className}`.trim()}
       role="group"
       aria-label={t('app.language')}
     >
-      <button
-        type="button"
-        className={current === 'zh-TW' ? 'is-active' : ''}
-        aria-pressed={current === 'zh-TW'}
-        onClick={() => void setAppLocale('zh-TW')}
-      >
-        {t('app.langZh')}
-      </button>
-      <button
-        type="button"
-        className={current === 'en' ? 'is-active' : ''}
-        aria-pressed={current === 'en'}
-        onClick={() => void setAppLocale('en')}
-      >
-        {t('app.langEn')}
-      </button>
+      {CHOICES.map(({ locale, label }) => shared ? (
+        <Button key={locale} variant="text" aria-pressed={current === locale} onClick={() => void setAppLocale(locale)}>{t(label)}</Button>
+      ) : (
+        <button
+          key={locale}
+          type="button"
+          className={current === locale ? 'is-active' : ''}
+          aria-pressed={current === locale}
+          onClick={() => void setAppLocale(locale)}
+        >
+          {t(label)}
+        </button>
+      ))}
     </div>
   )
 }

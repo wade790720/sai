@@ -94,6 +94,16 @@ describe('Button', () => {
     expect(busy.getAttribute('aria-disabled')).toBe('true')
     expect(busy.querySelector('.d-loading')?.getAttribute('aria-hidden')).toBe('true')
   })
+
+  it('a busy submit button does not submit its form', () => {
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    const host = draw(<form onSubmit={onSubmit}><Button type="submit" busy>Save</Button><Button type="submit">Go</Button></form>)
+    const [busy, ready] = host.querySelectorAll('button')
+    click(busy)
+    expect(onSubmit).not.toHaveBeenCalled()
+    click(ready)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('IconButton', () => {
@@ -171,6 +181,73 @@ describe('Select', () => {
     click(q('[role=combobox]'))
     expect([...q('[role=listbox]').children].every((li) => li.getAttribute('role') === 'none' && li.firstElementChild?.getAttribute('role') === 'option')).toBe(true)
   })
+
+  describe('a long list with groups, marks and a search field', () => {
+    const MANY = Array.from({ length: 10 }, (_, i) => ({
+      value: `m-${i}`, label: `Model ${i}`, group: i < 4 ? 'Ready' : 'Unchecked',
+      before: <i data-mark={i} />, after: <Badge>{i < 4 ? 'ok' : 'new'}</Badge>,
+    }))
+    function Rich({ onChange = () => undefined, options = MANY }: { onChange?: (v: string) => void; options?: typeof MANY }) {
+      const [value, setValue] = useState('m-1')
+      return <Select value={value} options={options} label="Model" title={value} placeholder="Choose" search={{ label: 'Search models' }} emptyText="No match" foot="A note" onChange={(v) => { setValue(v); onChange(v) }} />
+    }
+
+    it('shows one heading per group with its count, and the marks in the rows and the trigger', () => {
+      draw(<Rich />)
+      const trigger = q('[role=combobox]')
+      expect(trigger.getAttribute('title')).toBe('m-1')
+      expect(trigger.querySelector('[data-mark="1"]')).not.toBeNull()
+      expect(trigger.querySelector('.d-badge')?.textContent).toBe('ok')
+      click(trigger)
+      expect([...document.querySelectorAll('.d-menu-title')].map((h) => h.textContent)).toEqual(['Ready4', 'Unchecked6'])
+      expect(document.querySelectorAll('[role=option]')).toHaveLength(10)
+      expect(q('[role=option] .d-badge').textContent).toBe('ok')
+      expect(q('.sai-listbox__foot').textContent).toBe('A note')
+    })
+
+    it('the search field takes the focus, filters, and Enter picks the first match', () => {
+      const onChange = vi.fn()
+      draw(<Rich onChange={onChange} />)
+      click(q('[role=combobox]'))
+      const search = q<HTMLInputElement>('input[aria-label="Search models"]')
+      expect(document.activeElement).toBe(search)
+      // React listens for the native input event of a controlled field.
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'model 7')
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect([...document.querySelectorAll('[role=option]')].map((o) => o.querySelector('.sai-listbox__label')!.textContent)).toEqual(['Model 7'])
+      expect(q('.d-menu-title').textContent).toBe('Unchecked1')
+      key(search, ' ') // a space is text in the search field, not a pick
+      expect(onChange).not.toHaveBeenCalled()
+      key(search, 'Enter')
+      expect(onChange).toHaveBeenCalledWith('m-7')
+      expect(document.querySelector('[role=listbox]')).toBeNull()
+      expect(document.activeElement).toBe(q('[role=combobox]')) // the field is gone; the focus is not lost
+    })
+
+    it('says so when nothing matches, and Escape gives the focus back to the trigger', () => {
+      draw(<Rich />)
+      click(q('[role=combobox]'))
+      const search = q<HTMLInputElement>('input[aria-label="Search models"]')
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'zzz')
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(document.querySelectorAll('[role=option]')).toHaveLength(0)
+      expect(q('.sai-listbox__empty').textContent).toBe('No match')
+      key(search, 'Escape')
+      expect(document.querySelector('[role=listbox]')).toBeNull()
+      expect(document.activeElement).toBe(q('[role=combobox]'))
+    })
+
+    it('a short list has no search field, and the placeholder stands in for an unknown value', () => {
+      draw(<Select value="gone" options={MANY.slice(0, 3)} label="Model" placeholder="Choose" search={{ label: 'Search models' }} onChange={() => undefined} />)
+      expect(q('[role=combobox]').textContent).toBe('Choose')
+      click(q('[role=combobox]'))
+      expect(document.querySelector('input')).toBeNull()
+    })
+  })
 })
 
 describe('Menu', () => {
@@ -204,6 +281,37 @@ describe('Menu', () => {
     key(document.activeElement!, 'Escape')
     expect(document.querySelector('[role=menu]')).toBeNull()
     expect(document.activeElement).toBe(q('[aria-haspopup=menu]'))
+  })
+
+  it('Escape inside a dialog closes only the menu', () => {
+    const onClose = vi.fn()
+    draw(<Dialog open title="T" closeLabel="Close" onClose={onClose}><Menu label="More" items={items(() => undefined)}>More</Menu></Dialog>)
+    click(q('[aria-haspopup=menu]'))
+    key(document.activeElement!, 'Escape')
+    expect(document.querySelector('[role=menu]')).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(document.querySelector('[role=dialog]')).not.toBeNull()
+    expect(document.activeElement).toBe(q('[aria-haspopup=menu]'))
+    key(document.activeElement!, 'Escape') // with the menu closed, Escape is the dialog's again
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Tab from the open list closes it and goes on from the trigger', () => {
+    // The shared list is drawn at the end of the workspace. The browser moves the focus from where it is when
+    // Tab is pressed, so the trigger must have the focus before the default action runs.
+    draw(<><Menu label="More" items={items(() => undefined)}>More</Menu><button id="next">next</button></>)
+    click(q('[aria-haspopup=menu]'))
+    const item = document.activeElement!
+    expect(item.getAttribute('role')).toBe('menuitem')
+    let prevented = true
+    act(() => {
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      item.dispatchEvent(tab)
+      prevented = tab.defaultPrevented
+    })
+    expect(document.querySelector('[role=menu]')).toBeNull()
+    expect(document.activeElement).toBe(q('[aria-haspopup=menu]'))
+    expect(prevented).toBe(false) // the browser's own Tab then moves to the next control
   })
 
   it('does not open while disabled', () => {
@@ -366,6 +474,16 @@ describe('Dialog', () => {
     expect(document.querySelector('[role=dialog]')).toBeNull()
   })
 
+  it('a dropdown inside it takes Escape first, and its list is drawn above the dialog', () => {
+    const onClose = vi.fn()
+    draw(<Dialog open title="T" closeLabel="Close" onClose={onClose}><Select value="a" options={OPTIONS} label="Region" onChange={() => undefined} /></Dialog>)
+    click(q('[role=combobox]'))
+    expect(q('[role=listbox]').closest('[role=dialog]')).toBeNull() // in the layer root, not clipped by the panel
+    key(q('[role=combobox]'), 'Escape')
+    expect(document.querySelector('[role=listbox]')).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('the drawer variant is the same dialog on the side', () => {
     draw(<Dialog open variant="drawer" title="T" closeLabel="Close" onClose={() => undefined}>x</Dialog>)
     expect(q('[role=dialog]').className).toBe('sai-dialog-shell sai-dialog-shell--drawer')
@@ -463,7 +581,7 @@ describe('the engine class contract', () => {
     draw(<Select value="a" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} onChange={noop} label="L" />)
     click(q('[role=combobox]'))
     const engine = document.createElement('div')
-    engine.innerHTML = '<div class="sai-pop sai-listbox__pop"><ul class="d-menu" role="listbox"><li role="none"><div role="option" class="d-menu-focus d-menu-active"><span>A</span></div></li><li role="none"><div role="option"><span>B</span></div></li></ul></div>'
+    engine.innerHTML = '<div class="sai-pop sai-listbox__pop"><ul class="d-menu" role="listbox"><li role="none"><div role="option" class="d-menu-focus d-menu-active"><span class="sai-listbox__label">A</span></div></li><li role="none"><div role="option"><span class="sai-listbox__label">B</span></div></li></ul></div>'
     expect(classes(engine.firstElementChild!)).toEqual(classes(q('.sai-pop')))
     expect([...q('[role=combobox]').classList].sort()).toEqual(['d-btn', 'd-btn-secondary', 'sai-listbox__trigger'])
   })

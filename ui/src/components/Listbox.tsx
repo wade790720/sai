@@ -8,10 +8,11 @@
  * covered the View strip's model list this way). From body it is always on top.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import '../features/settings/model-picker.css'
 import { layerRoot } from './cx'
+import { Input } from './Input'
 
 const GAP = 6
 const MARGIN = 8
@@ -90,10 +91,22 @@ export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | n
   }, [open])
 }
 
-export type SelectOption = { value: string; label: string; disabled?: boolean }
+export type SelectOption = {
+  value: string
+  label: string
+  disabled?: boolean
+  /** Shared look only. Rows that follow each other with the same group get one heading with their count. */
+  group?: string
+  /** Shared look only. Drawn before and after the label, in the row and in the trigger (a status dot, a tag). */
+  before?: ReactNode
+  after?: ReactNode
+}
+
+/** A list longer than this gets the search field, when the caller names one. */
+const SEARCH_FROM = 8
 
 /** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
-export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', shared = false }: {
+export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', shared = false, placeholder, title, search, emptyText, foot }: {
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
@@ -107,16 +120,42 @@ export function Select({ value, options, onChange, label, disabled, className, t
   prefer?: 'down' | 'up'
   /** The shared look (components/Select). False draws the look from before the shared controls. */
   shared?: boolean
+  /** What the trigger shows when no option has the value. */
+  placeholder?: string
+  /** The trigger's native hint: the whole value, when the trigger may cut it. */
+  title?: string
+  /** Shared look only. A search field over a long list; it filters by label and value. */
+  search?: { label: string; placeholder?: string }
+  /** Shown when the search matches no row. */
+  emptyText?: string
+  /** Shared look only. A note under the rows. */
+  foot?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement | null>(null)
+  const field = useRef<HTMLInputElement>(null)
   const id = useId()
   const style = usePopStyle(open, root, prefer)
-  const close = () => setOpen(false)
+  const close = () => {
+    // The search field is in the list; when the list goes, the focus goes back to the trigger.
+    if (pop.current?.contains(document.activeElement)) button.current?.focus()
+    setOpen(false)
+    setQuery('')
+  }
   useClickOutside(open, [root, pop], close)
   const current = options.find((o) => o.value === value)
+  const searching = shared && !!search && options.length > SEARCH_FROM
+  const q = query.trim().toLowerCase()
+  const shown = searching && q ? options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q)) : options
+  // The list is hidden until it has a place, and a hidden field cannot take the focus: focus it once it is placed.
+  const placed = style.visibility !== 'hidden'
+  useEffect(() => {
+    if (open && searching && placed) field.current?.focus()
+  }, [open, searching, placed])
 
   useEffect(() => {
     if (open) pop.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -129,12 +168,12 @@ export function Select({ value, options, onChange, label, disabled, className, t
   }
   const pick = (o: SelectOption) => {
     if (o.disabled) return
-    setOpen(false)
+    close()
     if (o.value !== value) onChange(o.value)
   }
   /** The next enabled row from `from` in direction `step`, or `from` itself. */
   const move = (from: number, step: number) => {
-    for (let i = from + step; i >= 0 && i < options.length; i += step) if (!options[i].disabled) return i
+    for (let i = from + step; i >= 0 && i < shown.length; i += step) if (!shown[i].disabled) return i
     return from
   }
 
@@ -153,11 +192,13 @@ export function Select({ value, options, onChange, label, disabled, className, t
       ArrowDown: () => setActive((i) => move(i, 1)),
       ArrowUp: () => setActive((i) => move(i, -1)),
       Home: () => setActive(move(-1, 1)),
-      End: () => setActive(move(options.length, -1)),
-      Enter: () => options[active] && pick(options[active]),
-      ' ': () => options[active] && pick(options[active]),
+      End: () => setActive(move(shown.length, -1)),
+      Enter: () => shown[active] && pick(shown[active]),
+      ' ': () => shown[active] && pick(shown[active]),
     }
     if (!keys[e.key]) return
+    // In the search field, Space, Home and End edit the text.
+    if ((e.target as HTMLElement).tagName === 'INPUT' && [' ', 'Home', 'End'].includes(e.key)) return
     // Tab moves on as usual; the other keys belong to the list, not the page or panel around it.
     if (e.key !== 'Tab') {
       e.preventDefault()
@@ -171,7 +212,11 @@ export function Select({ value, options, onChange, label, disabled, className, t
   return (
     <div className={shared ? 'sai-listbox' : 'sai-picker sai-select'} ref={root} onKeyDown={onKey}>
       <button
-        ref={triggerRef}
+        ref={(el) => {
+          button.current = el
+          if (typeof triggerRef === 'function') triggerRef(el)
+          else if (triggerRef) triggerRef.current = el
+        }}
         type="button"
         role="combobox"
         data-testid={testId}
@@ -182,9 +227,12 @@ export function Select({ value, options, onChange, label, disabled, className, t
         aria-controls={open ? `${id}-list` : undefined}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
         aria-label={label}
+        title={title}
         onClick={() => (open ? close() : show())}
       >
-        <span className={shared ? undefined : 'sai-picker__id'}>{current?.label ?? ''}</span>
+        {shared && current?.before}
+        <span className={shared ? 'sai-listbox__value' : 'sai-picker__id'}>{current?.label ?? placeholder ?? ''}</span>
+        {shared && current?.after}
         <svg className={shared ? 'sai-listbox__chev' : 'sai-picker__chev'} viewBox="0 0 16 16" aria-hidden>
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
@@ -195,8 +243,23 @@ export function Select({ value, options, onChange, label, disabled, className, t
         // ponytail: the left edge is placed for the trigger's width, so a much wider list next to the right
         // edge of the window can leave it; measure the list in placePop if a screen shows that.
         <div className={shared ? 'sai-pop sai-listbox__pop' : 'sai-picker__pop is-fixed sai-select__pop'} ref={pop} style={shared ? { ...style, width: undefined, minWidth: style.width } : style}>
+          {searching && (
+            <div className="sai-listbox__search">
+              <Input
+                ref={field}
+                variant="search"
+                spellCheck={false}
+                value={query}
+                placeholder={search.placeholder ?? search.label}
+                aria-label={search.label}
+                aria-controls={`${id}-list`}
+                aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}
+                onChange={(e) => { setQuery(e.target.value); setActive(0) }}
+              />
+            </div>
+          )}
           <List className={shared ? 'd-menu' : 'sai-picker__list'} role="listbox" id={`${id}-list`} aria-label={label}>
-            {options.map((o, i) => {
+            {shown.map((o, i) => {
               const row = (
               <div
                 key={o.value}
@@ -212,12 +275,24 @@ export function Select({ value, options, onChange, label, disabled, className, t
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(o)}
               >
-                <span className={shared ? undefined : 'sai-picker__id'}>{o.label}</span>
+                {shared && o.before}
+                <span className={shared ? 'sai-listbox__label' : 'sai-picker__id'}>{o.label}</span>
+                {shared && o.after}
               </div>
               )
-              return shared ? <li key={o.value} role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row}</li> : row
+              if (!shared) return row
+              return (
+                <Fragment key={o.value}>
+                  {o.group !== undefined && o.group !== shown[i - 1]?.group && (
+                    <li role="presentation" className="d-menu-title">{o.group}<span>{shown.filter((x) => x.group === o.group).length}</span></li>
+                  )}
+                  <li role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row}</li>
+                </Fragment>
+              )
             })}
+            {shared && !shown.length && emptyText && <li role="presentation" className="sai-listbox__empty">{emptyText}</li>}
           </List>
+          {shared && foot && <p className="sai-listbox__foot">{foot}</p>}
         </div>,
         shared ? layerRoot() : document.body,
       )}

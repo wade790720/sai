@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
+import { Link } from '../../../components/Link'
 import { runtimeCapturePair, runtimeCaptureStatus, runtimeCaptureUnpair, type CaptureStatus } from '../../../lib/runtimeApi'
 import { useToast } from '../shell/Toast'
 import { fmtTime } from '../video/model'
@@ -62,8 +64,8 @@ export function ExtensionPairing() {
         </span>
         <span className="sn-set-key__form">
           {paired
-            ? <button type="button" disabled={busy} onClick={() => void disconnect()}>{t('extension.disconnect')}</button>
-            : !code && <button type="button" className="is-primary" disabled={busy || unread} onClick={() => void connect()}>{t('extension.connect')}</button>}
+            ? <Button disabled={busy} onClick={() => void disconnect()}>{t('extension.disconnect')}</Button>
+            : !code && <Button variant="primary" disabled={busy || unread} onClick={() => void connect()}>{t('extension.connect')}</Button>}
         </span>
       </div>
       {code && !paired && (
@@ -78,11 +80,11 @@ export function ExtensionPairing() {
                 <li>{t('extension.steps2')}</li>
                 <li>{t('extension.steps3')}</li>
               </ol>
-              <button type="button" className="sn-set-link" onClick={() => setCode(null)}>{t('extension.cancel')}</button>
+              <Link variant="quiet" className="sn-set-link" onClick={() => setCode(null)}>{t('extension.cancel')}</Link>
             </>
           ) : (
             <p className="sn-set-reason">
-              {t('extension.expired')} <button type="button" className="sn-set-link" disabled={busy} onClick={() => void connect()}>{t('extension.newCode')}</button>
+              {t('extension.expired')} <Link variant="quiet" className="sn-set-link" disabled={busy} onClick={() => void connect()}>{t('extension.newCode')}</Link>
             </p>
           )}
         </div>

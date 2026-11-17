@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
+import { Input } from '../../../components/Input'
+import { Switch } from '../../../components/Switch'
 import { runtimeArchive, runtimeArchiveZip, runtimeSetArchive, type ArchiveStatus } from '../../../lib/runtimeApi'
 
 /** Settings for the one-way originals folder, and the zip of the same files. */
@@ -69,28 +72,23 @@ export function ArchiveFolder() {
         <div>
           <b>{t('archive.toggle')}</b>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label={t('archive.toggle')}
-          className={`sn-set-switch${on ? ' is-on' : ''}`}
+        <Switch
+          checked={on}
+          label={t('archive.toggle')}
           disabled={status === null || busy || needsPath}
-          onClick={() => void apply({ enabled: !on })}
-        >
-          <i aria-hidden />
-        </button>
+          onChange={(enabled) => void apply({ enabled })}
+        />
       </div>
       {needsPath && <p className="sn-set-reason" role="alert">{t('archive.needsPath')}</p>}
       <form className="sn-set-key__form" onSubmit={(event) => { event.preventDefault(); if (pathDirty) void apply({ path }) }}>
-        <input
+        <Input
           value={path}
           onChange={(event) => setPath(event.target.value)}
           aria-label={t('archive.path')}
           spellCheck={false}
           disabled={status === null || busy}
         />
-        <button type="submit" disabled={!pathDirty || busy}>{busy ? t('archive.saving') : t('archive.save')}</button>
+        <Button type="submit" disabled={!pathDirty || busy}>{busy ? t('archive.saving') : t('archive.save')}</Button>
       </form>
       {status?.last_error && <p className="sn-set-reason">{status.last_error}</p>}
       {modified.length > 0 && (
@@ -123,7 +121,7 @@ export function ArchiveFolder() {
           </ul>
         </div>
       )}
-      <button type="button" className="sn-set-archive__download" onClick={() => void download()} disabled={busy}>{t('archive.download')}</button>
+      <Button className="sn-set-archive__download" onClick={() => void download()} disabled={busy}>{t('archive.download')}</Button>
     </section>
   )
 }

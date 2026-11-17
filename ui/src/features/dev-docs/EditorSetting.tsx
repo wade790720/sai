@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Select } from '../../components/Listbox'
+import { Select } from '../../components/Select'
 import { EDITOR_SCHEMES, editorScheme, setEditorScheme } from './editor'
 import './devDocsLocales'
 

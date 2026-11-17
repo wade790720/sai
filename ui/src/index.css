@@ -11,6 +11,11 @@
   logs: false;
   include: button, toggle, menu, checkbox, input, textarea, badge, tab, card, link, alert, loading, skeleton;
 }
+/* Every d-* class the shared controls write. Tailwind builds a class only when it has seen the name, and it does
+   not read the 星圖 engine (the `@source not` above), so a class used only in an engine string would have no CSS.
+   This list builds them all, whether or not a React file uses them. design/sharedClasses.test.ts fails when a
+   shared component or an engine string writes a d-* class that is not here. */
+@source inline("d-alert d-alert-{soft,error} d-badge d-badge-{soft,primary,success,warning,error} d-btn d-btn-{primary,secondary,ghost,error,square} d-card d-card-border d-checkbox d-checkbox-primary d-input d-link d-link-primary d-loading d-loading-{spinner,xs,sm,md} d-menu d-menu-{active,disabled,focus,title} d-skeleton d-tab d-tabs d-tabs-border d-textarea d-toggle d-toggle-accent");
 @import "./design/components.css";
 @import "./features/home/home.css";
 /* Shared Home/Knowledge/Docs/Settings frame: base then refinement, once.

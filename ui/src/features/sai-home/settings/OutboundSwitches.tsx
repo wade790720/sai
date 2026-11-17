@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtimeRemoveProviderKeys, runtimeSaveProviderKeys, runtimeSetPortraitEnabled, runtimeSearchStatus, runtimeSetReadNowSettings, runtimeSetReflexSettings, runtimeSetSearchPermission, runtimeSetStandingSearchConsent, type ReflexSettings, type ReflexSwitches, type SearchStatus } from '../../../lib/runtimeApi'
+import { Button } from '../../../components/Button'
+import { Input } from '../../../components/Input'
+import { Switch } from '../../../components/Switch'
 import { useToast } from '../shell/Toast'
 
 /**
@@ -125,9 +128,7 @@ function SwitchRow({ label, lead, reason, on, disabled, onToggle }: {
         <span>{lead}</span>
         {reason && <span className="sn-set-reason">{reason}</span>}
       </div>
-      <button type="button" role="switch" aria-checked={on} aria-label={label} className={`sn-set-switch${on ? ' is-on' : ''}`} disabled={disabled} onClick={onToggle}>
-        <i aria-hidden />
-      </button>
+      <Switch checked={on} label={label} disabled={disabled} onChange={onToggle} />
     </div>
   )
 }
@@ -172,14 +173,14 @@ function SearchKeyRow({ configured, onChanged }: { configured: boolean; onChange
       {configured && !editing ? (
         <span className="sn-set-key__form">
           <span className="sn-set-key__mask">{t('outbound.searchKey')} <span aria-hidden>••••••••</span></span>
-          <button type="button" disabled={busy} onClick={() => setEditing(true)} aria-label={t('outbound.searchKeyEdit')}>{t('keys.replace')}</button>
-          <button type="button" disabled={busy} onClick={() => void remove()} aria-label={t('outbound.searchKeyRemoveLabel')}>{t('outbound.searchKeyRemove')}</button>
+          <Button disabled={busy} onClick={() => setEditing(true)} aria-label={t('outbound.searchKeyEdit')}>{t('keys.replace')}</Button>
+          <Button disabled={busy} onClick={() => void remove()} aria-label={t('outbound.searchKeyRemoveLabel')}>{t('outbound.searchKeyRemove')}</Button>
         </span>
       ) : (
         <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
-          <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('outbound.searchKeyPlaceholder')} aria-label={t('outbound.searchKeyPlaceholder')} />
-          {configured && <button type="button" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
-          <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+          <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('outbound.searchKeyPlaceholder')} aria-label={t('outbound.searchKeyPlaceholder')} />
+          {configured && <Button onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</Button>}
+          <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
         </form>
       )}
       {!configured && <span className="sn-set-reason">{t('outbound.searchKeyNone')}</span>}

@@ -1,4 +1,4 @@
-/* Engine cards and the model drawer. The old settings page shell is gone. */
+/* The model chain and the provider editor: layout and text. The controls are the shared components (ui/src/components). */
 
 .sai-settings__consequence {
   font-size: var(--sai-fs-12);
@@ -7,17 +7,6 @@
   padding-left: var(--sai-space-12);
   border-left: 2px solid var(--sai-hairline-strong);
   margin: var(--sai-space-16) 0;
-}
-
-.sai-settings__feedback {
-  min-height: 0;
-  color: var(--sai-sem-confirmed);
-  font-size: var(--sai-fs-12);
-  margin: var(--sai-space-6) 0 0;
-}
-
-.sai-settings__feedback:empty {
-  display: none;
 }
 
 .sai-engines {
@@ -56,14 +45,6 @@
   font-size: var(--sai-fs-11-5);
 }
 
-.sai-engines__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-
 .sai-engines__inline-err {
   display: flex;
   align-items: center;
@@ -75,15 +56,6 @@
   background: var(--sai-surface-2);
   font-size: var(--sai-fs-13);
   color: var(--sai-text-secondary);
-}
-
-.sai-engines__inline-err button {
-  border: 0;
-  background: transparent;
-  color: var(--sai-accent);
-  cursor: pointer;
-  font-size: var(--sai-fs-13);
-  font-family: inherit;
 }
 
 .sai-engines__section-head {
@@ -98,81 +70,6 @@
   margin: 0;
 }
 
-.sai-engines__add {
-  border: 1px solid var(--sai-hairline-strong);
-  background: transparent;
-  color: var(--sai-text-secondary);
-  padding: var(--sai-space-6) var(--sai-space-12);
-  font-size: var(--sai-fs-12-5);
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.sai-engines__add:hover {
-  color: var(--sai-accent-soft);
-  border-color: rgb(var(--sai-accent-rgb) / 0.35);
-}
-
-.sai-engine-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-8);
-  border: 0;
-  background: transparent;
-  padding: var(--sai-space-2) 0;
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--sai-muted);
-}
-
-.sai-engine-switch:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
-.sai-engine-switch:focus-visible {
-  outline: 1px solid rgb(var(--sai-accent-rgb) / 0.45);
-  outline-offset: 3px;
-}
-
-.sai-engine-switch__track {
-  position: relative;
-  width: 34px;
-  height: 18px;
-  border: 1px solid var(--sai-hairline-strong);
-  background: rgb(var(--sai-black-rgb) / 0.35);
-  border-radius: var(--sai-radius-pill);
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.sai-engine-switch.is-on .sai-engine-switch__track {
-  border-color: rgb(var(--sai-accent-rgb) / 0.35);
-  background: var(--sai-accent-dim);
-}
-
-.sai-engine-switch__thumb {
-  position: absolute;
-  top: 50%;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: var(--sai-radius-round);
-  background: var(--sai-muted);
-  transform: translateY(-50%);
-  transition: left 0.15s ease, background 0.15s ease;
-}
-
-.sai-engine-switch.is-on .sai-engine-switch__thumb {
-  left: 18px;
-  background: var(--sai-accent-soft);
-}
-
-.sai-engine-switch__label {
-  font-size: var(--sai-fs-10);
-  letter-spacing: 0.08em;
-  min-width: 1.8em;
-}
-
 .sai-engine-card__err {
   margin: 0;
   max-width: 100%;
@@ -182,102 +79,13 @@
   line-height: 1.3;
 }
 
-.sai-engines__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--sai-radius-round);
-  background: var(--sai-muted);
-}
-
-.sai-engines__dot.is-ok {
-  background: var(--sai-sem-confirmed);
-}
-
-.sai-engines__dot.is-warn {
-  background: var(--sai-sem-attention);
-}
-
-.sai-engines__dot.is-bad {
-  background: var(--sai-sem-critical);
-}
-
-.sai-engines__pill {
-  display: inline-block;
-  font-size: var(--sai-fs-11);
-  color: var(--sai-muted);
-}
-
-.sai-engines__pill.is-ok {
-  color: var(--sai-sem-confirmed);
-}
-
-.sai-engines__pill.is-warn {
-  color: var(--sai-sem-attention);
-}
-
-.sai-engines__pill.is-bad {
-  color: var(--sai-rose-1);
-}
-
-.sai-engines__pill.is-muted {
-  color: var(--sai-muted);
-}
-
-/* Drawer */
-
-.sai-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  background: rgb(var(--sai-black-rgb) / 0.45);
-  display: flex;
-  justify-content: flex-end;
-}
-
-.sai-drawer {
-  width: min(400px, 100%);
-  height: 100%;
-  background: var(--sai-bg);
-  border-left: 1px solid var(--sai-hairline-strong);
-  box-shadow: -12px 0 40px rgb(var(--sai-black-rgb) / 0.35);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.sai-drawer__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--sai-space-12);
-  padding: var(--sai-space-20) var(--sai-space-20) var(--sai-space-12);
-  border-bottom: 1px solid var(--sai-hairline);
-}
-
-.sai-drawer__head h2 {
-  margin: 0;
-  font-size: var(--sai-fs-20);
-  font-weight: 550;
-  letter-spacing: -0.02em;
-}
-
-.sai-drawer__close {
-  border: 0;
-  background: transparent;
-  color: var(--sai-muted);
-  font-size: var(--sai-fs-22);
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 var(--sai-space-4);
-}
+/* The provider editor: the body of the shared Dialog (drawer). */
 
 .sai-drawer__body {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--sai-space-16) var(--sai-space-20) var(--sai-space-28);
   display: grid;
   gap: var(--sai-space-14);
   align-content: start;
+  padding: var(--sai-space-6) var(--sai-space-10) var(--sai-space-18);
 }
 
 .sai-drawer__row {
@@ -288,6 +96,15 @@
   color: var(--sai-text-secondary);
 }
 
+/* A switch with its state word (啟用 / 停用) before it. */
+.sai-drawer__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sai-space-8);
+  font-size: var(--sai-fs-11-5);
+  color: var(--sai-muted);
+}
+
 .sai-drawer__field {
   display: grid;
   gap: var(--sai-space-6);
@@ -295,47 +112,10 @@
   color: var(--sai-muted);
 }
 
-.sai-drawer__field select,
-.sai-drawer__field input {
+/* A field's control takes the row's width. */
+.sai-drawer__field .sai-listbox,
+.sai-drawer__field .d-input {
   width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--sai-hairline-strong);
-  background-color: rgb(var(--sai-black-rgb) / 0.35);
-  color: var(--sai-text);
-  padding: var(--sai-space-10) var(--sai-space-12);
-  font-size: var(--sai-fs-13);
-  line-height: 1.3;
-  font-family: var(--sai-mono);
-  outline: none;
-}
-
-/* Native select: hide OS arrow, draw a centered chevron so text never collides. */
-.sai-drawer__field select {
-  -webkit-appearance: none;
-  appearance: none;
-  padding-right: var(--sai-space-36);
-  background-color: rgb(var(--sai-black-rgb) / 0.35);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8L9.5 4.5' stroke='%239aa0a6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 12px 12px;
-  cursor: pointer;
-}
-
-.sai-drawer__field select:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.sai-drawer__field select:focus,
-.sai-drawer__field input:focus {
-  border-color: rgb(var(--sai-accent-rgb) / 0.45);
-}
-
-.sai-drawer__field select:focus-visible,
-.sai-drawer__field input:focus-visible {
-  outline: var(--sai-focus-ring);
-  outline-offset: var(--sai-focus-offset);
 }
 
 .sai-drawer__actions {
@@ -346,36 +126,8 @@
   margin-top: var(--sai-space-4);
 }
 
-.sai-drawer__actions button {
-  border: 1px solid rgb(var(--sai-accent-rgb) / 0.35);
-  background: var(--sai-accent-dim);
-  color: var(--sai-accent-soft);
-  padding: var(--sai-space-9) var(--sai-space-16);
-  font-size: var(--sai-fs-13);
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.sai-drawer__actions button.is-ghost {
-  background: transparent;
-  border-color: var(--sai-hairline-strong);
-  color: var(--sai-text-secondary);
-}
-
-.sai-drawer__actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .sai-drawer__adv-toggle {
   justify-self: start;
-  border: 0;
-  background: transparent;
-  color: var(--sai-muted);
-  font-size: var(--sai-fs-12-5);
-  font-family: inherit;
-  cursor: pointer;
-  padding: var(--sai-space-4) 0;
 }
 
 .sai-drawer__adv {
@@ -402,15 +154,10 @@
   list-style: none;
 }
 
-@media (max-width: 520px) {
-  .sai-drawer {
-    width: 100%;
-  }
-}
-
 /* RUNTIME-SETTINGS-GROQ-001: live model list note under the picker. */
 .sai-drawer__hint {
   display: block;
+  margin: 0;
   font-size: var(--sai-fs-12);
   line-height: 1.45;
   color: var(--sai-muted);
@@ -423,6 +170,7 @@
 .sai-engine-login {
   display: grid;
   gap: var(--sai-space-4);
+  justify-items: start;
   font-size: var(--sai-fs-12);
 }
 
@@ -433,6 +181,48 @@
 .sai-engine-login__note {
   font-size: var(--sai-fs-11);
   color: var(--sai-muted);
+}
+
+/* The model list (ModelPicker): the status dot before a model id, and the latency after it. */
+.sai-model-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: var(--sai-radius-round);
+  background: var(--sai-muted);
+}
+
+.sai-model-dot.is-ok {
+  background: var(--sai-sem-confirmed);
+}
+
+.sai-model-dot.is-warn {
+  background: var(--sai-sem-attention);
+}
+
+.sai-model-dot.is-bad {
+  background: var(--sai-sem-critical);
+}
+
+/* Waiting in the background model check: a slow pulse, not an error. */
+.sai-model-dot.is-checking {
+  animation: sai-model-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.sai-model-note {
+  flex: none;
+  color: var(--sai-muted);
+  font-family: var(--sai-mono);
+  font-size: var(--sai-fs-11);
+}
+
+@keyframes sai-model-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sai-model-dot.is-checking { animation: none; }
 }
 
 /* MODEL-CHAIN-SETTINGS-001: the Owner's provider order. */
@@ -446,8 +236,7 @@
 .sai-chain__row.is-off .sai-chain__name { color: var(--sai-muted); }
 .sai-chain__grip { color: var(--sai-muted); }
 .sai-chain__pos { color: var(--sai-muted); min-width: 1.2em; }
-.sai-chain__billing { border: 1px solid currentColor; border-radius: var(--sai-radius-pill); padding: 0 var(--sai-space-6); font-size: var(--sai-fs-11); color: var(--sai-muted); }
-.sai-chain__row .sai-engines__pill { margin-left: auto; }
+.sai-chain__status { margin-left: auto; }
 .sai-drawer__moves { display: inline-flex; gap: var(--sai-space-6); }
 
 /* The API key form (from the Settings page) inside the editor: note, then input and buttons on one line. */

@@ -7,6 +7,9 @@ import { ProviderControl } from '../../settings/ProviderControl'
 import { useToast } from '../shell/Toast'
 import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
 import { Panel, Stack } from '../../../components/layout'
+import { Button } from '../../../components/Button'
+import { Input } from '../../../components/Input'
+import { Link } from '../../../components/Link'
 import { ArchiveFolder } from './ArchiveFolder'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
@@ -38,7 +41,7 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
 
       <Stack gap={6} as="section" aria-labelledby="sn-set-lang">
         <h2 id="sn-set-lang">{t('language.title')}</h2>
-        <LanguageSwitcher className="sn-set-lang" />
+        <LanguageSwitcher shared />
       </Stack>
 
       <ArchiveFolder />
@@ -62,7 +65,7 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
 
       {EditorSetting && <Suspense fallback={null}><EditorSetting /></Suspense>}
 
-      <button type="button" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</button>
+      <Link variant="quiet" className="sn-set-link" onClick={onReplayFirstRun}>{t('settings.replay')}</Link>
     </div>
   )
 }
@@ -98,14 +101,14 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
       )}
       {editing ? (
         <form className="sn-set-key__form" onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
-          <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
-          {card.configured && <button type="button" onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</button>}
-          <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+          <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+          {card.configured && <Button onClick={() => { setValue(''); setEditing(false) }}>{t('keys.cancel')}</Button>}
+          <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
         </form>
       ) : (
         <span className="sn-set-key__form">
           <span className="sn-set-key__mask">{t('keys.label')} <span aria-hidden>••••••••</span></span>
-          <button type="button" onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: card.label })}>{t('keys.replace')}</button>
+          <Button onClick={() => setEditing(true)} aria-label={t('keys.replaceLabel', { provider: card.label })}>{t('keys.replace')}</Button>
         </span>
       )}
     </div>
