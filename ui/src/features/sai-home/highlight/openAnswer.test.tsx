@@ -8,7 +8,7 @@ import { act, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ToastProvider } from '../shell/Toast'
+import { ToastProvider } from '../../../components/Toast'
 import { HighlightProvider, useHighlights } from './HighlightStore'
 import { useChatHighlights } from './useChatHighlights'
 

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import type { PersonalContextClaim, Portrait, PortraitState, SelfDocItem, SelfDocument } from '../../../lib/runtimeApi'
 import { HighlightProvider } from '../highlight/HighlightStore'
-import { ToastProvider } from '../shell/Toast'
+import { ToastProvider } from '../../../components/Toast'
 import { periodOf, touchedAt } from './claims'
 import { SelfModelView } from './SelfModelView'
 

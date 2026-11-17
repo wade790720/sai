@@ -38,10 +38,6 @@
 .sn-dock button span { position: absolute; left: 52px; white-space: nowrap; font-size: var(--sai-fs-12); padding: var(--sai-space-5) var(--sai-space-9); border-radius: var(--sai-radius-7); background: rgba(8, 11, 15, 0.95); border: 1px solid var(--sai-border); opacity: 0; pointer-events: none; transform: translateX(-4px); transition: opacity 150ms ease, transform 150ms ease; }
 .sn-dock button:hover span, .sn-dock button:focus-visible span { opacity: 1; transform: none; }
 
-/* ── Toast ── */
-.sn-toast { position: absolute; z-index: 30; left: 50%; bottom: 128px; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; font-size: var(--sai-fs-12-5); color: var(--sai-amber-pale); background: rgb(var(--sai-night-1-rgb) / 0.94); border: 1px solid rgb(var(--sai-amber-rgb) / 0.4); border-radius: var(--sai-radius-pill); padding: var(--sai-space-8) var(--sai-space-16); animation: sn-up 280ms ease both; }
-@keyframes sn-up { from { opacity: 0; transform: translate(-50%, 8px); } }
-
 /* ── Composer ── */
 .sn-composer { position: absolute; z-index: 15; left: 50%; bottom: 24px; width: min(640px, calc(100vw - 140px)); transform: translate(-50%, 24px); opacity: 0; pointer-events: none; transition: opacity 200ms ease, transform 300ms var(--sai-ease); }
 .sn-composer.open { transform: translate(-50%, 0); opacity: 0.86; pointer-events: auto; }
@@ -235,7 +231,6 @@
   .sn-composer { bottom: 76px; width: calc(100vw - 32px); }
   .sn-composer .c-foot { display: none; }
   .sn-summon { bottom: 80px; }
-  .sn-toast { bottom: 150px; }
   /* H-1: the strip sits above the dock; the themes wrap to a second row instead of running off the right edge. */
   .sn-panel { bottom: 76px; width: calc(100vw - 16px); border-radius: var(--sai-radius-16); flex-wrap: wrap; }
   .sn-panel .p-themes { flex: 1 1 100%; flex-wrap: wrap; }
@@ -250,7 +245,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sn-orbit, .sn-node .pop, .sn-activity li, .sn-toast { animation: none; }
+  .sn-orbit, .sn-node .pop, .sn-activity li { animation: none; }
   .sn-orbit.is-flowing .sn-spin, .sn-edges.flowing .sn-edge, .sn-composer .c-orb.busy, .sn-panel .p-state i { animation: none !important; }
   .sn-pulse { display: none; }
   .sn-world.animating, .sn-composer, .sn-panel, .sn-insp, .sn-activity, .sn-dock button span { transition: none; }

@@ -8,7 +8,7 @@ import { Input } from '../../../components/Input'
 import { Menu } from '../../../components/Menu'
 import { RowButton } from '../../../components/RowButton'
 import { useHighlights } from '../highlight/HighlightStore'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { filterThreads, groupThreads } from './threadGroups'
 
 /** The conversation history column: new, search, date groups, rename and delete in place. */

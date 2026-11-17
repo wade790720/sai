@@ -10,7 +10,7 @@ import {
   type Excerpt,
 } from '../../../lib/runtimeApi'
 import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, UNPLACED } from '../knowledge/model'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { excerptSource } from '../video/model'
 import { Flight, type FlightState } from './Flight'
 import { onPageReturn, saveErrorKey, type ConceptOption, type DomainOption } from './model'
@@ -107,7 +107,7 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     const status = err instanceof RuntimeHttpError ? err.status : 0
     if (status === 409 || status === 404) void refresh()
     // A 404 on one highlight means that highlight is gone; every other failure reads as on save.
-    toast(t(status === 404 ? 'error.gone' : saveErrorKey(err)))
+    toast(t(status === 404 ? 'error.gone' : saveErrorKey(err)), 'error')
   }, [refresh, toast, t])
 
   const patch = useCallback(async (ex: Excerpt, body: Patch) => {

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Excerpt } from '../../../lib/runtimeApi'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { useHighlights } from './HighlightStore'
 import { SavedHighlight, StickyView } from './Sticky'
 import './highlight.css'
@@ -23,7 +23,7 @@ export function HighlightInspector() {
   // A link to a highlight that is gone (deleted, or another Workspace) closes with a word, not an empty panel.
   useEffect(() => {
     if (inspecting && loaded && !ex) {
-      toast(t('error.gone'))
+      toast(t('error.gone'), 'error')
       inspect(null)
     }
   }, [inspecting, loaded, ex, inspect, toast, t])

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { runtimeRecordFeedback, runtimeRunOutcome } from '../../../lib/runtimeApi'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { feedbackOf, type Feedback as State } from '../skills/model'
 
 /**
@@ -28,7 +28,7 @@ export function Feedback({ runId }: { runId: string }) {
     try {
       setState(feedbackOf(await runtimeRecordFeedback(runId, useful)))
     } catch {
-      toast(t('feedback.error'))
+      toast(t('feedback.error'), 'error')
     }
     setBusy(false)
   }

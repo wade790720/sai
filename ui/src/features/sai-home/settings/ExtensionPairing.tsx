@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
 import { runtimeCapturePair, runtimeCaptureStatus, runtimeCaptureUnpair, type CaptureStatus } from '../../../lib/runtimeApi'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { fmtTime } from '../video/model'
 
 /** SPEC capture_surface.pairing: a one-time code is valid 5 minutes. */
@@ -38,7 +38,7 @@ export function ExtensionPairing() {
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
-    try { await fn() } catch { toast(t('extension.failed')) } finally { setBusy(false) }
+    try { await fn() } catch { toast(t('extension.failed'), 'error') } finally { setBusy(false) }
   }
   const connect = () => run(async () => {
     const r = await runtimeCapturePair()

@@ -531,6 +531,16 @@
   pointer-events: none;
 }
 
+@starting-style {
+  .sai-tooltip {
+    opacity: 0;
+  }
+}
+
+.sai-tooltip {
+  transition: opacity var(--sai-dur-fast) var(--sai-ease);
+}
+
 /* Toast */
 .sai-toast {
   width: fit-content;
@@ -538,6 +548,107 @@
   padding: var(--sai-space-8) var(--sai-space-14);
   border-radius: var(--sai-radius-9);
   font-size: var(--sai-fs-12-5);
+}
+
+/* The one place notices appear, centred on the edge that TOAST_EDGE (Toast.tsx) names. Every motion is transform or opacity. */
+.sai-toast-stack {
+  --sai-toast-from: 8px;
+  position: fixed;
+  z-index: 10010;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sai-space-8);
+  width: max-content;
+  max-width: calc(100vw - var(--sai-space-32));
+  transform: translateX(-50%);
+}
+
+/* Top: in the top bar, newest nearest the edge; it enters from above. */
+.sai-toast-stack[data-edge='top'] {
+  --sai-toast-from: -8px;
+  top: var(--sai-space-8);
+  flex-direction: column-reverse;
+}
+
+.sai-toast-stack[data-edge='bottom'] {
+  bottom: 128px;
+}
+
+/* The provider's live regions: read by screen readers, not drawn. */
+.sai-toast-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sai-toast--closable {
+  display: flex;
+  align-items: center;
+  gap: var(--sai-space-10);
+  padding-right: var(--sai-space-8);
+  box-shadow: var(--v-shadow);
+  touch-action: none;
+  user-select: none;
+  transition: opacity var(--sai-dur-fast) var(--sai-ease), transform var(--sai-dur) var(--sai-ease);
+}
+
+@starting-style {
+  .sai-toast--closable {
+    opacity: 0;
+    transform: translateY(var(--sai-toast-from));
+  }
+}
+
+.sai-toast--closable[data-dragging] {
+  transition: none;
+}
+
+.sai-toast--closable[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sai-toast--closable[data-leaving]:not([style*='transform']) {
+  transform: translateY(var(--sai-toast-from));
+}
+
+.sai-toast__close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sai-radius-6);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sai-toast__close:hover {
+  background: var(--v-hover);
+}
+
+.sai-toast__close:focus-visible {
+  outline: 2px solid var(--sai-sem-cognition-soft);
+  outline-offset: -2px;
+}
+
+/* Reduced motion, once for each switch: the system setting and Sai's own (class `rm` on the workspace root). */
+.rm :is(.sai-toast--closable, .sai-tooltip) {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.sai-toast--closable, .sai-tooltip) {
+    transition: none;
+  }
 }
 
 /* Empty state: a title, one line of explanation, at most one action. */

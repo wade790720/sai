@@ -107,6 +107,7 @@
     "back": "Back",
     "enter": "Enter",
     "close": "Close",
+    "closeNotice": "Close notice",
     "viewSource": "VIEW SOURCE",
     "play": "Play",
     "pause": "Pause"
@@ -241,6 +242,15 @@
     "bottom": "Bottom",
     "center": "Centred",
     "drawer": "Drawer",
-    "info": "Info"
+    "info": "Info",
+    "toastShow": "Show notice",
+    "toastShowError": "Show error notice",
+    "toastHint": "Esc closes the newest",
+    "tooltipWarm": "Move to the next button: its hint shows at once",
+    "reduceMotion": "Reduce motion",
+    "warmA": "First",
+    "warmB": "Second",
+    "warmC": "Third",
+    "disabledItem": "Disabled item"
   }
 }

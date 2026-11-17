@@ -8,7 +8,7 @@ import {
   type HighlightDraft,
   type HighlightSuggestion,
 } from '../../../lib/runtimeApi'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { ConceptPicker } from './ConceptPicker'
 import { useHighlights } from './HighlightStore'
 import { excerptSource, fmtTime, textFragmentUrl, youtubeWatchUrl } from '../video/model'
@@ -160,7 +160,7 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
     } catch (err) {
       // The note stays open with what the person wrote; nothing is lost.
       const key = saveErrorKey(err)
-      toast(key === 'error.refused' && refused ? refused : t(key))
+      toast(key === 'error.refused' && refused ? refused : t(key), 'error')
       setSaving(false)
     }
   }

@@ -23,7 +23,7 @@ import { Spinner } from '../Spinner'
 import { Switch } from '../Switch'
 import { Tabs } from '../Tabs'
 import { Textarea } from '../Textarea'
-import { Toast } from '../Toast'
+import { Toast, ToastProvider, useToast } from '../Toast'
 import { Tooltip } from '../Tooltip'
 import './showcase.css'
 
@@ -48,6 +48,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+/** Shows notices through the shared provider, the same path every screen uses. */
+function ToastTrigger({ label, message, tone }: { label: string; message: string; tone?: 'error' }) {
+  const toast = useToast()
+  return <Button onClick={() => toast(message, tone)}>{label}</Button>
+}
+
 export function Showcase() {
   const { t: tr } = useTranslation('common')
   const t = (key: string, options?: Record<string, string>) => tr(`showcase.${key}`, options)
@@ -62,6 +68,8 @@ export function Showcase() {
   const [dialog, setDialog] = useState<'center' | 'drawer' | null>(null)
   const [picked, setPicked] = useState('')
   const [pinnedTool, setPinnedTool] = useState(false)
+  const [still, setStill] = useState(false)
+  const [round, setRound] = useState(0)
   const noop = () => undefined
 
   const regions = [
@@ -94,7 +102,8 @@ export function Showcase() {
   ]
 
   return (
-    <div className="v84-workspace sai-showcase" data-theme={light ? 'light' : 'dark'} data-testid="component-showcase">
+    <ToastProvider>
+    <div className={still ? 'v84-workspace sai-showcase rm' : 'v84-workspace sai-showcase'} data-theme={light ? 'light' : 'dark'} data-testid="component-showcase">
       <header className="sai-showcase__head">
         <div>
           <h1>{t('title')}</h1>
@@ -103,6 +112,10 @@ export function Showcase() {
         <label className="sai-showcase__theme">
           <Switch checked={light} onChange={setLight} data-testid="showcase-theme" />
           {t('lightTheme')}
+        </label>
+        <label className="sai-showcase__theme">
+          <Switch checked={still} onChange={setStill} data-testid="showcase-still" />
+          {t('reduceMotion')}
         </label>
       </header>
 
@@ -166,6 +179,7 @@ export function Showcase() {
         <Row label={t('iconOnly')}><Menu icon label={t('more')} items={menuItems}><MoreHorizontal size={16} aria-hidden="true" /></Menu></Row>
         <Row label={t('disabled')}><Menu label={t('more')} items={menuItems} disabled>{t('more')}</Menu></Row>
         <Row label={t('toggleItem')}><Menu icon label={t('more')} items={toolItems} testId="showcase-menu-tools"><Plus size={16} aria-hidden="true" /></Menu></Row>
+        <Row label={t('disabledItem')}><Menu label={t('more')} items={[menuItems[0], { ...menuItems[1], disabled: true }]}>{t('more')}</Menu></Row>
       </Section>
 
       <Section name="Checkbox">
@@ -265,11 +279,22 @@ export function Showcase() {
       <Section name="Tooltip">
         <Row label={t('top')}><Tooltip label={t('tooltipText')}><Button>{t('tooltipTop')}</Button></Tooltip></Row>
         <Row label={t('bottom')}><Tooltip label={t('tooltipText')} side="bottom"><Button>{t('tooltipBottom')}</Button></Tooltip></Row>
+        <Row label={t('tooltipWarm')}>
+          {(['warmA', 'warmB', 'warmC'] as const).map((k) => <Tooltip key={k} label={t(k)}><Button>{t(k)}</Button></Tooltip>)}
+        </Row>
       </Section>
 
       <Section name="Toast">
         <Row label={t('info')}><Toast>{t('toast')}</Toast></Row>
         <Row label={t('error')}><Toast tone="error">{t('toastError')}</Toast></Row>
+        <Row label={tr('actions.closeNotice')}>
+          <Toast key={round} onClose={() => setRound((r) => r + 1)} closeLabel={tr('actions.closeNotice')}>{t('toast')}</Toast>
+          <Toast key={-round - 1} tone="error" onClose={() => setRound((r) => r + 1)} closeLabel={tr('actions.closeNotice')}>{t('toastError')}</Toast>
+        </Row>
+        <Row label={t('toastHint')}>
+          <ToastTrigger label={t('toastShow')} message={t('toast')} />
+          <ToastTrigger label={t('toastShowError')} message={t('toastError')} tone="error" />
+        </Row>
       </Section>
 
       <Section name="EmptyState">
@@ -293,5 +318,6 @@ export function Showcase() {
         </Row>
       </Section>
     </div>
+    </ToastProvider>
   )
 }

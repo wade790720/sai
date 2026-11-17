@@ -7,7 +7,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../../../i18n'
-import { ToastProvider } from '../shell/Toast'
+import { ToastProvider } from '../../../components/Toast'
 import { FirstRun } from './FirstRun'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

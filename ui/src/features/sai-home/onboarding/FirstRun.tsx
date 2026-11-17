@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeFirstRunDone, runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
 import { KEY_IDS, saveModelKey, type KeyId } from '../settings/modelKeys'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { Select } from '../../../components/Listbox'
 import { FirstRunContext, emptyContextDraft, type ContextDraft, type SavedContext } from './FirstRunContext'
 import { FirstRunSocial } from './FirstRunSocial'
@@ -50,10 +50,10 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
     try {
       const ok = await saveModelKey(provider, value)
       setValue('')
-      toast(t(ok ? 'keys.saved' : 'keys.saveFailed'))
+      toast(t(ok ? 'keys.saved' : 'keys.saveFailed'), ok ? 'info' : 'error')
       if (ok) finish()
     } catch {
-      toast(t('keys.saveFailed'))
+      toast(t('keys.saveFailed'), 'error')
     } finally {
       setBusy(false)
     }

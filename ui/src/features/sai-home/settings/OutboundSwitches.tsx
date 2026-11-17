@@ -4,7 +4,7 @@ import { runtimeAboutYou, runtimeReadNowSettings, runtimeReflexSettings, runtime
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 
 /**
  * The outbound switches. Web search sets the Workspace permission (LIVING-004C):
@@ -43,7 +43,7 @@ export function OutboundSwitches() {
     try {
       await change()
     } catch {
-      toast(t('outbound.saveFailed'))
+      toast(t('outbound.saveFailed'), 'error')
     } finally {
       setBusy(null)
     }
@@ -152,7 +152,7 @@ function SearchKeyRow({ configured, onChanged }: { configured: boolean; onChange
       setEditing(false)
       await onChanged()
     } catch {
-      toast(t('keys.saveFailed'))
+      toast(t('keys.saveFailed'), 'error')
     } finally {
       setBusy(false)
     }
