@@ -580,6 +580,6 @@ describe('concepts, refined documents and links on the star map', () => {
     await h.go('city')
     await settle()
     expect(root.querySelector('#map .dist[data-id="r_1"] .top')?.getAttribute('data-t')).toBe('rc_c1')
-    expect(root.querySelector('#map .dist[data-id="r_0"] .top')?.getAttribute('data-t')).toBe('rc_c1~0')
+    expect(root.querySelector('#map .dist[data-id="r_0"] .top')?.getAttribute('data-t')).toBe('rc_c1~dom_a')
   })
 })

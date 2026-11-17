@@ -86,6 +86,10 @@ export interface ReplicaAdapter {
   openPanel(kind: ReplicaPanel): void
   /** Called on every redraw with the page showing: a doc kind (`chats`, `settings`, …) or a map level. */
   onView(page: string): void
+  /** True while the map was drawn from older data than the workspace has (it waited while a React screen showed). */
+  stale?(): boolean
+  /** Draws the map again from the current data; the engine has written the page to open into the URL. */
+  restart?(): void
   onTheme(theme: 'light' | 'dark'): void
   /** The weekly review (週回顧). `load` never calls a model; `write` asks for the summary and rejects when the model fails. */
   weekly: {
@@ -111,6 +115,8 @@ export interface ReplicaAdapter {
 
 export interface ReplicaHandle {
   go(route: string): Promise<void>
+  /** Resolves once a page change in progress has finished (at most about 2 s), so a restart then reads the new page from the URL. */
+  idle(): Promise<void>
   /** Draws one orb state on all three orbs and the line under the sidebar orb. A repeat of the current state changes nothing, so a screen reader hears each change once. */
   setOrb(state: OrbState, text: string): void
   relabelDomain(domainId: string, label: string): void
