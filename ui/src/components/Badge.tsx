@@ -11,7 +11,7 @@ const TONE: Record<BadgeTone, string> = {
   error: 'd-badge-error',
 }
 
-/** A small label for a state or a kind. It is text, not a control. */
-export function Badge({ tone = 'neutral', className, ...rest }: { tone?: BadgeTone } & HTMLAttributes<HTMLSpanElement>) {
-  return <span {...rest} className={cx('d-badge d-badge-soft', TONE[tone], className)} />
+/** A small label for a state or a kind. It is text, not a control. `dashed` is a state that is not settled (waiting, none yet). */
+export function Badge({ tone = 'neutral', dashed, className, ...rest }: { tone?: BadgeTone; dashed?: boolean } & HTMLAttributes<HTMLSpanElement>) {
+  return <span {...rest} className={cx('d-badge d-badge-soft', TONE[tone], dashed && 'sai-badge-dashed', className)} />
 }

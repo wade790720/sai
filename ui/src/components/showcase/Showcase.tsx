@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pin } from 'lucide-react'
+import { MoreHorizontal, Pin, Search } from 'lucide-react'
 import { Badge, type BadgeTone } from '../Badge'
 import { Button, type ButtonVariant } from '../Button'
 import { Card } from '../Card'
@@ -15,6 +15,7 @@ import { IconButton } from '../IconButton'
 import { Input } from '../Input'
 import { Link } from '../Link'
 import { Menu } from '../Menu'
+import { RowButton } from '../RowButton'
 import { Select } from '../Select'
 import { Skeleton } from '../Skeleton'
 import { Spinner } from '../Spinner'
@@ -133,6 +134,7 @@ export function Showcase() {
           <Link onClick={noop}>{t('learnMore')}</Link>
         </Row>
         <Row label={t('quiet')}><Link variant="quiet" href="#showcase">{t('learnMore')}</Link></Row>
+        <Row label={t('plain')}><Link variant="plain" onClick={noop}><b>{t('regionA')}</b></Link></Row>
       </Section>
 
       <Section name="Select">
@@ -148,6 +150,7 @@ export function Showcase() {
           <Menu label={t('more')} items={menuItems} testId="showcase-menu">{t('more')}</Menu>
           {picked && <Badge>{t(picked)}</Badge>}
         </Row>
+        <Row label={t('iconOnly')}><Menu icon label={t('more')} items={menuItems}><MoreHorizontal size={16} aria-hidden="true" /></Menu></Row>
         <Row label={t('disabled')}><Menu label={t('more')} items={menuItems} disabled>{t('more')}</Menu></Row>
       </Section>
 
@@ -165,6 +168,8 @@ export function Showcase() {
         <Row label={t('text')}><Input aria-label={t('name')} placeholder={t('placeholder')} /></Row>
         <Row label={t('password')}><Input variant="password" aria-label={t('password')} defaultValue="sai-secret" /></Row>
         <Row label={t('search')}><Input variant="search" aria-label={t('search')} placeholder={t('search')} /></Row>
+        <Row label={t('withIcon')}><Input variant="search" icon={<Search size={16} aria-hidden="true" />} aria-label={t('search')} placeholder={t('search')} /></Row>
+        <Row label={t('number')}><Input variant="number" aria-label={t('number')} defaultValue={30000} min={1} step={1000} /></Row>
         <Row label={t('error')}><Input invalid aria-label={t('name')} defaultValue={t('placeholder')} /></Row>
         <Row label={t('readonly')}><Input readOnly aria-label={t('name')} defaultValue={t('regionA')} /></Row>
         <Row label={t('disabled')}><Input disabled aria-label={t('name')} defaultValue={t('regionA')} /></Row>
@@ -179,6 +184,16 @@ export function Showcase() {
 
       <Section name="Badge">
         <Row label={t('default')}>{TONES.map((tone) => <Badge key={tone} tone={tone}>{t(tone)}</Badge>)}</Row>
+        <Row label={t('dashed')}><Badge dashed>{t('neutral')}</Badge></Row>
+      </Section>
+
+      <Section name="RowButton">
+        <Row label={t('default')}>
+          <div className="sai-showcase__skeleton">
+            <RowButton onClick={noop}>{t('regionA')}</RowButton>
+            <RowButton onClick={noop}>{t('regionB')}</RowButton>
+          </div>
+        </Row>
       </Section>
 
       <Section name="Tabs">

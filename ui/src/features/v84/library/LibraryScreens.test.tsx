@@ -191,6 +191,11 @@ const click = async (el: Element | null | undefined) => {
   expect(el).toBeTruthy()
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
+/** Picks a row of a shared dropdown: opens it by its trigger, then presses the row with this text. */
+const choose = async (trigger: Element | null | undefined, text: string) => {
+  await click(trigger)
+  await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === text))
+}
 const byText = (el: HTMLElement, sel: string, text: string) => [...el.querySelectorAll(sel)].find((x) => x.textContent?.includes(text))
 
 describe('library home', () => {
@@ -202,13 +207,13 @@ describe('library home', () => {
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.getAttribute('data-go'))).toEqual(['src:a', 'src:source.ingest.run1'])
     expect(blocks[0].querySelector('[data-testid="v85-source-row"] small')?.textContent).toBe('檔案 · specs · 11/5 匯入 · 被引用 12 次 · 待提煉')
-    expect(blocks[0].querySelector('.nm')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(blocks[0].querySelector('.etag')?.textContent).toBe('精華過時')
-    expect(blocks[0].querySelector('.ldh .lnk')?.getAttribute('data-go')).toBe('district:dom_sys')
-    expect(blocks[1].querySelector('.ldh .lnk')).toBeNull()
+    expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')
+    expect(blocks[0].querySelector('.ldh [data-go^="district:"]')?.getAttribute('data-go')).toBe('district:dom_sys')
+    expect(blocks[1].querySelector('.ldh [data-go^="district:"]')).toBeNull()
     expect(blocks[1].textContent).toContain('這裡沒有來源。')
     const unplaced = el.querySelector('[data-testid="v85-lib-unplaced"]')
-    expect(unplaced?.querySelector('.nm')?.textContent).toBe('未歸屬')
+    expect(unplaced?.querySelector('[data-testid="v85-region-name"]')?.textContent).toBe('未歸屬')
     expect([...unplaced!.querySelectorAll('[data-testid="v85-lib-folder"]')].map((f) => f.getAttribute('data-folder'))).toEqual(['下載/2026'])
     expect(unplaced?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-go')).toBe('src:u1')
     expect([...el.querySelectorAll('.ldom')].at(-1)).toBe(unplaced)
@@ -362,7 +367,7 @@ describe('region essence', () => {
     }
     stub([])
     const home = await draw({}, store({ tree: twins, sources: [], essences: new Map([['dom_a', { ...saved, stale: true }], ['dom_b', saved]]) }))
-    const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('.etag')?.textContent)
+    const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('[data-testid="v85-essence-tag"]')?.textContent)
     expect(tags[0]).toBe('精華過時')
     expect(tags[1]).not.toBe('精華過時')
     act(() => root?.unmount())
@@ -415,19 +420,18 @@ describe('region page', () => {
     const heard = vi.fn()
     window.addEventListener('sai:library', heard)
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-source-id="a"] + .lacts .lmove select')!
-    expect([...menu.options].map((o) => o.textContent)).toEqual(['移到區域…', '跑步'])
-    await act(async () => {
-      menu.value = 'dom_run'
-      menu.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
-    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    const menu = el.querySelector<HTMLElement>('[data-source-id="a"] + .lacts .lmove [data-testid="v85-move-region"]')!
+    expect(menu.textContent).toBe('移到區域…')
+    await click(menu)
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['跑步'])
+    await click(document.querySelector('[role="option"]'))
+    expect(menu.textContent).toBe('跑步')
+    const go = menu.closest('.lmove')?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
     expect(go?.getAttribute('aria-label')).toBe('把「SPEC.yaml」移過去')
     await click(go)
     // The choice is cleared on success, so a second press sends nothing while the screens reload.
     expect(go?.disabled).toBe(true)
-    expect(menu.value).toBe('')
+    expect(menu.textContent).toBe('移到區域…')
     await act(async () => { go?.click(); await new Promise((r) => setTimeout(r, 0)) })
     window.removeEventListener('sai:library', heard)
     expect(calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', url: expect.stringContaining('/v1/library/sources/a/region'), body: { region_id: 'dom_run' } }])
@@ -440,14 +444,10 @@ describe('region page', () => {
     stub(calls)
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
-    const go = menu.parentElement?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
+    const menu = el.querySelector<HTMLElement>('[data-testid="v85-move-region"]')!
+    const go = menu.closest('.lmove')?.querySelector<HTMLButtonElement>('[data-testid="v85-move-go"]')
     expect(go?.disabled).toBe(true)
-    await act(async () => {
-      menu.value = 'dom_run'
-      menu.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
+    await choose(menu, '跑步')
     await act(async () => {
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
       await new Promise((r) => setTimeout(r, 0))
@@ -463,7 +463,7 @@ describe('region page', () => {
     const routed: string[] = []
     const onClick = (e: Event) => { const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (go) routed.push(go) }
     document.addEventListener('click', onClick)
-    const name = el.querySelector<HTMLElement>('[data-testid="v85-lib-region"] .nm')!
+    const name = el.querySelector<HTMLElement>('[data-testid="v85-lib-region"] [data-testid="v85-region-name"]')!
     expect(name).toBeInstanceOf(HTMLButtonElement)
     name.focus()
     expect(document.activeElement).toBe(name)
@@ -481,13 +481,9 @@ describe('region page', () => {
     stub([], { moveFails: true })
     const lib = store()
     const el = await draw({ view: 'shelf', shelf: KEY }, lib)
-    const menu = el.querySelector<HTMLSelectElement>('[data-testid="v85-move-region"]')!
-    await act(async () => {
-      menu.value = 'dom_run'
-      menu.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((r) => setTimeout(r, 0))
-    })
-    await click(menu.parentElement?.querySelector('[data-testid="v85-move-go"]'))
+    const menu = el.querySelector<HTMLElement>('[data-testid="v85-move-region"]')!
+    await choose(menu, '跑步')
+    await click(menu.closest('.lmove')?.querySelector('[data-testid="v85-move-go"]'))
     expect(el.textContent).toContain('那個區域已經不在了')
     expect(lib.refresh).not.toHaveBeenCalled()
   })
@@ -501,7 +497,8 @@ describe('region page', () => {
     expect(el.querySelector('[data-testid="v85-unplaced-no-record"]')?.textContent).toContain('未歸屬不是一個區域')
     expect(calls.filter((c) => /\/v1\/(essence|claims|versions)/.test(c.url))).toEqual([])
     expect(el.querySelector('[data-testid="v85-lib-folder"]')?.getAttribute('data-folder')).toBe('下載/2026')
-    expect([...el.querySelectorAll<HTMLSelectElement>('[data-testid="v85-move-region"]')[0].options].map((o) => o.value)).toEqual(['', 'dom_sys', 'dom_run'])
+    await click(el.querySelectorAll('[data-testid="v85-move-region"]')[0])
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toEqual(['系統', '跑步'])
   })
 
   it('says a region that is gone is not found', async () => {
@@ -558,22 +555,21 @@ describe('source page', () => {
     const onAsk = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), onAsk)
     expect(el.querySelector('.over')?.textContent).toBe('檔案庫')
-    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(el.querySelector('[data-testid="v85-source-region"] .lnk')?.textContent).toBe('系統')
+    expect(el.querySelector('[data-testid="v85-source-region"] [data-go]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
+    expect(el.querySelector('[data-testid="v85-source-region"] [data-go]')?.textContent).toBe('系統')
     expect(el.querySelector('[data-testid="v85-source-also-in"]')?.textContent).toBe('跑步')
     expect(el.querySelector('[data-testid="v85-source-folder"]')?.textContent).toBe('specs')
     expect(el.textContent).toContain('同區域的其他來源')
     expect(byText(el, '.sec', '同區域的其他來源')?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')).toBe('source.ingest.run1')
     expect(el.querySelector('.meta')?.textContent).toContain('第 2 版 · 被引用 12 次 · 已啟用')
     expect([...el.querySelectorAll('.lrev li')].map((li) => li.textContent)).toEqual(['第 2 版11/5 · 目前', '第 1 版10/1'])
-    expect(el.querySelector('.lrev .lnk')?.getAttribute('data-go')).toBe('src:a0')
-    expect(byText(el, '.lc', '規格書')).toBeTruthy()
-    expect(byText(el, '.lc.ok', '系統邊界')).toBeTruthy()
+    expect(el.querySelector('.lrev [data-go]')?.getAttribute('data-go')).toBe('src:a0')
+    expect(byText(el, '.d-badge', '規格書')).toBeTruthy()
+    expect(byText(el, '.d-badge-primary', '系統邊界')).toBeTruthy()
     await click(el.querySelector('[data-testid="v85-ask"]'))
     expect(onAsk).toHaveBeenCalledWith({ id: 'a', title: 'SPEC.yaml', summary: '開頭' })
     const rename = el.querySelector('[data-testid="v85-rename"]')
     expect(rename?.getAttribute('aria-label')).toBe('改名稱')
-    expect(rename?.getAttribute('title')).toBe('改名稱')
     expect(rename?.textContent).not.toContain('改名稱')
     expect(el.querySelector('[data-testid="v85-move"]')).toBeNull()
     expect(el.querySelector('[data-testid="lib-read-via-original"]')?.textContent).toContain('開啟原件')
@@ -610,7 +606,7 @@ describe('source page', () => {
     })
     await act(async () => { input.form?.requestSubmit(); await new Promise((r) => setTimeout(r, 0)) })
     expect(calls.find((c) => c.url.endsWith('/v1/library/sources/a/aliases'))?.body).toEqual({ alias: 'Spec' })
-    expect(byText(el, '.lc', 'Spec')).toBeTruthy()
+    expect(byText(el, '.d-badge', 'Spec')).toBeTruthy()
   })
 
   it('opens 提煉 consent listing provider and chain, then saves a refined draft', async () => {

@@ -48,6 +48,7 @@
 .d-checkbox:focus-visible,
 .d-link:focus-visible,
 .d-input:focus,
+.d-input:focus-within,
 .d-textarea:focus {
   outline: 2px solid var(--sai-sem-cognition-soft);
   outline-offset: var(--sai-focus-offset);
@@ -181,10 +182,44 @@
   color: var(--color-base-content);
 }
 
+/* A heading or a name that is also a link: the text's own colour; daisyUI's link-hover underlines it on hover. */
+.sai-link-plain {
+  color: inherit;
+}
+
+.sai-link-plain:hover {
+  color: var(--color-primary);
+}
+
+/* Row button: a whole list row is the control. Its look is the hover ground and the focus ring, drawn inside the row. */
+.sai-row {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+
+.sai-row:hover {
+  background-color: var(--v-hover);
+}
+
+.sai-row:focus-visible {
+  outline: 2px solid var(--sai-sem-cognition-soft);
+  outline-offset: -2px;
+}
+
 /* Badge: a small label, never a control. */
 .d-badge {
   --d-size: var(--sai-space-20);
   font-size: var(--sai-fs-11-5);
+}
+
+/* A state that is not settled yet (waiting, none): a dashed outline and no ground. */
+.sai-badge-dashed {
+  border: 1px dashed var(--v-t3);
+  background-color: transparent;
+  color: var(--v-t3);
 }
 
 /* Tabs: the 32px row; the selected tab is marked by aria-selected. */

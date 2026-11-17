@@ -15,7 +15,7 @@ export interface MenuItem {
   danger?: boolean
 }
 
-export function Menu({ label, children, items, className, triggerClass, menuClass, disabled, testId }: {
+export function Menu({ label, children, items, className, triggerClass, menuClass, icon, disabled, testId }: {
   /** The trigger's accessible name. */
   label: string
   /** What the trigger shows. */
@@ -29,6 +29,8 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
    * shared controls); without it the list has the shared look and is placed next to the trigger, above the page.
    */
   menuClass?: string
+  /** The trigger shows only an icon: a square button with no ground. */
+  icon?: boolean
   disabled?: boolean
   testId?: string
 }) {
@@ -77,7 +79,7 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
 
   return (
     <span ref={wrap} className={own ? className : cx('sai-menu', className)}>
-      <button ref={trigger} type="button" className={triggerClass ?? 'd-btn d-btn-secondary'} aria-label={label} aria-haspopup="menu" aria-expanded={open}
+      <button ref={trigger} type="button" className={triggerClass ?? (icon ? 'd-btn d-btn-square d-btn-ghost' : 'd-btn d-btn-secondary')} aria-label={label} aria-haspopup="menu" aria-expanded={open}
         disabled={disabled} data-testid={testId} onClick={() => setOpen(!open)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true) } }}>
         {children}

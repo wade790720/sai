@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next'
 import {
   ACTIVATE_GROWTH_TOKENS_PER_SOURCE, RuntimeHttpError, runtimeActivateGrowthGrant, runtimeActivateGrowthPreview, type ActivateGrowthPreview,
 } from '../../../lib/runtimeApi'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
+import { Input } from '../../../components/Input'
 
 /** What the Owner has ticked on this card (INTAKE-GROWTH-CONSENT-001: parent owns the confirm button). */
 export type ActivateConsentChoice = {
@@ -99,7 +102,7 @@ export function ActivateConsent({ runIds, busy, growOnly = false, actions = 'ful
       {offer && (
         <label data-testid="activate-consent-tokens-row">
           {t('growthConsent.tokenCap')}
-          <input type="number" data-testid="activate-consent-tokens" min={1} max={defaultCap} step={1000}
+          <Input variant="number" data-testid="activate-consent-tokens" min={1} max={defaultCap} step={1000}
             value={Number.isFinite(tokenCap) && tokenCap !== null ? tokenCap : ''} disabled={working}
             onChange={(event) => setTokenCap(event.target.value === '' ? NaN : Number(event.target.value))} />
           <small>{t('growthConsent.tokenCapHint', { max: defaultCap.toLocaleString(i18n.language) })}</small>
@@ -108,17 +111,17 @@ export function ActivateConsent({ runIds, busy, growOnly = false, actions = 'ful
       {preview === 'staging_gone' && <p data-testid="activate-consent-gone">{t('growthConsent.stagingGone')}</p>}
       {preview !== null && preview !== 'staging_gone' && !offer && <p>{growOnly ? t('growthConsent.unavailableLater') : t('growthConsent.unavailable')}</p>}
       <label>
-        <input type="checkbox" data-testid="activate-consent-agree" checked={agree} disabled={!offer || working}
-          onChange={(event) => { setAgree(event.target.checked); setFailed(false) }} />
+        <Checkbox data-testid="activate-consent-agree" checked={agree} disabled={!offer || working}
+          onChange={(on) => { setAgree(on); setFailed(false) }} />
         {t('growthConsent.agree')}
       </label>
       {failed && <p role="alert">{t('growthConsent.failed')}</p>}
       {actions === 'full' && (
         <span className="sn-growth-consent__actions">
-          <button type="button" data-testid="activate-consent-go" disabled={busy || working || preview === null || (growOnly && !(agree && offer))} onClick={() => void confirm()}>
+          <Button variant="primary" data-testid="activate-consent-go" disabled={busy || working || preview === null || (growOnly && !(agree && offer))} onClick={() => void confirm()}>
             {growOnly ? t('growthConsent.goGrowOnly') : agree && offer ? t('growthConsent.goGrow') : t('growthConsent.goPlain')}
-          </button>
-          <button type="button" disabled={working} onClick={onCancel}>{t('growthConsent.cancel')}</button>
+          </Button>
+          <Button variant="text" disabled={working} onClick={onCancel}>{t('growthConsent.cancel')}</Button>
         </span>
       )}
     </section>
