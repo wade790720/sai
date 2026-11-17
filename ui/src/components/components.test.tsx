@@ -4,6 +4,7 @@
  * The shared controls: keyboard operation, ARIA and the disabled state of each one, and the class contract with
  * the 星圖 engine (an HTML string with the shared classes carries the same class list as the React component).
  */
+import { readFileSync } from 'node:fs'
 import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -680,6 +681,22 @@ describe('the engine class contract', () => {
     engine.innerHTML = '<div class="sai-pop sai-listbox__pop"><ul class="d-menu" role="listbox"><li role="none"><div role="option" class="d-menu-focus d-menu-active"><span class="sai-listbox__label">A</span></div></li><li role="none"><div role="option"><span class="sai-listbox__label">B</span></div></li></ul></div>'
     expect(classes(engine.firstElementChild!)).toEqual(classes(q('.sai-pop')))
     expect([...q('[role=combobox]').classList].sort()).toEqual(['d-btn', 'd-btn-secondary', 'sai-listbox__trigger'])
+  })
+
+  it('every shared class list in an engine HTML string is the class list of a React component', () => {
+    // The engine and its shell write controls as strings; each `class="d-…"` there must be exactly what a case above writes.
+    const allowed = new Set(CASES.map(([, node]) => {
+      const el = draw(node).firstElementChild!
+      act(() => root?.unmount())
+      return [...el.classList].sort().join(' ')
+    }))
+    const files = ['../features/v84/replica/engine.js', '../features/v84/replica/markup.ts', '../features/v84/letter.ts', '../features/v84/SaiWorkspace.tsx']
+    const found = files.flatMap((f) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/class=\\?"([^"\\]*\bd-[^"\\]*)\\?"/g)].map((m) => m[1]))
+    const lists = found.filter((c) => !c.includes('${')).map((c) => c.split(/\s+/).sort().join(' '))
+    expect(lists.length).toBeGreaterThan(25)
+    expect(lists.filter((c) => !allowed.has(c))).toEqual([])
+    // The one list built from a template (the 週回顧 filter) is d-btn plus the primary or the secondary variant.
+    expect(found.filter((c) => c.includes('${'))).toEqual(["d-btn ${id===WK.f?'d-btn-primary':'d-btn-secondary'}"])
   })
 
   it('tabs', () => {

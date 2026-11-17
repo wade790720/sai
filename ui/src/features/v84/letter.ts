@@ -60,7 +60,7 @@ function askHTML(q: DailyLetter['questions'][number], index: number, draft: stri
   const head = `<p>${sentence(q)}</p><div class="v84r-basis" hidden></div>`
   if (q.context_id) return `<div class="ask done">${head}<p>${T('recorded')}</p></div>`
   return `<div class="ask">${head}<textarea class="v84r-lanswer" rows="2" maxlength="1000" aria-label="${T('answerAria')}" data-letter-draft="${index}">${esc(draft)}</textarea>`
-    + `<div class="v84r-lnote" role="status"></div><button class="opt pri" data-letter-answer="${index}">${T('save')}</button></div>`
+    + `<div class="v84r-lnote" role="status"></div><button class="d-btn d-btn-primary" data-letter-answer="${index}">${T('save')}</button></div>`
 }
 
 /** Sends the answer next to `button`. Returns the updated letter, or null after showing why it was not saved. */
@@ -98,7 +98,7 @@ export function renderLetter(state: LetterState, drafts: LetterDrafts = new Map(
   if (letter.status === 'failed') {
     return {
       props: chips(letter),
-      html: `<p class="empty">${T('notReady')}</p><p><button class="opt" data-letter-retry>${T('retry')}</button></p>`,
+      html: `<p class="empty">${T('notReady')}</p><p><button class="d-btn d-btn-secondary" data-letter-retry>${T('retry')}</button></p>`,
     }
   }
   const paragraphs = letter.paragraphs.map((p) => `<p class="para">${p.map((s) => sentence(s)).join('')}</p><div class="v84r-basis" hidden></div>`).join('')
