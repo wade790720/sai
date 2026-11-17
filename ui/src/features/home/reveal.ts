@@ -61,7 +61,8 @@ export function createReveal(now: () => number = () => performance.now()): Revea
       stop()
       if (length > 0 && !prefersReducedMotion()) {
         run = { id, length, start: now(), duration: revealDuration(length) }
-        shownCount = 0
+        // the first frame already shows a character, so no empty bubble appears
+        shownCount = 1
         timer = setInterval(tick, REVEAL_TICK_MS)
       }
       emit()

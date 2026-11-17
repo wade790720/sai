@@ -5,7 +5,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// MOCK runtime: every answer is 120 characters, so a reveal lasts 2 s.
+// MOCK runtime: every answer is 120 characters, so a reveal lasts 2 s, unless a test sets `mockReply`.
+const mock = vi.hoisted(() => ({ reply: null as null | Record<string, unknown> }))
 vi.mock('../../lib/runtimeApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/runtimeApi')>()
   let n = 0
@@ -13,7 +14,7 @@ vi.mock('../../lib/runtimeApi', async (importOriginal) => {
     ...real,
     runtimeChat: vi.fn(async () => {
       n += 1
-      return { response: { run_id: `run-${n}`, text: 'x'.repeat(120), metadata: {} }, events: [], thread: { id: 't1', title: 'MOCK' } }
+      return { response: { run_id: `run-${n}`, text: 'x'.repeat(120), metadata: {}, ...mock.reply }, events: [], thread: { id: 't1', title: 'MOCK' } }
     }),
     runtimeListThreads: vi.fn(async () => []),
     runtimeOpenThread: vi.fn(async (id: string) => ({ id, title: 'MOCK', messages: [] })),
@@ -24,7 +25,7 @@ vi.mock('../../lib/runtimeApi', async (importOriginal) => {
 
 const { useConversation } = await import('./useConversation')
 
-afterEach(() => { localStorage.clear() })
+afterEach(() => { localStorage.clear(); mock.reply = null })
 
 type Conv = ReturnType<typeof useConversation>
 function renderHook() {
@@ -78,5 +79,15 @@ describe('the reveal follows the conversation', () => {
     const reveal = result.current.reveal
     unmount()
     expect(reveal.active()).toBe(false)
+  })
+
+  it('an errors-only reply shows at once and never reveals', async () => {
+    mock.reply = { text: '', errors: ['MOCK provider failed'] }
+    const { result, unmount } = await answered()
+    expect(result.current.revealing).toBe(false)
+    const last = result.current.messages.at(-1)!
+    expect(last.content).toBe('MOCK provider failed')
+    expect(result.current.reveal.shown(last.id)).toBeNull()
+    unmount()
   })
 })

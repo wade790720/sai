@@ -374,7 +374,8 @@ export function useConversation() {
           metadata: replyMetadata(response.metadata),
         },
       ])
-      reveal.start(`assistant-${response.run_id}`, [...replyText].length)
+      // an errors-only or warnings-only reply is not an answer: it shows at once, and the orb never says 回答中
+      if (response.text) reveal.start(`assistant-${response.run_id}`, [...replyText].length)
       void refreshThreads()
     } catch (err) {
       // RUNTIME-CHAT-003D: a 4xx is a definite refusal — nothing was recorded,

@@ -12,13 +12,13 @@ beforeEach(() => { vi.useFakeTimers(); clock = 0 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); document.body.className = ''; document.body.innerHTML = '' })
 
 describe('answer reveal', () => {
-  it('starts with nothing shown, grows, and ends by itself when the last character shows', () => {
+  it('starts with one character shown, grows, and ends by itself when the last character shows', () => {
     const r = createReveal(now)
     const ends: boolean[] = []
     r.subscribe(() => ends.push(r.active()))
     r.start('a1', 60)
     expect(r.active()).toBe(true)
-    expect(r.shown('a1')).toBe(0)
+    expect(r.shown('a1')).toBe(1)
     advance(500)
     expect(r.shown('a1')).toBeGreaterThan(20)
     expect(r.shown('a1')).toBeLessThan(60)
@@ -69,7 +69,7 @@ describe('answer reveal', () => {
     advance(200)
     r.start('a2', 120)
     expect(r.shown('a1')).toBeNull()
-    expect(r.shown('a2')).toBe(0)
+    expect(r.shown('a2')).toBe(1)
     advance(2000 + REVEAL_TICK_MS)
     expect(r.active()).toBe(false)
   })
