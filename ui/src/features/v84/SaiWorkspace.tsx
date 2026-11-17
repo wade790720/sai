@@ -25,7 +25,7 @@ import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
-import { startReplica, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
+import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
 import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeKey } from './library/model'
@@ -479,7 +479,7 @@ function Frame() {
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" />
-      : <div className="v84r v84-workspace v84r-loading" role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
+      : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()} role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
         <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><button type="button" className="tb" onClick={() => setPanel(null)}>{T('workspace.close')}</button></div>
