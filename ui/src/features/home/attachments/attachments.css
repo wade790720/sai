@@ -99,35 +99,6 @@
   font-size: var(--sai-fs-11);
 }
 
-.sai-att__chip.is-bad .sai-att__status {
-  color: var(--sai-rose-4);
-}
-
-.sai-att__btn {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border: 0;
-  border-radius: var(--sai-radius-6);
-  background: transparent;
-  color: var(--sai-text-secondary);
-  cursor: pointer;
-}
-
-.sai-att__btn:hover,
-.sai-att__btn:focus-visible {
-  background: rgb(var(--sai-white-rgb) / 0.07);
-  color: var(--sai-text);
-  outline: none;
-}
-
-.sai-att__btn:focus-visible {
-  outline: var(--sai-focus-ring);
-  outline-offset: var(--sai-focus-offset);
-}
-
 .sai-att__notice,
 .sai-att__delivery {
   margin: 0;
@@ -160,9 +131,8 @@
   cursor: pointer;
 }
 
-.sai-att__consent input {
-  margin-top: var(--sai-space-3);
-  accent-color: var(--sai-accent);
+.sai-att__consent .d-checkbox {
+  margin-top: var(--sai-space-2);
 }
 
 .sai-att__delivery {
@@ -172,45 +142,6 @@
   gap: var(--sai-space-8);
   border-color: rgb(var(--sai-sem-attention-rgb) / 0.4);
   color: var(--sai-text);
-}
-
-.sai-att__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--sai-accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.sai-att__attach {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border: 0;
-  border-radius: var(--sai-radius-8);
-  background: transparent;
-  color: var(--sai-text-secondary);
-  cursor: pointer;
-}
-
-.sai-att__attach:hover,
-.sai-att__attach:focus-visible {
-  background: rgb(var(--sai-white-rgb) / 0.06);
-  color: var(--sai-text);
-}
-
-.sai-att__attach:focus-visible {
-  outline: var(--sai-focus-ring);
-  outline-offset: var(--sai-focus-offset);
-}
-
-.sai-att__attach:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .sai-att__file {

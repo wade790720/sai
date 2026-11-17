@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from '../../components/Link'
 import { runtimeRunSummary } from '../../lib/runtimeApi'
 import { toCognitiveRunView, type CognitiveRunView } from './cognitiveViewModel'
 
@@ -89,9 +90,9 @@ export function WhyPanel({
           </p>
 
           {dense && (
-            <button type="button" className="sai-why__toggle" onClick={() => setDetailed((v) => !v)}>
+            <Link variant="quiet" className="sai-why__toggle" aria-expanded={detailed} onClick={() => setDetailed((v) => !v)}>
               {detailed ? t('why.less') : t('why.inspect')}
-            </button>
+            </Link>
           )}
 
           {showDetail &&

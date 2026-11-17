@@ -1,8 +1,12 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Conversation } from '../../home/useConversation'
+import { Button } from '../../../components/Button'
+import { Dialog } from '../../../components/Dialog'
+import { Input } from '../../../components/Input'
 import { Menu } from '../../../components/Menu'
+import { RowButton } from '../../../components/RowButton'
 import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../shell/Toast'
 import { filterThreads, groupThreads } from './threadGroups'
@@ -17,6 +21,7 @@ export function ThreadList({ conv }: { conv: Conversation }) {
   const [confirming, setConfirming] = useState<string | null>(null)
   // Enter or Escape unmounts the input; a blur that follows must not act a second time.
   const settled = useRef(false)
+  const cancel = useRef<HTMLButtonElement>(null)
   const groups = useMemo(() => groupThreads(filterThreads(conv.threads, query)), [conv.threads, query])
 
   const finishRename = (save: boolean) => {
@@ -27,6 +32,12 @@ export function ThreadList({ conv }: { conv: Conversation }) {
     // An unchanged or blank title is not a rename (renameThread ignores blank).
     if (save && r.title.trim() !== conv.threads.find((th) => th.id === r.id)?.title) void conv.renameThread(r.id, r.title)
   }
+
+  // A delete asks first; the safe answer has the focus. This runs after the Dialog's own focus effect.
+  useEffect(() => {
+    if (confirming) cancel.current?.focus()
+  }, [confirming])
+  const confirmTitle = conv.threads.find((th) => th.id === confirming)?.title || t('untitled')
 
   const remove = async (id: string) => {
     setConfirming(null)
@@ -39,13 +50,12 @@ export function ThreadList({ conv }: { conv: Conversation }) {
 
   return (
     <aside className="sn-chat-list" aria-label={t('list.label')}>
-      <button type="button" className="sn-chat-new" onClick={conv.startNewThread}>
+      <Button onClick={conv.startNewThread}>
         <Plus size={15} strokeWidth={1.8} aria-hidden />
         {t('list.new')}
-      </button>
-      <input
-        className="sn-chat-search"
-        type="search"
+      </Button>
+      <Input
+        variant="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t('list.search')}
@@ -61,23 +71,11 @@ export function ThreadList({ conv }: { conv: Conversation }) {
             <h3 className="sn-chat-group-label">{t(`group.${g.key}`)}</h3>
             {g.threads.map((th) => {
               const title = th.title || t('untitled')
-              if (confirming === th.id) {
-                return (
-                  <div key={th.id} className="sn-chat-item is-confirm" role="group" aria-label={t('list.deleteAsk')}>
-                    <b>{t('list.deleteAsk')}</b>
-                    <span>{title}</span>
-                    <div className="sn-chat-confirm-row">
-                      <button type="button" onClick={() => setConfirming(null)}>{t('list.cancel')}</button>
-                      <button type="button" className="is-danger" onClick={() => void remove(th.id)}>{t('list.delete')}</button>
-                    </div>
-                  </div>
-                )
-              }
               if (renaming?.id === th.id) {
                 return (
-                  <input
+                  <Input
                     key={th.id}
-                    className="sn-chat-item is-rename"
+                    className="sn-chat-rename"
                     autoFocus
                     value={renaming.title}
                     aria-label={t('list.rename')}
@@ -95,20 +93,19 @@ export function ThreadList({ conv }: { conv: Conversation }) {
                 )
               }
               return (
-                <div key={th.id} className={`sn-chat-item${th.id === conv.threadId ? ' is-on' : ''}`}>
-                  <button
-                    type="button"
+                <div key={th.id} className="sn-chat-item">
+                  <RowButton
                     className="sn-chat-item-title"
                     title={title}
                     onClick={() => void conv.openThread(th.id)}
                     aria-current={th.id === conv.threadId ? 'true' : undefined}
                   >
                     {title}
-                  </button>
+                  </RowButton>
                   <Menu
+                    icon
                     label={t('list.more', { title })}
-                    triggerClass="sn-chat-item-more"
-                    menuClass="sn-chat-menu"
+                    className="sn-chat-item-more"
                     items={[
                       { key: 'rename', label: t('list.rename'), onSelect: () => setRenaming({ id: th.id, title: th.title }) },
                       { key: 'delete', label: t('list.delete'), onSelect: () => setConfirming(th.id), danger: true },
@@ -122,6 +119,20 @@ export function ThreadList({ conv }: { conv: Conversation }) {
           </section>
         ))
       )}
+      <Dialog
+        open={confirming !== null}
+        onClose={() => setConfirming(null)}
+        title={t('list.deleteAsk')}
+        closeLabel={t('list.cancel')}
+        footer={
+          <>
+            <Button ref={cancel} variant="text" onClick={() => setConfirming(null)}>{t('list.cancel')}</Button>
+            <Button variant="danger" onClick={() => confirming && void remove(confirming)}>{t('list.delete')}</Button>
+          </>
+        }
+      >
+        <p>{confirmTitle}</p>
+      </Dialog>
     </aside>
   )
 }

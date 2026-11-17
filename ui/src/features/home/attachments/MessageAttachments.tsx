@@ -1,6 +1,7 @@
 import { FileText, Image as ImageIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from '../../../components/Link'
 import type { AttachmentRead } from '../../../lib/runtimeApi'
 import { useAttachments } from './useAttachments'
 import './attachments.css'
@@ -29,14 +30,14 @@ export function SentAttachments({ items }: { items: SentAttachment[] }) {
             <Icon size={12} strokeWidth={1.8} aria-hidden />
             <span title={a.display_name}>{a.display_name}</span>
             {att && !gone[a.attachment_id] && (
-              <button type="button" className="sai-att__link"
+              <Link
                 aria-label={t('attachments.reattachLabel', { name: a.display_name })}
                 onClick={async () => {
                   // Only the runtime saying "gone" hides the action; a dropped connection keeps it.
                   if ((await att.reattach(a)) === 'gone') setGone((g) => ({ ...g, [a.attachment_id]: true }))
                 }}>
                 {t('attachments.reattach')}
-              </button>
+              </Link>
             )}
             {gone[a.attachment_id] && <span className="sai-att__muted">{t('attachments.expired')}</span>}
           </li>

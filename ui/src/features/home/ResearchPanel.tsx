@@ -1,6 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { FlaskConical, History, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '../../components/Badge'
+import { Button } from '../../components/Button'
+import { IconButton } from '../../components/IconButton'
+import { Link } from '../../components/Link'
+import { Radio } from '../../components/Radio'
+import { RowButton } from '../../components/RowButton'
+import { Tooltip } from '../../components/Tooltip'
 import {
   runtimeResearchCancel,
   runtimeResearchList,
@@ -45,27 +52,17 @@ export function ResearchSwitch({ disabled }: { disabled: boolean }) {
   if (!research) return null
   return (
     <span className="sai-research__tools">
-      <button
-        type="button"
-        className={`sai-research__switch${research.armed ? ' is-on' : ''}`}
-        aria-pressed={research.armed}
-        disabled={disabled}
-        onClick={() => research.setArmed(!research.armed)}
-        title={t('research.switchHint')}
-      >
-        <FlaskConical size={14} strokeWidth={1.8} aria-hidden />
-        <span>{t('research.mode')}</span>
-      </button>
-      <button
-        type="button"
-        className="sai-research__history-btn"
-        aria-expanded={historyOpen}
-        aria-label={t('research.history')}
-        title={t('research.history')}
-        onClick={() => setHistoryOpen((v) => !v)}
-      >
-        <History size={14} strokeWidth={1.8} aria-hidden />
-      </button>
+      <Tooltip label={t('research.switchHint')}>
+        <Button variant="text" aria-pressed={research.armed} disabled={disabled} onClick={() => research.setArmed(!research.armed)}>
+          <FlaskConical size={14} strokeWidth={1.8} aria-hidden />
+          <span>{t('research.mode')}</span>
+        </Button>
+      </Tooltip>
+      <Tooltip label={t('research.history')}>
+        <IconButton label={t('research.history')} aria-expanded={historyOpen} onClick={() => setHistoryOpen((v) => !v)}>
+          <History size={14} strokeWidth={1.8} aria-hidden />
+        </IconButton>
+      </Tooltip>
       {historyOpen && <ResearchHistory onClose={() => setHistoryOpen(false)} />}
       {research.armed && research.searchStatus?.available && <SearchChoice />}
     </span>
@@ -88,12 +85,7 @@ function SearchChoice() {
     <div className="sai-research__search" role="radiogroup" aria-label={t('research.search.choiceLabel')}>
       {(['existing', 'web'] as const).map((c) => (
         <label key={c} className="sai-research__search-option">
-          <input
-            type="radio"
-            name="sai-research-search"
-            checked={research.searchChoice === c}
-            onChange={() => research.setSearchChoice(c)}
-          />
+          <Radio name="sai-research-search" checked={research.searchChoice === c} onChange={() => research.setSearchChoice(c)} />
           <span>{t(`research.search.${c}`)}</span>
         </label>
       ))}
@@ -151,8 +143,7 @@ export function ResearchLive() {
         {t('research.active')} · {t(`research.state.${run.state}`)}
         {total > 0 && ` · ${t('research.progress', { done: Math.min(handled, total), total })}`}
       </span>
-      <button
-        type="button"
+      <Button
         disabled={cancelling}
         onClick={() => {
           setCancelledKey(key)
@@ -160,10 +151,13 @@ export function ResearchLive() {
         }}
       >
         {cancelling ? t('research.cancelRequested') : t('research.cancel')}
-      </button>
+      </Button>
     </div>
   )
 }
+
+/** A source that failed, or a recalled one whose claim nobody checked, needs a look; the rest are neutral. */
+const NEEDS_LOOK = new Set(['FAILED', 'UNSUPPORTED', 'UNVERIFIED_LEGACY'])
 
 function SourceList({ run }: { run: ResearchSummary }) {
   const { t } = useTranslation('home')
@@ -180,14 +174,12 @@ function SourceList({ run }: { run: ResearchSummary }) {
           {s.acquisition_mode === 'CANDIDATE_RECALL' ? (
             // LIVING-004B.1: a recalled Candidate shows its own trust class, never "read in this run".
             <>
-              <span className={`sai-research__state is-${(s.trust || 'UNKNOWN').toLowerCase()}`}>
-                {t(`research.trust.${s.trust || 'UNKNOWN'}`)}
-              </span>
+              <Badge tone={NEEDS_LOOK.has(s.trust || '') ? 'warning' : 'neutral'}>{t(`research.trust.${s.trust || 'UNKNOWN'}`)}</Badge>
               {s.candidate_status === 'CONFIRMED' && <span className="sai-research__muted"> · {t('research.confirmed')}</span>}
               <span className="sai-research__muted"> · {t('research.recalled')}</span>
             </>
           ) : (
-            <span className={`sai-research__state is-${s.state.toLowerCase()}`}>{t(`research.source.${s.state}`)}</span>
+            <Badge tone={NEEDS_LOOK.has(s.state) ? 'warning' : 'neutral'}>{t(`research.source.${s.state}`)}</Badge>
           )}
           {s.failure_code && (
             <span className="sai-research__muted"> · {t(`research.failure.${s.failure_code}`, { defaultValue: t('research.failure.OTHER') })}</span>
@@ -276,15 +268,15 @@ function ResearchHistory({ onClose }: { onClose: () => void }) {
     <div className="sai-research__history" role="dialog" aria-label={t('research.history')}>
       <header>
         <strong>{t('research.history')}</strong>
-        <button type="button" onClick={onClose} aria-label={t('research.close')}>
+        <IconButton label={t('research.close')} onClick={onClose}>
           <X size={14} aria-hidden />
-        </button>
+        </IconButton>
       </header>
       {failed && <p className="sai-research__muted">{t('research.unavailable')}</p>}
       {runs && runs.length === 0 && <p className="sai-research__muted">{t('research.empty')}</p>}
       {detail ? (
         <div>
-          <button type="button" className="sai-research__back" onClick={() => setDetail(null)}>← {t('research.back')}</button>
+          <Link onClick={() => setDetail(null)}>← {t('research.back')}</Link>
           <p className="sai-research__request">{detail.request}</p>
           <p className="sai-research__muted">
             {t(`research.state.${detail.state}`)} · {(detail.created_at || '').replace('T', ' ').slice(0, 16)}
@@ -301,10 +293,10 @@ function ResearchHistory({ onClose }: { onClose: () => void }) {
         <ul className="sai-research__runs">
           {(runs ?? []).map((r) => (
             <li key={r.research_run_id}>
-              <button type="button" onClick={() => void runtimeResearchRun(r.research_run_id).then(setDetail).catch(() => setFailed(true))}>
+              <RowButton className="sai-research__run" onClick={() => void runtimeResearchRun(r.research_run_id).then(setDetail).catch(() => setFailed(true))}>
                 <span>{r.request}</span>
                 <span className="sai-research__muted">{t(`research.state.${r.state}`)}</span>
-              </button>
+              </RowButton>
             </li>
           ))}
         </ul>

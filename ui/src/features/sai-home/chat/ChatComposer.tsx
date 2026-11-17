@@ -2,6 +2,9 @@ import { ArrowUp, Paperclip } from 'lucide-react'
 import { ResearchLive, ResearchSwitch } from '../../home/ResearchPanel'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { IconButton } from '../../../components/IconButton'
+import { Textarea } from '../../../components/Textarea'
+import { Tooltip } from '../../../components/Tooltip'
 import { AttachmentTray } from '../../home/attachments/AttachmentTray'
 import { ACCEPT } from '../../home/attachments/model'
 import { useAttachments } from '../../home/attachments/useAttachments'
@@ -123,7 +126,8 @@ export function ChatComposer({
       <ResearchLive />
       {att && <AttachmentTray api={att} />}
       <div className="sai-composer__inner">
-        <textarea
+        <Textarea
+          bare
           ref={ref}
           className="sai-composer__input"
           value={value}
@@ -148,6 +152,7 @@ export function ChatComposer({
           <div className="sai-composer__tools">
         {att && (
           <>
+            {/* The browser's file picker has no shared control: this input is never seen, the paperclip opens it. */}
             <input
               ref={fileRef}
               className="sai-att__file"
@@ -161,28 +166,17 @@ export function ChatComposer({
                 e.target.value = '' // the same file can be chosen again
               }}
             />
-            <button
-              type="button"
-              className="sai-att__attach"
-              onClick={() => fileRef.current?.click()}
-              disabled={disabled}
-              aria-label={t('attachments.add')}
-              title={t('attachments.addHint')}
-            >
-              <Paperclip size={15} strokeWidth={1.8} />
-            </button>
+            <Tooltip label={t('attachments.addHint')}>
+              <IconButton onClick={() => fileRef.current?.click()} disabled={disabled} label={t('attachments.add')}>
+                <Paperclip size={15} strokeWidth={1.8} aria-hidden />
+              </IconButton>
+            </Tooltip>
           </>
         )}
         <ResearchSwitch disabled={disabled} />
-        <button
-          type="button"
-          className="sai-composer__send"
-          onClick={send}
-          disabled={!canSend}
-          aria-label={att?.busy ? t('attachments.waitUpload') : t('input.send')}
-        >
-          <ArrowUp size={18} strokeWidth={1.8} />
-        </button>
+        <IconButton variant="primary" onClick={send} disabled={!canSend} label={att?.busy ? t('attachments.waitUpload') : t('input.send')}>
+          <ArrowUp size={18} strokeWidth={1.8} aria-hidden />
+        </IconButton>
           </div>
         </div>
       </div>

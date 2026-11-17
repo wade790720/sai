@@ -125,10 +125,7 @@
 .sn-fly-ghost.g2 { width: 8px; height: 8px; } .sn-fly-ghost.g3 { width: 5px; height: 5px; }
 
 /* ── Recall line and orbit ── */
-.sn-chat-used-toggle.is-hl, .sn-chat-used-toggle.is-hl:hover { color: var(--sai-amber); }
 .sn-chat-used-list.is-hl { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
-.sn-chat-used-list.is-hl button { all: unset; cursor: pointer; font-style: italic; color: var(--sai-amber-pale); }
-.sn-chat-used-list.is-hl button:hover { text-decoration: underline; }
 
 @media (max-width: 720px) {
   .sn-hl-pins { right: -14px; }

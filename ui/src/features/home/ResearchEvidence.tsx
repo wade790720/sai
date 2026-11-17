@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '../../components/Badge'
+import { Button } from '../../components/Button'
+import { Dialog } from '../../components/Dialog'
+import { Link } from '../../components/Link'
+import { RowButton } from '../../components/RowButton'
+import { Textarea } from '../../components/Textarea'
 import {
   runtimeResearchClaimPreview,
   runtimeResearchClaimPropose,
@@ -24,6 +29,9 @@ import {
 
 export const sourceAnchor = (runId: string, cite: string) => `rs-${runId}-${cite}`
 
+/** A claim another source argues with, or whose quote does not match, needs a look. */
+const CHALLENGED = new Set(['CONTESTED', 'TEXTUALLY_CHALLENGED', 'QUOTE_MISMATCH'])
+
 export function ClaimEvidence({ run }: { run: ResearchSummary }) {
   const { t } = useTranslation('home')
   const [open, setOpen] = useState<number | null>(null)
@@ -36,15 +44,10 @@ export function ClaimEvidence({ run }: { run: ResearchSummary }) {
       <ul>
         {run.claims.map((c, i) => (
           <li key={`${i}-${c.claim}`} className="sai-research__claim">
-            <button
-              type="button"
-              className="sai-research__claim-head"
-              aria-expanded={open === i}
-              onClick={() => setOpen(open === i ? null : i)}
-            >
+            <RowButton className="sai-research__claim-head" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
               <span>{c.claim}</span>
-              <span className={`sai-research__verdict is-${c.status.toLowerCase()}`}>{t(`research.claim.${c.status}`)}</span>
-            </button>
+              <Badge tone={CHALLENGED.has(c.status) ? 'warning' : 'neutral'}>{t(`research.claim.${c.status}`)}</Badge>
+            </RowButton>
             {open === i && <ClaimDetail run={run} claim={c} cited={cited} onPropose={() => setPreview(i)} />}
           </li>
         ))}
@@ -89,9 +92,9 @@ function ClaimDetail({ run, claim, cited, onPropose }: { run: ResearchSummary; c
           {claim.limitations!.map((l) => <li key={l}>{t(`research.evidenceLimit.${l}`, { defaultValue: l })}</li>)}
         </ul>
       )}
-      <button type="button" className="sai-research__propose" onClick={onPropose}>
+      <Button className="sai-research__propose" onClick={onPropose}>
         {t('research.proposal.button')}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -113,7 +116,7 @@ function EvidenceItem({ run, e, available }: { run: ResearchSummary; e: Research
   return (
     <li>
       {e.cite_id && available ? (
-        <button type="button" className="sai-research__cite-link" onClick={go}>[{e.cite_id}]</button>
+        <Link className="sai-research__cite-link" onClick={go}>[{e.cite_id}]</Link>
       ) : (
         <span className="sai-research__muted">{t('research.evidence.sourceUnavailable')}</span>
       )}{' '}
@@ -130,29 +133,16 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
   const [failed, setFailed] = useState(false)
   const [draft, setDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState<'new' | 'existing' | null>(null)
-  const dialog = useRef<HTMLDivElement>(null)
-  const opener = useRef<Element | null>(null)
 
-  // The parent re-renders while the dialog is open (polling); onClose is a new
-  // function each time. Keep it in a ref so the effect runs once per claim —
-  // otherwise every re-render refetched and yanked focus out of the dialog.
-  const close = useRef(onClose)
+  // The parent re-renders while the dialog is open (polling) and passes a new onClose each time; the preview is
+  // fetched once per claim, never again on such a re-render. The shared Dialog keeps the focus inside and returns it.
   useEffect(() => {
-    close.current = onClose
-  })
-  useEffect(() => {
-    opener.current = document.activeElement
     let alive = true
     runtimeResearchClaimPreview(run.research_run_id, index)
       .then((x) => alive && setP(x))
       .catch(() => alive && setFailed(true))
-    dialog.current?.focus()
-    const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && close.current()
-    window.addEventListener('keydown', onKey)
     return () => {
       alive = false
-      window.removeEventListener('keydown', onKey)
-      ;(opener.current as HTMLElement | null)?.focus?.()
     }
   }, [run.research_run_id, index])
 
@@ -169,13 +159,9 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
   }
   const already = saved ?? (p?.proposed_candidate_id ? 'existing' : null)
   const origin = p?.provenance.origin
-  // A portal: the conversation surface is transformed, which would trap a fixed dialog.
-  return createPortal(
-    <div className="sai-research__dialog" role="dialog" aria-modal="true" aria-labelledby="sai-proposal-title" tabIndex={-1} ref={dialog}>
-      <header>
-        <strong id="sai-proposal-title">{t('research.proposal.title')}</strong>
-        <button type="button" onClick={onClose}>{t('research.close')}</button>
-      </header>
+  return (
+    <Dialog open onClose={onClose} title={t('research.proposal.title')} closeLabel={t('research.close')}>
+      <div className="sai-research__dialog">
       <p className="sai-research__muted">{t('research.proposal.readOnly')}</p>
       {failed && <p role="alert">{t('research.unavailable')}</p>}
       {!p && !failed && <p role="status">{t('research.proposal.loading')}</p>}
@@ -183,9 +169,9 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
         <div aria-live="polite">
           <label className="sai-research__proposal-label">
             {t('research.proposal.wording')}
-            <textarea value={draft ?? p.wording} onChange={(ev) => setDraft(ev.target.value)} rows={3} />
+            <Textarea value={draft ?? p.wording} onChange={(ev) => setDraft(ev.target.value)} rows={3} />
           </label>
-          <button type="button" onClick={update}>{t('research.proposal.update')}</button>
+          <Button onClick={update}>{t('research.proposal.update')}</Button>
           <ul className="sai-research__limits">
             <li>{t(`research.proposal.origin.${origin}`, { defaultValue: origin })}</li>
             {p.provenance.revised_from && <li>{t('research.proposal.lineage', { claim: p.provenance.revised_from.claim })}</li>}
@@ -207,14 +193,14 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
             <p role="status">{t(already === 'new' ? 'research.proposal.saved' : 'research.proposal.savedExisting')}</p>
           ) : (
             p.can_save && (
-              <button type="button" className="sai-research__propose" onClick={save}>
+              <Button variant="primary" className="sai-research__propose" onClick={save}>
                 {t('research.proposal.save')}
-              </button>
+              </Button>
             )
           )}
         </div>
       )}
-    </div>,
-    document.body,
+      </div>
+    </Dialog>
   )
 }

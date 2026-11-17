@@ -184,6 +184,8 @@
     "plain": "Plain link",
     "iconOnly": "Icon only",
     "withIcon": "With icon",
+    "bare": "Inside a box",
+    "send": "Send",
     "number": "Number",
     "dashed": "Not settled",
     "dot": "Status dot",

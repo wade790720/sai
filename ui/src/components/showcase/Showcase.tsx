@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pin, Search } from 'lucide-react'
+import { ArrowUp, MoreHorizontal, Pin, Search } from 'lucide-react'
 import { Badge, type BadgeTone } from '../Badge'
 import { Button, type ButtonVariant } from '../Button'
 import { Card } from '../Card'
@@ -15,6 +15,7 @@ import { IconButton } from '../IconButton'
 import { Input } from '../Input'
 import { Link } from '../Link'
 import { Menu } from '../Menu'
+import { Radio } from '../Radio'
 import { RowButton } from '../RowButton'
 import { Select } from '../Select'
 import { Skeleton } from '../Skeleton'
@@ -55,6 +56,7 @@ export function Showcase() {
   const [checked, setChecked] = useState(true)
   const [pinned, setPinned] = useState(true)
   const [region, setRegion] = useState('a')
+  const [choice, setChoice] = useState('a')
   const [many, setMany] = useState('r-2')
   const [tab, setTab] = useState('overview')
   const [dialog, setDialog] = useState<'center' | 'drawer' | null>(null)
@@ -126,6 +128,10 @@ export function Showcase() {
           <IconButton label={t('pin')} pressed={pinned} onClick={() => setPinned(!pinned)}><Pin size={16} aria-hidden="true" /></IconButton>
         </Row>
         <Row label={t('disabled')}><IconButton label={t('more')} disabled><MoreHorizontal size={16} aria-hidden="true" /></IconButton></Row>
+        <Row label={t('primary')}>
+          <IconButton variant="primary" label={t('send')}><ArrowUp size={16} aria-hidden="true" /></IconButton>
+          <IconButton variant="primary" label={t('send')} disabled><ArrowUp size={16} aria-hidden="true" /></IconButton>
+        </Row>
       </Section>
 
       <Section name="Link">
@@ -165,6 +171,19 @@ export function Showcase() {
         </Row>
       </Section>
 
+      <Section name="Radio">
+        <Row label={t('default')}>
+          <div role="radiogroup" aria-label={t('region')} className="sai-showcase__samples">
+            {regions.map((r) => (
+              <label key={r.value} className="sai-showcase__theme">
+                <Radio name="showcase-radio" checked={choice === r.value} onChange={() => setChoice(r.value)} disabled={r.disabled} />
+                {r.label}
+              </label>
+            ))}
+          </div>
+        </Row>
+      </Section>
+
       <Section name="Input">
         <Row label={t('text')}><Input aria-label={t('name')} placeholder={t('placeholder')} /></Row>
         <Row label={t('password')}><Input variant="password" aria-label={t('password')} defaultValue="sai-secret" /></Row>
@@ -181,6 +200,7 @@ export function Showcase() {
         <Row label={t('error')}><Textarea invalid aria-label={t('notes')} defaultValue={t('placeholder')} /></Row>
         <Row label={t('readonly')}><Textarea readOnly aria-label={t('notes')} defaultValue={t('cardPlain')} /></Row>
         <Row label={t('disabled')}><Textarea disabled aria-label={t('notes')} defaultValue={t('cardPlain')} /></Row>
+        <Row label={t('bare')}><Card><Textarea bare rows={2} aria-label={t('notes')} placeholder={t('placeholder')} /></Card></Row>
       </Section>
 
       <Section name="Badge">
@@ -190,9 +210,9 @@ export function Showcase() {
       </Section>
 
       <Section name="RowButton">
-        <Row label={t('default')}>
+        <Row label={`${t('selected')} / ${t('default')}`}>
           <div className="sai-showcase__skeleton">
-            <RowButton onClick={noop}>{t('regionA')}</RowButton>
+            <RowButton onClick={noop} aria-current="true">{t('regionA')}</RowButton>
             <RowButton onClick={noop}>{t('regionB')}</RowButton>
           </div>
         </Row>

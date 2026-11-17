@@ -409,19 +409,6 @@
 
 .sai-why__toggle {
   align-self: flex-start;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--sai-muted);
-  font-family: var(--sai-font);
-  font-size: var(--sai-fs-meta);
-  cursor: pointer;
-  transition: color var(--sai-dur-fast) var(--sai-ease);
-}
-
-.sai-why__toggle:hover,
-.sai-why__toggle:focus-visible {
-  color: var(--sai-sem-cognition-soft);
 }
 
 .sai-why__body {
@@ -846,9 +833,6 @@
 .sai-composer__input {
   flex: 1;
   min-width: 0;
-  background: transparent;
-  border: none;
-  outline: none;
   color: var(--sai-text);
   font-family: var(--sai-font);
   font-size: var(--sai-fs-body);
@@ -862,33 +846,6 @@
 
 .sai-composer__input:disabled {
   opacity: 0.45;
-}
-
-.sai-composer__send {
-  display: grid;
-  place-items: center;
-  width: 27px;
-  height: 27px;
-  flex: 0 0 auto;
-  border: none;
-  border-radius: var(--sai-radius-pill);
-  background: var(--sai-sem-cognition);
-  color: #14111f;
-  cursor: pointer;
-  transition:
-    opacity var(--sai-dur-fast) var(--sai-ease),
-    transform var(--sai-dur-fast) var(--sai-ease);
-}
-
-.sai-composer__send:hover:not(:disabled),
-.sai-composer__send:focus-visible:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-.sai-composer__send:disabled {
-  background: rgb(var(--sai-white-rgb) / 0.07);
-  color: var(--sai-muted);
-  cursor: default;
 }
 
 /* --- why: compact summary line --------------------------------------------- */
@@ -1091,25 +1048,6 @@
   align-items: center;
   gap: var(--sai-space-14);
   margin-top: var(--sai-space-10);
-}
-
-.sai-msg__action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-5);
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--sai-muted);
-  font-family: var(--sai-font);
-  font-size: var(--sai-fs-meta);
-  cursor: pointer;
-  transition: color var(--sai-dur-fast) var(--sai-ease);
-}
-
-.sai-msg__action:hover,
-.sai-msg__action:focus-visible {
-  color: var(--sai-sem-cognition-soft);
 }
 
 /* --- assistant prose ------------------------------------------------------- */
@@ -1480,11 +1418,6 @@
   align-items: flex-end;
 }
 
-/* The send button is an action: it belongs at the bottom as the box grows. */
-.sai-composer__send {
-  margin-bottom: var(--sai-space-3);
-}
-
 /* The mark is presence, not an action, so it sits beside the FIRST line of
    what is being written and stays there as the box grows downward — rather
    than sliding to the middle of a tall, mostly-empty column. It shared the
@@ -1604,33 +1537,6 @@
   align-items: center;
 }
 
-.sai-research__switch,
-.sai-research__history-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sai-space-4);
-  padding: var(--sai-space-4) var(--sai-space-8);
-  border: 1px solid var(--sai-hairline-strong);
-  background: transparent;
-  color: var(--sai-text-secondary);
-  font: inherit;
-  font-size: var(--sai-fs-12);
-  cursor: pointer;
-}
-
-.sai-research__switch.is-on {
-  border-color: var(--sai-sem-knowledge);
-  color: var(--sai-text);
-  background: color-mix(in srgb, var(--sai-sem-knowledge) 14%, transparent);
-}
-
-.sai-research__switch:focus-visible,
-.sai-research__history-btn:focus-visible,
-.sai-research__live button:focus-visible {
-  outline: 1px solid var(--sai-text-secondary);
-  outline-offset: 2px;
-}
-
 /* LIVING-004B.1: the banner sits above the input, like the attachment tray. */
 .sai-composer:has(> .sai-research__live) {
   flex-direction: column;
@@ -1646,15 +1552,6 @@
   margin-bottom: var(--sai-space-6);
   font-size: var(--sai-fs-12);
   color: var(--sai-text-secondary);
-}
-
-.sai-research__live button {
-  border: 1px solid var(--sai-hairline-strong);
-  background: transparent;
-  color: var(--sai-text-secondary);
-  font: inherit;
-  padding: var(--sai-space-2) var(--sai-space-8);
-  cursor: pointer;
 }
 
 .sai-research__card,
@@ -1683,17 +1580,6 @@
   align-items: center;
 }
 
-.sai-research__history header button,
-.sai-research__back,
-.sai-research__runs button {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
 .sai-research__runs,
 .sai-research__sources,
 .sai-research__limits {
@@ -1701,11 +1587,11 @@
   padding-left: var(--sai-space-16);
 }
 
-.sai-research__runs button {
+.sai-research__run {
   display: flex;
   justify-content: space-between;
   gap: var(--sai-space-8);
-  width: 100%;
+  padding: var(--sai-space-4) var(--sai-space-6);
 }
 
 .sai-research__muted {
@@ -1714,12 +1600,6 @@
 
 .sai-research__cite {
   font-family: var(--sai-mono);
-}
-
-.sai-research__state.is-failed,
-.sai-research__state.is-unsupported,
-.sai-research__state.is-unverified_legacy {
-  color: var(--sai-sem-attention);
 }
 
 /* LIVING-004C — per-run web-search choice and consent card */
@@ -1761,44 +1641,17 @@
   border-top: 1px solid var(--sai-hairline);
 }
 
-.sai-research__claim-head,
-.sai-research__cite-link,
-.sai-research__propose,
-.sai-research__dialog button {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
 .sai-research__claim-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: var(--sai-space-8);
-  width: 100%;
   padding: var(--sai-space-4) 0;
 }
 
-.sai-research__claim-head:focus-visible,
-.sai-research__cite-link:focus-visible,
-.sai-research__propose:focus-visible,
-.sai-research__dialog button:focus-visible,
 .sai-research__sources li:focus-visible {
   outline: 1px solid var(--sai-text-secondary);
   outline-offset: 2px;
-}
-
-.sai-research__verdict {
-  flex: none;
-  color: var(--sai-muted);
-}
-
-.sai-research__verdict.is-contested,
-.sai-research__verdict.is-textually_challenged,
-.sai-research__verdict.is-quote_mismatch {
-  color: var(--sai-sem-attention);
 }
 
 .sai-research__claim-body {
@@ -1817,36 +1670,16 @@
 
 .sai-research__cite-link {
   font-family: var(--sai-mono);
-  text-decoration: underline;
 }
 
 .sai-research__propose {
   margin-top: var(--sai-space-6);
-  padding: var(--sai-space-2) var(--sai-space-8) !important;
-  border: 1px solid var(--sai-hairline-strong) !important;
 }
 
+/* The body of the shared Dialog that previews a claim as a Knowledge Candidate. */
 .sai-research__dialog {
-  position: fixed;
-  z-index: 60;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(460px, calc(100vw - 32px));
-  max-height: 80vh;
-  overflow: auto;
-  padding: var(--sai-space-12) var(--sai-space-14);
-  border: 1px solid var(--sai-hairline-strong);
-  background: var(--sai-surface);
-  color: var(--sai-text-secondary);
+  width: min(460px, calc(100vw - 96px));
   font-size: var(--sai-fs-12);
-  box-shadow: var(--sai-shadow-1);
-}
-
-.sai-research__dialog header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .sai-research__proposal-label {
@@ -1855,12 +1688,8 @@
   margin: var(--sai-space-6) 0;
 }
 
-.sai-research__proposal-label textarea {
-  font: inherit;
-  color: var(--sai-text);
-  background: transparent;
-  border: 1px solid var(--sai-hairline-strong);
-  padding: var(--sai-space-4) var(--sai-space-6);
+.sai-research__proposal-label .d-textarea {
+  width: 100%;
 }
 
 .sai-research__blocked {
