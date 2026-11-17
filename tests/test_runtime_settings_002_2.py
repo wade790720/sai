@@ -31,35 +31,26 @@ def test_qwen_console_url_is_qwencloud_home():
     assert "home.qwencloud.com" not in _read_ui("ProviderControl.tsx")
 
 
-def test_model_select_arrow_css_centered():
-    css = _read_ui("settings.css")
-    assert "appearance: none" in css
-    assert "padding-right: var(--sai-space-36)" in css
-    assert "background-position: right 12px center" in css
-    assert ".sai-drawer__field select" in css
-
-
 def test_toggle_calls_existing_settings_endpoint():
     ctrl = _read_ui("ProviderControl.tsx")
-    assert "runtimeProviderSettings(card.id, { enabled: !card.enabled })" in ctrl
-    assert 'role="switch"' in ctrl
-    assert "sai-engine-switch" in ctrl
+    # The shared Switch (role="switch") hands the new state to onChange.
+    assert "runtimeProviderSettings(card.id, { enabled })" in ctrl
+    assert "<Switch" in ctrl
     # Failure path surfaces an error; the switch shows the saved state (card.enabled).
     assert "softError" in ctrl
 
 
 def test_toggle_ui_reflects_saved_and_busy_state():
     ctrl = _read_ui("ProviderControl.tsx")
-    assert "aria-checked={card.enabled}" in ctrl
+    assert "checked={card.enabled}" in ctrl
     assert "disabled={busy !== null || !!card.enabled_forced_by}" in ctrl
-    css = _read_ui("settings.css")
-    assert ".sai-engine-switch.is-on" in css
-    assert ".sai-engine-switch:focus-visible" in css
+    # The look (on, focus) is the shared switch's; the page defines none of its own.
+    assert "sai-engine-switch" not in _read_ui("settings.css")
 
 
 def test_chain_row_edit_remains_keyboard_accessible():
     row = _read_ui("ChainOrder.tsx")
-    assert '<button type="button"' in row
+    assert "<Button" in row  # the shared Button: a native button, reached with Tab
     assert "aria-label" in row
     assert "onEdit(c)" in row
 

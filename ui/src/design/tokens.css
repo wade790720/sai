@@ -306,6 +306,9 @@
   --v-green-soft: rgba(124, 201, 160, 0.15);
   --v-blue: #86b4ff;
   --v-on-accent: #ffffff;
+  /* The shared Switch: the knob, and the track when it is off. */
+  --sai-switch-knob: var(--v-t1);
+  --sai-switch-off: color-mix(in oklab, var(--v-t3) 22%, transparent);
   --v-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   --v-scrim: rgba(2, 4, 6, 0.55);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(120, 128, 170, 0.05), transparent 62%);
@@ -387,6 +390,9 @@
   --v-green: #2f9e6b;
   --v-green-soft: rgba(47, 158, 107, 0.12);
   --v-blue: #3f74d8;
+  /* Light theme: a white knob. The off track is darker than in the dark theme, so the white knob has 3:1 against it. */
+  --sai-switch-knob: #ffffff;
+  --sai-switch-off: color-mix(in oklab, var(--v-t3) 70%, transparent);
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
   --v-scrim: rgba(40, 30, 80, 0.16);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(107, 92, 231, 0.07), transparent 62%);

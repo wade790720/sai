@@ -3,6 +3,8 @@ import { setFirstRun, skipFirstRun } from './firstRun'
 
 // Every dropdown is a themed list, not the OS-drawn <select> popup, and its
 // open list is inside the viewport and on top of everything over its whole area.
+// A list with the shared look is drawn inside the workspace and follows its theme (light or dark);
+// a list with the look from before the shared controls is drawn on <body> and is always dark.
 // `npm run test:e2e` starts the isolated runtime and its test data (playwright.config.ts).
 // E2E_SHOTS, when set, is a folder for a screenshot of each open list.
 
@@ -32,7 +34,7 @@ async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promis
   await expect(list).toBeVisible()
   await page.waitForTimeout(250) // the open animation
   const report = await list.evaluate((el) => {
-    // Themed: the first opaque background around the list is dark.
+    // Themed: the first opaque background around the list has the theme's lightness.
     let bg = 'rgba(0, 0, 0, 0)'
     for (let n: Element | null = el; n && /rgba\(.*, 0\)|transparent/.test(bg); n = n.parentElement) bg = getComputedStyle(n).backgroundColor
     const [r, g, b] = (bg.match(/[\d.]+/g) ?? ['255', '255', '255']).map(Number)
@@ -46,6 +48,7 @@ async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promis
     const points = ys.flatMap((y) => [left, (left + right) / 2, right].map((x) => ({ x, y })))
     return {
       role: el.getAttribute('role'),
+      light: el.closest('[data-theme]')?.getAttribute('data-theme') === 'light',
       luminance: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255,
       pop: { left: pop.left, top: pop.top, right: pop.right, bottom: pop.bottom },
       viewport: { w: innerWidth, h: innerHeight },
@@ -56,7 +59,8 @@ async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promis
     }
   })
   expect(['listbox', 'menu']).toContain(report.role)
-  expect(report.luminance, 'the open list is dark, not the white OS popup').toBeLessThan(0.25)
+  if (report.light) expect(report.luminance, 'the open list has the light theme\'s ground').toBeGreaterThan(0.75)
+  else expect(report.luminance, 'the open list is dark, not the white OS popup').toBeLessThan(0.25)
   expect(report.pop.left).toBeGreaterThanOrEqual(0)
   expect(report.pop.top).toBeGreaterThanOrEqual(0)
   expect(report.pop.right).toBeLessThanOrEqual(report.viewport.w)

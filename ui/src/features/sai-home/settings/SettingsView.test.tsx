@@ -140,8 +140,8 @@ describe('SettingsView model providers', () => {
     expect(document.querySelector('.sai-engines .sn-set-key')).toBeNull()
     expect(document.querySelector('section[aria-labelledby="sai-engines-title"]')).toBeTruthy()
 
-    await act(async () => { document.querySelector<HTMLButtonElement>('.sai-chain__edit')!.click() })
-    const drawer = document.querySelector<HTMLElement>('.sai-drawer')!
+    await act(async () => { document.querySelector<HTMLButtonElement>('.sai-chain__row button')!.click() })
+    const drawer = document.querySelector<HTMLElement>('[role="dialog"]')!
     expect(drawer.querySelectorAll('.sn-set-key')).toHaveLength(1)
 
     // API Key: masked until 編輯; 取消 hides the input again and sends nothing.

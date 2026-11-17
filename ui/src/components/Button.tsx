@@ -10,7 +10,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   danger: 'd-btn-error',
 }
 
-/** A button, 32px high. `busy` shows a spinner and ignores presses; the button keeps focus. */
+/** A button, 32px high. `busy` shows a spinner and ignores presses (a submit button does not submit); the button keeps focus. */
 export function Button({ variant = 'secondary', busy, className, children, onClick, ...rest }: {
   variant?: ButtonVariant
   busy?: boolean
@@ -22,7 +22,7 @@ export function Button({ variant = 'secondary', busy, className, children, onCli
       className={cx('d-btn', VARIANT[variant], className)}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
-      onClick={busy ? undefined : onClick}
+      onClick={busy ? (e) => e.preventDefault() : onClick}
     >
       {busy && <span className="d-loading d-loading-spinner d-loading-xs" aria-hidden="true" />}
       {children}

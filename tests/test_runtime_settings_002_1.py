@@ -97,6 +97,7 @@ def test_local_model_named_in_chain_and_editor():
 def test_key_masked_not_raw_on_surface():
     # The editor's key form (SettingsView KeyRow) shows a mask until 編輯.
     row = (ROOT / "ui" / "src" / "features" / "sai-home" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")
-    assert 'type="password"' in row
+    # The shared Input draws type="password" for this variant (ui/src/components/Input.tsx).
+    assert 'variant="password"' in row
     assert "••••••••" in row
-    assert 'type="password"' in _read("ProviderControl.tsx")  # 新增供應商
+    assert 'variant="password"' in _read("ProviderControl.tsx")  # 新增供應商

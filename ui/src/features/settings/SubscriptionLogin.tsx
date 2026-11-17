@@ -6,6 +6,7 @@ import {
   type ControlCenter,
   type ProviderCard,
 } from '../../lib/runtimeApi'
+import { Button } from '../../components/Button'
 import { useSettingsCopy } from './settingsCopy'
 import { LOGIN_TEXT } from './statusLanguage'
 
@@ -63,14 +64,10 @@ export function SubscriptionLogin({
       <p className="sai-engine-login__state">{copy(LOGIN_TEXT[login.state])}</p>
       {waiting && <p role="status">{copy('請在瀏覽器完成 ChatGPT 登入…')}</p>}
       {signedIn ? (
-        <button type="button" disabled={busy} onClick={() => void run(runtimeProviderLogout)}>
-          {copy('登出')}
-        </button>
+        <Button disabled={busy} onClick={() => void run(runtimeProviderLogout)}>{copy('登出')}</Button>
       ) : (
         login.state !== 'NOT_FOUND' && (
-          <button type="button" disabled={busy || waiting} onClick={() => void run(runtimeProviderLogin)}>
-            {copy('登入')}
-          </button>
+          <Button disabled={busy || waiting} onClick={() => void run(runtimeProviderLogin)}>{copy('登入')}</Button>
         )
       )}
       {error && <p role="alert" className="sai-engine-card__err">{copy(error)}</p>}

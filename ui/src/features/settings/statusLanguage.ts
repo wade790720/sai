@@ -1,5 +1,6 @@
 /** Human-facing status language for AI Engines (RUNTIME-SETTINGS-002.1). */
 
+import type { BadgeTone } from '../../components/Badge'
 import type { ProviderCard, RouteHealthState, RouteState } from '../../lib/runtimeApi'
 
 export const LOGIN_TEXT: Record<NonNullable<ProviderCard['login']>['state'], string> = {
@@ -163,3 +164,6 @@ export function checkReport(check: CheckReport, copy: Copy = (s) => s): string {
   const until = clockHm(check.cooldown_until)
   return english(copy, '後再試') ? `${why}, ${copy('後再試')} ${until}` : `${why}，${until} 後再試`
 }
+
+/** The shared Badge tone for a status tone. */
+export const TONE_BADGE: Record<'ok' | 'warn' | 'bad' | 'muted' | 'checking', BadgeTone> = { ok: 'success', warn: 'warning', bad: 'error', muted: 'neutral', checking: 'neutral' }

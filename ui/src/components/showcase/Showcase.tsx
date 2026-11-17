@@ -54,6 +54,7 @@ export function Showcase() {
   const [checked, setChecked] = useState(true)
   const [pinned, setPinned] = useState(true)
   const [region, setRegion] = useState('a')
+  const [many, setMany] = useState('r-2')
   const [tab, setTab] = useState('overview')
   const [dialog, setDialog] = useState<'center' | 'drawer' | null>(null)
   const [picked, setPicked] = useState('')
@@ -65,6 +66,13 @@ export function Showcase() {
     { value: 'c', label: t('regionC') },
     { value: 'd', label: t('regionD'), disabled: true },
   ]
+  // A long list: group headings with a count, a tag after each label, and the search field (more than 8 rows).
+  const manyRegions = Array.from({ length: 12 }, (_, i) => ({
+    value: `r-${i + 1}`,
+    label: `${t('region')} ${i + 1}`,
+    group: i < 5 ? t('on') : t('off'),
+    after: <Badge tone={i < 5 ? 'success' : 'neutral'}>{i < 5 ? t('on') : t('off')}</Badge>,
+  }))
   const tabs = [
     { id: 'overview', label: t('tabOverview') },
     { id: 'sources', label: t('tabSources') },
@@ -130,6 +138,9 @@ export function Showcase() {
       <Section name="Select">
         <Row label={t('default')}><Select value={region} options={regions} onChange={setRegion} label={t('region')} testId="showcase-select" /></Row>
         <Row label={t('disabled')}><Select value="a" options={regions} onChange={noop} label={t('region')} disabled /></Row>
+        <Row label={t('search')}>
+          <Select value={many} options={manyRegions} onChange={setMany} label={t('region')} search={{ label: t('search') }} emptyText={t('emptyTitle')} foot={t('lead')} testId="showcase-select-search" />
+        </Row>
       </Section>
 
       <Section name="Menu">
@@ -201,6 +212,8 @@ export function Showcase() {
           <div className="sai-showcase__dialog">
             <p>{t('dialogBody')}</p>
             <Input aria-label={t('name')} defaultValue={t('regionA')} />
+            <Select value={region} options={regions} onChange={setRegion} label={t('region')} />
+            <Menu label={t('more')} items={menuItems}>{t('more')}</Menu>
           </div>
         </Dialog>
       </Section>

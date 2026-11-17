@@ -63,8 +63,10 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
     else if (e.key === 'ArrowUp') go(at - 1)
     else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(all.length - 1)
-    else if (e.key === 'Escape') { e.preventDefault(); close() }
-    else if (e.key === 'Tab') setOpen(false)
+    // Escape belongs to the menu: a dialog around it must stay open.
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
+    // The shared list sits at the end of the workspace; Tab must go on from the trigger, not from there.
+    else if (e.key === 'Tab') { if (!own) trigger.current?.focus(); setOpen(false) }
   }
   const item = (it: MenuItem, danger: string) => (
     <button key={it.key} type="button" role="menuitem" tabIndex={-1} data-action={it.key} className={it.danger ? danger : undefined}

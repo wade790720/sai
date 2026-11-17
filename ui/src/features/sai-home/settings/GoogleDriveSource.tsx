@@ -4,6 +4,7 @@ import {
   runtimeActivateStaged, runtimeDriveConnect, runtimeDriveDisconnect, runtimeDriveImport, runtimeDrivePicker, runtimeDriveStatus,
   type DrivePickerSession, type DriveStatus,
 } from '../../../lib/runtimeApi'
+import { Button } from '../../../components/Button'
 import { useToast } from '../shell/Toast'
 import { ActivateConsent } from '../collection/ActivateConsent'
 
@@ -138,11 +139,11 @@ export function GoogleDriveSource() {
         <span className="sn-set-key__form">
           {connected ? (
             <>
-              <button type="button" className="is-primary" disabled={busy || !status?.picker_configured} onClick={() => void pick()}>{t('drive.pick')}</button>
-              <button type="button" disabled={busy} onClick={() => void disconnect()}>{t('drive.disconnect')}</button>
+              <Button variant="primary" disabled={busy || !status?.picker_configured} onClick={() => void pick()}>{t('drive.pick')}</Button>
+              <Button disabled={busy} onClick={() => void disconnect()}>{t('drive.disconnect')}</Button>
             </>
           ) : status?.configured && (
-            <button type="button" className="is-primary" disabled={busy || waiting} onClick={() => void connect()}>{waiting ? t('drive.waiting') : t('drive.connect')}</button>
+            <Button variant="primary" disabled={busy || waiting} onClick={() => void connect()}>{waiting ? t('drive.waiting') : t('drive.connect')}</Button>
           )}
         </span>
       </div>
@@ -155,7 +156,7 @@ export function GoogleDriveSource() {
               <span className="sn-set-key__name">{f.title}</span>
               <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(f.active ? 'drive.active' : 'drive.stagedState')}</span>
               <span className="sn-set-key__form">
-                {!f.active && <button type="button" disabled={busy} onClick={() => setAsking(f.run_id)}>{t('drive.activate')}</button>}
+                {!f.active && <Button disabled={busy} onClick={() => setAsking(f.run_id)}>{t('drive.activate')}</Button>}
               </span>
               {f.active && skipped.has(f.run_id) && (
                 <p className="sn-set-reason" data-testid="drive-growth-skipped">

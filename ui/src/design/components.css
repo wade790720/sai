@@ -101,17 +101,24 @@
 }
 
 /* Switch: 36x20 with the accent colour. daisyUI draws an outlined track with a coloured knob; Sai's track is filled
-   and the knob keeps the text colour. */
+   and the knob has its own token (the text colour in the dark theme, white in the light theme). */
 .d-toggle {
   --d-size: var(--sai-space-20);
   --d-toggle-p: var(--sai-space-2);
   --border: 0px;
-  background-color: color-mix(in oklab, var(--color-neutral) 22%, transparent);
-  color: var(--sai-text);
+  background-color: var(--sai-switch-off);
+  color: var(--sai-switch-knob);
 }
 
 .d-toggle[aria-checked='true'] {
   background-color: var(--d-input-color);
+}
+
+/* The 36x20 switch keeps its look; this invisible layer makes the hit area 44x28. */
+.d-toggle::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sai-space-4));
 }
 
 /* daisyUI empties the knob of a disabled switch and fades it to 0.3; Sai keeps the knob and the colour. */
@@ -205,10 +212,11 @@
 }
 
 /* The surface of an open list (dropdown, menu). React decides open and closed and gives the place. The list is
-   fixed from its first frame: before it has a place it would sit in the page flow, and the page would scroll to it. */
+   fixed from its first frame: before it has a place it would sit in the page flow, and the page would scroll to it.
+   It is above a dialog (z-index 10000 in components/layout), because a dialog can hold a dropdown. */
 .sai-pop {
   position: fixed;
-  z-index: 1000;
+  z-index: 10010;
   box-sizing: border-box;
   overflow-y: auto;
   border: 1px solid var(--v-line2);
@@ -230,7 +238,7 @@
   list-style: none;
 }
 
-.sai-pop .d-menu li > * {
+.sai-pop .d-menu li:not(.d-menu-title) > :not(ul) {
   width: 100%;
   padding: var(--sai-space-7) var(--sai-space-12);
   border-radius: 0;
@@ -271,6 +279,83 @@
   max-width: calc(100vw - var(--sai-space-16));
 }
 
+/* The value is one line; a long one is cut, and the caller gives the whole text as the trigger's title. */
+.sai-listbox__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A row of a dropdown: an optional mark, the label, an optional tag at the right. */
+.sai-pop .d-menu [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: var(--sai-space-8);
+}
+
+.sai-listbox__label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A group of rows is a list inside the list; it has no indent and no guide line (daisyUI draws both for a submenu). */
+.sai-pop .d-menu .sai-listbox__group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sai-pop .d-menu .sai-listbox__group::before {
+  content: none;
+}
+
+/* A group heading with the count of its rows. */
+.sai-pop .d-menu .d-menu-title {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  padding: var(--sai-space-8) var(--sai-space-12) var(--sai-space-4);
+  color: var(--v-t3);
+  font-size: var(--sai-fs-11-5);
+  font-weight: 400;
+}
+
+/* The search field stays at the top while the rows scroll. */
+.sai-listbox__search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--sai-space-8);
+  background-color: var(--color-base-100);
+}
+
+.sai-listbox__search .d-input {
+  width: 100%;
+}
+
+.sai-listbox__empty {
+  padding: var(--sai-space-12);
+  color: var(--v-t3);
+}
+
+/* The note takes the list's width; its own text must not make the list wider. */
+.sai-listbox__foot {
+  position: sticky;
+  bottom: 0;
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--sai-space-8) var(--sai-space-12);
+  border-top: 1px solid var(--v-line);
+  background-color: var(--color-base-100);
+  color: var(--v-t3);
+  font-size: var(--sai-fs-11-5);
+  line-height: 1.5;
+}
+
 .sai-listbox__chev {
   width: var(--sai-space-14);
   height: var(--sai-space-14);
@@ -288,13 +373,14 @@
 }
 
 /* Dialog: the panel of components/layout (DialogShell); the drawer variant is a full-height panel on the right. */
-.sai-dialog-shell__backdrop--drawer {
+/* Two classes each: these must win over the centred panel in components/layout, whose sheet can load later. */
+.sai-dialog-shell__backdrop.sai-dialog-shell__backdrop--drawer {
   align-items: stretch;
   justify-content: flex-end;
   padding: 0;
 }
 
-.sai-dialog-shell--drawer {
+.sai-dialog-shell.sai-dialog-shell--drawer {
   width: min(420px, 100%);
   max-height: none;
   border-width: 0 0 0 1px;
@@ -315,9 +401,9 @@
 
 .sai-tooltip {
   position: fixed;
-  z-index: 1100;
+  z-index: 10020;
   width: max-content;
-  max-width: min(280px, calc(100vw - 16px));
+  max-width: min(280px, calc(100vw - var(--sai-space-16)));
   padding: var(--sai-space-5) var(--sai-space-9);
   border: 1px solid var(--v-line2);
   border-radius: var(--sai-radius-6);
