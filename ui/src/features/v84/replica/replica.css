@@ -293,7 +293,8 @@
 .v84r .rv p{font-size:var(--sai-fs-16);font-weight:400}
 .v84r .foot{font-size:var(--sai-fs-13);line-height:1.85;margin-top:var(--sai-space-40)}
 .v84r #mini{width:300px;border-radius:var(--sai-radius-14)}
-.v84r .cbox{border-radius:var(--sai-radius-14);padding:var(--sai-space-9) var(--sai-space-9) var(--sai-space-9) var(--sai-space-12);width:min(620px,calc(100% - 64px))}
+/* 56px each side: the zoom buttons (16px in, 28px wide) sit beside the box, not over its send button, on a narrow stage. */
+.v84r .cbox{border-radius:var(--sai-radius-14);padding:var(--sai-space-9) var(--sai-space-9) var(--sai-space-9) var(--sai-space-12);width:min(620px,calc(100% - 112px))}
 .v84r #cin{font-size:var(--sai-fs-15)}
 .v84r #csend{width:32px;height:32px;border-radius:var(--sai-radius-9)}
 .v84r #map{--ik:1;width:100%;height:100%;display:block;cursor:grab;background:none}
@@ -670,7 +671,7 @@
 .v84r .ckey i.wl{height:2px;width:16px;border-radius:var(--sai-radius-2);background:var(--t1)}
 .v84r .ckey i.pen{height:0;width:16px;border-radius:0;border-bottom:1.5px dashed var(--t3)}
 .v84r .unl li{display:flex;justify-content:space-between;gap:var(--sai-space-12);font-size:var(--sai-fs-13);padding:var(--sai-space-6) 0;border-bottom:1px solid var(--line)}
-.v84r .unl b{font-weight:500}
+.v84r .unl b{flex:none;font-weight:500}
 .v84r .unl span{color:var(--t3);text-align:right}
 .v84r .tg{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-8);font-size:var(--sai-fs-14);cursor:pointer}
 .v84r .tg input{margin:0}
@@ -730,7 +731,8 @@
 .v84r #v84indexOpen.on{background:var(--active);color:var(--t1)}
 @media(max-width:1120px){.v84r #ladder .v84label{display:none}.v84r #ladder .v84crumb{max-width:135px}.v84r #top{gap:var(--sai-space-5)}}
 @media(max-width:760px){.v84r #app{grid-template-columns:65px minmax(0,1fr)}.v84r #side{padding-left:var(--sai-space-6);padding-right:var(--sai-space-6)}.v84r #side .nav{justify-content:center}.v84r #side .nav span,.v84r #side .nav kbd,.v84r #side .since,.v84r #side #tl,.v84r #side #v84context,.v84r #side .presence>div{display:none}.v84r #side .presence{justify-content:center;padding:var(--sai-space-8) 0 var(--sai-space-16)}.v84r #side .navs{gap:var(--sai-space-7)}.v84r #ladder .v84crumb{max-width:112px}.v84r #ladder .v84crumb span{max-width:85px}.v84r .tools #bHelp{display:none}}
-.v84r .v84r-tl{display:none;position:absolute;left:24px;bottom:92px;width:min(520px,calc(100% - 440px));min-width:min(360px,calc(100% - 48px));z-index:6;align-items:center;flex-wrap:wrap;gap:var(--sai-space-8) var(--sai-space-12);padding:var(--sai-space-8) var(--sai-space-12);border-radius:var(--sai-radius-12);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
+/* bottom 108: 12px above the composer box (its top is 96px up), not 4px over it. */
+.v84r .v84r-tl{display:none;position:absolute;left:24px;bottom:108px;width:min(520px,calc(100% - 440px));min-width:min(360px,calc(100% - 48px));z-index:6;align-items:center;flex-wrap:wrap;gap:var(--sai-space-8) var(--sai-space-12);padding:var(--sai-space-8) var(--sai-space-12);border-radius:var(--sai-radius-12);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
 .v84r #stage.lv-city .v84r-tl{display:flex}
 .v84r .v84r-tl input[type=range]{flex:1;min-width:8em;accent-color:var(--accent-2)}
 .v84r .v84r-tl span{flex:1 1 100%;order:3;min-width:0;font-size:var(--sai-fs-13);color:var(--t2);font-variant-numeric:tabular-nums}

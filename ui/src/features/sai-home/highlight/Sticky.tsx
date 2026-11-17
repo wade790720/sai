@@ -232,7 +232,7 @@ export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }:
   const { t, i18n } = useTranslation('saiHighlight')
   const { ref, style } = usePlacement(rect, 300, live, onGone)
   return (
-    <div ref={ref} className="sn-hl-sticky view" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className="sn-hl-sticky is-view" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onMouseDown={(e) => e.stopPropagation()}>
       <div className="s-head">
         <span className={`s-dot i-${ex.intent.toLowerCase()}`} aria-hidden />
         {t(`intent.${ex.intent}`)}
@@ -284,7 +284,7 @@ export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOM
   return (
     <div
       ref={ref}
-      className="sn-hl-sticky view"
+      className="sn-hl-sticky is-view"
       style={style}
       role="dialog"
       aria-label={t('inspector.label')}

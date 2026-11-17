@@ -60,12 +60,12 @@
 .sn-k-root .label.hidden { opacity: 0; }
 .sn-k-root .k2-node:hover .label, .sn-k-root .k2-node.sel .label { fill: var(--sai-white); }
 .sn-k-root .in-label { font-size: var(--sai-fs-13); font-weight: 500; fill: var(--sai-white); }
-.sn-k-root .in-label.dark { fill: #120f26; font-weight: 600; }
+.sn-k-root .in-label.dark { fill: var(--sai-map-ink-on-light); font-weight: 600; }
 /* K-3: the count under a domain name is readable. */
 .sn-k-root .in-sub { font: 500 var(--sai-fs-12) var(--sai-mono); letter-spacing: 0.1em; fill: var(--sai-text-2); text-transform: uppercase; }
 
 /* Domain: a confirmed domain has a solid edge; a forming one is dashed; Unplaced is dotted. */
-.sn-k-root .k-domain .body { fill: #0a0d14; stroke: rgb(var(--sai-text-rgb) / 0.2); stroke-width: 1; }
+.sn-k-root .k-domain .body { fill: var(--sai-map-domain-fill); stroke: rgb(var(--sai-text-rgb) / 0.2); stroke-width: 1; }
 .sn-k-root .k-domain.s-candidate .body { stroke-dasharray: 4 4; }
 .sn-k-root .k-domain.s-unplaced .body { stroke-dasharray: 1 4; stroke: rgb(var(--sai-text-rgb) / 0.32); }
 .sn-k-root .k-domain.nav:hover .body { stroke: rgb(var(--sai-text-rgb) / 0.55); }
@@ -76,7 +76,7 @@
 /* Concept: confirmed = solid with a white ring; candidate = hollow, dashed. Never implies confirmed. */
 .sn-k-root .k-concept .body { fill: var(--sai-violet-4); fill-opacity: 0.88; }
 .sn-k-root .k-concept.s-candidate .body { fill: rgb(var(--sai-violet-4-rgb) / 0.14); stroke: var(--sai-violet-4); stroke-width: 1.4; stroke-dasharray: 3 2.5; }
-.sn-k-root .k-concept.s-candidate .in-label.dark { fill: #e6e1ff; }
+.sn-k-root .k-concept.s-candidate .in-label.dark { fill: var(--sai-map-candidate-ink); }
 .sn-k-root .k-concept:hover .body { fill-opacity: 1; filter: drop-shadow(0 0 7px rgb(var(--sai-violet-4-rgb) / 0.7)); }
 .sn-k-root .confirm-ring { fill: none; stroke: var(--sai-white); stroke-opacity: 0.85; stroke-width: 1.4; }
 .sn-k-root .flag-gaps { fill: var(--sai-canvas); stroke: rgb(var(--sai-text-rgb) / 0.6); stroke-width: 1.2; }
@@ -101,7 +101,7 @@
 .sn-k-root .k2-hdr.amber { fill: rgb(var(--sai-amber-rgb) / 0.8); }
 
 /* The person's highlights: amber, the most prominent thing on the map. */
-.sn-k-root .card.hl { fill: rgba(36, 29, 12, 0.94); stroke: rgb(var(--sai-amber-rgb) / 0.42); }
+.sn-k-root .card.hl { fill: var(--sai-map-hl-card); stroke: rgb(var(--sai-amber-rgb) / 0.42); }
 .sn-k-root .k2-node:hover .card.hl { stroke: rgb(var(--sai-amber-rgb) / 0.85); }
 .sn-k-root .hl-bar { fill: var(--sai-amber); }
 .sn-k-root .hl-quote { font-size: var(--sai-fs-12-5); font-style: italic; fill: var(--sai-amber-pale); }
@@ -189,7 +189,7 @@
 /* KNOWLEDGE-NODE-EDIT: the confirm bar for a placement change. */
 .sn-k-root .sn-k-move { position: absolute; z-index: 30; left: 50%; bottom: 92px; transform: translateX(-50%); display: flex; align-items: center; flex-wrap: wrap; gap: var(--sai-space-10); max-width: min(640px, calc(100vw - 32px)); padding: var(--sai-space-10) var(--sai-space-14); border-radius: var(--sai-radius-12); background: rgb(var(--sai-night-1-rgb) / 0.92); border: 1px solid rgb(var(--sai-violet-4-rgb) / 0.45); backdrop-filter: blur(18px); font-size: var(--sai-fs-13); color: var(--sai-text); }
 .sn-k-root .sn-k-move p { margin: 0; flex: 1 1 240px; }
-.sn-k-root .sn-k-move .err { color: #cf7f7f; flex-basis: 100%; }
+.sn-k-root .sn-k-move .err { color: var(--sai-map-error); flex-basis: 100%; }
 .sn-k-root .sn-k-move button { all: unset; cursor: pointer; font-size: var(--sai-fs-12); padding: var(--sai-space-6) var(--sai-space-12); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-white-rgb) / 0.14); }
 .sn-k-root .sn-k-move button.primary { background: var(--sai-violet-4); color: var(--sai-night-1); border-color: transparent; font-weight: 500; }
 .sn-k-root .sn-k-move button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }
@@ -210,7 +210,7 @@
   .sn-k-root, .sn-k-root * { animation: none !important; transition: none !important; }
 }
 .sn-k-root .k2-viewport { touch-action: none; outline: none; }
-.sn-k-legend .note { display: block; margin-top: var(--sai-space-7); color: #f0dcb4; }
+.sn-k-legend .note { display: block; margin-top: var(--sai-space-7); color: var(--sai-map-note); }
 .sn-k-empty button { all: unset; cursor: pointer; margin-top: var(--sai-space-6); display: inline-block; font-size: var(--sai-fs-12-5); padding: var(--sai-space-6) var(--sai-space-14); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-white-rgb) / 0.2); color: var(--sai-text); }
 .sn-k-empty button:hover { border-color: rgb(var(--sai-white-rgb) / 0.4); }
 .sn-k-empty button:focus-visible { outline: var(--sai-focus-ring); outline-offset: var(--sai-focus-offset); }

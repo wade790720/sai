@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { layerRoot } from '../../components/cx'
 
 const GlobalSearchDialog = lazy(() => import('./GlobalSearchDialog').then((module) => ({ default: module.GlobalSearchDialog })))
 
@@ -21,9 +23,11 @@ export function SearchShortcut() {
     }
   }, [])
 
-  return open ? (
+  // Inside the workspace (layerRoot), so the dialog follows the light theme like every other shared layer.
+  return open ? createPortal(
     <Suspense fallback={null}>
       <GlobalSearchDialog onClose={() => setOpen(false)} />
-    </Suspense>
+    </Suspense>,
+    layerRoot(),
   ) : null
 }

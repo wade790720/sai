@@ -2,17 +2,17 @@
   display: inline-flex;
   gap: var(--sai-space-2);
   align-items: center;
-  border: 1px solid color-mix(in srgb, var(--sai-border, #2a3534) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sai-border) 80%, transparent);
   border-radius: var(--sai-radius-4);
   padding: var(--sai-space-1);
-  background: color-mix(in srgb, var(--sai-panel, #0c1212) 70%, transparent);
+  background: color-mix(in srgb, var(--sai-panel) 70%, transparent);
 }
 
 .sai-lang button {
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--sai-muted, #8a9a98);
+  color: var(--sai-muted);
   font: inherit;
   font-size: var(--sai-fs-11);
   letter-spacing: 0.04em;
@@ -23,12 +23,12 @@
 }
 
 .sai-lang button.is-active {
-  color: var(--sai-fg, #e8f0ee);
-  background: color-mix(in srgb, var(--sai-accent, #6a8f88) 35%, transparent);
+  color: var(--sai-text);
+  background: color-mix(in srgb, var(--sai-accent) 35%, transparent);
 }
 
 .sai-lang button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--sai-accent, #6a8f88) 70%, white);
+  outline: 2px solid color-mix(in srgb, var(--sai-accent) 70%, white);
   outline-offset: 1px;
 }
 

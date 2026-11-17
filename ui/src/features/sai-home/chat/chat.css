@@ -189,3 +189,9 @@
 @media (max-width: 640px) {
   .sn-chat { inset: var(--sn-top-h, 72px) 0 76px 0; }
 }
+
+/* The first text button under an answer starts on the answer's left edge, not 14px in; the rest keep their padding. */
+.sai-msg__actions > .d-btn:first-child,
+.sn-chat-used > .sn-chat-used-row:first-child > .d-btn {
+  padding-inline-start: 0;
+}
