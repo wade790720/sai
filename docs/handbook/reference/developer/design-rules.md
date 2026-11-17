@@ -102,7 +102,7 @@
 - 引擎的字串用同一組類別，寫在原生標籤上，例如 `<button class="d-btn d-btn-primary">`。外觀和 React 元件相同，因為狀態都從 ARIA 屬性讀。
 - `components.test.tsx` 的「the engine class contract」比對每個元件和引擎式字串的類別清單。
 - Tailwind 不讀引擎的資料夾。所以每個共用的 `d-*` 類別都列在 `index.css` 的 `@source inline(...)`。`sharedClasses.test.ts` 檢查引擎寫的每個 `d-*` 類別都有樣式。
-- `replica.css` 的按鈕重設排除共用類別（`.d-btn`、`.d-toggle`、`.d-tab`、`.d-link`、`.sai-row`）。新的共用按鈕類別要加進這兩處排除清單。
+- `replica.css` 的按鈕重設和焦點框排除共用控制項：類別 `.d-btn`、`.d-toggle`、`.d-tab`、`.d-link`、`.sai-row`，和共用選單的列 `[role=menuitem]`、`[role=menuitemcheckbox]`。新的共用按鈕類別要加進這兩處排除清單。
 
 ## 自動檢查：原生控制項
 
@@ -115,6 +115,7 @@
 - `ui/src/features` 底下的每個 CSS 檔，也不可以自己定義控制項的樣式。一條規則符合下面任一項，就算一條：
   - 選擇器寫到原生的 `button`、`input`、`select`、`textarea`。屬性是什麼都算，包括版面。
   - 選擇器寫到名稱以 `-switch` 或 `-toggle` 結尾的類別（共用的 `d-*` 除外）。
+    - 限制：自己做的開關只靠類別名稱認出來。類別叫別的名字（例如 `.foo-sw`），或用 `role="switch"`、JSX 的行內 `style` 做開關，檢查都數不到，要靠審查擋。
   - 規則設定 `appearance`。
   - 選擇器寫到共用類別（`d-*` 或 `sai-row`），而且設定了版面以外的屬性。
 - 版面屬性只有這些：`display`、`position`、`top`、`right`、`bottom`、`left`、`inset`、`z-index`、`width`、`height`（含 `min-`、`max-`）、`margin`、`flex`、`grid`、`align-self`、`justify-self`、`place-self`、`order`、`vertical-align`。例如 `.libsearch .d-input { width: 100% }` 不算，`.x .d-btn { color: red }` 算。
