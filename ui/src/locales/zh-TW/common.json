@@ -107,6 +107,7 @@
     "back": "返回",
     "enter": "進入",
     "close": "關閉",
+    "closeNotice": "關閉通知",
     "viewSource": "查看原始資料",
     "play": "播放",
     "pause": "暫停"
@@ -241,6 +242,15 @@
     "bottom": "下",
     "center": "置中",
     "drawer": "側邊抽屜",
-    "info": "一般"
+    "info": "一般",
+    "toastShow": "顯示通知",
+    "toastShowError": "顯示錯誤通知",
+    "toastHint": "按 Esc 關掉最新的一則",
+    "tooltipWarm": "移到旁邊的按鈕，提示立刻出現",
+    "reduceMotion": "減少動態",
+    "warmA": "第一個",
+    "warmB": "第二個",
+    "warmC": "第三個",
+    "disabledItem": "停用的項目"
   }
 }

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import type { SelfDocItem } from '../../../lib/runtimeApi'
 import { HighlightProvider } from '../highlight/HighlightStore'
-import { ToastProvider } from '../shell/Toast'
+import { ToastProvider } from '../../../components/Toast'
 import { ReviewView } from './ReviewView'
 import type { ReviewGroup, ReviewSource } from './review'
 
@@ -122,7 +122,8 @@ describe('ReviewView', () => {
     await draw(src)
     await click('確認')
     expect(titles()).toEqual(['標題 a'])
-    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    // The notice provider keeps an empty alert region in the page; only one alert has text.
+    expect([...document.querySelectorAll('[role="alert"]')].filter((a) => a.textContent)).toHaveLength(1)
     expect(document.body.textContent?.split('這次沒有記下你的決定').length).toBe(2)
   })
 

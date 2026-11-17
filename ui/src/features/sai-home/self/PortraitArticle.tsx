@@ -11,7 +11,7 @@ import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { Textarea } from '../../../components/Textarea'
 import { useHighlights } from '../highlight/HighlightStore'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { ITEM_BADGE, localDate } from './model'
 
 const POLL_MS = 1500
@@ -58,7 +58,7 @@ export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, on
       if (!res.started && trigger === 'button') toast(t(`portrait.reason.${res.reason ?? 'unchanged'}`))
     } catch (e) {
       const code = e instanceof RuntimeHttpError ? e.code : null
-      if (trigger === 'button') toast(t(code === 'portrait_off' ? 'portrait.off' : code === 'no_model_available' ? 'portrait.noModel' : code === 'portrait_running' ? 'portrait.running' : 'portrait.failed'))
+      if (trigger === 'button') toast(t(code === 'portrait_off' ? 'portrait.off' : code === 'no_model_available' ? 'portrait.noModel' : code === 'portrait_running' ? 'portrait.running' : 'portrait.failed'), 'error')
     }
     wasRunning.current = true
     await load()
@@ -160,7 +160,7 @@ function PortraitSectionView({ section, basis, onSaved, onStale }: {
       return true
     } catch (e) {
       const code = e instanceof RuntimeHttpError ? e.code : null
-      toast(t(code === 'section_conflict' ? 'portrait.conflict' : code === 'too_long' ? 'portrait.tooLong' : 'portrait.saveFailed'))
+      toast(t(code === 'section_conflict' ? 'portrait.conflict' : code === 'too_long' ? 'portrait.tooLong' : 'portrait.saveFailed'), 'error')
       if (code === 'section_conflict') onStale()
       return false
     }

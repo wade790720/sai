@@ -11,7 +11,7 @@ import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
 import { useChatHighlights } from '../highlight/useChatHighlights'
 import { useMessageIds } from '../highlight/useMessageIds'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { ThreadList } from './ThreadList'
 import { AnswerShape } from './AnswerShape'
 import { canAskFollowUp } from './answerMix'
@@ -49,7 +49,7 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   // Transient (plan §1 principle 4): a failure is a toast. UIUX-FIX-COPY-001: it says what
   // went wrong (unreachable, refused, not found), so it is the conversation's own text.
   useEffect(() => {
-    if (error) toast(error)
+    if (error) toast(error, 'error')
   }, [error, toast])
 
   // Follow the newest turn only when the reader is already near the bottom (as ConversationStream).

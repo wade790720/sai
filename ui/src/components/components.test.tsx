@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Badge } from './Badge'
 import { Button } from './Button'
 import { Card } from './Card'
@@ -27,7 +27,7 @@ import { Switch } from './Switch'
 import { Tabs } from './Tabs'
 import { Textarea } from './Textarea'
 import { Toast } from './Toast'
-import { Tooltip } from './Tooltip'
+import { TOOLTIP_DELAY_MS, TOOLTIP_WARM_MS, Tooltip } from './Tooltip'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -336,6 +336,19 @@ describe('Menu', () => {
     expect(prevented).toBe(false) // the browser's own Tab then moves to the next control
   })
 
+  it('a disabled item stays in the list, keeps the arrow keys, and does nothing when picked', () => {
+    const onSelect = vi.fn()
+    draw(<Menu label="More" items={[{ key: 'a', label: 'A', onSelect: () => undefined }, { key: 'b', label: 'B', onSelect, disabled: true }]}>More</Menu>)
+    click(q('[aria-haspopup=menu]'))
+    key(document.activeElement!, 'ArrowDown')
+    const off = document.activeElement!
+    expect(off.textContent).toBe('B')
+    expect(off.getAttribute('aria-disabled')).toBe('true')
+    click(off)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(document.querySelector('[role=menu]')).not.toBeNull()
+  })
+
   it('does not open while disabled', () => {
     draw(<Menu label="More" items={items(() => undefined)} disabled>More</Menu>)
     click(q('[aria-haspopup=menu]'))
@@ -579,11 +592,16 @@ describe('Dialog', () => {
 })
 
 describe('Tooltip', () => {
+  // The first hint waits TOOLTIP_DELAY_MS; the warm-up itself is tested in toastTooltip.test.tsx.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }) })
+  afterEach(() => { vi.advanceTimersByTime(TOOLTIP_WARM_MS + 1); vi.useRealTimers() })
+
   it('shows on keyboard focus, describes the control, and Escape hides it', () => {
     draw(<Tooltip label="Opens the list"><button>Sources</button></Tooltip>)
     const control = q('button')
     expect(document.querySelector('[role=tooltip]')).toBeNull()
     act(() => control.focus())
+    act(() => { vi.advanceTimersByTime(TOOLTIP_DELAY_MS) })
     const tip = q('[role=tooltip]')
     expect(tip.textContent).toBe('Opens the list')
     expect(control.getAttribute('aria-describedby')).toBe(tip.id)
@@ -597,6 +615,7 @@ describe('Tooltip', () => {
     const anchor = q('.sai-tooltip-anchor')
     // React reads mouseenter / mouseleave from mouseover / mouseout.
     act(() => { anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
+    act(() => { vi.advanceTimersByTime(TOOLTIP_DELAY_MS) })
     expect(document.querySelector('[role=tooltip]')).not.toBeNull()
     act(() => { anchor.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })) })
     expect(document.querySelector('[role=tooltip]')).toBeNull()

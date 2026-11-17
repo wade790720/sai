@@ -7,7 +7,7 @@ import { Button } from '../../../components/Button'
 import { Menu } from '../../../components/Menu'
 import { Textarea } from '../../../components/Textarea'
 import { PALETTES, readTheme } from '../shell/orbitTheme'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { claimErrorKey, LAYERS, loadSelfModel, PERIODS, type SelfModel, type Statement } from './claims'
 import { Evidence } from './Evidence'
 import { ITEM_BADGE, itemBadge, localDate } from './model'
@@ -40,7 +40,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
       await reload()
       return true
     } catch (e) {
-      toast(t(fail ?? claimErrorKey(e)))
+      toast(t(fail ?? claimErrorKey(e)), 'error')
       await reload()
       return false
     }

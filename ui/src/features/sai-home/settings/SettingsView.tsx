@@ -4,7 +4,7 @@ import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import type { ProviderCard } from '../../../lib/runtimeApi'
 import { DEV_MODE } from '../../../lib/devMode'
 import { ProviderControl } from '../../settings/ProviderControl'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { DATA_NOTE_IDS, isKeyId, saveModelKey, type KeyId } from './modelKeys'
 import { Panel, Stack } from '../../../components/layout'
 import { Button } from '../../../components/Button'
@@ -85,10 +85,10 @@ function KeyRow({ card, onSaved }: { card: KeyCard; onSaved: () => Promise<void>
     try {
       const ok = await saveModelKey(card.id, value)
       setValue('')
-      toast(t(ok ? 'keys.saved' : 'keys.saveFailed'))
+      toast(t(ok ? 'keys.saved' : 'keys.saveFailed'), ok ? 'info' : 'error')
       if (ok) await onSaved()
     } catch {
-      toast(t('keys.saveFailed'))
+      toast(t('keys.saveFailed'), 'error')
     } finally {
       setBusy(false)
     }

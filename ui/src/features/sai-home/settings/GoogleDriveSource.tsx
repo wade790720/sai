@@ -5,7 +5,7 @@ import {
   type DrivePickerSession, type DriveStatus,
 } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
-import { useToast } from '../shell/Toast'
+import { useToast } from '../../../components/Toast'
 import { ActivateConsent } from '../collection/ActivateConsent'
 
 /** What the first version reads (Owner decision, ADR-072). */
@@ -96,7 +96,7 @@ export function GoogleDriveSource() {
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
-    try { await fn() } catch { toast(t('drive.failed')) } finally { setBusy(false) }
+    try { await fn() } catch { toast(t('drive.failed'), 'error') } finally { setBusy(false) }
   }
   const connect = () => run(async () => {
     window.open(await runtimeDriveConnect(), '_blank', 'noopener')
@@ -105,7 +105,7 @@ export function GoogleDriveSource() {
   const importPicked = (ids: string[]) => run(async () => {
     let staged = 0
     for (const id of ids) {
-      try { if ((await runtimeDriveImport(id)).status !== 'UNCHANGED') staged += 1 } catch { toast(t('drive.importFailed')) }
+      try { if ((await runtimeDriveImport(id)).status !== 'UNCHANGED') staged += 1 } catch { toast(t('drive.importFailed'), 'error') }
     }
     await read()
     libraryChanged()
