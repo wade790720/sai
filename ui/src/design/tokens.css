@@ -286,6 +286,13 @@
   --sai-intent-apply-rgb: 111 211 184;
   /* The chat composer's focus border. */
   --sai-composer-focus: #a99fe0;
+  /* The 知識地圖 panel (sai-home/knowledge). */
+  --sai-map-ink-on-light: #120f26;
+  --sai-map-candidate-ink: #e6e1ff;
+  --sai-map-domain-fill: #0a0d14;
+  --sai-map-hl-card: rgb(36 29 12 / 0.94);
+  --sai-map-error: #cf7f7f;
+  --sai-map-note: #f0dcb4;
 }
 
 /* The old Home shell (components/SaiSurfaceShell.tsx): its own dark palette. */
@@ -456,6 +463,10 @@
   --sai-intent-disagree-rgb: 185 64 58;
   --sai-intent-apply-rgb: 31 158 140;
   --sai-composer-focus: var(--v-accent);
+  --sai-map-domain-fill: var(--v-surface);
+  --sai-map-hl-card: rgb(255 248 230 / 0.94);
+  --sai-map-error: var(--v-red);
+  --sai-map-note: var(--v-attn);
 }
 
 :root {

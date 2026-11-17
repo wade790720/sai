@@ -14,7 +14,6 @@ const LEFT: Record<string, number> = {
   'features/docs/docs.css': 20,
   'features/docs/sai-flow.css': 14,
   'features/runtime/runtimeCircuit.css': 9,
-  'features/sai-home/knowledge/knowledge.css': 6,
 }
 
 // The style files the new interface (the workspace, its screens and the shared controls) draws with: no colour
@@ -30,6 +29,7 @@ const NEW_UI = [
   'features/home/attachments/',
   'features/sai-home/chat/',
   'features/sai-home/highlight/',
+  'features/sai-home/knowledge/',
   'features/sai-home/self/',
   'features/sai-home/shell/',
   'features/sai-home/settings/',
