@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   runtimeEssenceSaved, runtimeLibrary, runtimeLibraryProposals, runtimeLibrarySources, type EssenceResult,
 } from '../../../lib/runtimeApi'
+import { useCollectionImport, type CollectionImport } from '../../sai-home/collection/useCollectionImport'
 import type { LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SourcePlace } from '../../sai-home/knowledge/library/model'
 
 type Known = { title: string } & Pick<SourcePlace, 'primary_region'>
@@ -23,6 +24,8 @@ export interface LibraryStore extends LibraryData {
   /** A source page that was opened: its title and region, for the breadcrumb. */
   notePage(page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>): void
   source(id: string): Known | undefined
+  /** 「匯入檔案」 on the Library home. Kept here because the engine redraws (and remounts) the home screen. */
+  imports: CollectionImport
 }
 
 /** The Library as the workspace shows it. Reads only: nothing here calls a model. */
@@ -81,5 +84,10 @@ export function useLibraryData(language: string): LibraryStore {
     return row ? { title: row.title, primary_region: row.primary_region } : pages.current.get(id)
   }, [sources])
 
-  return { ...data, refresh, setProposals, setEssence, notePage, source }
+  const imports = useCollectionImport()
+  const imported = imports.phase === 'ready' || imports.phase === 'failed'
+  // Staged files are on the shelf already: every Library screen and the star map reload.
+  useEffect(() => { if (imported) window.dispatchEvent(new Event('sai:library')) }, [imported])
+
+  return { ...data, refresh, setProposals, setEssence, notePage, source, imports }
 }

@@ -430,7 +430,7 @@
       "regions": "Regions",
       "noRegions": "No region yet. When Sai grows concepts from your sources, regions show here and on the star map.",
       "emptyTitle": "The archive has no source yet.",
-      "empty": "Go to Home and use Files or Folder next to the input to import a source.",
+      "empty": "Use Import files, or drop files on this page.",
       "allSources_one": "All {{count}} source →",
       "allSources_other": "All {{count}} sources →",
       "unplacedNote": "These sources have no region yet. They are grouped by source folder. You can move one to a region on its page."
@@ -682,7 +682,25 @@
       "sourcesHeading": "Sources",
       "noSources": "No source here."
     },
-    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more."
+    "reorgPlan": "This run has {{batches}} batches of at most {{size}} sources. It makes at most {{calls}} billed model calls: one per batch, and up to {{retries}} more per batch when an answer cannot be read. When a model refuses for quota or rate limits and the next model of the same service answers, the refused request is not billed and not counted. The authorization is for exactly this many calls, never more.",
+    "import": {
+      "pick": "Import files",
+      "dropHint": "You can also drop files on this page.",
+      "uploading": "Importing: {{done}} / {{total}} files…",
+      "reading": "Reading the files…",
+      "progress": "Import progress",
+      "summary": "Import finished: {{added}} new originals, {{already}} already in the archive, {{failed}} not imported.",
+      "batchFailed": "The import did not finish ({{code}}). Import again.",
+      "outcome": {
+        "added": "Added to the archive, under Unplaced.",
+        "duplicate": "Already in the archive. No second copy was saved.",
+        "too_large": "The file is too large. A file can be at most 20 MB. Split it into smaller files and import again.",
+        "unsupported": "This format is not supported. You can import PDF, Markdown, HTML and plain text files.",
+        "unreadable": "Sai could not read text from it. Check that the file is not damaged, or save it as PDF or plain text and import again.",
+        "offline": "The runtime did not respond. Check that Sai is running, then import again.",
+        "failed": "Not imported ({{code}}). Import again."
+      }
+    }
   },
   "growthConsent": {
     "title": "Grow Knowledge from these sources?",

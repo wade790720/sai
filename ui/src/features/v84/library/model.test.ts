@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import {
-  UNPLACED_KEY, around, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
+  UNPLACED_KEY, around, importOutcomes, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
   placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, stagedRunId, totals,
 } from './model'
 
@@ -276,5 +276,26 @@ describe('map skeleton', () => {
   it('stays empty when the library and the concepts are both empty', () => {
     expect(mapSkeleton([], null, null, '未歸屬')).toEqual([])
     expect(mapSkeleton([], { regions: [], unplaced: group(0) }, [], '未歸屬')).toEqual([])
+  })
+})
+
+describe('importOutcomes', () => {
+  it('lists upload failures first, then each inventoried file by its uploaded path', () => {
+    expect(importOutcomes([
+      { path: 'a.md', original_path: 'drop/a.md', status: 'STAGED' },
+      { path: 'b.md', status: 'STAGED', same_bytes_as: 'source.ingest.x' },
+      { path: 'c.png', status: 'IMAGE' },
+      { path: 'd.exe', status: 'UNSUPPORTED' },
+      { path: 'e.pdf', status: 'UNREADABLE' },
+    ], [{ path: 'big.pdf', code: 'file_too_large' }, { path: 'f.txt', code: 'network' }, { path: 'g.txt', code: 'http_500' }])).toEqual([
+      { path: 'big.pdf', outcome: 'too_large' },
+      { path: 'f.txt', outcome: 'offline' },
+      { path: 'g.txt', outcome: 'failed', code: 'http_500' },
+      { path: 'drop/a.md', outcome: 'added' },
+      { path: 'b.md', outcome: 'duplicate' },
+      { path: 'c.png', outcome: 'unsupported' },
+      { path: 'd.exe', outcome: 'unsupported' },
+      { path: 'e.pdf', outcome: 'unreadable' },
+    ])
   })
 })

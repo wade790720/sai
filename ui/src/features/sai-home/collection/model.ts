@@ -13,6 +13,10 @@ export type Route = 'knowledge' | 'personal'
 
 export type CollectionItem = {
   path: string
+  /** The path as uploaded, before a shared top folder was stripped. */
+  original_path?: string
+  /** Set when these bytes were already staged by an earlier import: the item is a hidden copy. */
+  same_bytes_as?: string
   run_id?: string
   folder: string
   kind: string
