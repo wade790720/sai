@@ -1580,6 +1580,13 @@
   color: var(--sai-text-secondary);
 }
 
+/* The + menu, the history panel and the search choice all open above the composer's left edge, and at 1024 there
+   is no room side by side. One shows at a time: while the menu or the history is open the search choice steps
+   aside, keeping the choice made, and it comes back when they close. */
+.sai-composer:has([data-testid='composer-plus'][aria-expanded='true'], .sai-research__history) .sai-research__search {
+  display: none;
+}
+
 .sai-research__search-option {
   display: flex;
   align-items: center;

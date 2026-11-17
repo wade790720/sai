@@ -366,6 +366,7 @@
   "research": {
     "mode": "Research mode",
     "switchHint": "Full research: Sai plans the next message, reads the links you include (up to 8) and your activated knowledge, searches several web sources if you allow it, and builds an evidence ledger before it answers. Applies once. Normal chat searches the web by itself when needed.",
+    "markLabel": "Research mode (press to turn off)",
     "history": "Research history",
     "active": "Researching",
     "cancel": "Cancel research",

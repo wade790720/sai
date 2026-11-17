@@ -103,4 +103,51 @@ describe('the + menu of the chat composer', () => {
     act(() => document.querySelector<HTMLElement>('[data-action=history]')!.click())
     expect(document.querySelector('[role=dialog][aria-label="research.history"]')).toBeTruthy()
   })
+
+  it('the mark says that pressing it turns research off', () => {
+    draw()
+    act(() => plus().click())
+    act(() => document.querySelector<HTMLElement>('[data-action=research]')!.click())
+    expect(chip()!.getAttribute('aria-label')).toBe('research.markLabel')
+  })
+})
+
+describe('研究紀錄 from the + menu', () => {
+  const panel = () => document.querySelector<HTMLElement>('[role=dialog][aria-label="research.history"]')
+  const pickHistory = () => {
+    act(() => plus().click())
+    act(() => document.querySelector<HTMLElement>('[data-action=history]')!.click())
+  }
+
+  it('is announced as a dialog with its name, and the focus moves into it', () => {
+    draw()
+    pickHistory()
+    expect(panel()).toBeTruthy()
+    expect(panel()!.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('research.close')
+  })
+
+  it('Escape closes it and gives the focus back to +', () => {
+    draw()
+    pickHistory()
+    key('Escape')
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(plus())
+  })
+
+  it('its close button also gives the focus back to +', () => {
+    draw()
+    pickHistory()
+    act(() => (document.activeElement as HTMLElement).click())
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(plus())
+  })
+
+  it('picking 研究紀錄 again while it is open closes it', () => {
+    draw()
+    pickHistory()
+    pickHistory()
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(plus())
+  })
 })

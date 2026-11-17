@@ -65,6 +65,11 @@ export function ChatComposer({
   const [dragging, setDragging] = useState(false)
   const research = useResearch()
   const [historyOpen, setHistoryOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const closeHistory = () => {
+    setHistoryOpen(false)
+    box.current?.querySelector<HTMLElement>('[data-testid=composer-plus]')?.focus()
+  }
   const canSend = !disabled && !att?.busy && Boolean(value.trim() || att?.ids.length)
 
   useLayoutEffect(() => {
@@ -131,12 +136,12 @@ export function ChatComposer({
       { key: 'research', label: t('research.mode'), icon: <FlaskConical size={15} strokeWidth={1.8} aria-hidden />,
         checked: research.armed, disabled, onSelect: () => research.setArmed(!research.armed) },
       { key: 'history', label: t('research.history'), icon: <History size={15} strokeWidth={1.8} aria-hidden />,
-        onSelect: () => setHistoryOpen(true) },
+        onSelect: () => setHistoryOpen(!historyOpen) },
     ] : []),
   ]
 
   return (
-    <div className={`sai-composer sai-composer--${variant}${dragging ? ' is-dragging' : ''}`} {...dropHandlers}>
+    <div ref={box} className={`sai-composer sai-composer--${variant}${dragging ? ' is-dragging' : ''}`} {...dropHandlers}>
       <ResearchLive />
       {att && <AttachmentTray api={att} />}
       <div className="sai-composer__inner">
@@ -191,7 +196,7 @@ export function ChatComposer({
             <ArrowUp size={18} strokeWidth={1.8} aria-hidden />
           </IconButton>
         </div>
-        {historyOpen && <ResearchHistory onClose={() => setHistoryOpen(false)} />}
+        {historyOpen && <ResearchHistory onClose={closeHistory} />}
       </div>
     </div>
   )

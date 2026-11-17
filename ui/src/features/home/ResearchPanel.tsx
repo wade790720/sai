@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { FlaskConical, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../components/Badge'
@@ -56,7 +56,7 @@ export function ResearchChip({ disabled, onOff }: { disabled: boolean; onOff: ()
   return (
     <>
       <Tooltip label={t('research.switchHint')}>
-        <Button variant="text" aria-pressed disabled={disabled} onClick={() => { research.setArmed(false); onOff() }}>
+        <Button variant="text" aria-pressed aria-label={t('research.markLabel')} disabled={disabled} onClick={() => { research.setArmed(false); onOff() }}>
           <FlaskConical size={14} strokeWidth={1.8} aria-hidden />
           <span>{t('research.mode')}</span>
           <X size={14} strokeWidth={1.8} aria-hidden />
@@ -252,18 +252,22 @@ export function ResearchCard({ run }: { run: ResearchSummary }) {
   )
 }
 
+/** Opens with the focus on its close button; Escape closes it. `onClose` puts the focus back where the panel was opened. */
 export function ResearchHistory({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('home')
   const [runs, setRuns] = useState<ResearchSummary[] | null>(null)
   const [detail, setDetail] = useState<ResearchSummary | null>(null)
   const [failed, setFailed] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     runtimeResearchList(20).then(setRuns).catch(() => setFailed(true))
   }, [])
+  useEffect(() => panel.current?.querySelector<HTMLElement>('button')?.focus(), [])
 
   return (
-    <div className="sai-research__history" role="dialog" aria-label={t('research.history')}>
+    <div ref={panel} className="sai-research__history" role="dialog" aria-label={t('research.history')}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
       <header>
         <strong>{t('research.history')}</strong>
         <IconButton label={t('research.close')} onClick={onClose}>
