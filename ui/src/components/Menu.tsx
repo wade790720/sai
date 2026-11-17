@@ -13,6 +13,8 @@ export interface MenuItem {
   label: string
   onSelect: () => void
   danger?: boolean
+  /** The item stays in the list but cannot be picked, e.g. while its action runs. It keeps focus so the arrow keys still work. */
+  disabled?: boolean
 }
 
 export function Menu({ label, children, items, className, triggerClass, menuClass, icon, disabled, testId }: {
@@ -71,8 +73,8 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
     else if (e.key === 'Tab') { if (!own) trigger.current?.focus(); setOpen(false) }
   }
   const item = (it: MenuItem, danger: string) => (
-    <button key={it.key} type="button" role="menuitem" tabIndex={-1} data-action={it.key} className={it.danger ? danger : undefined}
-      onClick={() => { close(); it.onSelect() }}>
+    <button key={it.key} type="button" role="menuitem" tabIndex={-1} data-action={it.key} className={it.danger ? danger : undefined} aria-disabled={it.disabled || undefined}
+      onClick={() => { if (it.disabled) return; close(); it.onSelect() }}>
       {it.label}
     </button>
   )

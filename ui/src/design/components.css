@@ -61,6 +61,11 @@
   outline-offset: -2px;
 }
 
+.d-menu [role='menuitem'][aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Button: 32px high. daisyUI's own weight is 600. */
 .d-btn {
   --d-size: var(--sai-space-32);

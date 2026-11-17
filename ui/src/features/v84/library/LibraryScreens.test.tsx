@@ -918,6 +918,26 @@ describe('提煉稿 actions and the Library layout', () => {
     expect(el.textContent).toContain('已標記 2 份不需提煉。')
   })
 
+  it('region page: while a row 不需提煉 runs, the 「⋯」 keeps the focus and only the item is disabled', async () => {
+    stub([])
+    const real = globalThis.fetch
+    let release = () => {}
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/v1/library/refined/as-is')
+        ? new Promise((done) => { release = () => done(real(input, init)) })
+        : real(input, init)))
+    const el = await draw({ view: 'shelf', shelf: KEY }, store())
+    const trigger = el.querySelector<HTMLButtonElement>('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]')!
+    await rowAction(el, 'a', 'keep-as-is')
+    expect(trigger.disabled).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+    await click(trigger)
+    const item = document.querySelector<HTMLButtonElement>('[role="menuitem"][data-action="keep-as-is"]')!
+    expect(item.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(item)
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 0)) })
+  })
+
   it('region page: a marked source reads 不需提煉 and can be undone; a fully marked region has no bulk button', async () => {
     const calls: Call[] = []
     stub(calls)

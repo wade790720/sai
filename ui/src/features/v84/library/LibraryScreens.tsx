@@ -195,13 +195,13 @@ function RowActions({ source, regions, onMoved }: { source: LibrarySource; regio
   const keep = useKeepAsIs(source.id, source.refined)
   const [moving, setMoving] = useState(false)
   const items: MenuItem[] = []
-  if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run() })
+  if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
   if (regions.some((r) => r.id !== source.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
   if (!items.length) return null
   return (
     <span className="lacts">
       {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
-      <Menu icon label={t('library.rowActions', { title: source.title })} items={items} disabled={keep.busy} testId="v85-row-actions">
+      <Menu icon label={t('library.rowActions', { title: source.title })} items={items} testId="v85-row-actions">
         <MoreHorizontal size={16} aria-hidden="true" />
       </Menu>
       <Dialog open={moving} onClose={() => setMoving(false)} title={t('library.move.label', { title: source.title })} closeLabel={t('library.cancel')}>
