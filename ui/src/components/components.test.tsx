@@ -597,6 +597,7 @@ describe('the engine class contract', () => {
     ['badge warning', <Badge tone="warning">x</Badge>, '<span class="d-badge d-badge-soft d-badge-warning">x</span>'],
     ['badge error', <Badge tone="error">x</Badge>, '<span class="d-badge d-badge-soft d-badge-error">x</span>'],
     ['dashed badge', <Badge dashed>x</Badge>, '<span class="d-badge d-badge-soft sai-badge-dashed">x</span>'],
+    ['dot badge', <Badge dot tone="accent" dashed>x</Badge>, '<span class="d-badge d-badge-soft d-badge-primary sai-badge-dashed sai-badge-dot">x</span>'],
     ['plain link', <Link variant="plain">x</Link>, '<button type="button" class="d-link d-link-hover sai-link-plain">x</button>'],
     ['row button', <RowButton>x</RowButton>, '<button type="button" class="sai-row">x</button>'],
     ['number input', <Input variant="number" />, '<input type="number" class="d-input">'],

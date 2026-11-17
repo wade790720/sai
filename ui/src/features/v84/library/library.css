@@ -43,10 +43,6 @@
 .v84r .lrow .lt b{display:block;font-weight:500;font-size:var(--sai-fs-14);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v84r .lrow .lt small{display:block;overflow-wrap:anywhere;font-size:var(--sai-fs-12);color:var(--t3);margin-top:var(--sai-space-1)}
 .v84r .lrow .go{color:var(--t4)}
-.v84r .lst{font-size:var(--sai-fs-12);color:var(--t3);display:inline-flex;align-items:center;gap:var(--sai-space-6);white-space:nowrap}
-.v84r .lst::before{content:'';width:7px;height:7px;border-radius:var(--sai-radius-round);background:var(--t4)}
-.v84r .lst.on::before{background:var(--accent)}
-.v84r .lst.stg::before{background:none;border:1.5px dashed var(--t3);width:5px;height:5px}
 .v84r .libacts{display:flex;flex-wrap:wrap;gap:var(--sai-space-8);align-items:center;margin:var(--sai-space-16) 0 var(--sai-space-4)}
 .v84r .lnone{font-size:var(--sai-fs-14);color:var(--t3);margin:0 0 var(--sai-space-12)}
 .v84r .llogic{margin-top:var(--sai-space-18);border-top:1px solid var(--line)}

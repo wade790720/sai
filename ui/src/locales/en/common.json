@@ -186,6 +186,7 @@
     "withIcon": "With icon",
     "number": "Number",
     "dashed": "Not settled",
+    "dot": "Status dot",
     "neutral": "Neutral",
     "accent": "Accent",
     "success": "Success",

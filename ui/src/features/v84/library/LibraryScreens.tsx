@@ -101,7 +101,7 @@ function SourceRow({ s }: { s: LibrarySource }) {
             : ` · ${t('library.src.unrefined')}`}
         </small>
       </span>
-      <span className={`lst ${s.active ? 'on' : 'stg'}`}>{s.active ? t('library.active') : t('library.staged')}</span>
+      <Badge dot tone={s.active ? 'accent' : 'neutral'} dashed={!s.active}>{s.active ? t('library.active') : t('library.staged')}</Badge>
     </RowButton>
   )
 }
@@ -1427,7 +1427,7 @@ function Proposal({ p, blocked, done, onDecide }: { p: LibraryProposal; blocked?
         {blocked && <p className="lerr" data-testid="v85-proposal-blocked" data-reason={blocked}>{t(blocked === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked}`)}</p>}
       </div>
       {done
-        ? <span className={`lst${done === 'accept' ? ' on' : ''}`}>{done === 'accept' ? t('library.rp.accepted') : t('library.rp.skipped')}</span>
+        ? <Badge dot tone={done === 'accept' ? 'accent' : 'neutral'}>{done === 'accept' ? t('library.rp.accepted') : t('library.rp.skipped')}</Badge>
         : <div className="opts">
           <Button variant="primary" data-testid="v85-proposal-accept" disabled={Boolean(blocked)} onClick={() => onDecide?.('accept')}>{t('library.reorgAccept')}</Button>
           <Button variant="text" data-testid="v85-proposal-skip" onClick={() => onDecide?.('reject')}>{t('library.reorgSkip')}</Button>

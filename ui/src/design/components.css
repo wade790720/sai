@@ -222,6 +222,32 @@
   color: var(--v-t3);
 }
 
+/* A state as plain text after a dot. The dot takes the tone; a dashed dot is a state not settled yet. */
+.sai-badge-dot {
+  gap: var(--sai-space-6);
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: var(--v-t3);
+  font-size: var(--sai-fs-12);
+  white-space: nowrap;
+}
+
+.sai-badge-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: var(--sai-radius-round);
+  background: var(--d-badge-color, var(--v-t4));
+}
+
+.sai-badge-dot.sai-badge-dashed::before {
+  width: 5px;
+  height: 5px;
+  border: 1.5px dashed var(--v-t3);
+  background: none;
+}
+
 /* Tabs: the 32px row; the selected tab is marked by aria-selected. */
 .d-tabs {
   --d-tab-height: var(--sai-space-32);

@@ -185,6 +185,7 @@ export function Showcase() {
       <Section name="Badge">
         <Row label={t('default')}>{TONES.map((tone) => <Badge key={tone} tone={tone}>{t(tone)}</Badge>)}</Row>
         <Row label={t('dashed')}><Badge dashed>{t('neutral')}</Badge></Row>
+        <Row label={t('dot')}><Badge dot tone="accent">{t('on')}</Badge><Badge dot dashed>{t('dashed')}</Badge><Badge dot>{t('off')}</Badge></Row>
       </Section>
 
       <Section name="RowButton">
