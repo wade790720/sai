@@ -1002,6 +1002,28 @@ describe('organise screen opened while a run is going', () => {
     expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')?.disabled).toBe(true)
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/jobs'))).toBe(false)
   })
+  it('says a press joined the run another tab started, and revokes the grant it no longer needs', async () => {
+    const calls: Call[] = []
+    // The server answers the second press with the job that already moves, under that job's own grant.
+    const other: LibraryJob = { id: 'job_9', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_9', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null }
+    stub(calls, { job: other })
+    const el = await draw({ view: 'reorg' }, store())
+    await click(el.querySelector('[data-testid="v85-reorg-agree"]'))
+    await click(el.querySelector('[data-testid="v85-reorg-go"]'))
+    expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-state')).toBe('RUNNING')
+    expect(el.querySelector('[data-testid="v85-reorg-joined"]')?.textContent).toBe('這次按下接上了進行中的整理，沒有另外計費。')
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/grants/grant_1/revoke'))).toBe(true)
+  })
+  it('a press that starts its own run keeps its grant and says nothing about joining', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const el = await draw({ view: 'reorg' }, store())
+    await click(el.querySelector('[data-testid="v85-reorg-agree"]'))
+    await click(el.querySelector('[data-testid="v85-reorg-go"]'))
+    expect(el.querySelector('[data-testid="v85-reorg-job"]')).not.toBeNull()
+    expect(el.querySelector('[data-testid="v85-reorg-joined"]')).toBeNull()
+    expect(calls.some((c) => c.url.includes('/revoke'))).toBe(false)
+  })
 })
 
 describe('asking again for a skipped source', () => {
