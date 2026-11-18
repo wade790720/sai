@@ -76,6 +76,8 @@ type Loaded = {
   libraryEmpty: boolean
   /** A concept's store id and its payload id (concept.<slug>) → its store id. Highlights and search name a concept by either. */
   canon: Map<string, string>
+  /** The reload this data came from (the reloadData counter it was read for). */
+  seq: number
 }
 
 const dateline = (now: Date) => now.toLocaleDateString(i18n.language, { month: 'long', day: 'numeric', weekday: 'long' })
@@ -175,10 +177,12 @@ function Frame() {
   // The concept page's actions. The engine redraws the page's HTML at will, so React draws into its own node and moves it into each new slot.
   const [conceptEl] = useState(() => document.createElement('div'))
   const [conceptId, setConceptId] = useState<string | null>(null)
+  const [conceptNotice, setConceptNotice] = useState<{ id: string; text: string } | null>(null)
   // True while a concept action runs or its dialog is open: a restart then would drop the action with the page.
   const [conceptHeld, setConceptHeld] = useState(false)
-  // After a concept action the map restarts from the new data and then opens this concept (a merge opens the one kept).
-  const openAfterStart = useRef<string | null>(null)
+  // After a concept action the map restarts from the data read after it (seq), draws this concept even where its 區域 is full,
+  // opens its page and shows what the action did there (a merge opens the one kept).
+  const openAfterStart = useRef<{ cid: string; seq: number; done: string } | null>(null)
   // The route that shows a concept on the map now drawn.
   const conceptRouteRef = useRef<(cid: string) => string>(() => 'city')
 
@@ -254,6 +258,7 @@ function Frame() {
           const pid = typeof c.payload?.id === 'string' ? c.payload.id : ''
           return pid ? [[c.id, c.id], [pid, c.id]] as [string, string][] : [[c.id, c.id]] as [string, string][]
         })),
+        seq: reloadData,
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
       })
     })
@@ -334,6 +339,9 @@ function Frame() {
     // Link ends are drawn first, cross-region ends before the rest, so the links have both ends on the map.
     const linked = new Map<string, number>()
     for (const l of links) for (const id of [l.from, l.to]) linked.set(id, Math.max(linked.get(id) ?? 0, l.cross ? 2 : 1))
+    // Data read before the action does not show its result yet: an earlier restart leaves the pending page for the next one.
+    const after = openAfterStart.current && data.seq >= openAfterStart.current.seq ? openAfterStart.current : null
+    if (after) linked.set(after.cid, 3)
     const perRegion = ix ? regionConcepts(ix) : null
     const domains = mapSkeleton((ix?.domains ?? []).map((d) => {
       const all = perRegion?.get(d.id) ?? []
@@ -486,8 +494,11 @@ function Frame() {
     engine.current = handle
     handle.setOrb(orbRef.current.orb, orbRef.current.orbText)
     conceptRouteRef.current = (cid) => conceptRoute(ix, topics, cid)
-    const next = openAfterStart.current
-    if (next) { openAfterStart.current = null; void handle.go(conceptRoute(ix, topics, next)) }
+    if (after) {
+      openAfterStart.current = null
+      setConceptNotice({ id: after.cid, text: after.done })
+      void handle.go(conceptRoute(ix, topics, after.cid))
+    }
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
     // The engine does not redraw when its page is already showing, so a click on its own navigation closes the panel here.
@@ -529,12 +540,19 @@ function Frame() {
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'review' ? <ReviewView /> : null
-  const [conceptNotice, setConceptNotice] = useState<{ id: string; text: string } | null>(null)
   const conceptChanged = useCallback((next: string, done: string) => {
-    openAfterStart.current = next
-    setConceptNotice({ id: next, text: done })
-    setReloadData((n) => n + 1)
+    setReloadData((n) => {
+      openAfterStart.current = { cid: next, seq: n + 1, done }
+      return n + 1
+    })
   }, [])
+  // The result line belongs to one visit of the concept page: once it was on screen, leaving the page clears it.
+  const noticeShown = useRef(false)
+  useEffect(() => {
+    if (!conceptNotice) { noticeShown.current = false; return }
+    if (page === 'topic' && conceptId === conceptNotice.id) noticeShown.current = true
+    else if (noticeShown.current) setConceptNotice(null)
+  }, [conceptNotice, page, conceptId])
   // ?go=concept:<id> (global search) names a concept by its store id or its payload id.
   const goRoute = (route: string) => {
     if (!route.startsWith('concept:')) return route

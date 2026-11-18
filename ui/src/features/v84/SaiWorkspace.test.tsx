@@ -718,6 +718,67 @@ describe('concepts live on the star map', () => {
     expect(host.querySelector('[data-testid="v84-concept-done"]')?.textContent).toBe('已加入「招募」。')
     const posts = (fetch as unknown as { mock: { calls: [unknown, RequestInit | undefined][] } }).mock.calls.filter(([u, i]) => String(u).includes('/v1/world/placements') && i?.method === 'POST')
     expect(posts.map(([, i]) => JSON.parse(String(i?.body)))).toEqual([{ knowledge_ref: 'c1', domain_ref: 'd2' }])
+
+    // Leave for the 區域 page and come back: the line was for that visit and does not come back.
+    const crumb = [...host.querySelectorAll<HTMLButtonElement>('#ladder button')].find((b) => b.textContent?.includes('定價') && !b.textContent.includes('模型'))!
+    await act(async () => { crumb.click() })
+    await waitFor(() => !(host.querySelector('#ladder')?.textContent ?? '').includes('定價模型') && host.querySelector('li[data-t="rc_c1"]') !== null)
+    await act(async () => { host.querySelector<HTMLElement>('li[data-t="rc_c1"]')!.click() })
+    await waitFor(() => (host.querySelector('[data-testid="v84-concept-regions"]')?.textContent ?? '').includes('招募'))
+    expect(host.querySelector('[data-testid="v84-concept-done"]')).toBeNull()
+    await done()
+  }, 30_000)
+
+  /** MOCK runtime: c1 in 定價 and seven more concepts in 招募, or with no 區域. The map draws six per 區域, so the last one is not drawn. */
+  function crowdedRoot(others: 'd2' | 'loose') {
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    const extra = Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, kind: 'CONCEPT', status: 'CANDIDATE', title: `其他${i}`, created_at: '2026-11-01T00:00:00Z', payload: {} }))
+    let concepts = [...extra, { id: 'c1', kind: 'CONCEPT', status: 'CANDIDATE', title: '定價模型', created_at: '2026-11-01T00:00:00Z', payload: { id: 'concept.pricing' } }]
+    let placements = [placed('c1', 'd1'), ...(others === 'd2' ? extra.map((c) => placed(c.id, 'd2')) : [])]
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/knowledge/merge')) {
+        const body = JSON.parse(String(init?.body)) as { keep: string; drop: string[] }
+        concepts = concepts.filter((c) => !body.drop.includes(c.id))
+        placements = placements.filter((p) => !body.drop.includes(p.knowledge_ref))
+        return json({ keep: body.keep, drop: body.drop, citation_count: 0 })
+      }
+      if (url.includes('/v1/world/placements/') && init?.method === 'PATCH') {
+        const id = decodeURIComponent(url.split('/v1/world/placements/')[1].split('?')[0])
+        const gone = placements.find((p) => p.id === id)
+        placements = placements.filter((p) => p.id !== id)
+        return json({ ok: true, placement: gone })
+      }
+      if (url.includes('/v1/universe')) return json({ ok: true, totals: {}, growth_enabled: false, candidates: concepts })
+      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [domain('d1', '定價'), domain('d2', '招募')], placements: [...placements], links: [] } })
+      return base(input, init)
+    }))
+  }
+
+  it('a merge into a concept the map does not draw opens the kept concept and says it merged', async () => {
+    vi.stubEnv('DEV', false)
+    crowdedRoot('d2')
+    const { host, waitFor, done } = await mountAt(`/?go=${encodeURIComponent('concept:c1')}`)
+    await waitFor(() => (host.querySelector('[data-testid="v84-concept-regions"]')?.textContent ?? '').includes('定價'))
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="合併到…"]')!.click() })
+    const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('其他6'))!
+    await act(async () => { row.click() })
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="v84-concept-merge-confirm"]')!.click() })
+    await waitFor(() => host.querySelector('[data-testid="v84-concept-done"]')?.textContent === '已併入「其他6」。')
+    expect(host.querySelector('#tdoc h1')?.textContent).toBe('其他6')
+    await done()
+  }, 30_000)
+
+  it('removing the last 區域 of a concept 未歸屬 does not draw opens it and says it is unplaced', async () => {
+    vi.stubEnv('DEV', false)
+    crowdedRoot('loose')
+    const { host, waitFor, done } = await mountAt(`/?go=${encodeURIComponent('concept:c1')}`)
+    await waitFor(() => (host.querySelector('[data-testid="v84-concept-regions"]')?.textContent ?? '').includes('定價'))
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="從「定價」移出"]')!.click() })
+    await waitFor(() => host.querySelector('[data-testid="v84-concept-done"]')?.textContent === '已從「定價」移出。這個概念現在是未歸屬。')
+    expect(host.querySelector('#tdoc h1')?.textContent).toBe('定價模型')
+    expect(host.querySelector('[data-testid="v84-concept-unplaced"]')).not.toBeNull()
     await done()
   }, 30_000)
 

@@ -14,7 +14,7 @@ const cut = (s: string) => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}
 
 /**
  * The actions of one concept on its star-map page: the 區域 it is in (add, remove), merge into another concept, and its highlights.
- * `onChanged` re-reads the map, then opens `next` and shows `done` there. `onHold` keeps the map from restarting while a request runs
+ * `onChanged` re-reads the map, then draws and opens `next` and shows `done` there. `onHold` keeps the map from restarting while a request runs
  * or the dialog is open, because a restart redraws the page and would drop this panel with it. After a request succeeds the panel
  * stays busy until that restart replaces it, so it never shows the success line over the 區域 it read before the change.
  * The success line comes back as `notice` and is drawn here, not as a toast: the restart redraws the workspace root a toast sits in.
@@ -67,9 +67,9 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
     const label = ix.domain.get(domainId)?.label ?? ''
     void run(`add:${domainId}`, 'region', () => runtimeAttachPlacement(cid, domainId), t('concept.added', { region: label }))
   }
-  const remove = (r: { placementId: string; label: string }) => {
+  const remove = (r: { placementIds: string[]; domainId: string; label: string }) => {
     const last = regions.length === 1
-    void run(`remove:${r.placementId}`, 'region', () => runtimeDetachPlacement(r.placementId, 'removed from the region on the star map by the user'),
+    void run(`remove:${r.domainId}`, 'region', () => Promise.all(r.placementIds.map((id) => runtimeDetachPlacement(id, 'removed from the region on the star map by the user'))),
       t(last ? 'concept.removedLast' : 'concept.removed', { region: r.label }))
   }
   const confirmMerge = async () => {
@@ -85,9 +85,9 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
     <section className="sec" data-testid="v84-concept-regions">
       <h3>{t('concept.regions')}</h3>
       {regions.length
-        ? <ul className="v84r-crow">{regions.map((r) => <li key={r.placementId}>
+        ? <ul className="v84r-crow">{regions.map((r) => <li key={r.domainId}>
             <b>{r.label}</b>
-            <Button variant="text" busy={busy === `remove:${r.placementId}`} disabled={busy !== null && busy !== `remove:${r.placementId}`}
+            <Button variant="text" busy={busy === `remove:${r.domainId}`} disabled={busy !== null && busy !== `remove:${r.domainId}`}
               aria-label={t('concept.removeAria', { region: r.label })} onClick={() => remove(r)}>{t('concept.remove')}</Button>
           </li>)}</ul>
         : <p className="why" data-testid="v84-concept-unplaced">{t('concept.unplaced')}</p>}

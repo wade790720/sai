@@ -1,15 +1,17 @@
 import type { Excerpt } from '../../lib/runtimeApi'
 import type { KnowledgeIndex } from '../sai-home/knowledge/model'
 
-/** The 區域 a concept is placed in, each with the placement a 移出 detaches. 未歸屬 is not a 區域 and takes no placement. */
-export function conceptRegions(ix: KnowledgeIndex, cid: string): { placementId: string; domainId: string; label: string }[] {
-  const seen = new Set<string>()
-  return (ix.concept.get(cid)?.placements ?? []).flatMap((p) => {
+/** The 區域 a concept is placed in, each with the placements a 移出 detaches (one concept can have two rows in one 區域). 未歸屬 is not a 區域 and takes no placement. */
+export function conceptRegions(ix: KnowledgeIndex, cid: string): { placementIds: string[]; domainId: string; label: string }[] {
+  const byDomain = new Map<string, { placementIds: string[]; domainId: string; label: string }>()
+  for (const p of ix.concept.get(cid)?.placements ?? []) {
     const d = ix.domain.get(p.domainId)
-    if (!d || d.unplaced || seen.has(d.id)) return []
-    seen.add(d.id)
-    return [{ placementId: p.id, domainId: d.id, label: d.label }]
-  })
+    if (!d || d.unplaced) continue
+    const row = byDomain.get(d.id)
+    if (row) row.placementIds.push(p.id)
+    else byDomain.set(d.id, { placementIds: [p.id], domainId: d.id, label: d.label })
+  }
+  return [...byDomain.values()]
 }
 
 /** The 區域 a concept can be added to: every 區域 it is not in yet. */
