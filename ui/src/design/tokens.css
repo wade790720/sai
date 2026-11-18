@@ -339,7 +339,8 @@
   --v-green: #7cc9a0;
   --v-green-soft: rgba(124, 201, 160, 0.15);
   --v-blue: #86b4ff;
-  --v-on-accent: #ffffff;
+  /* Text on the accent fill. Dark: the pale lavender needs dark text (about 7:1); light keeps white. */
+  --v-on-accent: var(--v-bg);
   /* The shared Switch: the knob, and the track when it is off. */
   --sai-switch-knob: var(--v-t1);
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 22%, transparent);
@@ -416,6 +417,7 @@
   --v-accent: #6b5ce7;
   --v-accent-2: #5a4bd6;
   --v-accent-soft: rgba(107, 92, 231, 0.1);
+  --v-on-accent: #ffffff;
   --v-teal: #1f9e8c;
   --v-teal-soft: rgba(31, 158, 140, 0.09);
   /* Text colours below reach 4.5:1 on every light surface (white, panel, soft tints). */

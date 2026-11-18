@@ -1011,7 +1011,7 @@ describe('organise screen opened while a run is going', () => {
     await click(el.querySelector('[data-testid="v85-reorg-agree"]'))
     await click(el.querySelector('[data-testid="v85-reorg-go"]'))
     expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-state')).toBe('RUNNING')
-    expect(el.querySelector('[data-testid="v85-reorg-joined"]')?.textContent).toBe('這次按下接上了進行中的整理，沒有另外計費。')
+    expect(el.querySelector('[data-testid="v85-reorg-joined"]')?.textContent).toBe('這次按下接上了進行中的整理，不會重複計費。')
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/grants/grant_1/revoke'))).toBe(true)
   })
   it('a press that starts its own run keeps its grant and says nothing about joining', async () => {

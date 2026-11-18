@@ -186,7 +186,7 @@
         "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again."
       },
-      "joined": "This press joined the organize run already in progress; nothing extra is billed.",
+      "joined": "This press joined the organize run already in progress; it is not billed twice.",
       "cancel": "Cancel",
       "progress": "{{done}} of {{total}} batches done",
       "rest": "Organize the remaining sources",
