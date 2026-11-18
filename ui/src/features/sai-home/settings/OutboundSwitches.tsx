@@ -98,18 +98,17 @@ export function OutboundSwitches() {
         disabled={portrait === null || busy !== null}
         onToggle={() => void run('portrait', async () => { setPortrait((await runtimeSetPortraitEnabled(!portrait)).portrait_enabled) })}
       />
-      {/* ADR-073 / ADR-074 / ADR-121: each off by default; turning one off always works, even without a key. */}
-      {(['jev_shadow', 'jev_evidence_formal', 'jev_domain_shadow', 'domain_names'] as (keyof ReflexSwitches)[]).map((name) => (
+      {/* ADR-073 / ADR-121: each off by default; turning one off always works, even without a key. The 區域 name suggestions had no screen left, so their switch is gone. */}
+      {(['jev_shadow', 'jev_evidence_formal', 'jev_domain_shadow'] as (keyof ReflexSwitches)[]).map((name) => (
         <SwitchRow
           key={name}
           label={t(`outbound.reflex_${name}`)}
           lead={t(`outbound.reflex_${name}Lead`)}
-          reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t(name === 'domain_names' ? 'outbound.reflexNoKeyNames' : 'outbound.reflexNoKey')
+          reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t('outbound.reflexNoKey')
             : name === 'jev_evidence_formal' && reflex && !reflex.jev_shadow ? t('outbound.reflexFormalNeedsShadow') : null}
           on={reflex?.[name] ?? false}
-          // domain_names still proposes names without a key; only Jev's pick needs it.
           // Formal evidence sends the same text as the shadow, so it needs the shadow switch on.
-          disabled={!reflex || busy !== null || (!reflex[name] && ((name !== 'domain_names' && !reflex.key_configured)
+          disabled={!reflex || busy !== null || (!reflex[name] && (!reflex.key_configured
             || (name === 'jev_evidence_formal' && !reflex.jev_shadow)))}
           onToggle={() => void run('reflex', async () => { setReflex(await runtimeSetReflexSettings({ [name]: !reflex?.[name] })) })}
         />

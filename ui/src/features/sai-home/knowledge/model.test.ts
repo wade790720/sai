@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Excerpt, KnowledgeCandidate, PersonalWorldGraph } from '../../../lib/runtimeApi'
-import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, isEmptyKnowledge, movePlan, moveTargets, sourceNames, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
-import { CAP, moreId, relatedConcepts, sceneConcept, sceneDomain, sceneUniverse, MORE_DOMAINS } from './scenes'
+import { buildKnowledgeIndex, HIGHLIGHT_LIMIT, sourceNames, UNIVERSE_LIMIT, UNPLACED, type KnowledgeInput } from './model'
 
 const cand = (id: string, kind: string, extra: Partial<KnowledgeCandidate> = {}): KnowledgeCandidate =>
   ({ id, kind, status: 'CANDIDATE', title: id, created_at: '2026-10-01T00:00:00Z', payload: {}, ...extra })
@@ -18,19 +17,16 @@ const placement = (knowledge_ref: string, domain_ref: string, lifecycle = 'CANDI
 const graph = (domains: ReturnType<typeof domain>[], placements: ReturnType<typeof placement>[]) =>
   ({ domains, placements } as unknown as Pick<PersonalWorldGraph, 'domains' | 'placements'>)
 const build = (p: Partial<KnowledgeInput>) => buildKnowledgeIndex({ universe: null, graph: null, highlights: [], unplacedLabel: 'Unplaced', ...p })
-const more = (n: number) => `+${n}`
 
 describe('buildKnowledgeIndex', () => {
-  it('is honestly empty with no data, and draws no domain', () => {
+  it('is honestly empty with no data, and has no domain', () => {
     const ix = build({ universe: { candidates: [] }, graph: graph([], []) })
-    expect(isEmptyKnowledge(ix)).toBe(true)
     expect(ix.domains).toEqual([])
-    expect(sceneUniverse(ix, more).nodes.filter((n) => n.kind !== 'core')).toEqual([])
+    expect(ix.totals.concepts).toBe(0)
   })
 
   it('keeps highlights when there is no Knowledge: all of them are unfiled', () => {
     const ix = build({ highlights: [hl('h1', null), hl('h2', 'concept.gone')] })
-    expect(isEmptyKnowledge(ix)).toBe(true)
     expect(ix.totals.highlights).toBe(2)
     expect(ix.unfiled.map((h) => h.id)).toEqual(['h1', 'h2'])
   })
@@ -102,11 +98,6 @@ describe('buildKnowledgeIndex', () => {
     expect(ix.evidenceOf.has('cl')).toBe(false)
     expect(ix.evidenceOf.get('b')!.map((e) => e.id)).toEqual(['ev2'])
     expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 2, claims: 0, evidence: 1 })
-    const l2 = sceneConcept(ix, 'a', more)
-    expect(l2.nodes.filter((n) => n.kind === 'claim')).toEqual([])
-    expect(l2.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(['b']))
-    expect(l2.nodes.map((n) => n.id)).not.toContain('cl')
-    expect(l2.nodes.map((n) => n.id)).not.toContain('ev')
   })
 
   it('counts highlights per concept and per domain, and the rest as unfiled', () => {
@@ -156,77 +147,13 @@ describe('buildKnowledgeIndex', () => {
     expect(full.capped).toEqual({ knowledge: true, highlights: true })
     expect(build({ universe: { candidates: [concept('a')] } }).capped).toEqual({ knowledge: false, highlights: false })
   })
-
-  it('lists each related concept once and skips self-relations', () => {
-    const ix = build({
-      universe: {
-        candidates: [
-          concept('a'), concept('b'),
-          cand('r1', 'RELATION', { payload: { source_ref: 'a', target_ref: 'b', relation_type: 'SUPPORTS' } }),
-          cand('r2', 'RELATION', { payload: { source_ref: 'b', target_ref: 'a', relation_type: 'RELATED_TO' } }),
-          cand('r3', 'RELATION', { payload: { source_ref: 'a', target_ref: 'concept.a' } }),
-        ],
-      },
-    })
-    expect(relatedConcepts(ix, 'a').map((r) => r.other)).toEqual(['b'])
-    expect(sceneConcept(ix, 'a', more).nodes.filter((n) => n.id === 'b').length).toBe(1)
-  })
 })
 
 describe('aggregation at scale', () => {
-  const many = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => concept(`${prefix}${i}`))
-
-  it('caps drawn concepts at L1 and summarises the rest in one node', () => {
-    const ix = build({ universe: { candidates: many(1000, 'c') }, highlights: Array.from({ length: 1000 }, (_, i) => hl(`h${i}`, `c${i % 1000}`)) })
-    const l1 = sceneDomain(ix, UNPLACED, more)
-    const concepts = l1.nodes.filter((n) => n.kind === 'concept')
-    expect(concepts.length).toBe(CAP.concepts - 1)
-    const rest = l1.nodes.find((n) => n.id === moreId(UNPLACED))!
-    expect(rest.label).toBe(`+${1000 - CAP.concepts + 1}`)
+  it('counts a thousand concepts and their highlights in one group', () => {
+    const many = Array.from({ length: 1000 }, (_, i) => concept(`c${i}`))
+    const ix = build({ universe: { candidates: many }, highlights: Array.from({ length: 1000 }, (_, i) => hl(`h${i}`, `c${i % 1000}`)) })
     expect(ix.counts(UNPLACED)).toMatchObject({ concepts: 1000, highlights: 1000 })
-  })
-
-  it('caps drawn domains at L0', () => {
-    const cs = many(60, 'k')
-    const ds = cs.map((_, i) => domain(`d${i}`, `Domain ${i}`))
-    const ix = build({ universe: { candidates: cs }, graph: graph(ds, cs.map((c, i) => placement(c.id, `d${i}`))) })
-    const l0 = sceneUniverse(ix, more)
-    expect(l0.nodes.filter((n) => n.kind === 'domain').length).toBe(CAP.domains - 1)
-    expect(l0.nodes.find((n) => n.id === MORE_DOMAINS)!.label).toBe(`+${60 - CAP.domains + 1}`)
-  })
-
-  it('caps evidence and sources at L2, and a universe CLAIM row adds no claim', () => {
-    const claims = Array.from({ length: 30 }, (_, i) => cand(`cl${i}`, 'CLAIM', { payload: { statement: `claim ${i}`, sources: [{ cite_id: `s${i}`, url: `https://s${i}.org` }] } }))
-    const evs = Array.from({ length: 20 }, (_, i) => cand(`e${i}`, 'EVIDENCE', {
-      payload: { target_ref: 'a', stance: 'SUPPORTS', summary: `e${i}` }, source_refs: [`src:${i}a`, `src:${i}b`],
-    }))
-    const ix = build({ universe: { candidates: [concept('a'), ...claims, ...evs] } })
-    expect(ix.totals.claims).toBe(0)
-    const l2 = sceneConcept(ix, 'a', more)
-    expect(l2.nodes.filter((n) => n.kind === 'claim')).toEqual([])
-    expect(l2.nodes.filter((n) => n.kind === 'evidence').length).toBe(CAP.evidence)
-    expect(l2.nodes.filter((n) => n.kind === 'source').length).toBe(CAP.sources - 1)
-    expect(l2.nodes.filter((n) => n.kind === 'more').length).toBe(2)
-  })
-})
-
-describe('moving a concept to another domain (KNOWLEDGE-NODE-EDIT)', () => {
-  const ix = build({
-    universe: { candidates: [concept('a'), concept('b'), concept('g')] },
-    graph: graph([domain('d1', 'Pricing'), domain('d2', 'Hiring'), domain('d3', 'Ops')], [placement('a', 'd1'), placement('concept.a', 'd3', 'REJECTED'), placement('a', 'd2')]),
-  })
-
-  it('offers only graph domains the concept is not drawn in', () => {
-    expect(ix.domainOf.get('a')).toBe('d1')
-    expect(moveTargets(ix, 'a').map((d) => d.id).sort()).toEqual(['d2', 'd3'])
-    expect(moveTargets(ix, 'b').map((d) => d.id).sort()).toEqual(['d1', 'd2', 'd3'])
-    expect(moveTargets(ix, 'g').map((d) => d.id).sort()).toEqual(['d1', 'd2', 'd3'])
-  })
-
-  it('attaches to the new domain, then detaches every active placement elsewhere', () => {
-    expect(movePlan(ix, 'a', 'd3')).toEqual({ attach: { knowledgeRef: 'a', domainRef: 'd3' }, detach: ['p.a.d1', 'p.a.d2'] })
-    expect(movePlan(ix, 'a', 'd2').detach).toEqual(['p.a.d1'])
-    expect(movePlan(ix, 'b', 'd1')).toEqual({ attach: { knowledgeRef: 'b', domainRef: 'd1' }, detach: [] })
   })
 })
 

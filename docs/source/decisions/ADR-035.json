@@ -29,6 +29,11 @@
       "on": "2026-11-12",
       "by": "SAI-393 (ADR-126)",
       "change": "Added point 12, the primary region rule, and the consequence that the library and the export read it. Owner decision 4 on SAI-391."
+    },
+    {
+      "on": "2026-11-18",
+      "by": "SAI-470",
+      "change": "Point (11): no screen asks for plain names any more. The knowledge map, which held the suggestions and the rename, is deleted, and the Settings switch with it (Owner 2026-11-17). The route, the setting and a display_name already set stay."
     }
   ]
 }

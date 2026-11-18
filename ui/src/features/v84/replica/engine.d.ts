@@ -5,7 +5,7 @@ import type { TimelineItem } from '../timeline'
 import type { OrbState } from '../orbState'
 
 /** Views drawn over a page with a close button. The conversation and settings are pages, not panels. */
-export type ReplicaPanel = 'knowledge' | 'review'
+export type ReplicaPanel = 'review'
 
 export interface ReplicaConcept {
   label: string
@@ -75,6 +75,8 @@ export interface ReplicaAdapter {
   /** Saves the person's automation level for a domain. A rejected promise puts the old level back. */
   setAutomation(domainId: string, level: DistrictAutomation): Promise<void>
   concept(id: string): ReplicaConcept | undefined
+  /** The concept page drew its action area (`el`) for concept `id`; null for both when the page shows no concept. React draws the actions into it. */
+  mountConcept?(el: HTMLElement | null, id: string | null): void
   /** Opens the conversation page on this thread. */
   openChat(id: string): void
   /** Empties the conversation page for a new conversation. Saves nothing. */

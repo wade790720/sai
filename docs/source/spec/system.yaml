@@ -1,11 +1,15 @@
 system:
   name: Sai
-  version: "0.54"
+  version: "0.55"
   type: Personal Cognitive Operating System
   project_root: "C:\\Users\\Wade_TPE\\Documents\\Sai"
   status: Active
   authority: Wade + Sai Architecture Review
   change_note: >
+    2026-11-18 (SAI-470): version 0.55. One place for concepts: the concept
+    page of the star map adds and removes 區域, merges concepts and lists the
+    highlights. The knowledge map panel is deleted, with its 區域 report and
+    its 區域 rename and name suggestions; ?view=knowledge opens the star map.
     2026-11-16 (SAI-449, ADR-127): version 0.54. One interface: the old V4
     home and /legacy are removed, with the screens only it had (daily plan and
     review, profile, video page, skills, growth, V4 tour). Transcript capture is

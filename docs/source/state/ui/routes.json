@@ -4,7 +4,8 @@
   "/chats",
   "/map",
   "/?view=settings",
-  "/?view=knowledge",
+  "/?view=knowledge (the retired knowledge map: opens the star map)",
+  "/?go=<route> (⌘ K and older links; concept:<id> opens a concept on the star map)",
   "/?thread=<id>",
   "/?highlight=<id>",
   "/?view=docs (dev only)"

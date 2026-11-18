@@ -26,8 +26,6 @@
     "LANGUAGE": "語言"
   },
   "library": {
-    "panes": "知識的畫面",
-    "paneMap": "地圖",
     "paneLibrary": "檔案庫",
     "search": "搜尋標題與全文",
     "failed": "檔案庫載入失敗。",

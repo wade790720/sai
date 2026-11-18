@@ -26,8 +26,6 @@
     "LANGUAGE": "Languages"
   },
   "library": {
-    "panes": "Knowledge panes",
-    "paneMap": "Map",
     "paneLibrary": "Archive",
     "search": "Search titles and text",
     "failed": "The archive could not be loaded.",

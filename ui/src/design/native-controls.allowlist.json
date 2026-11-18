@@ -14,9 +14,6 @@
     { "file": "features/sai-home/highlight/Sticky.tsx", "count": 17, "reason": "not converted yet: 劃重點 (needs its own area PR)" },
     { "file": "features/sai-home/highlight/useChatHighlights.tsx", "count": 2, "reason": "not converted yet: 劃重點 (the margin pins and the floating 劃重點 button)" },
 
-    { "file": "features/sai-home/knowledge/DomainReport.tsx", "count": 14, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
-    { "file": "features/sai-home/knowledge/KnowledgeInspector.tsx", "count": 10, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
-    { "file": "features/sai-home/knowledge/KnowledgeView.tsx", "count": 8, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
 
     { "file": "features/sai-home/onboarding/FirstRun.tsx", "count": 6, "reason": "not converted yet: first run" },
     { "file": "features/sai-home/onboarding/FirstRunContext.tsx", "count": 5, "reason": "not converted yet: first run" },
@@ -54,7 +51,6 @@
     { "file": "features/v84/workspace.css", "count": 2, "reason": "not converted yet: the dev-mode data-volume switch" },
     { "file": "features/sai-home/shell/sai-home-next.css", "count": 31, "reason": "not converted yet: the shell and the dock beside the 星圖 engine" },
     { "file": "features/sai-home/highlight/highlight.css", "count": 20, "reason": "not converted yet: 劃重點 (needs its own area PR)" },
-    { "file": "features/sai-home/knowledge/knowledge.css", "count": 23, "reason": "not converted yet: knowledge map (its functions move to 星圖 and the panel is deleted)" },
     { "file": "features/v84/replica/replica.css", "count": 18, "reason": "kept as the 星圖 engine's own: rules for its navigation and map controls" },
     { "file": "features/docs/docs.css", "count": 9, "reason": "not converted yet: docs page" },
     { "file": "features/docs/reading.css", "count": 6, "reason": "not converted yet: docs page" },

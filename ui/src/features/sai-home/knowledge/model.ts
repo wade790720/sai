@@ -210,19 +210,3 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     capped: { knowledge: (universe?.candidates.length ?? 0) >= UNIVERSE_LIMIT, highlights: highlights.length >= HIGHLIGHT_LIMIT },
   }
 }
-
-/** Nothing recorded yet: no Knowledge object and no Domain. Highlights alone do not fill the map. */
-export const isEmptyKnowledge = (ix: KnowledgeIndex) => ix.totals.concepts + ix.totals.claims + ix.totals.evidence + ix.totals.relations + ix.totals.domains === 0
-
-/** Domains a concept can be moved into: on the graph, not where it is drawn now. Unplaced takes no placement. */
-export const moveTargets = (ix: KnowledgeIndex, cid: string): KDomain[] =>
-  ix.domains.filter((d) => !d.unplaced && d.id !== ix.domainOf.get(cid))
-
-/**
- * A move is two governed actions (WORLD-001D): attach the concept to the new
- * domain first, then detach each placement it has elsewhere. Attach first, so a
- * failed detach leaves the concept in both domains, never in none.
- */
-export function movePlan(ix: KnowledgeIndex, cid: string, to: string): { attach: { knowledgeRef: string; domainRef: string }; detach: string[] } {
-  return { attach: { knowledgeRef: cid, domainRef: to }, detach: (ix.concept.get(cid)?.placements ?? []).filter((p) => p.domainId !== to).map((p) => p.id) }
-}

@@ -105,7 +105,7 @@
   "index": {
     "section": {
       "library": "檔案庫",
-      "panels": "待你確認與知識地圖",
+      "panels": "待你確認",
       "daily": "日常、對話與設定",
       "map": "星圖",
       "tour": "首次使用與導覽"
@@ -122,10 +122,6 @@
       "reorg": {
         "title": "整理提議",
         "desc": "移到區域、開新區域、改名稱，接受了才會動"
-      },
-      "knowledge": {
-        "title": "知識地圖",
-        "desc": "概念、主張、重點與歸檔"
       },
       "settings": {
         "title": "設定",
@@ -548,5 +544,35 @@
       "DISPUTED": "有爭議",
       "UNKNOWN": "不明"
     }
+  },
+  "concept": {
+    "regions": "區域",
+    "unplaced": "未歸屬：這個概念不在任何區域裡。",
+    "remove": "移出",
+    "removeAria": "從「{{region}}」移出",
+    "add": "加入其他區域",
+    "searchRegion": "搜尋區域",
+    "noTarget": "沒有其他區域可以加入。",
+    "added": "已加入「{{region}}」。",
+    "removed": "已從「{{region}}」移出。",
+    "removedLast": "已從「{{region}}」移出。這個概念現在是未歸屬。",
+    "regionFailed": "區域沒有改到。請再試一次。",
+    "merge": "合併",
+    "mergeHint": "選一個概念，把這個概念併進去。",
+    "mergeInto": "合併到…",
+    "searchConcept": "搜尋概念",
+    "noMerge": "沒有其他概念可以合併。",
+    "mergeTitle": "合併概念",
+    "mergeBody": "「{{from}}」會併入「{{to}}」。",
+    "mergeKeep": "留下的是「{{to}}」。「{{from}}」的來源和證據都會併到「{{to}}」。",
+    "mergeConfirm": "合併",
+    "cancel": "取消",
+    "merged": "已併入「{{to}}」。",
+    "mergeFailed": "合併沒有完成。請再試一次。",
+    "highlights": "重點",
+    "highlightsLoading": "正在讀取重點…",
+    "noHighlights": "這個概念還沒有重點。",
+    "noMatch": "沒有符合的項目。",
+    "updating": "正在更新星圖…"
   }
 }
