@@ -157,7 +157,7 @@ def test_hybrid_turns_on_against_sais_own_server_without_a_dashscope_key(tmp_pat
     assert {k: preview[k] for k in ("provider", "models", "egress_host", "self_hosted", "problem")} == {
         "provider": "local_retrieval", "models": [EMBED, RERANK], "egress_host": "127.0.0.1",
         "self_hosted": True, "problem": None}
-    assert _turn(core, ZH_COMPOST)["retrieval"] == {"mode": "lexical", "reason": "no_grant"}
+    assert _turn(core, ZH_COMPOST)["retrieval"].items() >= {"mode": "lexical", "reason": "no_grant"}.items()
     assert own_server == []
 
     _grant(core)
@@ -191,7 +191,7 @@ def test_two_workspaces_on_one_server_never_mix_text_index_or_grant(tmp_path: Pa
     _grant(a)
     assert _turn(a, ZH_COMPOST)["sources"] == ["source.compost"]
     assert b.library_jobs.retrieval_preview()["grant"] is None  # A's consent is not B's
-    assert _turn(b, "Steep green tea")["retrieval"] == {"mode": "lexical", "reason": "no_grant"}
+    assert _turn(b, "Steep green tea")["retrieval"].items() >= {"mode": "lexical", "reason": "no_grant"}.items()
     sent_for_a = len(own_server)
     assert "green tea" not in _sent_texts(own_server).lower()
 

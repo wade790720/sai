@@ -11,7 +11,7 @@ from sai.attachments import reading as file_reading
 from sai.core.identity import SaiIdentity
 from sai.runtime.answer_shape import FOLLOW_UPS_PROMPT
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
-from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
+from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime import excerpts as excerpts_mod
 from sai.runtime import skills as skills_mod
@@ -331,6 +331,8 @@ class ContextAssembler:
         # Set by SaiCore. Only a chat turn's retrieval uses it; every other reader of
         # knowledge_retriever (a Domain report) stays lexical and sends no text.
         self.hybrid_retriever: Optional[Any] = None
+        # Set by SaiCore: request -> {char_budget, ...} for the model expected to answer.
+        self.retrieval_budget: Optional[Any] = None
         # Learned Experience (MVP-004) — separate block, own store; None means
         # "no learning wired in yet" (bare ContextAssembler() stays behavior-
         # identical to pre-MVP-004 for any existing caller).
@@ -585,11 +587,13 @@ class ContextAssembler:
             explicit_ids = list((request.metadata or {}).get("selected_knowledge_ids") or [])
             explicit_refs = list((request.metadata or {}).get("selected_knowledge_refs") or [])
             retriever = self.hybrid_retriever or self.knowledge_retriever
+            budget = self.retrieval_budget(request) if self.retrieval_budget else {"char_budget": DEFAULT_CHAR_BUDGET}
             kn_items = retriever.retrieve(
                 request_text=request.input,
                 workspace_id=self.workspace_id,
                 explicit_ids=explicit_ids,
                 explicit_refs=explicit_refs,
+                char_budget=budget["char_budget"],
             )
             # ADR-071 C1: the rewrite lives here, never in the retriever. Only an
             # empty first pass under the C2 precondition asks for expansion terms.
@@ -603,9 +607,11 @@ class ContextAssembler:
                 if terms:
                     # C4: the terms reach the retriever only — never request.input or the prompt.
                     kn_items = retriever.retrieve(
-                        request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id)
+                        request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id,
+                        char_budget=budget["char_budget"])
                     found_by_rewrite = bool(kn_items)
-            retrieval = getattr(kn_items, "trace", None)
+            retrieval = {**(getattr(kn_items, "trace", None) or {}), **budget,
+                         "chars_used": sum(len(i.title) + len(i.excerpt) for i in kn_items)}
         # RUNTIME-CHAT-002: what the user asked Sai to read comes first and
         # takes [S1]…; retrieved Workspace Knowledge continues the numbering.
         # RUNTIME-CHAT-003B: attached files follow, then Knowledge. Links and

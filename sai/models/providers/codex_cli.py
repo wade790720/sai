@@ -207,8 +207,26 @@ class CodexCliProvider(ModelProvider):
         self._login = None
 
     def list_models(self) -> list[str]:
-        """The models the Codex app offers, in its order. `codex debug models`
-        reads the CLI's model list; it calls no model and spends no plan quota."""
+        """The models the Codex app offers, in its order."""
+        return [str(m["slug"]) for m in self._listed_rows()]
+
+    def context_window(self, model: str) -> Optional[int]:
+        """Input tokens the model takes, as the Codex CLI reports it; None when unknown.
+        "" (the CLI's own default) gets the smallest listed window: any model it picks takes that much."""
+        from sai.models.model_catalog import CatalogError
+
+        try:
+            rows = self._listed_rows()
+        except CatalogError:
+            return None
+        sizes = [int(m["context_window"]) for m in rows
+                 if isinstance(m.get("context_window"), int) and m["context_window"] > 0
+                 and (not model or m["slug"] == model)]
+        return min(sizes) if sizes else None
+
+    def _listed_rows(self) -> list[dict]:
+        """`codex debug models` rows with visibility list. It reads the CLI's model list;
+        it calls no model and spends no plan quota. Raises CatalogError."""
         from sai.models.model_catalog import CatalogError
 
         cmd = self.resolve_command()
@@ -224,7 +242,7 @@ class CodexCliProvider(ModelProvider):
             rows = None
         if not isinstance(rows, list):
             raise CatalogError("BAD_RESPONSE")
-        return [str(m["slug"]) for m in rows if isinstance(m, dict) and m.get("slug") and m.get("visibility") == "list"]
+        return [m for m in rows if isinstance(m, dict) and m.get("slug") and m.get("visibility") == "list"]
 
     def configured(self) -> bool:
         return self.login_state() is LoginState.SIGNED_IN
