@@ -432,8 +432,8 @@
   /* Light theme: a white knob. The off track is darker than in the dark theme, so the white knob has 3:1 against it. */
   --sai-switch-knob: #ffffff;
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 70%, transparent);
-  /* The light accent (32 107 95) is dark enough for text, too dark for a lit switch; the teal keeps 3:1 with the knob. */
-  --sai-switch-on: var(--v-teal);
+  /* The "on" track takes the primary button fill, one brand colour; the white knob on it is 4.87:1. */
+  --sai-switch-on: var(--v-accent);
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
   --v-scrim: rgba(40, 30, 80, 0.16);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(107, 92, 231, 0.07), transparent 62%);
