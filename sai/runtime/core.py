@@ -900,11 +900,13 @@ class SaiCore:
 
     def _retrieval_budget(self, request: SaiRequest) -> dict[str, Any]:
         """The chat retrieval budget for the model expected to answer. The prompt is built before
-        routing, so this is the route the router would pick now; it calls no provider."""
+        routing, so this is the route the router would pick now; it calls no model."""
         name = (request.metadata or {}).get("provider") or ("mock" if self.prefer_mock else None)
         model = None
         if not name:
             pick = getattr(self.router, "active_answer_route", None)
+            # No task_type: the answer call routes by the GENERAL capability order first,
+            # which is the order active_answer_route uses without one ("default" would not be).
             route = (pick() if callable(pick) else None) or {}
             name, model = route.get("provider"), route.get("model")
         provider = (getattr(self.router, "providers", None) or {}).get(name) if name else None

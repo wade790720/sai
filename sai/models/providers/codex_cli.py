@@ -118,6 +118,12 @@ class CodexCliProvider(ModelProvider):
     }
 
     LOGIN_CHECK_TTL_S = 60.0
+    # The window is read in every chat turn's prompt assembly, so it comes from a cache:
+    # the model list changes rarely (same span as the model-list cache), a failed read is
+    # retried after a minute, and a cold read waits a few seconds at most, never the turn.
+    ROWS_CACHE_S = 600.0
+    ROWS_RETRY_S = 60.0
+    WINDOW_TIMEOUT_S = 3.0
 
     def __init__(
         self,
@@ -133,6 +139,7 @@ class CodexCliProvider(ModelProvider):
         self.timeout = timeout
         self._enabled = enabled
         self._login: Optional[tuple[float, LoginState]] = None
+        self._rows: Optional[tuple[float, Optional[list[dict]]]] = None  # (read at, rows or None = failed)
         # The `codex login` process this provider started; it opens the browser itself.
         self._login_proc: Optional[subprocess.Popen] = None
 
@@ -215,16 +222,23 @@ class CodexCliProvider(ModelProvider):
         "" (the CLI's own default) gets the smallest listed window: any model it picks takes that much."""
         from sai.models.model_catalog import CatalogError
 
-        try:
-            rows = self._listed_rows()
-        except CatalogError:
+        hit = self._rows
+        if hit and time.monotonic() - hit[0] < (self.ROWS_CACHE_S if hit[1] is not None else self.ROWS_RETRY_S):
+            rows = hit[1]
+        else:
+            try:
+                rows = self._listed_rows(timeout=self.WINDOW_TIMEOUT_S)
+            except CatalogError:
+                rows = None
+                self._rows = (time.monotonic(), None)
+        if rows is None:
             return None
         sizes = [int(m["context_window"]) for m in rows
                  if isinstance(m.get("context_window"), int) and m["context_window"] > 0
                  and (not model or m["slug"] == model)]
         return min(sizes) if sizes else None
 
-    def _listed_rows(self) -> list[dict]:
+    def _listed_rows(self, timeout: float = 30) -> list[dict]:
         """`codex debug models` rows with visibility list. It reads the CLI's model list;
         it calls no model and spends no plan quota. Raises CatalogError."""
         from sai.models.model_catalog import CatalogError
@@ -233,16 +247,23 @@ class CodexCliProvider(ModelProvider):
         if not cmd:
             raise CatalogError("NOT_FOUND")
         try:
-            proc = subprocess.run(
-                [cmd, "debug", "models"], stdin=subprocess.DEVNULL, capture_output=True,
-                text=True, encoding="utf-8", errors="replace", timeout=30, env=_child_env(),
-            )
-            rows = json.loads(proc.stdout).get("models") if proc.returncode == 0 else None
+            # A file, not a pipe: after a timeout kill on Windows, a pipe is read until every
+            # grandchild (an npm codex.cmd's node) lets go, which would outlast the timeout.
+            with tempfile.TemporaryFile() as out:
+                proc = subprocess.run(
+                    [cmd, "debug", "models"], stdin=subprocess.DEVNULL, stdout=out,
+                    stderr=subprocess.DEVNULL, timeout=timeout, env=_child_env(),
+                )
+                out.seek(0)
+                text = out.read().decode("utf-8", errors="replace")
+            rows = json.loads(text).get("models") if proc.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
             rows = None
         if not isinstance(rows, list):
             raise CatalogError("BAD_RESPONSE")
-        return [m for m in rows if isinstance(m, dict) and m.get("slug") and m.get("visibility") == "list"]
+        listed = [m for m in rows if isinstance(m, dict) and m.get("slug") and m.get("visibility") == "list"]
+        self._rows = (time.monotonic(), listed)
+        return listed
 
     def configured(self) -> bool:
         return self.login_state() is LoginState.SIGNED_IN
