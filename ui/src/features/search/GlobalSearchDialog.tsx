@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { runtimeHighlights, runtimeKnowledgeSearch, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
+import { runtimeHighlights, runtimeKnowledgeSearch, runtimeLibrary, runtimeListThreads, runtimeUniverse, type ConversationThread, type Excerpt, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
 import { DialogShell } from '../../components/layout'
 import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
-type Kind = 'page' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
+type Kind = 'page' | 'region' | 'conversation' | 'highlight' | 'concept' | 'claim' | 'candidate'
 type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
 
 // DEV-DOCS-PORTAL-001: docs pages and headings join the Page group in a dev build only (a static condition).
@@ -37,6 +37,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([])
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [highlights, setHighlights] = useState<Excerpt[]>([])
+  const [regions, setRegions] = useState<{ id: string; name: string }[]>([])
   const [knowledge, setKnowledge] = useState<{ q: string; hits: Hit[] }>({ q: '', hits: [] })
   const [docs, setDocs] = useState<{ hits: Hit[]; hint: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -49,6 +50,8 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     void runtimeUniverse().then((view) => {
       if (mounted) setCandidates(view.candidates.filter((candidate) => candidate.governable !== false && candidate.status !== 'REJECTED'))
     }).catch(() => { /* Offline search still has pages. */ })
+    // The Library's own read, so a region made while the star map waits to redraw is listed, and a removed one is not.
+    void runtimeLibrary().then((tree) => { if (mounted) setRegions(tree.regions.map((g) => g.region)) }).catch(() => { /* same */ })
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
     // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
     void runtimeHighlights({ limit: 200 }).then((list) => { if (mounted) setHighlights(list) }).catch(() => { /* same */ })
@@ -102,6 +105,13 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       kind: 'candidate',
       path: `${HOME_NEXT_PATH}?view=knowledge`,
     }))
+    // By the region's own id: the workspace opens it on the star map, and the map redraws first when it lacks it.
+    const regionHits: Hit[] = regions.map((r) => ({
+      key: `region:${r.id}`,
+      label: r.name,
+      kind: 'region',
+      path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`district:${r.id}`)}`,
+    }))
     const threadHits: Hit[] = threads.map((thread) => ({
       key: `conversation:${thread.id}`,
       label: thread.title,
@@ -115,13 +125,14 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     return [
       ...pages.filter(matches),
       ...(docs?.hits.filter(matches).slice(0, 8) ?? []),
+      ...regionHits.filter(matches).slice(0, 6),
       ...threadHits.filter(matches).slice(0, 6),
       ...highlightHits,
       ...found.filter((hit) => hit.kind === 'concept'),
       ...found.filter((hit) => hit.kind === 'claim'),
       ...candidateHits.filter(matches).slice(0, 6),
     ]
-  }, [trimmed, candidates, threads, highlights, knowledge, docs, i18n.language, t])
+  }, [trimmed, candidates, regions, threads, highlights, knowledge, docs, i18n.language, t])
 
   const openHit = (hit: Hit) => {
     navigate(hit.path)
