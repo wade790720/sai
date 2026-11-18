@@ -544,9 +544,10 @@ describe('real data on every screen', () => {
     expect(row('doc:letter')).toContain('今天')
     expect(row('doc:chats')).toContain('對話')
     expect(row('doc:settings')).toContain('設定')
-    // 待你確認 and the knowledge map left the sidebar; 所有畫面 still opens them.
+    // 待你確認 left the sidebar; 所有畫面 still opens it. The knowledge map is gone: its concept actions live on the concept page.
     expect(row('panel:review')).toContain('待你確認')
-    expect(row('panel:knowledge')).toContain('知識地圖')
+    expect(root.querySelector('#v84indexList [data-v84nav="panel:knowledge"]')).toBeNull()
+    expect(root.querySelector('#v84indexList')?.textContent).not.toContain('知識地圖')
     expect(row('panel:settings')).toBe('')
     expect(root.querySelector('#v84indexList')?.textContent).not.toContain('真資料')
     expect(root.querySelector('#v84index')?.textContent).not.toContain('MOCK')

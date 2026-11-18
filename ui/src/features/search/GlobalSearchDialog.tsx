@@ -76,7 +76,8 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
             key: `${kind}:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
             label: item.title,
             kind,
-            path: `${HOME_NEXT_PATH}?view=knowledge`,
+            // The workspace opens the concept on the star map: its page when drawn, else its 區域.
+            path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`concept:${item.object_id}`)}`,
           }] : []
         }) })
       }).catch(() => { if (current) setKnowledge({ q: trimmed, hits: [] }) })
@@ -87,7 +88,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const hits = useMemo(() => {
     const pages: Hit[] = [
       { key: 'home', label: t('saiShell:nav.home'), kind: 'page', path: '/' },
-      { key: 'knowledge', label: t('saiShell:nav.knowledge'), kind: 'page', path: `${HOME_NEXT_PATH}?view=knowledge` },
       // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
       ...(DEV_MODE ? [{ key: 'docs', label: t('saiShell:nav.docs'), kind: 'page' as const, path: '/docs' }] : []),
     ]
@@ -103,7 +103,8 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       key: `candidate:${candidate.id}`,
       label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
       kind: 'candidate',
-      path: `${HOME_NEXT_PATH}?view=knowledge`,
+      // A candidate waits in 待你確認.
+      path: `${HOME_NEXT_PATH}?go=panel:review`,
     }))
     // By the region's own id: the workspace opens it on the star map, and the map redraws first when it lacks it.
     const regionHits: Hit[] = regions.map((r) => ({

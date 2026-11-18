@@ -19,6 +19,11 @@
       "on": "2026-11-10",
       "by": "SAI-372 (ADR-122)",
       "change": "Point (3): the two providers come from the routing order. The one-time Jev ranking and its cache (model_rank.json) are deleted; preview ranking.method is ROUTING_ORDER. Reports and grants written before keep their stored ranking."
+    },
+    {
+      "on": "2026-11-18",
+      "by": "SAI-470",
+      "change": "The report block on the knowledge map is deleted with the map (Owner 2026-11-17: 區域 reports are not moved). The job kind, the stored reports and the routes stay, with no UI caller."
     }
   ]
 }

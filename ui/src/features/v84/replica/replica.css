@@ -773,3 +773,11 @@
 /* 你 side: one dotted arc per time band, as in the prototype. */
 .v84r .yring{fill:none;stroke:var(--t3);stroke-opacity:.2;stroke-width:1;stroke-dasharray:2 6;vector-effect:non-scaling-stroke;pointer-events:none}
 .v84r .orbl.yl{fill:var(--t3)}
+/* The concept page's actions: the 區域 it is in, merge, and its highlights. */
+.v84r .v84r-crow{list-style:none;margin:0 0 var(--sai-space-12);padding:0}
+.v84r .v84r-crow li{display:flex;justify-content:space-between;align-items:center;gap:var(--sai-space-12);min-height:36px;padding:0 var(--sai-space-4);border-bottom:1px solid var(--line);font-size:var(--sai-fs-13)}
+.v84r .v84r-crow b{font-weight:500}
+.v84r .v84r-chl{list-style:none;margin:0;padding:0}
+.v84r .v84r-chl li{border-bottom:1px solid var(--line);font-size:var(--sai-fs-13);line-height:1.6}
+.v84r .v84r-chlrow{display:flex;justify-content:space-between;gap:var(--sai-space-12);width:100%;text-align:left;padding:var(--sai-space-8) var(--sai-space-4)}
+.v84r .v84r-chl small{flex:none;color:var(--t3)}

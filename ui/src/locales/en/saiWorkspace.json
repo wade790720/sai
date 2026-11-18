@@ -105,7 +105,7 @@
   "index": {
     "section": {
       "library": "Archive",
-      "panels": "Waiting for you and the knowledge map",
+      "panels": "Waiting for you",
       "daily": "Daily use, conversations and settings",
       "map": "Star map",
       "tour": "First use and the tour"
@@ -122,10 +122,6 @@
       "reorg": {
         "title": "Reorganize proposals",
         "desc": "Moves, new regions, and renames. Nothing changes until you accept"
-      },
-      "knowledge": {
-        "title": "Knowledge map",
-        "desc": "Concepts, claims, highlights, and filing"
       },
       "settings": {
         "title": "Settings",
@@ -548,5 +544,35 @@
       "DISPUTED": "disputed",
       "UNKNOWN": "unknown"
     }
+  },
+  "concept": {
+    "regions": "Regions",
+    "unplaced": "Unplaced: this concept is in no region.",
+    "remove": "Remove",
+    "removeAria": "Remove from “{{region}}”",
+    "add": "Add to another region",
+    "searchRegion": "Search regions",
+    "noTarget": "There is no other region to add it to.",
+    "added": "Added to “{{region}}”.",
+    "removed": "Removed from “{{region}}”.",
+    "removedLast": "Removed from “{{region}}”. This concept is now unplaced.",
+    "regionFailed": "The region did not change. Try again.",
+    "merge": "Merge",
+    "mergeHint": "Pick a concept to merge this one into.",
+    "mergeInto": "Merge into…",
+    "searchConcept": "Search concepts",
+    "noMerge": "There is no other concept to merge with.",
+    "mergeTitle": "Merge concepts",
+    "mergeBody": "“{{from}}” merges into “{{to}}”.",
+    "mergeKeep": "“{{to}}” stays. The sources and evidence of “{{from}}” move to “{{to}}”.",
+    "mergeConfirm": "Merge",
+    "cancel": "Cancel",
+    "merged": "Merged into “{{to}}”.",
+    "mergeFailed": "The merge did not finish. Try again.",
+    "highlights": "Highlights",
+    "highlightsLoading": "Loading highlights…",
+    "noHighlights": "This concept has no highlights yet.",
+    "noMatch": "Nothing matches.",
+    "updating": "Updating the star map…"
   }
 }

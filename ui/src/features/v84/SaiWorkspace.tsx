@@ -12,7 +12,6 @@ import { ResearchProvider } from '../home/ResearchPanel'
 import { ChatView } from '../sai-home/chat/ChatView'
 import { HighlightProvider, useHighlights } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
-import { KnowledgeView } from '../sai-home/knowledge/KnowledgeView'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { ReviewView } from '../sai-home/self/ReviewView'
@@ -26,6 +25,8 @@ import { isKnowledge } from '../sai-home/shell/useHomeLive'
 import { openGlobalSearch } from '../search/openGlobalSearch'
 import { aggregateDomainStock, conceptsForStock, type StockGraphNode } from './replica/domainStock'
 import { conceptLinks, regionConcepts } from './replica/conceptLinks'
+import { conceptRoute } from './conceptActions'
+import { ConceptPanel } from './ConceptPanel'
 import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
@@ -43,7 +44,7 @@ import './workspace.css'
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
 const currentLanguage = () => i18n.language
-const PANEL_TITLE: Record<ReplicaPanel, string> = { knowledge: 'index.row.knowledge.title', review: 'nav.pendingReview' }
+const PANEL_TITLE: Record<ReplicaPanel, string> = { review: 'nav.pendingReview' }
 const TOPICS_PER_DOMAIN = 6
 /** The timeline first loads this many local days, today included. */
 const TIMELINE_DAYS = 30
@@ -73,6 +74,8 @@ type Loaded = {
   refs: Map<string, string>
   /** True only when the library answered and holds no source. */
   libraryEmpty: boolean
+  /** A concept's store id and its payload id (concept.<slug>) → its store id. Highlights and search name a concept by either. */
+  canon: Map<string, string>
 }
 
 const dateline = (now: Date) => now.toLocaleDateString(i18n.language, { month: 'long', day: 'numeric', weekday: 'long' })
@@ -169,6 +172,15 @@ function Frame() {
   const [selfHost, setSelfHost] = useState<HTMLElement | null>(null)
   // Links the person rejected here; the universe drops them on its next read.
   const rejectedLinks = useRef(new Set<string>())
+  // The concept page's actions. The engine redraws the page's HTML at will, so React draws into its own node and moves it into each new slot.
+  const [conceptEl] = useState(() => document.createElement('div'))
+  const [conceptId, setConceptId] = useState<string | null>(null)
+  // True while a concept action runs or its dialog is open: a restart then would drop the action with the page.
+  const [conceptHeld, setConceptHeld] = useState(false)
+  // After a concept action the map restarts from the new data and then opens this concept (a merge opens the one kept).
+  const openAfterStart = useRef<string | null>(null)
+  // The route that shows a concept on the map now drawn.
+  const conceptRouteRef = useRef<(cid: string) => string>(() => 'city')
 
   // The orbs show one state, read from the conversation and from what is new. It lives here, not in a panel, so it holds on every page.
   const [seen, setSeen] = useState(readSeen)
@@ -195,7 +207,7 @@ function Frame() {
   // While such a screen shows, the map keeps the data it was started with and restarts once the person leaves it.
   // The first start never waits: before it there is no map, and a panel has no place to show.
   const [started, setStarted] = useState({ data, regionSig })
-  const held = started.data !== null && (panel !== null || (page !== null && REACT_PAGES.has(page)))
+  const held = started.data !== null && (panel !== null || conceptHeld || (page !== null && REACT_PAGES.has(page)))
   // A move to the map, or to a region the map does not have yet, restarts it at once from this data (adapter stale/restart).
   const staleRef = useRef<typeof started | null>(null)
   staleRef.current = started.data === data && started.regionSig === regionSig ? null : { data, regionSig }
@@ -238,6 +250,10 @@ function Frame() {
         refs: refIndex(libSources),
         graphNodes: graph && Array.isArray(graph.knowledge_nodes) ? graph.knowledge_nodes : null,
         libraryEmpty: s.status === 'fulfilled' && libSources.length === 0,
+        canon: new Map((wide?.candidates ?? []).filter((c) => c.kind === 'CONCEPT').flatMap((c) => {
+          const pid = typeof c.payload?.id === 'string' ? c.payload.id : ''
+          return pid ? [[c.id, c.id], [pid, c.id]] as [string, string][] : [[c.id, c.id]] as [string, string][]
+        })),
         pending: universe ? universe.candidates.filter((c) => isKnowledge(c) && c.status === 'PROPOSED').map((c) => ({ id: c.id, title: c.display_title || c.title })) : null,
       })
     })
@@ -372,6 +388,11 @@ function Frame() {
           shelves: conceptShelves(c.sources.map((s) => data.refs.get(s.id)), libRef.current),
         }
       },
+      mountConcept: (el, id) => {
+        if (el && id) el.appendChild(conceptEl)
+        else conceptEl.remove()
+        setConceptId(el && id ? id : null)
+      },
       openChat: (id) => { void actions.current.openThread(id); void engine.current?.go('doc:chats') },
       newChat: () => actions.current.startNewThread(),
       send: (text) => {
@@ -464,6 +485,9 @@ function Frame() {
     root.addEventListener('input', onLetterDraft)
     engine.current = handle
     handle.setOrb(orbRef.current.orb, orbRef.current.orbText)
+    conceptRouteRef.current = (cid) => conceptRoute(ix, topics, cid)
+    const next = openAfterStart.current
+    if (next) { openAfterStart.current = null; void handle.go(conceptRoute(ix, topics, next)) }
     setHost(root.querySelector<HTMLElement>('#v84r-panel'))
 
     // The engine does not redraw when its page is already showing, so a click on its own navigation closes the panel here.
@@ -482,8 +506,9 @@ function Frame() {
       setHost(null)
       setLibHost(null)
       setSelfHost(null)
+      setConceptId(null)
     }
-  }, [started, loadLetter, setFirstRun])
+  }, [started, loadLetter, setFirstRun, conceptEl])
 
   const onPage = page === 'chats' || page === 'settings'
   useEffect(() => {
@@ -503,9 +528,19 @@ function Frame() {
   const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: 0, concepts: [] })), lib.tree, null, '').filter((d) => !d.unplaced).map((d) => d.id))
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
-  const panelBody = panel === 'review' ? <ReviewView />
-    : panel === 'knowledge' ? <KnowledgeView coreState="idle" morphFrom={null} onHome={() => setPanel(null)} onCrumbs={() => undefined} />
-    : null
+  const panelBody = panel === 'review' ? <ReviewView /> : null
+  const [conceptNotice, setConceptNotice] = useState<{ id: string; text: string } | null>(null)
+  const conceptChanged = useCallback((next: string, done: string) => {
+    openAfterStart.current = next
+    setConceptNotice({ id: next, text: done })
+    setReloadData((n) => n + 1)
+  }, [])
+  // ?go=concept:<id> (global search) names a concept by its store id or its payload id.
+  const goRoute = (route: string) => {
+    if (!route.startsWith('concept:')) return route
+    const id = route.slice('concept:'.length)
+    return conceptRouteRef.current(started.data?.canon.get(id) ?? id)
+  }
   const pageBody = page === 'chats' ? <ChatView conv={conv} onComposerFocusChange={() => undefined} />
     : page === 'settings' ? <SettingsView onReplayFirstRun={() => setFirstRun(true)} />
     : null
@@ -525,17 +560,19 @@ function Frame() {
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     {/* host sits in the drawn workspace root; its root, not one read at render, takes the inspector. */}
     <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
-    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onKnowledge={() => setPanel('knowledge')} onGo={(route) => { void engine.current?.go(route) }} />}
+    {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} canon={started.data.canon} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
+    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onGo={(route) => { void engine.current?.go(goRoute(route)) }} />}
     {DEV_MODE && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
 }
 
 /**
- * ?thread=<id>, ?highlight=<id>, ?view=knowledge and ?go=<engine route> (global search, older links) open here once the workspace is drawn.
+ * ?thread=<id>, ?highlight=<id> and ?go=<engine route> (global search, older links) open here once the workspace is drawn.
+ * ?view=knowledge (the retired knowledge map) opens the star map.
  * A ?go= route names a region by its own id, so the engine opens it even after the map redraws from newer data.
  * The parameter is dropped so a reload does not reopen it; the engine's history state and hash stay.
  */
-function DeepLinks({ onThread, onKnowledge, onGo }: { onThread: (id: string) => void; onKnowledge: () => void; onGo: (route: string) => void }) {
+function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
   const { inspect } = useHighlights()
   useEffect(() => {
@@ -553,8 +590,8 @@ function DeepLinks({ onThread, onKnowledge, onGo }: { onThread: (id: string) => 
     history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
     if (thread) onThread(thread)
     if (highlight) inspect(highlight)
-    if (knowledge) onKnowledge()
     if (go) onGo(go)
+    else if (knowledge) onGo('city')
     // Each navigation (a new key) is read once; the callbacks change every render and are left out on purpose.
   }, [key, inspect])
   return null

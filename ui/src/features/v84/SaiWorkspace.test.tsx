@@ -666,3 +666,68 @@ describe('the loading screen before the data arrives', () => {
     host.remove()
   })
 })
+
+describe('concepts live on the star map', () => {
+  const domain = (id: string, label: string) => ({ id, label, lifecycle: 'CANDIDATE', observation_count: 1, explicit_user_named: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
+  const placed = (knowledge_ref: string, domain_ref: string) => ({ id: `p.${knowledge_ref}.${domain_ref}`, knowledge_ref, domain_ref, lifecycle: 'CANDIDATE', observation_count: 1, explicit: false, formation_reason: '', origin_mix: {}, independence_groups: [] })
+  /** MOCK runtime: two 區域, one concept in the first. A POST to /v1/world/placements adds a placement the next graph read returns. */
+  function conceptRoot() {
+    emptyRoot()
+    const base = fetch as unknown as (input: RequestInfo | URL, init?: RequestInit) => Promise<unknown>
+    const placements = [placed('c1', 'd1')]
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/v1/world/placements') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { knowledge_ref: string; domain_ref: string }
+        placements.push(placed(body.knowledge_ref, body.domain_ref))
+        return json({ ok: true, placement: placements[placements.length - 1] })
+      }
+      if (url.includes('/v1/universe')) return json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'c1', kind: 'CONCEPT', status: 'CANDIDATE', title: '定價模型', created_at: '2026-11-01T00:00:00Z', payload: { id: 'concept.pricing' } }] })
+      if (url.includes('/v1/world/graph')) return json({ ok: true, graph: { domains: [domain('d1', '定價'), domain('d2', '招募')], placements: [...placements], links: [] } })
+      return base(input, init)
+    }))
+  }
+  const mountAt = async (url: string) => {
+    history.replaceState(null, '', url)
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+    const waitFor = async (pred: () => boolean) => {
+      for (let i = 0; i < 120 && !pred(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+      expect(pred()).toBe(true)
+    }
+    return { host, waitFor, done: async () => { await act(async () => { root.unmount() }); host.remove() } }
+  }
+  afterEach(() => history.replaceState(null, '', '/'))
+
+  it('a search hit opens the concept page by its payload id, and adding a 區域 there re-reads the map and stays on the concept', async () => {
+    vi.stubEnv('DEV', false)
+    conceptRoot()
+    const { host, waitFor, done } = await mountAt(`/?go=${encodeURIComponent('concept:concept.pricing')}`)
+    const regions = () => host.querySelector('[data-testid="v84-concept-regions"]')?.textContent ?? ''
+    await waitFor(() => regions().includes('定價'))
+    expect(host.querySelector('#tdoc h1')?.textContent).toBe('定價模型')
+    expect(regions()).not.toContain('招募')
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="加入其他區域"]')!.click() })
+    const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('招募'))!
+    await act(async () => { row.click() })
+    await waitFor(() => regions().includes('招募'))
+    expect(host.querySelector('#tdoc h1')?.textContent).toBe('定價模型')
+    expect(host.querySelector('[data-testid="v84-concept-done"]')?.textContent).toBe('已加入「招募」。')
+    const posts = (fetch as unknown as { mock: { calls: [unknown, RequestInit | undefined][] } }).mock.calls.filter(([u, i]) => String(u).includes('/v1/world/placements') && i?.method === 'POST')
+    expect(posts.map(([, i]) => JSON.parse(String(i?.body)))).toEqual([{ knowledge_ref: 'c1', domain_ref: 'd2' }])
+    await done()
+  }, 30_000)
+
+  it('?view=knowledge, the retired knowledge map, opens the star map and no panel', async () => {
+    vi.stubEnv('DEV', false)
+    conceptRoot()
+    const { host, waitFor, done } = await mountAt('/?view=knowledge')
+    await waitFor(() => (host.querySelector('#ladder')?.textContent ?? '').includes('星圖'))
+    expect(host.querySelector('.v84r-panelbar')).toBeNull()
+    expect(location.search).toBe('')
+    await done()
+  }, 30_000)
+})
