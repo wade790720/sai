@@ -20,7 +20,7 @@ import { Tooltip } from '../../../components/Tooltip'
 import {
   RuntimeHttpError, runtimeActivateStaged, runtimeEssence, runtimeEssenceSaved, runtimeLibraryAcceptAll, runtimeLibraryAlias,
   runtimeLibraryAskAgain, runtimeLibraryDecide, runtimeLibraryDelete, runtimeLibraryGrant, runtimeLibraryJob, runtimeLibraryJobCancel, runtimeLibraryJobs,
-  runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
+  runtimeLibraryGrantRevoke, runtimeLibraryJobStart, runtimeLibraryMoveRegion, runtimeLibraryOriginal, runtimeLibraryProposals, runtimeLibraryRefine,
   runtimeLibraryRefineGet, runtimeLibraryRefined, runtimeLibraryRefinedDelete, runtimeLibraryKeepAsIs, runtimeLibraryRename, runtimeLibraryReorgPreview,
   runtimeLibrarySource, runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta,
   type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type RefinedParagraph, type ReorgPreview,
@@ -1268,6 +1268,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<'failed' | 'none' | 'consent' | 'changed' | 'nomodel' | null>(null)
   const [job, setJob] = useState<LibraryJob | null>(null)
+  const [joined, setJoined] = useState(false)
   const [blocked, setBlocked] = useState<Record<string, string>>({})
   const [decided, setDecided] = useState<{ p: LibraryProposal; v: 'accept' | 'reject' }[]>([])
   const proposals = lib.proposals
@@ -1319,10 +1320,16 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
 
   const reorganize = async () => {
     if (!consent || !preview) { setNote('consent'); return }
-    setBusy(true); setNote(null)
+    setBusy(true); setNote(null); setJoined(false)
     try {
       const grant = await runtimeLibraryGrant(preview)
-      setJob(await runtimeLibraryJobStart(grant.id))
+      const started = await runtimeLibraryJobStart(grant.id)
+      // The server hands back a run that already moves (another tab pressed first). That run pays under its own
+      // grant, so this press's grant would only wait to expire: revoke it now.
+      const join = started.grant_id !== grant.id
+      setJoined(join)
+      setJob(started)
+      if (join) await runtimeLibraryGrantRevoke(grant.id).catch((err) => console.warn('organise: revoking the unused grant failed', err))
     } catch (err) {
       if (err instanceof RuntimeHttpError && err.code === 'consent_mismatch') { setNote('changed'); await loadPreview() } else setNote('failed')
     } finally { setBusy(false) }
@@ -1399,6 +1406,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           data-done={progress.done} data-total={progress.total}>
           <span className="lphase"><span className={`ph ${active ? 'run' : 'done'}`}><i />{t('library.job.progress', progress)}</span></span>
           <em>{t(`library.job.state.${job.state}`)}</em>
+          {joined && active && <span data-testid="v85-reorg-joined">{t('library.job.joined')}</span>}
         </div>
       )}
       {job && !active && job.state !== 'SUCCEEDED' && (
