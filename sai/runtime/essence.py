@@ -20,6 +20,7 @@ from sai.jsonl_store import append_jsonl_line
 from sai.runtime.versions import add_version
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.lexical_bridge import tokenize
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 _log = logging.getLogger(__name__)
 
@@ -57,10 +58,14 @@ LANGUAGES = {"zh-TW": "Traditional Chinese as used in Taiwan", "en": "English"}
 
 def language_rule(language: str | None) -> str:
     """One prompt sentence that fixes the language of every text and position."""
-    name = LANGUAGES.get(str(language or "").strip())
+    code = str(language or "").strip()
+    name = LANGUAGES.get(code)
     if name:
-        return f" Write every text and position in {name}, whatever language the sources use."
-    return " Write every text and position in the language of the QUESTION; with no question, in the language most of the catalogue uses."
+        rule = f" Write every text and position in {name}, whatever language the sources use."
+    else:
+        rule = " Write every text and position in the language of the QUESTION; with no question, in the language most of the catalogue uses."
+    # Only a fixed English answer can never be zh-TW; the style rule rides along everywhere else.
+    return rule if code == "en" else f"{rule} {ZH_TW_PROSE_STYLE}"
 
 
 def select_passage(text: str, query: str = "", limit: int = PASSAGE_CHARS) -> str:

@@ -30,6 +30,7 @@ from sai.runtime.self_portrait.schema import (
     locale_of,
     sha,
 )
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 
 def is_settled(item: Any) -> bool:
@@ -295,4 +296,6 @@ Return JSON only:
 
 
 def system_prompt(locale: str) -> str:
-    return PORTRAIT_SYSTEM.format(**LOCALES[locale_of(locale)])
+    locale = locale_of(locale)
+    system = PORTRAIT_SYSTEM.format(**LOCALES[locale])
+    return f"{system}\n{ZH_TW_PROSE_STYLE}" if locale == "zh-TW" else system
