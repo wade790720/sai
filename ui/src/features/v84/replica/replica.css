@@ -19,7 +19,7 @@
 .v84r .nav.on svg{color:var(--t1)}
 .v84r .nav kbd{margin-left:auto;font:var(--sai-fs-11) var(--font);color:var(--t4)}
 .v84r [data-weekly][hidden]{display:none!important}
-.v84r .v84r-newchip{font-style:normal;font-size:var(--sai-fs-11);font-weight:600;letter-spacing:.04em;padding:var(--sai-space-1) var(--sai-space-6);border-radius:var(--sai-radius-pill);background:var(--accent);color:var(--v84r-c2);margin-left:auto}
+.v84r .v84r-newchip{font-style:normal;font-size:var(--sai-fs-11);font-weight:600;letter-spacing:.04em;padding:var(--sai-space-1) var(--sai-space-6);border-radius:var(--sai-radius-pill);background:var(--accent);color:var(--v-on-accent);margin-left:auto}
 .v84r .v84r-newchip+kbd{margin-left:var(--sai-space-6)}
 .v84r .nav.v84r-reveal{animation:v84r-reveal 1.6s cubic-bezier(.2,.9,.3,1.2) 1}
 @keyframes v84r-reveal{0%{opacity:0;transform:scale(.86);box-shadow:0 0 0 0 transparent}35%{opacity:1;transform:scale(1.06);box-shadow:0 0 18px 4px var(--accent)}100%{transform:none;box-shadow:0 0 0 0 transparent}}
@@ -210,7 +210,7 @@
 .v84r .ctx{font-size:var(--sai-fs-12);color:var(--t2);background:var(--surface2);border:1px solid var(--line);border-radius:var(--sai-radius-6);padding:var(--sai-space-2) var(--sai-space-8);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .v84r #cin{all:unset;flex:1;font-size:var(--sai-fs-14);color:var(--t1)}
 .v84r #cin::placeholder{color:var(--t4)}
-.v84r #csend{all:unset;cursor:pointer;width:28px;height:28px;border-radius:var(--sai-radius-6);display:grid;place-items:center;background:var(--accent);color:var(--v84r-c2);font-size:var(--sai-fs-13)}
+.v84r #csend{all:unset;cursor:pointer;width:28px;height:28px;border-radius:var(--sai-radius-6);display:grid;place-items:center;background:var(--accent);color:var(--v-on-accent);font-size:var(--sai-fs-13)}
 .v84r .hint{margin-top:var(--sai-space-6);font-size:var(--sai-fs-11);color:var(--t4)}
 .v84r #zoom{position:absolute;right:336px;bottom:20px;z-index:6;display:grid;gap:var(--sai-space-4)}
 .v84r #zoom button{all:unset;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:var(--sai-radius-6);color:var(--t2);background:var(--surface);font-size:var(--sai-fs-15)}

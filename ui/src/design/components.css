@@ -102,6 +102,11 @@
   color: var(--d-btn-color, var(--color-base-content));
 }
 
+/* A shortcut key inside a primary button reads at full strength; a faded key falls below 4.5:1 on the fill. */
+.d-btn.d-btn-primary kbd {
+  opacity: 1;
+}
+
 /* A selected icon button (aria-pressed) shows the accent, not only daisyUI's slightly darker ground. */
 .d-btn-ghost[aria-pressed='true'] {
   --d-btn-bg: var(--v-accent-soft);
