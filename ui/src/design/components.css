@@ -118,8 +118,9 @@
   color: var(--v-accent-2);
 }
 
-/* Switch: 36x20 with the accent colour. daisyUI draws an outlined track with a coloured knob; Sai's track is filled
-   and the knob has its own token (the text colour in the dark theme, white in the light theme). */
+/* Switch: 36x20. daisyUI draws an outlined track with a coloured knob; Sai's track is filled. Off: the knob has its
+   own token (the text colour in the dark theme, white in the light theme). On: the primary button colours, one brand
+   colour in both themes (dark: dark knob on the lavender, light: white knob on the purple). */
 .d-toggle {
   --d-size: var(--sai-space-20);
   --d-toggle-p: var(--sai-space-2);
@@ -129,7 +130,8 @@
 }
 
 .d-toggle[aria-checked='true'] {
-  background-color: var(--sai-switch-on);
+  background-color: var(--color-primary);
+  color: var(--color-primary-content);
 }
 
 /* The 36x20 switch keeps its look; this invisible layer makes the hit area 44x28. */

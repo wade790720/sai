@@ -341,10 +341,9 @@
   --v-blue: #86b4ff;
   /* Text on the accent fill. Dark: the pale lavender needs dark text (about 7:1); light keeps white. */
   --v-on-accent: var(--v-bg);
-  /* The shared Switch: the knob, and the track when it is off. */
+  /* The shared Switch when it is off: the knob and the track. On, it takes the primary button colours. */
   --sai-switch-knob: var(--v-t1);
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 22%, transparent);
-  --sai-switch-on: var(--sai-accent);
   --v-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   --v-scrim: rgba(2, 4, 6, 0.55);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(120, 128, 170, 0.05), transparent 62%);
@@ -432,8 +431,6 @@
   /* Light theme: a white knob. The off track is darker than in the dark theme, so the white knob has 3:1 against it. */
   --sai-switch-knob: #ffffff;
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 70%, transparent);
-  /* The "on" track takes the primary button fill, one brand colour; the white knob on it is 4.87:1. */
-  --sai-switch-on: var(--v-accent);
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
   --v-scrim: rgba(40, 30, 80, 0.16);
   --v-glow: radial-gradient(1100px 700px at 62% 38%, rgba(107, 92, 231, 0.07), transparent 62%);
