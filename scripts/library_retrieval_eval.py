@@ -41,6 +41,8 @@ def main() -> int:
     parser.add_argument("--env-file", default="",
                         help="dotenv file with DASHSCOPE_API_KEY: measure the cloud engine (qwen) instead of Sai's own server")
     parser.add_argument("--out", default="", help="write the per-question rows to this JSON file")
+    parser.add_argument("--char-budget", type=int, default=0,
+                        help="characters retrieval may put in the prompt (default: DEFAULT_CHAR_BUDGET)")
     args = parser.parse_args()
     root = Path(args.root)
     state = json.loads((root / STATE_FILE).read_text(encoding="utf-8"))
@@ -50,7 +52,7 @@ def main() -> int:
     from sai.models import embedding
     from sai.models.routing import ModelRouter
     from sai.runtime.hybrid_retriever import RELEVANCE_MIN, HybridRetriever
-    from sai.runtime.knowledge_retriever import KnowledgeRetriever
+    from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
     from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
 
     if args.env_file:
@@ -69,6 +71,12 @@ def main() -> int:
                              permit=lambda tokens: None)  # synthetic data in a scratch root
     print("index:", hybrid.build(WS))
 
+    budget = args.char_budget or DEFAULT_CHAR_BUDGET
+    print("char budget:", budget)
+
+    def select(ranked):
+        return lexical.select(ranked, char_budget=budget)
+
     corpus, questions = load()
     eq = equivalents(corpus)
     rows = []
@@ -82,9 +90,10 @@ def main() -> int:
             raise SystemExit(f"{q['id']}: hybrid retrieval did not run: {scored}")
         scored, _pending = scored
         row = {"id": q["id"], "kind": q["kind"], "support": sorted(support), "seconds": seconds,
-               "lexical": [doc_of.get(i.source_id) for i in lexical.select(ranked)],
+               "lexical": [doc_of.get(i.source_id) for i in select(ranked)],
                "scores": [(round(r.score, 3), doc_of.get(r.candidate.source_id), r.semantic_only) for r in scored],
-               "hybrid": {str(f): [doc_of.get(i.source_id) for i in lexical.select([r for r in scored if r.score >= f])]
+               "chars": sum(len(i.title) + len(i.excerpt) for i in select([r for r in scored if r.score >= RELEVANCE_MIN])),
+               "hybrid": {str(f): [doc_of.get(i.source_id) for i in select([r for r in scored if r.score >= f])]
                           for f in FLOORS}}
         rows.append(row)
 
@@ -109,6 +118,8 @@ def main() -> int:
         got = sum(1 for r in some if all(any(d in eq[s] for d in r["hybrid"][str(RELEVANCE_MIN)]) for s in r["support"]))
         was = sum(1 for r in some if all(any(d in eq[s] for d in r["lexical"]) for s in r["support"]))
         print(f"{kind}: every support document in the prompt, lexical {was}/{len(some)}, hybrid {got}/{len(some)}")
+    chars = sorted(r["chars"] for r in rows)
+    print(f"characters in the prompt at RELEVANCE_MIN: mean {sum(chars) / len(chars):.0f}, max {chars[-1]}")
     times = sorted(r["seconds"] for r in rows)
     print(f"retrieval seconds per question: median {times[len(times) // 2]}, max {times[-1]}")
     if args.out:

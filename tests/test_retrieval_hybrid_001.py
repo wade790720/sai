@@ -289,7 +289,7 @@ def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_pat
     response = core.handle(SaiRequest(input="How often to replace running shoes?"))
     summary = core.run_summary(response.run_id)
     assert summary["knowledge_sources_used"] == ["source.shoes"]
-    assert summary["retrieval"] == {"mode": "lexical", "reason": "no_embedding_provider"}
+    assert summary["retrieval"].items() >= {"mode": "lexical", "reason": "no_embedding_provider"}.items()
     assert not list(tmp_path.rglob("vector_index"))
     with pytest.raises(ReorgError):
         core.library_jobs.retrieval_preview()
@@ -308,7 +308,7 @@ def test_a_turn_without_a_grant_answers_and_sends_no_text(tmp_path: Path) -> Non
     embedder = MockEmbedding()
     core = _core(tmp_path, embedder)
     trace, sources = _retrieval_of(core, "我的資料裡，running shoes 多久要換？")
-    assert trace == {"mode": "lexical", "reason": "no_grant"} and sources == ["source.shoes"]
+    assert trace.items() >= {"mode": "lexical", "reason": "no_grant"}.items() and sources == ["source.shoes"]
     assert embedder.sent == []
 
 
@@ -364,7 +364,7 @@ def test_a_provider_the_privacy_setting_does_not_allow_sends_no_text(tmp_path: P
     assert core.library_jobs.retrieval_permit(1) is None
     core.router.config["privacy_preference"]["balanced"]["allow"] = ["mock", "local_openai_compatible", "hermes"]
     trace, _sources_used = _retrieval_of(core, f"我的資料裡，{ZH_COMPOST}")
-    assert trace == {"mode": "lexical", "reason": "provider_not_allowed"}
+    assert trace.items() >= {"mode": "lexical", "reason": "provider_not_allowed"}.items()
     assert embedder.sent == []
 
 

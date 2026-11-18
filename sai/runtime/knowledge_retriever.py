@@ -35,6 +35,10 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 DEFAULT_MAX_OBJECTS = 8
 DEFAULT_MAX_SOURCES = 5
 DEFAULT_CHAR_BUDGET = 1500
+#: Chat retrieval gets 1/50 (2 %) of the answering model's window, counted as characters.
+WINDOW_SHARE = 50
+#: Never above the 8,000 a domain report retrieves, Sai's deepest single-answer read of the library.
+MAX_CHAR_BUDGET = 8000
 _MIN_PHRASE_LEN = 4  # substrings shorter than this are too generic to bonus
 _TRUNCATION_MARKER = "[truncated]"
 _KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
@@ -179,6 +183,16 @@ def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
     if matched >= 2 or (matched and names_it):
         return True
     return matched == 1 and content_count > 0 and 1 / content_count >= _SINGLE_TERM_COVERAGE
+
+
+def char_budget_for(context_window: Optional[int]) -> int:
+    """Chat retrieval characters for a model that takes `context_window` tokens.
+
+    An unknown window keeps 1,500. A small window also keeps 1,500: every model ran on it before.
+    """
+    if not context_window:
+        return DEFAULT_CHAR_BUDGET
+    return max(DEFAULT_CHAR_BUDGET, min(MAX_CHAR_BUDGET, int(context_window) // WINDOW_SHARE))
 
 
 def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:

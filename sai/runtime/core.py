@@ -25,7 +25,7 @@ from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.events import EntityRef, RuntimeEventType
 from sai.runtime.hybrid_retriever import HybridRetriever, retrieval_notice
-from sai.runtime.knowledge_retriever import KnowledgeRetriever
+from sai.runtime.knowledge_retriever import KnowledgeRetriever, char_budget_for
 from sai.runtime.query_rewrite import QueryRewriter
 from sai.runtime import learning, librarian, self_review
 from sai.runtime.growth_service import GrowthService
@@ -519,6 +519,7 @@ class SaiCore:
             self.assembler.hybrid_retriever = self.library_jobs.retrieval = HybridRetriever(
                 self.assembler.knowledge_retriever, embedder=embedding.from_router(self.router),
                 index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit)
+        self.assembler.retrieval_budget = self._retrieval_budget
         self.domain_reports = DomainReports(self, self.library_jobs)
         self.library_jobs.domain_reports = self.domain_reports
         # CORE-SPLIT-001: research, search and consent live in their own module.
@@ -896,6 +897,25 @@ class SaiCore:
     def research_claim_propose(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
         return self.research_service.research_claim_propose(research_run_id, claim_index, wording)
+
+    def _retrieval_budget(self, request: SaiRequest) -> dict[str, Any]:
+        """The chat retrieval budget for the model expected to answer. The prompt is built before
+        routing, so this is the route the router would pick now; it calls no model."""
+        name = (request.metadata or {}).get("provider") or ("mock" if self.prefer_mock else None)
+        model = None
+        if not name:
+            pick = getattr(self.router, "active_answer_route", None)
+            # No task_type: the answer call routes by the GENERAL capability order first,
+            # which is the order active_answer_route uses without one ("default" would not be).
+            route = (pick() if callable(pick) else None) or {}
+            name, model = route.get("provider"), route.get("model")
+        provider = (getattr(self.router, "providers", None) or {}).get(name) if name else None
+        if model is None:
+            model = getattr(provider, "model", None)
+        lookup = getattr(provider, "context_window", None)
+        window = lookup(model or "") if callable(lookup) else None
+        return {"budget_provider": name, "budget_model": model, "context_window": window,
+                "char_budget": char_budget_for(window)}
 
     def _read_now(self, run: SaiRun, request: SaiRequest) -> list:
         """RUNTIME-CHAT-002: fetch the link(s) the user asked Sai to read.

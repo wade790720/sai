@@ -15,7 +15,7 @@ workspace_knowledge_retrieval:
     Concept alias) or the whole request as a phrase, OR a single term that is at least half of
     the question's content words. Not Candidate Recall's MIN_SCORE 2 (it would drop "Kubernetes").
     Explicit selections and the knowledge-seeking fallback are unchanged; limits unchanged
-    (8 objects / 5 sources / 1500 chars). The 0.5 value is unchanged. Since SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001
+    (8 objects / 5 sources; the character limit is chat_budget below). The 0.5 value is unchanged. Since SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001
     (OQ-034.1, Owner 2026-10-22): single-term coverage = matched content tokens / query content tokens, both
     counted AFTER the retriever-local function-token filter (the pre-004R.2 rule counted before it).
     Measured effect (synthetic, 34 queries): only queries made of function tokens alone changed (他們 /
@@ -77,6 +77,18 @@ workspace_knowledge_retrieval:
     (everything retrievable), rank (explicit or lexically relevant, best first) and select (the prompt
     limits); retrieve is rank then select. On a turn where hybrid retrieval ran, the query rewrite below
     does not run.
+  chat_budget: >
+    SAI-444 (Owner 2026-11-13: the window size comes from the model's capability). A chat turn's
+    character limit is 2 % of the expected answering model's window (tokens, counted as characters),
+    at least 1,500 and at most 8,000 (the domain report's library limit). The window comes only from
+    the provider's own report: a provider method context_window(model). Only the ChatGPT subscription
+    has one (the context_window field of `codex debug models`; the CLI default "" takes the smallest
+    listed window). The provider caches the listed rows for 10 minutes (a failed read for 1 minute)
+    and a cold read waits at most 3 seconds, so a turn never waits on the CLI. No window = 1,500. The prompt is built before routing, so the model is the route the
+    router would pick now (an explicit provider hint wins; mock under prefer_mock); a fallback later in
+    the turn keeps that budget. The turn's retrieval record holds budget_provider, budget_model,
+    context_window, char_budget and chars_used. Unchanged: 8 objects, 5 sources, the [truncated] marker,
+    the domain report (12 / 8 / 8,000) and the 12,000 for links and attached files.
   trust: retrieval changes relevance only — authority, verification state, independence groups, workspace scope and catalog rules are untouched
 
 
