@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 from sai.runtime.citations import finalize_citations, strip_internal_syntax
-from sai.runtime.context import ZH_TW_PROSE_STYLE, ContextAssembler
+from sai.runtime.context import ContextAssembler
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 

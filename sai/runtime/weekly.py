@@ -30,6 +30,7 @@ from sai.paths import get_data_dir
 from sai.runtime import daily as daily_mod
 from sai.runtime.daily import DailyError
 from sai.runtime.self_document import split_sentences
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 _log = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ SYSTEM = (
     "You write a short weekly review for one person, in Traditional Chinese (Taiwan), plain and short. "
     "Use only the numbered evidence. Write counts as digits, never as Chinese numerals. Write 2 to 5 sentences. End every sentence with its evidence ids "
     "in square brackets, like [E1][E4]. Never state a fact that is not in the evidence. No advice, no praise."
-)
+) + "\n" + ZH_TW_PROSE_STYLE
 
 
 def _now() -> datetime:

@@ -36,6 +36,7 @@ from sai.paths import get_data_dir
 from sai.runtime.cognition_job import JOB_SUCCEEDED, PHASE_SUCCEEDED
 from sai.runtime.personal_context import PersonalContextCategory, PersonalContextOrigin, PersonalContextProvenance
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 _log = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ SYSTEM = (
     '"insight":{"text":"...","refs":["id"]} 或 null,'
     '"questions":[{"text":"...","refs":["id"]}]}。'
     f"questions 最多 {MAX_QUESTIONS} 個，是真的想問這個人的事；沒有就給空陣列。"
-)
+) + "\n" + ZH_TW_PROSE_STYLE
 
 
 def _now() -> datetime:

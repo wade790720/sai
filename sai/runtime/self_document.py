@@ -29,6 +29,7 @@ from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.personal_context import PersonalContextProvenance
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID
+from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 
 #: The seven sections of the document, in display order (spec §2).
 CATEGORIES = ("PROFILE", "PREFERENCE", "VALUE", "GOAL", "INTEREST", "CONSTRAINT", "LANGUAGE")
@@ -322,7 +323,7 @@ NARRATIVE_SYSTEM = (
     "example 「你在決策前需要時間沉澱。[ctx_0123456789ab]」. Never add a fact that is not in the "
     "items. A source quote describes a type, not the person: use it only to explain an item. "
     "At most 600 characters. No headings, no lists."
-)
+) + "\n" + ZH_TW_PROSE_STYLE
 
 
 def _check_category(category: str) -> str:
