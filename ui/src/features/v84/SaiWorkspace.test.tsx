@@ -6,7 +6,7 @@
  */
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 
@@ -325,6 +325,85 @@ describe('the star map reads the Library regions', () => {
     expect(host.querySelector('#ladder')?.textContent).toContain('乙區')
     expect(host.querySelector('#ladder')?.textContent).not.toContain('丙區')
     expect(location.hash).toBe('#/atlas/dom_yi')
+    await unmount()
+  }, 30_000)
+
+  // ⌘ K is the app-wide search; it reads the regions the Library reads, so a region made while the map waits is listed.
+  async function mountWithSearch() {
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SearchShortcut } = await import('../search/SearchShortcut')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<BrowserRouter><SearchShortcut /><SaiWorkspace /></BrowserRouter>) })
+    const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+    const waitFor = async (pred: () => boolean) => {
+      for (let i = 0; i < 100; i++) { if (pred()) return; await wait(50) }
+      throw new Error(`timed out: ${(document.body.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
+    }
+    const search = async (text: string) => {
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })) })
+      await waitFor(() => !!document.querySelector('.sai-search input'))
+      const input = document.querySelector<HTMLInputElement>('.sai-search input')!
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      await act(async () => { set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
+      await wait(300)
+      return [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')]
+    }
+    const unmount = async () => { await act(async () => { root.unmount() }); host.remove(); history.replaceState(null, '', '/') }
+    return { host, wait, waitFor, search, unmount }
+  }
+
+  it('⌘ K on a Library screen lists a region made while the map waits, and choosing it opens that region', async () => {
+    vi.stubEnv('DEV', false)
+    let sources = [librarySource('a', '檢索筆記甲')]
+    libraryRoot(() => sources)
+    history.replaceState(null, '', '/#/library/shelf/dom_sai')
+    const { host, wait, waitFor, search, unmount } = await mountWithSearch()
+    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲'))
+    await wait(1000)
+
+    sources = [...sources, librarySource('n', '新區域的筆記', { id: 'dom_new', name: '新區域' })]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await wait(500)
+    const rows = await search('新區域')
+    const row = rows.find((b) => b.getAttribute('aria-label') === '區域 · 新區域')
+    expect(row, rows.map((b) => b.getAttribute('aria-label')).join(' | ')).toBeTruthy()
+    // Still on the Library screen: the search did not restart the map.
+    expect(host.textContent).toContain('檢索筆記甲')
+    await act(async () => { row!.click() })
+    await waitFor(() => location.hash === '#/atlas/dom_new' && (host.querySelector('#ladder')?.textContent ?? '').includes('新區域'))
+    expect(location.search).toBe('')
+    await unmount()
+  }, 30_000)
+
+  it('⌘ K drops a region the Library no longer has, and a link to a gone region opens no other region', async () => {
+    vi.stubEnv('DEV', false)
+    const jia = { id: 'dom_jia', name: '甲區' }, yi = { id: 'dom_yi', name: '乙區' }
+    let sources = [librarySource('a', '甲的筆記', jia), librarySource('b', '乙的筆記', yi)]
+    libraryRoot(() => sources)
+    history.replaceState(null, '', '/#/library/shelf/dom_yi')
+    const { host, wait, waitFor, search, unmount } = await mountWithSearch()
+    await waitFor(() => (host.textContent ?? '').includes('乙的筆記'))
+    await wait(1000)
+
+    // ⌘ K opens while 甲 still exists. Then 甲's only source moves to 乙, so 甲 is gone; the held map still has it.
+    const old = await search('區')
+    expect(old.map((b) => b.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['區域 · 甲區', '區域 · 乙區']))
+    sources = [sources[1], librarySource('a', '甲的筆記', yi)]
+    await act(async () => { window.dispatchEvent(new Event('sai:library')) })
+    await wait(500)
+    // The row read before 甲 left lands on the whole map, not on the region now in 甲's place.
+    await act(async () => { old.find((b) => b.getAttribute('aria-label') === '區域 · 甲區')!.click() })
+    await waitFor(() => location.hash.startsWith('#/atlas') && !(host.querySelector('#ladder')?.textContent ?? '').includes('檔案庫'))
+    await wait(500)
+    expect(location.hash).toBe('#/atlas')
+    expect(host.querySelector('#ladder')?.textContent).not.toContain('乙區')
+    expect(host.querySelector('#ladder')?.textContent).not.toContain('甲區')
+    // Opened again, ⌘ K no longer lists 甲.
+    const labels = (await search('區')).map((b) => b.getAttribute('aria-label'))
+    expect(labels).toContain('區域 · 乙區')
+    expect(labels).not.toContain('區域 · 甲區')
     await unmount()
   }, 30_000)
 

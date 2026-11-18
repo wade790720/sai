@@ -525,16 +525,17 @@ function Frame() {
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     {/* host sits in the drawn workspace root; its root, not one read at render, takes the inspector. */}
     <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
-    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onKnowledge={() => setPanel('knowledge')} />}
+    {host && <DeepLinks onThread={(id) => { void openThread(id).then((ok) => { if (ok) openChatPage() }) }} onKnowledge={() => setPanel('knowledge')} onGo={(route) => { void engine.current?.go(route) }} />}
     {DEV_MODE && <DataVolumeSwitch />}
   </ResearchProvider></AttachmentsProvider></HighlightProvider>
 }
 
 /**
- * ?thread=<id>, ?highlight=<id> and ?view=knowledge (global search, older links) open here once the workspace is drawn.
+ * ?thread=<id>, ?highlight=<id>, ?view=knowledge and ?go=<engine route> (global search, older links) open here once the workspace is drawn.
+ * A ?go= route names a region by its own id, so the engine opens it even after the map redraws from newer data.
  * The parameter is dropped so a reload does not reopen it; the engine's history state and hash stay.
  */
-function DeepLinks({ onThread, onKnowledge }: { onThread: (id: string) => void; onKnowledge: () => void }) {
+function DeepLinks({ onThread, onKnowledge, onGo }: { onThread: (id: string) => void; onKnowledge: () => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
   const { inspect } = useHighlights()
   useEffect(() => {
@@ -542,15 +543,18 @@ function DeepLinks({ onThread, onKnowledge }: { onThread: (id: string) => void; 
     const thread = params.get('thread')
     const highlight = params.get('highlight')
     const knowledge = params.get('view') === 'knowledge'
-    if (!thread && !highlight && !knowledge) return
+    const go = params.get('go')
+    if (!thread && !highlight && !knowledge && !go) return
     params.delete('thread')
     params.delete('highlight')
+    params.delete('go')
     if (knowledge) params.delete('view')
     const rest = params.toString()
     history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
     if (thread) onThread(thread)
     if (highlight) inspect(highlight)
     if (knowledge) onKnowledge()
+    if (go) onGo(go)
     // Each navigation (a new key) is read once; the callbacks change every render and are left out on purpose.
   }, [key, inspect])
   return null
