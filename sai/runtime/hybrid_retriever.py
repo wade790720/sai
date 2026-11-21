@@ -9,7 +9,8 @@ The lexical retriever stays as it is and is the fallback: with no embedding
 provider, no Library grant, a provider the privacy setting does not allow, an
 explicit selection, or a provider failure, `retrieve` returns exactly what the
 lexical retriever returns and sends nothing. A failure is quota_exhausted,
-missing_key, timeout, unreachable (no server at the base_url), or provider_error.
+missing_key, timeout, unreachable (no server at the base_url, or it is starting),
+not_installed (Sai's own server cannot run on this computer), or provider_error.
 
 Provider-neutral like the lexical retriever: the embedding provider and the
 grant check are passed in.
@@ -59,7 +60,7 @@ log = logging.getLogger(__name__)
 
 
 #: Reasons a person can act on. Other lexical reasons stay off the chat turn and the library status.
-VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable"})
+VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable", "not_installed"})
 
 _ERROR_REASON = {
     "QUOTA_EXHAUSTED": "quota_exhausted",
@@ -105,7 +106,7 @@ def passage(candidate: Any) -> str:
 
 class HybridRetriever:
     def __init__(self, lexical: KnowledgeRetriever, *, embedder: Any, index_root: Path,
-                 permit: Callable[[int], Optional[str]]) -> None:
+                 permit: Callable[[int], Optional[str]], service: Any = None) -> None:
         self.lexical = lexical
         #: sai.models.embedding.EmbeddingProvider, or None (no provider configured).
         self.embedder = embedder
@@ -114,6 +115,8 @@ class HybridRetriever:
         #: None when the call may go out, else the reason it may not. permit(0) only
         #: asks whether a usable grant exists; it charges nothing.
         self.permit = permit
+        #: sai.runtime.retrieval_service.RetrievalService for Sai's own server on this computer, else None.
+        self.service = service
         self._indexes: dict[str, VectorIndex] = {}
         self._index_lock = threading.Lock()
         self._build_lock = threading.Lock()
@@ -164,6 +167,8 @@ class HybridRetriever:
 
     def fallback_notice(self) -> Optional[str]:
         """Why turns are on words until hybrid retrieval works again, or None."""
+        if self.service is not None and self.service.missing():
+            return "not_installed"
         return self._fallback_reason
 
     def status(self, workspace_id: str = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
@@ -207,6 +212,9 @@ class HybridRetriever:
             log.warning("hybrid retrieval fell back to lexical: %s", exc)
             self._resting_until = time.monotonic() + PROVIDER_REST_SECONDS
             reason = fallback_reason(exc)
+            if self.service is not None and reason in ("unreachable", "provider_error"):
+                # Nothing answers (its starter exited, or it crashed) or it is still loading: start it if needed.
+                reason = self.service.ensure() or reason
             self._fallback_reason = reason if reason in VISIBLE_FALLBACK else None
             return lexical(reason)
         if isinstance(scored, str):

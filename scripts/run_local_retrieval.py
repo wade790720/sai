@@ -62,7 +62,8 @@ def main() -> int:
 
     python = retrieval_service.python_path()
     if python is None:
-        raise SystemExit(f"no Python for the server; set SAI_RETRIEVAL_PYTHON or create {retrieval_service.DEFAULT_PYTHON}")
+        raise SystemExit("no Python for the server. Set SAI_RETRIEVAL_PYTHON in .env.local to a python.exe that has sai/retrieval_server_requirements.txt installed, or create "
+                         f"{retrieval_service.DEFAULT_PYTHON} (desktop/README.md)")
     command = retrieval_service.server_command(engine(), python)
     print("starting:", " ".join(command), flush=True)
     return subprocess.call(command)

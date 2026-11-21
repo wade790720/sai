@@ -127,6 +127,16 @@ describe('用語意找資料', () => {
     expect(q(el, 'on')?.textContent).toContain('已開啟')
   })
 
+  it("when Sai's retrieval service is not installed here, says so and offers no consent that cannot work", async () => {
+    const el = await draw([{ ...offer, fallback: 'not_installed' }], [])
+    const line = q(el, 'fallback')
+    expect(line?.getAttribute('data-reason')).toBe('not_installed')
+    expect(line?.textContent).toContain('這台電腦還沒有安裝 Sai 檢索服務')
+    expect(line?.textContent).not.toContain('重新啟動')
+    expect(q(el, 'agree')).toBeNull()
+    expect(q(el, 'open')).toBeNull()
+  })
+
   it('a hybrid grant with no fallback adds no extra line', async () => {
     const el = await draw([{ ...offer, grant, fallback: null, index: { rows: 673, pending: 0 } }], [])
     expect(q(el, 'fallback')).toBeNull()

@@ -101,7 +101,8 @@ export function RetrievalConsent() {
         </>}
         {grant && <div className="opts"><Button data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</Button></div>}
       </>}
-      {!on && (preview || view === 'missing') && <>
+      {/* Not installed: a consent that can never work is not offered. */}
+      {!on && fallback !== 'not_installed' && (preview || view === 'missing') && <>
         <label className="tg"><Checkbox data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
           onChange={(on) => { setAgree(on); setNote(null) }} /> {t('library.retrieval.agree')}</label>
         <div className="opts"><Button variant="primary" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>

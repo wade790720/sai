@@ -46,14 +46,14 @@ Closing an attached window leaves its runtime running. Closing an owned window r
 
 ## Sai's own retrieval service
 
-Finding archive passages by meaning needs Sai's embed and rerank server. The Python runtime starts it, not the shell. It listens on `127.0.0.1:8091` (`SAI_RETRIEVAL_BASE_URL` moves it) and exits with the runtime. It runs in its own virtualenv, created once in the stable checkout:
+Finding archive passages by meaning needs Sai's embed and rerank server. The Python runtime starts it, not the shell, and only once a person has turned on 「用語意找資料」 (a retrieval grant). It listens on `127.0.0.1:8091` (`SAI_RETRIEVAL_BASE_URL` moves it) and exits with the runtime that started it; another runtime that needs it starts it again. It runs in its own virtualenv, created once in the stable checkout (a manual step: the installer ships no Python):
 
 ```powershell
 python -m venv .venv-retrieval
 .venv-retrieval\Scripts\pip install -r sai/retrieval_server_requirements.txt
 ```
 
-`SAI_RETRIEVAL_PYTHON` in `.env.local` can name another interpreter instead. The first start downloads the two Qwen3 0.6B models, about 2.4 GB, into the Hugging Face cache, never into the repository. Its output is in `<sai_root>/data/logs/retrieval_server.log`. When it is missing or not answering yet, chat turns match words only and say so. Restarting Sai retries, and a stopped download resumes.
+`SAI_RETRIEVAL_PYTHON` in `.env.local` can name another interpreter instead. `python scripts/run_local_retrieval.py` (the server alone, by hand) needs one of the two as well. Without either, the library says the retrieval service is not installed and offers no consent. The first start downloads the two Qwen3 0.6B models, about 2.4 GB, into the Hugging Face cache, never into the repository. Its output is in `<sai_root>/data/logs/retrieval_server.log`. While it is loading or not answering, chat turns match words only and say so; the next turn that needs it starts it again, and a stopped download resumes.
 
 The remote interface has no native shell, filesystem, or IPC permissions. Navigation remains within its exact configured loopback origin. External windows are blocked.
 
