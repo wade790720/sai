@@ -92,7 +92,11 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   }, [step])
 
   return createPortal(
-    <div ref={modalRef} className="sn-set-modal" onKeyDown={(e) => { if (e.key === 'Escape') finish() }}>
+    <div ref={modalRef} className="sn-set-modal" onKeyDown={(e) => {
+      // Keys stay in the dialog: the workspace's window shortcuts (/, ?, Ctrl+K) would open their layers above it.
+      e.stopPropagation()
+      if (e.key === 'Escape') finish()
+    }}>
       <div className="sn-set-first" role="dialog" aria-modal="true" aria-labelledby="sn-set-first-title">
         <div className="sn-set-first__top">
           <b>{t('first.title')}</b>

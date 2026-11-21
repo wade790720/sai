@@ -138,6 +138,27 @@ describe('first run', () => {
     expect(calls.some((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toBe(true)
   })
 
+  it('keeps its keys from the workspace shortcuts on window, and Escape still skips', async () => {
+    stub()
+    const onDone = vi.fn()
+    const el = await draw(onDone)
+    const heard: string[] = []
+    const listen = (e: KeyboardEvent) => heard.push(e.key)
+    window.addEventListener('keydown', listen)
+    try {
+      const button = el.ownerDocument.querySelector<HTMLElement>('.sn-set-modal button')!
+      for (const init of [{ key: '?' }, { key: '/' }, { key: 'k', ctrlKey: true }, { key: 't' }]) {
+        await act(async () => { button.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true })) })
+      }
+      expect(heard).toEqual([])
+      await act(async () => { button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+      expect(heard).toEqual([])
+      expect(onDone).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', listen)
+    }
+  })
+
   it('writes one Personal Context line per answered question, merging multiple choices', async () => {
     stub()
     await draw()
