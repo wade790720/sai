@@ -8,6 +8,10 @@ import {
   type HighlightDraft,
   type HighlightSuggestion,
 } from '../../../lib/runtimeApi'
+import { Button } from '../../../components/Button'
+import { IconButton } from '../../../components/IconButton'
+import { Link } from '../../../components/Link'
+import { Textarea } from '../../../components/Textarea'
 import { useToast } from '../../../components/Toast'
 import { ConceptPicker } from './ConceptPicker'
 import { useHighlights } from './HighlightStore'
@@ -182,16 +186,16 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
         <span className={`s-dot i-${intent.toLowerCase()}`} aria-hidden />
         {t('editor.title')}
         {source && <em>{source}</em>}
-        <button type="button" onClick={onCancel} aria-label={t('editor.cancel')}>×</button>
+        <IconButton label={t('editor.cancel')} className="s-x" onClick={onCancel}>×</IconButton>
       </div>
       <blockquote>{pending.quote}</blockquote>
-      <textarea ref={noteRef} value={note} maxLength={2000} rows={5} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} aria-label={t('editor.note')} />
+      <Textarea ref={noteRef} className="s-field" value={note} maxLength={2000} rows={5} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} aria-label={t('editor.note')} />
       <div className="s-intents" role="radiogroup" aria-label={t('editor.intent')}>
         {INTENTS.map((i) => (
-          <button key={i} type="button" role="radio" aria-checked={intent === i} className={`i-${i.toLowerCase()}${intent === i ? ' on' : ''}`} onClick={() => setIntent(i)}>
+          <Button key={i} role="radio" aria-checked={intent === i} className={`s-intent i-${i.toLowerCase()}`} onClick={() => setIntent(i)}>
             <i aria-hidden />
             {t(`intent.${i}`)}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="s-maps">{t('editor.becomes', { maps: t(`maps.${intent}`) })}</div>
@@ -205,7 +209,7 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
               <span className="v-kind">{l.created_at ? t('links.groundedOn', { date: new Date(l.created_at).toLocaleDateString(i18n.language) }) : t('links.grounded')}</span>
               <p>“{l.quote}”</p>
               {l.note && <span className="v-src">{t('links.youWrote', { note: l.note })}</span>}
-              <button type="button" className="x" aria-label={t('links.remove')} title={t('links.remove')} onClick={() => setDropped((d) => [...d, l.excerpt_id])}>×</button>
+              <IconButton label={t('links.remove')} title={t('links.remove')} className="x" onClick={() => setDropped((d) => [...d, l.excerpt_id])}>×</IconButton>
             </div>
           ))}
         </div>
@@ -218,8 +222,8 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
       {suggested !== null && filing === suggested && <p className="s-why">{t('filing.saiNote')}</p>}
 
       <div className="s-actions">
-        <button type="button" className="ghost" onClick={onCancel}>{t('editor.cancel')}</button>
-        <button type="button" className="primary" onClick={() => void save()} disabled={saving}>{t(saving ? 'editor.saving' : 'editor.save')}</button>
+        <Button variant="text" onClick={onCancel}>{t('editor.cancel')}</Button>
+        <Button variant="primary" onClick={() => void save()} disabled={saving}>{t(saving ? 'editor.saving' : 'editor.save')}</Button>
       </div>
     </div>
   )
@@ -241,7 +245,7 @@ export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }:
       {ex.note ? <p className="s-note">{ex.note}</p> : <p className="s-note empty">{t('peek.noNote')}</p>}
       <p className="s-filed">{ex.filing.concept_ref ? t('peek.filed', { label: ex.filing.label || t('filing.unknown') }) : t('filing.unfiled')}</p>
       <div className="s-actions">
-        <button type="button" className="primary" onClick={onOpen}>{t('peek.open')}</button>
+        <Button variant="primary" onClick={onOpen}>{t('peek.open')}</Button>
       </div>
     </div>
   )
@@ -322,8 +326,8 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
   // A video highlight opens on YouTube at its second; Sai has no video page.
   const external = src?.kind === 'web' ? textFragmentUrl(src.url, src.exact) : src?.kind === 'video' ? youtubeWatchUrl(src.videoId, src.t) : null
   const open = canOpen && !deleted && src && (external
-    ? <a className="primary" href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</a>
-    : <button type="button" className="primary" onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</button>)
+    ? <Link href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</Link>
+    : <Link onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</Link>)
 
   return (
     <>
@@ -331,7 +335,7 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
         <span className={`s-dot i-${ex.intent.toLowerCase()}`} aria-hidden />
         {t('inspector.kind')}
         <em>{new Date(ex.created_at).toLocaleDateString(i18n.language)}</em>
-        <button type="button" className="s-close" onClick={onClose} aria-label={t('inspector.close')}>×</button>
+        <IconButton label={t('inspector.close')} className="s-x s-close" onClick={onClose}>×</IconButton>
       </div>
       {/* In the panel a web highlight opens as its card: the quote with the words around it on the page. */}
       <blockquote>
@@ -345,12 +349,12 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
       </div>
       <label className="s-sec">
         <span>{t('inspector.note')}</span>
-        <textarea value={note} maxLength={2000} rows={5} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} />
+        <Textarea className="s-field" value={note} maxLength={2000} rows={5} onChange={(e) => setNote(e.target.value)} placeholder={t('editor.notePlaceholder')} />
       </label>
       {note.trim() !== ex.note && (
         <div className="s-actions">
-          <button type="button" className="ghost" onClick={() => setNote(ex.note)}>{t('editor.cancel')}</button>
-          <button type="button" className="primary" disabled={busy} onClick={() => void run(() => patch(ex, { note: note.trim() }))}>{t('inspector.saveNote')}</button>
+          <Button variant="text" onClick={() => setNote(ex.note)}>{t('editor.cancel')}</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void run(() => patch(ex, { note: note.trim() }))}>{t('inspector.saveNote')}</Button>
         </div>
       )}
 
@@ -379,8 +383,8 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
             return (
               <div key={l.excerpt_id} className="v-grounded small">
                 <span className="v-kind">{t('links.linked')}</span>
-                <button type="button" className="link" onClick={() => inspect(l.excerpt_id)}>“{quote ?? t('links.unknown')}”</button>
-                <button type="button" className="x" disabled={busy} aria-label={t('links.remove')} title={t('links.remove')} onClick={() => void run(() => patch(ex, { remove_link: l.excerpt_id }))}>×</button>
+                <Link variant="plain" className="v-link" onClick={() => inspect(l.excerpt_id)}>“{quote ?? t('links.unknown')}”</Link>
+                <IconButton label={t('links.remove')} title={t('links.remove')} className="x" disabled={busy} onClick={() => void run(() => patch(ex, { remove_link: l.excerpt_id }))}>×</IconButton>
               </div>
             )
           })}
@@ -391,12 +395,12 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
         {confirmDelete ? (
           <>
             <span>{t('inspector.deleteAsk')}</span>
-            <button type="button" className="ghost" onClick={() => setConfirmDelete(false)}>{t('editor.cancel')}</button>
-            <button type="button" className="danger" disabled={busy} onClick={() => void run(() => remove(ex))}>{t('inspector.delete')}</button>
+            <Button variant="text" onClick={() => setConfirmDelete(false)}>{t('editor.cancel')}</Button>
+            <Button variant="danger" disabled={busy} onClick={() => void run(() => remove(ex))}>{t('inspector.delete')}</Button>
           </>
         ) : (
           <>
-            <button type="button" className="ghost" onClick={() => setConfirmDelete(true)}>{t('inspector.deleteHighlight')}</button>
+            <Button variant="text" onClick={() => setConfirmDelete(true)}>{t('inspector.deleteHighlight')}</Button>
             {open}
           </>
         )}

@@ -1,5 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
+import { Input } from '../../../components/Input'
 import { runtimeCreateConcept } from '../../../lib/runtimeApi'
 import { useHighlights } from './HighlightStore'
 import { pickerRows, type ConceptOption, type PickRow } from './model'
@@ -79,17 +81,17 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
       className="sn-hl-pick"
       onBlur={(e) => { if (open && !wrap.current?.contains(e.relatedTarget as Node)) close(false) }}
     >
-      <button ref={trigger} type="button" className="p-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close(false) : setOpen(true))}>
+      <Button ref={trigger} className="p-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close(false) : setOpen(true))}>
         <span className="p-value">{known ? known.label : value ? t('filing.unknown') : t('filing.unfiledLater')}</span>
         {value && value === suggestion?.id && <span className="p-sai">{t('filing.saiTag')}</span>}
         {guess(known)}
         <span className="p-caret" aria-hidden>▾</span>
-      </button>
+      </Button>
       {open && (
         <div className="p-panel">
-          <input
+          <Input
             autoFocus
-            type="text"
+            className="p-search"
             role="combobox"
             aria-expanded
             aria-controls={`${id}-list`}
@@ -134,9 +136,9 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
                       onClick={() => { if (naming !== row.key) pick(row) }}
                     >
                       {naming === row.key ? (
-                        <input
+                        <Input
                           autoFocus
-                          type="text"
+                          className="p-name"
                           maxLength={120}
                           value={name}
                           disabled={busy}

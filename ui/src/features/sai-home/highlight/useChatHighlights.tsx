@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { StreamMessage } from '../../home/types'
 import type { ChatAnchor, Excerpt } from '../../../lib/runtimeApi'
+import { Button } from '../../../components/Button'
+import { IconButton } from '../../../components/IconButton'
 import { followElement, followRange, locateQuote, quoteHash, quoteText, rangeFor, textOffset } from './anchor'
 import { MARK, paint, paintMarks, type HlName } from './paint'
 import { useHighlights } from './HighlightStore'
@@ -201,11 +203,10 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     return (
       <div className="sn-hl-pins">
         {list.map((ex) => (
-          <button
+          <IconButton
             key={ex.id}
-            type="button"
             className={`pin i-${ex.intent.toLowerCase()}`}
-            aria-label={t('pin.label', { quote: ex.quote.slice(0, 60) })}
+            label={t('pin.label', { quote: ex.quote.slice(0, 60) })}
             onMouseEnter={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect(), elementAnchor(ev.currentTarget))}
             onMouseLeave={dropPeek}
             onFocus={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect(), elementAnchor(ev.currentTarget))}
@@ -214,7 +215,9 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
               setPeek(null)
               view({ id: ex.id, rect: ev.currentTarget.getBoundingClientRect(), live: elementAnchor(ev.currentTarget) })
             }}
-          />
+          >
+            <span className="pin-mark" aria-hidden />
+          </IconButton>
         ))}
       </div>
     )
@@ -227,8 +230,8 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const inner = (
     <>
       {pending && !editing && (
-        <button
-          type="button"
+        <Button
+          variant="primary"
           className="sn-hl-btn"
           style={placeNear(pending.rect, 132)}
           disabled={tooLong}
@@ -237,7 +240,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
         >
           <span className="pen" aria-hidden />
           {tooLong ? t('button.tooLong') : t('button.highlight')}
-        </button>
+        </Button>
       )}
       {pending && editing && threadId && (
         <StickyEditor
