@@ -647,6 +647,29 @@ describe('check buttons, progress and the kept result', () => {
     expect(alerts).toEqual(['這次檢查在第 2／3 次呼叫失敗，停在那裡。前面的結果已經寫入。'])
   })
 
+  it('a running check has a 取消 button: the runtime stops it and the kept result says how many calls were asked', async () => {
+    const calls: Call[] = []
+    const cancelled = record({ cancelled: true, calls: 1, planned_calls: 3 })
+    stub(calls, { claims: [claim({})], running: job({ done: 1, total: 3 }), status: job({ state: 'cancelled', done: 1, total: 3, check: cancelled }), last: { support: cancelled } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const stop = el.querySelector<HTMLButtonElement>('[data-testid="v85-support-box"] [data-testid="v85-support-stop"]')
+    expect(stop?.textContent).toBe('取消')
+    await click(stop)
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual([expect.stringContaining('/v1/claims/support-check/jobs/j1/cancel')])
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-support-cancelled"]')?.textContent).toBe('這次檢查已取消：問了 1／3 次，結果已經寫入。其餘沒有送出。')
+    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 段：支持 1。')
+    expect(el.querySelector('[data-testid="v85-support-box"] [role="alert"]')).toBeNull()
+  })
+
+  it('a cancel answered 404 (the runtime forgot the job) clears the progress and does not say the check still runs', async () => {
+    stub([], { claims: [claim({})], running: job({ done: 1, total: 3 }), statusCode: 404 })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click(el.querySelector('[data-testid="v85-support-box"] [data-testid="v85-support-stop"]'))
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-support-box"] [role="alert"]')).toBeNull()
+  })
+
   it('a check that failed on its first call says the labels stay as they were', async () => {
     stub([], { claims: [claim({})], last: { support: record({ error: 'provider_error', calls: 1, planned_calls: 2, asked: 0, labelled: 0, results: [] }) } })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)

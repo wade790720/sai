@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
-  RuntimeHttpError, runtimeClaimAct, runtimeClaimCheckJob, runtimeClaimCheckState, runtimeClaimVersions, runtimeLibraryClaims, runtimeRegionClaims, runtimeStartClaimCheck, runtimeSummaryVersions,
+  RuntimeHttpError, runtimeCancelClaimCheck, runtimeClaimAct, runtimeClaimCheckJob, runtimeClaimCheckState, runtimeClaimVersions, runtimeLibraryClaims, runtimeRegionClaims, runtimeStartClaimCheck, runtimeSummaryVersions,
   type ClaimAction, type ClaimCheckJob, type ClaimCheckKind, type ClaimCheckOutcome, type ClaimCheckRecord, type ClaimCheckState, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity,
   type ClaimStatus, type SummaryVersion, type TopicClaim,
 } from '../../../lib/runtimeApi'
@@ -276,7 +276,8 @@ function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKin
       <p className="why" data-testid={`${id}-last`}>{rec.asked
         ? t('library.check.last', { when: when(rec.at), count: rec.asked, unit, list })
         : t('library.check.lastNone', { when: when(rec.at), unit })}</p>
-      {kind === 'contradiction' && !rec.error && !rec.results.some((r) => r.outcome === 'opposite') &&
+      {rec.cancelled && <p className="why" data-testid={`${id}-cancelled`}>{t('library.check.cancelled', { n: rec.calls, total: rec.planned_calls })}</p>}
+      {kind === 'contradiction' && !rec.error && !rec.cancelled && !rec.results.some((r) => r.outcome === 'opposite') &&
         <p className="why" data-testid={`${id}-none-found`}>{t('library.check.contradiction.noneFound')}</p>}
       {rec.error && <p className="lerr" role="alert">{rec.asked
         ? t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })
@@ -303,6 +304,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [job, setJob] = useState<ClaimCheckJob | null>(null)
+  const [stopping, setStopping] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(() => {
     setAgree(false)
@@ -345,6 +347,19 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     }
   }
 
+  const stop = async (jobId: string) => {
+    setStopping(jobId)
+    try {
+      const next = await runtimeCancelClaimCheck(jobId, kind)
+      setJob(next)
+      if (next.state !== 'running') { onChecked(); load() }  // it ended before the cancel: nothing left to poll
+    } catch (err) {
+      setStopping(null)
+      if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() }  // the job is gone: nothing runs
+      else setError('cancelFailed')
+    }
+  }
+
   const shown = state?.preview
   const running = job?.state === 'running' ? job : null
   const nothing = shown?.error === 'nothing_to_check'
@@ -362,6 +377,11 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       {running && <div className="lprog" data-testid={`${id}-progress`} role="status">
         <progress max={Math.max(running.total, 1)} value={running.done} />
         <span>{t('library.check.progress', { n: Math.min(running.done + 1, running.total), total: running.total, seconds: running.elapsed_s })}</span>
+      </div>}
+      {running && <div className="opts">
+        <Button variant="text" data-testid={`${id}-stop`} disabled={stopping === running.id} onClick={() => void stop(running.id)}>
+          {stopping === running.id ? t('library.check.stopping') : t('library.cancel')}
+        </Button>
       </div>}
       {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
       {!running && last && <CheckResult rec={last} kind={kind} />}

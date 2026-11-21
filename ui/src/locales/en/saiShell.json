@@ -631,7 +631,8 @@
         "model_failed": "The model did not answer, so the labels stay as they were. Try again later.",
         "consent_mismatch": "The content changed after the preview. I refreshed the preview. Please look again.",
         "failed": "The check did not finish. Try again.",
-        "check_running": "This check is already running. Showing its progress instead."
+        "check_running": "This check is already running. Showing its progress instead.",
+        "cancelFailed": "The check was not cancelled. It is still running; try again."
       },
       "preparing": "Preparing the preview…",
       "previewFailed": "Could not load the preview. Check that Sai is running.",
@@ -647,6 +648,8 @@
       "last": "Last check: {{when}}. Asked {{count}} {{unit}}: {{list}}.",
       "lastNone": "Last check: {{when}}. Nothing was asked.",
       "stopped": "This check failed at call {{n}} of {{total}} and stopped there. Results before it are saved.",
+      "stopping": "Cancelling…",
+      "cancelled": "This check was cancelled after {{n}} of {{total}} calls. Their results are saved; the rest were not sent.",
       "jumpHint": "Click a row to scroll to its claim.",
       "outcomeN": "{{label}} {{count}}",
       "outcome": {
