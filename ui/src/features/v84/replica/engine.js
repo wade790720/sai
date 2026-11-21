@@ -1046,10 +1046,11 @@ function v84RenderNav(){
  $('#v84back').disabled=V84.index<=0;
  $('#v84forward').disabled=V84.index<0||V84.index>=V84.items.length-1;
  const rec=V84.recent.filter(x=>!v84Match(x,s)).slice(0,3);
- $('#v84recent').innerHTML=rec.length?rec.map((r,i)=>`<button class="v84recent" data-recent="${i}" title="${esc(v84RouteLabel(r))}">${iconOf(r.kind==='doc'?'doc:'+r.doc:r.kind)}${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
+ $('#v84recent').dataset.syncPending='false';
+ $('#v84recent').innerHTML=rec.length?rec.map(r=>`<button class="v84recent" data-recent="${esc(JSON.stringify(r))}" title="${esc(v84RouteLabel(r))}">${iconOf(r.kind==='doc'?'doc:'+r.doc:r.kind)}${esc(v84RouteLabel(r))}</button>`).join(''):`<div class="v84recent" style="cursor:default">${T('crumb.startHere')}</div>`;
  if($('#v84index').classList.contains('on'))v84DrawIndex();
 }
-function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);V84.queue=setTimeout(()=>{if(__dead)return;if(busy){v84QueueSync();return}v84Commit()},280)}
+function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);$('#v84recent').dataset.syncPending='true';V84.queue=setTimeout(()=>{V84.queue=null;if(__dead)return;if(busy){v84QueueSync();return}v84Commit()},280)}
 function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapshot();const old=V84.items[V84.index];
  if(v84Match(s,old)){v84RenderNav();return}
  V84.items=V84.items.slice(0,V84.index+1);V84.items.push(s);V84.index=V84.items.length-1;
@@ -1059,8 +1060,8 @@ function v84Commit(){if(!V84.ready||V84.restoring||busy)return;const s=v84Snapsh
 }
 async function v84WaitIdle(){let x=0;while(busy&&x++<70)await sleep(30)}
 /* A map drawn from older data (it waited while a React screen showed) is drawn again from the new data, opened at the page asked for. */
-function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);v84Commit();try{history.pushState(null,'',v84Url(s))}catch(e){}ADAPT.restart();return true}
-async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);v84CloseIndex();toggleHelp(false);closePal();
+function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();try{history.pushState(null,'',v84Url(s))}catch(e){}ADAPT.restart();return true}
+async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);closePal();
  try{
   await v84WaitIdle();
   if(__dead)return;
@@ -1119,7 +1120,10 @@ $('#ladder').addEventListener('click',e=>{const c=e.target.closest('[data-v84rou
 $('#v84back').onclick=v84Back;$('#v84forward').onclick=v84Forward;
 $('#v84indexOpen').onclick=()=>v84OpenIndex();$('#v84close').onclick=v84CloseIndex;
 $('#v84index').addEventListener('click',e=>{if(e.target.closest('[data-v84close]')){v84CloseIndex();return}const t=e.target.closest('[data-v84nav]');if(t)v84Go(t.dataset.v84nav)});
-$('#v84recent').addEventListener('click',e=>{const t=e.target.closest('[data-recent]');if(t)v84Restore(V84.recent[+t.dataset.recent]).then(v84QueueSync)});
+$('#v84recent').addEventListener('click',e=>{const t=e.target.closest('[data-recent]');if(t)v84Restore(JSON.parse(t.dataset.recent)).then(v84QueueSync)});
+/* A page shown less than the sync delay before the next click or key is still a visit: commit it before any handler changes the page. */
+/* Enter or Space on a button flushes on the click it becomes: flushing on the key would redraw 最近造訪 and drop the focused button. */
+const v84Flush=e=>{if(busy||!V84.queue||e.type==='keydown'&&(e.key==='Enter'||e.key===' ')&&e.target.closest?.('button'))return;clearTimeout(V84.queue);V84.queue=null;v84Commit()};__on(window,'click',v84Flush,true);__on(window,'keydown',v84Flush,true);
 __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains('on')){e.stopImmediatePropagation();e.preventDefault();v84CloseIndex();return}
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}

@@ -320,10 +320,61 @@ describe('sidebar pages', () => {
     await open('doc:chats')
     await open('doc:settings')
     expect(icon('#v84recent .v84recent')).toBe(icon('#bChats'))
+    // A click right after the star map has opened still records the star map in 最近造訪.
+    await handle?.go('city')
+    mapRoot.querySelector<HTMLElement>('#bSelf')?.click()
+    const recent = () => [...mapRoot.querySelectorAll('#v84recent .v84recent')].map((b) => b.textContent)
+    await until(() => recent()[0] === '星圖')
+    expect(recent()).toEqual(['星圖', '設定', '對話'])
     mapRoot.querySelector<HTMLElement>('#v84indexOpen')?.click()
     for (const [route, button] of [['doc:letter', '#bToday'], ['doc:chats', '#bChats'], ['doc:lib', '#bLib'], ['doc:self', '#bSelf'], ['city', '#bMap'], ['doc:settings', '#bSettings']]) {
       expect(icon(`#v84indexList [data-v84nav="${route}"]`), route).toBe(icon(button))
     }
+  }, 30_000)
+
+  const recentButtons = () => [...mapRoot.querySelectorAll<HTMLElement>('#v84recent button.v84recent')]
+  const routeOf: Record<string, string> = { 今天: 'doc:letter', 對話: 'doc:chats', 關於你: 'doc:self', 設定: 'doc:settings', 星圖: 'city' }
+
+  it('a 最近造訪 button clicked within the sync delay opens the page it names', async () => {
+    await open('doc:chats')
+    await open('doc:settings')
+    mapRoot.querySelector<HTMLElement>('#bSelf')?.click()
+    await until(() => here() === 'doc:self')
+    const b = recentButtons()[0]
+    const label = b.textContent ?? ''
+    b.click()
+    await until(() => here() === routeOf[label])
+    expect(here()).toBe(routeOf[label])
+  }, 30_000)
+
+  it('Enter on a focused 最近造訪 button within the sync delay opens the page it names', async () => {
+    await open('doc:chats')
+    await open('doc:settings')
+    mapRoot.querySelector<HTMLElement>('#bSelf')?.click()
+    await until(() => here() === 'doc:self')
+    const b = recentButtons()[0]
+    const label = b.textContent ?? ''
+    b.focus()
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    // A browser turns Enter into a click on the element that still has focus.
+    ;(document.activeElement as HTMLElement).click()
+    await until(() => here() === routeOf[label])
+    expect(here()).toBe(routeOf[label])
+  }, 30_000)
+
+  it('after ←, the current page is in the history, and the second 最近造訪 button opens the page it names (SAI-495)', async () => {
+    await open('doc:chats')
+    await open('doc:settings')
+    await open('doc:self')
+    await settle()
+    mapRoot.querySelector<HTMLElement>('#v84back')?.click()
+    await until(() => here() === 'doc:settings')
+    await settle()
+    const b = recentButtons()[1]
+    const label = b.textContent ?? ''
+    b.click()
+    await until(() => here() === routeOf[label])
+    expect(here()).toBe(routeOf[label])
   }, 30_000)
 })
 
