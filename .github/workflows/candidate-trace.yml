@@ -3,6 +3,25 @@ name: Sai candidate trace checks
 on:
   pull_request:
     branches: [main]
+    # Only the inputs of validate_docs and the six tests below, so ui/ and docs/atlas/ PRs skip this paid
+    # Windows job. The records almost every PR appends (LOG, BRIEF, state parts, ROADMAP) are excluded:
+    # validate_docs checks them on sai-wsl (Python 3.13) in ci.yml for every PR. GitHub reads only the
+    # first 300 changed files of a PR for this filter.
+    paths:
+      - 'sai/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'config/**'
+      - 'docs/source/**'
+      - 'docs/handbook/**'
+      - 'pyproject.toml'
+      - 'AGENTS.md'
+      - '.cursor/rules/**'
+      - '.github/workflows/candidate-trace.yml'
+      - '!docs/source/LOG.jsonl'
+      - '!docs/source/BRIEF.md'
+      - '!docs/source/state/**'
+      - '!docs/source/ROADMAP.yaml'
 
 permissions:
   contents: read
