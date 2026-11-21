@@ -159,7 +159,7 @@ def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:
             body = json.loads(resp.read())
     finally:
         httpd.shutdown()
-    assert body == {"ok": True, "skipped": {"conversations": 1}}
+    assert body == {"ok": True, "skipped": {"conversations": 1}, "kept": {}}
 
 
 def test_unreadable_settings_file_counts_as_one() -> None:
@@ -167,6 +167,41 @@ def test_unreadable_settings_file_counts_as_one() -> None:
     core.router.settings.path.parent.mkdir(parents=True, exist_ok=True)
     core.router.settings.path.write_text("{not json", encoding="utf-8")
     assert data_compat.skipped(srv._build_core(True)) == {"provider_settings": 1}
+
+
+def _kept_copies(path: Path) -> list[Path]:
+    return sorted(path.parent.glob(path.name + ".*.unreadable"))
+
+
+def test_saving_settings_keeps_the_unreadable_file(monkeypatch) -> None:
+    path = srv._build_core(True).router.settings.path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    broken = b'{"providers": {"qwen": {"model": "qwen-plus"}'
+    path.write_bytes(broken)
+    core = srv._build_core(True)
+    core.router.settings.update("qwen", enabled=True)
+    assert [p.read_bytes() for p in _kept_copies(path)] == [broken]
+    assert json.loads(path.read_text("utf-8"))["providers"]["qwen"] == {"enabled": True}
+    srv._build_core(True)  # a second start with the saved file adds no copy
+    assert len(_kept_copies(path)) == 1
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        with urllib.request.urlopen(f"{base}/v1/settings/data-skips") as resp:
+            body = json.loads(resp.read())
+    finally:
+        httpd.shutdown()
+    assert body == {"ok": True, "skipped": {"provider_settings": 1},
+                    "kept": {"provider_settings": str(_kept_copies(path)[0])}}
+
+
+def test_pairing_keeps_the_unreadable_pairing_file(tmp_path: Path) -> None:
+    broken = b'{"ws": {"token_sha256": "ab'
+    (tmp_path / "pairing.json").write_bytes(broken)
+    capture = CaptureStore(persist_dir=tmp_path)
+    code = capture.new_code("ws")["code"]
+    capture.complete("ws", code, "chrome-extension://" + "a" * 32)
+    assert [p.read_bytes() for p in _kept_copies(tmp_path / "pairing.json")] == [broken]
+    assert capture.kept_aside == _kept_copies(tmp_path / "pairing.json")[0]
 
 
 def test_a_store_that_cannot_be_counted_does_not_hide_the_others(monkeypatch) -> None:

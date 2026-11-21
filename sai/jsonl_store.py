@@ -12,9 +12,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import threading
 from pathlib import Path
-from typing import Any, Union
+from typing import Any, Optional, Union
 
 _log = logging.getLogger(__name__)
 
@@ -141,3 +142,21 @@ def read_jsonl_dir_safe(dir_path: Path, *, pattern: str = "*.jsonl") -> tuple[li
         "total_lines": total_lines,
         "skipped_lines": skipped_lines,
     }
+
+
+def keep_unreadable(path: Path) -> Optional[Path]:
+    """Copy a whole-file store that did not parse to `<name>.<mtime_ns>.unreadable`, before a save replaces it.
+
+    The name comes from the file's modification time, so each start with the same broken file keeps one
+    copy. None when no copy could be made: the caller must then not replace the file.
+    """
+    try:
+        aside = path.with_name(f"{path.name}.{path.stat().st_mtime_ns}.unreadable")
+        if not aside.exists():
+            tmp = aside.with_name(aside.name + ".tmp")
+            shutil.copyfile(path, tmp)
+            os.replace(tmp, aside)
+        return aside
+    except OSError:
+        _log.exception("could not keep a copy of unreadable %s", path)
+        return None

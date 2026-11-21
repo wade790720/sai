@@ -277,6 +277,7 @@
     "failedTitle": "沒能檢查你的資料",
     "row_one": "{{store}}：{{count}} 列",
     "row_other": "{{store}}：{{count}} 列",
+    "kept": "原檔另存為 {{path}}，存檔不會覆蓋它。",
     "stores": {
       "conversations": "對話",
       "personal_context": "個人脈絡",

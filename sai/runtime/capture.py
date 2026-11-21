@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sai.errors import PersistenceError
+from sai.jsonl_store import keep_unreadable
 from sai.paths import get_sai_root
 
 CODE_TTL_S = 300
@@ -71,6 +72,8 @@ class CaptureStore:
         # A pairing file that exists but does not parse reads as "not paired"; health reports it.
         self._degraded = bool(persist and not self._pairings and (self._dir / "pairing.json").is_file()
                               and (self._dir / "pairing.json").stat().st_size > 2)
+        # SAI-485: the copy of that file, made before the next pairing replaces it.
+        self.kept_aside: Optional[Path] = keep_unreadable(self._dir / "pairing.json") if self._degraded else None
 
     # -- files ---------------------------------------------------------------
 
@@ -98,6 +101,11 @@ class CaptureStore:
 
     def _save_pairings(self) -> None:
         if self._persist:
+            if self._degraded and self.kept_aside is None:
+                self.kept_aside = keep_unreadable(self._dir / "pairing.json")
+                if self.kept_aside is None:
+                    raise PersistenceError(subsystem="capture_store", operation="keep_unreadable",
+                                           path_category="capture", cause=OSError("pairing.json not copied"))
             self._write(self._dir / "pairing.json", self._pairings)
 
     # -- pairing -------------------------------------------------------------

@@ -2113,7 +2113,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **core.search_status()})
             return
         if path == "/v1/settings/data-skips":
-            self._json(200, {"ok": True, "skipped": data_compat.skipped(core)})
+            self._json(200, {"ok": True, "skipped": data_compat.skipped(core), "kept": data_compat.kept(core)})
             return
 
         # LIVING-004B: read-only Research history (states, refs, short quotes — no page text).

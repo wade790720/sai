@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from sai.jsonl_store import keep_unreadable
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
@@ -69,6 +70,8 @@ class ProviderSettingsStore:
         self._first_run: dict[str, Any] = {}
         # 1 when the file exists but did not load, so Settings can say so.
         self.skipped_files = 0
+        # SAI-485: the copy of that unreadable file, made before any save replaces it.
+        self.kept_aside: Optional[Path] = None
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
@@ -87,6 +90,7 @@ class ProviderSettingsStore:
             except (OSError, ValueError, AttributeError):
                 self._data = {}  # a corrupt preference file must not stop Sai
                 self.skipped_files = 1
+                self.kept_aside = keep_unreadable(path)
 
     def get(self, provider: str) -> dict[str, Any]:
         return dict(self._data.get(provider) or {})
@@ -95,6 +99,10 @@ class ProviderSettingsStore:
         if self.path is None:
             return
         with self._persist_lock:
+            if self.skipped_files and self.kept_aside is None:
+                self.kept_aside = keep_unreadable(self.path)
+                if self.kept_aside is None:
+                    raise OSError(f"{self.path.name} did not load and no copy of it could be kept; not replacing it")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             body: dict[str, Any] = {"workspace_id": self.workspace_id, "providers": self._data}
             if self._read_now:

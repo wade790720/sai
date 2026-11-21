@@ -70,6 +70,12 @@ def skipped(core: Any) -> dict[str, int]:
     return {key: n for key, n in counts.items() if n}
 
 
+def kept(core: Any) -> dict[str, str]:
+    """Where a whole-file store that did not load keeps a copy of its original bytes, by store key."""
+    found = {"provider_settings": core.router.settings.kept_aside, "extension_pairing": core.capture.kept_aside}
+    return {key: str(path) for key, path in found.items() if path}
+
+
 def _count(key: str, count: Callable[[Any], int], core: Any) -> int:
     try:
         return count(core)
