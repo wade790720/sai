@@ -169,7 +169,7 @@ def _within(at: Any, since: str, until: str) -> bool:
     """`until` is exclusive and the next window starts there, so nothing is counted twice."""
     try:
         when = _moment(str(at))
-    except ValueError:
+    except (ValueError, OverflowError):
         return False
     return (not since or _moment(since) <= when) and when < _moment(until)
 

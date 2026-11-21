@@ -63,6 +63,7 @@ def _moment(text: str, *, end_of_day: bool = False, offset_minutes: int = 0) -> 
     when = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
     if when.tzinfo is None:
         when = when.replace(tzinfo=timezone.utc)
+    when = when.astimezone(timezone.utc)  # raises OverflowError past the last UTC moment
     if len(raw) == 10:
         when -= timedelta(minutes=offset_minutes)
         if end_of_day:
@@ -90,7 +91,7 @@ class ChangeLogStore:
         `tenant_id` is the Workspace id. It has no default and an empty one raises ValueError,
         because an unscoped read would return every Workspace's rows. Raises ValueError for a
         time that is not ISO and OverflowError for one past year 9999. A row without `at` or
-        `kind` is skipped.
+        `kind`, or with a time that is not ISO or past year 9999, is skipped and counted.
         """
         if not isinstance(tenant_id, str) or not tenant_id.strip():
             raise ValueError("tenant_id is required")
@@ -105,7 +106,7 @@ class ChangeLogStore:
                 at = _moment(str(row["at"]))
                 if not isinstance(row["kind"], str):
                     raise ValueError("kind")
-            except (KeyError, ValueError):
+            except (KeyError, ValueError, OverflowError):
                 skipped += 1
                 continue
             if (row.get("tenant_id") or DEFAULT_WORKSPACE_ID) != tenant_id:  # an unstamped row is the default Workspace's

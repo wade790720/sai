@@ -328,6 +328,12 @@ def test_background_count_is_finished_work_of_this_workspace_in_the_window(tmp_p
     assert not letter_mod._within("not a time", "", FAR)
 
 
+def test_a_job_with_a_time_past_the_last_utc_moment_is_skipped_and_the_others_still_count():
+    jobs = SimpleNamespace(list=lambda limit: [{"state": SUCCEEDED, "at": "9999-12-31T23:00:00-05:00"},
+                                               {"state": SUCCEEDED, "at": PAST}])
+    assert letter_mod._background_jobs(CognitionJobStore(persist=False), jobs, WS, "", FAR) == 1
+
+
 @pytest.mark.parametrize("router_kw, state", [({"raises": RuntimeError("timeout")}, PARTIAL), ({"status": "error"}, FAILED)])
 def test_a_library_job_that_did_not_succeed_is_not_counted(tmp_path, router_kw, state):
     chat = CognitionJobStore(persist=False)

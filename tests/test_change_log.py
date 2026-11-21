@@ -131,6 +131,15 @@ def test_a_broken_line_does_not_hide_the_rest(tmp_path):
     assert [r["id"] for r in out["changes"]] == ["a", "b"] and out["skipped_lines"] == 2
 
 
+def test_a_time_past_the_last_utc_moment_is_skipped_and_counted(tmp_path):
+    store = ChangeLogStore(tmp_path / "c.jsonl")
+    store.append({"id": "a", "at": "2026-11-01T00:00:00+00:00", "kind": "source_imported"})
+    store.append({"id": "far", "at": "9999-12-31T23:00:00-05:00", "kind": "source_imported"})
+    store.append({"id": "b", "at": "2026-11-02T00:00:00+00:00", "kind": "source_imported"})
+    out = store.query(tenant_id=WS, since="2026-10-01")
+    assert [r["id"] for r in out["changes"]] == ["a", "b"] and out["skipped_lines"] == 1
+
+
 def test_a_failed_log_write_does_not_block_the_original_write(tmp_path, monkeypatch):
     def boom(self, row):
         raise OSError("disk full")
