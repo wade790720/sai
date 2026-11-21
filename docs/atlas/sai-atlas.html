@@ -803,7 +803,7 @@ nav.querySelectorAll('[data-an-group]').forEach(b=>b.addEventListener('click',()
 
 <section class="library-box" id="pg-issues"><h2>已知問題</h2><ul class="pg-list">
 <li><b>v1.5 驗收未過。</b>五個判準：兩個通過，一個不通過（三題引對來源），兩個無法判定（整理沒有用模型跑）。分數是草稿，等 Owner 確認。</li>
-<li><b>Playwright 測試</b>：舊的 m1 到 m8 已刪掉（SAI-449）。SAI-466 改成 smoke 流程，CI 的「UI - Playwright smoke flows」工作在 sai-wsl 上跑。基準截圖也在同一個工作：每個側欄頁面的深色、淺色，空資料和 3 個月資料，加上元件展示頁，共 28 張，只存 Linux 版。</li>
+<li><b>Playwright 測試</b>：舊的 m1 到 m8 已刪掉（SAI-449）。SAI-466 改成 smoke 流程，CI 的「UI - Playwright smoke flows」工作在 sai-wsl 上跑。基準截圖也在同一個工作：每個畫面（側欄頁面、所有畫面和從它打開的畫面、區域頁、概念頁、對話內容）的深色、淺色，空資料和 3 個月資料，加上元件展示頁，共 54 張，只存 Linux 版。</li>
 <li><b>首次設定</b>在 ChatGPT 訂閱已登入時，仍然要求 API key。</li>
 <li><b>對話的回覆回不來</b>（#86 回報）：模型 3 秒就完成，runtime 卻沒有結束 /v1/chat，100 秒後逾時。這是 runtime 的問題，不在介面。</li>
 </ul></section>

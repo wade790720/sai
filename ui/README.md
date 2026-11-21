@@ -26,12 +26,21 @@ Playwright starts everything itself (`e2e/serve.mjs`): a scratch `SAI_ROOT` with
 
 ### Screenshot baselines
 
-`e2e/screens.spec.ts` compares every sidebar page in the dark and the light theme, with no data (`empty`) and with 3 months of data (`heavy`), plus the component showcase (`/?view=components`). The baselines live in `e2e/__screenshots__/linux/` and are rendered on sai-wsl, the machine CI uses, so the fonts are the same. The `screens` project runs on Linux only: on Windows `npm run test:e2e` runs the flows alone. On Linux the run starts two more isolated runtimes for the screens (18820-22 and 18830-32, production mode). The page clock and the runtimes' clock (libfaketime: `sudo apt install faketime`) start at the fixtures' as-of time, 2026-11-01 09:00 in Asia/Taipei. Reduced motion is on, so the star map and the orb hold still. Google Fonts requests are blocked, so the text uses the runner's own fonts. Chromium draws grayscale text (`--disable-lcd-text`). The spinner and the 最近造訪 list are masked.
+`e2e/screens.spec.ts` compares every screen in the dark and the light theme, with no data (`empty`) and with 3 months of data (`heavy`): the sidebar pages, the 所有畫面 overlay, the screens opened from it (新進來源, 整理提議, 待你確認, 第一次導覽, 區域頁, 概念頁), one conversation (對話內容) and the component showcase (`/?view=components`). With no data there is no 區域, 概念 or conversation, so those three are shot with `heavy` only (their routes fall back to 星圖 and 對話). A screen whose own scroll box is longer than the window is shot longer: the window grows to fit it, up to 2700 px (three windows). That covers 設定, 待你確認 and the 所有畫面 list whole; 檔案庫, 關於你 and 新進來源 stop at 2700 px, where their rows repeat. The sidebar timeline, the conversation list and the 星圖 side list stay cut at the fold.
 
-After an intended change to a screen, update the images on sai-wsl and commit them; the PR diff shows the old and new image:
+The baselines live in `e2e/__screenshots__/linux/` and are rendered on sai-wsl as `ghrunner`, the user CI runs as. The `screens` project runs on Linux only: on Windows `npm run test:e2e` runs the flows alone. On Linux the run starts two more isolated runtimes for the screens, in production mode. Their ports follow the flow ports: the flows take `E2E_UI_PORT` to +2, the screens +10 to +12 and +20 to +22. sai-wsl leaves `E2E_UI_PORT` at 18810 (18810-32) and sai-wsl-2 sets 18860 in its `.env` (18860-82), so the two runners never share a port.
+
+The machine state the screens need on sai-wsl, installed once as root:
+
+- `faketime` (`sudo apt install faketime`): the runtimes' clock and the page clock start at the fixtures' as-of time, 2026-11-01 09:00 in Asia/Taipei.
+- The fallback fonts from `npx playwright install-deps chromium`: `fonts-wqy-zenhei` (Chinese), `fonts-dejavu-core` (Latin) and `fonts-noto-color-emoji`. The screens block Google Fonts, so the baselines show these fonts, not the product's Inter and Noto Sans TC. Wrapping and truncation in the product fonts are not compared.
+
+`playwright.config.ts` stops with the install command when `faketime` is missing or `fc-match` picks another font, so a rebuilt runner fails loudly instead of failing every image. Reduced motion is on, so the star map and the orb hold still. Chromium draws grayscale text (`--disable-lcd-text`). The spinner and the 最近造訪 list are masked.
+
+After an intended change to a screen, update the images on sai-wsl as `ghrunner` and commit them; the PR diff shows the old and new image. The checkout needs `npm ci` in `ui` and a Python venv with `pip install -e .`. Use a free port block, so a CI job running on the same machine is not in the way:
 
 ```bash
-npx playwright test --project screens --update-snapshots
+sudo -u ghrunner -H bash -lc 'cd ~/sai/ui && PATH=$HOME/sai/.venv/bin:$PATH E2E_UI_PORT=18900 E2E_API_PORT=18901 E2E_MODEL_PORT=18902 npx playwright test --project=screens --update-snapshots'
 ```
 
 A failed comparison writes the expected, actual and diff images to `test-results/` (and to the `playwright-report` artifact in CI).
