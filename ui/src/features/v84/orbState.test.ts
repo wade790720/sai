@@ -141,12 +141,23 @@ describe('orb state from real events', () => {
     localStorage.removeItem('sai-orb-seen')
   })
 
-  it('pending ids keep their stored order and stay capped at 500', () => {
+  it('pending ids keep their stored order, and the 500 cap drops only ids no longer listed', () => {
     const seen = markSeen({ ...fresh, pending: ['p2', 'p1'] }, { pending: [{ id: 'p1' }, { id: 'p3' }, { id: 'p2' }] })
     expect(seen.pending).toEqual(['p2', 'p1', 'p3'])
-    const many = markSeen(fresh, { pending: Array.from({ length: 600 }, (_, i) => ({ id: `p${i}` })) })
+    const stored = Array.from({ length: 500 }, (_, i) => `p${i}`)
+    const many = markSeen({ ...fresh, pending: stored }, { pending: [{ id: 'p0' }, { id: 'p1' }, { id: 'q0' }, { id: 'q1' }] })
     expect(many.pending.length).toBe(500)
-    expect(many.pending.at(-1)).toBe('p599')
+    expect(many.pending.slice(0, 2)).toEqual(['p0', 'p1'])
+    expect(many.pending).not.toContain('p2')
+    expect(many.pending.slice(-2)).toEqual(['q0', 'q1'])
+  })
+
+  it('an old pending id that is still listed survives 500 later ids', () => {
+    localStorage.removeItem('sai-orb-seen')
+    writeSeen({ pending: [{ id: 'old' }] })
+    for (let i = 0; i < 500; i++) writeSeen({ pending: [{ id: 'old' }, { id: `n${i}` }] })
+    expect(unseenOf(letter('empty'), [{ id: 'old' }], readSeen()).pending).toBe(0)
+    localStorage.removeItem('sai-orb-seen')
   })
 
   it('an ending whose source is gone does not count, once the Library has loaded', () => {

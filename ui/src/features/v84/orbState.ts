@@ -97,9 +97,14 @@ export function markSeen(seen: Seen, what: { letter?: LetterState; pending?: { i
   // A stale tab reading an older letter does not undo a newer one.
   const letter = read > seen.letter ? read : seen.letter
   // Append-only unions in stored order: a stale tab's shorter list drops nothing, and a re-listed id never moves,
-  // so two tabs write the same record and stop (R3-B1).
-  const union = (stored: string[], ids: string[], cap: number) =>
-    [...stored, ...ids.filter((id, i) => !stored.includes(id) && ids.indexOf(id) === i)].slice(-cap)
+  // so two tabs write the same record and stop. Over the cap, only ids no longer listed are dropped, oldest first,
+  // so a long-lived item someone already saw is never shown as new again.
+  const union = (stored: string[], ids: string[], cap: number) => {
+    const all = [...stored, ...ids.filter((id, i) => !stored.includes(id) && ids.indexOf(id) === i)]
+    const live = new Set(ids)
+    let drop = all.length - cap
+    return drop <= 0 ? all : all.filter((id) => live.has(id) || drop-- <= 0)
+  }
   const pending = union(seen.pending, (what.pending ?? []).map((p) => p.id), SEEN_PENDING)
   return { v: 1, letter, pending, jobs: union(seen.jobs, (what.jobs ?? []).map((j) => j.id), SEEN_JOBS) }
 }
