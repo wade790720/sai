@@ -236,7 +236,7 @@ export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }:
   ex: Excerpt; rect: DOMRect; live?: LiveAnchor; onOpen: () => void; onEnter: () => void; onLeave: () => void; onGone?: () => void
 }) {
   const { t, i18n } = useTranslation('saiHighlight')
-  const { ref, style } = usePlacement(rect, 300, live, onGone)
+  const { ref, style } = usePlacement(rect, 320, live, onGone)
   return (
     <div ref={ref} className="sn-hl-sticky is-view" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onMouseDown={(e) => e.stopPropagation()}>
       <div className="s-head">

@@ -12,7 +12,7 @@ import { StickyPeek } from './Sticky'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 const ex = {
   id: 'ex1', quote: '重點', note: 'n', intent: 'INSIGHT', anchor: { kind: 'chat', thread_id: 't', message_id: 'm', start: 0, end: 2, quote_hash: 'h' },
@@ -23,7 +23,8 @@ it('keeps the whole card inside the window when the pin sits at the right edge',
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
-  Object.assign(window, { innerWidth: 1440, innerHeight: 900 })
+  vi.stubGlobal('innerWidth', 1440)
+  vi.stubGlobal('innerHeight', 900)
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)

@@ -111,9 +111,14 @@ const saved = {
 
 it('a saved highlight: its icon buttons are named, and Enter and Esc drive delete, cancel and the concept picker', async () => {
   const calls: string[] = []
+  const patches: unknown[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`)
-    return new Response(JSON.stringify({ ok: true, items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    if (init?.method === 'PATCH') patches.push(JSON.parse(String(init.body)))
+    const body = url.endsWith('/v1/universe')
+      ? { ok: true, candidates: [{ id: 'k1', kind: 'CONCEPT', status: 'CONFIRMED', title: 'Alpha', created_at: '2026-01-01T00:00:00Z', payload: {} }] }
+      : { ok: true, items: [], excerpt: { ...saved, filing: { concept_ref: 'k1', status: null, origin: null }, revision: 4 } }
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   const onClose = vi.fn()
@@ -149,7 +154,7 @@ it('a saved highlight: its icon buttons are named, and Enter and Esc drive delet
   await press(text(t('inspector.deleteHighlight')), 'Enter')
   await press(text(t('inspector.delete')), 'Enter')
   expect(calls.filter((c) => c.startsWith('DELETE ')).map((c) => c.replace(/^DELETE \S*?(?=\/v1)/, ''))).toEqual(['/v1/highlights/ex1?expected_revision=3'])
-  // The concept picker: Enter opens it, Esc closes only the picker, Enter on a row files the highlight.
+  // The concept picker: Enter opens it, Esc closes only the picker, ArrowDown then Enter on a concept row files the highlight.
   const trigger = host.querySelector<HTMLElement>('.p-trigger')!
   await press(trigger, 'Enter')
   const search = host.querySelector<HTMLInputElement>('.p-search')!
@@ -159,8 +164,10 @@ it('a saved highlight: its icon buttons are named, and Enter and Esc drive delet
   expect(document.activeElement).toBe(trigger)
   expect(onClose).not.toHaveBeenCalled()
   await press(trigger, 'Enter')
+  await type(host.querySelector('.p-search')!, 'ArrowDown')
   await type(host.querySelector('.p-search')!, 'Enter')
   expect(host.querySelector('.p-search')).toBeNull()
+  expect(patches).toEqual([{ expected_revision: 3, filing_ref: 'k1' }])
   // Esc on the note closes it.
   await type(host.querySelector('[role="dialog"]')!, 'Escape')
   expect(onClose).toHaveBeenCalledTimes(1)
