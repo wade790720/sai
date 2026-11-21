@@ -54,13 +54,12 @@ export function readSeen(): Seen {
   return { v: 1, letter: '', pending: [], jobs: [] }
 }
 
-/** Stores `seen` on top of what any tab stored, so one tab does not drop the ids another tab saw. Returns what it stored. */
-export function writeSeen(seen: Seen): Seen {
-  const stored = readSeen()
-  const jobs = [...stored.jobs, ...seen.jobs.filter((id) => !stored.jobs.includes(id))].slice(-SEEN_JOBS)
-  const merged: Seen = { v: 1, letter: stored.letter > seen.letter ? stored.letter : seen.letter, pending: seen.pending, jobs }
-  try { localStorage.setItem(KEY, JSON.stringify(merged)) } catch { /* private mode: the orb asks again next load */ }
-  return merged
+/** Marks `what` as seen on top of what is stored now, never on a tab's own copy, so one tab does not drop the ids
+ * another tab saw (R2-B1). Returns what it stored. */
+export function writeSeen(what: Parameters<typeof markSeen>[1]): Seen {
+  const next = markSeen(readSeen(), what)
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private mode: the orb asks again next load */ }
+  return next
 }
 
 export function unseenOf(letter: LetterState, pending: { id: string }[] | null, seen: Seen, jobs: JobEnded[] = []): Unseen {
@@ -92,7 +91,9 @@ export function canOpen(open: JobEnded['open'], sources: { id: string }[] | null
 
 /** Today's page shows the letter and the pending list, so opening it sees both. The review panel sees the pending list. */
 export function markSeen(seen: Seen, what: { letter?: LetterState; pending?: { id: string }[] | null; jobs?: JobEnded[] }): Seen {
-  const letter = what.letter && typeof what.letter !== 'string' && what.letter.status === 'written' ? what.letter.date : seen.letter
+  const read = what.letter && typeof what.letter !== 'string' && what.letter.status === 'written' ? what.letter.date : ''
+  // A stale tab reading an older letter does not undo a newer one.
+  const letter = read > seen.letter ? read : seen.letter
   const pending = what.pending ? what.pending.map((p) => p.id) : seen.pending
   const added = (what.jobs ?? []).map((j) => j.id).filter((id) => !seen.jobs.includes(id))
   return { v: 1, letter, pending, jobs: [...seen.jobs, ...added].slice(-SEEN_JOBS) }

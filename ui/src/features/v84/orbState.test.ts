@@ -71,7 +71,7 @@ describe('orb state from real events', () => {
   it('stores what was seen with a version and ignores what it cannot read', () => {
     localStorage.setItem('sai-orb-seen', 'not json')
     expect(readSeen()).toEqual(fresh)
-    writeSeen({ v: 1, letter: '2026-11-16', pending: ['a'], jobs: ['e1'] })
+    writeSeen({ letter: letter('written'), pending: [{ id: 'a' }], jobs: [{ id: 'e1' } as JobEnded] })
     expect(readSeen()).toEqual({ v: 1, letter: '2026-11-16', pending: ['a'], jobs: ['e1'] })
     // A record from before job endings were stored still reads, with none seen.
     localStorage.setItem('sai-orb-seen', JSON.stringify({ v: 1, letter: 'x', pending: [] }))
@@ -95,14 +95,24 @@ describe('orb state from real events', () => {
 
   it('one tab writing what it saw keeps what another tab saw', () => {
     localStorage.removeItem('sai-orb-seen')
-    const tabA = writeSeen(markSeen(fresh, { jobs: [{ id: 'e1' } as JobEnded] }))
-    const tabB = writeSeen(markSeen(fresh, { jobs: [{ id: 'e2' } as JobEnded] }))  // B still holds the state from before A wrote
+    const tabA = writeSeen({ jobs: [{ id: 'e1' } as JobEnded] })
+    const tabB = writeSeen({ jobs: [{ id: 'e2' } as JobEnded] })
     expect(tabA.jobs).toEqual(['e1'])
     expect(tabB.jobs).toEqual(['e1', 'e2'])
     expect(readSeen().jobs).toEqual(['e1', 'e2'])
-    writeSeen({ ...fresh, letter: '2026-11-01' })  // an older letter date from a stale tab does not undo a newer one
-    writeSeen({ ...fresh, letter: '2026-10-01' })
+    writeSeen({ letter: letter('written', '2026-11-01') })  // an older letter date from a stale tab does not undo a newer one
+    writeSeen({ letter: letter('written', '2026-10-01') })
     expect(readSeen().letter).toBe('2026-11-01')
+    localStorage.removeItem('sai-orb-seen')
+  })
+
+  it('a stale tab marking a job ending keeps the pending ids another tab saw (R2-B1)', () => {
+    localStorage.removeItem('sai-orb-seen')
+    // Tab B loaded before the pending items existed; tab A then lists them on Today.
+    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }] })
+    // Tab B sees a job ending on its screen.
+    writeSeen({ jobs: [{ id: 'e1', job: 'refine', result: 'done', open: { view: 'src', id: 's' } }] })
+    expect(unseenOf('error', [{ id: 'p1' }, { id: 'p2' }], readSeen()).pending).toBe(0)
     localStorage.removeItem('sai-orb-seen')
   })
 

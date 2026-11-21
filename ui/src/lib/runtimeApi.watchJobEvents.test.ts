@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { watchJobEvents } from './runtimeApi'
 
 class FakeSource {
+  static CLOSED = 2
   static all: FakeSource[] = []
   closed = false
+  readyState = 1
   listeners = new Map<string, (e: MessageEvent) => void>()
   constructor() { FakeSource.all.push(this) }
   addEventListener(type: string, fn: (e: MessageEvent) => void) { this.listeners.set(type, fn) }
@@ -51,5 +53,15 @@ describe('watchJobEvents', () => {
     expect(open()).toHaveLength(0)
     show('visible')
     expect(open(), 'stopped means stopped').toHaveLength(0)
+  })
+
+  it('opens a new stream when the browser gave up on the old one (N1)', () => {
+    vi.stubGlobal('EventSource', FakeSource)
+    show('visible')
+    const stop = watchJobEvents(() => undefined)
+    FakeSource.all[0].readyState = FakeSource.CLOSED  // an HTTP error: the browser stops retrying
+    show('visible')
+    expect(FakeSource.all).toHaveLength(2)
+    stop()
   })
 })

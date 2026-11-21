@@ -52,6 +52,9 @@ class RuntimeEventStore:
         self._lock = threading.Lock()
         self._recent: list[RuntimeEvent] = []
         self._by_run: dict[str, list[RuntimeEvent]] = defaultdict(list)
+        # SAI-474: the background-job runs, so a stream connect reads those and not every run ever stored.
+        # A dict, not a set: it keeps first-seen order, which breaks ties between endings stamped in the same second.
+        self._job_runs: dict[str, None] = {}
         self._max_recent = max_recent
         self._persist = persist
         self._persist_dir = persist_dir
@@ -80,6 +83,7 @@ class RuntimeEventStore:
         with self._lock:
             for event in events:
                 self._by_run[event.run_id].append(event)
+            self._job_runs.update(dict.fromkeys(r for r in self._by_run if r.startswith("job:")))
             for run_id, run_events in self._by_run.items():
                 run_events.sort(key=lambda e: e.sequence)
             self._recent = events[-self._max_recent :]
@@ -125,6 +129,8 @@ class RuntimeEventStore:
             if len(self._recent) > self._max_recent:
                 self._recent = self._recent[-self._max_recent :]
             self._by_run[event.run_id].append(event)
+            if event.run_id.startswith("job:"):
+                self._job_runs[event.run_id] = None
         if self._persist:
             self._append_jsonl(event)
 
@@ -159,10 +165,15 @@ class RuntimeEventStore:
         with self._lock:
             return list(self._by_run.keys())
 
+    def job_run_ids(self) -> list[str]:
+        with self._lock:
+            return list(self._job_runs)
+
     def clear(self) -> None:
         with self._lock:
             self._recent.clear()
             self._by_run.clear()
+            self._job_runs.clear()
 
 
 class RuntimeEventPublisher:

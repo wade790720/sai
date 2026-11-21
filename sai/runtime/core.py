@@ -605,7 +605,7 @@ class SaiCore:
         history, so an ending is not pushed out by the shared recent feed's other events."""
         done = RuntimeEventType.JOB_FINISHED.value
         store = self.events.store
-        ends = [e for run in store.all_run_ids() if run.startswith("job:") and self._run_visible(run)
+        ends = [e for run in store.job_run_ids() if self._run_visible(run)
                 for e in store.get_events_for_run(run) if e.event_type == done]
         ends.sort(key=lambda e: e.timestamp)  # shortcut: whole-second stamps, endings in one second may swap; add a counter if that matters
         return [e.to_safe_dict() for e in ends[-limit:]]

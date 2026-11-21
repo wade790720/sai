@@ -176,3 +176,18 @@ def test_an_ending_is_replayed_after_more_than_the_recent_feed_of_other_events(t
         assert [e["run_id"] for e in core.job_events()] == ["job:reorganise:j-1"]
     finally:
         httpd.shutdown()
+
+
+
+def test_a_connect_reads_only_job_runs_also_after_a_restart(tmp_path: Path) -> None:
+    """R2-S2: the replay walks the job runs, not every run ever stored."""
+    from sai.runtime.events import RuntimeEventType
+    from sai.runtime.integrity import RunIntegrityStore
+    from sai.runtime.stream import RuntimeEventPublisher, RuntimeEventStore
+
+    events = RuntimeEventPublisher(store=RuntimeEventStore(persist_dir=tmp_path),
+                                   integrity_store=RunIntegrityStore(persist=False))
+    for run in ("job:reorganise:j-1", "chat:1"):
+        events.emit(run_id=run, event_type=RuntimeEventType.JOB_FINISHED, status="ok", source="test")
+    assert events.store.job_run_ids() == ["job:reorganise:j-1"]
+    assert RuntimeEventStore(persist_dir=tmp_path).job_run_ids() == ["job:reorganise:j-1"]

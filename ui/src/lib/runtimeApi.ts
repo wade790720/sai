@@ -1643,7 +1643,7 @@ export function watchJobEvents(on: (job: JobEnded) => void): () => void {
     if (document.visibilityState === 'hidden') {
       source?.close()
       source = null
-    } else if (!source) {
+    } else if (!source || source.readyState === EventSource.CLOSED) {  // CLOSED: the browser gave up retrying
       source = new EventSource(`${getRuntimeApiBase()}/v1/events?stream=jobs`)
       source.addEventListener('job', (e) => {
         try {

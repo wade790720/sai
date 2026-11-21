@@ -188,6 +188,13 @@ function Frame() {
 
   // The orbs show one state, read from the conversation and from what is new. It lives here, not in a panel, so it holds on every page.
   const [seen, setSeen] = useState(readSeen)
+  // Another tab may have seen something since: read it again when it writes and when this tab shows (R2-S1).
+  useEffect(() => {
+    const reread = () => { if (document.visibilityState !== 'hidden') setSeen(readSeen()) }
+    window.addEventListener('storage', reread)
+    document.addEventListener('visibilitychange', reread)
+    return () => { window.removeEventListener('storage', reread); document.removeEventListener('visibilitychange', reread) }
+  }, [])
   const [onToday, setOnToday] = useState(false)
   // Job endings the runtime pushed (SAI-474). The stream replays its latest ones on each connect, so ids repeat.
   const [ended, setEnded] = useState<JobEnded[]>([])
@@ -198,7 +205,7 @@ function Frame() {
     setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
     // Ended on the screen that shows it: the person saw it happen, so there is nothing to remind.
     if (onJobScreen(job.open, placeRef.current)) {
-      setSeen((prev) => writeSeen(markSeen(prev, { jobs: [job] })))
+      setSeen(writeSeen({ jobs: [job] }))
     }
   }), [])
   const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources)))
@@ -213,8 +220,8 @@ function Frame() {
   useEffect(() => {
     if (!data || (!onToday && panel !== 'review')) return
     const timer = setTimeout(() => {
-      const next = markSeen(seen, { letter: onToday ? letter : undefined, pending: data.pending })
-      if (JSON.stringify(next) !== JSON.stringify(seen)) setSeen(writeSeen(next))
+      const what = { letter: onToday ? letter : undefined, pending: data.pending }
+      if (JSON.stringify(markSeen(seen, what)) !== JSON.stringify(seen)) setSeen(writeSeen(what))
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [onToday, panel, letter, data, seen])
@@ -224,7 +231,7 @@ function Frame() {
     if (!hereKey) return
     const ids = new Set(hereKey.split(' '))
     const timer = setTimeout(() => {
-      setSeen((prev) => writeSeen(markSeen(prev, { jobs: ended.filter((j) => ids.has(j.id)) })))
+      setSeen(writeSeen({ jobs: ended.filter((j) => ids.has(j.id)) }))
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [hereKey, ended])
