@@ -105,6 +105,8 @@ function ClosableToast({ tone = 'info', className, children, onClose, closeLabel
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
       window.clearTimeout(timer.current)
+      // StrictMode mounts the effect again; the next sync() must see no timer and start one.
+      timer.current = undefined
     }
     // The timer is set up once; sync reads refs only.
   }, [])

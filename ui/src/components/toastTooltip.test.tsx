@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, useEffect, useState, type ReactNode } from 'react'
+import { act, StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../i18n'
@@ -97,6 +97,15 @@ describe('Toast through the provider', () => {
 
   it('closes itself after its time', () => {
     page()
+    press('save')
+    wait(TOAST_MS - 1)
+    expect(notices()).toEqual(['Saved'])
+    wait(1 + TOAST_EXIT_MS)
+    expect(notices()).toEqual([])
+  })
+
+  it('closes itself after its time under StrictMode, which mounts every effect twice in development', () => {
+    draw(<StrictMode><ToastProvider><main><Trigger id="save" message="Saved" /></main></ToastProvider></StrictMode>)
     press('save')
     wait(TOAST_MS - 1)
     expect(notices()).toEqual(['Saved'])
