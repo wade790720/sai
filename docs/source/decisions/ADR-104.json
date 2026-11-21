@@ -6,7 +6,7 @@
   "spec_version": "0.33",
   "area": "models",
   "context": "Sai must not become a wrapper around one vendor. ADR-002 set the router and adapter rule and ADR-023 set what Sai Core owns. This ADR states both together. The order of providers and models, and what happens on an error, are in ADR-102.",
-  "decision": "(1) Every model call goes through the model router and then a provider adapter. Sai Core never uses a vendor's library directly. One exception is built today: Jev, the outside decision service, is reached through its own interface in sai/runtime/reflex.py and not through the router (ADR-073). Jev judges research quotes and Domain names; it never answers the person and never chooses a model. A second exception: embedding and reranking for Library retrieval go through their own provider interface (sai/models/embedding.py). They use the router's call log and usage ledger, and not its routing chain, because a retrieval grant names one provider and two models (ADR-108 point 3). A cloud engine also uses the router's provider key and privacy check; Sai's own retrieval server is no chat provider and has neither. (2) Sai Core owns the meaning of an interaction: the request, the run and the response; a bounded context for each turn; and a fixed rule that sorts a request by the kind of work it needs. That rule names the kind of work; which model does it follows the provider order (ADR-102). Jev does not make this choice (ADR-122). (3) The router owns providers: which one answers, in what order, and what happens when one fails (ADR-102). (4) A missing key or endpoint never stops Sai from starting. (5) A mock answer is never shown as a real model's answer. When the mock model answers, the run says so. When it may answer is in ADR-102. (6) The browser talks only to Sai's local HTTP server and never holds a key.",
+  "decision": "(1) Every model call goes through the model router and then a provider adapter. Sai Core never uses a vendor's library directly. One exception is built today: Jev, the outside decision service, is reached through its own interface in sai/runtime/reflex.py and not through the router (ADR-073). Jev judges research quotes and Domain names; it never answers the person and never chooses a model. A second exception: embedding and reranking for Library retrieval go through their own provider interface (sai/models/embedding.py). They use the router's call log and usage ledger, and not its routing chain, because a retrieval grant names one provider and two models (ADR-108 point 3). The engine is Sai's own retrieval server, no chat provider, so the router's provider keys and privacy check do not apply to it. (2) Sai Core owns the meaning of an interaction: the request, the run and the response; a bounded context for each turn; and a fixed rule that sorts a request by the kind of work it needs. That rule names the kind of work; which model does it follows the provider order (ADR-102). Jev does not make this choice (ADR-122). (3) The router owns providers: which one answers, in what order, and what happens when one fails (ADR-102). (4) A missing key or endpoint never stops Sai from starting. (5) A mock answer is never shown as a real model's answer. When the mock model answers, the run says so. When it may answer is in ADR-102. (6) The browser talks only to Sai's local HTTP server and never holds a key.",
   "consequences": [
     "A provider can be added or removed without a change to Sai Core",
     "A cloud provider counts as verified only after a real call through this same loop"
@@ -42,6 +42,11 @@
       "on": "2026-11-14",
       "by": "SAI-368 (ADR-108 point 3)",
       "change": "point 1, second exception: the router's provider key and privacy check apply to a cloud retrieval engine only; Sai's own retrieval server uses the call log and the usage ledger."
+    },
+    {
+      "on": "2026-11-22",
+      "by": "SAI-434 (ADR-108 amended)",
+      "change": "point (1): the cloud retrieval engine is retired, so the sentence on a cloud engine's provider key and privacy check is replaced by: the engine is Sai's own retrieval server and neither applies."
     }
   ]
 }

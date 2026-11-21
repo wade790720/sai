@@ -1,7 +1,7 @@
 """Retrieval-stage experiment: concepts, claims and links on one path for chat.
 
-    python scripts/eval_claims_links_retrieval.py probe --env-file <dotenv> --out <dir>
-    python scripts/eval_claims_links_retrieval.py run --graph candidate-r1 --env-file <dotenv> --out <dir>
+    python scripts/eval_claims_links_retrieval.py probe --out <dir>
+    python scripts/eval_claims_links_retrieval.py run --graph candidate-r1 --out <dir>
     python scripts/eval_claims_links_retrieval.py score --out <dir>
 
 question -> semantic seeds (concepts and claims) -> walk links one and two steps
@@ -9,7 +9,7 @@ question -> semantic seeds (concepts and claims) -> walk links one and two steps
 
 The concepts and links are the graphs SAI-403 stored; nothing grows here, so no
 generation model is called. `run` calls only the `retrieval:` embedding model
-(text-embedding-v4), in a scratch SAI_ROOT. The claims are a MOCK store built
+(Sai's own retrieval server), in a scratch SAI_ROOT. The claims are a MOCK store built
 from the corpus and tests/fixtures/cross_region/retrieval.yaml. No answer is
 written: this measures what reaches an answer, not the answer.
 
@@ -445,21 +445,14 @@ def print_summary(summary: dict[str, Any]) -> None:
 
 # -- main --------------------------------------------------------------------
 
-def embedder_from_env(env_file: str) -> Any:
-    from dotenv import dotenv_values
-
-    key = dotenv_values(env_file).get("DASHSCOPE_API_KEY") or ""
-    if not key:
-        raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
-    os.environ["DASHSCOPE_API_KEY"] = key  # this process only
-    os.environ["SAI_RETRIEVAL_PROVIDER"] = "qwen"  # the seed floors were measured on text-embedding-v4
+def configured_embedder() -> Any:
     os.environ["SAI_ROOT"] = str(ref.scratch_root())  # router logs go here, never to data/
     from sai.models import embedding
     from sai.models.routing import ModelRouter
 
     embedder = embedding.from_router(ModelRouter())
     if embedder is None:
-        raise SystemExit("no embedding provider: check config/models.yaml retrieval and the key")
+        raise SystemExit("no embedding provider: check config/models.yaml retrieval and the server")
     return embedder
 
 
@@ -468,7 +461,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ("probe", "run"):
         p = sub.add_parser(name)
-        p.add_argument("--env-file", required=True)
         p.add_argument("--out", required=True)
         if name == "run":
             p.add_argument("--graph", choices=PRIMARY + SECONDARY, required=True)
@@ -480,7 +472,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     from sai.models.embedding import EmbeddingError
 
-    embedder = embedder_from_env(args.env_file)
+    embedder = configured_embedder()
     try:
         if args.cmd == "probe":
             got = embedder.embed(["測試"])

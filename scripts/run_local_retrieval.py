@@ -55,7 +55,7 @@ def check() -> int:
 
     config = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
     embedder = embedding.from_router(ModelRouter(config=config))
-    if embedder is None or not embedder.self_hosted:
+    if embedder is None:
         raise SystemExit("config/models.yaml retrieval does not pick Sai's own server (SAI_RETRIEVAL_PROVIDER?)")
     vectors = embedder.embed(["熱堆肥多久翻一次？"]).vectors
     ranked = embedder.rerank("熱堆肥多久翻一次？", ["堆肥每三天翻一次。", "跑鞋每 600 公里換一雙。"]).scores

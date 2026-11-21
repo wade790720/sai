@@ -3,7 +3,6 @@
     python scripts/library_retrieval_eval.py                       # lexical only, no service needed
     python scripts/run_local_retrieval.py                          # Sai's own server, in another terminal
     python scripts/library_retrieval_eval.py --settings lexical,hybrid
-    python scripts/library_retrieval_eval.py --settings lexical,hybrid --env-file <dotenv with DASHSCOPE_API_KEY>
     python scripts/library_retrieval_eval.py --char-budget 4000    # SAI-444: another chat retrieval limit
 
 It builds the LIB-IDEAL-001 test set (tests/fixtures/library_benchmark) into a scratch library with
@@ -14,7 +13,7 @@ support document sits in the knowledge block of the prompt, whether it got there
 character limit, and whether its passage was cut. It writes <date>-<commit>-<settings>[-<options>].md and .json to --out.
 
 `lexical` is KnowledgeRetriever alone. `hybrid` adds embedding and rerank on the engine that
-config/models.yaml `retrieval` picks (with --env-file, the cloud engine). Only the synthetic test
+config/models.yaml `retrieval` picks. Only the synthetic test
 set is sent. The chat query rewrite (ADR-071) is a model call, so it is not part of either setting.
 """
 
@@ -298,8 +297,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--settings", default="lexical", help="comma list from lexical, hybrid")
     parser.add_argument("--root", default="", help="a SAI_ROOT made by library_benchmark.py --prepare, instead of "
                                                    "building the library here")
-    parser.add_argument("--env-file", default="",
-                        help="dotenv file with DASHSCOPE_API_KEY: hybrid uses the cloud engine (qwen)")
     parser.add_argument("--char-budget", type=int, default=0, help="chat retrieval characters (default: DEFAULT_CHAR_BUDGET)")
     parser.add_argument("--out", default=str(ROOT / "docs" / "reports" / "chat-retrieval-eval"),
                         help="folder for <date>-<commit>-<settings>[-<options>].md and .json")
@@ -342,7 +339,7 @@ def run(args, settings: list[str], scratch: Path, argv: Optional[list[str]]) -> 
         assembler = ContextAssembler(knowledge_retriever=lexical, workspace_id=WS)
         assembler.retrieval_budget = lambda _req: {"char_budget": budget}
         if setting == "hybrid":
-            assembler.hybrid_retriever = make_hybrid(lexical, scratch, args.env_file)
+            assembler.hybrid_retriever = make_hybrid(lexical, scratch)
             e = assembler.hybrid_retriever.embedder
             engine = f"{e.name} at {e.host}: {e.embedding_model} ({e.dim}) + {e.rerank_model}"
             print("index:", assembler.hybrid_retriever.build(WS), flush=True)
@@ -356,7 +353,7 @@ def run(args, settings: list[str], scratch: Path, argv: Optional[list[str]]) -> 
     out.mkdir(parents=True, exist_ok=True)
     # The settings and every non-default option are in the name, so one run never replaces another.
     stem = "-".join([meta["date"], meta["version"].split()[0], *settings] + [f"budget{budget}"] * bool(args.char_budget)
-                    + ["cloud"] * bool(args.env_file) + ["root"] * bool(args.root))
+                    + ["root"] * bool(args.root))
     text = report(meta, results, groups)
     (out / f"{stem}.md").write_text(text, encoding="utf-8")
     (out / f"{stem}.json").write_text(json.dumps({"meta": meta, "groups": groups, "results": results},
@@ -366,20 +363,15 @@ def run(args, settings: list[str], scratch: Path, argv: Optional[list[str]]) -> 
     return 0
 
 
-def make_hybrid(lexical, scratch: Path, env_file: str):
+def make_hybrid(lexical, scratch: Path):
     from sai.models import embedding
     from sai.models.routing import ModelRouter
     from sai.runtime.hybrid_retriever import HybridRetriever
 
-    if env_file:
-        from dotenv import dotenv_values
-
-        os.environ["DASHSCOPE_API_KEY"] = dotenv_values(env_file).get("DASHSCOPE_API_KEY") or ""
-        os.environ["SAI_RETRIEVAL_PROVIDER"] = "qwen"
     config = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
     embedder = embedding.from_router(ModelRouter(config=config))
     if embedder is None:
-        raise SystemExit("no embedding provider: check config/models.yaml retrieval, the server and the key")
+        raise SystemExit("no embedding provider: check config/models.yaml retrieval and the server")
     return HybridRetriever(lexical, embedder=embedder, index_root=scratch / "index",
                            permit=lambda tokens: None)  # synthetic data in a scratch root
 

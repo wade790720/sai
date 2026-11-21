@@ -98,7 +98,7 @@ def test_a_lexical_hit_is_not_semantic_only(tmp_path: Path) -> None:
     assert _sources(found) == ["source.shoes"] and not found[0].semantic_only
 
 
-@pytest.mark.parametrize("reason", ["no_grant", "provider_not_allowed", "token_budget", "engine_changed"])
+@pytest.mark.parametrize("reason", ["no_grant", "cost_budget", "token_budget", "engine_changed"])
 def test_without_permission_the_answer_is_the_lexical_one_and_nothing_is_sent(tmp_path: Path, reason: str, monkeypatch) -> None:
     embedder = MockEmbedding()
     hybrid = _hybrid(tmp_path, embedder=embedder, permit=lambda tokens: reason)
@@ -142,9 +142,9 @@ def _http_embedder(post) -> OpenAICompatibleEmbedding:
             return post(url, json, headers)
 
     return OpenAICompatibleEmbedding(
-        name="qwen", base_url="https://dashscope.example/compatible-mode/v1", api_key="test-key",
-        embedding_model="text-embedding-v4", dim=4, rerank_model="qwen3-rerank",
-        rerank_url="https://dashscope.example/compatible-mode/v1/reranks", timeout=10,
+        name="local_retrieval", base_url="https://retrieval.example/v1", api_key="test-key",
+        embedding_model="embed-x", dim=4, rerank_model="rerank-x",
+        rerank_url="https://retrieval.example/v1/reranks", timeout=10,
         http_client_factory=Client,
     )
 
@@ -282,8 +282,8 @@ def _retrieval_of(core: SaiCore, question: str) -> tuple[dict, list[str]]:
 
 
 def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_path: Path, monkeypatch) -> None:
-    # The cloud engine with no key in the sandbox: SaiCore finds no embedding provider.
-    monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", "qwen")
+    # An engine the config does not have: SaiCore finds no embedding provider.
+    monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", "nowhere")
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store, workspace_id=WS)
     response = core.handle(SaiRequest(input="How often to replace running shoes?"))
@@ -353,19 +353,6 @@ def test_a_turn_under_a_grant_uses_hybrid_retrieval(tmp_path: Path) -> None:
     assert trace["mode"] == "hybrid" and sources == ["source.compost"]
     used = core.library_jobs.retrieval_preview()["grant"]
     assert used["used_calls"] == 3 and used["used_tokens_est"] > 0
-
-
-def test_a_provider_the_privacy_setting_does_not_allow_sends_no_text(tmp_path: Path) -> None:
-    embedder = MockEmbedding()
-    embedder.name = "qwen"  # a cloud provider that is up and has a grant
-    core = _core(tmp_path, embedder)
-    core.router.providers["qwen"] = core.router.providers["mock"]
-    _grant(core)
-    assert core.library_jobs.retrieval_permit(1) is None
-    core.router.config["privacy_preference"]["balanced"]["allow"] = ["mock", "local_openai_compatible", "hermes"]
-    trace, _sources_used = _retrieval_of(core, f"我的資料裡，{ZH_COMPOST}")
-    assert trace.items() >= {"mode": "lexical", "reason": "provider_not_allowed"}.items()
-    assert embedder.sent == []
 
 
 @pytest.mark.parametrize("question", [ZH_COMPOST, f"我的資料裡，{ZH_COMPOST}"])
@@ -577,27 +564,29 @@ def test_the_adapter_sends_the_openai_shape_and_reads_the_answer() -> None:
 
 
 class _Router:
-    def __init__(self, engine: dict, key: str = "k") -> None:
-        self.config = {"retrieval": {"provider": "qwen", "engines": {"qwen": engine}}}
-        self.providers = {"qwen": type("P", (), {"base_url": "https://example.test/compatible-mode/v1", "api_key": key})()}
+    def __init__(self, engine: dict) -> None:
+        self.config = {"retrieval": {"provider": "own", "engines": {"own": engine}}}
 
 
-RETRIEVAL = {"embedding_model": "e", "rerank_model": "r", "rerank_path": "/compatible-api/v1/reranks"}
+RETRIEVAL = {"base_url": "https://example.test/v1", "embedding_model": "e", "rerank_model": "r",
+             "rerank_path": "/compatible-api/v1/reranks"}
 
 
-def test_the_configured_provider_uses_the_chat_provider_key_and_host() -> None:
+def test_the_configured_engine_is_sais_own_server_at_its_base_url(monkeypatch) -> None:
+    monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL", raising=False)
     adapter = embedding.from_router(_Router(RETRIEVAL))
-    assert (adapter.name, adapter.host, adapter.dim, adapter.self_hosted) == ("qwen", "example.test", 512, False)
+    assert (adapter.name, adapter.host, adapter.dim) == ("own", "example.test", 512)
     assert adapter.rerank_url == "https://example.test/compatible-api/v1/reranks"
 
 
 @pytest.mark.parametrize("router", [
-    _Router(RETRIEVAL, key=""),  # no key
+    _Router({k: v for k, v in RETRIEVAL.items() if k != "base_url"}),  # no server: a chat provider is never used
     _Router({}),  # not configured
     _Router({**RETRIEVAL, "rerank_path": "https://elsewhere.test/reranks"}),  # the reranker on another host
     _Router({**RETRIEVAL, "rerank_path": "http://example.test/reranks"}),  # or without TLS
 ])
-def test_no_provider_without_a_key_or_with_a_reranker_somewhere_else(router) -> None:
+def test_no_provider_without_a_server_or_with_a_reranker_somewhere_else(router, monkeypatch) -> None:
+    monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL", raising=False)
     assert embedding.from_router(router) is None
 
 

@@ -11,7 +11,7 @@ of different regions, and does an answer use them?
 `run` reads tests/fixtures/cross_region/corpus.yaml in its fixed order into an
 in-memory candidate store, then answers the corpus questions. Generation calls go
 to --provider only (`qwen` by default, or `codex_subscription`, the ChatGPT plan);
-the `retrieval:` embedding model stays on Qwen. It works in a scratch SAI_ROOT and never touches data/.
+the `retrieval:` embedding model is the configured engine. It works in a scratch SAI_ROOT and never touches data/.
 
 - baseline: the production path, unchanged. Growth is
   GrowthService.from_activated_source (existing_context: 24 lexical rows);
@@ -61,7 +61,7 @@ import yaml  # noqa: E402
 from sai.cognition.grounding import normalize, segment_id_for_quote  # noqa: E402
 
 CORPUS = ROOT / "tests" / "fixtures" / "cross_region" / "corpus.yaml"
-#: The generation provider; main() sets it from --provider. Embeddings stay on Qwen.
+#: The generation provider; main() sets it from --provider. Embeddings use the configured retrieval engine.
 PROVIDER = "qwen"
 GEN_PROVIDERS = ("qwen", "codex_subscription")
 DEFAULT_MODEL = "qwen3.8-max"
@@ -432,7 +432,7 @@ class Embeddings:
 
     def vectors(self, texts: list[str]) -> list[list[float]]:
         missing = [t for t in dict.fromkeys(texts) if t not in self.cache]
-        for i in range(0, len(missing), 10):  # text-embedding-v4 takes at most 10 inputs per call
+        for i in range(0, len(missing), 10):  # ten inputs per call
             batch = missing[i:i + 10]
             out = self.embedder.embed(batch)
             self.meter.add(embed_calls=1, embed_tokens=out.tokens)
@@ -638,7 +638,7 @@ def run(approach: str, model: str, out: Path, corpus: dict[str, Any], tag: str =
 
         embedder = embedding.from_router(router)
         if embedder is None:
-            raise SystemExit("no embedding provider: check config/models.yaml retrieval and DASHSCOPE_API_KEY")
+            raise SystemExit("no embedding provider: check config/models.yaml retrieval and the server")
         emb = Embeddings(embedder, meter)
     service = GrowthService(workspace_id=f"sai392-{approach}", router=router, enabled=True,
                             conversation_enabled=False)
@@ -899,7 +899,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_run.add_argument("--env-file", required=True, help="dotenv file with DASHSCOPE_API_KEY")
     p_run.add_argument("--model", default=DEFAULT_MODEL)
     p_run.add_argument("--provider", choices=GEN_PROVIDERS, default="qwen",
-                       help="generation provider; embeddings stay on Qwen")
+                       help="generation provider; embeddings use the configured retrieval engine")
     p_run.add_argument("--out", required=True)
     p_run.add_argument("--run", default="", help="run label; the file is <approach>-<run>.json")
     for phase in THINKING:
@@ -921,7 +921,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not key:
             raise SystemExit("DASHSCOPE_API_KEY is not in the env file")
         os.environ["DASHSCOPE_API_KEY"] = key
-        os.environ["SAI_RETRIEVAL_PROVIDER"] = "qwen"  # the link floors were measured on text-embedding-v4
         os.environ["SAI_ROOT"] = str(scratch_root())  # router logs and health go here, never to data/
         global PROVIDER
         PROVIDER = args.provider
