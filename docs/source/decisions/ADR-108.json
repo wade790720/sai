@@ -43,7 +43,7 @@
     {
       "on": "2026-11-22",
       "by": "SAI-434",
-      "change": "point 3: the cloud engine qwen (Model Studio text-embedding-v4 and qwen3-rerank) is retired; every engine is Sai's own server at its base_url, an engine without one is no engine, and a chat provider's key, privacy check and switch never apply to retrieval. Point 5: the preview no longer carries self_hosted; the consent always names Sai's own retrieval service. Point 7: the provider_not_allowed reason is gone with the cloud engine. Lexical retrieval stays the safety net when Sai's own server is down. Checked against ADR-104 (point 1, amended in the same change) and ADR-110; replaces nothing else. Owner direction 2026-11-14: cloud Qwen retrieval can be retired, lexical stays as the way back."
+      "change": "point 3: the cloud engine qwen (Model Studio text-embedding-v4 and qwen3-rerank) is retired; every engine is Sai's own server at its base_url, an engine without one is no engine, and a chat provider's key, privacy check and switch never apply to retrieval. Point 5: the preview no longer carries self_hosted; the consent always names Sai's own retrieval service, a label that assumes base_url (or SAI_RETRIEVAL_BASE_URL) points at Sai's own server; the operator carries that, the code checks only that the reranker is on the same host. Point 7: the provider_not_allowed reason is gone with the cloud engine. Lexical retrieval stays the safety net when Sai's own server is down. Checked against ADR-104 (point 1, amended in the same change) and ADR-110; replaces nothing else. Owner direction 2026-11-14: cloud Qwen retrieval can be retired, lexical stays as the way back."
     }
   ]
 }

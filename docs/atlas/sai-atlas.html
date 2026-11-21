@@ -774,7 +774,7 @@ nav.querySelectorAll('[data-an-group]').forEach(b=>b.addEventListener('click',()
 <tr><td>權威儲存</td><td>data/ 底下的 JSONL，27 個 Store</td><td>本機 Postgres；每張表帶 tenant_id</td><td>代管 Postgres，開列層級安全（RLS）</td></tr>
 <tr><td>全文檢索</td><td>自己寫的詞彙比對</td><td>Postgres 全文搜尋；中文斷詞方案待選</td><td>同一套；代管服務要支援所選的斷詞</td></tr>
 <tr><td>向量</td><td>每個 Workspace 一個檔，純 Python 點積；約兩萬段上限</td><td>pgvector（HNSW）</td><td>同一套</td></tr>
-<tr><td>融合與重排</td><td>RRF（k=60）＋ qwen3-rerank；要有檢索同意</td><td>不變</td><td>不變</td></tr>
+<tr><td>融合與重排</td><td>RRF（k=60）＋自架 Qwen3-Reranker-0.6B；要有檢索同意</td><td>不變</td><td>不變</td></tr>
 <tr><td>原檔</td><td>data/ 底下用 sha256 命名</td><td>本機資料夾</td><td>物件儲存（S3 或 R2），加密</td></tr>
 <tr><td>身分</td><td>沒有</td><td>單一使用者，固定 token</td><td>OIDC 登入服務</td></tr>
 <tr><td>金鑰</td><td>環境變數</td><td>環境變數</td><td>平台金鑰＋使用者自帶金鑰（KMS 加密）</td></tr>

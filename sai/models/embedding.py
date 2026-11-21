@@ -137,7 +137,12 @@ def from_router(router: Any) -> Optional[EmbeddingProvider]:
     third-party key. None when the engine is not configured."""
     cfg = (getattr(router, "config", None) or {}).get("retrieval") or {}
     name = (os.environ.get("SAI_RETRIEVAL_PROVIDER") or "").strip() or str(cfg.get("provider") or "")
-    engine = (cfg.get("engines") or {}).get(name) or {}
+    engines = cfg.get("engines") or {}
+    if name not in engines:
+        logging.getLogger(__name__).warning(
+            "retrieval: no engine named %r in retrieval.engines (SAI_RETRIEVAL_PROVIDER or retrieval.provider); "
+            "turns stay lexical", name)
+    engine = engines.get(name) or {}
     if not (engine.get("embedding_model") and engine.get("rerank_model") and engine.get("base_url")):
         return None
     api_key = get_api_key(str(engine.get("api_key_env") or "")) or SELF_HOSTED_KEY

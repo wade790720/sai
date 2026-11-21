@@ -134,10 +134,11 @@ def test_sai_retrieval_base_url_moves_the_server_and_the_reranker_with_it(monkey
 
 
 @pytest.mark.parametrize("name", ["nowhere", "qwen"])
-def test_an_engine_name_the_config_does_not_have_is_no_engine(monkeypatch, name: str) -> None:
+def test_an_engine_name_the_config_does_not_have_is_no_engine(monkeypatch, caplog, name: str) -> None:
     monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", name)
     monkeypatch.setenv("DASHSCOPE_API_KEY", "test-not-a-real-key")  # the cloud key no longer makes an engine
     assert embedding.from_router(ModelRouter()) is None
+    assert [r.getMessage() for r in caplog.records if name in r.getMessage()] and "lexical" in caplog.text
 
 
 # ------------------------------------------------------------------ runtime
