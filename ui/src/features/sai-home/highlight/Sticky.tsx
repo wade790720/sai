@@ -32,7 +32,7 @@ export interface LiveAnchor { rect: () => DOMRect | null; observe?: Element | nu
  * any scroll and a reflow of the message body (once per frame); `onGone` runs when
  * the mark has left the page.
  */
-function usePlacement(rect: DOMRect, w: number, anchor?: LiveAnchor, onGone?: () => void) {
+function usePlacement(rect: DOMRect, width: number, anchor?: LiveAnchor, onGone?: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   // Hidden until measured, so it never flashes in the wrong place.
   const [style, setStyle] = useState<CSSProperties>({ left: rect.left, top: rect.bottom, visibility: 'hidden' })
@@ -43,6 +43,8 @@ function usePlacement(rect: DOMRect, w: number, anchor?: LiveAnchor, onGone?: ()
     let at = live.current.anchor?.rect() ?? rect
     const fit = () => {
       const h = ref.current?.offsetHeight ?? 300
+      // The CSS sets the real width; the argument is only the first guess.
+      const w = ref.current?.offsetWidth || width
       const vw = window.innerWidth, vh = window.innerHeight, gap = 14
       const cx = Math.min(Math.max(12, at.left + at.width / 2 - w / 2), vw - w - 12)
       const keep = (top: number) => Math.min(Math.max(12, top), vh - h - 12)
@@ -80,7 +82,7 @@ function usePlacement(rect: DOMRect, w: number, anchor?: LiveAnchor, onGone?: ()
       window.removeEventListener('resize', follow)
       document.removeEventListener('scroll', follow, opts)
     }
-  }, [rect, w])
+  }, [rect, width])
   return { ref, style }
 }
 
@@ -234,7 +236,7 @@ export function StickyPeek({ ex, rect, live, onOpen, onEnter, onLeave, onGone }:
   ex: Excerpt; rect: DOMRect; live?: LiveAnchor; onOpen: () => void; onEnter: () => void; onLeave: () => void; onGone?: () => void
 }) {
   const { t, i18n } = useTranslation('saiHighlight')
-  const { ref, style } = usePlacement(rect, 300, live, onGone)
+  const { ref, style } = usePlacement(rect, 320, live, onGone)
   return (
     <div ref={ref} className="sn-hl-sticky is-view" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onMouseDown={(e) => e.stopPropagation()}>
       <div className="s-head">

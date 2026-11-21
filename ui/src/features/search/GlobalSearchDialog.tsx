@@ -193,7 +193,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
           aria-controls="sai-search-results"
           aria-activedescendant={hits[activeIndex] ? `sai-search-hit-${activeIndex}` : undefined}
         />
-        <Button variant="text" onClick={onClose} aria-label={t('actions.close')}>Esc</Button>
+        <Button variant="text" onClick={onClose} aria-label={`${t('actions.close')} Esc`}>Esc</Button>
       </DialogShell.Header>
       <p className="sai-search__hint">{t('search.scopeAll')}</p>
       <ul id="sai-search-results" className="sai-search__results" role="listbox">
