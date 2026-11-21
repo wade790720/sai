@@ -11,7 +11,7 @@ the ingestion and activation functions the collection import calls, then asks ea
 questions through ContextAssembler, the chat path, with the chat limits (8 objects, 5 sources,
 DEFAULT_CHAR_BUDGET characters unless --char-budget). For each question it records where the first
 support document sits in the knowledge block of the prompt, whether it got there inside the
-character limit, and whether its passage was cut. It writes <date>-<commit>.md and .json to --out.
+character limit, and whether its passage was cut. It writes <date>-<commit>-<settings>[-<options>].md and .json to --out.
 
 `lexical` is KnowledgeRetriever alone. `hybrid` adds embedding and rerank on the engine that
 config/models.yaml `retrieval` picks (with --env-file, the cloud engine). Only the synthetic test
@@ -24,6 +24,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -135,52 +136,59 @@ def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) 
 
         hybrid.reranked = spy_reranked
     rows = []
-    for q in questions:
-        seen.clear()
-        start = time.perf_counter()
-        a = assembler.assemble(SaiRequest(input=q["text"]), ConversationSession())
-        seconds = round(time.perf_counter() - start, 2)
-        mode = a.retrieval.get("mode", "lexical")
-        if setting == "hybrid" and mode != "hybrid":
-            raise SystemExit(f"{q['id']}: hybrid retrieval did not run: {a.retrieval}")
-        items = seen.get("items", [])
-        assert [i.to_ref() for i in items] == a.knowledge_used, f"{q['id']}: the prompt is not what retrieval chose"
-        gold = set().union(*(eq[s["doc"]] for s in q.get("support") or []))
+    try:
+        for q in questions:
+            seen.clear()
+            start = time.perf_counter()
+            a = assembler.assemble(SaiRequest(input=q["text"]), ConversationSession())
+            seconds = round(time.perf_counter() - start, 2)
+            mode = a.retrieval.get("mode", "lexical")
+            if setting == "hybrid" and mode != "hybrid":
+                raise SystemExit(f"{q['id']}: hybrid retrieval did not run: {a.retrieval}")
+            items = seen.get("items", [])
+            assert [i.to_ref() for i in items] == a.knowledge_used, f"{q['id']}: the prompt is not what retrieval chose"
+            gold = set().union(*(eq[s["doc"]] for s in q.get("support") or []))
 
-        def is_gold(source_id):
-            return doc_of.get(source_id) in gold
+            def is_gold(source_id):
+                return doc_of.get(source_id) in gold
 
-        prompt = [doc_of.get(i.source_id) for i in items]
-        rank = next((n for n, i in enumerate(items, 1) if is_gold(i.source_id)), None)
-        pool = seen.get("pool", [])
-        pool_rank = next((n for n, r in enumerate(pool, 1) if is_gold(r.candidate.source_id)), None)
-        first = items[rank - 1] if rank else None
-        quotes = [_norm(s["quote"]) for s in q.get("support") or []]
-        excerpts = [_norm(i.excerpt) for i in items if is_gold(i.source_id)]
-        row = {
-            "id": q["id"], "kind": q["kind"], "lang": q["lang"], "setting": setting, "mode": mode,
-            "support": sorted(s["doc"] for s in q.get("support") or []), "prompt": prompt,
-            "rank": rank, "pool_rank": pool_rank, "in_prompt": rank is not None,
-            "all_support": bool(q.get("support")) and all(any(d in eq[s["doc"]] for d in prompt) for s in q["support"]),
-            "truncated": bool(first and first.excerpt.endswith("[truncated]")),
-            "quote_in_prompt": any(qt in ex for qt in quotes for ex in excerpts),
-            "chars_used": a.retrieval["chars_used"],
-            "char_budget": char_budget, "seconds": seconds,
-        }
-        if q["kind"] != "abstain":
-            row["cause"] = cause(row, pool, select, is_gold)
-        if "scored" in seen and not isinstance(seen["scored"], str):
-            scored = seen["scored"][0]
-            row["scored"] = [[round(r.score, 3), doc_of.get(r.candidate.source_id)] for r in scored]
-            below = [r for r in scored if r.score < RELEVANCE_MIN and is_gold(r.candidate.source_id)]
-            if row.get("cause") == "not_found" and below:
-                row["cause"] = "below_floor"
-            row["floors"] = {str(f): any(is_gold(i.source_id) for i in select(
-                [r for r in scored if r.score >= f], char_budget=char_budget)) for f in FLOORS}
-        rows.append(row)
-    lexical.select = select
-    if hybrid is not None:
-        hybrid.reranked = reranked
+            prompt = [doc_of.get(i.source_id) for i in items]
+            rank = next((n for n, i in enumerate(items, 1) if is_gold(i.source_id)), None)
+            pool = seen.get("pool", [])
+            pool_rank = next((n for n, r in enumerate(pool, 1) if is_gold(r.candidate.source_id)), None)
+            first = items[rank - 1] if rank else None
+            quotes = [_norm(s["quote"]) for s in q.get("support") or []]
+            excerpts = [_norm(i.excerpt) for i in items if is_gold(i.source_id)]
+            row = {
+                "id": q["id"], "kind": q["kind"], "lang": q["lang"], "setting": setting, "mode": mode,
+                "support": sorted(s["doc"] for s in q.get("support") or []), "prompt": prompt,
+                "rank": rank, "pool_rank": pool_rank, "in_prompt": rank is not None,
+                "all_support": bool(q.get("support")) and all(any(d in eq[s["doc"]] for d in prompt) for s in q["support"]),
+                "truncated": bool(first and first.excerpt.endswith("[truncated]")),
+                "quote_in_prompt": any(qt in ex for qt in quotes for ex in excerpts),
+                "chars_used": a.retrieval["chars_used"],
+                "char_budget": char_budget, "seconds": seconds,
+            }
+            if q["kind"] != "abstain":
+                row["cause"] = cause(row, pool, select, is_gold)
+            if "scored" in seen and not isinstance(seen["scored"], str):
+                scored = seen["scored"][0]
+                row["scored"] = [[round(r.score, 3), doc_of.get(r.candidate.source_id)] for r in scored]
+                below = [r for r in scored if r.score < RELEVANCE_MIN and is_gold(r.candidate.source_id)]
+                if row.get("cause") == "not_found" and below:
+                    row["cause"] = "below_floor"
+                row["floors"] = {}
+                for f in FLOORS:
+                    kept = [doc_of.get(i.source_id) for i in select([r for r in scored if r.score >= f],
+                                                                    char_budget=char_budget)]
+                    row["floors"][str(f)] = {"hit": any(d in gold for d in kept), "kept": len(kept),
+                                             "good": sum(1 for d in kept if d in gold), "all_support": bool(
+                        q.get("support")) and all(any(d in eq[s["doc"]] for d in kept) for s in q["support"])}
+            rows.append(row)
+    finally:
+        lexical.select = select
+        if hybrid is not None:
+            hybrid.reranked = reranked
     return rows
 
 
@@ -220,9 +228,27 @@ def git_version() -> str:
     return git("rev-parse", "--short=8", "HEAD") + (" (working tree has changes)" if git("status", "--porcelain") else "")
 
 
+def floor_table(rows: list[dict[str, Any]]) -> list[str]:
+    """Per reranker floor: what the prompt would hold. `RELEVANCE_MIN` is picked from this table."""
+    from sai.runtime.hybrid_retriever import RELEVANCE_MIN
+
+    asked = [r for r in rows if r["kind"] != "abstain"]
+    abstain = [r for r in rows if r["kind"] == "abstain"]
+    out = ["相關性門檻（`RELEVANCE_MIN` 用這張表選）：", "",
+           "| 門檻 | 支持文件進提示 | 全部支持 | 段落來自支持文件 | 無答案題的提示是空的 |", "|---|---|---|---|---|"]
+    for f in FLOORS:
+        x = [r["floors"][str(f)] for r in asked]
+        kept = sum(y["kept"] for y in x)
+        mark = "（目前的 RELEVANCE_MIN）" if f == RELEVANCE_MIN else ""
+        out.append(f"| {f}{mark} | {sum(y['hit'] for y in x)}/{len(asked)} | {sum(y['all_support'] for y in x)}/"
+                   f"{len(asked)} | {sum(y['good'] for y in x) / max(kept, 1):.0%}（{kept} 段） | "
+                   f"{sum(1 for r in abstain if not r['floors'][str(f)]['kept'])}/{len(abstain)} |")
+    return out + [""]
+
+
 def report(meta: dict[str, Any], results: dict[str, list[dict[str, Any]]], groups: dict[str, list[str]]) -> str:
     lines = [f"# 對話檢索量尺：{meta['date']}", "",
-             f"- main 版本：`{meta['version']}`", f"- 日期：{meta['date']}",
+             f"- 版本：`{meta['version']}`", f"- 日期：{meta['date']}",
              f"- 圖書館：{meta['library']}（{meta['sources']} 份來源）",
              f"- 對話上限：{meta['limits']}",
              f"- 檢索引擎：{meta['engine']}", f"- 指令：`{meta['command']}`", "",
@@ -240,11 +266,7 @@ def report(meta: dict[str, Any], results: dict[str, list[dict[str, Any]]], group
         lines += ["", f"無答案題的提示是空的：{s['abstain']['empty_prompt']}/{s['abstain']['n']}。"
                   f"提示字數平均 {sum(chars) / len(chars):.0f}、最多 {chars[-1]}。", ""]
         if rows and "floors" in rows[0]:
-            asked = [r for r in rows if r["kind"] != "abstain"]
-            lines += ["相關性門檻與 recall@8（`RELEVANCE_MIN` 用這張表選）：", "",
-                      "| 門檻 | " + " | ".join(str(f) for f in FLOORS) + " |", "|---" * (len(FLOORS) + 1) + "|",
-                      "| recall@8 | " + " | ".join(str(sum(1 for r in asked if r["floors"][str(f)])) for f in FLOORS)
-                      + " |", ""]
+            lines += floor_table(rows)
     lines += ["## 每一題", "", "排名：第一份支持文件在提示的第幾個段落；— 表示沒進提示。"
               "原因：not_found 檢索沒找到、below_floor 重排分數低於門檻、ranked_low 找到但排太後面、"
               "cut_by_budget 被字數上限截掉、quote_elsewhere 排第一但金標引文不在那一段。", "",
@@ -280,7 +302,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="dotenv file with DASHSCOPE_API_KEY: hybrid uses the cloud engine (qwen)")
     parser.add_argument("--char-budget", type=int, default=0, help="chat retrieval characters (default: DEFAULT_CHAR_BUDGET)")
     parser.add_argument("--out", default=str(ROOT / "docs" / "reports" / "chat-retrieval-eval"),
-                        help="folder for <date>-<commit>.md and .json")
+                        help="folder for <date>-<commit>-<settings>[-<options>].md and .json")
     args = parser.parse_args(argv)
     settings = [s.strip() for s in args.settings.split(",") if s.strip()]
     if not settings or set(settings) - {"lexical", "hybrid"}:
@@ -289,6 +311,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     # The router's call log and the vector index go to a scratch root, never data/.
     scratch = Path(tempfile.mkdtemp(prefix="chat-retrieval-eval-"))
     os.environ["SAI_ROOT"] = str(scratch)
+    try:
+        return run(args, settings, scratch, argv)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)  # an index file still open on Windows stays behind
+
+
+def run(args, settings: list[str], scratch: Path, argv: Optional[list[str]]) -> int:
     from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
     from sai.runtime.context import ContextAssembler
     from sai.runtime.knowledge_retriever import (DEFAULT_CHAR_BUDGET, DEFAULT_MAX_OBJECTS, DEFAULT_MAX_SOURCES,
@@ -325,7 +354,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             "command": "python scripts/library_retrieval_eval.py " + " ".join(argv if argv is not None else sys.argv[1:])}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    stem = f"{meta['date']}-{meta['version'].split()[0]}"
+    # The settings and every non-default option are in the name, so one run never replaces another.
+    stem = "-".join([meta["date"], meta["version"].split()[0], *settings] + [f"budget{budget}"] * bool(args.char_budget)
+                    + ["cloud"] * bool(args.env_file) + ["root"] * bool(args.root))
     text = report(meta, results, groups)
     (out / f"{stem}.md").write_text(text, encoding="utf-8")
     (out / f"{stem}.json").write_text(json.dumps({"meta": meta, "groups": groups, "results": results},

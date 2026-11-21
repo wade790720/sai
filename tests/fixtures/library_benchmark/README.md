@@ -43,7 +43,7 @@ python scripts/library_retrieval_eval.py --settings lexical,hybrid        # 兩�
 python scripts/library_retrieval_eval.py --settings lexical,hybrid --char-budget 8000
 ```
 
-對話檢索的量尺，不呼叫聊天模型。它在暫存資料夾裡用匯入與啟用的同一組函式建好這 100 份文件，每一題走對話的路徑（`ContextAssembler`、對話的上限），記下第一份支持文件在提示裡的排名、有沒有進提示、段落有沒有被截斷，再分四組報告 recall@1、recall@5、recall@8 與 MRR。報告寫到 `docs/reports/chat-retrieval-eval/<日期>-<commit>.md`（同名 `.json` 是每一題的原始結果，不進 git）。改檢索前後各跑一次，比較兩份報告。`--root <--prepare 的 SAI_ROOT>` 改量 runtime 匯入的圖書館。混合檢索會把測試集的合成文件與題目送到 `config/models.yaml` 的 `retrieval` 選的引擎（預設是 Sai 自架的服務；加 `--env-file` 改送雲端 Qwen）。`sai/runtime/hybrid_retriever.py` 的 `RELEVANCE_MIN` 用報告裡的門檻表選；換重排模型後要重跑。
+對話檢索的量尺，不呼叫聊天模型。它在暫存資料夾裡用匯入與啟用的同一組函式建好這 100 份文件，每一題走對話的路徑（`ContextAssembler`、對話的上限），記下第一份支持文件在提示裡的排名、有沒有進提示、段落有沒有被截斷，再分四組報告 recall@1、recall@5、recall@8 與 MRR。報告寫到 `docs/reports/chat-retrieval-eval/<日期>-<commit>-<設定>.md`，用了 `--char-budget`、`--env-file` 或 `--root` 時檔名再加上它們，所以兩次量測不會互相覆蓋（同名 `.json` 是每一題的原始結果，不進 git）。改檢索前後各跑一次，比較兩份報告。`--root <--prepare 的 SAI_ROOT>` 改量 runtime 匯入的圖書館。混合檢索會把測試集的合成文件與題目送到 `config/models.yaml` 的 `retrieval` 選的引擎（預設是 Sai 自架的服務；加 `--env-file` 改送雲端 Qwen）。`sai/runtime/hybrid_retriever.py` 的 `RELEVANCE_MIN` 用報告裡的門檻表選：每個門檻列出支持文件進提示、全部支持、段落來自支持文件的比例、無答案題的提示是空的；換重排模型後要重跑。
 
 `--spawn` 跑完會刪掉暫存 SAI_ROOT，加 `--keep` 保留。子程序不繼承名稱含 KEY、SECRET、TOKEN、PASS、PAT、CRED 的環境變數（PATH、PATHEXT 與 *PATH 除外）。`--base` 拒絕本機位址上的 8787 與 5173，包含 0.0.0.0、::ffff:127.0.0.1、127.1 這類寫法。只用 mock 時也關掉本機模型路由。
 

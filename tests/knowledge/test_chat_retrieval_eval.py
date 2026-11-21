@@ -34,4 +34,5 @@ def test_lexical_chat_retrieval_keeps_its_hits(tmp_path: Path) -> None:
     assert got["recall@1"] >= 8, rows
     assert got["recall@5"] >= 10, rows
     assert got["recall@8"] >= 10, rows
+    assert got["mrr"] >= 0.80, rows  # 0.803 today: Q09 at 2, Q11 at 3; either one lower fails
     assert got["quote"] >= 10, rows
