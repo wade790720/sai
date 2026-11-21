@@ -356,6 +356,7 @@
     "origin": "Source",
     "openSource": "Open source",
     "markLabel": "Source {{n}}: {{title}}",
+    "sourcesLabel": "Sources",
     "page": "Page {{page}}",
     "modelDerived": "model-derived, not the original",
     "rep": {

@@ -356,6 +356,7 @@
     "origin": "來源",
     "openSource": "查看來源",
     "markLabel": "來源 {{n}}：{{title}}",
+    "sourcesLabel": "來源",
     "page": "第 {{page}} 頁",
     "modelDerived": "模型推得，非原文",
     "rep": {
