@@ -34,6 +34,7 @@ SKILL_MD = ("---\nname: weekly-review\ndescription: Use when planning the weekly
 
 def _use(core) -> None:
     from sai.cognition.growth import GrowthEvent
+    from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
     from sai.knowledge.source_alias import HUMAN_SUPPLIED
     from sai.runtime import self_document
     from sai.runtime.schema import SaiRequest
@@ -60,7 +61,11 @@ def _use(core) -> None:
         zf.writestr("SKILL.md", SKILL_MD)
     core.skill_import({"zip_base64": base64.b64encode(package.getvalue()).decode()})
     core.world.domain_signals.record(workspace_id=core.workspace_id, label="個人效率", reason="每週回顧")
-    candidate_ids = [c.id for c in core.growth.candidates.list()[:2]]
+    core.growth.candidates.append(KnowledgeCandidate(
+        kind=CandidateKind.CONCEPT, owner=core.growth.ref, title="每週回顧", payload={"canonical_name": "每週回顧"},
+        provenance={"origin": "USER_STATEMENT", "source_refs": []}))
+    # list() without owner returns every Workspace's candidates.
+    candidate_ids = [c.id for c in core.growth.candidates.list(owner=core.growth.ref)[:2]]
     core.growth.growth.append(GrowthEvent(owner=core.growth.ref, summary="fixture growth", candidate_ids=candidate_ids))
     source_id = next((row["source_id"] for row in core.library._rows()), None)
     if source_id:  # the 1m volume fills only the default Workspace's Library
@@ -81,7 +86,7 @@ def _second(core) -> None:
     core.personal_context.create(category="GOAL", title="每週回顧", content="每週日晚上回顧。", workspace_id=ws)
     region = core.domain_candidates.form_or_reinforce(workspace_id=ws, label="個人效率", observation=DomainObservation(
         SupportKind.EXPLICIT_USER_NAMED, "fixture:個人效率", reason="fixture", explicit_user_named=True))
-    concept = core.growth.candidates.list()[0].id
+    concept = core.growth.candidates.list(owner=core.growth.ref)[0].id
     core.domain_placements.record_or_reinforce(workspace_id=ws, knowledge_ref=concept, domain_ref=region.id,
                                                observation=PlacementObservation(SupportKind.EXPLICIT_USER_NAMED,
                                                                                 "fixture:second", reason="fixture",
