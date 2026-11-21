@@ -367,3 +367,47 @@ def test_header_name_is_case_insensitive_and_latch_is_sticky(keyword) -> None:
     other.send_header("X-Connection", "close")
     other.send_header("Keep-Alive", "close")
     assert other._force_close is False
+
+
+# SAI-487: an unhandled exception in a route answers a JSON 500, logs, and closes; before, the socket just dropped.
+_LEAK = "C:/Users/someone/private-note.md"
+
+
+def _boom() -> None:
+    raise RuntimeError(f"cannot read {_LEAK}")
+
+
+def test_route_exception_tcp_returns_json_500_and_closes(server, wire, monkeypatch, caplog) -> None:
+    monkeypatch.setattr(server_module, "get_core", _boom)
+    _, port = server
+    with caplog.at_level("ERROR", logger="sai.runtime.server"):
+        _tcp(port, _GET + _GET, wire)
+        deadline = time.monotonic() + 3.0  # the client side may see EOF first (local proxy); wait for the server's close
+        while not (wire and wire[-1][-1:] == [("closed", None)]) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        conns = [list(events) for events in wire]
+    assert conns == [[("dispatch", "do_GET /v1/events?limit=1"), ("code", 500), ("closed", None)]], conns
+    assert any(r.exc_info and "GET /v1/events" in r.getMessage() for r in caplog.records), caplog.records
+
+
+def test_route_exception_in_memory_body_has_no_exception_text(monkeypatch, tmp_path, wire) -> None:
+    monkeypatch.setattr(server_module, "get_core", _boom)
+    _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
+    head, _, body = out.partition(b"\r\n\r\n")
+    assert _codes(out) == [500], out
+    assert b"Connection: close" in head and b"application/json" in head
+    assert json.loads(body) == {"ok": False, "error": "internal_error"}
+    assert _LEAK.encode() not in out and b"RuntimeError" not in out
+
+
+def test_route_exception_after_send_response_answers_one_500(monkeypatch, tmp_path, wire) -> None:
+    # _cors runs after send_response(200) in _json: the status line is buffered, not sent, when it raises.
+    def cors_boom(self) -> None:
+        raise RuntimeError("cors boom")
+
+    monkeypatch.setattr(server_module.SaiRuntimeHandler, "_cors", cors_boom)
+    _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
+    head, _, body = out.partition(b"\r\n\r\n")
+    assert _codes(out) == [500], out
+    assert b"Connection: close" in head and b"application/json" in head
+    assert json.loads(body) == {"ok": False, "error": "internal_error"}

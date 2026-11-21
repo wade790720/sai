@@ -506,6 +506,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             self.close_connection = True
             return
+        except Exception:  # noqa: BLE001 — SAI-487: a route bug answers 500, never a dropped socket
+            logging.getLogger(__name__).exception(
+                "unhandled error in %s %s", getattr(self, "command", "?"), urlparse(getattr(self, "path", "")).path
+            )
+            # Handler state is unknown (body may be unread): answer once if nothing went out yet, then close.
+            self._force_close = True
+            self.close_connection = True
+            # Headers still buffered never reached the socket (send_response before end_headers).
+            if getattr(self, "_headers_buffer", None) or not self._response_started:
+                try:
+                    self._send_internal_error()
+                except Exception:  # noqa: BLE001 — the socket is gone; the log line above is the record
+                    pass
+            return
 
         # Peer closed (FIN / SHUT_WR) or idle TimeoutError inside the base
         # handler left raw_requestline empty — terminate this connection.
@@ -519,6 +533,22 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if self.protocol_version >= "HTTP/1.1":
             self.close_connection = False
+
+    def _send_internal_error(self) -> None:
+        """The SAI-487 500, built from request headers only: route state, _cors included, may be what raised."""
+        self._headers_buffer = []  # drop a buffered, unsent status line so exactly one goes out
+        body = json.dumps({"ok": False, "error": "internal_error"}).encode("utf-8")
+        self.send_response(500)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        origin = self.headers.get("Origin")
+        if self._ui_origin_allowed(origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Content-Length", str(len(body)))
+        self._send_connection_header()
+        self.end_headers()
+        self.wfile.write(body)
+        self._finish_response_lifecycle()
 
     def handle_expect_100(self) -> bool:
         # RC2 review D2: the stdlib calls this inside parse_request, before the
