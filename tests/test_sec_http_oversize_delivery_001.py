@@ -174,15 +174,20 @@ def linger_on(monkeypatch):
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", True)
 
 
-def _drained(monkeypatch) -> list[tuple[int, float]]:
-    """Server-side truth: (bytes discarded, seconds spent) per lingering close."""
+def _drained(monkeypatch, server=None) -> list[tuple[int, float]]:
+    """Server-side truth: (bytes discarded, seconds spent) per lingering close.
+
+    With `server`, only that server's closes count: Handler is patched for the whole process,
+    and a handler an earlier test's server left lingering can close during this test.
+    """
     seen: list[tuple[int, float]] = []
     original = Handler._linger_close
 
     def wrapped(self) -> int:
         started = time.perf_counter()
         n = original(self)
-        seen.append((n, time.perf_counter() - started))
+        if server is None or self.server is server:
+            seen.append((n, time.perf_counter() - started))
         return n
 
     monkeypatch.setattr(Handler, "_linger_close", wrapped)

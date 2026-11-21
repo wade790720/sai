@@ -98,7 +98,11 @@ def server(tmp_path: Path):
 
 
 def _tcp(port: int, raw: bytes, conns, *, hold: float = 1.5) -> list[list[tuple[str, Any]]]:
-    """Send raw bytes on one socket; snapshot the server log while it is open."""
+    """Send raw bytes on one socket; snapshot the server log while it is open.
+
+    `hold` alone is not enough on a busy machine: the server may not have read the bytes yet,
+    so the snapshot also waits until every accepted connection has answered or closed.
+    """
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(raw)
         s.settimeout(0.1)
@@ -111,6 +115,10 @@ def _tcp(port: int, raw: bytes, conns, *, hold: float = 1.5) -> list[list[tuple[
                 pass
             except OSError:
                 break
+        give_up = time.monotonic() + 10
+        while time.monotonic() < give_up and not (
+                conns and all(any(k in ("code", "closed") for k, _ in events) for events in conns)):
+            time.sleep(0.02)
         time.sleep(0.1)
         return [list(events) for events in conns]
 

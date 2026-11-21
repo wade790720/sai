@@ -194,5 +194,5 @@ describe('星圖的「你」這一側', () => {
     expect(shown.flatMap((a) => boxes.filter((c) => c.id !== a.id && a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.id} × ${c.id}`))).toEqual([])
     const hub = { x: -440 * k, y: 0, r: 24 * k }
     expect(shown.filter((a) => Math.hypot(hub.x - Math.max(a.l, Math.min(hub.x, a.r)), hub.y - Math.max(a.t, Math.min(hub.y, a.b))) < hub.r)).toEqual([])
-  })
+  }, 30_000)  // lays out 425 nodes: about 1 s idle, more than the 5 s default on a busy runner
 })

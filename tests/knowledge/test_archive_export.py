@@ -1017,15 +1017,23 @@ def test_attach_detach_and_reject_outside_the_library_update_the_folder(tmp_path
     assert _files(root) == {f"{archive_module.UNPLACED}/a.txt": b"aaa"}
 
 
+def _hold_the_debounce(monkeypatch) -> threading.Event:
+    """The debounce wait lasts until the returned event is set, so a slow machine cannot outrun it."""
+    gate = threading.Event()
+    monkeypatch.setattr(archive_module, "time", SimpleNamespace(sleep=lambda _seconds: gate.wait(10)))
+    return gate
+
+
 def test_a_burst_of_writes_runs_one_sync(tmp_path: Path, monkeypatch):
     core, export, region = _core_with_source(tmp_path)
     export.update(enabled=True, path=str(tmp_path / "out"))
-    export.debounce = 0.3
+    gate = _hold_the_debounce(monkeypatch)
     runs = []
     real = export._sync_locked
     monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
     for n in range(20):
         core.domain_candidates.set_display_name(region, name=f"名{n}")
+    gate.set()
     _settle(export)
     assert len(runs) == 1
     assert _files(tmp_path / "out") == {"名19/a.txt": b"aaa"}
@@ -1034,11 +1042,13 @@ def test_a_burst_of_writes_runs_one_sync(tmp_path: Path, monkeypatch):
 def test_a_library_write_answers_a_waiting_request(tmp_path: Path, monkeypatch):
     core, export, region = _core_with_source(tmp_path)
     export.update(enabled=True, path=str(tmp_path / "out"))
-    export.debounce = 0.3
+    gate = _hold_the_debounce(monkeypatch)
     runs = []
     real = export._sync_locked
     monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
     core.library.move_to_region("s-a", _region(core.library, "別區"))  # syncs now; its placement writes ask too
+    assert export._worker is not None  # a request is waiting
+    gate.set()
     _settle(export)
     assert len(runs) == 1
 

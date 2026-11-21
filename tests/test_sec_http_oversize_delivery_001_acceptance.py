@@ -323,7 +323,7 @@ def test_round2_no_linger_after_header_idle_timeout(httpd, linger_on, monkeypatc
     """Verifier D1: request line read, headers never finish, idle timeout:
     no response was sent, so no lingering close."""
     monkeypatch.setattr(Handler, "timeout", 0.5)
-    drained = _drained(monkeypatch)
+    drained = _drained(monkeypatch, httpd)
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
         s.sendall(b"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n")  # no blank line
         started = time.perf_counter()
@@ -349,7 +349,7 @@ def _wait(seen: list, n: int = 1, timeout: float = 8.0) -> None:
 
 def test_linger_silent_peer_released_at_idle_cap(httpd, linger_on, monkeypatch) -> None:
     """Peer sends the oversize request, never reads, never closes."""
-    drained = _drained(monkeypatch)
+    drained = _drained(monkeypatch, httpd)
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
         s.sendall(_oversize_head(LIMIT * 4) + b"x" * 1000)
         _wait(drained)
@@ -363,7 +363,7 @@ def test_linger_silent_peer_released_at_idle_cap(httpd, linger_on, monkeypatch) 
 def test_linger_trickle_stops_at_total_deadline(httpd, linger_on, monkeypatch) -> None:
     """Slowloris: one byte every 100 ms, forever. The idle cap never fires;
     the total deadline does."""
-    drained = _drained(monkeypatch)
+    drained = _drained(monkeypatch, httpd)
     stop = time.monotonic() + Handler._LINGER_DEADLINE_S + 3
     sent = 0
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
@@ -384,7 +384,7 @@ def test_linger_trickle_stops_at_total_deadline(httpd, linger_on, monkeypatch) -
 
 def test_linger_flood_stops_at_byte_cap(httpd, linger_on, monkeypatch) -> None:
     """A peer that blasts 8 MiB and never reads: the drain stops at the cap."""
-    drained = _drained(monkeypatch)
+    drained = _drained(monkeypatch, httpd)
     sent = 0
     started = time.perf_counter()
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
@@ -414,6 +414,9 @@ def _track(httpd, monkeypatch) -> dict:
     original_shutdown = httpd.shutdown_request
 
     def finish(self) -> None:
+        if self.server is not httpd:  # a handler an earlier test's server left lingering
+            original_finish(self)
+            return
         with lock:
             st["alive"] += 1
             st["max_alive"] = max(st["max_alive"], st["alive"])
@@ -437,7 +440,7 @@ def _track(httpd, monkeypatch) -> dict:
 @pytest.mark.parametrize("peer", ["silent", "flood"])
 def test_concurrent_oversize_connections_return_to_baseline(httpd, linger_on, monkeypatch, peer) -> None:
     n = 32 if peer == "silent" else 8
-    drained = _drained(monkeypatch)
+    drained = _drained(monkeypatch, httpd)
     st = _track(httpd, monkeypatch)
     time.sleep(0.2)
     baseline = threading.active_count()
