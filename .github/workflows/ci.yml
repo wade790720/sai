@@ -82,7 +82,9 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Vitest
         working-directory: ui
-        run: npm test
+        # Two runners share sai-wsl's 24 cores. Vitest's default of 23 workers per job
+        # stretched the first cold import of SaiWorkspace past its 30 s test timeout.
+        run: npm test -- --maxWorkers=6
       - name: Lint
         working-directory: ui
         run: npm run lint
