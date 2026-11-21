@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeFirstRunDone, runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
@@ -7,6 +8,7 @@ import { useToast } from '../../../components/Toast'
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Select } from '../../../components/Select'
+import { layerRoot } from '../../../components/cx'
 import { FirstRunContext, emptyContextDraft, type ContextDraft, type SavedContext } from './FirstRunContext'
 import { FirstRunSocial } from './FirstRunSocial'
 import '../settings/sai-setup.css'
@@ -68,18 +70,28 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
 
   // A real modal for keyboard and screen-reader users: the page behind is inert,
   // focus starts inside on each step, and Escape skips setup (Settings can reopen it).
+  // The modal sits in the workspace layer, so it takes the theme. What comes before it there (the engine's markup,
+  // redrawn when the data arrives) is held inert; lists and notices opened later land after it, above it and live.
   useEffect(() => {
     const modal = modalRef.current
-    if (!modal?.parentElement) return
-    const behind = [...modal.parentElement.children].filter((el): el is HTMLElement => el !== modal && el instanceof HTMLElement)
-    behind.forEach((el) => { el.inert = true })
-    return () => behind.forEach((el) => { el.inert = false })
+    const layer = modal?.parentElement
+    if (!modal || !layer) return
+    const held = new Set<HTMLElement>()
+    const hold = () => {
+      for (let el = modal.previousElementSibling; el; el = el.previousElementSibling) {
+        if (el instanceof HTMLElement && !el.inert) { el.inert = true; held.add(el) }
+      }
+    }
+    hold()
+    const watch = new MutationObserver(hold)
+    watch.observe(layer, { childList: true })
+    return () => { watch.disconnect(); held.forEach((el) => { el.inert = false }) }
   }, [])
   useEffect(() => {
     modalRef.current?.querySelector<HTMLElement>('input:not([hidden]), select, button')?.focus()
   }, [step])
 
-  return (
+  return createPortal(
     <div ref={modalRef} className="sn-set-modal" onKeyDown={(e) => { if (e.key === 'Escape') finish() }}>
       <div className="sn-set-first" role="dialog" aria-modal="true" aria-labelledby="sn-set-first-title">
         <div className="sn-set-first__top">
@@ -120,6 +132,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    layerRoot(),
   )
 }

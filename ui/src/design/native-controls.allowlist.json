@@ -33,7 +33,7 @@
     { "file": "features/docs/views/StateView.tsx", "count": 1, "reason": "not converted yet: docs page" }
   ],
   "css": [
-    { "file": "features/sai-home/settings/sai-setup.css", "count": 5, "reason": "not converted yet: the startup page styles its own button (.sn-set-startup); .sn-set-key__form input sets layout on the shared Input inner <input> (select .d-input instead)" },
+    { "file": "features/sai-home/settings/sai-setup.css", "count": 4, "reason": "not converted yet: the startup page styles its own button (.sn-set-startup); .sn-set-key__form input sets layout on the shared Input inner <input> (select .d-input instead)" },
     { "file": "features/settings/settings.css", "count": 2, "reason": "to clean up: .sai-drawer__adv-toggle (a class named -toggle) and layout on the shared Input inner <input>" },
     { "file": "features/sai-home/self/aboutYou.css", "count": 2, "reason": "to clean up: .sn-note-switch is the label row around the shared Switch (rename it); .sn-note-prose checkbox is the Tiptap to-do box" },
     { "file": "features/sai-home/self/selfDocument.css", "count": 1, "reason": "to clean up: font size on .d-link in the portrait section head" },

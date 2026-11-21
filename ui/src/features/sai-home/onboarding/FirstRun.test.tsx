@@ -310,6 +310,37 @@ describe('keyboard and names', () => {
     expect(heading()).toBe('加入一把模型金鑰')
     expect(unnamed()).toEqual([])
   })
+
+  it('opens inside the workspace like SaiWorkspace mounts it: the page behind is inert, an open list is live and above', async () => {
+    const workspace = document.createElement('div')
+    workspace.className = 'v84r v84-workspace'
+    workspace.innerHTML = '<div id="app"><button>今天</button></div>'
+    document.body.appendChild(workspace)
+    try {
+      stub()
+      await draw()
+      const modal = document.querySelector<HTMLElement>('.sn-set-modal')!
+      expect(modal.parentElement, 'takes the workspace theme').toBe(workspace)
+      expect(workspace.querySelector<HTMLElement>('#app')!.inert).toBe(true)
+      // The engine draws its markup again when the data arrives; the new copy is held inert too.
+      const redrawn = document.createElement('div')
+      workspace.prepend(redrawn)
+      await settle()
+      expect(redrawn.inert).toBe(true)
+      await click('下一步')
+      await click('略過')
+      await act(async () => { profileTrigger().click() })
+      const option = document.querySelector<HTMLElement>('[role="option"]')!
+      expect(option.closest('[inert]'), 'the open list takes clicks and is read').toBeNull()
+      const list = [...workspace.children].find((el) => el.contains(option))!
+      expect(modal.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING, 'drawn after the modal, so above it').toBeTruthy()
+      await act(async () => { root?.unmount() })
+      root = null
+      expect(redrawn.inert, 'the page is live again after first run').toBe(false)
+    } finally {
+      workspace.remove()
+    }
+  })
 })
 
 describe('model key step', () => {
