@@ -49,6 +49,22 @@ describe('DataSkips: rows of your data Sai could not read', () => {
       .toBe('模型設定：1 列原檔另存為 /sai/data/settings/providers.json.1.unreadable，存檔不會覆蓋它。')
   })
 
+  it('keeps pointing at a copy from an earlier start until the Owner dismisses it', async () => {
+    localStorage.clear()
+    const kept = { provider_settings: '/sai/data/settings/providers.json.1.unreadable' }
+    await mount({}, 'zh-TW', 200, kept)
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(1))
+    expect(document.querySelector('[data-testid="data-skips"] li')?.textContent)
+      .toBe('模型設定：之前讀不懂的原檔另存為 /sai/data/settings/providers.json.1.unreadable，存檔沒有覆蓋它。知道了')
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="data-skips"] button')!.click() })
+    expect(document.querySelector('[data-testid="data-skips"]')).toBeNull()
+    act(() => { root?.unmount() })
+    const fetch = await mount({}, 'zh-TW', 200, kept)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+    await act(async () => {})
+    expect(document.querySelector('[data-testid="data-skips"]')).toBeNull()
+  })
+
   it('says row for one and rows for more in English', async () => {
     await mount({ conversations: 1, letters: 2 }, 'en')
     await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(2))

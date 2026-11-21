@@ -24,6 +24,10 @@ from typing import Any, Optional
 from sai.jsonl_store import keep_unreadable
 from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
+
+class UnreadableNotKept(OSError):
+    """SAI-485: the file did not load and no copy of it could be made, so a save must not replace it."""
+
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
 
 
@@ -87,7 +91,7 @@ class ProviderSettingsStore:
                 old = self._data.pop("llama4", None)
                 if old and "groq" not in self._data and "enabled" in old:
                     self._data["groq"] = {"enabled": old["enabled"]}
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError, AttributeError, TypeError):
                 self._data = {}  # a corrupt preference file must not stop Sai
                 self.skipped_files = 1
                 self.kept_aside = keep_unreadable(path)
@@ -102,7 +106,7 @@ class ProviderSettingsStore:
             if self.skipped_files and self.kept_aside is None:
                 self.kept_aside = keep_unreadable(self.path)
                 if self.kept_aside is None:
-                    raise OSError(f"{self.path.name} did not load and no copy of it could be kept; not replacing it")
+                    raise UnreadableNotKept(f"{self.path.name} did not load and no copy of it could be kept; not replacing it")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             body: dict[str, Any] = {"workspace_id": self.workspace_id, "providers": self._data}
             if self._read_now:

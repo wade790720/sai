@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from sai.changes import ChangeLogStore
+from sai.jsonl_store import newest_unreadable
 from sai.runtime.letter import LetterStore
 
 _log = logging.getLogger(__name__)
@@ -70,10 +71,30 @@ def skipped(core: Any) -> dict[str, int]:
     return {key: n for key, n in counts.items() if n}
 
 
+#: key -> (the copy this start made, the live file). Only whole-file stores keep a copy aside.
+_KEPT: dict[str, Callable[[Any], tuple[Optional[Path], Optional[Path]]]] = {
+    "provider_settings": lambda c: (c.router.settings.kept_aside, c.router.settings.path),
+    "extension_pairing": lambda c: (c.capture.kept_aside, c.capture._dir / "pairing.json"),
+}
+
+
 def kept(core: Any) -> dict[str, str]:
-    """Where a whole-file store that did not load keeps a copy of its original bytes, by store key."""
-    found = {"provider_settings": core.router.settings.kept_aside, "extension_pairing": core.capture.kept_aside}
-    return {key: str(path) for key, path in found.items() if path}
+    """Where a whole-file store that did not load keeps a copy of its original bytes, by store key.
+
+    A copy from an earlier start counts too: after a save and a restart the file loads again,
+    and Settings must still point at the old bytes until the Owner dismisses the line.
+    """
+    found: dict[str, str] = {}
+    for key, lookup in _KEPT.items():
+        try:
+            aside, live = lookup(core)
+            aside = aside or (newest_unreadable(live) if live else None)
+        except Exception:  # noqa: BLE001 — one store that cannot be looked up must not hide the others
+            _log.exception("data_compat: could not look up the kept copy of %s", key)
+            continue
+        if aside:
+            found[key] = str(aside)
+    return found
 
 
 def _count(key: str, count: Callable[[Any], int], core: Any) -> int:

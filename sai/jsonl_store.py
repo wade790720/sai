@@ -9,6 +9,8 @@ never crash startup" contract, one implementation.
 
 from __future__ import annotations
 
+import contextlib
+import glob
 import json
 import logging
 import os
@@ -150,6 +152,7 @@ def keep_unreadable(path: Path) -> Optional[Path]:
     The name comes from the file's modification time, so each start with the same broken file keeps one
     copy. None when no copy could be made: the caller must then not replace the file.
     """
+    tmp: Optional[Path] = None
     try:
         aside = path.with_name(f"{path.name}.{path.stat().st_mtime_ns}.unreadable")
         if not aside.exists():
@@ -159,4 +162,13 @@ def keep_unreadable(path: Path) -> Optional[Path]:
         return aside
     except OSError:
         _log.exception("could not keep a copy of unreadable %s", path)
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                tmp.unlink()
         return None
+
+
+def newest_unreadable(path: Path) -> Optional[Path]:
+    """The newest copy `keep_unreadable` made of this file at an earlier start, or None."""
+    copies = list(path.parent.glob(f"{glob.escape(path.name)}.*.unreadable"))
+    return max(copies, key=lambda p: p.stat().st_mtime_ns) if copies else None
