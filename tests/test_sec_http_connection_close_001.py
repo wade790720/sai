@@ -398,3 +398,16 @@ def test_route_exception_in_memory_body_has_no_exception_text(monkeypatch, tmp_p
     assert b"Connection: close" in head and b"application/json" in head
     assert json.loads(body) == {"ok": False, "error": "internal_error"}
     assert _LEAK.encode() not in out and b"RuntimeError" not in out
+
+
+def test_route_exception_after_send_response_answers_one_500(monkeypatch, tmp_path, wire) -> None:
+    # _cors runs after send_response(200) in _json: the status line is buffered, not sent, when it raises.
+    def cors_boom(self) -> None:
+        raise RuntimeError("cors boom")
+
+    monkeypatch.setattr(server_module.SaiRuntimeHandler, "_cors", cors_boom)
+    _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
+    head, _, body = out.partition(b"\r\n\r\n")
+    assert _codes(out) == [500], out
+    assert b"Connection: close" in head and b"application/json" in head
+    assert json.loads(body) == {"ok": False, "error": "internal_error"}
