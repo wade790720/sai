@@ -137,6 +137,99 @@ def test_a_check_job_reports_n_of_n_and_keeps_its_result(tmp_path):
     assert store.list(region_id=region_id)[0].support_count == 1
 
 
+def test_the_sync_check_and_the_job_share_one_running_slot(tmp_path):
+    """The old sync route asked the model about the same evidence as a running job. Now the second one gets 409,
+    whichever came first, and the model is asked once."""
+    _library, store, region_id = _region_with_claim(tmp_path)
+    gate = threading.Event()
+
+    def answer(request):
+        gate.wait(10)
+        return _labels("ENTAILED")(request)
+
+    router = FakeRouter(answer)
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+    job = claim_check.start(store, router, ROUTE, body)
+    with pytest.raises(ClaimError) as err:
+        claim_check.run(store, router, ROUTE, body)
+    assert (err.value.code, err.value.status) == ("check_running", 409)
+    gate.set()
+    assert _wait(store, job["id"])["state"] == "done" and len(router.requests) == 1
+
+    _library, store, region_id = _region_with_claim(tmp_path / "second")
+    gate.clear()
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+    sync = threading.Thread(target=claim_check.run, args=(store, router, ROUTE, body))
+    sync.start()
+    for _ in range(200):
+        if claim_check.running(store, region_id):
+            break
+        time.sleep(0.01)
+    with pytest.raises(ClaimError) as err:
+        claim_check.start(store, router, ROUTE, body)
+    assert (err.value.code, err.value.status) == ("check_running", 409)
+    gate.set()
+    sync.join(10)
+    assert claim_check.running(store, region_id) is None and len(router.requests) == 2
+
+
+def test_a_sync_check_that_raises_frees_its_slot(tmp_path, monkeypatch):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+
+    def boom(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(claim_check, "append_jsonl_line", boom)
+    with pytest.raises(OSError):
+        claim_check.run(store, router, ROUTE, body)
+    assert claim_check.running(store, region_id) is None
+
+
+def test_last_reads_from_the_end_and_still_finds_an_old_row(tmp_path, monkeypatch):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    row = {"v": 1, "kind": "support", "region_id": region_id, "tenant_id": store.tenant_id, "at": "t",
+           "results": [{"text": "長句" * 40}]}
+    other = {**row, "region_id": "dom_other"}
+    path = store.file.with_name(claim_check.FILE_NAME)
+    lines = [json.dumps({**row, "at": "old"}, ensure_ascii=False), "{torn"]
+    lines += [json.dumps({**other, "at": str(i)}, ensure_ascii=False) for i in range(300)]
+    lines += [json.dumps({**row, "at": "new"}, ensure_ascii=False)]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setattr(claim_check, "TAIL_BLOCK", 97)  # lines cross block edges
+    read = []
+
+    class Counted:
+        def __init__(self, f):
+            self.f = f
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.f.close()
+
+        def seek(self, *a):
+            return self.f.seek(*a)
+
+        def read(self, n=-1):
+            data = self.f.read(n)
+            read.append(len(data))
+            return data
+
+    monkeypatch.setattr(claim_check, "_path", lambda _store: SimpleNamespace(open=lambda mode: Counted(path.open(mode))))
+    assert claim_check.last(store, region_id)["at"] == "new"
+    assert sum(read) < path.stat().st_size / 10
+    assert claim_check.last(store, "dom_other")["at"] == "299"
+    read.clear()
+    path.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+    assert claim_check.last(store, region_id)["at"] == "old"  # an old row is still read, past the torn line
+    assert sum(read) == path.stat().st_size
+    assert [r["at"] for r in claim_check._newest_first(path)][:2] == ["299", "298"]
+    assert list(claim_check._newest_first(tmp_path / "missing.jsonl")) == []
+
+
 def test_a_failed_job_says_so_and_keeps_its_record(tmp_path):
     _library, store, region_id = _region_with_claim(tmp_path)
     router = Down("")

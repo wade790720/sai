@@ -225,14 +225,14 @@ function ClaimCard(props: CardProps) {
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
       {open && <div className="lwhy">
         <small>{t('library.claim.sideSupport')}</small>
-        {notCounter.length ? notCounter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
+        {notCounter.length ? notCounter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <em>{t('library.claim.none')}</em>}
         <small>{t('library.claim.sideCounter')}</small>
         {counter.length ? bySource(counter).map((g) => <div key={g[0].ref.independence_key} data-testid="v85-claim-counter-source">
           {g.map((e) => <div key={e.id}>
             <Evidence e={e} title={title} />
             <CounterBy e={e} testId="v85-claim-counter-by" />
           </div>)}
-        </div>) : <p>{t('library.claim.none')}</p>}
+        </div>) : <em>{t('library.claim.none')}</em>}
         {c.version > 1 && <History id={c.id} />}
       </div>}
     </div>
@@ -320,8 +320,10 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
         onChecked()
         load()
       }, (err) => {
-        // 404: the runtime restarted and forgot the job; its written answers are in `last`. Else a missed poll tries again.
-        if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() } else setJob({ ...job })
+        // 404: the runtime restarted and forgot the job; its written answers are in `last`. Another HTTP answer
+        // (500, 401, a proxy 502) would come again each poll: stop and say so. A network failure tries again.
+        if (!(err instanceof RuntimeHttpError)) setJob({ ...job })
+        else if (err.status === 404) { setJob(null); load() } else { setJob(null); setError('failed') }
       })
     }, POLL_MS)
     return () => window.clearTimeout(timer)
@@ -405,7 +407,7 @@ function Contradiction(props: CardProps) {
       <small>{t(`library.claim.status.${c.status}`)} · {t('library.claim.counterN', { count: c.counter_count })}{c.conditions.length > 0 && ` · ${t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}`}</small>
       <div className="lwhy">
         <small>{t('library.claim.thisSide')}</small>
-        {mine.length ? mine.map((e) => <Evidence key={e.id} e={e} title={title} />) : <p>{t('library.claim.none')}</p>}
+        {mine.length ? mine.map((e) => <Evidence key={e.id} e={e} title={title} />) : <em data-testid="v85-contradiction-none">{t('library.claim.none')}</em>}
         <small>{t('library.claim.otherSide')}</small>
         {theirs.map((e) => <div key={e.id}>
           <Evidence e={e} title={title} />

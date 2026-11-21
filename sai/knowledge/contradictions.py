@@ -122,7 +122,8 @@ def _pair_id(claim: Claim, evidence_id: str) -> str:
 
 def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
     """The pairs touching this region that a consented model may judge, in support.model_check's shape. A pair whose
-    local checks failed firmly is left out by support.to_ask: a model cannot raise it."""
+    local checks failed firmly is left out: a model cannot raise it. No cap: claim_check sends them in batches, as it
+    does the support check."""
     rows = []
     for _near, a, b, ev in _pairs(store.list(), region_id):
         if differs(a.text, b.text):
@@ -130,7 +131,8 @@ def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
         checks = support.local_checks(a.text, ev.ref.quote, ev.ref.context)
         rows.append({"id": _pair_id(a, ev.id), "text": a.text, "citations": [{"quote": ev.ref.quote}],
                      "support": {"checks": checks}, "pair": (a.id, ev)})
-    return support.to_ask(rows)
+    # support.to_ask caps one model call at MAX_MODEL_CLAIMS; ask it row by row so the cap does not cut the plan.
+    return [r for r in rows if support.to_ask([r])]
 
 
 def writer(store: ClaimStore, library: Any):
