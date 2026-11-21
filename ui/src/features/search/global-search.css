@@ -1,23 +1,4 @@
 /* Shell chrome comes from components/layout DialogShell; keep search-only bits here. */
-.sai-search__top input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--sai-fs-16);
-}
-
-.sai-search__top > button {
-  padding: var(--sai-space-3) var(--sai-space-7);
-  border: 1px solid var(--sai-hairline-strong);
-  border-radius: var(--sai-radius-5);
-  background: transparent;
-  color: var(--sai-muted);
-  cursor: pointer;
-}
 
 .sai-search__hint,
 .sai-search__footer {
@@ -36,28 +17,6 @@
   padding: 0 var(--sai-space-10) var(--sai-space-10);
   overflow-y: auto;
   list-style: none;
-}
-
-.sai-search__results button {
-  width: 100%;
-  display: flex;
-  gap: var(--sai-space-14);
-  align-items: baseline;
-  padding: var(--sai-space-10);
-  border: 0;
-  border-radius: var(--sai-radius-6);
-  background: transparent;
-  color: var(--sai-text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.sai-search__results button:hover,
-.sai-search__results button.is-active,
-.sai-search__results button:focus-visible {
-  background: var(--sai-surface-1);
-  outline: 2px solid var(--sai-sem-cognition);
-  outline-offset: -2px;
 }
 
 /* A docs row's source file (dev build only). */
@@ -83,8 +42,26 @@
   font-size: var(--sai-fs-13);
 }
 
-/* UIUX-FIX-A11Y-001 (T-8): the search field had no focus mark. */
-.sai-search__top input:focus-visible {
-  outline: var(--sai-focus-ring);
-  outline-offset: var(--sai-focus-offset);
+/* The shared field fills the header; the typed query keeps the 16px it had before the shared Input. */
+.sai-search__field {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--sai-fs-16);
+}
+
+/* The shared row button, laid out as a name with an optional source file. */
+.sai-search__results .sai-search__hit {
+  display: flex;
+  gap: var(--sai-space-14);
+  align-items: baseline;
+  padding: var(--sai-space-10);
+  border-radius: var(--sai-radius-6);
+  color: var(--sai-text);
+  text-align: left;
+}
+
+.sai-search__results .sai-search__hit.is-active {
+  background: var(--sai-surface-1);
+  outline: 2px solid var(--sai-sem-cognition);
+  outline-offset: -2px;
 }

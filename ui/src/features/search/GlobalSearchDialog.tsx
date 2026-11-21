@@ -5,6 +5,10 @@ import { runtimeHighlights, runtimeKnowledgeSearch, runtimeLibrary, runtimeListT
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, highlightHref, threadHref } from '../sai-home/paths'
 import { DialogShell } from '../../components/layout'
+import { Button } from '../../components/Button'
+import { cx } from '../../components/cx'
+import { Input } from '../../components/Input'
+import { RowButton } from '../../components/RowButton'
 import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
@@ -174,19 +178,32 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   return (
     <DialogShell panelRef={dialogRef} label={t('search.title')} onBackdrop={onClose} onKeyDown={onKeyDown} className="sai-search">
       <DialogShell.Header className="sai-search__top">
-        <span aria-hidden="true"><svg viewBox="-10 -10 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M-7,-2 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 M1.6,1.6 L7,7" /></svg></span>
-        <input ref={inputRef} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }} placeholder={t('search.placeholderAll')} aria-label={t('search.title')} role="combobox" aria-autocomplete="list" aria-expanded={hits.length > 0} aria-controls="sai-search-results" aria-activedescendant={hits[activeIndex] ? `sai-search-hit-${activeIndex}` : undefined} />
-        <button type="button" onClick={onClose} aria-label={t('actions.close')}>Esc</button>
+        <Input
+          ref={inputRef}
+          variant="search"
+          className="sai-search__field"
+          icon={<svg aria-hidden="true" viewBox="-10 -10 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M-7,-2 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 M1.6,1.6 L7,7" /></svg>}
+          value={query}
+          onChange={(event) => { setQuery(event.target.value); setActive(0) }}
+          placeholder={t('search.placeholderAll')}
+          aria-label={t('search.title')}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={hits.length > 0}
+          aria-controls="sai-search-results"
+          aria-activedescendant={hits[activeIndex] ? `sai-search-hit-${activeIndex}` : undefined}
+        />
+        <Button variant="text" onClick={onClose} aria-label={t('actions.close')}>Esc</Button>
       </DialogShell.Header>
       <p className="sai-search__hint">{t('search.scopeAll')}</p>
       <ul id="sai-search-results" className="sai-search__results" role="listbox">
         {hits.length ? hits.map((hit, index) => (
           <li key={hit.key} id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex}>
             {hit.kind !== hits[index - 1]?.kind && <span className="sai-search__group" aria-hidden="true">{kindLabel(hit.kind)}</span>}
-            <button type="button" className={index === activeIndex ? 'is-active' : ''} onMouseEnter={() => setActive(index)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
+            <RowButton className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActive(index)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
               <span>{hit.label}</span>
               {hit.source && <code className="sai-search__source">{hit.source}</code>}
-            </button>
+            </RowButton>
           </li>
         )) : <li className="sai-search__empty">{t('search.empty')}</li>}
       </ul>
