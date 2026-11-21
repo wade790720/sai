@@ -289,7 +289,7 @@ def test_the_server_scores_on_zero_to_one_and_fits_the_asked_dimension() -> None
     assert fit_dim([[1.0, 2.0, 3.0]], 2) == [[1.0, 2.0]] and fit_dim([[1.0]], 3) == [[1.0, 0.0, 0.0]]
 
 
-def test_probe_of_an_unused_port_returns_within_a_second() -> None:
+def test_probe_of_an_unused_port_answers_well_before_the_old_two_seconds() -> None:
     engine = _local()
     started = time.monotonic()
     assert retrieval_service.probe(engine) == "free"
