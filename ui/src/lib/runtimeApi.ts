@@ -1633,17 +1633,32 @@ function jobEnded(event: RuntimeEvent): JobEnded | null {
 }
 
 /** Job endings as the runtime pushes them on /v1/events?stream=jobs. The browser reconnects by itself and every
- * connect replays the latest endings, so the same id can arrive again. Returns the call that stops listening. */
+ * connect replays the latest endings, so the same id can arrive again. Returns the call that stops listening.
+ * An open stream holds one of the browser's 6 HTTP/1.1 connections to the runtime, so only a visible tab keeps one;
+ * the replay on the next connect covers the time it was hidden. */
 export function watchJobEvents(on: (job: JobEnded) => void): () => void {
   if (typeof EventSource === 'undefined') return () => undefined
-  const source = new EventSource(`${getRuntimeApiBase()}/v1/events?stream=jobs`)
-  source.addEventListener('job', (e) => {
-    try {
-      const job = jobEnded(JSON.parse((e as MessageEvent<string>).data) as RuntimeEvent)
-      if (job) on(job)
-    } catch { /* a line this page cannot read is skipped */ }
-  })
-  return () => source.close()
+  let source: EventSource | null = null
+  const sync = () => {
+    if (document.visibilityState === 'hidden') {
+      source?.close()
+      source = null
+    } else if (!source) {
+      source = new EventSource(`${getRuntimeApiBase()}/v1/events?stream=jobs`)
+      source.addEventListener('job', (e) => {
+        try {
+          const job = jobEnded(JSON.parse((e as MessageEvent<string>).data) as RuntimeEvent)
+          if (job) on(job)
+        } catch { /* a line this page cannot read is skipped */ }
+      })
+    }
+  }
+  sync()
+  document.addEventListener('visibilitychange', sync)
+  return () => {
+    document.removeEventListener('visibilitychange', sync)
+    source?.close()
+  }
 }
 
 export type LoopState = 'NOT_SEEN' | 'RUNNING' | 'STALE' | 'STOPPED'

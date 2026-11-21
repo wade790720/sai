@@ -814,6 +814,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             pass  # the page went away
         finally:
             stop()
+            self._force_close = True
             self.close_connection = True
 
     # SEC-RUNTIME-INPUT-001: every request body is read here, through the

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyLetter } from '../../lib/runtimeApi'
 import type { JobEnded } from '../../lib/runtimeApi'
-import { markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Seen } from './orbState'
+import { canOpen, markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Seen } from './orbState'
 
 const none = { letter: false, pending: 0, jobs: [] }
 const letter = (status: DailyLetter['status'], date = '2026-11-16') => ({ status, date }) as DailyLetter
@@ -91,6 +91,26 @@ describe('orb state from real events', () => {
     const both = markSeen(markSeen(seen, { jobs: [refine] }), { jobs: [refine] })
     expect(both.jobs).toEqual(['e2', 'e1'])  // a replayed id is stored once
     expect(orbState(idle, unseenOf('error', null, both, [refine, failed]))).toBe('idle')
+  })
+
+  it('one tab writing what it saw keeps what another tab saw', () => {
+    localStorage.removeItem('sai-orb-seen')
+    const tabA = writeSeen(markSeen(fresh, { jobs: [{ id: 'e1' } as JobEnded] }))
+    const tabB = writeSeen(markSeen(fresh, { jobs: [{ id: 'e2' } as JobEnded] }))  // B still holds the state from before A wrote
+    expect(tabA.jobs).toEqual(['e1'])
+    expect(tabB.jobs).toEqual(['e1', 'e2'])
+    expect(readSeen().jobs).toEqual(['e1', 'e2'])
+    writeSeen({ ...fresh, letter: '2026-11-01' })  // an older letter date from a stale tab does not undo a newer one
+    writeSeen({ ...fresh, letter: '2026-10-01' })
+    expect(readSeen().letter).toBe('2026-11-01')
+    localStorage.removeItem('sai-orb-seen')
+  })
+
+  it('an ending whose source is gone does not count, once the Library has loaded', () => {
+    expect(canOpen({ view: 'src', id: 's1' }, null)).toBe(true)
+    expect(canOpen({ view: 'src', id: 's1' }, [{ id: 's1' }])).toBe(true)
+    expect(canOpen({ view: 'src', id: 's1' }, [{ id: 's2' }])).toBe(false)
+    expect(canOpen({ view: 'reorg' }, [])).toBe(true)
   })
 
   it('knows when the screen that shows a job is the one on screen', () => {

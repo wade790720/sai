@@ -54,8 +54,13 @@ export function readSeen(): Seen {
   return { v: 1, letter: '', pending: [], jobs: [] }
 }
 
-export function writeSeen(seen: Seen) {
-  try { localStorage.setItem(KEY, JSON.stringify(seen)) } catch { /* private mode: the orb asks again next load */ }
+/** Stores `seen` on top of what any tab stored, so one tab does not drop the ids another tab saw. Returns what it stored. */
+export function writeSeen(seen: Seen): Seen {
+  const stored = readSeen()
+  const jobs = [...stored.jobs, ...seen.jobs.filter((id) => !stored.jobs.includes(id))].slice(-SEEN_JOBS)
+  const merged: Seen = { v: 1, letter: stored.letter > seen.letter ? stored.letter : seen.letter, pending: seen.pending, jobs }
+  try { localStorage.setItem(KEY, JSON.stringify(merged)) } catch { /* private mode: the orb asks again next load */ }
+  return merged
 }
 
 export function unseenOf(letter: LetterState, pending: { id: string }[] | null, seen: Seen, jobs: JobEnded[] = []): Unseen {
@@ -77,6 +82,12 @@ export function onJobScreen(open: JobEnded['open'], at: Place): boolean {
   if (open.view === 'src') return open.id === at.source
   if (open.view === 'chats') return !open.id || open.id === at.thread
   return true
+}
+
+/** False when the screen that shows this ending is gone (its source was deleted): such an ending can never be seen,
+ * so it does not keep the orb on 有新東西. `sources` is null until the Library has loaded; then every ending counts. */
+export function canOpen(open: JobEnded['open'], sources: { id: string }[] | null): boolean {
+  return open.view !== 'src' || !sources || sources.some((s) => s.id === open.id)
 }
 
 /** Today's page shows the letter and the pending list, so opening it sees both. The review panel sees the pending list. */

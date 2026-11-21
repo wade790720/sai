@@ -601,9 +601,14 @@ class SaiCore:
                         result="done" if ok else "failed", open=open_at)
 
     def job_events(self, limit: int = 20) -> list[dict[str, Any]]:
-        """The latest job endings of this Workspace, oldest first."""
+        """The latest job endings of this Workspace, oldest first. Read from the per-run index, which keeps full
+        history, so an ending is not pushed out by the shared recent feed's other events."""
         done = RuntimeEventType.JOB_FINISHED.value
-        return [e.to_safe_dict() for e in self._visible_recent_events() if e.event_type == done][-limit:]
+        store = self.events.store
+        ends = [e for run in store.all_run_ids() if run.startswith("job:") and self._run_visible(run)
+                for e in store.get_events_for_run(run) if e.event_type == done]
+        ends.sort(key=lambda e: e.timestamp)  # shortcut: whole-second stamps, endings in one second may swap; add a counter if that matters
+        return [e.to_safe_dict() for e in ends[-limit:]]
 
     def watch_jobs(self, listener: Any) -> Any:
         """Calls `listener` with each new job ending of this Workspace; returns the call that stops it."""

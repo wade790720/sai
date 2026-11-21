@@ -164,3 +164,15 @@ def test_a_research_turn_reports_its_end_with_its_thread(tmp_path: Path) -> None
     [ended] = core.job_events()
     assert ended["safe_metadata"]["job"] == "research" and ended["safe_metadata"]["result"] == "done"
     assert ended["safe_metadata"]["open"] == {"view": "chats", "id": thread["id"]}
+
+
+def test_an_ending_is_replayed_after_more_than_the_recent_feed_of_other_events(tmp_path: Path) -> None:
+    httpd, core, _base = _serve(tmp_path)
+    try:
+        core.note_job("reorganise", True, "j-1", {"view": "reorg"})
+        for n in range(1001):  # one more than the shared recent feed holds
+            core.note_event(f"chat:{n}", "core.turn.completed")
+        assert all(e.event_type != "job.finished" for e in core.events.store.recent(None))
+        assert [e["run_id"] for e in core.job_events()] == ["job:reorganise:j-1"]
+    finally:
+        httpd.shutdown()

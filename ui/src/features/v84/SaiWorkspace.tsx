@@ -36,7 +36,7 @@ import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
-import { markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
+import { canOpen, markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -198,10 +198,10 @@ function Frame() {
     setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
     // Ended on the screen that shows it: the person saw it happen, so there is nothing to remind.
     if (onJobScreen(job.open, placeRef.current)) {
-      setSeen((prev) => { const next = markSeen(prev, { jobs: [job] }); writeSeen(next); return next })
+      setSeen((prev) => writeSeen(markSeen(prev, { jobs: [job] })))
     }
   }), [])
-  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended)
+  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources)))
   const orb = orbState(conv, unseen)
   const [orbKey, orbVars] = orbLine(orb, unseen)
   const orbText = T(`orb.${orbKey}`, orbVars)
@@ -214,7 +214,7 @@ function Frame() {
     if (!data || (!onToday && panel !== 'review')) return
     const timer = setTimeout(() => {
       const next = markSeen(seen, { letter: onToday ? letter : undefined, pending: data.pending })
-      if (JSON.stringify(next) !== JSON.stringify(seen)) { writeSeen(next); setSeen(next) }
+      if (JSON.stringify(next) !== JSON.stringify(seen)) setSeen(writeSeen(next))
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [onToday, panel, letter, data, seen])
@@ -224,7 +224,7 @@ function Frame() {
     if (!hereKey) return
     const ids = new Set(hereKey.split(' '))
     const timer = setTimeout(() => {
-      setSeen((prev) => { const next = markSeen(prev, { jobs: ended.filter((j) => ids.has(j.id)) }); writeSeen(next); return next })
+      setSeen((prev) => writeSeen(markSeen(prev, { jobs: ended.filter((j) => ids.has(j.id)) })))
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [hereKey, ended])
