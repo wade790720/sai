@@ -21,7 +21,7 @@ jobs:
   python:
     name: Python - validate_docs and full pytest
     # Owner-hosted runner in WSL (24 cores); GitHub's private-repo runner has 2.
-    # One runner, so a second PR's job queues until the first finishes.
+    # Two runner services on that host (sai-wsl, sai-wsl-2; own E2E ports), so a third PR's job queues.
     runs-on: [self-hosted, Linux, sai-wsl]
     timeout-minutes: 30
     env:
