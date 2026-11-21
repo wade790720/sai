@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { Button } from '../../components/Button'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, CLAIMS_CHANGED_EVENT, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeActivityYear, runtimeChanges, runtimeLetter, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeSetDomainAutomation, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldHistory, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type JobEnded, type Together, type TopicClaim, type WorldDistrict, type WorldLink, type WorldSnapshot, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
@@ -30,13 +30,13 @@ import { ConceptPanel } from './ConceptPanel'
 import { startReplica, storedTheme, type LibraryRoute, type ReplicaAdapter, type ReplicaHandle, type ReplicaPanel } from './replica/engine'
 import { LibraryHost, type LibraryContext } from './library/LibraryScreens'
 import { DataVolumeSwitch } from './DataVolumeSwitch'
-import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeKey } from './library/model'
+import { around, crumbs, mapSkeleton, pickConceptsForMap, placeOf, refIndex, regionSignature, routeId, routeKey } from './library/model'
 import { useLibraryData, type LibraryStore } from './library/useLibraryData'
 import { MARKUP } from './replica/markup'
 import { resolveChanges } from './timeline'
 import { togetherLabel } from './together'
 import { basisHTML, renderLetter, submitAnswer, type LetterState } from './letter'
-import { markSeen, orbLine, orbState, readSeen, unseenOf, writeSeen } from './orbState'
+import { markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, writeSeen, type Place } from './orbState'
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
@@ -189,7 +189,19 @@ function Frame() {
   // The orbs show one state, read from the conversation and from what is new. It lives here, not in a panel, so it holds on every page.
   const [seen, setSeen] = useState(readSeen)
   const [onToday, setOnToday] = useState(false)
-  const unseen = unseenOf(letter, data?.pending ?? null, seen)
+  // Job endings the runtime pushed (SAI-474). The stream replays its latest ones on each connect, so ids repeat.
+  const [ended, setEnded] = useState<JobEnded[]>([])
+  const place: Place = { page, source: page === 'src' && libRoute?.source ? routeId(libRoute.source) : null, thread: threadId ?? null }
+  const placeRef = useRef(place)
+  placeRef.current = place
+  useEffect(() => watchJobEvents((job) => {
+    setEnded((prev) => prev.some((j) => j.id === job.id) ? prev : [...prev, job].slice(-20))
+    // Ended on the screen that shows it: the person saw it happen, so there is nothing to remind.
+    if (onJobScreen(job.open, placeRef.current)) {
+      setSeen((prev) => { const next = markSeen(prev, { jobs: [job] }); writeSeen(next); return next })
+    }
+  }), [])
+  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended)
   const orb = orbState(conv, unseen)
   const [orbKey, orbVars] = orbLine(orb, unseen)
   const orbText = T(`orb.${orbKey}`, orbVars)
@@ -206,6 +218,16 @@ function Frame() {
     }, SEEN_AFTER_MS)
     return () => clearTimeout(timer)
   }, [onToday, panel, letter, data, seen])
+  // A job's screen on screen for a second sees its ending. The key keeps a re-render from restarting the second.
+  const hereKey = unseen.jobs.filter((j) => onJobScreen(j.open, place)).map((j) => j.id).join(' ')
+  useEffect(() => {
+    if (!hereKey) return
+    const ids = new Set(hereKey.split(' '))
+    const timer = setTimeout(() => {
+      setSeen((prev) => { const next = markSeen(prev, { jobs: ended.filter((j) => ids.has(j.id)) }); writeSeen(next); return next })
+    }, SEEN_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [hereKey, ended])
 
   // A restart redraws every page and so unmounts the React screen in it, with its state: a 已接受 row, the scroll, an open menu, typed text.
   // While such a screen shows, the map keeps the data it was started with and restarts once the person leaves it.

@@ -131,6 +131,8 @@ class LibraryJobs:
         self.domain_reports: Any = None
         #: Set by SaiCore (sai.runtime.hybrid_retriever.HybridRetriever).
         self.retrieval: Any = None
+        #: SAI-474: set by SaiCore. Called once each time an organise run ends done, partial or failed.
+        self.on_finish: Any = None
         #: The retrieval grant's running use: one small file that is replaced, so a permit
         #: adds no row to grants.jsonl.
         self.retrieval_use_file = base / "retrieval_use.json"
@@ -694,7 +696,11 @@ class LibraryJobs:
             stored = self._latest(self.jobs_file).get(job["id"])
             if stored and stored.get("cancel_requested_at") and "cancel_requested_at" not in changes:
                 row["cancel_requested_at"] = stored["cancel_requested_at"]
-            return self._append(self.jobs_file, row)
+            saved = self._append(self.jobs_file, row)
+        ended = changes.get("state") in (SUCCEEDED, PARTIAL, FAILED) and (stored or {}).get("state") != changes["state"]
+        if ended and self.on_finish is not None and row.get("kind") == PURPOSE:
+            self.on_finish(saved)
+        return saved
 
     def cancel(self, job_id: str) -> dict[str, Any]:
         with self._lock:

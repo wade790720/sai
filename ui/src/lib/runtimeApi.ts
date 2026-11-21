@@ -1614,6 +1614,38 @@ export async function runtimeRunEvents(runId: string): Promise<RuntimeEvent[]> {
   return data.events || []
 }
 
+const JOB_KINDS = ['refine', 'reorganise', 'research', 'import'] as const
+
+/** SAI-474: a background job that ended. Its kind, its result and the screen that shows it; never content. */
+export type JobEnded = {
+  id: string
+  job: typeof JOB_KINDS[number]
+  result: 'done' | 'failed'
+  open: { view: string; id?: string }
+}
+
+function jobEnded(event: RuntimeEvent): JobEnded | null {
+  const m = event.safe_metadata ?? {}
+  const open = m.open as JobEnded['open'] | undefined
+  if (!JOB_KINDS.includes(m.job as JobEnded['job']) || (m.result !== 'done' && m.result !== 'failed')) return null
+  if (typeof open?.view !== 'string') return null
+  return { id: event.event_id, job: m.job as JobEnded['job'], result: m.result, open: { view: open.view, ...(typeof open.id === 'string' ? { id: open.id } : {}) } }
+}
+
+/** Job endings as the runtime pushes them on /v1/events?stream=jobs. The browser reconnects by itself and every
+ * connect replays the latest endings, so the same id can arrive again. Returns the call that stops listening. */
+export function watchJobEvents(on: (job: JobEnded) => void): () => void {
+  if (typeof EventSource === 'undefined') return () => undefined
+  const source = new EventSource(`${getRuntimeApiBase()}/v1/events?stream=jobs`)
+  source.addEventListener('job', (e) => {
+    try {
+      const job = jobEnded(JSON.parse((e as MessageEvent<string>).data) as RuntimeEvent)
+      if (job) on(job)
+    } catch { /* a line this page cannot read is skipped */ }
+  })
+  return () => source.close()
+}
+
 export type LoopState = 'NOT_SEEN' | 'RUNNING' | 'STALE' | 'STOPPED'
 export type StoreState = 'OK' | 'DEGRADED' | 'OFF'
 

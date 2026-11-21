@@ -781,6 +781,41 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._force_close = True
             self.close_connection = True
 
+    #: Seconds between keep-alive comments on a job stream; under the socket timeout, so a gone page frees its thread.
+    JOB_STREAM_PING_S = 15.0
+
+    def _job_stream(self, core: Any) -> None:
+        """SAI-474: GET /v1/events?stream=jobs pushes each background-job ending as a server-sent event. The browser
+        reconnects by itself; every (re)connect first sends the latest endings, and the page drops the ids it has."""
+        import queue
+
+        box: "queue.Queue[dict[str, Any]]" = queue.Queue()
+        stop = core.watch_jobs(box.put)  # before the replay, so an ending in between is sent twice, never lost
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self._cors()
+            self.send_header("Connection", "close")
+            self.end_headers()
+            batch = core.job_events()
+            while True:
+                for event in batch:
+                    data = json.dumps(outward(scrub_secrets(event)), ensure_ascii=False, default=str)
+                    self.wfile.write(f"id: {event['event_id']}\nevent: job\ndata: {data}\n\n".encode("utf-8"))
+                if not batch:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+                try:
+                    batch = [box.get(timeout=self.JOB_STREAM_PING_S)]
+                except queue.Empty:
+                    batch = []
+        except OSError:
+            pass  # the page went away
+        finally:
+            stop()
+            self.close_connection = True
+
     # SEC-RUNTIME-INPUT-001: every request body is read here, through the
     # bounded reader, after the origin/content-type guard. Routes that need a
     # body say so; routes that carry little (import metadata) get less room.
@@ -1354,7 +1389,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if method != "POST":
                 self._json(405, {"ok": False, "error": "method"})
                 return
-            result = refine_mod.respond(library, reorg.router, route, source_id, data or {})
+            opened = {"view": "src", "id": source_id}
+            try:
+                result = refine_mod.respond(library, reorg.router, route, source_id, data or {})
+            except Exception:
+                core.note_job("refine", False, source_id, opened)
+                raise
+            if result.get("status") in ("SUCCEEDED", "PARTIAL", "FAILED"):  # a model draft ran; a refusal or a skip did not
+                core.note_job("refine", result["status"] != "FAILED", source_id, opened)
             status = {"consent_required": 400, "consent_mismatch": 409, "already_running": 409,
                       "no_model": 400, "no_text": 400, "not_found": 404}.get(str(result.get("error")), 200)
             self._json(status, result)
@@ -1576,14 +1618,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     core.collections.inventory(parts[0], core.workspace_id)
                 targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
                 # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names; none, no growth.
-                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets,
-                                                                    grant_id=data.get("grant_id"))})
+                self._json(200, {"ok": True, **_imported(core, parts[0], targets, data.get("grant_id"))})
             elif len(parts) == 2 and parts[1] == "activate":
                 folder = data.get("folder")
                 targets = core.collections.activation_targets(parts[0], core.workspace_id,
                                                               None if folder is None else str(folder))
-                self._json(200, {"ok": True, **_activate_collection(core, parts[0], targets,
-                                                                    grant_id=data.get("grant_id"))})
+                self._json(200, {"ok": True, **_imported(core, parts[0], targets, data.get("grant_id"))})
             else:
                 self._json(404, {"ok": False, "error": "not_found"})
         except CollectionError as exc:
@@ -2070,6 +2110,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/system":
             self._json(200, {"ok": True, **_system_view(core)})
+            return
+
+        if path in ("/v1/events", "/events") and qs.get("stream") == ["jobs"]:
+            self._job_stream(core)
             return
 
         if path in ("/v1/events", "/events"):
@@ -4002,6 +4046,21 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
     collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
     return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "growth": grown,
             "held": held}
+
+
+def _imported(core: Any, collection_id: str, targets: Any, grant_id: Any) -> dict[str, Any]:
+    """SAI-474: shelving an import (and its growth) is a background job the orb reports when it ends."""
+    from sai.knowledge.ingestion.collection import CollectionError
+
+    try:
+        out = _activate_collection(core, collection_id, targets, grant_id=grant_id)
+    except CollectionError:
+        raise  # refused before any work: nothing ended
+    except Exception:
+        core.note_job("import", False, collection_id, {"view": "lib"})
+        raise
+    core.note_job("import", not out["failed"], collection_id, {"view": "lib"})
+    return out
 
 
 class _ExclusiveHTTPServer(ThreadingHTTPServer):

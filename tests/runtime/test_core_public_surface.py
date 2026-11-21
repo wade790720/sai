@@ -12,15 +12,15 @@ PUBLIC = {
     "cognitive_home_state", "confirm_memory", "create_excerpt", "create_procedure_candidate",
     "daily_draft", "daily_recall", "daily_review_case", "daily_sources", "daily_view",
     "delete_thread", "excerpt_view", "get_events_for_run", "get_outcome", "get_proposal",
-    "get_review", "get_thread", "handle", "key_resolver", "list_outcomes", "list_proposals", "list_runs",
+    "get_review", "get_thread", "handle", "job_events", "key_resolver", "list_outcomes", "list_proposals", "list_runs",
     "list_thread_messages", "list_threads", "memory_list", "new_thread", "north_star",
-    "note_event", "open_thread", "read_source", "recent_events", "record_outcome",
+    "note_event", "note_job", "open_thread", "read_source", "recent_events", "record_outcome",
     "record_review_outcome", "research_cancel", "research_claim_preview",
     "research_claim_propose", "run_post_turn_cognition", "run_self_review", "run_summary",
     "run_workspace_id", "safe_status", "save_daily_plan", "save_daily_review", "search_status",
     "set_daily_item_done", "set_standing_consent", "skill_create", "skill_draft", "skill_import",
     "skill_trial", "staging_run_visible", "standing_receipt", "suggest_excerpt", "together", "turn_status",
-    "update_excerpt", "update_proposal_status", "update_thread",
+    "update_excerpt", "update_proposal_status", "update_thread", "watch_jobs",
 }
 
 RESEARCH_FORWARDERS = {

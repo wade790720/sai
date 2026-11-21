@@ -683,6 +683,10 @@ class ResearchService:
                          safe_metadata={"research_run_id": rec["research_run_id"], "stop_reason": stop,
                                         "workspace_id": self.core.workspace_id},
                          source="sai.runtime.SaiCore")
+        if terminal != "CANCELLED":  # the person stopped it, so there is nothing to tell them
+            thread = request.metadata.get("_thread_id")
+            self.core.note_job("research", terminal in ("COMPLETED", "PARTIAL"), rec["research_run_id"],
+                               {"view": "chats", **({"id": thread} if thread else {})})
         coord.save()
 
     def _research_summary(self, coord: Any, response: SaiResponse) -> dict:
