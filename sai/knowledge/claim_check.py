@@ -10,7 +10,9 @@ each answer is written as counter evidence and its label.
 
 `start` runs the same check as a job in a thread, so the screen can show 「第 n／N 次」 from `job`. Every run
 that sent something appends one versioned row to claim_checks.jsonl next to the claim store; `last` reads the
-newest row of a region and kind from the end of the file, so the result is still there after a reload.
+newest row of a region and kind through a small index (claim_checks.index.json), so the result is still there after
+a reload and opening the region page never reads the whole log. `cancel` stops a job before its next call: the
+batches already asked keep their answers, the rest are not sent.
 
 `run` and `start` hold one running slot per region and kind: a second check sent while one runs gets 409.
 """
@@ -21,6 +23,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import threading
 import time
 import uuid
@@ -40,7 +43,7 @@ FILE_NAME = "claim_checks.jsonl"
 RESULT_VERSION = 1
 #: What one asked item came to, for the result box: the label the claim now carries from this answer.
 SUPPORTS, NOT_SUPPORTED, OPPOSITE, UNCLEAR, NO_ANSWER = "supports", "not_supported", "opposite", "unclear", "no_answer"
-RUNNING, DONE, FAILED = "running", "done", "failed"
+RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
 
 
 def _scope(evidence_ids: list[str]) -> str:
@@ -116,15 +119,19 @@ def _path(store: ClaimStore):
 
 def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], region_id: str,
              shown: dict[str, Any], asked: list[dict[str, Any]], kind: str,
-             progress: Optional[Callable[[int], None]] = None) -> dict[str, Any]:
-    """Sends the batches in order and writes each answer before the next call. A failed call stops the run;
-    answers already written stay. Appends the run's row and returns it."""
+             progress: Optional[Callable[[int], None]] = None,
+             stop: Optional[Callable[[], bool]] = None) -> dict[str, Any]:
+    """Sends the batches in order and writes each answer before the next call. A failed call, or `stop` true
+    before a call, ends the run; answers already written stay. Appends the run's row and returns it."""
     provider, model = shown["provider"], route[1]
     metadata = {"extra_body": {"enable_thinking": False}} if understand.thinking_off(provider, model, router) else None
     write = contradictions.writer(store, store.library) if kind == "contradictions" else None
     results: list[dict[str, Any]] = []
-    answered, error, calls = "", None, 0
+    answered, error, calls, cancelled = "", None, 0, False
     for batch in _batches(asked):
+        if stop and stop():
+            cancelled = True
+            break
         if progress:
             progress(calls)
         labels, record = support.model_check(router, batch, provider=provider, models=shown["models"],
@@ -150,7 +157,8 @@ def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optiona
     row = {"v": RESULT_VERSION, "kind": kind, "region_id": region_id, "tenant_id": store.tenant_id,
            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "provider": provider, "model": answered,
            "calls": calls, "planned_calls": shown["calls"], "asked": len(results),
-           "labelled": sum(1 for r in results if r["model_label"]), "results": results, "error": error}
+           "labelled": sum(1 for r in results if r["model_label"]), "results": results, "error": error,
+           "cancelled": cancelled}
     append_jsonl_line(_path(store), json.dumps(row, ensure_ascii=False))
     return row
 
@@ -169,40 +177,93 @@ def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str
             "integrity": integrity, "check": check}
 
 
-#: Bytes read per step from the end of claim_checks.jsonl.
-TAIL_BLOCK = 64 * 1024
+INDEX_NAME = "claim_checks.index.json"
+#: Version of the index file; any other version, or a file that does not parse, is rebuilt from the log.
+INDEX_VERSION = 1
+_index_lock = threading.Lock()
 
 
-def _newest_first(path):
-    """The file's JSON object rows from the last line back, read in blocks from the end, so opening the region page
-    does not read the whole file. A malformed line is skipped, as read_jsonl_safe does."""
+def _key(tenant_id: Any, kind: Any, region_id: Any) -> str:
+    return f"{tenant_id}\t{kind}\t{region_id}"
+
+
+def _scan(f, start: int, rows: dict[str, int]) -> int:
+    """Indexes each complete row from byte `start` on: the offset of the newest row per tenant, kind and region.
+    Returns the end of the last complete line, so a torn tail is read again once the next append ends it."""
+    f.seek(start)
+    end = start
+    for raw in f:
+        if not raw.endswith(b"\n"):
+            break
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            row = None  # a malformed line is skipped, as read_jsonl_safe does
+        if isinstance(row, dict) and row.get("v") == RESULT_VERSION:
+            rows[_key(row.get("tenant_id"), row.get("kind"), row.get("region_id"))] = end
+        end += len(raw)
+    return end
+
+
+def _read_index(path) -> Optional[dict[str, Any]]:
     try:
-        f = path.open("rb")
-    except FileNotFoundError:
-        return
-    with f:
-        end = f.seek(0, 2)
-        rest = b""
-        while end > 0:
-            start = max(0, end - TAIL_BLOCK)
-            f.seek(start)
-            lines = (f.read(end - start) + rest).split(b"\n")
-            end = start
-            rest = lines.pop(0) if end > 0 else b""  # the first line may begin in the block before
-            for raw in reversed(lines):
+        idx = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ok = (isinstance(idx, dict) and idx.get("v") == INDEX_VERSION and isinstance(idx.get("size"), int)
+          and idx["size"] >= 0 and isinstance(idx.get("rows"), dict)
+          and all(isinstance(o, int) and 0 <= o < idx["size"] for o in idx["rows"].values()))
+    return idx if ok else None
+
+
+def _index(store: ClaimStore, rebuild: bool = False) -> dict[str, int]:
+    """The newest row's offset per tenant, kind and region, from claim_checks.index.json. Only the rows appended
+    since the index was written are read; a missing or broken index, or a log shorter than it says, is rebuilt."""
+    path = _path(store)
+    index_path = path.with_name(INDEX_NAME)
+    with _index_lock:
+        try:
+            f = path.open("rb")
+        except FileNotFoundError:
+            return {}
+        with f:
+            size = f.seek(0, 2)
+            idx = None if rebuild else _read_index(index_path)
+            if idx is None or idx["size"] > size:
+                idx = {"v": INDEX_VERSION, "size": 0, "rows": {}}
+            if idx["size"] < size or rebuild:
+                idx["size"] = _scan(f, idx["size"], idx["rows"])
+                tmp = index_path.with_name(f"{INDEX_NAME}.tmp{uuid.uuid4().hex[:8]}")
                 try:
-                    row = json.loads(raw.decode("utf-8"))
-                except ValueError:
-                    continue
-                if isinstance(row, dict):
-                    yield row
+                    tmp.write_text(json.dumps(idx), encoding="utf-8")
+                    os.replace(tmp, index_path)
+                except OSError:  # the index is a cache: the next read scans again
+                    logging.getLogger(__name__).warning("claim check index not written", exc_info=True)
+                    tmp.unlink(missing_ok=True)
+        return idx["rows"]
+
+
+def _row_at(store: ClaimStore, offset: int) -> Optional[dict[str, Any]]:
+    try:
+        with _path(store).open("rb") as f:
+            f.seek(offset)
+            row = json.loads(f.readline())
+    except (OSError, ValueError):
+        return None
+    return row if isinstance(row, dict) else None
 
 
 def last(store: ClaimStore, region_id: str, kind: str = "support") -> Optional[dict[str, Any]]:
-    """The newest finished check of this region and kind, or None. Rows of an unknown version are skipped."""
-    for row in _newest_first(_path(store)):
-        if (row.get("v") == RESULT_VERSION and row.get("kind") == kind and row.get("region_id") == region_id
-                and row.get("tenant_id") == store.tenant_id):
+    """The newest finished check of this region and kind, or None. Reads one row through the index, not the log.
+    Rows of an unknown version are skipped. An index that points at another row is rebuilt once."""
+    key = _key(store.tenant_id, kind, region_id)
+    for rebuild in (False, True):
+        offset = _index(store, rebuild).get(key)
+        if offset is None:
+            return None
+        row = _row_at(store, offset)
+        if row and row.get("v") == RESULT_VERSION and \
+                _key(row.get("tenant_id"), row.get("kind"), row.get("region_id")) == key:
             return row
     return None
 
@@ -240,6 +301,18 @@ def running(store: ClaimStore, region_id: str, kind: str = "support") -> Optiona
     with _jobs_lock:
         found = _running(store, region_id, kind)
         return _view(found) if found else None
+
+
+def cancel(store: ClaimStore, job_id: str) -> Optional[dict[str, Any]]:
+    """Asks a running job to stop before its next call; the call in flight finishes and is kept. Returns the job's
+    status, or None when it is not this store's job. A finished job is left as it is."""
+    with _jobs_lock:
+        found = _jobs.get(job_id)
+        if not found or found["file"] != str(store.file):
+            return None
+        if found["state"] == RUNNING:
+            found["cancel"] = True
+        return _view(found)
 
 
 def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
@@ -298,7 +371,7 @@ def _reserve(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any]:
         item = {"id": uuid.uuid4().hex[:16], "file": str(store.file), "kind": kind, "region_id": region_id,
                 "state": RUNNING, "done": 0, "total": 0, "started": time.monotonic(), "ended": None,
                 "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "check": None,
-                "error": None}
+                "error": None, "cancel": False}
         _jobs[item["id"]] = item
         return item
 
@@ -310,15 +383,23 @@ def _hold(item: dict[str, Any], store: ClaimStore, router: Any, route: tuple[Opt
         with _jobs_lock:
             item["done"] = done
 
+    def stop() -> bool:
+        with _jobs_lock:
+            return item["cancel"]
+
     check = None
     try:
-        check = _execute(store, router, route, item["region_id"], shown, asked, item["kind"], progress)
+        check = _execute(store, router, route, item["region_id"], shown, asked, item["kind"], progress, stop)
         return check
     finally:
-        state, error = (FAILED, "failed") if check is None else \
-            ((FAILED, "model_failed") if check["error"] else (DONE, None))
+        if check is None:
+            state, error = FAILED, "failed"
+        elif check["error"]:
+            state, error = FAILED, "model_failed"
+        else:
+            state, error = (CANCELLED if check["cancelled"] else DONE), None
         with _jobs_lock:
             item.update(state=state, check=check, error=error, ended=time.monotonic())
 
 
-__all__ = ["BATCH", "PURPOSE", "job", "last", "preview", "run", "running", "start"]
+__all__ = ["BATCH", "PURPOSE", "cancel", "job", "last", "preview", "run", "running", "start"]

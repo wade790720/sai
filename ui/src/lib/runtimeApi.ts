@@ -2536,11 +2536,13 @@ export interface ClaimCheckRecord {
   results: ClaimCheckResultRow[]
   /** Set when a call failed: the run stopped there; answers before it are written. */
   error: string | null
+  /** The Owner cancelled it: `calls` of `planned_calls` were asked and written, the rest not sent. Rows before SAI-490 lack it. */
+  cancelled?: boolean
 }
 
 export interface ClaimCheckJob {
   id: string
-  state: 'running' | 'done' | 'failed'
+  state: 'running' | 'done' | 'failed' | 'cancelled'
   /** Model calls finished, of `total`. */
   done: number
   total: number
@@ -2569,4 +2571,9 @@ export async function runtimeClaimCheckJob(jobId: string, kind: ClaimCheckKind =
   const job = (await fetchJson<{ job: ClaimCheckJob }>(`/v1/claims/${kind}-check/jobs/${encodeURIComponent(jobId)}`)).job
   if (job.state !== 'running') claimsChanged()
   return job
+}
+
+/** Stops the job before its next call. The call in flight finishes and is kept, so the job may still be running. */
+export async function runtimeCancelClaimCheck(jobId: string, kind: ClaimCheckKind = 'support'): Promise<ClaimCheckJob> {
+  return (await fetchJson<{ job: ClaimCheckJob }>(`/v1/claims/${kind}-check/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST', body: '{}' })).job
 }

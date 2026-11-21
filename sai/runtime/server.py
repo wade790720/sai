@@ -1077,7 +1077,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         parts = [p for p in path.split("/") if p]  # ['v1', 'claims', id, action]
         zero = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         try:
-            if len(parts) in (3, 4, 5) and parts[2] in ("support-check", "contradiction-check"):
+            if len(parts) in (3, 4, 5, 6) and parts[2] in ("support-check", "contradiction-check"):
                 kind = "support" if parts[2] == "support-check" else "contradictions"
                 self._claims_support_check(core, method, (qs.get("region_id") or [""])[0].strip(), data or {}, kind,
                                            parts[3:])
@@ -1149,7 +1149,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                               rest: list[str] = ()) -> None:
         """GET: what a semantic or contradiction check of this region would send (no model call), the last finished
         check and a running job. POST: run it under that consent. POST .../jobs: the same run as a job, 202;
-        GET .../jobs/{id}: its status."""
+        GET .../jobs/{id}: its status; POST .../jobs/{id}/cancel: stop it before its next call."""
         from sai.knowledge import claim_check
         from sai.knowledge.claims import ClaimStore
 
@@ -1167,6 +1167,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(404, {"ok": False, "error": "not_found"})
             else:
                 self._json(200, {"ok": True, "job": found})
+        elif len(rest) == 3 and rest[0] == "jobs" and rest[2] == "cancel" and method == "POST":
+            found = claim_check.job(store, rest[1])
+            if found is None or found["kind"] != kind:
+                self._json(404, {"ok": False, "error": "not_found"})
+            else:
+                self._json(200, {"ok": True, "job": claim_check.cancel(store, rest[1])})
         elif rest:
             self._json(404, {"ok": False, "error": "not_found"})
         elif method == "GET":

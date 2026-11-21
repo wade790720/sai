@@ -631,7 +631,8 @@
         "model_failed": "模型沒有回答，標籤維持原樣。可以稍後再試。",
         "consent_mismatch": "預覽之後內容變了。我重新整理了預覽，請再看一次。",
         "failed": "沒有完成檢查。請再試一次。",
-        "check_running": "這個檢查已經在跑。我改成顯示它的進度。"
+        "check_running": "這個檢查已經在跑。我改成顯示它的進度。",
+        "cancelFailed": "沒有取消成功。檢查還在跑，可以再按一次。"
       },
       "preparing": "正在準備預覽⋯",
       "previewFailed": "讀取預覽失敗。請確認 Sai 已啟動。",
@@ -647,6 +648,8 @@
       "last": "上次檢查：{{when}}。問了 {{count}} {{unit}}：{{list}}。",
       "lastNone": "上次檢查：{{when}}。沒有問到任何一{{unit}}。",
       "stopped": "這次檢查在第 {{n}}／{{total}} 次呼叫失敗，停在那裡。前面的結果已經寫入。",
+      "stopping": "取消中⋯",
+      "cancelled": "這次檢查已取消：問了 {{n}}／{{total}} 次，結果已經寫入。其餘沒有送出。",
       "jumpHint": "點一列，可以捲到那句主張。",
       "outcomeN": "{{label}} {{count}}",
       "outcome": {

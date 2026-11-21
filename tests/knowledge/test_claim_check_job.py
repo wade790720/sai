@@ -248,47 +248,108 @@ def test_a_job_whose_thread_cannot_start_frees_its_slot(tmp_path, monkeypatch):
     assert claim_check.running(store, region_id) is None
 
 
-def test_last_reads_from_the_end_and_still_finds_an_old_row(tmp_path, monkeypatch):
-    _library, store, region_id = _region_with_claim(tmp_path)
+def _log(store, region_id, n_other=300):
     row = {"v": 1, "kind": "support", "region_id": region_id, "tenant_id": store.tenant_id, "at": "t",
            "results": [{"text": "長句" * 40}]}
     other = {**row, "region_id": "dom_other"}
-    path = store.file.with_name(claim_check.FILE_NAME)
     lines = [json.dumps({**row, "at": "old"}, ensure_ascii=False), "{torn"]
-    lines += [json.dumps({**other, "at": str(i)}, ensure_ascii=False) for i in range(300)]
-    lines += [json.dumps({**row, "at": "new"}, ensure_ascii=False)]
+    lines += [json.dumps({**other, "at": str(i)}, ensure_ascii=False) for i in range(n_other)]
+    path = store.file.with_name(claim_check.FILE_NAME)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    monkeypatch.setattr(claim_check, "TAIL_BLOCK", 97)  # lines cross block edges
-    read = []
+    return path, row
 
-    class Counted:
-        def __init__(self, f):
-            self.f = f
 
-        def __enter__(self):
-            return self
+def _scans(monkeypatch):
+    seen = []
+    scan = claim_check._scan
 
-        def __exit__(self, *exc):
-            self.f.close()
+    def spy(f, start, rows):
+        end = scan(f, start, rows)
+        seen.append((start, end))
+        return end
 
-        def seek(self, *a):
-            return self.f.seek(*a)
+    monkeypatch.setattr(claim_check, "_scan", spy)
+    return seen
 
-        def read(self, n=-1):
-            data = self.f.read(n)
-            read.append(len(data))
-            return data
 
-    monkeypatch.setattr(claim_check, "_path", lambda _store: SimpleNamespace(open=lambda mode: Counted(path.open(mode))))
-    assert claim_check.last(store, region_id)["at"] == "new"
-    assert sum(read) < path.stat().st_size / 10
+def test_last_reads_one_row_through_the_index_and_still_finds_an_old_row(tmp_path, monkeypatch):
+    """SAI-490: a region never checked (common for contradictions) read the whole log back to its first line."""
+    _library, store, region_id = _region_with_claim(tmp_path)
+    path, row = _log(store, region_id)
+    seen = _scans(monkeypatch)
+    assert claim_check.last(store, region_id)["at"] == "old"  # written before the index existed
+    assert seen == [(0, path.stat().st_size)] and path.with_name(claim_check.INDEX_NAME).exists()
+    seen.clear()
+    assert claim_check.last(store, "dom_never") is None
+    assert claim_check.last(store, region_id, "contradictions") is None
     assert claim_check.last(store, "dom_other")["at"] == "299"
-    read.clear()
-    path.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
-    assert claim_check.last(store, region_id)["at"] == "old"  # an old row is still read, past the torn line
-    assert sum(read) == path.stat().st_size
-    assert [r["at"] for r in claim_check._newest_first(path)][:2] == ["299", "298"]
-    assert list(claim_check._newest_first(tmp_path / "missing.jsonl")) == []
+    assert seen == []  # nothing appended: no read of the log beyond the one row
+    size = path.stat().st_size
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({**row, "at": "new"}) + "\n" + json.dumps({**row, "at": "torn"}))
+    assert claim_check.last(store, region_id)["at"] == "new"
+    assert seen[0][0] == size  # only what was appended since
+    assert claim_check.last(store, region_id)["at"] == "new"  # the torn tail is not indexed yet
+    with path.open("a", encoding="utf-8") as f:
+        f.write("\n")
+    assert claim_check.last(store, region_id)["at"] == "torn"
+
+
+@pytest.mark.parametrize("damage", ["garbage", "bad_offset", "longer_than_log", "other_version"])
+def test_a_broken_index_is_rebuilt(tmp_path, damage):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    path, _row = _log(store, region_id, n_other=3)
+    index = path.with_name(claim_check.INDEX_NAME)
+    assert claim_check.last(store, region_id)["at"] == "old"
+    idx = json.loads(index.read_text(encoding="utf-8"))
+    if damage == "garbage":
+        index.write_text("{not json", encoding="utf-8")
+    elif damage == "bad_offset":
+        idx["rows"] = {k: 3 for k in idx["rows"]}  # inside the first row: parses as no row
+        index.write_text(json.dumps(idx), encoding="utf-8")
+    elif damage == "longer_than_log":
+        idx["size"] += 10 ** 6
+        index.write_text(json.dumps(idx), encoding="utf-8")
+    else:
+        index.write_text(json.dumps({**idx, "v": 99}), encoding="utf-8")
+    assert claim_check.last(store, region_id)["at"] == "old"
+    assert claim_check.last(store, "dom_other")["at"] == "2"
+    assert json.loads(index.read_text(encoding="utf-8"))["size"] == path.stat().st_size
+
+
+def test_last_without_a_log_is_none_and_writes_no_index(tmp_path):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    assert claim_check.last(store, region_id) is None
+    assert not store.file.with_name(claim_check.INDEX_NAME).exists()
+
+
+def test_a_cancelled_job_keeps_the_batches_asked_and_skips_the_rest(tmp_path, monkeypatch):
+    monkeypatch.setattr(claim_check, "BATCH", 1)
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    asking, gate = threading.Event(), threading.Event()
+
+    def answer(request):
+        asking.set()
+        gate.wait(10)
+        return _labels("ENTAILED")(request)
+
+    router = FakeRouter(answer)
+    view = claim_check.preview(store, router, ROUTE, region_id)
+    assert view["calls"] == 2
+    job = claim_check.start(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)})
+    assert asking.wait(10)
+    assert claim_check.cancel(store, job["id"])["state"] == "running"  # the call in flight finishes
+    gate.set()
+    seen = _wait(store, job["id"])
+    assert (seen["state"], seen["error"], seen["done"], seen["total"]) == ("cancelled", None, 1, 2)
+    assert len(router.requests) == 1
+    kept = claim_check.last(store, region_id)
+    assert kept == seen["check"] and kept["cancelled"] is True
+    assert (kept["calls"], kept["planned_calls"], kept["asked"], kept["labelled"]) == (1, 2, 1, 1)
+    assert claim_check.preview(store, router, ROUTE, region_id)["evidence"] == 1  # not asked: still to check
+    assert claim_check.cancel(store, job["id"])["state"] == "cancelled"  # a finished job stays as it was
+    assert claim_check.cancel(store, "nope") is None
+    assert claim_check.cancel(ClaimStore.for_library(_region_with_claim(tmp_path / "b")[0]), job["id"]) is None
 
 
 def test_a_failed_job_says_so_and_keeps_its_record(tmp_path):
@@ -327,6 +388,10 @@ def test_http_check_job_routes(tmp_path, monkeypatch):
         assert body["job"]["check"]["results"][0]["outcome"] == "opposite"
         assert _get(f"{base}/v1/claims/contradiction-check/jobs/{job_id}")[0] == 404  # another kind
         assert _get(f"{base}/v1/claims/support-check/jobs/nope")[0] == 404
+        assert _post(f"{base}/v1/claims/support-check/jobs/nope/cancel", {})[0] == 404
+        assert _post(f"{base}/v1/claims/contradiction-check/jobs/{job_id}/cancel", {})[0] == 404  # another kind
+        status, body = _post(f"{base}/v1/claims/support-check/jobs/{job_id}/cancel", {})
+        assert status == 200 and body["job"]["state"] == "done"  # already finished: left as it is
         status, body = _get(f"{base}/v1/claims/support-check?region_id={region_id}")
         assert body["last"]["results"][0]["outcome"] == "opposite"
         assert body["preview"]["error"] == "nothing_to_check"
