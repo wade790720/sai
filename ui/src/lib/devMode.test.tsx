@@ -58,7 +58,9 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
     await import('../i18n')
     const { SettingsView } = await import('../features/sai-home/settings/SettingsView')
     const { host, unmount } = await draw(<SettingsView onReplayFirstRun={() => undefined} />)
-    expect(host.querySelector('#sn-set-dev') !== null).toBe(dev)
+    // The editor setting is a lazy chunk: a busy machine can take longer than the draw to load it.
+    if (dev) await vi.waitFor(() => expect(host.querySelector('#sn-set-dev')).not.toBeNull(), { timeout: 20_000 })
+    else expect(host.querySelector('#sn-set-dev')).toBeNull()
     await unmount()
   }, 30_000)
 

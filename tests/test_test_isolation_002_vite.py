@@ -101,7 +101,8 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
         assert vite.status["autostart"] == "off"
         assert reason in vite.status["reason"]
         for ep in ("/__sai/ensure", "/__sai/restart"):
-            code, body = _get(vite.url(ep))
+            # A fresh vite on a busy machine can take seconds to answer; the 2 s default is for the runtime.
+            code, body = _get(vite.url(ep), timeout=10)
             assert code == 409 and body["ok"] is False and reason in body["runtime"]["detail"]
         time.sleep(1.0)
         assert _children(vite.proc.pid) == []  # no runtime, no loop

@@ -4,13 +4,50 @@
  * A production build never shows demo content: no switch, no demo classes, and a saved 'on' changes nothing.
  * fetch is stubbed with an empty SAI_ROOT; no model is called.
  */
-import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { act as reactAct } from 'react'
+import { createRoot as reactCreateRoot, type Root } from 'react-dom/client'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+// A test that timed out keeps running. Its late act() calls would overlap the next test's, so every act() and root
+// goes through here: once a test ends, its act() throws, and afterEach waits for its open act() and unmounts its roots.
+let ended = false
+const open = new Set<Promise<unknown>>()
+const roots = new Set<Root>()
+const act = (<T,>(callback: () => T | Promise<T>): Promise<T> => {
+  if (ended) throw new Error('act() after the test ended')
+  const done = Promise.resolve(reactAct(callback as () => Promise<T>))
+  open.add(done)
+  void done.finally(() => open.delete(done)).catch(() => undefined)
+  return done
+}) as typeof reactAct
+function createRoot(host: HTMLElement): Root {
+  const root = reactCreateRoot(host)
+  const unmount = root.unmount.bind(root)
+  root.unmount = () => { roots.delete(root); unmount() }
+  roots.add(root)
+  return root
+}
+// A body parked outside act(), as in a cold import, wakes after the next test reset `ended`; the generation catches it.
+let gen = 0
+async function load<T>(importer: () => Promise<T>): Promise<T> {
+  const g = gen
+  const m = await importer()
+  if (ended || g !== gen) throw new Error('import finished after the test ended')
+  return m
+}
+beforeEach(() => { ended = false; gen++ })
+afterEach(async () => {
+  ended = true
+  vi.useRealTimers()
+  await Promise.allSettled([...open])
+  for (const root of [...roots]) await reactAct(async () => { root.unmount() })
+  document.body.replaceChildren()
+})
+const mapState = (host: HTMLElement) => host.querySelector<HTMLElement>('.v84-workspace')?.dataset.map
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
 
@@ -58,19 +95,21 @@ function libraryRoot(sources: () => LibrarySource[], ready: Promise<void> = Prom
   }))
 }
 
+/** Waits in short act() steps until `pred` holds; one long act() would hold a page change back until it ends. */
+async function until(pred: () => boolean, host: HTMLElement = document.body, tries = 100) {
+  for (let i = 0; i < tries; i++) { if (pred()) return; await act(async () => { await new Promise((r) => setTimeout(r, 50)) }) }
+  throw new Error(`timed out: ${(host.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
+}
+
 async function mount() {
-  const { SaiWorkspace } = await import('./SaiWorkspace')
+  const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   await act(async () => { root.render(<MemoryRouter initialEntries={['/']}><SaiWorkspace /></MemoryRouter>) })
-  const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
-  const waitFor = async (pred: () => boolean) => {
-    for (let i = 0; i < 100; i++) { if (pred()) return; await wait(50) }
-    throw new Error(`timed out: ${(host.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
-  }
+  const waitFor = (pred: () => boolean) => until(pred, host)
   const unmount = async () => { await act(async () => { root.unmount() }); host.remove() }
-  return { host, wait, waitFor, unmount }
+  return { host, waitFor, unmount }
 }
 
 afterEach(() => {
@@ -85,12 +124,12 @@ describe('SaiWorkspace in a production build', () => {
   it('has no 「顯示 MOCK」 switch', async () => {
     vi.stubEnv('DEV', false)
     emptyRoot()
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    await until(() => host.querySelector('#doc [data-go="doc:lib"]') !== null, host)
 
     const ws = host.querySelector('.v84-workspace')
     expect(ws, 'workspace drawn').not.toBeNull()
@@ -111,12 +150,12 @@ describe('SaiWorkspace in a production build', () => {
   ])('sidebar time together with %s', async (_name, together, text, title) => {
     vi.stubEnv('DEV', false)
     emptyRoot(together)
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    await until(() => host.querySelector('.since') !== null, host)
 
     const since = host.querySelector<HTMLElement>('.since')
     expect(since).not.toBeNull()
@@ -137,19 +176,19 @@ describe('developer mode in the workspace', () => {
   ] as const)('%s: no 真資料 tag on 今天 or a panel; the 資料量 switch only in developer mode', async (_name, stub, dev) => {
     stub()
     emptyRoot()
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    await until(() => host.querySelector('#doc') !== null, host)
 
     expect(host.querySelector('#doc')?.textContent).not.toContain('真資料')
     expect(host.querySelector('.v84r-realchip, .v84r-partchip')).toBeNull()
     expect(host.querySelector('.v84-volumes') !== null).toBe(dev)
 
     await act(async () => { host.querySelector<HTMLElement>('#bSettings')?.click() })
-    for (let i = 0; i < 40 && !host.querySelector('.v84r-panelwrap .sn-set-page'); i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    await until(() => host.querySelector('.v84r-panelwrap .sn-set-page') !== null, host)
     // Settings is a page: no close bar, the breadcrumb names it.
     expect(host.querySelector('.v84r-panelwrap .sn-set-page')).not.toBeNull()
     expect(host.querySelector('.v84r-panelbar')).toBeNull()
@@ -190,7 +229,7 @@ describe('the star map reads the Library regions', () => {
       return json({})
     }))
     location.hash = '#/atlas'
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -242,11 +281,10 @@ describe('the star map reads the Library regions', () => {
     let sources = [src('a', '檢索筆記甲'), src('b', '檢索筆記乙')]
     libraryRoot(() => sources)
     location.hash = '#/library/shelf/dom_sai'
-    const { host, wait, waitFor, unmount } = await mount()
+    const { host, waitFor, unmount } = await mount()
     const regionPage = () => host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]')
-    await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記乙'))
-    // Let the first restart (the Library arriving after the map data) settle before marking the screen.
-    await wait(1000)
+    // A restart (the Library arriving after the map data) would draw the screen again: mark it once none is coming.
+    await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記乙') && mapState(host) !== 'restarting')
     const before = regionPage()
     expect(before).not.toBeNull()
 
@@ -254,7 +292,8 @@ describe('the star map reads the Library regions', () => {
     sources = [...sources, src('c', '檢索筆記丙')]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記丙'))
-    await wait(1000)
+    // Held: the map keeps its data under this screen and restarts only once the person leaves it.
+    expect(mapState(host)).toBe('held')
     expect(before?.isConnected).toBe(true)
     expect(regionPage()).toBe(before)
 
@@ -271,7 +310,7 @@ describe('the star map reads the Library regions', () => {
     const bar = panelBar()
     sources = [...sources, src('d', '檢索筆記丁')]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
-    await wait(1500)
+    await waitFor(() => mapState(host) === 'held')
     expect(bar?.isConnected).toBe(true)
     await act(async () => { host.querySelector<HTMLElement>('.v84r-panelbar button')?.click() })
     await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('4 份來源'))
@@ -283,14 +322,13 @@ describe('the star map reads the Library regions', () => {
     let sources = [librarySource('a', '檢索筆記甲')]
     libraryRoot(() => sources)
     location.hash = '#/library/shelf/dom_sai'
-    const { host, wait, waitFor, unmount } = await mount()
-    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲'))
-    await wait(1000)
+    const { host, waitFor, unmount } = await mount()
+    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲') && mapState(host) !== 'restarting')
 
     // A source lands in a new region, as when an accepted proposal makes one. The map still has the old regions.
     sources = [...sources, librarySource('n', '新區域的筆記', { id: 'dom_new', name: '新區域' })]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
-    await wait(500)
+    await waitFor(() => mapState(host) === 'held')
     const go = document.createElement('button')
     go.dataset.go = 'shelf:dom_new'
     host.append(go)
@@ -309,19 +347,18 @@ describe('the star map reads the Library regions', () => {
     let sources = [librarySource('a', '甲的筆記', jia), librarySource('b', '乙的筆記', yi), librarySource('c', '丙的筆記', bing)]
     libraryRoot(() => sources)
     location.hash = '#/library/shelf/dom_yi'
-    const { host, wait, waitFor, unmount } = await mount()
-    await waitFor(() => (host.textContent ?? '').includes('乙的筆記'))
-    await wait(1000)
+    const { host, waitFor, unmount } = await mount()
+    await waitFor(() => (host.textContent ?? '').includes('乙的筆記') && mapState(host) !== 'restarting')
 
     // 甲's only source moves to 丙: 甲 leaves, and 乙 and 丙 move up a row. The map waits behind the Library screen.
     sources = [sources[1], sources[2], librarySource('a', '甲的筆記', bing)]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
-    await wait(500)
+    await waitFor(() => mapState(host) === 'held')
     const link = () => host.querySelector<HTMLElement>('[data-region-id="dom_yi"] [data-testid="v85-region-on-map"]')
     await waitFor(() => !!link())
     await act(async () => { link()?.click() })
-    await waitFor(() => location.hash.startsWith('#/atlas/') && !!host.querySelector('#ladder') && !(host.querySelector('#ladder')?.textContent ?? '').includes('今天'))
-    await wait(500)
+    await waitFor(() => /[乙丙]區/.test(host.querySelector('#ladder')?.textContent ?? ''))
+    expect(mapState(host)).toBe('current')
     expect(host.querySelector('#ladder')?.textContent).toContain('乙區')
     expect(host.querySelector('#ladder')?.textContent).not.toContain('丙區')
     expect(location.hash).toBe('#/atlas/dom_yi')
@@ -330,28 +367,26 @@ describe('the star map reads the Library regions', () => {
 
   // ⌘ K is the app-wide search; it reads the regions the Library reads, so a region made while the map waits is listed.
   async function mountWithSearch() {
-    const { SaiWorkspace } = await import('./SaiWorkspace')
-    const { SearchShortcut } = await import('../search/SearchShortcut')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
+    const { SearchShortcut } = await load(() => import('../search/SearchShortcut'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<BrowserRouter><SearchShortcut /><SaiWorkspace /></BrowserRouter>) })
-    const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
-    const waitFor = async (pred: () => boolean) => {
-      for (let i = 0; i < 100; i++) { if (pred()) return; await wait(50) }
-      throw new Error(`timed out: ${(document.body.textContent ?? '').replace(/\s+/g, ' ').slice(0, 180)}`)
-    }
+    const waitFor = (pred: () => boolean) => until(pred)
+    const rows = () => [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')]
     const search = async (text: string) => {
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })) })
       await waitFor(() => !!document.querySelector('.sai-search input'))
       const input = document.querySelector<HTMLInputElement>('.sai-search input')!
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
       await act(async () => { set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
-      await wait(300)
-      return [...document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')]
+      // The dialog reads the Library's regions when it opens; they arrive together.
+      await waitFor(() => rows().some((b) => b.getAttribute('aria-label')?.startsWith('區域 · ')))
+      return rows()
     }
     const unmount = async () => { await act(async () => { root.unmount() }); host.remove(); history.replaceState(null, '', '/') }
-    return { host, wait, waitFor, search, unmount }
+    return { host, waitFor, search, unmount }
   }
 
   it('⌘ K on a Library screen lists a region made while the map waits, and choosing it opens that region', async () => {
@@ -359,13 +394,12 @@ describe('the star map reads the Library regions', () => {
     let sources = [librarySource('a', '檢索筆記甲')]
     libraryRoot(() => sources)
     history.replaceState(null, '', '/#/library/shelf/dom_sai')
-    const { host, wait, waitFor, search, unmount } = await mountWithSearch()
-    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲'))
-    await wait(1000)
+    const { host, waitFor, search, unmount } = await mountWithSearch()
+    await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲') && mapState(host) !== 'restarting')
 
     sources = [...sources, librarySource('n', '新區域的筆記', { id: 'dom_new', name: '新區域' })]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
-    await wait(500)
+    await waitFor(() => mapState(host) === 'held')
     const rows = await search('新區域')
     const row = rows.find((b) => b.getAttribute('aria-label') === '區域 · 新區域')
     expect(row, rows.map((b) => b.getAttribute('aria-label')).join(' | ')).toBeTruthy()
@@ -383,20 +417,18 @@ describe('the star map reads the Library regions', () => {
     let sources = [librarySource('a', '甲的筆記', jia), librarySource('b', '乙的筆記', yi)]
     libraryRoot(() => sources)
     history.replaceState(null, '', '/#/library/shelf/dom_yi')
-    const { host, wait, waitFor, search, unmount } = await mountWithSearch()
-    await waitFor(() => (host.textContent ?? '').includes('乙的筆記'))
-    await wait(1000)
+    const { host, waitFor, search, unmount } = await mountWithSearch()
+    await waitFor(() => (host.textContent ?? '').includes('乙的筆記') && mapState(host) !== 'restarting')
 
     // ⌘ K opens while 甲 still exists. Then 甲's only source moves to 乙, so 甲 is gone; the held map still has it.
     const old = await search('區')
     expect(old.map((b) => b.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['區域 · 甲區', '區域 · 乙區']))
     sources = [sources[1], librarySource('a', '甲的筆記', yi)]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
-    await wait(500)
+    await waitFor(() => mapState(host) === 'held')
     // The row read before 甲 left lands on the whole map, not on the region now in 甲's place.
     await act(async () => { old.find((b) => b.getAttribute('aria-label') === '區域 · 甲區')!.click() })
-    await waitFor(() => location.hash.startsWith('#/atlas') && !(host.querySelector('#ladder')?.textContent ?? '').includes('檔案庫'))
-    await wait(500)
+    await waitFor(() => mapState(host) === 'current' && (location.hash === '#/atlas' || /[甲乙]區/.test(host.querySelector('#ladder')?.textContent ?? '')))
     expect(location.hash).toBe('#/atlas')
     expect(host.querySelector('#ladder')?.textContent).not.toContain('乙區')
     expect(host.querySelector('#ladder')?.textContent).not.toContain('甲區')
@@ -487,7 +519,7 @@ totals: {}, growth_enabled: false,
       return json({})
     }))
     location.hash = '#/atlas'
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -520,7 +552,7 @@ totals: {}, growth_enabled: false,
 
 describe('one interface: nothing leads to the old home', () => {
   const mount = async () => {
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -611,9 +643,9 @@ describe('the orb after the navigation change', () => {
       ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'PROPOSED', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: {}, metadata: {} }] })
       : base(input)))
   }
-  const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+  // Seen means a second on screen. Fake timers make that second pass only when the test says, however busy the machine.
   // Short steps: one long act() would hold the page change back until it ends.
-  const settle = async () => { for (let i = 0; i < 26; i++) await wait(50) }
+  const tick = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { await vi.advanceTimersByTimeAsync(50) }) }
 
   it.each([
     ['今天', async (host: HTMLElement) => { host.querySelector<HTMLElement>('#side [data-go="doc:letter"]')!.click() }],
@@ -624,22 +656,23 @@ describe('the orb after the navigation change', () => {
   ])('new stays on 設定 and clears after a second on %s', async (_name, open) => {
     vi.stubEnv('DEV', false)
     withPending()
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
     const pstat = () => host.querySelector('#pstat')?.textContent ?? ''
-    for (let i = 0; i < 40 && !pstat().includes('等你確認'); i++) await wait(50)
+    for (let i = 0; i < 40 && !pstat().includes('等你確認'); i++) await tick(50)
     expect(pstat()).toContain('有 1 項知識等你確認')
 
     await act(async () => { host.querySelector<HTMLElement>('#bSettings')!.click() })
-    await settle()
+    await tick(1300)
     expect(host.querySelector('#ladder')?.textContent).toContain('設定')
     expect(pstat(), 'the 設定 page does not count as seen').toContain('有 1 項知識等你確認')
 
     await act(async () => { await open(host) })
-    await settle()
+    await tick(1300)
     expect(pstat()).not.toContain('等你確認')
     expect(JSON.parse(localStorage.getItem('sai-orb-seen') ?? '{}').pending).toEqual(['mock-pending-1'])
 
@@ -663,19 +696,16 @@ describe('the orb hears background jobs end (SAI-474)', () => {
       this.listeners.get('job')?.({ data: JSON.stringify(event) } as MessageEvent)
     }
   }
-  const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
-  const settle = async () => { for (let i = 0; i < 26; i++) await wait(50) }
-
   it('an ending names itself, clears after a second on its screen, and an ending on that screen never shows', async () => {
     vi.stubEnv('DEV', false)
     libraryRoot(() => [])
     vi.stubGlobal('EventSource', FakeSource)
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
-    await settle()
+    await until(() => FakeSource.last !== null && host.querySelector('#pstat') !== null, host)
     const source = FakeSource.last!
     expect(source.url).toContain('/v1/events?stream=jobs')
     const pstat = () => host.querySelector('#pstat')?.textContent ?? ''
@@ -687,8 +717,7 @@ describe('the orb hears background jobs end (SAI-474)', () => {
     expect(pstat()).toBe('匯入的檔案處理好了')
 
     await act(async () => { host.querySelector<HTMLElement>('#bLib')!.click() })
-    await settle()
-    expect(pstat()).not.toContain('匯入')
+    await until(() => !pstat().includes('匯入'), host)
     expect(JSON.parse(localStorage.getItem('sai-orb-seen') ?? '{}').jobs).toEqual(['e1'])
 
     await act(async () => { source.push('e2', 'import', 'failed', { view: 'lib' }) })
@@ -705,7 +734,7 @@ describe('the loading screen before the data arrives', () => {
   it.each(['light', 'dark'])('is drawn in the saved %s theme, not the default', async (theme) => {
     localStorage.setItem('sai-theme', theme)
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -742,7 +771,7 @@ describe('concepts live on the star map', () => {
   }
   const mountAt = async (url: string) => {
     history.replaceState(null, '', url)
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)

@@ -244,3 +244,9 @@ def test_each_single_field_defect_is_detected(rows, mutation) -> None:
         bad[key] = {"sha256": "0" * 64, "timestamp": "2026-10-13T20:49:42+08:00", "task_id": "X",
                     "hash_method": "sha256"}[key]
     assert vlc.ref_findings(bad, rows, host)
+
+
+def test_a_z_suffix_timestamp_orders_like_its_offset_form() -> None:
+    assert vlc._ts("2026-11-21T10:00:00Z") == vlc._ts("2026-11-21T10:00:00+00:00")
+    assert vlc._ts("2026-11-21T10:00:00Z") < vlc._ts("2026-11-21T19:00:01+08:00")
+    assert vlc._ts(None) is None and vlc._ts("not a time") is None

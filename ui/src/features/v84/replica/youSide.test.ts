@@ -61,6 +61,7 @@ beforeEach(() => {
   proto.getBBox = textBox
 })
 afterEach(() => {
+  vi.useRealTimers()
   proto.getBBox = realBBox
   handle?.destroy()
   handle = null
@@ -159,10 +160,11 @@ describe('星圖的「你」這一側', () => {
       setTimeout(() => { el.insertAdjacentHTML('beforeend', '<li data-claim-id="ctx_p">住在台北</li><li data-claim-id="ctx_v">資料不要外流</li>') }, 1000)
     }
     await start({ you: SPARSE, self: { mount } })
+    vi.useFakeTimers()
     root.querySelector('#map .dist[data-id="y_ctx_v"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await new Promise((r) => setTimeout(r, 700))
+    await vi.advanceTimersByTimeAsync(700)
     root.querySelector('#map .dist[data-id="y_ctx_p"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await new Promise((r) => setTimeout(r, 2500))
+    await vi.advanceTimersByTimeAsync(2500)
     expect(scrolled).toEqual(['ctx_p'])
     expect(tabClicks).toBe(2)
   })
@@ -194,5 +196,5 @@ describe('星圖的「你」這一側', () => {
     expect(shown.flatMap((a) => boxes.filter((c) => c.id !== a.id && a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.id} × ${c.id}`))).toEqual([])
     const hub = { x: -440 * k, y: 0, r: 24 * k }
     expect(shown.filter((a) => Math.hypot(hub.x - Math.max(a.l, Math.min(hub.x, a.r)), hub.y - Math.max(a.t, Math.min(hub.y, a.b))) < hub.r)).toEqual([])
-  })
+  }, 30_000)  // lays out 425 nodes: about 1 s idle, more than the 5 s default on a busy runner
 })

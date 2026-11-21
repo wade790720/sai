@@ -104,8 +104,9 @@ def is_ref(item) -> bool:
 
 def _ts(value):
     try:
-        return datetime.fromisoformat(value)
-    except (TypeError, ValueError):
+        # Python 3.10 fromisoformat rejects a trailing Z.
+        return datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    except (AttributeError, TypeError, ValueError):
         return None
 
 

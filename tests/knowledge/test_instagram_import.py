@@ -72,7 +72,7 @@ def test_fix_mojibake_leaves_correct_text_alone():
     (make_zip(only=("nothing-matches",), extra={"your_instagram_activity/media/posts_1.json": b"{broken"}), "instagram_json_invalid"),
     (make_zip(only=("nothing-matches",), extra={"your_instagram_activity/media/posts_1.json": b"\xff\xfe"}), "instagram_json_invalid"),
     (make_zip(only=("nothing-matches",), extra={"your_instagram_activity/media/posts_1.json": b'"a string"'}), "instagram_json_invalid"),
-])
+], ids=["not-zip", "no-instagram-files", "broken-json", "not-utf8", "json-not-list"])
 def test_bad_archives_give_a_clear_code(data, code):
     with pytest.raises(instagram.InstagramImportError) as err:
         parse(data)
