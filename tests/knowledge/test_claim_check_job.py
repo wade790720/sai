@@ -352,6 +352,19 @@ def test_a_cancelled_job_keeps_the_batches_asked_and_skips_the_rest(tmp_path, mo
     assert claim_check.cancel(ClaimStore.for_library(_region_with_claim(tmp_path / "b")[0]), job["id"]) is None
 
 
+def test_a_cancel_before_the_first_batch_appends_no_row_and_keeps_the_last_check(tmp_path):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    view = claim_check.preview(store, router, ROUTE, region_id)
+    first = claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)})
+    before = claim_check.last(store, region_id)
+    assert before and first["ok"]
+    row = claim_check._execute(store, router, ROUTE, region_id, view, [{"id": "x", "text": "t", "quote": "q"}],
+                               "support", stop=lambda: True)
+    assert (row["cancelled"], row["calls"]) == (True, 0)
+    assert claim_check.last(store, region_id) == before
+
+
 def test_a_failed_job_says_so_and_keeps_its_record(tmp_path):
     _library, store, region_id = _region_with_claim(tmp_path)
     router = Down("")

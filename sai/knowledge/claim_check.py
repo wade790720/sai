@@ -9,7 +9,7 @@ The contradiction check (`kind="contradictions"`) is the same flow over the pair
 each answer is written as counter evidence and its label.
 
 `start` runs the same check as a job in a thread, so the screen can show 「第 n／N 次」 from `job`. Every run
-that sent something appends one versioned row to claim_checks.jsonl next to the claim store; `last` reads the
+that sent something (or failed after trying) appends one versioned row to claim_checks.jsonl next to the claim store; `last` reads the
 newest row of a region and kind through a small index (claim_checks.index.json), so the result is still there after
 a reload and opening the region page never reads the whole log. `cancel` stops a job before its next call: the
 batches already asked keep their answers, the rest are not sent.
@@ -159,7 +159,8 @@ def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optiona
            "calls": calls, "planned_calls": shown["calls"], "asked": len(results),
            "labelled": sum(1 for r in results if r["model_label"]), "results": results, "error": error,
            "cancelled": cancelled}
-    append_jsonl_line(_path(store), json.dumps(row, ensure_ascii=False))
+    if not (cancelled and calls == 0):  # a cancel before any call must not replace the last real check
+        append_jsonl_line(_path(store), json.dumps(row, ensure_ascii=False))
     return row
 
 

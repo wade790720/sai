@@ -662,6 +662,14 @@ describe('check buttons, progress and the kept result', () => {
     expect(el.querySelector('[data-testid="v85-support-box"] [role="alert"]')).toBeNull()
   })
 
+  it('a cancel answered 404 (the runtime forgot the job) clears the progress and does not say the check still runs', async () => {
+    stub([], { claims: [claim({})], running: job({ done: 1, total: 3 }), statusCode: 404 })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click(el.querySelector('[data-testid="v85-support-box"] [data-testid="v85-support-stop"]'))
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-support-box"] [role="alert"]')).toBeNull()
+  })
+
   it('a check that failed on its first call says the labels stay as they were', async () => {
     stub([], { claims: [claim({})], last: { support: record({ error: 'provider_error', calls: 1, planned_calls: 2, asked: 0, labelled: 0, results: [] }) } })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)

@@ -353,9 +353,10 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       const next = await runtimeCancelClaimCheck(jobId, kind)
       setJob(next)
       if (next.state !== 'running') { onChecked(); load() }  // it ended before the cancel: nothing left to poll
-    } catch {
+    } catch (err) {
       setStopping(null)
-      setError('cancelFailed')
+      if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() }  // the job is gone: nothing runs
+      else setError('cancelFailed')
     }
   }
 
