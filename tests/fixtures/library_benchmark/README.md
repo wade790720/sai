@@ -37,12 +37,13 @@ python scripts/library_benchmark.py --spawn --env-file <dotenv> --answer-provide
 比較兩種檢索時用這三步。`--prepare` 只做匯入與啟用，留下暫存 SAI_ROOT 並印出路徑。`--reuse` 把那個 SAI_ROOT 複製一份再跑，不重新匯入與啟用，所以兩次問答面對同一個圖書館，前一次的對話也不會留到下一次。`--hybrid` 照預覽建立檢索授權，等索引建完才開始量；沒有 `--hybrid` 就沒有授權，檢索用詞彙比對；索引沒建成就停，不會把詞彙檢索的結果當成混合檢索。報告多一列 index 階段，問答表下方寫每題實際用的檢索方式。
 
 ```bash
-python scripts/run_local_retrieval.py   # 另一個終端機：Sai 自架的檢索服務
-python scripts/library_retrieval_eval.py --root <--prepare 的 SAI_ROOT>
-python scripts/library_retrieval_eval.py --root <--prepare 的 SAI_ROOT> --env-file <dotenv>   # 改量雲端 Qwen
+python scripts/library_retrieval_eval.py                                  # 只量詞彙檢索，不需要任何服務
+python scripts/run_local_retrieval.py                                     # 另一個終端機：Sai 自架的檢索服務
+python scripts/library_retrieval_eval.py --settings lexical,hybrid        # 兩種設定一起量
+python scripts/library_retrieval_eval.py --settings lexical,hybrid --char-budget 8000
 ```
 
-只量檢索，不呼叫聊天模型：每一題比較詞彙檢索與混合檢索放進 prompt 的段落，以及不同相關性門檻下的結果。`sai/runtime/hybrid_retriever.py` 的 `RELEVANCE_MIN` 是用這張表選的；換重排模型後要重跑。它會把測試集的合成文件與題目送到 `config/models.yaml` 的 `retrieval` 選的引擎（預設是 Sai 自架的服務；加 `--env-file` 改送雲端 Qwen）。
+對話檢索的量尺，不呼叫聊天模型。它在暫存資料夾裡用匯入與啟用的同一組函式建好這 100 份文件，每一題走對話的路徑（`ContextAssembler`、對話的上限），記下第一份支持文件在提示裡的排名、有沒有進提示、段落有沒有被截斷，再分四組報告 recall@1、recall@5、recall@8 與 MRR。報告寫到 `docs/reports/chat-retrieval-eval/<日期>-<commit>-<設定>.md`，用了 `--char-budget`、`--env-file` 或 `--root` 時檔名再加上它們，所以兩次量測不會互相覆蓋（同名 `.json` 是每一題的原始結果，不進 git）。改檢索前後各跑一次，比較兩份報告。`--root <--prepare 的 SAI_ROOT>` 改量 runtime 匯入的圖書館。混合檢索會把測試集的合成文件與題目送到 `config/models.yaml` 的 `retrieval` 選的引擎（預設是 Sai 自架的服務；加 `--env-file` 改送雲端 Qwen）。`sai/runtime/hybrid_retriever.py` 的 `RELEVANCE_MIN` 用報告裡的門檻表選：每個門檻列出支持文件進提示、全部支持、段落來自支持文件的比例、無答案題的提示是空的；換重排模型後要重跑。
 
 `--spawn` 跑完會刪掉暫存 SAI_ROOT，加 `--keep` 保留。子程序不繼承名稱含 KEY、SECRET、TOKEN、PASS、PAT、CRED 的環境變數（PATH、PATHEXT 與 *PATH 除外）。`--base` 拒絕本機位址上的 8787 與 5173，包含 0.0.0.0、::ffff:127.0.0.1、127.1 這類寫法。只用 mock 時也關掉本機模型路由。
 
