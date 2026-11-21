@@ -187,6 +187,67 @@ def test_a_sync_check_that_raises_frees_its_slot(tmp_path, monkeypatch):
     assert claim_check.running(store, region_id) is None
 
 
+def test_a_check_still_planning_holds_the_slot(tmp_path, monkeypatch):
+    """A plan built outside the slot could hold the evidence a running check is answering, and the model would be
+    asked about it twice. The slot is taken before the plan, so a second check that starts meanwhile gets 409."""
+    _library, store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+    planning, release = threading.Event(), threading.Event()
+    plan = claim_check._plan
+
+    def slow_plan(*args, **kwargs):
+        if not planning.is_set():
+            planning.set()
+            release.wait(10)
+        return plan(*args, **kwargs)
+
+    monkeypatch.setattr(claim_check, "_plan", slow_plan)
+    sync = threading.Thread(target=claim_check.run, args=(store, router, ROUTE, body))
+    sync.start()
+    assert planning.wait(10)
+    with pytest.raises(ClaimError) as err:
+        claim_check.start(store, router, ROUTE, body)
+    assert (err.value.code, err.value.status) == ("check_running", 409)
+    release.set()
+    sync.join(10)
+    assert claim_check.running(store, region_id) is None and len(router.requests) == 1
+
+
+@pytest.mark.parametrize("change", ["consent", "nothing_to_check"])
+def test_a_refused_check_frees_its_slot(tmp_path, change):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    consent = _consent(claim_check.preview(store, router, ROUTE, region_id))
+    if change == "consent":
+        consent["scope"] = "other"
+    else:
+        claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": consent})
+    for check in (claim_check.run, claim_check.start):
+        with pytest.raises(ClaimError) as err:
+            check(store, router, ROUTE, {"region_id": region_id, "consent": consent})
+        assert err.value.status == 409 and err.value.code != "check_running"
+        assert claim_check.running(store, region_id) is None
+
+
+def test_a_job_whose_thread_cannot_start_frees_its_slot(tmp_path, monkeypatch):
+    _library, store, region_id = _region_with_claim(tmp_path)
+    router = FakeRouter(_labels("ENTAILED"))
+    body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
+
+    class NoThread:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(claim_check, "threading", SimpleNamespace(Thread=NoThread))
+    with pytest.raises(RuntimeError):
+        claim_check.start(store, router, ROUTE, body)
+    assert claim_check.running(store, region_id) is None
+
+
 def test_last_reads_from_the_end_and_still_finds_an_old_row(tmp_path, monkeypatch):
     _library, store, region_id = _region_with_claim(tmp_path)
     row = {"v": 1, "kind": "support", "region_id": region_id, "tenant_id": store.tenant_id, "at": "t",
