@@ -138,6 +138,7 @@ function Frame() {
   const conv = useConversation()
   const { openThread, startNewThread, submit, threadId } = conv
   const rootRef = useRef<HTMLDivElement>(null)
+  const drawn = useRef<ChildNode[]>([])
   const engine = useRef<ReplicaHandle | null>(null)
   const [data, setData] = useState<Loaded | null>(null)
   const [panel, setPanel] = useState<ReplicaPanel | null>(null)
@@ -349,8 +350,13 @@ function Frame() {
     const root = rootRef.current
     const { data } = started
     if (!data || !root) return
-    // The engine changes its markup as it runs, so every start begins from a fresh copy.
-    root.innerHTML = MARKUP
+    // The engine changes its markup as it runs, so every start begins from a fresh copy. Only the engine's own
+    // nodes are replaced: layers React portals into the root (first run, notices, open lists) stay.
+    drawn.current.forEach((node) => node.remove())
+    const fresh = document.createElement('template')
+    fresh.innerHTML = MARKUP
+    drawn.current = [...fresh.content.childNodes]
+    root.prepend(fresh.content)
     // ?view=settings (older links, the About you page without a shell) opens the settings page.
     const query = new URLSearchParams(location.search)
     if (query.get('view') === 'settings') {
@@ -595,7 +601,7 @@ function Frame() {
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
       ? <div ref={rootRef} className="v84r v84-workspace" />
-      : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()} role="status"><span className="orbx m"><i className="core" /></span><p>{T('workspace.loading')}</p></div>}
+      : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
         <div className="v84r-panelbar"><b>{T(PANEL_TITLE[panel])}</b><Button variant="text" onClick={() => setPanel(null)}>{T('workspace.close')}</Button></div>

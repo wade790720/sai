@@ -81,6 +81,15 @@ const choiceInput = (text: string) => {
   return l!.querySelector('input')!
 }
 const choose = async (text: string) => { await act(async () => { choiceInput(text).click() }) }
+// The single question (who you are) is a Select; the others are checkboxes.
+const profileTrigger = () => document.querySelectorAll('fieldset')[0]?.querySelector<HTMLButtonElement>('button[role="combobox"]') ?? document.querySelector<HTMLButtonElement>('button[role="combobox"]')!
+const profileValue = () => profileTrigger().textContent
+const chooseProfile = async (text: string) => {
+  await act(async () => { profileTrigger().click() })
+  const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === text)
+  expect(row, text).toBeTruthy()
+  await act(async () => { row!.click() })
+}
 const goalInput = () => document.querySelector<HTMLInputElement>('.sn-set-first__field input')!
 const otherInput = () => document.querySelector<HTMLInputElement>('.sn-set-first__other')
 
@@ -129,6 +138,27 @@ describe('first run', () => {
     expect(calls.some((c) => c.url.endsWith('/v1/first-run') && c.method === 'POST')).toBe(true)
   })
 
+  it('keeps its keys from the workspace shortcuts on window, and Escape still skips', async () => {
+    stub()
+    const onDone = vi.fn()
+    const el = await draw(onDone)
+    const heard: string[] = []
+    const listen = (e: KeyboardEvent) => heard.push(e.key)
+    window.addEventListener('keydown', listen)
+    try {
+      const button = el.ownerDocument.querySelector<HTMLElement>('.sn-set-modal button')!
+      for (const init of [{ key: '?' }, { key: '/' }, { key: 'k', ctrlKey: true }, { key: 't' }]) {
+        await act(async () => { button.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true })) })
+      }
+      expect(heard).toEqual([])
+      await act(async () => { button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+      expect(heard).toEqual([])
+      expect(onDone).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', listen)
+    }
+  })
+
   it('writes one Personal Context line per answered question, merging multiple choices', async () => {
     stub()
     await draw()
@@ -137,7 +167,7 @@ describe('first run', () => {
     expect(button('寫入並繼續')?.hasAttribute('disabled')).toBe(true)
     expect(button('略過')?.hasAttribute('disabled')).toBe(false)
     expect(document.querySelectorAll('.sn-set-first__field input')).toHaveLength(1)
-    await choose('設計師')
+    await chooseProfile('設計師')
     await choose('先講結論')
     await choose('多舉例')
     await type(goalInput(), '年底前跑完第一場半馬')
@@ -149,17 +179,17 @@ describe('first run', () => {
     expect(heading()).toBe('加入一把模型金鑰')
   })
 
-  it('lets the single question hold one choice at a time, and clears it by choosing it again', async () => {
+  it('lets the single question hold one choice at a time, and clears it with the empty row', async () => {
     stub()
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('設計師')
-    await choose('工程師')
-    expect(document.querySelectorAll('input[name="ctx-profile"]:checked')).toHaveLength(1)
-    expect(choiceInput('工程師').checked).toBe(true)
-    await choose('工程師')
-    expect(document.querySelectorAll('input[name="ctx-profile"]:checked')).toHaveLength(0)
+    await chooseProfile('設計師')
+    await chooseProfile('工程師')
+    expect(profileValue()).toBe('工程師')
+    await chooseProfile('—')
+    expect(profileValue()).toBe('—')
+    expect(button('寫入並繼續')?.hasAttribute('disabled')).toBe(true)
   })
 
   it('shows the free-text box only for 其他, and an empty 其他 counts as unanswered', async () => {
@@ -168,7 +198,7 @@ describe('first run', () => {
     await click('下一步')
     await click('略過')
     expect(otherInput()).toBeNull()
-    await choose('其他')
+    await chooseProfile('其他')
     expect(otherInput()).not.toBeNull()
     expect(otherInput()!.maxLength).toBe(200)
     expect(button('寫入並繼續')?.hasAttribute('disabled')).toBe(true)
@@ -192,8 +222,7 @@ describe('first run', () => {
     await draw()
     await click(lang === 'en' ? 'Next' : '下一步')
     await click(lang === 'en' ? 'Skip' : '略過')
-    const profile = [...document.querySelectorAll('fieldset')][0]
-    await act(async () => { [...profile.querySelectorAll<HTMLLabelElement>('.sn-set-first__choice')].find((l) => l.textContent === other)!.querySelector('input')!.click() })
+    await chooseProfile(other)
     await type(otherInput()!, typed)
     await click(lang === 'en' ? 'Save and continue' : '寫入並繼續')
     await settle()
@@ -234,16 +263,18 @@ describe('first run', () => {
     expect(posts.map((c) => (c.body as { content: string }).content)).toEqual(['Right now I am working on: work projects, a startup or side business'])
   })
 
-  it('space on the checked single choice unpicks it, like a click', async () => {
+  it('the single question opens and picks with the keyboard', async () => {
     stub()
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('工程師')
-    const radio = choiceInput('工程師')
-    expect(radio.checked).toBe(true)
-    await act(async () => { radio.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })) })
-    expect(document.querySelectorAll('input[name="ctx-profile"]:checked')).toHaveLength(0)
+    const trigger = profileTrigger()
+    const key = async (k: string) => act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })) })
+    await act(async () => { trigger.focus() })
+    await key('Enter')
+    await key('ArrowDown')
+    await key('Enter')
+    expect(profileValue()).toBe('工程師')
   })
 
   it('keeps what was picked when the language changes, and writes the sentence in the new language', async () => {
@@ -269,7 +300,7 @@ describe('first run', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('設計師')
+    await chooseProfile('設計師')
     await click('寫入並繼續')
     await settle()
     expect(heading()).toBe('個人脈絡')
@@ -278,6 +309,58 @@ describe('first run', () => {
     await click('寫入並繼續')
     await settle()
     expect(heading()).toBe('加入一把模型金鑰')
+  })
+})
+
+describe('keyboard and names', () => {
+  // Every control of every step can take the Tab key and has a name: its text, an aria-label, or a wrapping label.
+  const unnamed = () => [...document.querySelectorAll<HTMLElement>('.sn-set-first button, .sn-set-first input:not([hidden])')]
+    .filter((el) => el.tabIndex < 0 || !(el.textContent?.trim() || el.getAttribute('aria-label') || (el as HTMLInputElement).labels?.length))
+    .map((el) => el.outerHTML.slice(0, 80))
+
+  it('every control on every step is tabbable and named', async () => {
+    stub()
+    await draw()
+    expect(unnamed()).toEqual([])
+    await click('下一步')
+    expect(unnamed()).toEqual([])
+    await click('略過')
+    await chooseProfile('其他')
+    expect(unnamed()).toEqual([])
+    await click('略過')
+    expect(heading()).toBe('加入一把模型金鑰')
+    expect(unnamed()).toEqual([])
+  })
+
+  it('opens inside the workspace like SaiWorkspace mounts it: the page behind is inert, an open list is live and above', async () => {
+    const workspace = document.createElement('div')
+    workspace.className = 'v84r v84-workspace'
+    workspace.innerHTML = '<div id="app"><button>今天</button></div>'
+    document.body.appendChild(workspace)
+    try {
+      stub()
+      await draw()
+      const modal = document.querySelector<HTMLElement>('.sn-set-modal')!
+      expect(modal.parentElement, 'takes the workspace theme').toBe(workspace)
+      expect(workspace.querySelector<HTMLElement>('#app')!.inert).toBe(true)
+      // The engine draws its markup again when the data arrives; the new copy is held inert too.
+      const redrawn = document.createElement('div')
+      workspace.prepend(redrawn)
+      await settle()
+      expect(redrawn.inert).toBe(true)
+      await click('下一步')
+      await click('略過')
+      await act(async () => { profileTrigger().click() })
+      const option = document.querySelector<HTMLElement>('[role="option"]')!
+      expect(option.closest('[inert]'), 'the open list takes clicks and is read').toBeNull()
+      const list = [...workspace.children].find((el) => el.contains(option))!
+      expect(modal.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING, 'drawn after the modal, so above it').toBeTruthy()
+      await act(async () => { root?.unmount() })
+      root = null
+      expect(redrawn.inert, 'the page is live again after first run').toBe(false)
+    } finally {
+      workspace.remove()
+    }
   })
 })
 
@@ -393,11 +476,11 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('其他')
+    await chooseProfile('其他')
     await type(otherInput()!, '外加')
     await click('上一步')
     await click('略過')
-    expect(choiceInput('其他').checked).toBe(true)
+    expect(profileValue()).toBe('其他')
     expect(otherInput()!.value).toBe('外加')
     expect(posts('POST')).toHaveLength(0)
   })
@@ -407,11 +490,11 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('設計師')
+    await chooseProfile('設計師')
     await click('寫入並繼續')
     await settle()
     await click('上一步')
-    expect(choiceInput('設計師').checked).toBe(true)
+    expect(profileValue()).toBe('設計師')
     await click('下一步')
     expect(heading()).toBe('加入一把模型金鑰')
     expect(posts('POST')).toHaveLength(1)
@@ -423,16 +506,16 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('設計師')
+    await chooseProfile('設計師')
     await click('寫入並繼續')
     await settle()
     await click('上一步')
-    await choose('工程師')
+    await chooseProfile('工程師')
     await click('寫入並繼續')
     await settle()
     expect(posts('PATCH').map((c) => [c.url.split('/').pop(), c.body])).toEqual([['ctx_1', { title: '我是工程師', content: '我是工程師' }]])
     await click('上一步')
-    await choose('工程師')
+    await chooseProfile('—')
     await click('寫入並繼續')
     await settle()
     expect(posts('DELETE').map((c) => c.url.split('/').pop())).toEqual(['ctx_2'])
@@ -483,7 +566,7 @@ describe('going back', () => {
     await draw()
     await click('下一步')
     await click('略過')
-    await choose('設計師')
+    await chooseProfile('設計師')
     await click('寫入並繼續')
     expect(button('上一步')?.hasAttribute('disabled')).toBe(true)
     release()
