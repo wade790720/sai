@@ -196,7 +196,8 @@ retrieval:
   # A call takes under a second; a turn must not wait long for a provider that hangs.
   timeout_seconds: 10
   engines:
-    # Run it with scripts/run_local_retrieval.py; the model weights never go in git.
+    # The runtime starts it when base_url is on this computer and a retrieval grant needs it (sai/runtime/retrieval_service.py);
+    # scripts/run_local_retrieval.py runs it by hand. The model weights never go in git.
     local_retrieval:
       base_url: "http://127.0.0.1:8091/v1"  # override: SAI_RETRIEVAL_BASE_URL
       api_key_env: "SAI_RETRIEVAL_API_KEY"  # optional; the server needs no key by default

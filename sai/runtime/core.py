@@ -521,9 +521,13 @@ class SaiCore:
         # ADR-108: lexical plus embedding candidates, reranked, under a Library grant. The lexical
         # retriever stays inside it as the fallback; with no grant it answers alone and sends nothing.
         if getattr(self.assembler, "knowledge_retriever", None) is not None:
+            from sai.runtime import retrieval_service
+
+            engine = embedding.from_router(self.router)
             self.assembler.hybrid_retriever = self.library_jobs.retrieval = HybridRetriever(
-                self.assembler.knowledge_retriever, embedder=embedding.from_router(self.router),
-                index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit)
+                self.assembler.knowledge_retriever, embedder=engine,
+                index_root=self.knowledge.root.parent / "vector_index", permit=self.library_jobs.retrieval_permit,
+                service=retrieval_service.local(engine))
         self.assembler.retrieval_budget = self._retrieval_budget
         self.domain_reports = DomainReports(self, self.library_jobs)
         self.library_jobs.domain_reports = self.domain_reports

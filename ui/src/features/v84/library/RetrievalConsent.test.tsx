@@ -82,12 +82,20 @@ describe('用語意找資料', () => {
     expect(q(el, 'open')).toBeNull()
   })
 
-  it("names Sai's own retrieval service and its host, never the engine's config name", async () => {
+  it("on a hosted retrieval server names Sai's own service and its host", async () => {
+    const el = await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], [])
+    const sent = q(el, 'sent')?.textContent ?? ''
+    expect(sent).toContain('Sai 自己的檢索服務（retrieval.sai.example）')
+    expect(sent).toContain('不會送到其他公司')
+    expect(sent).not.toContain('這台電腦')
+  })
+
+  it("on this computer says the text stays here, never the engine's config name", async () => {
     const calls: Call[] = []
     const el = await draw([offer, { ...offer, grant }], calls)
     const sent = q(el, 'sent')?.textContent ?? ''
-    expect(sent).toContain('Sai 自己的檢索服務（127.0.0.1）')
-    expect(sent).toContain('不會送到其他公司')
+    expect(sent).toContain('這台電腦上的 Sai 自己的檢索服務（127.0.0.1）')
+    expect(sent).toContain('文字留在這台電腦，不會送到網路上的伺服器')
     expect(sent).toContain('Qwen/Qwen3-Embedding-0.6B')
     expect(sent).not.toContain('local_retrieval')
     expect(el.querySelector('label.tg')?.textContent).toContain('我同意把上面寫的內容送給 Sai 自己的檢索服務')
@@ -107,6 +115,7 @@ describe('用語意找資料', () => {
     ['quota_exhausted', '額度用完了', '到「設定」看這個服務'],
     ['missing_key', '沒有可用的金鑰', '重新啟動 Sai'],
     ['timeout', '超過 10 秒沒有回應', '稍後再問一次'],
+    ['unreachable', '檢索服務沒有回應', '重新啟動 Sai'],
   ])('while the grant stays on, %s says the search used words, why, and what to do', async (reason, why, action) => {
     const el = await draw([{ ...offer, grant, fallback: reason, index: { rows: 673, pending: 0 } }], [])
     const line = q(el, 'fallback')
@@ -116,6 +125,16 @@ describe('用語意找資料', () => {
     expect(line?.textContent).toContain(action)
     expect(line?.textContent).not.toContain(reason)
     expect(q(el, 'on')?.textContent).toContain('已開啟')
+  })
+
+  it("when Sai's own retrieval service is not installed here, says so and offers no consent that cannot work", async () => {
+    const el = await draw([{ ...offer, fallback: 'not_installed' }], [])
+    const line = q(el, 'fallback')
+    expect(line?.getAttribute('data-reason')).toBe('not_installed')
+    expect(line?.textContent).toContain('這台電腦還沒有安裝 Sai 自己的檢索服務')
+    expect(line?.textContent).not.toContain('重新啟動')
+    expect(q(el, 'agree')).toBeNull()
+    expect(q(el, 'open')).toBeNull()
   })
 
   it('a hybrid grant with no fallback adds no extra line', async () => {

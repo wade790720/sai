@@ -76,7 +76,9 @@
   "retrievalFallback": {
     "quota_exhausted": "This turn searched the Archive by words only, not by meaning. The embedding or ranking quota is used up. Check this service in Settings, or ask again after the quota returns.",
     "missing_key": "This turn searched the Archive by words only, not by meaning. The embedding service has no usable key. Add the key in Settings, restart Sai, then ask again.",
-    "timeout": "This turn searched the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment."
+    "timeout": "This turn searched the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment.",
+    "unreachable": "This turn searched the Archive by words only, not by meaning. Sai's own retrieval service did not answer. It may still be starting (the first start downloads about 2.4 GB of models), or it has stopped. Ask again in a moment. If this keeps happening, restart Sai.",
+    "not_installed": "This turn searched the Archive by words only, not by meaning. Sai's own retrieval service is not installed on this computer."
   },
   "switch": {
     "line": "{{from}}: {{reason}}. Switched to {{to}}",

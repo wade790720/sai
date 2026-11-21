@@ -1,18 +1,19 @@
-"""Start Sai's own embed + rerank server where the retrieval engine `local_retrieval` expects it.
+"""Run Sai's own embed + rerank server by hand, where the retrieval engine `local_retrieval` expects it.
 
     python scripts/run_local_retrieval.py
     python scripts/run_local_retrieval.py --check     # ask the running server for one vector and one rank
 
-The server is an OpenAI-compatible FastAPI app (POST /v1/embeddings, POST /v1/reranks) serving
-Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B, with the reranker's logit put through a sigmoid
-so RELEVANCE_MIN (0.5) applies. It needs torch, sentence-transformers, fastapi and uvicorn, which
-Sai itself does not, so it lives in its own folder with its own virtualenv; the model weights are
-downloaded there by Hugging Face and never go in git.
+The runtime starts this server by itself (sai/runtime/retrieval_service.py); this script is for
+running it alone, in a terminal, with its log on screen. The server is sai/retrieval_server.py, an
+OpenAI-compatible FastAPI app (POST /v1/embeddings, POST /v1/reranks) serving the models that
+config/models.yaml names, with the reranker's logit put through a sigmoid so RELEVANCE_MIN (0.5)
+applies. It needs torch, sentence-transformers, fastapi and uvicorn, which Sai itself does not, so
+it runs in its own virtualenv (sai/retrieval_server_requirements.txt); Hugging Face downloads the
+weights into its cache on the first start, and they never go in git.
 
 SAI_RETRIEVAL_BASE_URL   where Sai sends retrieval calls; host and port come from it
                          (default http://127.0.0.1:8091/v1, the same as config/models.yaml)
-SAI_RETRIEVAL_SERVER     the server script (default ../Sai-local-retrieval-spike/openai_compat_retrieval_server.py)
-SAI_RETRIEVAL_PYTHON     its interpreter (default the .venv beside the script, else this Python)
+SAI_RETRIEVAL_PYTHON     the server's interpreter (default .venv-retrieval in the repository)
 """
 
 from __future__ import annotations
@@ -23,40 +24,28 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BASE_URL = "http://127.0.0.1:8091/v1"
-DEFAULT_SERVER = ROOT.parent / "Sai-local-retrieval-spike" / "openai_compat_retrieval_server.py"
+sys.path.insert(0, str(ROOT))
 
 
-def base_url() -> str:
-    return (os.environ.get("SAI_RETRIEVAL_BASE_URL") or "").strip() or DEFAULT_BASE_URL
-
-
-def server_command() -> list[str]:
-    script = Path(os.environ.get("SAI_RETRIEVAL_SERVER") or DEFAULT_SERVER)
-    if not script.is_file():
-        raise SystemExit(f"no retrieval server at {script}; set SAI_RETRIEVAL_SERVER")
-    venv = script.parent / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    python = os.environ.get("SAI_RETRIEVAL_PYTHON") or (str(venv) if venv.is_file() else sys.executable)
-    url = urlparse(base_url())
-    return [python, str(script), "--pair", "qwen", "--host", url.hostname or "127.0.0.1", "--port", str(url.port or 8091)]
-
-
-def check() -> int:
-    """One embed and one rerank through Sai's own adapter, so the answer shape Sai reads is what is checked."""
-    sys.path.insert(0, str(ROOT))
-    os.environ["SAI_ROOT"] = tempfile.mkdtemp(prefix="sai-retrieval-check-")  # the router's logs, never data/
+def engine():
+    os.environ["SAI_ROOT"] = tempfile.mkdtemp(prefix="sai-retrieval-")  # the router's logs, never data/
     import yaml
 
     from sai.models import embedding
     from sai.models.routing import ModelRouter
 
     config = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
-    embedder = embedding.from_router(ModelRouter(config=config))
-    if embedder is None:
+    found = embedding.from_router(ModelRouter(config=config))
+    if found is None:
         raise SystemExit("config/models.yaml retrieval does not pick Sai's own server (SAI_RETRIEVAL_PROVIDER?)")
+    return found
+
+
+def check() -> int:
+    """One embed and one rerank through Sai's own adapter, so the answer shape Sai reads is what is checked."""
+    embedder = engine()
     vectors = embedder.embed(["熱堆肥多久翻一次？"]).vectors
     ranked = embedder.rerank("熱堆肥多久翻一次？", ["堆肥每三天翻一次。", "跑鞋每 600 公里換一雙。"]).scores
     print(f"{embedder.name} at {embedder.base_url}: dim {len(vectors[0])}, rerank {ranked}")
@@ -69,7 +58,13 @@ def main() -> int:
     args = parser.parse_args()
     if args.check:
         return check()
-    command = server_command()
+    from sai.runtime import retrieval_service
+
+    python = retrieval_service.python_path()
+    if python is None:
+        raise SystemExit("no Python for the server. Set SAI_RETRIEVAL_PYTHON in .env.local to a python.exe that has sai/retrieval_server_requirements.txt installed, or create "
+                         f"{retrieval_service.DEFAULT_PYTHON} (desktop/README.md)")
+    command = retrieval_service.server_command(engine(), python)
     print("starting:", " ".join(command), flush=True)
     return subprocess.call(command)
 

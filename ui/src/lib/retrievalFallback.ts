@@ -1,6 +1,6 @@
 /** Reasons a person can act on when a turn searched by words because vector or rerank did not run. */
 
-export const RETRIEVAL_FALLBACK_REASONS = ['quota_exhausted', 'missing_key', 'timeout'] as const
+export const RETRIEVAL_FALLBACK_REASONS = ['quota_exhausted', 'missing_key', 'timeout', 'unreachable', 'not_installed'] as const
 
 export type RetrievalFallbackReason = (typeof RETRIEVAL_FALLBACK_REASONS)[number]
 

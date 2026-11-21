@@ -9,6 +9,9 @@ import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
+
+/** A service on this computer: the consent says the text does not leave it. */
+const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
 const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed']
 
 /**
@@ -81,7 +84,7 @@ export function RetrievalConsent() {
       {preview && <>
         <p>{t('library.retrieval.lead')}</p>
         <p data-testid="v85-retrieval-sent" data-provider={preview.provider} data-host={preview.egress_host}>
-          {t('library.retrieval.sent', {
+          {t(LOOPBACK.includes(preview.egress_host) ? 'library.retrieval.sentLocal' : 'library.retrieval.sent', {
             host: preview.egress_host, passages: n(preview.scope.passages), chars: n(preview.scope.chars),
             embed: preview.models[0], rerank: preview.models[1],
           })}
@@ -98,7 +101,8 @@ export function RetrievalConsent() {
         </>}
         {grant && <div className="opts"><Button data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</Button></div>}
       </>}
-      {!on && (preview || view === 'missing') && <>
+      {/* Not installed: a consent that can never work is not offered. */}
+      {!on && fallback !== 'not_installed' && (preview || view === 'missing') && <>
         <label className="tg"><Checkbox data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
           onChange={(on) => { setAgree(on); setNote(null) }} /> {t('library.retrieval.agree')}</label>
         <div className="opts"><Button variant="primary" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>

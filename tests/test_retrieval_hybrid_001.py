@@ -149,9 +149,12 @@ def _http_embedder(post) -> OpenAICompatibleEmbedding:
     )
 
 
-def test_quota_missing_key_and_timeout_are_named_and_a_hybrid_turn_is_not(tmp_path: Path) -> None:
+def test_quota_missing_key_timeout_and_a_stopped_server_are_named_and_a_hybrid_turn_is_not(tmp_path: Path) -> None:
     def timed_out(url, body, headers):
         raise httpx.TimeoutException("timed out")
+
+    def refused(url, body, headers):
+        raise httpx.ConnectError("connection refused")
 
     cases = [
         (lambda url, body, headers: httpx.Response(
@@ -161,6 +164,7 @@ def test_quota_missing_key_and_timeout_are_named_and_a_hybrid_turn_is_not(tmp_pa
             401, json={"error": {"code": "invalid_api_key", "message": "Incorrect API key provided."}}),
          "missing_key"),
         (timed_out, "timeout"),
+        (refused, "unreachable"),
     ]
     for post, reason in cases:
         found = _hybrid(tmp_path, embedder=_http_embedder(post)).retrieve(request_text="running shoes", workspace_id=WS)

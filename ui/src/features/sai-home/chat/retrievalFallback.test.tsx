@@ -24,6 +24,8 @@ describe('lexical fallback on a chat turn', () => {
     ['quota_exhausted', '額度用完了', '到「設定」看這個服務'],
     ['missing_key', '沒有可用的金鑰', '重新啟動 Sai'],
     ['timeout', '超過 10 秒沒有回應', '稍後再問一次'],
+    ['unreachable', '檢索服務沒有回應', '重新啟動 Sai'],
+    ['not_installed', '這台電腦還沒有安裝 Sai 自己的檢索服務', '沒有用語意'],
   ])('%s says this turn used words, why, and what to do', (reason, why, action) => {
     const page = html({ retrieval: { mode: 'lexical', reason } })
     expect(page).toContain('data-reason="' + reason + '"')
