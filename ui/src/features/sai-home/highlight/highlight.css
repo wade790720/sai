@@ -20,15 +20,12 @@
 .sn-hl-msg.is-focus { border-radius: var(--sai-radius-10); box-shadow: 0 0 0 2px rgb(var(--sai-amber-rgb) / 0.75); transition: box-shadow 0.4s; }
 .sn-hl-msg.is-user { display: flex; flex-direction: column; }
 .sn-hl-pins { position: absolute; top: 10px; right: -22px; display: flex; flex-direction: column; gap: var(--sai-space-5); }
-.sn-hl-pins .pin { all: unset; cursor: pointer; width: 11px; height: 11px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }
-.sn-hl-pins .pin:focus-visible { outline: 2px solid var(--m, var(--sai-amber)); outline-offset: 3px; }
+.sn-hl-pins .pin { width: 22px; height: 22px; min-height: 0; }
+.sn-hl-pins .pin-mark { width: 11px; height: 11px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }
 
 /* ── Highlight button ── */
-.sn-hl-btn { all: unset; cursor: pointer; position: fixed; z-index: 88; display: flex; align-items: center; font-size: var(--sai-fs-12-5); font-weight: 500; color: var(--sai-on-amber); background: var(--sai-amber); padding: var(--sai-space-7) var(--sai-space-12); border-radius: var(--sai-radius-9); box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
-.sn-hl-btn:disabled { cursor: default; opacity: 0.75; }
-/* The workspace resets button colour (.v84r button, 0-1-1, color: inherit); the amber button keeps its own ink. */
-.v84r .sn-hl-btn { color: var(--sai-on-amber); }
-.sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: var(--sai-radius-2); background: var(--sai-on-amber); margin-right: var(--sai-space-8); transform: rotate(45deg); }
+.sn-hl-btn { position: fixed; z-index: 88; box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
+.sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 @keyframes sn-hl-up { from { opacity: 0; margin-top: var(--sai-space-6); } }
 
 /* ── Sticky note (editor and read-only peek) ── */
@@ -39,21 +36,16 @@
 .sn-hl-sticky .s-head { display: flex; align-items: center; gap: var(--sai-space-8); white-space: nowrap; font: 500 var(--sai-fs-10) var(--sai-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sai-amber); }
 /* nowrap: a CJK title ("畫重點") would otherwise shrink to one character per line; the source title truncates instead. */
 .sn-hl-sticky .s-head em { flex: 1 1 auto; min-width: 0; font: normal var(--sai-fs-11-5) var(--sai-font, Inter, sans-serif); letter-spacing: 0.04em; text-transform: none; color: var(--sai-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-hl-sticky .s-head button { all: unset; cursor: pointer; margin-left: auto; padding: 0 var(--sai-space-4); font: var(--sai-fs-16) var(--sai-font, Inter, sans-serif); color: var(--sai-text-3); }
+.sn-hl-sticky .s-head .s-x { margin-left: auto; width: 24px; height: 24px; min-height: 0; font-size: var(--sai-fs-16); }
 .sn-hl-sticky .s-dot { flex: none; width: 8px; height: 8px; border-radius: var(--sai-radius-round); background: var(--m, var(--sai-amber)); }
 .sn-hl-sticky blockquote { margin: var(--sai-space-8) 0; font-size: var(--sai-fs-12-5); font-style: italic; line-height: 1.45; color: var(--sai-amber-pale); border-left: 2px solid var(--sai-amber); padding-left: var(--sai-space-10); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.sn-hl-sticky textarea { all: unset; display: block; width: 100%; box-sizing: border-box; font-size: var(--sai-fs-13-5); line-height: 1.5; padding: var(--sai-space-8) var(--sai-space-10); border-radius: var(--sai-radius-8); background: rgb(var(--sai-white-rgb) / 0.04); border: 1px solid rgb(var(--sai-white-rgb) / 0.08); color: var(--sai-white); white-space: pre-wrap; }
+.sn-hl-sticky .s-field { display: block; width: 100%; box-sizing: border-box; min-height: 120px; max-height: 50vh; resize: vertical; field-sizing: content; overflow-y: auto; white-space: pre-wrap; }
 /* About five lines; grows with the note (field-sizing) and the person can drag it taller. */
-.sn-hl-sticky textarea { min-height: 120px; max-height: 50vh; resize: vertical; field-sizing: content; overflow-y: auto; }
-.sn-hl-sticky textarea:focus { border-color: rgb(var(--sai-amber-rgb) / 0.5); }
-/* The amber border is the focus mark here; the page-wide dashed ring would double it. */
-.sn-hl-sticky textarea:focus-visible { outline: none; }
-.sn-hl-sticky textarea::placeholder { color: var(--sai-text-3); }
+.sn-hl-sticky .s-field { display: block; width: 100%; box-sizing: border-box; min-height: 120px; max-height: 50vh; resize: vertical; field-sizing: content; overflow-y: auto; white-space: pre-wrap; }
 .sn-hl-sticky .s-intents { display: flex; gap: var(--sai-space-4); margin-top: var(--sai-space-8); }
-.sn-hl-sticky .s-intents button { all: unset; cursor: pointer; flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--sai-space-6); font-size: var(--sai-fs-11-5); color: var(--sai-text-2); padding: var(--sai-space-6) var(--sai-space-4); border-radius: var(--sai-radius-7); border: 1px solid var(--sai-border); }
-.sn-hl-sticky .s-intents button i { width: 7px; height: 7px; border-radius: var(--sai-radius-round); background: var(--m); }
-.sn-hl-sticky .s-intents button:hover { color: var(--sai-white); }
-.sn-hl-sticky .s-intents button.on { color: var(--sai-white); border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
+.sn-hl-sticky .s-intent { flex: 1; min-width: 0; padding-inline: var(--sai-space-4); font-size: var(--sai-fs-11-5); }
+.sn-hl-sticky .s-intent i { width: 7px; height: 7px; border-radius: var(--sai-radius-round); background: var(--m); }
+.sn-hl-sticky .s-intent[aria-checked='true'] { border-color: color-mix(in srgb, var(--m) 60%, transparent); background: color-mix(in srgb, var(--m) 12%, transparent); }
 .sn-hl-sticky .s-maps { margin-top: var(--sai-space-5); font: 500 var(--sai-fs-9-5) var(--sai-mono); letter-spacing: 0.04em; color: var(--sai-text-3); }
 .sn-hl-sticky .s-kind { display: flex; align-items: center; gap: var(--sai-space-8); margin: 0 0 var(--sai-space-8); }
 .sn-hl-sticky .s-kind .s-maps { margin-top: 0; }
@@ -62,13 +54,10 @@
 .sn-hl-sticky .v-quiet { font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
 .sn-hl-sticky .v-grounded { position: relative; padding: var(--sai-space-8) var(--sai-space-26) var(--sai-space-8) var(--sai-space-10); margin-bottom: var(--sai-space-6); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-amber-rgb) / 0.35); background: rgb(var(--sai-amber-rgb) / 0.05); animation: sn-hl-in 300ms ease both; }
 .sn-hl-sticky .v-kind { display: block; font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sai-note-kind); }
-.sn-hl-sticky .v-grounded p, .sn-hl-sticky .v-grounded .link { all: unset; display: block; margin: var(--sai-space-2) 0; font-size: var(--sai-fs-12); font-style: italic; line-height: 1.4; color: var(--sai-amber-pale); }
-.sn-hl-sticky .v-grounded.small p, .sn-hl-sticky .v-grounded.small .link { font-size: var(--sai-fs-11-5); }
-.sn-hl-sticky .v-grounded .link { cursor: pointer; }
-.sn-hl-sticky .v-grounded .link:hover { text-decoration: underline; }
+.sn-hl-sticky .v-grounded p, .sn-hl-sticky .v-grounded .v-link { display: block; margin: var(--sai-space-2) 0; font-size: var(--sai-fs-12); font-style: italic; line-height: 1.4; color: var(--sai-amber-pale); text-align: left; }
+.sn-hl-sticky .v-grounded.small p, .sn-hl-sticky .v-grounded.small .v-link { font-size: var(--sai-fs-11-5); }
 .sn-hl-sticky .v-src { display: block; font-size: var(--sai-fs-11); line-height: 1.4; color: var(--sai-text-3); }
-.sn-hl-sticky .v-grounded .x { all: unset; cursor: pointer; position: absolute; top: 6px; right: 8px; font-size: var(--sai-fs-14); color: var(--sai-text-2); }
-.sn-hl-sticky .v-grounded .x:hover { color: var(--sai-white); }
+.sn-hl-sticky .v-grounded .x { position: absolute; top: 2px; right: 4px; width: 24px; height: 24px; min-height: 0; }
 .sn-hl-sticky .chip { display: inline-block; font-size: var(--sai-fs-11-5); padding: var(--sai-space-3) var(--sai-space-9); border-radius: var(--sai-radius-pill); border: 1px solid color-mix(in srgb, var(--m, var(--sai-amber)) 50%, transparent); color: var(--m, var(--sai-amber)); }
 .sn-hl-sticky .s-file, .sn-hl-sticky .s-sec { display: flex; flex-direction: column; gap: var(--sai-space-4); margin-top: var(--sai-space-10); font-size: var(--sai-fs-12-5); }
 .sn-hl-sticky .s-file > span, .sn-hl-sticky .s-sec > span { font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sai-text-3); }
@@ -76,17 +65,14 @@
 .sn-hl-sticky .s-sec .s-title { font-size: var(--sai-fs-12); overflow-wrap: anywhere; }
 /* File-under picker: a button, then (open) a search box and a short list in the flow of the note. */
 .sn-hl-pick { display: flex; flex-direction: column; gap: var(--sai-space-6); font-size: var(--sai-fs-12-5); }
-.sn-hl-pick .p-trigger { all: unset; cursor: pointer; display: flex; align-items: center; gap: var(--sai-space-6); min-width: 0; padding: var(--sai-space-6) var(--sai-space-8); border-radius: var(--sai-radius-7); border: 1px solid var(--sai-border); background: rgb(var(--sai-white-rgb) / 0.04); color: var(--sai-text); }
-.sn-hl-pick .p-trigger:disabled { opacity: 0.55; cursor: default; }
+.sn-hl-pick .p-trigger { justify-content: flex-start; min-width: 0; font-weight: 400; }
 .sn-hl-pick .p-value, .sn-hl-pick .p-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-hl-pick .p-caret { margin-left: auto; color: var(--sai-text-3); }
 .sn-hl-pick .p-sai, .sn-hl-pick .p-guess { flex: none; font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .sn-hl-pick .p-sai { color: var(--sai-note-tag); }
 .sn-hl-pick .p-guess { color: var(--sai-text-3); font-style: italic; text-transform: none; letter-spacing: 0.02em; font-size: var(--sai-fs-10-5); font-family: inherit; }
 .sn-hl-pick .p-panel { display: flex; flex-direction: column; gap: var(--sai-space-4); padding: var(--sai-space-6); border-radius: var(--sai-radius-8); border: 1px solid var(--sai-border); background: var(--sai-note-well); }
-.sn-hl-pick input { all: unset; box-sizing: border-box; width: 100%; padding: var(--sai-space-6) var(--sai-space-8); border-radius: var(--sai-radius-6); background: rgb(var(--sai-white-rgb) / 0.05); border: 1px solid rgb(var(--sai-white-rgb) / 0.08); color: var(--sai-white); font-size: var(--sai-fs-12-5); }
-.sn-hl-pick input:focus { border-color: rgb(var(--sai-amber-rgb) / 0.5); }
-.sn-hl-pick input::placeholder { color: var(--sai-text-3); }
+.sn-hl-pick .p-search, .sn-hl-pick .p-name { box-sizing: border-box; width: 100%; }
 /* Capped, as the Daily source list: a long concept list must not push the note past the screen edge. */
 .sn-hl-pick .p-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
 .sn-hl-pick .p-head { padding: var(--sai-space-6) var(--sai-space-8) var(--sai-space-2); font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sai-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -96,22 +82,15 @@
 .sn-hl-pick .p-none { margin: var(--sai-space-2) var(--sai-space-8) var(--sai-space-4); font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
 .sn-hl-pick .p-opt.new .p-label { color: var(--sai-text-3); }
 .sn-hl-pick .p-opt.new.on .p-label, .sn-hl-pick .p-opt.new:hover .p-label { color: var(--sai-amber); }
-.sn-hl-pick .p-opt.new input { padding: var(--sai-space-4) var(--sai-space-6); }
 .sn-hl-pick .p-err { margin: var(--sai-space-2) var(--sai-space-8) var(--sai-space-4); font-size: var(--sai-fs-11-5); color: var(--sai-rose-3); }
 .sn-hl-sticky .s-why { margin: var(--sai-space-4) 0 0; font-size: var(--sai-fs-11); line-height: 1.4; color: var(--sai-text-3); }
 .sn-hl-sticky .s-note { margin: var(--sai-space-8) 0 var(--sai-space-4); font-size: var(--sai-fs-13); line-height: 1.5; white-space: pre-wrap; }
 .sn-hl-sticky .s-note.empty { color: var(--sai-text-3); }
 .sn-hl-sticky .s-filed { margin: var(--sai-space-4) 0 0; font-size: var(--sai-fs-11-5); color: var(--sai-text-2); }
 .sn-hl-sticky .s-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sai-space-6); margin-top: var(--sai-space-12); }
-.sn-hl-sticky .s-actions button, .sn-hl-sticky .s-actions a { all: unset; cursor: pointer; font-size: var(--sai-fs-12-5); line-height: 1.35; padding: var(--sai-space-7) var(--sai-space-12); border-radius: var(--sai-radius-8); color: var(--sai-text-2); }
-.sn-hl-sticky .s-actions .primary { text-decoration: none; color: var(--sai-on-amber); background: var(--sai-amber); font-weight: 600; }
-/* The editor's "Save to Knowledge" sits on two short lines, as in the prototype. */
-.sn-hl-sticky:not(.is-view) .s-actions button.primary { max-width: 5.6em; }
-.sn-hl-sticky .s-actions button.danger { color: var(--sai-on-danger); background: var(--sai-danger-fill); }
 .sn-hl-sticky .s-foot { justify-content: space-between; flex-wrap: wrap; padding-top: var(--sai-space-10); border-top: 1px solid var(--sai-border); }
 .sn-hl-sticky .s-foot > span { flex: 1 1 100%; font-size: var(--sai-fs-12); color: var(--sai-text-2); }
-.sn-hl-sticky .s-foot > span ~ button.ghost { margin-left: auto; }
-.sn-hl-sticky button:disabled { opacity: 0.55; cursor: default; }
+.sn-hl-sticky .s-foot > span ~ .d-btn:first-of-type { margin-left: auto; }
 
 /* ── Side panel (Knowledge, search, ?highlight=): the same sticky note, docked to the right ── */
 .sn-hl-sticky.sn-hl-insp { position: absolute; z-index: 25; top: 70px; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); overflow-y: auto; padding: var(--sai-space-16) var(--sai-space-18); animation: sn-hl-slide 260ms var(--sai-ease) both; }
@@ -137,5 +116,3 @@
 @media (prefers-reduced-motion: reduce) {
   .sn-hl-btn, .sn-hl-sticky, .sn-hl-sticky.sn-hl-insp { animation: none; }
 }
-/* `all: unset` on these buttons outranks .sn-root :focus-visible, so restore the ring. */
-.sn-hl-sticky button:focus-visible, .sn-hl-sticky a:focus-visible { outline: 2px solid var(--sai-amber); outline-offset: var(--sai-focus-offset); }
