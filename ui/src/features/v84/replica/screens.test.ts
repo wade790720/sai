@@ -167,6 +167,14 @@ describe('empty SAI_ROOT', () => {
     expect(root.querySelector('#tdoc [data-n="vers"]')?.textContent).toContain('還沒有區域')
   })
 
+  it('a concept page keeps 星圖 marked in the sidebar', async () => {
+    const domains = [{ id: 'd1', label: '我的領域', count: 1, concepts: [{ id: 'c1', label: '第一個概念', n: 1 }] }]
+    const h = start({ domains })
+    await h.go('topic:rc_c1')
+    await settle()
+    expect(root.querySelector('#bMap')?.classList.contains('on')).toBe(true)
+  })
+
   it('星圖 has no districts, only 「你」 and the empty-state step', async () => {
     const h = start()
     await h.go('city')

@@ -120,12 +120,15 @@ jobs:
       - name: Install UI dependencies
         working-directory: ui
         run: npm ci --no-audit --no-fund
-      # The system libraries are installed on sai-wsl once (playwright install-deps chromium, as root).
+      # The system libraries are installed on sai-wsl once, as root: playwright install-deps chromium (it brings the
+      # fallback fonts the baselines show: fonts-wqy-zenhei, fonts-dejavu-core, fonts-noto-color-emoji) and
+      # apt install faketime for the screenshot runtimes' clock. Ports: the runner's .env sets E2E_UI_PORT
+      # (sai-wsl unset = 18810, sai-wsl-2 18860) and a job takes that base to +22 (ui/playwright.config.ts).
       # This downloads the browser only when the cached one does not match the Playwright version.
       - name: Playwright Chromium
         working-directory: ui
         run: npx playwright install chromium
-      - name: Smoke flows (isolated runtime, MOCK model, no network)
+      - name: Smoke flows and screenshot baselines (isolated runtimes, MOCK model, no network)
         working-directory: ui
         # A fresh temp tree per job: the scratch SAI_ROOT goes here, and /tmp persists on this runner.
         env:

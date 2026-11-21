@@ -24,14 +24,14 @@ const bundle = spawnSync(python, ['scripts/build_docs_bundle.py'], { cwd: repo, 
 if (bundle.status !== 0) process.exit(bundle.status ?? 1)
 
 // A fixed as-of day, so the data is the same on every run.
-const fixtures = spawnSync(python, ['scripts/ui_fixtures.py', '--scenario', '1m', '--root', env.SAI_ROOT, '--as-of', '2026-11-01T09:00:00+08:00'], {
+const fixtures = spawnSync(python, ['scripts/ui_fixtures.py', '--scenario', env.E2E_SCENARIO || '1m', '--root', env.SAI_ROOT, '--as-of', '2026-11-01T09:00:00+08:00'], {
   cwd: repo,
   env: { ...env, SAI_REQUIRE_ISOLATED_ROOT: '1', SAI_REAL_ROOT: repo },
   stdio: 'inherit',
 })
 if (fixtures.status !== 0) process.exit(fixtures.status ?? 1)
 
-const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort'], {
+const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort', ...(env.E2E_VITE_MODE ? ['--mode', env.E2E_VITE_MODE] : [])], {
   cwd: ui,
   env,
   stdio: 'inherit',
