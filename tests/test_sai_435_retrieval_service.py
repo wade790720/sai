@@ -200,6 +200,14 @@ def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(s
     engine = _local()
     core.assembler.hybrid_retriever.service = RetrievalService(engine)
     monkeypatch.setattr(srv, "_CORE", core)
+    mock = core.assembler.hybrid_retriever.embedder
+    real_embed = mock.embed
+
+    def embed(texts):
+        assert retrieval_service.probe(engine) == "ours", "the build embeds only once the server answers"
+        return real_embed(texts)
+
+    monkeypatch.setattr(mock, "embed", embed)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
@@ -279,3 +287,10 @@ def test_the_server_scores_on_zero_to_one_and_fits_the_asked_dimension() -> None
     assert as_probability(0.3) == 0.3
     assert as_probability(5.0) == pytest.approx(0.9933, abs=1e-4) and as_probability(-7.0) < 0.001
     assert fit_dim([[1.0, 2.0, 3.0]], 2) == [[1.0, 2.0]] and fit_dim([[1.0]], 3) == [[1.0, 0.0, 0.0]]
+
+
+def test_probe_of_an_unused_port_returns_within_a_second() -> None:
+    engine = _local()
+    started = time.monotonic()
+    assert retrieval_service.probe(engine) == "free"
+    assert time.monotonic() - started < 1

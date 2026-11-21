@@ -58,10 +58,10 @@ def probe(engine: OpenAICompatibleEmbedding) -> str:
     """free (connection refused), starting (the same models are loading), ours (they answer), or taken."""
     url = httpx.URL(engine.base_url).copy_with(path="/health", query=None)
     try:
-        resp = httpx.get(url, timeout=3, trust_env=False)  # loopback never goes through a proxy
+        resp = httpx.get(url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False)  # loopback never goes through a proxy; a refused port costs ~2 s on Windows
         body = resp.json() if resp.status_code == 200 else {}
         models, state = body.get("models"), body.get("state")
-    except httpx.ConnectError:
+    except (httpx.ConnectError, httpx.ConnectTimeout):
         return "free"
     except (httpx.HTTPError, ValueError, AttributeError):
         return "taken"
