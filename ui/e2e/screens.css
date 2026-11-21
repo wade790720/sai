@@ -1,0 +1,4 @@
+/* Applied by e2e/screens.spec.ts while it takes each screenshot.
+   最近造訪 sometimes misses the 星圖 visit when the next click comes quickly (followups.md), so its row count varies
+   between runs and moves the sidebar timeline below it. A mask would keep that shift, so the list leaves the layout. */
+#v84recent { display: none !important; }

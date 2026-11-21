@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { skipFirstRun } from './firstRun'
 
@@ -21,8 +22,7 @@ const LONG = '#docView .grid, #topicView .grid, .v84r-panelbody, .sn-rv, #v84ind
 const measure = (page: Page) => page.locator(LONG).evaluateAll((els) => Math.max(0, ...els
   .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
   .map((el) => el.scrollHeight - el.clientHeight)))
-// Masked: the spinner turns through an SVG animation in its mask, which disabling CSS animations does not stop;
-// 最近造訪 sometimes misses the 星圖 visit when the next click comes quickly (followups.md), so its rows vary between runs.
+// Masked: the spinner turns through an SVG animation in its mask, which disabling CSS animations does not stop.
 // A busy runner takes seconds per screenshot, and a match needs two in a row, so wait longer than the default 5 s.
 // A PNG keeps its height in bytes 20-23 of the IHDR chunk.
 const baselineHeight = (name: string) => {
@@ -39,7 +39,7 @@ async function shot(page: Page, name: string) {
   if (want !== undefined) await expect.poll(async () => (height = await tall()), { intervals: [700], timeout: 20_000 }).toBe(want).catch(() => {})
   else await expect.poll(async () => height === (height = await tall()), { intervals: [700], timeout: 20_000 }).toBe(true)
   if (height > 900) await page.setViewportSize({ width: 1440, height })
-  await expect.soft(page).toHaveScreenshot(name, { mask: [page.locator('.d-loading, #v84recent')], timeout: 30_000 })
+  await expect.soft(page).toHaveScreenshot(name, { mask: [page.locator('.d-loading')], stylePath: path.join(test.info().project.testDir, 'screens.css'), timeout: 30_000 })
   if (height > 900) await page.setViewportSize({ width: 1440, height: 900 })
 }
 
@@ -106,6 +106,8 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
 
       await viaIndex(page, 'doc:reorg')
       await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
+      // The consent card asks the runtime what it would send; on a busy runner 正在確認 holds still long enough to be shot.
+      await expect(page.getByText(/^正在確認要送出什麼/)).toHaveCount(0, { timeout: 20_000 })
       await shot(page, `reorg-${volume}-${theme}.png`)
 
       await viaIndex(page, 'panel:review')
@@ -128,8 +130,12 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       await shot(page, `district-${volume}-${theme}.png`)
 
       // The first concept of the 區域 opens its concept page (a refined document's entry would open the 檔案庫 instead).
-      await page.locator('#mapside [data-t^="rc_cand_"]').first().click()
-      await expect(page.locator('#topicView h1')).toBeVisible()
+      // A click during the 區域 zoom is dropped, as on 星圖 above.
+      const concept = page.locator('#topicView h1')
+      await expect(async () => {
+        if (!(await concept.isVisible())) await page.locator('#mapside [data-t^="rc_cand_"]').first().click({ timeout: 2_000 })
+        await expect(concept).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 20_000 })
       await shot(page, `topic-${volume}-${theme}.png`)
 
       await side(page).getByRole('button', { name: /^對話/ }).click()

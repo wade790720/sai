@@ -221,7 +221,7 @@ $('#tl').addEventListener('click',e=>{if(e.target.closest('[data-tl-retry]')){tl
 
 $('#tl').addEventListener('scroll',e=>{const t=e.currentTarget;if(TLS.older!=='failed'&&t.scrollTop+t.clientHeight>=t.scrollHeight-80)tlMore()});
 
-function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district');nv('#bSettings',LV==='doc'&&DOC==='settings');
+function markTL(){const nv=(id,on)=>{const b=$(id);if(b)b.classList.toggle('on',on)};nv('#bChats',LV==='doc'&&DOC==='chats');nv('#bToday',LV==='doc'&&DOC==='letter');nv('#bLib',LV==='doc'&&LIBDOCS.has(DOC));nv('#bReview',LV==='doc'&&DOC==='review');nv('#bSelf',LV==='doc'&&DOC==='self');nv('#bMap',LV==='city'||LV==='district'||LV==='topic');nv('#bSettings',LV==='doc'&&DOC==='settings');
  $$('.te').forEach(t=>t.classList.toggle('cur',(LV==='doc'&&t.dataset.go==='doc:'+DOC)||(LV==='topic'&&t.dataset.go==='topic:'+FT)))}
 
 /* ───────── 文件 ───────── */

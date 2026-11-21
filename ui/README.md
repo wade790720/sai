@@ -35,7 +35,7 @@ The machine state the screens need on sai-wsl, installed once as root:
 - `faketime` (`sudo apt install faketime`): the runtimes' clock and the page clock start at the fixtures' as-of time, 2026-11-01 09:00 in Asia/Taipei.
 - The fallback fonts from `npx playwright install-deps chromium`: `fonts-wqy-zenhei` (Chinese), `fonts-dejavu-core` (Latin) and `fonts-noto-color-emoji`. The screens block Google Fonts, so the baselines show these fonts, not the product's Inter and Noto Sans TC. Wrapping and truncation in the product fonts are not compared.
 
-`playwright.config.ts` stops with the install command when `faketime` is missing or `fc-match` picks another font, so a rebuilt runner fails loudly instead of failing every image. Reduced motion is on, so the star map and the orb hold still. Chromium draws grayscale text (`--disable-lcd-text`). The spinner and the 最近造訪 list are masked.
+`playwright.config.ts` stops with the install command when `faketime` is missing or `fc-match` picks another font, so a rebuilt runner fails loudly instead of failing every image. Reduced motion is on, so the star map and the orb hold still. Chromium draws grayscale text (`--disable-lcd-text`). The spinner is masked. The 最近造訪 list is hidden (`display: none` in `e2e/screens.css`): its row count varies between runs, and a mask would keep the shift it causes in the sidebar below it.
 
 After an intended change to a screen, update the images on sai-wsl as `ghrunner` and commit them; the PR diff shows the old and new image. The checkout needs `npm ci` in `ui` and a Python venv with `pip install -e .`. Use a free port block, so a CI job running on the same machine is not in the way:
 
