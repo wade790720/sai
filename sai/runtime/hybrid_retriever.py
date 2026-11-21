@@ -9,7 +9,7 @@ The lexical retriever stays as it is and is the fallback: with no embedding
 provider, no Library grant, a provider the privacy setting does not allow, an
 explicit selection, or a provider failure, `retrieve` returns exactly what the
 lexical retriever returns and sends nothing. A failure is quota_exhausted,
-missing_key, timeout, or provider_error.
+missing_key, timeout, unreachable (no server at the base_url), or provider_error.
 
 Provider-neutral like the lexical retriever: the embedding provider and the
 grant check are passed in.
@@ -59,13 +59,14 @@ log = logging.getLogger(__name__)
 
 
 #: Reasons a person can act on. Other lexical reasons stay off the chat turn and the library status.
-VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout"})
+VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable"})
 
 _ERROR_REASON = {
     "QUOTA_EXHAUSTED": "quota_exhausted",
     "NOT_CONFIGURED": "missing_key",
     "AUTH_FAILED": "missing_key",
     "TIMEOUT": "timeout",
+    "NETWORK": "unreachable",
 }
 
 

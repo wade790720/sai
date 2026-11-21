@@ -58,6 +58,7 @@
       "title": "Find by meaning",
       "lead": "When on, Sai finds archive passages by meaning before it answers, not only by exact words. When off, it matches words only and sends no text.",
       "sent": "Sent to Sai's own retrieval service ({{host}}), not to any other company. Each archive passage is sent once: {{passages}} passages, about {{chars}} characters, turned into vectors by {{embed}}. Each question is sent once with up to 20 candidate passages, ranked by {{rerank}}. Sources activated later are sent too. The consent lasts at most 30 days, and you can turn it off at any time.",
+      "sentLocal": "Sent to Sai's retrieval service on this computer ({{host}}). The text stays on this computer: it is not sent to any server on the internet or to any other company. Each archive passage is sent once: {{passages}} passages, about {{chars}} characters, turned into vectors by {{embed}}. Each question is sent once with up to 20 candidate passages, ranked by {{rerank}}. Sources activated later are sent too. The consent lasts at most 30 days, and you can turn it off at any time.",
       "notSent": "Not sent: answers, personal context, conversation history.",
       "index": "{{rows}} passages are indexed. {{pending}} are not yet.",
       "agree": "I agree to send what is written above to Sai's own retrieval service",
@@ -78,7 +79,8 @@
       "fallback": {
         "quota_exhausted": "Questions now search the Archive by words only, not by meaning. The embedding or ranking quota is used up. Check this service in Settings, or ask again after the quota returns.",
         "missing_key": "Questions now search the Archive by words only, not by meaning. The embedding service has no usable key. Add the key in Settings, restart Sai, then ask again.",
-        "timeout": "Questions now search the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment."
+        "timeout": "Questions now search the Archive by words only, not by meaning. Embedding or ranking did not answer within 10 seconds. Ask again in a moment.",
+        "unreachable": "Questions now search the Archive by words only, not by meaning. Sai's own retrieval service did not answer. It may still be starting (the first start downloads about 2.4 GB of models), or it has stopped. Ask again in a moment. If this keeps happening, restart Sai."
       },
       "changed": "What would be sent has just changed. Read the details above again, then press Turn on.",
       "failed": "That did not finish. Check that Sai is running, then try again.",

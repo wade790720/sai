@@ -29,7 +29,8 @@ class EmbeddingError(RuntimeError):
     """The provider did not answer or answered in a wrong shape. The caller falls back.
 
     `code` is a ProviderErrorCode value. The retriever maps quota, a missing or
-    refused key, and a timeout onto distinct reasons. Anything else stays provider_error.
+    refused key, a timeout and a server that is not running onto distinct reasons.
+    Anything else stays provider_error.
     """
 
     def __init__(self, message: str, *, code: str = ProviderErrorCode.PROVIDER_ERROR.value) -> None:
@@ -97,6 +98,8 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
             return body
         except httpx.TimeoutException as exc:
             raise EmbeddingError(f"{model}: timed out", code=ProviderErrorCode.TIMEOUT.value) from exc
+        except httpx.ConnectError as exc:
+            raise EmbeddingError(f"{model}: no server at {url}", code=ProviderErrorCode.NETWORK.value) from exc
         except (httpx.HTTPError, ValueError) as exc:
             raise EmbeddingError(f"{model}: {redact(str(exc))}") from exc
         finally:

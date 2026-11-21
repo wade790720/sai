@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import about_you, data_compat, domain_names, http_input, self_document, self_portrait, turns
+from sai.runtime import about_you, data_compat, domain_names, http_input, retrieval_service, self_document, self_portrait, turns
 from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -4160,6 +4160,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     if _CORE.router.config.get("startup_check", True) is not False:
         # Background, after the port is bound: startup never waits on a model call.
         _model_sweep(_CORE.router).start()
+    retrieval = retrieval_service.start(getattr(getattr(_CORE.assembler, "hybrid_retriever", None), "embedder", None))
     print(f"Sai Core runtime listening on http://{host}:{port}")
     print(f"prefer_mock={prefer_mock}  (set provider via POST /v1/chat body)")
     print(
@@ -4196,6 +4197,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     finally:
         if _CORE is not None:
             _CORE.cognition_worker.stop()
+        retrieval_service.stop(retrieval)
         httpd.server_close()
 
 

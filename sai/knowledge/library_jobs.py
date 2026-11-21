@@ -359,7 +359,7 @@ class LibraryJobs:
                 "problem": self._retrieval_problem(grant)}
 
     def _retrieval_fallback(self) -> Optional[str]:
-        """quota_exhausted, missing_key, or timeout while hybrid retrieval is down, else None."""
+        """quota_exhausted, missing_key, timeout or unreachable while hybrid retrieval is down, else None."""
         notice = getattr(self.retrieval, "fallback_notice", None)
         found = notice() if callable(notice) else None
         return found if isinstance(found, str) else None
