@@ -18,7 +18,7 @@ from typing import Any, Callable
 
 import pytest
 
-from sai.changes import SOURCE_IMPORTED, record_change
+from sai.changes import SOURCE_IMPORTED, ChangeLogStore, record_change
 from sai.jsonl_store import read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.runtime import data_compat, letter
@@ -28,6 +28,7 @@ from sai.runtime import server as srv
 from tests.test_reset_context_workspace import _serve
 
 FIXTURES = Path(__file__).parent / "fixtures" / "data_compat"
+WS, SECOND = "workspace.local-default", "workspace.fixture-second"
 
 
 def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any]], Any]]]:
@@ -76,7 +77,7 @@ def _fresh(core) -> dict[str, dict[str, Any]]:
     capture.complete(ws, capture.new_code(ws)["code"], "chrome-extension://" + "a" * 32)
     return {"changes.jsonl": change, "letters.jsonl": rows[-1], "shelves.jsonl": shelf,
             # one top-level key per Workspace, each holding one pairing
-            "extension_pairing.json": {ws: k for k in capture._read(capture._dir / "pairing.json").values()}}
+            "extension_pairing.json": next(iter(capture._read(capture._dir / "pairing.json").values()))}
 
 
 def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
@@ -100,11 +101,11 @@ def round_trip_mismatches(core) -> list[str]:
             written = fresh[name]
             for row in rows:
                 for key in row:
-                    if key not in written:
-                        problems.append(f"{name}: {key} is not written any more")
-                    elif name == "extension_pairing.json":
+                    if name == "extension_pairing.json":
                         problems += [f"{name}: {key}.{k} is not written any more"
-                                     for k in row[key] if k not in written[key]]
+                                     for k in row[key] if k not in written]
+                    elif key not in written:
+                        problems.append(f"{name}: {key} is not written any more")
             continue
         stored, ident = kept[name]
         stored_by = {ident(r): json.loads(json.dumps(r, default=str)) for r in stored}
@@ -146,6 +147,19 @@ def test_todays_rows_come_back_with_every_field() -> None:
     # A renamed field often loads as its default with 0 skipped: only a round trip shows the loss.
     core, _ = _core_with_fixtures()
     assert round_trip_mismatches(core) == []
+
+
+def test_each_workspace_reads_only_its_own_rows() -> None:
+    # A reader that renames workspace_id or tenant_id falls back to the default Workspace:
+    # the second Workspace's rows then read as the default's, with 0 skipped.
+    _core_with_fixtures()
+    changes = read_jsonl_safe(ChangeLogStore().path)[0]
+    letters = read_jsonl_safe(LetterStore().path)[0]
+    assert {r["tenant_id"] for r in changes} == {r["tenant_id"] for r in letters} == {WS, SECOND}
+    for ws in (WS, SECOND):
+        mine = sorted((r for r in changes if r["tenant_id"] == ws), key=lambda r: r["at"])
+        assert [r["id"] for r in ChangeLogStore().query(tenant_id=ws)["changes"]] == [r["id"] for r in mine]
+        assert LetterStore().rows(ws) == [r for r in letters if r["tenant_id"] == ws]
 
 
 def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:

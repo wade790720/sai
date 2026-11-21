@@ -49,14 +49,14 @@ python scripts\backup_data.py check
 
 | 類別 | 內容（模組 → 檔案） | 遺失時的影響 |
 |------|------------------|----------|
-| 你的資料（無法重建） | 對話（`runtime/conversation.py` → threads、messages、message_annotations）、個人脈絡（`personal_context.py` → items）、劃線（`excerpts.py`）、記憶（`runtime/memory.py` → records；`sai/memory` → episodes、`sai_memory.db`）、成果與回顧（outcomes、reviews、proposals）、Self 敘述（narratives）、技能（skills）、個人世界（domain_candidates、domain_placements、domain_signals）、變更紀錄（`changes.py` → changes）、今天的信（`runtime/letter.py` → letters）、成長候選（cognition → candidates、growth、collections）、來源別名（aliases）、檔案庫歸屬與架號（shelves、codes）、設定（`settings/providers.json`）、擴充功能配對（pairing.json） | 只能從備份救回 |
+| 你的資料（無法重建） | 對話（`runtime/conversation.py` → threads、messages、message_annotations）、個人脈絡（`personal_context.py` → items）、你認識的你（`runtime/about_you.py` → about_you、about_you_settings）、Sai 認識的你（`runtime/self_portrait` → `context/portrait/<Workspace>.jsonl`、`<Workspace>+runs.jsonl`，舊名 `<Workspace>.runs.jsonl`）、劃線（`excerpts.py`）、記憶（`runtime/memory.py` → records）、成果與回顧（outcomes、reviews、proposals）、Self 敘述（narratives）、技能（skills）、個人世界（domain_candidates、domain_placements、domain_signals）、變更紀錄（`changes.py` → changes）、今天的信（`runtime/letter.py` → letters）、成長候選（cognition → candidates、growth、collections）、來源別名（aliases）、檔案庫歸屬與架號（shelves、codes）、設定（`settings/providers.json`，以及讀不懂時另存的 `providers.json.<時間>.unreadable`）、擴充功能配對（pairing.json，以及讀不懂時另存的 `pairing.json.<時間>.unreadable`） | 只能從備份救回 |
 | 匯入的知識（可以從原始檔重新匯入，但很費工） | staging（manifest、source.json、`normalized.txt`、segments、staged_bundle.yaml、boilerplate.json）、Workspace 知識包與段落、合併紀錄（merges）、附件登記與原始檔（attachments → registry、blobs） | 重新匯入，或從備份救回 |
 | 衍生結果（可以重算，但要花模型呼叫） | 本質萃取（essence）、長文件理解（understand）、檔案庫整理提議、工作與授權（proposals、jobs、grants）、對話後的認知工作（cognition jobs）、研究紀錄（research runs、搜尋預算）、Reflex 影子紀錄、用量紀錄（usage/observed） | 重算 |
 | 紀錄 | runtime 事件、logs、重置稽核（world_reset → audit、manifest） | 不影響功能 |
 
-**存檔格式的版本**：會存檔的格式大約有 40 種，其中只有 7 種帶版本號，而且都是衍生結果或匯入流程：`essence/3`、`understand/1`、`support/4`、整理提議與工作的 `pipeline_version`、匯入的 `segmentation_version`，以及 CLAIM 候選的 `CLAIM_SCHEMA_VERSION`。你的資料（上表第一列）全都**沒有**版本號。
+**存檔格式的版本**：會存檔的格式大約有 40 種。衍生結果與匯入流程有 7 種帶版本號：`essence/3`、`understand/1`、`support/4`、整理提議與工作的 `pipeline_version`、匯入的 `segmentation_version`，以及 CLAIM 候選的 `CLAIM_SCHEMA_VERSION`。你的資料（上表第一列）只有今天的信、你認識的你、Sai 認識的你帶版本號，其餘都**沒有**。
 
-**讀到格式不對的資料列時**：共用的讀取方式（`sai/jsonl_store.py` 的 `read_jsonl_safe`，以及各 store 的解析）會**跳過該列並計數**，不會讓程式崩潰。JSONL 檔只會往後追加、從不改寫，所以舊資料一直留在磁碟上，不會被刪掉。但如果改了格式卻沒有遷移，舊資料會**默默從畫面上消失**。目前只有知識庫的狀態會把被跳過的列數顯示出來。
+**讀到格式不對的資料列時**：共用的讀取方式（`sai/jsonl_store.py` 的 `read_jsonl_safe`，以及各 store 的解析）會**跳過該列並計數**，不會讓程式崩潰。JSONL 檔只會往後追加、從不改寫，所以舊資料一直留在磁碟上，不會被刪掉。但如果改了格式卻沒有遷移，舊資料會**默默從畫面上消失**。設定頁會列出 `sai/runtime/data_compat.py` 所列每個存放處被跳過的列數（`GET /v1/settings/data-skips`）。設定檔或擴充功能配對檔整份讀不懂時，存檔前會先另存成 `<檔名>.<時間>.unreadable`，設定頁也會顯示這份副本的位置。
 
 **匯入可以重建**：每份匯入都保存 `normalized.txt`（完整的正規化文字）與段落檔，加上 content hash。以後檢索索引或段落規則改了，可以從 staging 重建，不必重新匯入原始檔。
 
