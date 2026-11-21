@@ -12,7 +12,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../components/Toast'
 import { HighlightProvider } from './HighlightStore'
-import { StickyEditor } from './Sticky'
+import type { Excerpt } from '../../../lib/runtimeApi'
+import i18n from '../../../i18n'
+import { StickyEditor, StickyView } from './Sticky'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -97,4 +99,71 @@ it('the name check fails for an icon button that lost its label', () => {
   expect(hasName(bare)).toBe(false)
   bare.setAttribute('aria-label', 'Close')
   expect(hasName(bare)).toBe(true)
+})
+
+const saved = {
+  id: 'ex1', quote: '重點', note: 'n', intent: 'INSIGHT', quote_origin: 'SAI_REPLY', source_state: 'AVAILABLE',
+  anchor: { kind: 'chat', thread_id: 't1', message_id: 'm1', start: 0, end: 2, quote_hash: 'h' },
+  filing: { concept_ref: null, status: null, origin: null },
+  links: [{ excerpt_id: 'ex2', status: 'CANDIDATE', quote: '另一個重點' }],
+  created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', revision: 3, status: 'ACTIVE',
+} as Excerpt
+
+it('a saved highlight: its icon buttons are named, and Enter and Esc drive delete, cancel and the concept picker', async () => {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${url}`)
+    return new Response(JSON.stringify({ ok: true, items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }))
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const onClose = vi.fn()
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(
+      <MemoryRouter><ToastProvider><HighlightProvider openThread={async () => true}>
+        <StickyView ex={saved} rect={new DOMRect(100, 200, 50, 20)} onClose={onClose} />
+      </HighlightProvider></ToastProvider></MemoryRouter>,
+    )
+  })
+  const text = (t: string) => [...host.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === t)!
+  const t = (k: string) => i18n.t(`saiHighlight:${k}`)
+  const type = async (el: Element, key: string) =>
+    act(async () => { el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) })
+
+  // The icon buttons show only "×"; their name is the label.
+  const close = host.querySelector<HTMLElement>('button.s-close')!
+  const unlink = host.querySelector<HTMLElement>('.v-grounded button.x')!
+  expect(close.textContent).toBe('×')
+  expect(nameOf(close)).toBe(t('inspector.close'))
+  expect(unlink.textContent).toBe('×')
+  expect(nameOf(unlink)).toBe(t('links.remove'))
+  // Delete asks first; Enter on Cancel goes back without deleting.
+  await press(text(t('inspector.deleteHighlight')), 'Enter')
+  expect(host.textContent).toContain(t('inspector.deleteAsk'))
+  await press(text(t('editor.cancel')), 'Enter')
+  expect(host.textContent).not.toContain(t('inspector.deleteAsk'))
+  expect(calls.some((c) => c.startsWith('DELETE'))).toBe(false)
+  // Enter on the red Delete button deletes with the revision the person saw.
+  await press(text(t('inspector.deleteHighlight')), 'Enter')
+  await press(text(t('inspector.delete')), 'Enter')
+  expect(calls.filter((c) => c.startsWith('DELETE ')).map((c) => c.replace(/^DELETE \S*?(?=\/v1)/, ''))).toEqual(['/v1/highlights/ex1?expected_revision=3'])
+  // The concept picker: Enter opens it, Esc closes only the picker, Enter on a row files the highlight.
+  const trigger = host.querySelector<HTMLElement>('.p-trigger')!
+  await press(trigger, 'Enter')
+  const search = host.querySelector<HTMLInputElement>('.p-search')!
+  expect(search).toBeTruthy()
+  await type(search, 'Escape')
+  expect(host.querySelector('.p-search')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+  expect(onClose).not.toHaveBeenCalled()
+  await press(trigger, 'Enter')
+  await type(host.querySelector('.p-search')!, 'Enter')
+  expect(host.querySelector('.p-search')).toBeNull()
+  // Esc on the note closes it.
+  await type(host.querySelector('[role="dialog"]')!, 'Escape')
+  expect(onClose).toHaveBeenCalledTimes(1)
+  await act(async () => { root.unmount() })
+  host.remove()
 })

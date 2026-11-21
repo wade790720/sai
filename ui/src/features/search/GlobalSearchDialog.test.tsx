@@ -30,7 +30,9 @@ describe('GlobalSearchDialog keyboard', () => {
     const input = document.querySelector<HTMLInputElement>('.sai-search input')!
     expect(document.activeElement).toBe(input)
     const close = document.querySelector<HTMLButtonElement>('.sai-search__top button')!
-    expect(close.getAttribute('aria-label')).toBe(i18n.t('common:actions.close'))
+    // The name holds the visible word "Esc", so a voice user who says it reaches the button.
+    expect(close.getAttribute('aria-label')).toBe(`${i18n.t('common:actions.close')} Esc`)
+    expect(close.textContent).toBe('Esc')
     expect(close.className).toContain('d-btn')
     const rows = document.querySelectorAll<HTMLButtonElement>('#sai-search-results button')
     expect(rows.length).toBeGreaterThan(1)
