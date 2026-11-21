@@ -693,6 +693,8 @@ describe('the orb hears background jobs end (SAI-474)', () => {
 
     await act(async () => { source.push('e2', 'import', 'failed', { view: 'lib' }) })
     expect(pstat(), 'it ended on the screen that shows it').not.toContain('匯入')
+    await act(async () => { source.push('e3', 'research', 'done', { view: 'chats', id: 't-deleted' }) })
+    expect(pstat(), 'its conversation is no longer listed').not.toContain('研究')
     await act(async () => { root.unmount() })
     expect(source.closed).toBe(true)
     host.remove()

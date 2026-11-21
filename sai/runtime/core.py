@@ -508,8 +508,11 @@ class SaiCore:
         # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
         # the worker starts from a library route, never here.
         self.library_jobs = LibraryJobs(self.library_reorg)
+        # Done once every batch ran. A PARTIAL that stopped on a request with no answer did not finish: it waits for a retry.
         self.library_jobs.on_finish = lambda job: self.note_job(
-            "reorganise", job["state"] != "FAILED", job["id"], {"view": "reorg"})
+            "reorganise",
+            job["state"] == "SUCCEEDED" or (job["state"] == "PARTIAL" and job.get("reason") == "batches_failed"),
+            job["id"], {"view": "reorg"})
         from sai.knowledge.domain_report import DomainReports
 
         # DOMAIN-REPORT-P0-001 (ADR-096): report jobs run inside LibraryJobs under an Owner grant.

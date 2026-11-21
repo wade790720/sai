@@ -167,6 +167,13 @@ describe('orb state from real events', () => {
     expect(canOpen({ view: 'reorg' }, [])).toBe(true)
   })
 
+  it('an ending whose conversation is gone does not count, once the conversations have loaded', () => {
+    expect(canOpen({ view: 'chats', id: 't1' }, [], null)).toBe(true)
+    expect(canOpen({ view: 'chats', id: 't1' }, [], [{ id: 't1' }])).toBe(true)
+    expect(canOpen({ view: 'chats', id: 't1' }, [], [{ id: 't2' }])).toBe(false)
+    expect(canOpen({ view: 'chats' }, [], [])).toBe(true)
+  })
+
   it('knows when the screen that shows a job is the one on screen', () => {
     const at = { page: 'src', source: 's1', thread: null }
     expect(onJobScreen({ view: 'src', id: 's1' }, at)).toBe(true)
