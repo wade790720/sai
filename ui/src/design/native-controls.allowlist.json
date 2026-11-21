@@ -17,7 +17,6 @@
     { "file": "features/sai-home/onboarding/FirstRunSocial.tsx", "count": 4, "reason": "not converted yet: first run" },
     { "file": "i18n/LanguageSwitcher.tsx", "count": 1, "reason": "not converted yet: the old look of the language switch, used by first run and the docs page (設定頁 uses the shared look)" },
 
-    { "file": "features/search/GlobalSearchDialog.tsx", "count": 3, "reason": "not converted yet: the global search dialog" },
     { "file": "features/runtime/RuntimeCircuit.tsx", "count": 4, "reason": "not converted yet: the runtime circuit panel" },
     { "file": "features/settings/RuntimeControl.tsx", "count": 2, "reason": "not converted: no file imports it (dead code, in followups)" },
     { "file": "features/v84/DataVolumeSwitch.tsx", "count": 1, "reason": "not converted yet: the developer-mode test data switch (空/少/多)" },
@@ -44,7 +43,6 @@
     { "file": "features/v84/library/library.css", "count": 2, "reason": "to clean up: font size on .d-link / .d-link-primary in the library header" },
     { "file": "features/home/home.css", "count": 1, "reason": "exception: the read-only checkbox a Markdown task list draws in an answer" },
     { "file": "features/home/homeUx.css", "count": 5, "reason": "not converted yet: the old home shell (button reset, focus ring, language buttons)" },
-    { "file": "features/search/global-search.css", "count": 5, "reason": "not converted yet: global search" },
     { "file": "features/v84/workspace.css", "count": 2, "reason": "not converted yet: the dev-mode data-volume switch" },
     { "file": "features/sai-home/shell/sai-home-next.css", "count": 31, "reason": "not converted yet: the shell and the dock beside the 星圖 engine" },
     { "file": "features/v84/replica/replica.css", "count": 18, "reason": "kept as the 星圖 engine's own: rules for its navigation and map controls" },
