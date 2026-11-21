@@ -11,7 +11,7 @@ import path from 'node:path'
  */
 const UI_PORT = process.env.E2E_UI_PORT ??= '18810'
 const API_PORT = process.env.E2E_API_PORT ??= '18811'
-process.env.E2E_MODEL_PORT ??= '18812' // e2e/fakeModel.mjs, the MOCK model
+const MODEL_PORT = process.env.E2E_MODEL_PORT ??= '18812' // e2e/fakeModel.mjs, the MOCK model
 // A root the config makes is deleted by e2e/teardown.ts; one from the shell is left alone. `--list` starts nothing, so it makes none.
 if (!process.env.E2E_SAI_ROOT && !process.argv.includes('--list')) {
   process.env.E2E_SAI_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'sai-e2e-'))
@@ -19,6 +19,43 @@ if (!process.env.E2E_SAI_ROOT && !process.argv.includes('--list')) {
 }
 const ROOT = process.env.E2E_SAI_ROOT ?? ''
 process.env.E2E_API = `http://127.0.0.1:${API_PORT}`
+
+/** One isolated runtime behind its own vite: the ports, its scratch root and the extra settings. */
+const server = (ui: string, api: string, model: string, root: string, extra: Record<string, string> = {}) => ({
+  command: 'node e2e/serve.mjs',
+  // Ready when the runtime vite started answers, not just vite.
+  url: `http://127.0.0.1:${api}/v1/status`,
+  reuseExistingServer: false,
+  timeout: 180_000,
+  stdout: process.env.E2E_VITE_LOG ? 'pipe' as const : 'ignore' as const,
+  stderr: 'pipe' as const,
+  env: {
+    E2E_UI_PORT: ui,
+    E2E_API_PORT: api,
+    E2E_MODEL_PORT: model,
+    SAI_AUTOSTART: 'isolated',
+    SAI_ROOT: root,
+    SAI_RUNTIME_PORT: api,
+    VITE_SAI_API: `http://127.0.0.1:${api}`,
+    SAI_ALLOWED_ORIGINS: `http://127.0.0.1:${ui}`,
+    SAI_VITE_CACHE_DIR: path.join(root, 'vite-cache'),
+    ...extra,
+  },
+})
+
+// Screenshot baselines are rendered on sai-wsl and stored for Linux only; other systems run the flows alone.
+// The screens get two more runtimes with their own data (none, and 3 months), in production mode (what a person sees).
+const SCREENS = process.platform === 'linux'
+// Their runtimes' clock starts at the fixtures' as-of time, so "this week" and the times stamped at start match on every run.
+const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1'
+if (SCREENS && !fs.existsSync(FAKETIME)) throw new Error(`The screenshot runtimes need libfaketime (${FAKETIME}): sudo apt install faketime`)
+const fakeClock = { LD_PRELOAD: FAKETIME, FAKETIME: '@2026-11-01 09:00:00', FAKETIME_DONT_FAKE_MONOTONIC: '1', TZ: 'Asia/Taipei' }
+const screenServers = !SCREENS ? [] : (['empty', 'heavy'] as const).map((volume, i) => {
+  const ports = [0, 1, 2].map((d) => String(Number(UI_PORT) + 10 * (i + 1) + d)) // 18820-22, 18830-32
+  const root = `${ROOT}-${volume}` // a sibling of ROOT, deleted with it by e2e/teardown.ts
+  process.env[`E2E_SCREENS_${volume.toUpperCase()}`] = `http://127.0.0.1:${ports[0]}`
+  return server(ports[0], ports[1], ports[2], root, { E2E_SCENARIO: volume === 'empty' ? 'empty' : '3m', E2E_VITE_MODE: 'prd', ...fakeClock })
+})
 
 export default defineConfig({
   testDir: './e2e',
@@ -29,8 +66,8 @@ export default defineConfig({
   timeout: 60_000,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   expect: {
-    // For the baseline screenshots (a later PR adds the spec and the images under e2e/__screenshots__):
-    // no animation, no caret, one OS per baseline set. Update them with `npm run test:e2e -- --update-snapshots`.
+    // e2e/screens.spec.ts: no animation, no caret, one OS per baseline set (linux). Update them on sai-wsl with
+    // `npm run test:e2e -- --update-snapshots` (ui/README.md).
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css' },
   },
   snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{testFilePath}/{arg}{ext}',
@@ -43,21 +80,10 @@ export default defineConfig({
     timezoneId: 'Asia/Taipei',
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'node e2e/serve.mjs',
-    // Ready when the runtime vite started answers, not just vite.
-    url: `http://127.0.0.1:${API_PORT}/v1/status`,
-    reuseExistingServer: false,
-    timeout: 180_000,
-    stdout: process.env.E2E_VITE_LOG ? 'pipe' : 'ignore',
-    stderr: 'pipe',
-    env: {
-      SAI_AUTOSTART: 'isolated',
-      SAI_ROOT: ROOT,
-      SAI_RUNTIME_PORT: API_PORT,
-      VITE_SAI_API: `http://127.0.0.1:${API_PORT}`,
-      SAI_ALLOWED_ORIGINS: `http://127.0.0.1:${UI_PORT}`,
-      SAI_VITE_CACHE_DIR: path.join(ROOT, 'vite-cache'),
-    },
-  },
+  projects: [
+    { name: 'flows', testIgnore: /screens\.spec\.ts/ },
+    // Chromium switches text between LCD and grayscale smoothing as layers change; grayscale only keeps the pixels the same.
+    ...(SCREENS ? [{ name: 'screens', testMatch: /screens\.spec\.ts/, use: { launchOptions: { args: ['--disable-lcd-text'] } } }] : []),
+  ],
+  webServer: [server(UI_PORT, API_PORT, MODEL_PORT, ROOT), ...screenServers],
 })

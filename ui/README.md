@@ -24,7 +24,17 @@ npm run test:e2e
 
 Playwright starts everything itself (`e2e/serve.mjs`): a scratch `SAI_ROOT` with the 1-month test data (deleted after the run; one set in `E2E_SAI_ROOT` is kept), vite on 18810 with `SAI_AUTOSTART=isolated`, the runtime on 18811 and a MOCK model on 18812 (`e2e/fakeModel.mjs`). No real model, no network, never :8787 or `data/`. The ports must be free. Windows uses the installed Edge; Linux needs `npx playwright install chromium`. CI runs it on every PR (`.github/workflows/ci.yml`, job `e2e`, on sai-wsl).
 
-Screenshot baselines (a later PR adds them under `e2e/__screenshots__/<platform>/`): after an intended change to a screen, run `npm run test:e2e -- --update-snapshots` on Linux and commit the new images; the PR diff shows the old and new image.
+### Screenshot baselines
+
+`e2e/screens.spec.ts` compares every sidebar page in the dark and the light theme, with no data (`empty`) and with 3 months of data (`heavy`), plus the component showcase (`/?view=components`). The baselines live in `e2e/__screenshots__/linux/` and are rendered on sai-wsl, the machine CI uses, so the fonts are the same. The `screens` project runs on Linux only: on Windows `npm run test:e2e` runs the flows alone. On Linux the run starts two more isolated runtimes for the screens (18820-22 and 18830-32, production mode). The page clock and the runtimes' clock (libfaketime: `sudo apt install faketime`) start at the fixtures' as-of time, 2026-11-01 09:00 in Asia/Taipei. Reduced motion is on, so the star map and the orb hold still. Google Fonts requests are blocked, so the text uses the runner's own fonts. Chromium draws grayscale text (`--disable-lcd-text`). The spinner and the 最近造訪 list are masked.
+
+After an intended change to a screen, update the images on sai-wsl and commit them; the PR diff shows the old and new image:
+
+```bash
+npx playwright test --project screens --update-snapshots
+```
+
+A failed comparison writes the expected, actual and diff images to `test-results/` (and to the `playwright-report` artifact in CI).
 
 ## Build
 
