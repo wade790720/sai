@@ -42,6 +42,8 @@ export interface Seen { v: 1; letter: string; pending: string[]; jobs: string[] 
 
 /** The runtime replays its latest 20 endings on each connect; this keeps more than that. */
 const SEEN_JOBS = 50
+/** Well above one pending listing (the universe list stops at 200). */
+const SEEN_PENDING = 500
 
 const KEY = 'sai-orb-seen'
 
@@ -94,7 +96,10 @@ export function markSeen(seen: Seen, what: { letter?: LetterState; pending?: { i
   const read = what.letter && typeof what.letter !== 'string' && what.letter.status === 'written' ? what.letter.date : ''
   // A stale tab reading an older letter does not undo a newer one.
   const letter = read > seen.letter ? read : seen.letter
-  const pending = what.pending ? what.pending.map((p) => p.id) : seen.pending
-  const added = (what.jobs ?? []).map((j) => j.id).filter((id) => !seen.jobs.includes(id))
-  return { v: 1, letter, pending, jobs: [...seen.jobs, ...added].slice(-SEEN_JOBS) }
+  // Append-only unions in stored order: a stale tab's shorter list drops nothing, and a re-listed id never moves,
+  // so two tabs write the same record and stop (R3-B1).
+  const union = (stored: string[], ids: string[], cap: number) =>
+    [...stored, ...ids.filter((id, i) => !stored.includes(id) && ids.indexOf(id) === i)].slice(-cap)
+  const pending = union(seen.pending, (what.pending ?? []).map((p) => p.id), SEEN_PENDING)
+  return { v: 1, letter, pending, jobs: union(seen.jobs, (what.jobs ?? []).map((j) => j.id), SEEN_JOBS) }
 }

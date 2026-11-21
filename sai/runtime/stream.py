@@ -54,6 +54,8 @@ class RuntimeEventStore:
         self._by_run: dict[str, list[RuntimeEvent]] = defaultdict(list)
         # SAI-474: the background-job runs, so a stream connect reads those and not every run ever stored.
         # A dict, not a set: it keeps first-seen order, which breaks ties between endings stamped in the same second.
+        # shortcut: grows by one per job run (research and reorganise run ids are per run) and is never trimmed;
+        # bound it, e.g. to the latest N job runs, when a connect's replay read shows up in timings.
         self._job_runs: dict[str, None] = {}
         self._max_recent = max_recent
         self._persist = persist

@@ -116,6 +116,39 @@ describe('orb state from real events', () => {
     localStorage.removeItem('sai-orb-seen')
   })
 
+  it('a stale tab on Today keeps the pending ids another tab saw (R3-B1)', () => {
+    localStorage.removeItem('sai-orb-seen')
+    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }] })  // tab A, loaded after p3 was proposed
+    writeSeen({ pending: [{ id: 'p1' }, { id: 'p2' }] })  // tab B, loaded before p3
+    expect(unseenOf('error', [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], readSeen()).pending).toBe(0)
+    localStorage.removeItem('sai-orb-seen')
+  })
+
+  it('two visible tabs on Today with different pending lists stop writing within 2 writes (R3-B1)', () => {
+    localStorage.removeItem('sai-orb-seen')
+    // Each tab's Today effect (SaiWorkspace.tsx) plus the storage re-read in the other tab.
+    type Tab = { seen: Seen; pending: { id: string }[] }
+    const a: Tab = { seen: readSeen(), pending: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }] }
+    const b: Tab = { seen: readSeen(), pending: [{ id: 'p1' }, { id: 'p2' }] }
+    let writes = 0
+    const step = (me: Tab, other: Tab) => {
+      if (JSON.stringify(markSeen(me.seen, { pending: me.pending })) === JSON.stringify(me.seen)) return
+      me.seen = writeSeen({ pending: me.pending }); writes++
+      other.seen = readSeen()
+    }
+    for (let i = 0; i < 10; i++) { step(a, b); step(b, a) }
+    expect(writes).toBeLessThanOrEqual(2)
+    localStorage.removeItem('sai-orb-seen')
+  })
+
+  it('pending ids keep their stored order and stay capped at 500', () => {
+    const seen = markSeen({ ...fresh, pending: ['p2', 'p1'] }, { pending: [{ id: 'p1' }, { id: 'p3' }, { id: 'p2' }] })
+    expect(seen.pending).toEqual(['p2', 'p1', 'p3'])
+    const many = markSeen(fresh, { pending: Array.from({ length: 600 }, (_, i) => ({ id: `p${i}` })) })
+    expect(many.pending.length).toBe(500)
+    expect(many.pending.at(-1)).toBe('p599')
+  })
+
   it('an ending whose source is gone does not count, once the Library has loaded', () => {
     expect(canOpen({ view: 'src', id: 's1' }, null)).toBe(true)
     expect(canOpen({ view: 'src', id: 's1' }, [{ id: 's1' }])).toBe(true)
