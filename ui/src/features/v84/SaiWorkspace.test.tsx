@@ -31,7 +31,15 @@ function createRoot(host: HTMLElement): Root {
   roots.add(root)
   return root
 }
-beforeEach(() => { ended = false })
+// A body parked outside act(), as in a cold import, wakes after the next test reset `ended`; the generation catches it.
+let gen = 0
+async function load<T>(importer: () => Promise<T>): Promise<T> {
+  const g = gen
+  const m = await importer()
+  if (ended || g !== gen) throw new Error('import finished after the test ended')
+  return m
+}
+beforeEach(() => { ended = false; gen++ })
 afterEach(async () => {
   ended = true
   vi.useRealTimers()
@@ -94,7 +102,7 @@ async function until(pred: () => boolean, host: HTMLElement = document.body, tri
 }
 
 async function mount() {
-  const { SaiWorkspace } = await import('./SaiWorkspace')
+  const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -116,7 +124,7 @@ describe('SaiWorkspace in a production build', () => {
   it('has no 「顯示 MOCK」 switch', async () => {
     vi.stubEnv('DEV', false)
     emptyRoot()
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -142,7 +150,7 @@ describe('SaiWorkspace in a production build', () => {
   ])('sidebar time together with %s', async (_name, together, text, title) => {
     vi.stubEnv('DEV', false)
     emptyRoot(together)
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -168,7 +176,7 @@ describe('developer mode in the workspace', () => {
   ] as const)('%s: no 真資料 tag on 今天 or a panel; the 資料量 switch only in developer mode', async (_name, stub, dev) => {
     stub()
     emptyRoot()
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -221,7 +229,7 @@ describe('the star map reads the Library regions', () => {
       return json({})
     }))
     location.hash = '#/atlas'
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -359,8 +367,8 @@ describe('the star map reads the Library regions', () => {
 
   // ⌘ K is the app-wide search; it reads the regions the Library reads, so a region made while the map waits is listed.
   async function mountWithSearch() {
-    const { SaiWorkspace } = await import('./SaiWorkspace')
-    const { SearchShortcut } = await import('../search/SearchShortcut')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
+    const { SearchShortcut } = await load(() => import('../search/SearchShortcut'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -511,7 +519,7 @@ totals: {}, growth_enabled: false,
       return json({})
     }))
     location.hash = '#/atlas'
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -544,7 +552,7 @@ totals: {}, growth_enabled: false,
 
 describe('one interface: nothing leads to the old home', () => {
   const mount = async () => {
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -649,7 +657,7 @@ describe('the orb after the navigation change', () => {
     vi.stubEnv('DEV', false)
     withPending()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -692,7 +700,7 @@ describe('the orb hears background jobs end (SAI-474)', () => {
     vi.stubEnv('DEV', false)
     libraryRoot(() => [])
     vi.stubGlobal('EventSource', FakeSource)
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -726,7 +734,7 @@ describe('the loading screen before the data arrives', () => {
   it.each(['light', 'dark'])('is drawn in the saved %s theme, not the default', async (theme) => {
     localStorage.setItem('sai-theme', theme)
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -763,7 +771,7 @@ describe('concepts live on the star map', () => {
   }
   const mountAt = async (url: string) => {
     history.replaceState(null, '', url)
-    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)

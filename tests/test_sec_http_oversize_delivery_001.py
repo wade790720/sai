@@ -165,7 +165,7 @@ def test_in_memory_drain_respects_time_cap(monkeypatch, tmp_path) -> None:
 @pytest.fixture()
 def server(tmp_path: Path):
     httpd, core, _ = _serve(tmp_path)
-    yield core, httpd.server_address[1]
+    yield core, httpd.server_address[1], httpd
     httpd.shutdown()
 
 
@@ -174,10 +174,10 @@ def linger_on(monkeypatch):
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", True)
 
 
-def _drained(monkeypatch, server=None) -> list[tuple[int, float]]:
+def _drained(monkeypatch, server) -> list[tuple[int, float]]:
     """Server-side truth: (bytes discarded, seconds spent) per lingering close.
 
-    With `server`, only that server's closes count: Handler is patched for the whole process,
+    Only `server`'s closes count: Handler is patched for the whole process,
     and a handler an earlier test's server left lingering can close during this test.
     """
     seen: list[tuple[int, float]] = []
@@ -186,7 +186,7 @@ def _drained(monkeypatch, server=None) -> list[tuple[int, float]]:
     def wrapped(self) -> int:
         started = time.perf_counter()
         n = original(self)
-        if server is None or self.server is server:
+        if self.server is server:
             seen.append((n, time.perf_counter() - started))
         return n
 
@@ -197,7 +197,7 @@ def _drained(monkeypatch, server=None) -> list[tuple[int, float]]:
 def test_tcp_oversize_413_delivered_with_partial_body(server, linger_on) -> None:
     """Declared 4x over the limit, 64 KiB actually sent, then read: the 413
     arrives every time (before: lost 12-16/20 on this host)."""
-    _, port = server
+    _, port, _ = server
     for _ in range(10):
         with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
             s.sendall(_oversize_head(LIMIT * 4) + b"x" * 65536)
@@ -208,7 +208,7 @@ def test_tcp_oversize_413_delivered_with_partial_body(server, linger_on) -> None
 
 def test_tcp_oversize_413_delivered_full_body_blast(server, linger_on) -> None:
     """The test_2_3_limit_is_exact shape: LIMIT+1 bytes in one sendall, then read."""
-    _, port = server
+    _, port, _ = server
     body = b"{" + b"x" * LIMIT
     for _ in range(10):
         with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
@@ -218,7 +218,7 @@ def test_tcp_oversize_413_delivered_full_body_blast(server, linger_on) -> None:
 
 
 def test_tcp_pipelined_post_after_refusal_never_runs(server, linger_on, wire) -> None:
-    core, port = server
+    core, port, _ = server
     before = _marker_count(core)
     inner = _inner_post()
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
@@ -236,8 +236,8 @@ def test_tcp_pipelined_post_after_refusal_never_runs(server, linger_on, wire) ->
 def test_tcp_linger_byte_cap(server, linger_on, monkeypatch) -> None:
     cap = 256 * 1024
     monkeypatch.setattr(Handler, "_LINGER_MAX_BYTES", cap)
-    drained = _drained(monkeypatch)
-    _, port = server
+    _, port, httpd = server
+    drained = _drained(monkeypatch, httpd)
     sent = 0
     started = time.monotonic()
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
@@ -261,8 +261,8 @@ def test_tcp_linger_time_cap(server, linger_on, monkeypatch) -> None:
     deadline (measured server-side; the client's FIN arrives earlier, at the
     end of _drain_unread_body's 0.2 s window)."""
     monkeypatch.setattr(Handler, "_LINGER_DEADLINE_S", 0.5)
-    drained = _drained(monkeypatch)
-    _, port = server
+    _, port, httpd = server
+    drained = _drained(monkeypatch, httpd)
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(_oversize_head(LIMIT * 4) + b"x" * 1000)
         status, payload = _parse(read_one_response(s, timeout=5))
@@ -279,8 +279,8 @@ def test_tcp_linger_time_cap(server, linger_on, monkeypatch) -> None:
 def test_tcp_flag_off_keeps_current_behavior(server, monkeypatch) -> None:
     """Flag off: no shutdown/drain call at all, keep-alive untouched."""
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", False)  # independent of the shell's env
-    drained = _drained(monkeypatch)
-    _, port = server
+    _, port, httpd = server
+    drained = _drained(monkeypatch, httpd)
     get = b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(get)

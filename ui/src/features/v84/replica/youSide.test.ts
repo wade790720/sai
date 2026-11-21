@@ -61,6 +61,7 @@ beforeEach(() => {
   proto.getBBox = textBox
 })
 afterEach(() => {
+  vi.useRealTimers()
   proto.getBBox = realBBox
   handle?.destroy()
   handle = null
@@ -159,10 +160,11 @@ describe('星圖的「你」這一側', () => {
       setTimeout(() => { el.insertAdjacentHTML('beforeend', '<li data-claim-id="ctx_p">住在台北</li><li data-claim-id="ctx_v">資料不要外流</li>') }, 1000)
     }
     await start({ you: SPARSE, self: { mount } })
+    vi.useFakeTimers()
     root.querySelector('#map .dist[data-id="y_ctx_v"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await new Promise((r) => setTimeout(r, 700))
+    await vi.advanceTimersByTimeAsync(700)
     root.querySelector('#map .dist[data-id="y_ctx_p"] .body')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await new Promise((r) => setTimeout(r, 2500))
+    await vi.advanceTimersByTimeAsync(2500)
     expect(scrolled).toEqual(['ctx_p'])
     expect(tabClicks).toBe(2)
   })

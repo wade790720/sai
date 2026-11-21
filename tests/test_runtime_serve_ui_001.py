@@ -131,7 +131,7 @@ def test_own_origin_sensitive_get_and_cors(runtime):
 def test_static_head_and_get_share_keepalive_socket(runtime):
     conn = http.client.HTTPConnection("127.0.0.1", runtime[0].server_port, timeout=5)
     try:
-        conn.request("HEAD", "/")
+        conn.request("HEAD", "/assets/app.css")  # not text/html, which the local filtering proxy re-frames
         response = conn.getresponse()
         assert response.status == 200 and response.read() == b""
         first_socket = conn.sock
