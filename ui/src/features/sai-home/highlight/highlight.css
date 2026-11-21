@@ -39,7 +39,6 @@
 .sn-hl-sticky .s-head .s-x { margin-left: auto; width: 24px; height: 24px; min-height: 0; font-size: var(--sai-fs-16); }
 .sn-hl-sticky .s-dot { flex: none; width: 8px; height: 8px; border-radius: var(--sai-radius-round); background: var(--m, var(--sai-amber)); }
 .sn-hl-sticky blockquote { margin: var(--sai-space-8) 0; font-size: var(--sai-fs-12-5); font-style: italic; line-height: 1.45; color: var(--sai-amber-pale); border-left: 2px solid var(--sai-amber); padding-left: var(--sai-space-10); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.sn-hl-sticky .s-field { display: block; width: 100%; box-sizing: border-box; min-height: 120px; max-height: 50vh; resize: vertical; field-sizing: content; overflow-y: auto; white-space: pre-wrap; }
 /* About five lines; grows with the note (field-sizing) and the person can drag it taller. */
 .sn-hl-sticky .s-field { display: block; width: 100%; box-sizing: border-box; min-height: 120px; max-height: 50vh; resize: vertical; field-sizing: content; overflow-y: auto; white-space: pre-wrap; }
 .sn-hl-sticky .s-intents { display: flex; gap: var(--sai-space-4); margin-top: var(--sai-space-8); }

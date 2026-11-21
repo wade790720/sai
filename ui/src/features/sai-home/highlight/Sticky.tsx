@@ -327,7 +327,7 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
   const external = src?.kind === 'web' ? textFragmentUrl(src.url, src.exact) : src?.kind === 'video' ? youtubeWatchUrl(src.videoId, src.t) : null
   const open = canOpen && !deleted && src && (external
     ? <Link href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</Link>
-    : <Button variant="primary" onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</Button>)
+    : <Link onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</Link>)
 
   return (
     <>
