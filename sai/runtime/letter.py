@@ -92,6 +92,11 @@ class LetterStore:
         rows, _ = read_jsonl_safe(self.path)
         return [r for r in rows if r.get("tenant_id") == tenant_id and r.get("version") == SCHEMA_VERSION]
 
+    def skipped_lines(self) -> int:
+        """Rows `rows()` can never return for any Workspace: not JSON, or another version."""
+        rows, stats = read_jsonl_safe(self.path)
+        return stats["skipped_lines"] + sum(r.get("version") != SCHEMA_VERSION for r in rows)
+
 
 def _parse(text: str) -> dict[str, Any]:
     start, end = text.find("{"), text.rfind("}")

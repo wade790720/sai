@@ -11,6 +11,7 @@ import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { ArchiveFolder } from './ArchiveFolder'
+import { DataSkips } from './DataSkips'
 import { ExtensionPairing } from './ExtensionPairing'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
@@ -29,6 +30,7 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
   return (
     <div className="sn-set-page">
       <h1>{t('settings.title')}</h1>
+      <DataSkips />
 
       {/* The key form sits in each provider's editor, behind 編輯. */}
       <ProviderControl

@@ -58,6 +58,7 @@ _QUICK_RELPATHS = frozenset(
         "test_sec_http_host_001.py",
         "test_core_append_integrity_001.py",
         "test_change_log.py",
+        "test_data_compat.py",
         "test_weekly_review.py",
         "test_about_you_330.py",
         "test_self_portrait.py",

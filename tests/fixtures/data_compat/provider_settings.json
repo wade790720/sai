@@ -1,0 +1,9 @@
+{
+  "workspace_id": "workspace.local-default",
+  "providers": {},
+  "chain": {
+    "version": 1,
+    "order": [],
+    "fallback": {}
+  }
+}

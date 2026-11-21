@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote
 
 from sai.attachments import AttachmentError
 from sai.models.model_catalog import ModelCatalog
-from sai.runtime import about_you, domain_names, http_input, self_document, self_portrait, turns
+from sai.runtime import about_you, data_compat, domain_names, http_input, self_document, self_portrait, turns
 from sai.runtime.ui_static import UiFiles, UiResponse
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
@@ -2034,6 +2034,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         if path == "/v1/settings/research-search":
             self._json(200, {"ok": True, **core.search_status()})
+            return
+        if path == "/v1/settings/data-skips":
+            self._json(200, {"ok": True, "skipped": data_compat.skipped(core)})
             return
 
         # LIVING-004B: read-only Research history (states, refs, short quotes — no page text).

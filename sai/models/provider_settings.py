@@ -67,6 +67,8 @@ class ProviderSettingsStore:
         self._chain: dict[str, Any] = {}
         # {tenant_id: {version, tenant_id, done_at}}: which Workspaces finished the first-run flow.
         self._first_run: dict[str, Any] = {}
+        # 1 when the file exists but did not load, so Settings can say so.
+        self.skipped_files = 0
         if path is not None and path.is_file():
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
@@ -84,6 +86,7 @@ class ProviderSettingsStore:
                     self._data["groq"] = {"enabled": old["enabled"]}
             except (OSError, ValueError, AttributeError):
                 self._data = {}  # a corrupt preference file must not stop Sai
+                self.skipped_files = 1
 
     def get(self, provider: str) -> dict[str, Any]:
         return dict(self._data.get(provider) or {})

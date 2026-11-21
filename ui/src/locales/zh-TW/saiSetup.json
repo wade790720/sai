@@ -269,5 +269,32 @@
     "failed": "沒有成功，請再試一次。",
     "disconnected": "已中斷 Google Drive 連線",
     "disconnectedLocal": "本機已中斷。請也到 myaccount.google.com/permissions 移除 Sai。"
+  },
+  "dataSkips": {
+    "title": "有資料沒有讀到",
+    "lead": "這些資料還在磁碟上，但 Sai 這次啟動時讀不懂，所以沒有顯示。不要刪除資料夾；先用 backup_data.py create 備份，再回報。",
+    "row": "{{store}}：{{count}} 列",
+    "stores": {
+      "conversations": "對話",
+      "personal_context": "個人脈絡",
+      "highlights": "劃線",
+      "memory": "記憶",
+      "outcomes": "成果",
+      "reviews": "回顧",
+      "proposals": "調整提議",
+      "narratives": "Self 敘述",
+      "skills": "技能",
+      "regions": "區域",
+      "placements": "區域歸屬",
+      "region_signals": "區域訊號",
+      "changes": "變更紀錄",
+      "letters": "今天的信",
+      "growth_candidates": "成長候選",
+      "growth_events": "成長紀錄",
+      "source_aliases": "來源別名",
+      "shelves": "檔案庫清單",
+      "provider_settings": "模型設定",
+      "extension_pairing": "擴充功能配對"
+    }
   }
 }
