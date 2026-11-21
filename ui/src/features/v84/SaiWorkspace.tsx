@@ -209,7 +209,8 @@ function Frame() {
       setSeen(writeSeen({ jobs: [job] }))
     }
   }), [])
-  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources)))
+  const threads = conv.threadsState.kind === 'ready' ? conv.threads : null
+  const unseen = unseenOf(letter, data?.pending ?? null, seen, ended.filter((j) => canOpen(j.open, lib.sources, threads)))
   const orb = orbState(conv, unseen)
   const [orbKey, orbVars] = orbLine(orb, unseen)
   const orbText = T(`orb.${orbKey}`, orbVars)

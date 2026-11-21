@@ -85,10 +85,15 @@ export function onJobScreen(open: JobEnded['open'], at: Place): boolean {
   return true
 }
 
-/** False when the screen that shows this ending is gone (its source was deleted): such an ending can never be seen,
- * so it does not keep the orb on 有新東西. `sources` is null until the Library has loaded; then every ending counts. */
-export function canOpen(open: JobEnded['open'], sources: { id: string }[] | null): boolean {
-  return open.view !== 'src' || !sources || sources.some((s) => s.id === open.id)
+/** False when the screen that shows this ending is gone (its source or its conversation was deleted): such an ending
+ * can never be seen, so it does not keep the orb on 有新東西. A list is null until it has loaded; then every ending counts.
+ * shortcut: `threads` is the conversation list, the latest 50; an ending on an older one counts as gone. Ask the
+ * runtime for the one thread if that happens. */
+export function canOpen(open: JobEnded['open'], sources: { id: string }[] | null, threads: { id: string }[] | null = null): boolean {
+  const among = (list: { id: string }[] | null) => !list || list.some((x) => x.id === open.id)
+  if (open.view === 'src') return among(sources)
+  if (open.view === 'chats' && open.id) return among(threads)
+  return true
 }
 
 /** Today's page shows the letter and the pending list, so opening it sees both. The review panel sees the pending list. */

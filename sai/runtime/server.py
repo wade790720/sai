@@ -4114,9 +4114,13 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
 
 
 def _imported(core: Any, collection_id: str, targets: Any, grant_id: Any) -> dict[str, Any]:
-    """SAI-474: shelving an import (and its growth) is a background job the orb reports when it ends."""
+    """SAI-474: shelving an import (and its growth) is a background job the orb reports when it ends.
+    With nothing to shelve no job ran, so nothing is reported. This covers first run, whose import is
+    an Instagram export: its posts all go to Personal Context and leave no Knowledge to shelve."""
     from sai.knowledge.ingestion.collection import CollectionError
 
+    if not targets:
+        return _activate_collection(core, collection_id, targets, grant_id=grant_id)
     try:
         out = _activate_collection(core, collection_id, targets, grant_id=grant_id)
     except CollectionError:
