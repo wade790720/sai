@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { skipFirstRun } from './firstRun'
 
@@ -38,8 +37,10 @@ async function shot(page: Page, name: string) {
   let height = -1
   if (want !== undefined) await expect.poll(async () => (height = await tall()), { intervals: [700], timeout: 20_000 }).toBe(want).catch(() => {})
   else await expect.poll(async () => height === (height = await tall()), { intervals: [700], timeout: 20_000 }).toBe(true)
+  // 最近造訪 updates once the shown page is committed to history, a moment after the view settles.
+  await expect(page.locator('#v84recent[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
   if (height > 900) await page.setViewportSize({ width: 1440, height })
-  await expect.soft(page).toHaveScreenshot(name, { mask: [page.locator('.d-loading')], stylePath: path.join(test.info().project.testDir, 'screens.css'), timeout: 30_000 })
+  await expect.soft(page).toHaveScreenshot(name, { mask: [page.locator('.d-loading')], timeout: 30_000 })
   if (height > 900) await page.setViewportSize({ width: 1440, height: 900 })
 }
 

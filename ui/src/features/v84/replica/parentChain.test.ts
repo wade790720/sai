@@ -320,6 +320,12 @@ describe('sidebar pages', () => {
     await open('doc:chats')
     await open('doc:settings')
     expect(icon('#v84recent .v84recent')).toBe(icon('#bChats'))
+    // A click right after the star map has opened still records the star map in 最近造訪.
+    await handle?.go('city')
+    mapRoot.querySelector<HTMLElement>('#bSelf')?.click()
+    const recent = () => [...mapRoot.querySelectorAll('#v84recent .v84recent')].map((b) => b.textContent)
+    await until(() => recent()[0] === '星圖')
+    expect(recent()).toEqual(['星圖', '設定', '對話'])
     mapRoot.querySelector<HTMLElement>('#v84indexOpen')?.click()
     for (const [route, button] of [['doc:letter', '#bToday'], ['doc:chats', '#bChats'], ['doc:lib', '#bLib'], ['doc:self', '#bSelf'], ['city', '#bMap'], ['doc:settings', '#bSettings']]) {
       expect(icon(`#v84indexList [data-v84nav="${route}"]`), route).toBe(icon(button))
