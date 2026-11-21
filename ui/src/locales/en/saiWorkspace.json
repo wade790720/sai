@@ -358,7 +358,13 @@
     "answer": "Answering…",
     "newLetter": "Today's letter is ready",
     "newPending_one": "{{count}} item waits for you to confirm",
-    "newPending_other": "{{count}} items wait for you to confirm"
+    "newPending_other": "{{count}} items wait for you to confirm",
+    "job": {
+      "refine": { "done": "Refining is done", "failed": "Refining did not finish" },
+      "reorganise": { "done": "Organise suggestions are ready", "failed": "Organising did not finish" },
+      "research": { "done": "Research is done", "failed": "Research did not finish" },
+      "import": { "done": "Imported files are processed", "failed": "Some imported files were not processed" }
+    }
   },
   "pal": {
     "originals": "All originals",

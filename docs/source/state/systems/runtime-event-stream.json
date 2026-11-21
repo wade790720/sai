@@ -1,5 +1,5 @@
 {
   "status": "verified",
   "maturity": "VERIFIED",
-  "note": "RUNTIME-003 RuntimeEventPublisher → EventBus; ordered per-run sequence; GET /v1/events"
+  "note": "RUNTIME-003 RuntimeEventPublisher → EventBus; ordered per-run sequence; GET /v1/events. SAI-474 (2026-11-21): GET /v1/events?stream=jobs is the same feed as server-sent events: each background-job ending of this Workspace (job.finished: kind refine, reorganise, research or import; result done or failed; the screen to open; never content) is pushed as it happens, and every connect first replays the latest 20 (read from the per-run index, so other events never push an ending out), so a reconnect misses none; the page drops ids it has. A hidden tab closes its stream and reopens it when shown, so tabs do not use up the browser's 6 connections to the runtime. The workspace orb shows 有新東西 with the job's line until that screen has been on screen for a second; an ending on the screen that shows it is never a reminder. No new polling. Engineering verified (tests/test_sai_474_job_events.py, orbState and SaiWorkspace tests) and one isolated-runtime run with the MOCK model."
 }

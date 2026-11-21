@@ -358,7 +358,13 @@
     "answer": "正在回答…",
     "newLetter": "今天的信寫好了",
     "newPending_one": "有 {{count}} 項知識等你確認",
-    "newPending_other": "有 {{count}} 項知識等你確認"
+    "newPending_other": "有 {{count}} 項知識等你確認",
+    "job": {
+      "refine": { "done": "提煉完成了", "failed": "提煉沒有完成" },
+      "reorganise": { "done": "整理提議好了", "failed": "整理沒有完成" },
+      "research": { "done": "研究完成了", "failed": "研究沒有完成" },
+      "import": { "done": "匯入的檔案處理好了", "failed": "匯入的檔案有些沒處理好" }
+    }
   },
   "pal": {
     "originals": "所有原件",

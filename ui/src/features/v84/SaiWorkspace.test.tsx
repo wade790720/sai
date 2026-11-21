@@ -648,6 +648,57 @@ describe('the orb after the navigation change', () => {
   }, 30_000)
 })
 
+describe('the orb hears background jobs end (SAI-474)', () => {
+  /** Stands in for the browser's EventSource on /v1/events?stream=jobs; nothing connects to a runtime. */
+  class FakeSource {
+    static last: FakeSource | null = null
+    listeners = new Map<string, (e: MessageEvent) => void>()
+    closed = false
+    url: string
+    constructor(url: string) { this.url = url; FakeSource.last = this }
+    addEventListener(type: string, fn: (e: MessageEvent) => void) { this.listeners.set(type, fn) }
+    close() { this.closed = true }
+    push(id: string, job: string, result: string, open: Record<string, string>) {
+      const event = { event_id: id, event_type: 'job.finished', safe_metadata: { job, result, open, workspace_id: 'w' } }
+      this.listeners.get('job')?.({ data: JSON.stringify(event) } as MessageEvent)
+    }
+  }
+  const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+  const settle = async () => { for (let i = 0; i < 26; i++) await wait(50) }
+
+  it('an ending names itself, clears after a second on its screen, and an ending on that screen never shows', async () => {
+    vi.stubEnv('DEV', false)
+    libraryRoot(() => [])
+    vi.stubGlobal('EventSource', FakeSource)
+    const { SaiWorkspace } = await import('./SaiWorkspace')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><SaiWorkspace /></MemoryRouter>) })
+    await settle()
+    const source = FakeSource.last!
+    expect(source.url).toContain('/v1/events?stream=jobs')
+    const pstat = () => host.querySelector('#pstat')?.textContent ?? ''
+
+    await act(async () => { source.push('e1', 'import', 'done', { view: 'lib' }) })
+    expect(pstat()).toBe('匯入的檔案處理好了')
+    await act(async () => { source.push('e1', 'import', 'done', { view: 'lib' }) })  // a reconnect replays it
+    await act(async () => { source.push('e0', 'nonsense', 'done', { view: 'lib' }) })  // a kind this page does not know
+    expect(pstat()).toBe('匯入的檔案處理好了')
+
+    await act(async () => { host.querySelector<HTMLElement>('#bLib')!.click() })
+    await settle()
+    expect(pstat()).not.toContain('匯入')
+    expect(JSON.parse(localStorage.getItem('sai-orb-seen') ?? '{}').jobs).toEqual(['e1'])
+
+    await act(async () => { source.push('e2', 'import', 'failed', { view: 'lib' }) })
+    expect(pstat(), 'it ended on the screen that shows it').not.toContain('匯入')
+    await act(async () => { root.unmount() })
+    expect(source.closed).toBe(true)
+    host.remove()
+  }, 30_000)
+})
+
 describe('the loading screen before the data arrives', () => {
   it.each(['light', 'dark'])('is drawn in the saved %s theme, not the default', async (theme) => {
     localStorage.setItem('sai-theme', theme)

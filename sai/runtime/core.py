@@ -508,6 +508,8 @@ class SaiCore:
         # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
         # the worker starts from a library route, never here.
         self.library_jobs = LibraryJobs(self.library_reorg)
+        self.library_jobs.on_finish = lambda job: self.note_job(
+            "reorganise", job["state"] != "FAILED", job["id"], {"view": "reorg"})
         from sai.knowledge.domain_report import DomainReports
 
         # DOMAIN-REPORT-P0-001 (ADR-096): report jobs run inside LibraryJobs under an Owner grant.
@@ -592,6 +594,32 @@ class SaiCore:
         shortcut: these ids show up in list_runs() as runs of their own, filter them there when History grows a feed of its own."""
         self.events.emit(run_id=about_id, event_type=event_type, status="ok", source="sai.runtime.SaiCore",
                          safe_metadata={**safe_metadata, "workspace_id": self.workspace_id})
+
+    def note_job(self, kind: str, ok: bool, about_id: str, open_at: dict[str, Any]) -> None:
+        """SAI-474: a background job ended. `open_at` names the screen that shows it (a view and an id), never content."""
+        self.note_event(f"job:{kind}:{about_id}", RuntimeEventType.JOB_FINISHED, job=kind,
+                        result="done" if ok else "failed", open=open_at)
+
+    def job_events(self, limit: int = 20) -> list[dict[str, Any]]:
+        """The latest job endings of this Workspace, oldest first. Read from the per-run index, which keeps full
+        history, so an ending is not pushed out by the shared recent feed's other events."""
+        done = RuntimeEventType.JOB_FINISHED.value
+        store = self.events.store
+        ends = [e for run in store.job_run_ids() if self._run_visible(run)
+                for e in store.get_events_for_run(run) if e.event_type == done]
+        ends.sort(key=lambda e: e.timestamp)  # shortcut: whole-second stamps, endings in one second may swap; add a counter if that matters
+        return [e.to_safe_dict() for e in ends[-limit:]]
+
+    def watch_jobs(self, listener: Any) -> Any:
+        """Calls `listener` with each new job ending of this Workspace; returns the call that stops it."""
+        done = RuntimeEventType.JOB_FINISHED.value
+
+        def on(event: Any) -> None:
+            if event.event_type == done and self._run_visible(event.run_id):
+                listener(event.to_safe_dict())
+
+        self.events.subscribe(on)
+        return lambda: self.events.unsubscribe(on)
 
     def clear_session(self) -> None:
         self.session.clear()
