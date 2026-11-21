@@ -484,6 +484,14 @@ describe('contradictions', () => {
     expect(row?.querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：否定')
   })
 
+  it('an empty side of a contradiction reads as a note, not as a claim', async () => {
+    stub([], { claims: [claim({ support: [], counter: [ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED' })], counter_count: 1 })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const none = el.querySelector('[data-testid="v85-contradiction"] [data-testid="v85-contradiction-none"]')
+    expect(none?.tagName).toBe('EM')
+    expect(none?.textContent).toBe('沒有。')
+  })
+
   it('with nothing to decide the block is a real empty state', async () => {
     stub([], { claims: [] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
@@ -599,6 +607,35 @@ describe('check buttons, progress and the kept result', () => {
     expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
     expect(reads()).toBe(before + 1)
     expect(calls.filter((c) => c.url.includes('/jobs/'))).toHaveLength(1)
+  })
+
+  it.each([500, 401, 502])('a poll answered %i stops: no more polls, one error line, the button works again', async (code) => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({})], running: job({ done: 1, total: 3 }), statusCode: code })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-support-ask"]')?.disabled).toBe(true)
+    await poll()
+    await poll()
+    expect(calls.filter((c) => c.url.includes('/jobs/'))).toHaveLength(1)
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
+    const alerts = [...el.querySelectorAll('[data-testid="v85-support-box"] [role="alert"]')].map((a) => a.textContent)
+    expect(alerts).toEqual(['沒有完成檢查。請再試一次。'])
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-support-ask"]')?.disabled).toBe(false)
+  })
+
+  it('a poll that cannot reach the runtime tries again', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({})], running: job({ done: 1, total: 3 }) })
+    const real = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/jobs/')) { calls.push({ method: 'GET', url: String(input), body: null }); throw new TypeError('Failed to fetch') }
+      return real(input, init)
+    }))
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await poll()
+    await poll()
+    expect(calls.filter((c) => c.url.includes('/jobs/'))).toHaveLength(2)
+    expect(el.querySelector('[data-testid="v85-support-progress"]')).not.toBeNull()
   })
 
   it('a job that failed after writing some answers shows one line: where it stopped', async () => {

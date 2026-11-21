@@ -10,7 +10,9 @@ each answer is written as counter evidence and its label.
 
 `start` runs the same check as a job in a thread, so the screen can show 「第 n／N 次」 from `job`. Every run
 that sent something appends one versioned row to claim_checks.jsonl next to the claim store; `last` reads the
-newest row of a region and kind, so the result is still there after a reload.
+newest row of a region and kind from the end of the file, so the result is still there after a reload.
+
+`run` and `start` hold one running slot per region and kind: a second check sent while one runs gets 409.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
 from sai.knowledge.claims import ClaimError, ClaimStore
 from sai.runtime import support, understand
@@ -74,7 +76,7 @@ def preview(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional
 
 
 def _consented(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
-               kind: str) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
+               kind: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     extra = sorted(set(body) - {"consent", "region_id"})
     if extra:
         raise ClaimError("field_not_allowed", 400, fields=extra)
@@ -88,7 +90,7 @@ def _consented(store: ClaimStore, router: Any, route: tuple[Optional[str], Optio
     for field in ("provider", "models", "scope"):
         if consent.get(field) != shown[field]:
             raise ClaimError("consent_mismatch", 409, reason=f"{field}_changed")
-    return region_id, shown, asked
+    return shown, asked
 
 
 def _outcome(checks: list[dict[str, Any]], model_label: Optional[str]) -> str:
@@ -155,20 +157,50 @@ def _execute(store: ClaimStore, router: Any, route: tuple[Optional[str], Optiona
 
 def run(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
         kind: str = "support") -> dict[str, Any]:
-    region_id, shown, asked = _consented(store, router, route, body, kind)
-    check = _execute(store, router, route, region_id, shown, asked, kind)
+    """The same check in the caller's thread. It holds the running slot of its region and kind, so it and `start`
+    never ask the model about the same evidence twice."""
+    item, shown, asked = _claim(store, router, route, body, kind)
+    check = _hold(item, store, router, route, shown, asked)
     if check["error"]:
         raise ClaimError("model_failed", 502, reason=check["error"], asked=check["asked"])
-    claims, integrity = store.read(region_id=region_id)
+    claims, integrity = store.read(region_id=item["region_id"])
     return {"ok": True, "provider": check["provider"], "model": check["model"], "asked": check["asked"],
             "labelled": check["labelled"], "claims": [c.model_dump(mode="json") for c in claims],
             "integrity": integrity, "check": check}
 
 
+#: Bytes read per step from the end of claim_checks.jsonl.
+TAIL_BLOCK = 64 * 1024
+
+
+def _newest_first(path):
+    """The file's JSON object rows from the last line back, read in blocks from the end, so opening the region page
+    does not read the whole file. A malformed line is skipped, as read_jsonl_safe does."""
+    try:
+        f = path.open("rb")
+    except FileNotFoundError:
+        return
+    with f:
+        end = f.seek(0, 2)
+        rest = b""
+        while end > 0:
+            start = max(0, end - TAIL_BLOCK)
+            f.seek(start)
+            lines = (f.read(end - start) + rest).split(b"\n")
+            end = start
+            rest = lines.pop(0) if end > 0 else b""  # the first line may begin in the block before
+            for raw in reversed(lines):
+                try:
+                    row = json.loads(raw.decode("utf-8"))
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    yield row
+
+
 def last(store: ClaimStore, region_id: str, kind: str = "support") -> Optional[dict[str, Any]]:
     """The newest finished check of this region and kind, or None. Rows of an unknown version are skipped."""
-    rows, _stats = read_jsonl_safe(_path(store))
-    for row in reversed(rows):
+    for row in _newest_first(_path(store)):
         if (row.get("v") == RESULT_VERSION and row.get("kind") == kind and row.get("region_id") == region_id
                 and row.get("tenant_id") == store.tenant_id):
             return row
@@ -214,7 +246,48 @@ def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
           kind: str = "support") -> dict[str, Any]:
     """Checks the consent now (the same errors as `run`), then runs the check in a thread. One job per region and
     kind at a time."""
-    region_id, shown, asked = _consented(store, router, route, body, kind)
+    item, shown, asked = _claim(store, router, route, body, kind)
+
+    def work() -> None:
+        try:
+            _hold(item, store, router, route, shown, asked)
+        except Exception:  # noqa: BLE001 — the job reports the failure; the screen says so
+            logging.getLogger(__name__).exception("claim check job failed")
+
+    try:
+        threading.Thread(target=work, name=f"claim-check-{item['id']}", daemon=True).start()
+    except BaseException:
+        _drop(item)
+        raise
+    with _jobs_lock:
+        return _view(item)
+
+
+def _claim(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]], body: dict[str, Any],
+           kind: str) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """Takes the slot, then plans and checks the consent inside it: a plan built while another check of the region
+    runs could hold the evidence that check is answering. A refused consent or an empty plan frees the slot."""
+    region_id = str(body.get("region_id") or "").strip()
+    if not region_id:
+        raise ClaimError("scope_required", 400)
+    item = _reserve(store, region_id, kind)
+    try:
+        shown, asked = _consented(store, router, route, body, kind)
+    except BaseException:
+        _drop(item)
+        raise
+    with _jobs_lock:
+        item["total"] = shown["calls"]
+    return item, shown, asked
+
+
+def _drop(item: dict[str, Any]) -> None:
+    with _jobs_lock:
+        _jobs.pop(item["id"], None)
+
+
+def _reserve(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any]:
+    """Takes the one running slot of this region and kind, or raises 409 check_running."""
     with _jobs_lock:
         found = _running(store, region_id, kind)
         if found:
@@ -223,29 +296,29 @@ def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
         for key in finished[:max(0, len(finished) - KEEP_FINISHED)]:
             del _jobs[key]
         item = {"id": uuid.uuid4().hex[:16], "file": str(store.file), "kind": kind, "region_id": region_id,
-                "state": RUNNING, "done": 0, "total": shown["calls"], "started": time.monotonic(), "ended": None,
+                "state": RUNNING, "done": 0, "total": 0, "started": time.monotonic(), "ended": None,
                 "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "check": None,
                 "error": None}
         _jobs[item["id"]] = item
+        return item
 
+
+def _hold(item: dict[str, Any], store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[str]],
+          shown: dict[str, Any], asked: list[dict[str, Any]]) -> dict[str, Any]:
+    """Runs the check in the reserved slot and frees it with the outcome, also when the run raises."""
     def progress(done: int) -> None:
         with _jobs_lock:
             item["done"] = done
 
-    def work() -> None:
-        state, check, error = FAILED, None, None
-        try:
-            check = _execute(store, router, route, region_id, shown, asked, kind, progress)
-            state, error = (FAILED, "model_failed") if check["error"] else (DONE, None)
-        except Exception:  # noqa: BLE001 — the job reports the failure; the screen says so
-            logging.getLogger(__name__).exception("claim check job failed")
-            error = "failed"
+    check = None
+    try:
+        check = _execute(store, router, route, item["region_id"], shown, asked, item["kind"], progress)
+        return check
+    finally:
+        state, error = (FAILED, "failed") if check is None else \
+            ((FAILED, "model_failed") if check["error"] else (DONE, None))
         with _jobs_lock:
             item.update(state=state, check=check, error=error, ended=time.monotonic())
-
-    threading.Thread(target=work, name=f"claim-check-{item['id']}", daemon=True).start()
-    with _jobs_lock:
-        return _view(item)
 
 
 __all__ = ["BATCH", "PURPOSE", "job", "last", "preview", "run", "running", "start"]

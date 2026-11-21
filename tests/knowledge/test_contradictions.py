@@ -12,7 +12,7 @@ import pytest
 
 from sai.knowledge import claim_check, contradictions
 from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef
-from sai.runtime import essence
+from sai.runtime import essence, support
 from tests.knowledge.test_claim_store_library import _get, _post, _serve, regions
 from tests.knowledge.test_claim_support_check import ROUTE, _consent, _labels
 from tests.knowledge.test_library_reorg import FakeRouter, _core, _html, _setup
@@ -178,6 +178,17 @@ def _open_pair(tmp_path):
     _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
     assert contradictions.record_local(library)["written"] == 0  # local checks leave this pair open
     return library, store, x.region_ids[0]
+
+
+def test_the_per_call_cap_does_not_cut_the_pairs_to_ask(tmp_path, monkeypatch):
+    """support.MAX_MODEL_CLAIMS bounds one model call. The contradiction check sends its pairs in batches, so every
+    open pair is planned, as the support check plans every quote."""
+    _library, store, region_id = _open_pair(tmp_path)
+    monkeypatch.setattr(support, "MAX_MODEL_CLAIMS", 1)
+    monkeypatch.setattr(claim_check, "BATCH", 1)
+    assert len(contradictions.to_ask(store, region_id)) == 2
+    view = claim_check.preview(store, FakeRouter(_labels("NEUTRAL")), ROUTE, region_id, "contradictions")
+    assert (view["evidence"], view["calls"]) == (2, 2)
 
 
 def test_the_model_check_previews_without_sending_and_needs_consent(tmp_path):
