@@ -134,9 +134,8 @@ def retrieve_candidates(
             if v
         )
         shared = query & scoring_tokens(body)
-        # Count on both sides: 「知道嗎？我不知道」 splits 不知道 differently
-        # than the concept does, and only the smaller count is safe.
-        relevance = float(min(_shared_terms(request_text, shared), _shared_terms(body, shared)))
+        names = (candidate.title, payload.get("canonical_name"), *(payload.get("aliases") or []))
+        relevance = float(_shared_terms(request_text, body, [n for n in names if isinstance(n, str)], shared))
         if relevance < min_score:
             continue
         score = relevance + (CONFIRMED_PREFERENCE if candidate.status == CONFIRMED_STATUS else 0.0)
@@ -172,34 +171,77 @@ def retrieve_candidates(
     return picked[:limit]
 
 
-def _shared_terms(question: str, shared: set[str]) -> int:
+def _shared_terms(question: str, body: str, names: list[str], shared: set[str]) -> int:
     """How many independent terms the question shares, not how many bigrams.
 
-    Chinese is indexed as overlapping bigrams, so one three-character word
-    (怎麼辦 → 怎麼, 麼辦) shared with a concept used to count as two terms and
-    pass MIN_SCORE alone. Along the question, overlapping shared bigrams form
-    one chain; a chain of n characters holds n // 2 bigrams that do not
-    overlap, and only those count. 怎麼辦 is one term, 時間管理 is two.
-    A bigram said twice is counted once. Every other token counts once, as
-    before. Never more than len(shared).
+    Chinese is indexed as overlapping bigrams, so one word shared with a
+    concept used to count once per bigram. Two shared bigrams that overlap
+    (ab, bc) are one word when abc occurs in the question or in the concept
+    text. Joining by either text makes the count independent of where each
+    side happens to start the word: 「知道嗎？我不知道」 against 「知道自己不知道」
+    is still one word. Each joined word counts once, and so does an idiom:
+    亂七八糟 inside 亂七八糟定律 is one term.
+
+    One exception keeps a compound name a compound: when the question holds a
+    whole concept name of four or more characters, that word counts
+    len(name) // 2, as before. 時間管理 against the concept 時間管理 is two
+    terms. It never counts more than the old chain count gave that word on
+    either side, so a repeated bigram (哈哈哈哈) stays one term. Without a
+    segmenter this cannot tell 時間管理 from 亂七八糟 inside a longer name,
+    so a partial match stays one term.
+
+    Every other token counts once, as before. Never more than len(shared).
     """
     bigrams = {t for t in shared if len(t) == 2 and all(_SPACELESS_SCRIPT.match(c) for c in t)}
+    parent = {g: g for g in bigrams}
+
+    def root(g: str) -> str:
+        while parent[g] != g:
+            g = parent[g]
+        return g
+
+    folded_question = fold_script(question)
+    for text in (folded_question, fold_script(body)):
+        for run in _spaceless_runs(text):
+            for i in range(len(run) - 2):
+                left, right = run[i : i + 2], run[i + 1 : i + 3]
+                if left in bigrams and right in bigrams:
+                    parent[root(left)] = root(right)
+
+    # A whole name is one spaceless run of the same tokenizer that made the
+    # bigrams, so each of its bigrams is shared (・ in ド・モルガン splits it).
+    whole_names = [
+        n for n in (fold_script(name) for name in names)
+        if len(n) >= 4 and _spaceless_runs(n) == [n] and n in folded_question
+    ]
+    # The old count per text: non-overlapping shared bigrams along each run,
+    # each counted once. Capping by it keeps this rule from ever loosening.
+    chained = [_chain_bigrams(t, bigrams) for t in (folded_question, fold_script(body))]
+    words: dict[str, int] = {}
+    for g in bigrams:
+        words.setdefault(root(g), 1)
+    for name in whole_names:
+        r = root(name[:2])
+        old = min(sum(root(g) == r for g in side) for side in chained)
+        words[r] = max(words[r], min(len(name) // 2, old))
+    return len(shared - bigrams) + sum(words.values())
+
+
+def _chain_bigrams(text: str, bigrams: set[str]) -> set[str]:
     counted: set[str] = set()
-    for word in _WORD_RE.findall(fold_script(question)):
-        for run, is_spaceless in _split_runs(word):
-            if not is_spaceless:
-                continue
-            i = 0
-            while i < len(run) - 1:
-                gram = run[i : i + 2]
-                if gram in bigrams:
-                    # Advance even when already counted: the next bigram
-                    # overlaps this one, so it is the same word said again.
-                    counted.add(gram)
-                    i += 2
-                else:
-                    i += 1
-    return len(shared - bigrams) + len(counted)
+    for run in _spaceless_runs(text):
+        i = 0
+        while i < len(run) - 1:
+            if run[i : i + 2] in bigrams:
+                counted.add(run[i : i + 2])
+                i += 2
+            else:
+                i += 1
+    return counted
+
+
+def _spaceless_runs(text: str) -> list[str]:
+    return [run for word in _WORD_RE.findall(text) for run, spaceless in _split_runs(word) if spaceless]
 
 
 def _challenges_by_target(rows: list) -> dict[str, dict]:
