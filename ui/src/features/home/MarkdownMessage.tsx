@@ -1,5 +1,6 @@
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
+import { useTranslation } from 'react-i18next'
 import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
 import { CitationMark } from './CitationMark'
@@ -94,12 +95,13 @@ export function MarkdownMessage({
 
 /** Secondary end-of-answer list — does not replace claim-level marks. */
 function SourcesSummary({ citations }: { citations: Citation[] }) {
+  const { t } = useTranslation('home')
   // Only show sources that were actually cited in the answer (catalog is
   // already filtered to used citations by the runtime).
   if (citations.length === 0) return null
   return (
-    <aside className="sai-cite-summary" aria-label="Sources">
-      <p className="sai-cite-summary__label">Sources</p>
+    <aside className="sai-cite-summary" aria-label={t('citation.sourcesLabel')}>
+      <p className="sai-cite-summary__label">{t('citation.sourcesLabel')}</p>
       <ol>
         {citations.map((c) => (
           <li key={c.id || c.display_id}>
