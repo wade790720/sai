@@ -636,6 +636,11 @@ export interface ArchiveStatus {
   blocked: string[]
 }
 
+/** Rows of "your data" the runtime could not read at its last load, by store; a store with 0 is left out. */
+export async function runtimeDataSkips(): Promise<Record<string, number>> {
+  return (await fetchJson<{ skipped?: Record<string, number> }>('/v1/settings/data-skips')).skipped ?? {}
+}
+
 export async function runtimeArchive(): Promise<ArchiveStatus> {
   return fetchJson<ArchiveStatus>('/v1/library/archive')
 }

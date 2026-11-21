@@ -269,5 +269,35 @@
     "failed": "That did not work. Try again.",
     "disconnected": "Google Drive disconnected",
     "disconnectedLocal": "Disconnected here. Also remove Sai at myaccount.google.com/permissions."
+  },
+  "dataSkips": {
+    "title": "Some data was not read",
+    "lead": "These rows are still on disk, but Sai could not read them at this start, so they do not show. Do not delete the folder. Back up first with backup_data.py create, then report it.",
+    "failed": "Sai could not check whether any of your data was skipped. Restart Sai; if this stays, report it.",
+    "failedTitle": "Could not check your data",
+    "row_one": "{{store}}: {{count}} row",
+    "row_other": "{{store}}: {{count}} rows",
+    "stores": {
+      "conversations": "Conversations",
+      "personal_context": "Personal Context",
+      "highlights": "Highlights",
+      "memory": "Memory",
+      "outcomes": "Outcomes",
+      "reviews": "Reviews",
+      "proposals": "Adjustment proposals",
+      "narratives": "Self narratives",
+      "skills": "Skills",
+      "regions": "Regions",
+      "placements": "Region placements",
+      "region_signals": "Region signals",
+      "changes": "Change log",
+      "letters": "Today's letter",
+      "growth_candidates": "Growth candidates",
+      "growth_events": "Growth events",
+      "source_aliases": "Source aliases",
+      "shelves": "Archive list",
+      "provider_settings": "Model settings",
+      "extension_pairing": "Extension pairing"
+    }
   }
 }

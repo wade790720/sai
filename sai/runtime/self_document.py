@@ -97,12 +97,17 @@ class SelfNarrativeStore:
         self._persist = persist
         self._persist_dir = persist_dir
         self._latest: dict[tuple[str, str], SelfNarrative] = {}
+        self._load_stats = {"skipped_lines": 0}
         if persist:
-            rows, _ = read_jsonl_safe(self._file())
+            rows, stats = read_jsonl_safe(self._file())
+            skipped = stats["skipped_lines"]
             for row in rows:
                 n = _row_to_narrative(row)
-                if n is not None:
-                    self._latest[(n.workspace_id, n.category)] = n
+                if n is None:
+                    skipped += 1
+                    continue
+                self._latest[(n.workspace_id, n.category)] = n
+            self._load_stats = {"skipped_lines": skipped}
 
     def _file(self) -> Path:
         path = self._persist_dir if self._persist_dir is not None else get_sai_root() / "data" / "context"

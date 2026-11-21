@@ -1,0 +1,181 @@
+"""Today's rows of every "your data" store load with zero skipped rows (data-safety.md).
+
+The fixtures come from scripts/data_compat_fixtures.py. A format change that cannot read
+them fails here, before any person's old rows drop out of the screen.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import shutil
+import tempfile
+import urllib.request
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Callable
+
+import pytest
+
+from sai.changes import SOURCE_IMPORTED, record_change
+from sai.jsonl_store import read_jsonl_safe
+from sai.models.secrets import scrub_secrets
+from sai.runtime import data_compat, letter
+from sai.runtime.capture import CaptureStore
+from sai.runtime.letter import LetterStore
+from sai.runtime import server as srv
+from tests.test_reset_context_workspace import _serve
+
+FIXTURES = Path(__file__).parent / "fixtures" / "data_compat"
+
+
+def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any]], Any]]]:
+    """Fixture name -> (what the store kept, through its own write shape; the field(s) naming one row)."""
+    c = core
+    safe = lambda objs: [o.to_safe_dict() for o in objs]  # noqa: E731
+    by_id = lambda r: r.get("id")  # noqa: E731
+    settings = copy.copy(c.router.settings)
+    settings.path = Path(tempfile.mkdtemp()) / "providers.json"
+    settings._persist()
+    if settings.chain_saved():  # the stored chain is a plain dict: save what get_chain() reads back from it
+        settings.update_chain(**settings.get_chain())
+    return {
+        "conversations-threads.jsonl": (safe(c.conversations._threads.values()), by_id),
+        "conversations-messages.jsonl": (safe(c.conversations._messages.values()), by_id),
+        # the write path is scrub_secrets(asdict(item)): to_safe_dict adds a read-time label
+        "personal_context.jsonl": ([scrub_secrets(asdict(i)) for i in c.personal_context._current.values()], by_id),
+        "highlights.jsonl": ([e.to_dict() for e in c.excerpts._current.values()], by_id),
+        "memory.jsonl": (safe(c.memory._by_id.values()), by_id),
+        "outcomes.jsonl": (safe(c.outcomes._by_id.values()), by_id),
+        "reviews.jsonl": (safe(c.reviews._by_id.values()), by_id),
+        "proposals.jsonl": (safe(c.proposals._by_id.values()), by_id),
+        "narratives.jsonl": (safe(c.narratives._latest.values()), lambda r: (r.get("workspace_id"), r.get("category"))),
+        "skills.jsonl": ([s.to_dict() for s in c.skills._current.values()], by_id),
+        "regions.jsonl": (safe(c.domain_candidates._current.values()), by_id),
+        "placements.jsonl": (safe(c.domain_placements._current.values()), by_id),
+        "region_signals.jsonl": (safe(c.world.domain_signals._current.values()), by_id),
+        "growth_candidates.jsonl": (safe(c.growth.candidates._by_id.values()), by_id),
+        "growth_events.jsonl": (safe(c.growth.growth._events), by_id),
+        "source_aliases.jsonl": ([asdict(a) for a in c.source_aliases._history], lambda r: r.get("alias_id")),
+        "provider_settings.json": ([json.loads(settings.path.read_text("utf-8"))], lambda r: 0),
+    }
+
+
+def _fresh(core) -> dict[str, dict[str, Any]]:
+    """Fixture name -> one row written now by a store that hands its rows to readers as stored dicts.
+    Its reader sees whatever a row holds, so the check is that today's writer still writes every old field."""
+    c, ws = core, core.workspace_id
+    change = record_change(SOURCE_IMPORTED, subject_kind="source", subject_id="s", summary="s", refs=["r"], tenant_id=ws)
+    letter.today_letter(tenant_id=ws, offset_minutes=0, writer=lambda s, p: (None, "no_model", {}), context=[],
+                        tally=letter.store_tally(c), retry=True)
+    rows, _ = read_jsonl_safe(LetterStore().path)
+    shelf = c.library._append(next(r["source_id"] for r in c.library._rows()), by="owner", reason="r", title="t",
+                              withdrawn=True)
+    capture = CaptureStore(persist_dir=Path(tempfile.mkdtemp()))
+    capture.complete(ws, capture.new_code(ws)["code"], "chrome-extension://" + "a" * 32)
+    return {"changes.jsonl": change, "letters.jsonl": rows[-1], "shelves.jsonl": shelf,
+            # one top-level key per Workspace, each holding one pairing
+            "extension_pairing.json": {ws: k for k in capture._read(capture._dir / "pairing.json").values()}}
+
+
+def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
+    out = {}
+    for files, _count in data_compat.STORES.values():
+        for name, path in files(core).items():
+            out[name] = [json.loads(path.read_text("utf-8"))] if name.endswith(".json") else read_jsonl_safe(path)[0]
+    return out
+
+
+def round_trip_mismatches(core) -> list[str]:
+    """Every key of every row on disk comes back with the same value from what the store kept.
+
+    A store keeps the latest row per id, so only that row is compared. Values go through
+    json.dumps(default=str), as the write paths do; nothing else is normalized.
+    """
+    disk, kept, fresh = _on_disk(core), _kept(core), _fresh(core)
+    problems = []
+    for name, rows in disk.items():
+        if name in fresh:
+            written = fresh[name]
+            for row in rows:
+                for key in row:
+                    if key not in written:
+                        problems.append(f"{name}: {key} is not written any more")
+                    elif name == "extension_pairing.json":
+                        problems += [f"{name}: {key}.{k} is not written any more"
+                                     for k in row[key] if k not in written[key]]
+            continue
+        stored, ident = kept[name]
+        stored_by = {ident(r): json.loads(json.dumps(r, default=str)) for r in stored}
+        for want in {ident(r): r for r in rows}.values():
+            got = stored_by.get(ident(want))
+            if got is None:
+                problems.append(f"{name}: row {ident(want)} did not load")
+                continue
+            problems += [f"{name}: {ident(want)}.{k} came back as {got.get(k, '<missing>')!r}"
+                         for k, v in want.items() if k not in got or got[k] != v]
+    return problems
+
+
+def _core_with_fixtures():
+    core = srv._build_core(True)
+    for files, _count in data_compat.STORES.values():
+        for name, path in files(core).items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(FIXTURES / name, path)
+    return srv._build_core(True), core
+
+
+@pytest.mark.parametrize("key", sorted(data_compat.STORES))
+def test_each_store_has_a_fixture_with_rows(key: str) -> None:
+    files, _count = data_compat.STORES[key]
+    for name in files(srv._build_core(True)):
+        assert (FIXTURES / name).read_bytes().strip(), f"{name} is empty"
+
+
+def test_todays_rows_load_with_zero_skips() -> None:
+    core, _ = _core_with_fixtures()
+    counts = {key: count(core) for key, (_files, count) in data_compat.STORES.items()}
+    assert counts == dict.fromkeys(data_compat.STORES, 0)
+    assert data_compat.skipped(core) == {}
+    assert len(core.conversations._messages) == 40
+
+
+def test_todays_rows_come_back_with_every_field() -> None:
+    # A renamed field often loads as its default with 0 skipped: only a round trip shows the loss.
+    core, _ = _core_with_fixtures()
+    assert round_trip_mismatches(core) == []
+
+
+def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:
+    core, first = _core_with_fixtures()
+    with first.conversations._messages_file().open("a", encoding="utf-8") as f:
+        f.write("not json\n")
+    core = srv._build_core(True)
+    assert len(core.conversations._messages) == 40  # the other messages still load
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        with urllib.request.urlopen(f"{base}/v1/settings/data-skips") as resp:
+            body = json.loads(resp.read())
+    finally:
+        httpd.shutdown()
+    assert body == {"ok": True, "skipped": {"conversations": 1}}
+
+
+def test_unreadable_settings_file_counts_as_one() -> None:
+    core = srv._build_core(True)
+    core.router.settings.path.parent.mkdir(parents=True, exist_ok=True)
+    core.router.settings.path.write_text("{not json", encoding="utf-8")
+    assert data_compat.skipped(srv._build_core(True)) == {"provider_settings": 1}
+
+
+def test_a_store_that_cannot_be_counted_does_not_hide_the_others(monkeypatch) -> None:
+    core, first = _core_with_fixtures()
+    with first.conversations._messages_file().open("a", encoding="utf-8") as f:
+        f.write("not json\n")
+
+    def raises(_core):
+        raise OverflowError("date value out of range")
+
+    monkeypatch.setitem(data_compat.STORES, "changes", (data_compat.STORES["changes"][0], raises))
+    assert data_compat.skipped(srv._build_core(True)) == {"conversations": 1, "changes": 1}

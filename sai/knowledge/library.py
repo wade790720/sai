@@ -936,6 +936,11 @@ class Library:
         rows, _stats = read_jsonl_safe(self.file)
         return [row for row in rows if isinstance(row, dict) and row.get("source_id")]
 
+    def skipped_lines(self) -> int:
+        """shelves.jsonl rows `_rows()` leaves out: not JSON, or without a source_id."""
+        rows, stats = read_jsonl_safe(self.file)
+        return stats["skipped_lines"] + sum(not row.get("source_id") for row in rows)
+
     def _current(self, source_id: str) -> Optional[dict[str, Any]]:
         rows = [row for row in self._rows() if row.get("source_id") == source_id]
         owners = [row for row in rows if row.get("by") == "owner"]
