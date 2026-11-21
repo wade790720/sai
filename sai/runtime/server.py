@@ -506,6 +506,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             self.close_connection = True
             return
+        except Exception:  # noqa: BLE001 — SAI-487: a route bug answers 500, never a dropped socket
+            logging.getLogger(__name__).exception(
+                "unhandled error in %s %s", getattr(self, "command", "?"), urlparse(getattr(self, "path", "")).path
+            )
+            # Handler state is unknown (body may be unread): answer once if nothing went out yet, then close.
+            self._force_close = True
+            self.close_connection = True
+            if not self._response_started:
+                try:
+                    self._json(500, {"ok": False, "error": "internal_error"})
+                    self.wfile.flush()
+                except Exception:  # noqa: BLE001 — the socket is gone; the log line above is the record
+                    pass
+            return
 
         # Peer closed (FIN / SHUT_WR) or idle TimeoutError inside the base
         # handler left raw_requestline empty — terminate this connection.
