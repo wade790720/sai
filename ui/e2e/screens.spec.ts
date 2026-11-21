@@ -48,9 +48,6 @@ async function shot(page: Page, name: string) {
 test.use({ reducedMotion: 'reduce' })
 
 test.beforeEach(async ({ page }) => {
-  // index.html asks Google Fonts for Inter and Noto Sans TC. Whether that answers in time changed the text between runs,
-  // so the screens always use the runner's own fonts.
-  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort())
   await page.clock.setFixedTime(NOW)
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
 })

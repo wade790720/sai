@@ -33,11 +33,11 @@ The baselines live in `e2e/__screenshots__/linux/` and are rendered on sai-wsl a
 The machine state the screens need on sai-wsl, installed once as root:
 
 - `faketime` (`sudo apt install faketime`): the runtimes' clock and the page clock start at the fixtures' as-of time, 2026-11-01 09:00 in Asia/Taipei.
-- The fallback fonts from `npx playwright install-deps chromium`: `fonts-wqy-zenhei` (Chinese), `fonts-dejavu-core` (Latin) and `fonts-noto-color-emoji`. The screens block Google Fonts, so the baselines show these fonts, not the product's Inter and Noto Sans TC. Wrapping and truncation in the product fonts are not compared.
+- `fonts-noto-color-emoji`, for emoji. Text is drawn in the product fonts that ship in `public/fonts` (Inter, Noto Sans TC, JetBrains Mono; SIL OFL, rebuilt with `scripts/build-fonts.py`), so no network and no system text font is involved.
 
-`playwright.config.ts` stops with the install command when `faketime` is missing or `fc-match` picks another font, so a rebuilt runner fails loudly instead of failing every image. Reduced motion is on, so the star map and the orb hold still. Chromium draws grayscale text (`--disable-lcd-text`). The spinner is masked. Each shot waits until 最近造訪 shows the page it is on in history (`#v84recent` loses `data-sync-pending="true"`).
+`playwright.config.ts` stops with the install command when `faketime` is missing or `fc-match` picks another emoji font, so a rebuilt runner fails loudly instead of failing every image. Reduced motion is on, so the star map and the orb hold still. Chromium draws grayscale text (`--disable-lcd-text`). The spinner is masked. Each shot waits until 最近造訪 shows the page it is on in history (`#v84recent` loses `data-sync-pending="true"`).
 
-After an intended change to a screen, update the images on sai-wsl as `ghrunner` and commit them; the PR diff shows the old and new image. The checkout needs `npm ci` in `ui` and a Python venv with `pip install -e .`. Use a free port block, so a CI job running on the same machine is not in the way:
+Update with the old images in place: a screen without a baseline is shot after a different wait, and its image can then differ from every later comparison (SAI-493: the star map, 所有畫面 and 最近造訪). After an intended change to a screen, update the images on sai-wsl as `ghrunner` and commit them; the PR diff shows the old and new image. The checkout needs `npm ci` in `ui` and a Python venv with `pip install -e .`. Use a free port block, so a CI job running on the same machine is not in the way:
 
 ```bash
 sudo -u ghrunner -H bash -lc 'cd ~/sai/ui && PATH=$HOME/sai/.venv/bin:$PATH E2E_UI_PORT=18900 E2E_API_PORT=18901 E2E_MODEL_PORT=18902 npx playwright test --project=screens --update-snapshots'
