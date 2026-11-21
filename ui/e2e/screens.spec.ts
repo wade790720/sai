@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { skipFirstRun } from './firstRun'
 
@@ -23,11 +24,20 @@ const measure = (page: Page) => page.locator(LONG).evaluateAll((els) => Math.max
 // Masked: the spinner turns through an SVG animation in its mask, which disabling CSS animations does not stop;
 // 最近造訪 sometimes misses the 星圖 visit when the next click comes quickly (followups.md), so its rows vary between runs.
 // A busy runner takes seconds per screenshot, and a match needs two in a row, so wait longer than the default 5 s.
+// A PNG keeps its height in bytes 20-23 of the IHDR chunk.
+const baselineHeight = (name: string) => {
+  const file = test.info().snapshotPath(name, { kind: 'screenshot' })
+  return fs.existsSync(file) ? fs.readFileSync(file).readUInt32BE(20) : undefined
+}
+
 async function shot(page: Page, name: string) {
-  // A view fades in and its data arrives after the heading, so measure until two readings agree.
-  let extra = -1
-  await expect.poll(async () => extra === (extra = await measure(page)), { intervals: [700], timeout: 20_000 }).toBe(true)
-  const height = Math.min(2700, 900 + extra)
+  // A view fades in and its data arrives after the heading. With a baseline, wait until the screen reaches the
+  // baseline's height (a slow runner cannot shoot it short); without one, until two readings agree.
+  const want = baselineHeight(name)
+  const tall = async () => Math.min(2700, 900 + (await measure(page)))
+  let height = -1
+  if (want !== undefined) await expect.poll(async () => (height = await tall()), { intervals: [700], timeout: 20_000 }).toBe(want).catch(() => {})
+  else await expect.poll(async () => height === (height = await tall()), { intervals: [700], timeout: 20_000 }).toBe(true)
   if (height > 900) await page.setViewportSize({ width: 1440, height })
   await expect.soft(page).toHaveScreenshot(name, { mask: [page.locator('.d-loading, #v84recent')], timeout: 30_000 })
   if (height > 900) await page.setViewportSize({ width: 1440, height: 900 })
