@@ -60,9 +60,6 @@ PRICES = {
     ("qwen", "deepseek-v4-pro"): (0.55, 2.20),  # estimate; the DashScope list price is not confirmed
     ("qwen", "glm-5.2"): (0.60, 2.20),  # estimate
     ("qwen", "glm-5.1"): (0.60, 2.20),  # estimate
-    # Hybrid retrieval, looked up 2026-11-06. Billed on input only.
-    ("qwen", "text-embedding-v4"): (0.07, 0.0),
-    ("qwen", "qwen3-rerank"): (0.10, 0.0),  # estimate; seen on price lists, not on the DashScope page
     # Sai's own retrieval server: no per-token bill (the machine's cost is not counted here).
     ("local_retrieval", "Qwen/Qwen3-Embedding-0.6B"): (0.0, 0.0),
     ("local_retrieval", "Qwen/Qwen3-Reranker-0.6B"): (0.0, 0.0),

@@ -122,7 +122,7 @@ def test_the_shipped_engine_is_sais_own_server_and_needs_no_cloud_key(monkeypatc
     monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL")
     assert not os.environ.get("DASHSCOPE_API_KEY")
     engine = embedding.from_router(ModelRouter())
-    assert (engine.name, engine.self_hosted, engine.host, engine.dim) == ("local_retrieval", True, "127.0.0.1", 1024)
+    assert (engine.name, engine.host, engine.dim) == ("local_retrieval", "127.0.0.1", 1024)
     assert (engine.embedding_model, engine.rerank_model) == (EMBED, RERANK)
     assert (engine.base_url, engine.rerank_url) == ("http://127.0.0.1:8091/v1", "http://127.0.0.1:8091/v1/reranks")
 
@@ -133,18 +133,10 @@ def test_sai_retrieval_base_url_moves_the_server_and_the_reranker_with_it(monkey
     assert (engine.host, engine.rerank_url) == ("retrieval.sai.example", "https://retrieval.sai.example/v1/reranks")
 
 
-def test_cloud_qwen_is_a_backup_engine_with_its_own_models_and_key(monkeypatch) -> None:
-    monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", "qwen")
-    assert embedding.from_router(ModelRouter()) is None  # no DashScope key: no cloud engine
-    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-not-a-real-key")
-    engine = embedding.from_router(ModelRouter())
-    assert (engine.name, engine.self_hosted, engine.dim) == ("qwen", False, 512)
-    assert (engine.embedding_model, engine.rerank_model) == ("text-embedding-v4", "qwen3-rerank")
-    assert engine.host.startswith("dashscope")
-
-
-def test_an_unknown_engine_name_is_no_engine(monkeypatch) -> None:
-    monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", "nowhere")
+@pytest.mark.parametrize("name", ["nowhere", "qwen"])
+def test_an_engine_name_the_config_does_not_have_is_no_engine(monkeypatch, name: str) -> None:
+    monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", name)
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-not-a-real-key")  # the cloud key no longer makes an engine
     assert embedding.from_router(ModelRouter()) is None
 
 
@@ -154,9 +146,8 @@ def test_hybrid_turns_on_against_sais_own_server_without_a_dashscope_key(tmp_pat
     assert not os.environ.get("DASHSCOPE_API_KEY")
     core = _core(tmp_path, WS_A)
     preview = core.library_jobs.retrieval_preview()
-    assert {k: preview[k] for k in ("provider", "models", "egress_host", "self_hosted", "problem")} == {
-        "provider": "local_retrieval", "models": [EMBED, RERANK], "egress_host": "127.0.0.1",
-        "self_hosted": True, "problem": None}
+    assert {k: preview[k] for k in ("provider", "models", "egress_host", "problem")} == {
+        "provider": "local_retrieval", "models": [EMBED, RERANK], "egress_host": "127.0.0.1", "problem": None}
     assert _turn(core, ZH_COMPOST)["retrieval"].items() >= {"mode": "lexical", "reason": "no_grant"}.items()
     assert own_server == []
 

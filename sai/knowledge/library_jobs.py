@@ -353,7 +353,6 @@ class LibraryJobs:
         grant = self._retrieval_grant()
         return {"purpose": RETRIEVAL, "provider": embedder.name,
                 "models": [embedder.embedding_model, embedder.rerank_model], "egress_host": embedder.host,
-                "self_hosted": embedder.self_hosted,
                 "scope": {"passages": scope["passages"], "chars": scope["chars"]},
                 "index": {"rows": scope["rows"], "pending": scope["pending"]},
                 "grant": grant, "fallback": self._retrieval_fallback(),
@@ -368,7 +367,7 @@ class LibraryJobs:
     def _retrieval_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
         """Why turns stay lexical although a person gave consent, or None: the grant ran out
         (grant_expired, token_budget, cost_budget) or no longer matches the configured service
-        (engine_changed, provider_not_allowed). None as well when no grant was ever made or it was revoked."""
+        (engine_changed). None as well when no grant was ever made or it was revoked."""
         if grant is None:
             row = self._retrieval_row  # set by _retrieval_grant(); revoked rows never get here
             return self.grant_problem(row, paid=True) if row is not None else None
@@ -391,12 +390,6 @@ class LibraryJobs:
         if (embedder is None or embedder.name != grant["provider"] or embedder.host != grant["egress_host"]
                 or [embedder.embedding_model, embedder.rerank_model] != grant["models"]):
             return "engine_changed"
-        router = self.reorg.router
-        # Privacy and the Owner's provider switch: the same check as a chat call to this provider.
-        # Sai's own retrieval server is no chat provider, so neither applies to it.
-        if (router is not None and not embedder.self_hosted
-                and not router.provider_eligible(grant["provider"], privacy_requirement="balanced")):
-            return "provider_not_allowed"
         return None
 
     def _retrieval_grant(self) -> Optional[dict[str, Any]]:

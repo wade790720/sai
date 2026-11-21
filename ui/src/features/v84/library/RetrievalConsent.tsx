@@ -9,7 +9,7 @@ import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
-const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'provider_not_allowed']
+const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed']
 
 /**
  * 用語意找資料: the consent for hybrid retrieval. Everything shown (service, host, models, counts) comes from
@@ -81,8 +81,8 @@ export function RetrievalConsent() {
       {preview && <>
         <p>{t('library.retrieval.lead')}</p>
         <p data-testid="v85-retrieval-sent" data-provider={preview.provider} data-host={preview.egress_host}>
-          {t(preview.self_hosted ? 'library.retrieval.sentSelfHosted' : 'library.retrieval.sent', {
-            provider: preview.provider, host: preview.egress_host, passages: n(preview.scope.passages), chars: n(preview.scope.chars),
+          {t('library.retrieval.sent', {
+            host: preview.egress_host, passages: n(preview.scope.passages), chars: n(preview.scope.chars),
             embed: preview.models[0], rerank: preview.models[1],
           })}
         </p>
@@ -100,7 +100,7 @@ export function RetrievalConsent() {
       </>}
       {!on && (preview || view === 'missing') && <>
         <label className="tg"><Checkbox data-testid="v85-retrieval-agree" checked={agree} disabled={busy || !preview}
-          onChange={(on) => { setAgree(on); setNote(null) }} /> {preview?.self_hosted ? t('library.retrieval.agreeSelfHosted') : t('library.retrieval.agree', { provider: preview?.provider ?? '' })}</label>
+          onChange={(on) => { setAgree(on); setNote(null) }} /> {t('library.retrieval.agree')}</label>
         <div className="opts"><Button variant="primary" data-testid="v85-retrieval-open" disabled={busy || !preview || !agree} onClick={() => void turnOn()}>
           {busy ? t('library.retrieval.opening') : t('library.retrieval.open')}</Button></div>
       </>}
