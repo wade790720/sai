@@ -782,6 +782,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     return False
         return False
 
+    def _settings_not_saved(self, exc: OSError) -> None:
+        # SAI-485: a refused or failed providers.json write answers with a reason, never a dropped connection.
+        reason = "unreadable_file_not_kept" if isinstance(exc, provider_settings.UnreadableNotKept) else "write_failed"
+        self._json(500, {"ok": False, "error": "settings_not_saved", "reason": reason})
+
     def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True, gzip_ok: bool = False) -> None:
         # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
         # not an http(s) link (a local path, file:, javascript:…) leaves as null,
@@ -2113,7 +2118,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **core.search_status()})
             return
         if path == "/v1/settings/data-skips":
-            self._json(200, {"ok": True, "skipped": data_compat.skipped(core)})
+            self._json(200, {"ok": True, "skipped": data_compat.skipped(core), "kept": data_compat.kept(core)})
             return
 
         # LIVING-004B: read-only Research history (states, refs, short quotes — no page text).
@@ -2893,11 +2898,18 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
+            except OSError as exc:
+                self._settings_not_saved(exc)
+                return
             self._json(200, {"ok": True, **core.reflex.status()})
             return
 
         if path == "/v1/first-run":
-            core.router.settings.mark_first_run_done(core.workspace_id)
+            try:
+                core.router.settings.mark_first_run_done(core.workspace_id)
+            except OSError as exc:
+                self._settings_not_saved(exc)
+                return
             self._json(200, _first_run_view(core))
             return
 
@@ -2910,6 +2922,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
+            except OSError as exc:
+                self._settings_not_saved(exc)
+                return
             core.read_now.model_transcript = youtube_transcript_setting(core.router.settings)[0]
             self._json(200, _read_now_view(core))
             return
@@ -2921,6 +2936,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 router.settings.update_chain(order=data.get("order"), fallback=data.get("fallback") or {})
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
+                return
+            except OSError as exc:
+                self._settings_not_saved(exc)
                 return
             self._json(200, {"ok": True, **scrub_secrets(control_view(router))})
             return
@@ -2967,6 +2985,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     )
                 except (ValueError, KeyError, TypeError) as exc:
                     self._json(400, {"ok": False, "error": str(exc)})
+                    return
+                except OSError as exc:
+                    self._settings_not_saved(exc)
                     return
                 router.apply_settings()
                 # A settings change rechecks the route it changed — not every
@@ -3227,7 +3248,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # a server-side key and a per-run consent; this never touches credentials.
             # ADR-066: {standing_consent: true|false} is the person's standing receipt.
             if "standing_consent" in data and "workspace_allowed" not in data:
-                why, view = core.set_standing_consent(data.get("standing_consent"))
+                try:
+                    why, view = core.set_standing_consent(data.get("standing_consent"))
+                except OSError as exc:
+                    self._settings_not_saved(exc)
+                    return
                 if why is not None:
                     status = 400 if why == "STANDING_CONSENT_NOT_BOOLEAN" else 409
                     self._json(status, {"ok": False, "error": why, **view})
@@ -3239,6 +3264,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                                             allowed=data.get("workspace_allowed"))
             except (ValueError, AttributeError) as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
+                return
+            except OSError as exc:
+                self._settings_not_saved(exc)
                 return
             self._json(200, {"ok": True, **core.search_status()})
             return

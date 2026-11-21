@@ -277,6 +277,9 @@
     "failedTitle": "Could not check your data",
     "row_one": "{{store}}: {{count}} row",
     "row_other": "{{store}}: {{count}} rows",
+    "kept": "The original is kept as {{path}}; saving does not overwrite it.",
+    "keptEarlier": "{{store}}: a file Sai could not read earlier is kept as {{path}}; saving did not overwrite it.",
+    "dismiss": "Got it",
     "stores": {
       "conversations": "Conversations",
       "personal_context": "Personal Context",

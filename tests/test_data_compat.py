@@ -10,6 +10,7 @@ import copy
 import json
 import shutil
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import asdict
 from pathlib import Path
@@ -159,7 +160,7 @@ def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:
             body = json.loads(resp.read())
     finally:
         httpd.shutdown()
-    assert body == {"ok": True, "skipped": {"conversations": 1}}
+    assert body == {"ok": True, "skipped": {"conversations": 1}, "kept": {}}
 
 
 def test_unreadable_settings_file_counts_as_one() -> None:
@@ -167,6 +168,83 @@ def test_unreadable_settings_file_counts_as_one() -> None:
     core.router.settings.path.parent.mkdir(parents=True, exist_ok=True)
     core.router.settings.path.write_text("{not json", encoding="utf-8")
     assert data_compat.skipped(srv._build_core(True)) == {"provider_settings": 1}
+
+
+def _kept_copies(path: Path) -> list[Path]:
+    return sorted(path.parent.glob(path.name + ".*.unreadable"))
+
+
+def test_saving_settings_keeps_the_unreadable_file(monkeypatch) -> None:
+    path = srv._build_core(True).router.settings.path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    broken = b'{"providers": {"qwen": {"model": "qwen-plus"}'
+    path.write_bytes(broken)
+    core = srv._build_core(True)
+    core.router.settings.update("qwen", enabled=True)
+    assert [p.read_bytes() for p in _kept_copies(path)] == [broken]
+    assert json.loads(path.read_text("utf-8"))["providers"]["qwen"] == {"enabled": True}
+    restarted = srv._build_core(True)  # a second start with the saved file adds no copy
+    assert len(_kept_copies(path)) == 1
+    # The saved file loads again, and Settings still points at the old bytes.
+    assert data_compat.skipped(restarted) == {}
+    assert data_compat.kept(restarted) == {"provider_settings": str(_kept_copies(path)[0])}
+    httpd, base = _serve(monkeypatch, core)
+    try:
+        with urllib.request.urlopen(f"{base}/v1/settings/data-skips") as resp:
+            body = json.loads(resp.read())
+    finally:
+        httpd.shutdown()
+    assert body == {"ok": True, "skipped": {"provider_settings": 1},
+                    "kept": {"provider_settings": str(_kept_copies(path)[0])}}
+
+
+@pytest.mark.parametrize("broken", [b'{"providers": {"qwen": 5}}', b'{"providers": {}, "read_now": 5}'])
+def test_settings_of_the_wrong_shape_start_sai_and_are_kept(broken: bytes) -> None:
+    path = srv._build_core(True).router.settings.path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(broken)
+    core = srv._build_core(True)  # TypeError while loading must not stop Sai
+    assert data_compat.skipped(core) == {"provider_settings": 1}
+    core.router.settings.update("qwen", enabled=True)
+    assert [p.read_bytes() for p in _kept_copies(path)] == [broken]
+
+
+def test_a_save_that_cannot_keep_the_unreadable_file_answers_with_a_reason(monkeypatch) -> None:
+    path = srv._build_core(True).router.settings.path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    broken = b'{"providers": {'
+    path.write_bytes(broken)
+    monkeypatch.setattr("sai.models.provider_settings.keep_unreadable", lambda _path: None)
+    httpd, base = _serve(monkeypatch, srv._build_core(True))
+    req = urllib.request.Request(f"{base}/v1/settings/read-now", data=json.dumps({"youtube_model_transcript": False}).encode(),
+                                 headers={"Origin": "http://localhost:5173", "Content-Type": "application/json"}, method="POST")
+    try:
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(req)
+        assert err.value.code == 500
+        assert json.loads(err.value.read()) == {"ok": False, "error": "settings_not_saved", "reason": "unreadable_file_not_kept"}
+    finally:
+        httpd.shutdown()
+    assert path.read_bytes() == broken
+
+
+def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> None:
+    path = srv._build_core(True).router.settings.path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b'{"providers": {')
+    core = srv._build_core(True)
+    core.capture = None  # its lookup raises
+    assert data_compat.kept(core) == {"provider_settings": str(_kept_copies(path)[0])}
+
+
+def test_pairing_keeps_the_unreadable_pairing_file(tmp_path: Path) -> None:
+    broken = b'{"ws": {"token_sha256": "ab'
+    (tmp_path / "pairing.json").write_bytes(broken)
+    capture = CaptureStore(persist_dir=tmp_path)
+    code = capture.new_code("ws")["code"]
+    capture.complete("ws", code, "chrome-extension://" + "a" * 32)
+    assert [p.read_bytes() for p in _kept_copies(tmp_path / "pairing.json")] == [broken]
+    assert capture.kept_aside == _kept_copies(tmp_path / "pairing.json")[0]
 
 
 def test_a_store_that_cannot_be_counted_does_not_hide_the_others(monkeypatch) -> None:

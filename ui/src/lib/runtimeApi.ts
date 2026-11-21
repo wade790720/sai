@@ -636,9 +636,11 @@ export interface ArchiveStatus {
   blocked: string[]
 }
 
-/** Rows of "your data" the runtime could not read at its last load, by store; a store with 0 is left out. */
-export async function runtimeDataSkips(): Promise<Record<string, number>> {
-  return (await fetchJson<{ skipped?: Record<string, number> }>('/v1/settings/data-skips')).skipped ?? {}
+/** Rows of "your data" the runtime could not read at its last load, by store; a store with 0 is left out.
+ * `kept`: where a whole file that did not load keeps a copy of its original bytes. */
+export async function runtimeDataSkips(): Promise<{ skipped: Record<string, number>; kept: Record<string, string> }> {
+  const body = await fetchJson<{ skipped?: Record<string, number>; kept?: Record<string, string> }>('/v1/settings/data-skips')
+  return { skipped: body.skipped ?? {}, kept: body.kept ?? {} }
 }
 
 export async function runtimeArchive(): Promise<ArchiveStatus> {
