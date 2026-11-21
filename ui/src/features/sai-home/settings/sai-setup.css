@@ -8,7 +8,6 @@
 }
 
 /* The settings page draws its controls with the shared components; these rules are first run's and the startup page's. */
-.sn-set-first button,
 .sn-set-startup button {
   font: inherit;
   font-size: var(--sai-fs-12-5);
@@ -20,7 +19,6 @@
   cursor: pointer;
 }
 
-.sn-set-first button.is-primary,
 .sn-set-startup button {
   border-color: transparent;
   background: var(--sai-sem-cognition);
@@ -28,27 +26,10 @@
   font-weight: 500;
 }
 
-.sn-set-first button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .sn-set-first :focus-visible,
 .sn-set-startup :focus-visible {
   outline: var(--sai-focus-ring);
   outline-offset: var(--sai-focus-offset);
-}
-
-.sn-set-first input,
-.sn-set-first select {
-  min-width: 0;
-  padding: var(--sai-space-8) var(--sai-space-10);
-  border: 1px solid var(--sai-hairline-strong);
-  border-radius: var(--sai-radius-9);
-  background: var(--sai-bg);
-  color: var(--sai-text);
-  font: inherit;
-  font-size: var(--sai-fs-13);
 }
 
 /* Settings page: clear of the fixed top bar (~70px) and the left dock (~60px). Content starts at --sai-page-left (T-7). */
@@ -299,8 +280,6 @@
 
 .sn-set-first .sn-set-first__back {
   margin-bottom: var(--sai-space-10);
-  padding-left: 0;
-  border-color: transparent;
 }
 
 .sn-set-first__top b {
@@ -310,30 +289,6 @@
 
 .sn-set-first__top .sn-set-lang {
   margin-left: auto;
-}
-
-.sn-set-first .sn-set-lang {
-  width: fit-content;
-  justify-self: start;
-  align-self: flex-start;
-  padding: var(--sai-space-3);
-  gap: 0;
-  border: 0;
-  border-radius: var(--sai-radius-9);
-  background: rgb(var(--sai-white-rgb) / 0.05);
-}
-
-.sn-set-first .sn-set-lang button {
-  padding: var(--sai-space-3) var(--sai-space-8);
-  border: 0;
-  border-radius: var(--sai-radius-7);
-  font-size: var(--sai-fs-11);
-  letter-spacing: 0;
-}
-
-.sn-set-first .sn-set-lang button.is-active {
-  color: var(--sai-text);
-  background: rgb(var(--sai-violet-4-rgb) / 0.2);
 }
 
 .sn-set-steps {
@@ -394,7 +349,7 @@
   color: var(--sai-text-secondary);
 }
 
-.sn-set-first__field input {
+.sn-set-first__field .d-input {
   display: block;
   width: 100%;
   margin-top: var(--sai-space-4);
@@ -437,14 +392,8 @@
   gap: var(--sai-space-8);
 }
 
-.sn-set-first__key input {
+.sn-set-first__key .d-input {
   flex: 1;
-}
-
-.sn-set-first__key .sai-picker__trigger {
-  padding: var(--sai-space-8) var(--sai-space-10);
-  border-radius: var(--sai-radius-9);
-  font-size: var(--sai-fs-13);
 }
 
 /* A dropdown at the end of a row keeps a readable width. */

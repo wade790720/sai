@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
 import { useCollectionImport } from '../collection/useCollectionImport'
 
 const KNOWN = ['archive_invalid', 'not_instagram_export', 'instagram_json_invalid', 'archive_too_large', 'file_too_large']
@@ -42,10 +43,10 @@ export function FirstRunSocial({ onNext, imported, onImported, onBusy }: { onNex
       {canConfirm && !failed && <p role="status">{t('first.social.found', { count: months })}</p>}
       {confirmed && <p role="status" data-testid="first-social-done">{t('first.social.done', { count: imported ?? candidates })}</p>}
       <div className="sn-set-actions">
-        <button type="button" disabled={imp.phase === 'confirming'} onClick={onNext}>{confirmed ? t('first.next') : t('first.skip')}</button>
+        <Button disabled={imp.phase === 'confirming'} onClick={onNext}>{confirmed ? t('first.next') : t('first.skip')}</Button>
         {canConfirm
-          ? <button type="button" className="is-primary" onClick={() => imp.confirm({})}>{t('first.social.confirm')}</button>
-          : !confirmed && <button type="button" className="is-primary" disabled={busy} onClick={() => input.current?.click()}>{t('first.social.pick')}</button>}
+          ? <Button variant="primary" onClick={() => imp.confirm({})}>{t('first.social.confirm')}</Button>
+          : !confirmed && <Button variant="primary" disabled={busy} onClick={() => input.current?.click()}>{t('first.social.pick')}</Button>}
       </div>
     </form>
   )

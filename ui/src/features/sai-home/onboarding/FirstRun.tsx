@@ -4,7 +4,9 @@ import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import { runtimeFirstRunDone, runtimeProviders, type ProviderCard } from '../../../lib/runtimeApi'
 import { KEY_IDS, saveModelKey, type KeyId } from '../settings/modelKeys'
 import { useToast } from '../../../components/Toast'
-import { Select } from '../../../components/Listbox'
+import { Button } from '../../../components/Button'
+import { Input } from '../../../components/Input'
+import { Select } from '../../../components/Select'
 import { FirstRunContext, emptyContextDraft, type ContextDraft, type SavedContext } from './FirstRunContext'
 import { FirstRunSocial } from './FirstRunSocial'
 import '../settings/sai-setup.css'
@@ -82,12 +84,12 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
       <div className="sn-set-first" role="dialog" aria-modal="true" aria-labelledby="sn-set-first-title">
         <div className="sn-set-first__top">
           <b>{t('first.title')}</b>
-          <LanguageSwitcher className="sn-set-lang" />
+          <LanguageSwitcher shared className="sn-set-lang" />
         </div>
         <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: steps.length })}>
           {steps.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}
         </div>
-        {step > 0 && <button type="button" className="sn-set-first__back" disabled={busy || stepBusy} onClick={back}>{t('first.back')}</button>}
+        {step > 0 && <Button variant="text" className="sn-set-first__back" disabled={busy || stepBusy} onClick={back}>{t('first.back')}</Button>}
         {name === 'tour' && (
           <form onSubmit={(e) => e.preventDefault()}>
             <h2 id="sn-set-first-title">{t('first.tour.title')}</h2>
@@ -96,8 +98,8 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
               {TOUR_POINTS.map((id) => <li key={id}><b>{t(`first.tour.${id}`)}</b> {t(`first.tour.${id}Body`)}</li>)}
             </ul>
             <div className="sn-set-actions">
-              <button type="button" onClick={finish}>{t('first.skipAll')}</button>
-              <button type="button" className="is-primary" onClick={next}>{t('first.next')}</button>
+              <Button onClick={finish}>{t('first.skipAll')}</Button>
+              <Button variant="primary" onClick={next}>{t('first.next')}</Button>
             </div>
           </form>
         )}
@@ -109,11 +111,11 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
             <p>{t('keys.lead')}</p>
             <div className="sn-set-first__key">
               <Select value={provider} onChange={(v) => setProvider(v as KeyId)} label={t('keys.provider')} options={KEY_IDS.map((id) => ({ value: id, label: label(id) }))} />
-              <input type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+              <Input variant="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
             </div>
             <div className="sn-set-actions">
-              <button type="button" onClick={() => { setValue(''); finish() }}>{t('first.skip')}</button>
-              <button type="submit" className="is-primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</button>
+              <Button onClick={() => { setValue(''); finish() }}>{t('first.skip')}</Button>
+              <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? t('keys.saving') : t('keys.save')}</Button>
             </div>
           </form>
         )}

@@ -1,5 +1,9 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
+import { Input } from '../../../components/Input'
+import { Select } from '../../../components/Select'
 import { runtimeAddContext, runtimeDeleteContext, runtimeEditContext } from '../../../lib/runtimeApi'
 
 const FIELDS = [
@@ -114,7 +118,7 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
           return (
             <label key={f.key} className="sn-set-first__field">
               <span>{t('first.context.goal')}</span>
-              <input value={draft.goal} maxLength={200} autoComplete="off" disabled={busy}
+              <Input value={draft.goal} maxLength={200} autoComplete="off" disabled={busy}
                 placeholder={t('first.context.goalExample')} onChange={(e) => setDraft((d) => ({ ...d, goal: e.target.value }))} />
             </label>
           )
@@ -125,21 +129,23 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
         return (
           <fieldset key={key} className="sn-set-first__group" disabled={busy}>
             <legend>{t(`first.context.${key}`)}</legend>
-            <div className="sn-set-first__choices">
-              {[...options, OTHER].map((id) => (
-                <label key={id} className="sn-set-first__choice">
-                  <input type={multiple ? 'checkbox' : 'radio'} name={`ctx-${key}`} checked={pick.ids.includes(id)}
-                    onChange={() => undefined} onClick={() => choose(key, id)}
-                    onKeyDown={(e) => {
-                      // Space on a checked radio does nothing natively; match the click, which unpicks it.
-                      if (e.key === ' ' && !multiple && pick.ids.includes(id)) { e.preventDefault(); choose(key, id) }
-                    }} />
-                  <span>{t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`)}</span>
-                </label>
-              ))}
-            </div>
+            {multiple ? (
+              <div className="sn-set-first__choices">
+                {[...options, OTHER].map((id) => (
+                  <label key={id} className="sn-set-first__choice">
+                    <Checkbox checked={pick.ids.includes(id)} onChange={() => choose(key, id)} />
+                    <span>{t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`)}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              // More than five single choices: a Select. The empty row unpicks, as a second click on a radio did.
+              <Select value={pick.ids[0] ?? ''} disabled={busy} label={t(`first.context.${key}`)} placeholder="—"
+                options={[{ value: '', label: '—' }, ...[...options, OTHER].map((id) => ({ value: id, label: t(id === OTHER ? 'first.context.other' : `first.context.options.${key}.${id}.label`) }))]}
+                onChange={(id) => setPick(key, (p) => ({ ...p, ids: id ? [id] : [] }))} />
+            )}
             {pick.ids.includes(OTHER) && (
-              <input className="sn-set-first__other" value={pick.other} maxLength={200} autoComplete="off"
+              <Input className="sn-set-first__other" value={pick.other} maxLength={200} autoComplete="off"
                 aria-label={t('first.context.otherLabel', { question: t(`first.context.${key}`) })}
                 placeholder={t('first.context.otherExample')} onChange={(e) => setPick(key, (p) => ({ ...p, other: e.target.value }))} />
             )}
@@ -148,8 +154,8 @@ export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBu
       })}
       {failed > 0 && <p role="alert">{t('first.context.failed', { count: failed })}</p>}
       <div className="sn-set-actions">
-        <button type="button" disabled={busy} onClick={onNext}>{t('first.skip')}</button>
-        <button type="submit" className="is-primary" disabled={busy || (dirty.length === 0 && !hasSaved)}>{busy ? t('keys.saving') : t(dirty.length === 0 && hasSaved ? 'first.next' : 'first.context.save')}</button>
+        <Button disabled={busy} onClick={onNext}>{t('first.skip')}</Button>
+        <Button type="submit" variant="primary" disabled={busy || (dirty.length === 0 && !hasSaved)}>{busy ? t('keys.saving') : t(dirty.length === 0 && hasSaved ? 'first.next' : 'first.context.save')}</Button>
       </div>
     </form>
   )
