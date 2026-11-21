@@ -273,7 +273,10 @@
   "dataSkips": {
     "title": "有資料沒有讀到",
     "lead": "這些資料還在磁碟上，但 Sai 這次啟動時讀不懂，所以沒有顯示。不要刪除資料夾；先用 backup_data.py create 備份，再回報。",
-    "row": "{{store}}：{{count}} 列",
+    "failed": "Sai 沒能檢查你的資料有沒有被跳過。請重新啟動 Sai；一直這樣的話，請回報。",
+    "failedTitle": "沒能檢查你的資料",
+    "row_one": "{{store}}：{{count}} 列",
+    "row_other": "{{store}}：{{count}} 列",
     "stores": {
       "conversations": "對話",
       "personal_context": "個人脈絡",

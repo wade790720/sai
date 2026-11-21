@@ -17,9 +17,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mount(skipped: Record<string, number>) {
-  await i18n.changeLanguage('zh-TW')
-  const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, skipped }) }))
+async function mount(skipped: Record<string, number>, lang = 'zh-TW', status = 200) {
+  await i18n.changeLanguage(lang)
+  const fetch = vi.fn(async () => ({ ok: status === 200, status, json: async () => ({ ok: status === 200, skipped }) }))
   vi.stubGlobal('fetch', fetch)
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -40,5 +40,18 @@ describe('DataSkips: rows of your data Sai could not read', () => {
     await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(3))
     expect([...document.querySelectorAll('[data-testid="data-skips"] li')].map((li) => li.textContent))
       .toEqual(['對話：1 列', '今天的信：12 列', '模型設定：1 列'])
+  })
+
+  it('says row for one and rows for more in English', async () => {
+    await mount({ conversations: 1, letters: 2 }, 'en')
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(2))
+    expect([...document.querySelectorAll('[data-testid="data-skips"] li')].map((li) => li.textContent))
+      .toEqual(['Conversations: 1 row', "Today's letter: 2 rows"])
+  })
+
+  it('says the check failed instead of showing nothing', async () => {
+    await mount({}, 'zh-TW', 500)
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="data-skips"] h2')?.textContent).toBe('沒能檢查你的資料'))
+    expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(0)
   })
 })

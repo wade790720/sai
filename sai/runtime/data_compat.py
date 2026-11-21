@@ -12,11 +12,14 @@ store), or asks a store that reads its file on every call to count now.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Callable
 
 from sai.changes import ChangeLogStore
 from sai.runtime.letter import LetterStore
+
+_log = logging.getLogger(__name__)
 
 
 def _loaded(store: Any) -> int:
@@ -63,5 +66,13 @@ STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]]
 
 def skipped(core: Any) -> dict[str, int]:
     """Only the stores that skipped at least one row: Settings shows nothing when all are 0."""
-    counts = {key: count(core) for key, (_files, count) in STORES.items()}
+    counts = {key: _count(key, count, core) for key, (_files, count) in STORES.items()}
     return {key: n for key, n in counts.items() if n}
+
+
+def _count(key: str, count: Callable[[Any], int], core: Any) -> int:
+    try:
+        return count(core)
+    except Exception:  # noqa: BLE001 — one store that cannot be counted must not hide the others
+        _log.exception("data_compat: could not count skipped rows of %s", key)
+        return 1  # at least one row could not be read

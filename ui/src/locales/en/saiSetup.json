@@ -273,7 +273,10 @@
   "dataSkips": {
     "title": "Some data was not read",
     "lead": "These rows are still on disk, but Sai could not read them at this start, so they do not show. Do not delete the folder. Back up first with backup_data.py create, then report it.",
-    "row": "{{store}}: {{count}} rows",
+    "failed": "Sai could not check whether any of your data was skipped. Restart Sai; if this stays, report it.",
+    "failedTitle": "Could not check your data",
+    "row_one": "{{store}}: {{count}} row",
+    "row_other": "{{store}}: {{count}} rows",
     "stores": {
       "conversations": "Conversations",
       "personal_context": "Personal Context",
