@@ -1,6 +1,6 @@
 # SAI-271：對話檢索的量尺
 
-日期：2026-11-21。基準報告：[`docs/reports/chat-retrieval-eval/2026-11-21-f59a37ef.md`](../chat-retrieval-eval/2026-11-21-f59a37ef.md)。
+日期：2026-11-21。基準報告：[`docs/reports/chat-retrieval-eval/2026-11-21-92478b9f-lexical-hybrid.md`](../chat-retrieval-eval/2026-11-21-92478b9f-lexical-hybrid.md)。它在乾淨的 commit `92478b9f`（本 PR 分支）上跑，那個 commit 的腳本就是產生它的腳本。
 
 ## 為什麼要這把量尺
 
@@ -72,7 +72,7 @@ SAI-444 比較了三種字數上限，三種的分數都是 32/34。原本的量
 
 - 原本記錄的「跨語言 0/6」在字面檢索上還是 0/6。混合檢索把它拉到 5/6。
 - 混合檢索的「全部支持」是 32/34，和 SAI-444 量到的數字相同。recall@1 是 30/34，MRR 是 0.912，這兩個數字現在可以分出排名的差別。
-- 相關性門檻從 0.1 到 0.7，recall@8 都是 33/34，和 SPEC `hybrid_retrieval.relevance_floor` 記的一樣。
+- 相關性門檻從 0.1 到 0.7，支持文件進提示都是 33/34，和 SPEC `hybrid_retrieval.relevance_floor` 記的一樣。分得出門檻的是「段落來自支持文件」：0.1 是 78%，0.5 是 83%，0.7 也是 83%。`RELEVANCE_MIN` 的註解引用的就是 0.5 的 83%。
 - 無答案題的提示在兩種設定都不是空的（0/6）。混合檢索的門檻擋不住它們，SPEC 已經記錄這件事。
 
 ## 重跑
@@ -112,4 +112,4 @@ SAI-444 比較了三種字數上限，三種的分數都是 32/34。原本的量
 
 ## 自動測試
 
-`python -m pytest tests/knowledge/test_chat_retrieval_eval.py -q`，2026-11-21 在本機 Windows 的 sai-271 分支跑：`1 passed in 68.11s`。11 題的門檻：recall@1 至少 8、recall@5 至少 10、recall@8 至少 10、引文至少 10。把字面檢索的排序反過來再跑一次，測試在 `recall@1 >= 8` 失敗，所以檢索變差時它會擋下。
+`python -m pytest tests/knowledge/test_chat_retrieval_eval.py -q`，2026-11-21 在本機 Windows 的 sai-271 分支跑：`1 passed in 68.11s`。11 題的門檻：recall@1 至少 8、recall@5 至少 10、recall@8 至少 10、引文至少 10、MRR 至少 0.80（目前 0.803，Q09 或 Q11 再往後排一名就失敗）。把字面檢索的排序反過來再跑一次，測試在 `recall@1 >= 8` 失敗，所以檢索變差時它會擋下。
