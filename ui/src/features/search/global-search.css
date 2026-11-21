@@ -42,10 +42,11 @@
   font-size: var(--sai-fs-13);
 }
 
-/* The shared field fills the header. */
+/* The shared field fills the header; the typed query keeps the 16px it had before the shared Input. */
 .sai-search__field {
   flex: 1;
   min-width: 0;
+  font-size: var(--sai-fs-16);
 }
 
 /* The shared row button, laid out as a name with an optional source file. */
