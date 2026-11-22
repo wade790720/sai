@@ -1,8 +1,6 @@
 import i18n from '../../i18n'
 import enDocs from '../../locales/en/docs.json'
-import enKnowledge from '../../locales/en/knowledge.json'
 import zhDocs from '../../locales/zh-TW/docs.json'
-import zhKnowledge from '../../locales/zh-TW/knowledge.json'
 
 /** DEV-DOCS-PORTAL-001: added when the portal loads, so a production build carries none of these strings. */
 const zh = {
@@ -73,5 +71,3 @@ i18n.addResourceBundle('en', 'devDocs', en, true, false)
 // The docs views and i18n/formatters are reached only from here, so their strings stay out of the main chunk.
 i18n.addResourceBundle('zh-TW', 'docs', zhDocs, true, false)
 i18n.addResourceBundle('en', 'docs', enDocs, true, false)
-i18n.addResourceBundle('zh-TW', 'knowledge', zhKnowledge, true, false)
-i18n.addResourceBundle('en', 'knowledge', enKnowledge, true, false)

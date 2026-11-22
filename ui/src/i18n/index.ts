@@ -22,7 +22,7 @@ import {
   type AppLocale,
 } from './locales'
 
-/** The namespaces every screen may use. The dev docs add theirs (devDocs, docs, knowledge) when they load. */
+/** The namespaces every screen may use. The dev docs add theirs (devDocs, docs) when they load. */
 export const i18nNamespaces = [
   'common',
   'home',
@@ -52,8 +52,8 @@ const bundled = {
   },
 }
 
-// The dev docs import docs.json and knowledge.json themselves.
-const english = import.meta.glob<{ default: ResourceKey }>(['../locales/en/*.json', '!../locales/en/{docs,knowledge}.json'])
+// The dev docs import docs.json themselves.
+const english = import.meta.glob<{ default: ResourceKey }>(['../locales/en/*.json', '!../locales/en/docs.json'])
 
 /**
  * Loads English on demand: as the start language, on a switch, or as the fallback for a missing zh-TW key.
