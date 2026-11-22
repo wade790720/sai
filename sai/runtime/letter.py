@@ -214,7 +214,7 @@ def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, 
 def _count(read: Callable[[], int]) -> Optional[int]:
     try:
         return read()
-    except Exception as exc:  # noqa: BLE001 — a store that cannot be read shows no number, not a false zero or an error page
+    except Exception as exc:  # noqa: BLE001. A store that cannot be read shows no number, not a false zero or an error page
         _log.warning("daily letter count not read: %s", exc)
         return None
 
@@ -307,7 +307,7 @@ def today_letter(*, tenant_id: str, offset_minutes: int, writer: Writer, context
             used = {r for p in body["paragraphs"] for s in p for r in s["refs"]}
             used |= {r for s in [body["insight"], *body["questions"]] if s for r in s["refs"]}
             row.update(body, status=WRITTEN, evidence=_evidence(used, window, context))
-        except Exception as exc:  # noqa: BLE001 — a failed letter shows the counts and "not written", never an error page
+        except Exception as exc:  # noqa: BLE001. A failed letter shows the counts and "not written", never an error page
             _log.warning("daily letter not written: %s", exc)
             row["error"] = re.sub(r"\s+", " ", str(exc))[:120] or type(exc).__name__
         return public(store.append(scrub_secrets(row)))

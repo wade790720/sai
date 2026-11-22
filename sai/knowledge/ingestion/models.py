@@ -1,6 +1,6 @@
 """Knowledge ingestion runtime models (K-003A).
 
-Separate from epistemic KnowledgeBundle types — ingestion is a pipeline,
+Separate from epistemic KnowledgeBundle types. Ingestion is a pipeline,
 not Kernel truth.
 """
 
@@ -82,7 +82,7 @@ class SourceSegment(BaseModel):
 
 
 class ExtractorState(BaseModel):
-    """Reserved for K-003B — remains not-run in K-003A."""
+    """Reserved for K-003B: remains not-run in K-003A."""
 
     model_config = ConfigDict(extra="forbid")
 

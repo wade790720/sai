@@ -10,7 +10,7 @@ from sai.runtime.schema import SessionTurn
 
 @dataclass
 class ConversationSession:
-    """Prototype conversational continuity — in-memory only."""
+    """Prototype conversational continuity: in-memory only."""
 
     max_turns: int = 12  # user+assistant pairs roughly; stores individual turns
     turns: list[SessionTurn] = field(default_factory=list)

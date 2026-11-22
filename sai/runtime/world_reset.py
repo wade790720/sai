@@ -2,31 +2,31 @@
 
 Gives the real user one safe, governed way to restart Personal World
 formation (Self items/Domain Signals/Domain Candidates/Placements) if early
-real-use data becomes polluted — without touching Knowledge, GrowthEvents,
+real-use data becomes polluted, without touching Knowledge, GrowthEvents,
 activated Sources, chat history, provider settings or config.
 
 RESET OWNERSHIP BOUNDARY (see the WORLD-001E.1 report for the audit that
 established this)
 --------------------------------------------------------------------------
 DomainSignalStore/DomainCandidateStore/DomainPlacementStore are entirely
-WORLD-001-owned — no pre-WORLD version of these stores ever existed, so a
+WORLD-001-owned, no pre-WORLD version of these stores ever existed, so a
 full reset of those three files is unambiguous.
 
 PersonalContextStore is different: it predates WORLD-001A (MVP-002) and a
 real workspace can hold a mix of legacy and WORLD-001-created rows in the
-SAME file. WORLD-001A added `lifecycle` to PersonalContextItem — a field
+SAME file. WORLD-001A added `lifecycle` to PersonalContextItem. A field
 that did not exist on the dataclass before that change, so a row written by
 pre-WORLD-001A code has no `lifecycle` key in its raw JSONL line at all
 (PersonalContextStore._row_to_item's own comment; read_jsonl_safe/raw_rows()
 preserves this, the parsed dataclass does not, since parsing always defaults
 a missing lifecycle). The ONLY other code path that writes PersonalContext
 rows with an explicit lifecycle is PersonalWorldRouter's own
-create_or_reinforce() call (world_router.py) — POST /v1/context (a separate,
+create_or_reinforce() call (world_router.py), POST /v1/context (a separate,
 pre-WORLD-001A manual-entry endpoint) also goes through the same dataclass
 and would ALSO stamp an explicit lifecycle if it were ever used, but a real
 audit of the live dataset (2026-09-23) found zero rows with
 provenance=="manual", the only value that endpoint ever defaults to and the
-one no other caller produces — confirming it has never actually been used
+one no other caller produces, confirming it has never actually been used
 in this workspace. This is recorded here, not assumed silently: if that
 endpoint is ever wired into a real UI in the future, its rows would become
 indistinguishable from router-created ones by this same rule, and that
@@ -37,7 +37,7 @@ So: a PersonalContext id is WORLD-001-owned (reset-eligible) if and only if
 the EARLIEST row ever persisted for that id contains an explicit
 `lifecycle` key. Otherwise it is legacy and is always preserved. An id
 whose earliest row's workspace_id does not match the workspace being reset
-is untouched either way — cross-workspace rows are never inspected for
+is untouched either way. Cross-workspace rows are never inspected for
 reset eligibility, only filtered past.
 
 SNAPSHOT / RESTORE MODEL
@@ -49,7 +49,7 @@ data/world/domain_placements.jsonl), taken immediately before any mutation,
 plus a manifest.json audit record. Restore is the inverse: copy the
 snapshot's captured files back over the live files. Because both directions
 are a full file REPLACE (staged write + atomic rename), not a merge or an
-append, restore is trivially idempotent — restoring the same snapshot twice
+append, restore is trivially idempotent, restoring the same snapshot twice
 produces the same bytes both times, so it can never create a duplicate
 logical row. The tradeoff, documented rather than hidden: restoring
 replaces the ENTIRE current Personal World state with the snapshot's state,
@@ -80,7 +80,7 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID
 RESET_CONFIRM_VALUE = "RESET"
 
 #: The exact set of files this action ever reads or mutates. Nothing outside
-#: this list is touched, by construction — Knowledge/Growth/Sources/chat/
+#: this list is touched, by construction. Knowledge/Growth/Sources/chat/
 #: provider settings/config live in entirely separate stores this module
 #: never imports or opens.
 _CONTEXT_FILE_KEY = "context_items"
@@ -106,7 +106,7 @@ def new_snapshot_id() -> str:
 
 
 class WorldResetError(Exception):
-    """Raised for a refused reset/restore — bad confirmation, unknown
+    """Raised for a refused reset/restore: bad confirmation, unknown
     snapshot, cross-workspace attempt, or a snapshot that failed to write.
     Never raised mid-mutation once files have started being replaced."""
 
@@ -165,7 +165,7 @@ class RestoreResult:
 
 def _atomic_replace(path: Path, content: str) -> None:
     """Stage-then-rename, same pattern already used for Knowledge activation
-    (ADR-022 / AUDIT-CORR-001-D F15) — os.replace is atomic within one
+    (ADR-022 / AUDIT-CORR-001-D F15), os.replace is atomic within one
     directory on both POSIX and Windows. Not a journal across multiple
     files: a crash between two calls of this function can still leave some
     of the four files replaced and others not (see reset()'s own docstring
@@ -184,7 +184,7 @@ def _atomic_replace(path: Path, content: str) -> None:
 
 
 class PersonalWorldResetService:
-    """Owns nothing new for storage — orchestrates existing stores'
+    """Owns nothing new for storage: orchestrates existing stores'
     file_path()/raw_rows()/reload_from_disk() seams (WORLD-001E.1) plus its
     own snapshot directory. Scoped to exactly one workspace_id at
     construction; every method refuses to touch a different one."""
@@ -216,7 +216,7 @@ class PersonalWorldResetService:
         self.domain_signals = domain_signals
         self.domain_candidates = domain_candidates
         self.domain_placements = domain_placements
-        # Display-only, for preview()'s "preserve" counts — never mutated by
+        # Display-only, for preview()'s "preserve" counts, never mutated by
         # this service. A missing/unwireable store just shows as absent
         # rather than breaking preview().
         self._growth_candidates = growth_candidates
@@ -232,7 +232,7 @@ class PersonalWorldResetService:
         # ADR-120: 「Sai 認識的你」 is in the same delete scope. Its files are this Workspace's alone, so a reset
         # removes them whole.
         self.portrait = portrait if portrait is not None and portrait.is_persistent else None
-        # Lazily created — the FIRST real snapshot() creates this directory
+        # Lazily created, the FIRST real snapshot() creates this directory
         # (via its own mkdir(parents=True)), not construction. A SaiCore
         # built with persist_world=False/persist_personal_context=False
         # (every test's default) must not leave a stray directory behind in
@@ -242,7 +242,7 @@ class PersonalWorldResetService:
 
     def _require_persistent_stores(self) -> None:
         """file_path() resolves to a real path even for a persist=False
-        store (it just never writes there) — every mutating/reading-disk
+        store (it just never writes there). Every mutating/reading-disk
         entry point must refuse before touching a store that isn't actually
         backed by these files, or a persist=False test (every test's
         default in this codebase) could read or corrupt a real file that
@@ -290,7 +290,7 @@ class PersonalWorldResetService:
 
     def identify_world_owned_context_ids(self) -> tuple[set[str], set[str]]:
         """Returns (world_owned_ids, legacy_ids) among rows belonging to
-        this service's workspace_id, using each id's EARLIEST row only —
+        this service's workspace_id, using each id's EARLIEST row only,
         see this module's own docstring for why the earliest row, not the
         latest, is the durable signal."""
         rows = self.personal_context.raw_rows()
@@ -306,7 +306,7 @@ class PersonalWorldResetService:
         for rid, row in first_row.items():
             row_workspace = row.get("workspace_id") or ""
             if row_workspace != self.workspace_id:
-                continue  # a different workspace's row — not ours to classify
+                continue  # a different workspace's row, not ours to classify
             if "lifecycle" in row:
                 world_owned.add(rid)
             else:
@@ -358,7 +358,7 @@ class PersonalWorldResetService:
                 counts["knowledge_candidates"] = len(
                     self._growth_candidates.list(owner=owner, limit=10_000)
                 )
-            except Exception:  # noqa: BLE001 — display-only, never load-bearing
+            except Exception:  # noqa: BLE001. Display-only, never load-bearing
                 pass
         if self._growth_events is not None:
             try:
@@ -377,7 +377,7 @@ class PersonalWorldResetService:
 
     def _capture_files(self) -> dict[str, str]:
         """Full current bytes of each of the four files, keyed by file key.
-        A file that does not exist yet is simply absent from the dict —
+        A file that does not exist yet is simply absent from the dict,
         restore() treats "not captured" as "should not exist" too."""
         captured: dict[str, str] = {}
         for key, store in (
@@ -410,7 +410,7 @@ class PersonalWorldResetService:
 
     def snapshot(self, *, actor: str, action: str = "pre_reset") -> SnapshotManifest:
         """Writes a new timestamped snapshot dir. Raises WorldResetError
-        (never a bare exception) if it cannot write — reset() must treat
+        (never a bare exception) if it cannot write, reset() must treat
         that as an abort, not a partial success."""
         self._require_persistent_stores()
         world_owned_ids, legacy_ids = self.identify_world_owned_context_ids()
@@ -456,7 +456,7 @@ class PersonalWorldResetService:
                 json.dumps(scrub_secrets(manifest.to_dict()), ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
-        except Exception as exc:  # noqa: BLE001 — snapshot failure must abort, never partially succeed
+        except Exception as exc:  # noqa: BLE001. Snapshot failure must abort, never partially succeed
             raise WorldResetError(f"snapshot failed, reset aborted: {exc}") from exc
 
         self._append_audit(manifest)
@@ -464,7 +464,7 @@ class PersonalWorldResetService:
 
     def _snapshot_dir(self, snapshot_id: str) -> Path:
         # snapshot_id is generated only by new_snapshot_id() (timestamp +
-        # hex suffix, no path separators) — still resolve-and-contain it
+        # hex suffix, no path separators), still resolve-and-contain it
         # defensively before ever joining it into a filesystem path.
         candidate = (self._snapshot_root / snapshot_id).resolve()
         if candidate.parent != self._snapshot_root.resolve() or not candidate.name:
@@ -500,7 +500,7 @@ class PersonalWorldResetService:
     # -- reset --------------------------------------------------------------
 
     def reset(self, *, actor: str, confirm: str) -> ResetResult:
-        """snapshot() MUST succeed before any file is mutated — see this
+        """snapshot() MUST succeed before any file is mutated, see this
         function's own sequencing. If a crash happens between replacing one
         file and the next, the run is left in a torn-but-recoverable state:
         the pre-reset snapshot this call took still exists and restore()
@@ -524,7 +524,7 @@ class PersonalWorldResetService:
 
                     # PersonalContext: keep every row NOT owned by WORLD-001 for
                     # this workspace (legacy rows here, plus any other workspace's
-                    # rows untouched) — a partial filter, not a truncate.
+                    # rows untouched), a partial filter, not a truncate.
                     context_rows = self.personal_context.raw_rows()
                     kept_context_rows = [r for r in context_rows if r.get("id") not in world_owned_ids]
                     context_text = "".join(
@@ -588,7 +588,7 @@ class PersonalWorldResetService:
 
     def _pause_worker(self) -> bool:
         """TRACK-A A10: stop a RUNNING worker before the files are swapped and
-        WAIT until its thread has exited — a job mid-phase must never write a
+        WAIT until its thread has exited. A job mid-phase must never write a
         store during the replace. Returns whether it was running (and so must
         be started again). If the worker is still alive after
         WORKER_STOP_TIMEOUT_S the reset is ABORTED (nothing replaced) and the
@@ -607,7 +607,7 @@ class PersonalWorldResetService:
     # -- restore --------------------------------------------------------------
 
     def restore(self, *, snapshot_id: str, actor: str) -> RestoreResult:
-        """Full file replace, not a merge — trivially idempotent (see this
+        """Full file replace, not a merge, trivially idempotent (see this
         module's docstring). Anything created after the snapshot was taken
         and before restore() runs is discarded by this call, on purpose:
         a documented v0.1 limitation, not silently lost."""

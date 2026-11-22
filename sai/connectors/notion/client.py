@@ -1,4 +1,4 @@
-"""Notion HTTP client — read-only, narrow, and structurally unable to write.
+"""Notion HTTP client: read-only, narrow, and structurally unable to write.
 
 Follows the same shape as the model provider adapters in sai/models/providers:
 httpx with an injectable transport, no SDK, and nothing provider-shaped
@@ -8,7 +8,7 @@ READ-ONLY IS ENFORCED BY THE ENDPOINT ALLOW-LIST, NOT BY DISCIPLINE
 -------------------------------------------------------------------
 `_request` refuses any method/path pair that is not in `_READ_ENDPOINTS`.
 There is no create/update/delete/archive method on this class, so the usual
-guarantee ("we just did not call it") holds — but a future edit that adds one
+guarantee ("we just did not call it") holds, but a future edit that adds one
 would still have to get past the allow-list, and a test asserts it cannot.
 
 API VERSION
@@ -81,7 +81,7 @@ class NotionUnauthorized(NotionError):
 
 
 class NotionForbidden(NotionError):
-    """403 — the integration exists but may not see this object.
+    """403: the integration exists but may not see this object.
 
     Deliberately distinct from NotionNotFound. Collapsing permission failure
     into absence produces "your Notion looks empty", which is a lie that
@@ -125,7 +125,7 @@ class NotionCredentials(Protocol):
         ...
 
     def describe(self) -> str:
-        """How the credential was obtained — for errors. Never the value."""
+        """How the credential was obtained, for errors. Never the value."""
         ...
 
 
@@ -441,7 +441,7 @@ def _error_for(
         body = response.json()
         if isinstance(body, dict):
             detail = str(body.get("message") or body.get("code") or "")
-    except Exception:  # noqa: BLE001 — an unreadable error body is not the error
+    except Exception:  # noqa: BLE001. An unreadable error body is not the error
         detail = ""
     suffix = f": {detail}" if detail else ""
 

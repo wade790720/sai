@@ -1,6 +1,6 @@
 """Sai-observed usage (RUNTIME-SETTINGS-002).
 
-What Sai itself saw in inference responses — request counts and the token
+What Sai itself saw in inference responses. Request counts and the token
 figures each provider returned. It is NOT the provider account's total: other
 apps share the key, and nothing here knows the account's allocation. The UI
 labels it "Sai observed" for that reason, and never turns it into a percentage.

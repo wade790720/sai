@@ -1,4 +1,4 @@
-"""Outcome Capture — what happened after a run, and how the user judged it (MVP-004).
+"""Outcome Capture: what happened after a run, and how the user judged it (MVP-004).
 
 Three things stay separate, never conflated:
   Runtime History (sai.runtime.history)  = what execution did
@@ -6,7 +6,7 @@ Three things stay separate, never conflated:
   OutcomeRecord (this module)            = what happened after / how the user judged it
 
 An OutcomeRecord is never appended into RuntimeEvent history, and never
-itself becomes a MemoryRecord — sai.runtime.learning turns a trusted
+itself becomes a MemoryRecord, sai.runtime.learning turns a trusted
 (Outcome, run) pair into a CASE, deliberately, never automatically from
 this store alone.
 """
@@ -93,14 +93,14 @@ def _row_to_record(row: dict[str, Any]) -> Optional[OutcomeRecord]:
             origin=str(row.get("origin") or ORIGIN_RUN),  # rows before ADR-065 are RUN outcomes
             review_id=row.get("review_id") or None,
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
 class OutcomeStore:
     """Append-oriented, JSONL-backed OutcomeRecord store. No DB, no rewrite.
 
-    Each POST is its own record — a run may legitimately receive more than one
+    Each POST is its own record. A run may legitimately receive more than one
     outcome over time (e.g. an initial REJECTED, later a CORRECTED). Current
     "latest outcome for a run" reads take the most recently appended one.
     """

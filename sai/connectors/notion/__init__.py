@@ -1,9 +1,9 @@
-"""Notion Source Connector (LIVING-002A) — read-only, manual import.
+"""Notion Source Connector (LIVING-002A): read-only, manual import.
 
     Notion page -> NotionAdapter -> SourceEnvelope -> K-003A pipeline -> STAGING
 
 API version 2026-03-11. No write-back, no webhooks, no sync, no workspace
-crawl, and no automatic Knowledge growth — importing a page stages a Source
+crawl, and no automatic Knowledge growth, importing a page stages a Source
 and nothing else.
 """
 

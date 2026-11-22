@@ -178,7 +178,7 @@ class ResearchService:
                 out.append(rs)
                 continue
             if not self.core.read_now.enabled:
-                # read_now.enabled off (or prefer_mock) means no link is fetched —
+                # read_now.enabled off (or prefer_mock) means no link is fetched,
                 # research follows the same switch as ordinary Read-Now.
                 self._research_record(coord, **base, failure_code="READING_DISABLED")
                 coord.fail("SOURCE_FAILURE", f"{base['host']}: link reading is turned off")
@@ -533,7 +533,7 @@ class ResearchService:
 
     def _research_reinclude(self, item: dict) -> Optional[tuple[dict, str]]:
         """I2: an earlier run's source, re-registered in THIS run from its immutable
-        content-addressed snapshot — same stored material, not freshly verified."""
+        content-addressed snapshot, same stored material, not freshly verified."""
         rid, content_hash = item.get("research_run_id"), item.get("content_hash")
         old = self.core.research.store.get(rid) if isinstance(rid, str) else None
         if not old or old.get("workspace_id") != self.core.workspace_id or not isinstance(content_hash, str):
@@ -718,7 +718,7 @@ class ResearchService:
 
     def research_claim_preview(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
-        """LIVING-004D: what proposing this claim as Knowledge would mean — read-only.
+        """LIVING-004D: what proposing this claim as Knowledge would mean, read-only.
 
         Everything trusted is derived here from the server-side ResearchRun
         record, never from the client (which sends only the wording): run
@@ -727,7 +727,7 @@ class ResearchService:
         A materially edited wording is the person's own statement
         (USER_STATEMENT); the checked quote and sources stay as lineage
         (revised_from), never as support for the new words. Confirming would
-        mean the person adopted it — never external verification."""
+        mean the person adopted it, never external verification."""
         from sai.cognition.candidates import claim_text_key
 
         rec = self.core.research.store.get(research_run_id)
@@ -798,7 +798,7 @@ class ResearchService:
 
     def research_claim_propose(self, research_run_id: str, claim_index: int,
                                wording: Optional[str] = None) -> Optional[dict]:
-        """SAI-320 / ADR-124: save the previewed claim into the claim store —
+        """SAI-320 / ADR-124: save the previewed claim into the claim store,
         only for the person's explicit action on the allowed-origin local seam.
         None when the run/claim is not this Workspace's; ValueError(reason) when
         not eligible."""
@@ -817,7 +817,7 @@ class ResearchService:
 
 def _claim_source(rec: dict, cite: Any) -> Optional[dict]:
     """LIVING-004D / OQ-028: the immutable, finalized ref of an eligible
-    current-run source for this cite — or None (forged cite, historical /
+    current-run source for this cite, or None (forged cite, historical /
     recalled / unacquired source, or no stable identity)."""
     from sai.cognition.candidates import CLAIM_SOURCE_MODES
 
@@ -844,7 +844,7 @@ def _host_of(url: str) -> str:
 
 
 def research_summary(rec: dict) -> dict:
-    """LIVING-004B: what a message keeps about its research run — states,
+    """LIVING-004B: what a message keeps about its research run, states,
     refs and reasons; never page text."""
     keep = ("url", "host", "title", "state", "failure_code", "acquisition_mode", "cite_id", "authority",
             "verification_state", "group", "fetched_at", "original_fetched_at", "included_at",
@@ -856,7 +856,7 @@ def research_summary(rec: dict) -> dict:
         "terminal_at": rec.get("terminal_at"), "limitations": list(rec.get("limitations") or []),
         "sources": [{k: s.get(k) for k in keep if s.get(k) is not None} for s in rec.get("sources") or []],
         # LIVING-004D: claim-level evidence (checked short quotes, groups, model-derived
-        # relations, limitations) — never page text.
+        # relations, limitations), never page text.
         "claims": [{k: c.get(k) for k in ("claim", "status", "cite_ids", "relation_origin", "external_verification",
                                           "independent_sources", "supporting", "challenging", "context", "unmatched",
                                           "limitations", "unresolved") if k in c}

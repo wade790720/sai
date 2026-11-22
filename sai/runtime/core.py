@@ -1,4 +1,4 @@
-"""Sai Core interaction runtime — owns semantics; ModelRouter owns providers."""
+"""Sai Core interaction runtime: owns semantics; ModelRouter owns providers."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ from sai.attachments import AttachmentError, AttachmentService
 from sai.attachments import reading as file_reading
 from sai.runtime.read_now import ReadNowService, link_kind, read_now_config, youtube_transcript_setting
 from sai.runtime import research as research_mod
-from sai.runtime.research_service import ResearchService, research_summary  # noqa: F401 — server imports research_summary from here
+from sai.runtime.research_service import ResearchService, research_summary  # noqa: F401. Server imports research_summary from here
 from sai.runtime import search as search_mod
 from sai.runtime.review import SelfReviewStore
 from sai.runtime.schema import (
@@ -89,7 +89,7 @@ DEV_FALLBACK_PROVIDERS = frozenset({"mock"})
 
 
 def _detect_git_commit() -> Optional[str]:
-    """Best-effort, computed once per process — never blocks startup."""
+    """Best-effort, computed once per process, never blocks startup."""
     try:
         import subprocess
 
@@ -104,7 +104,7 @@ def _detect_git_commit() -> Optional[str]:
         )
         commit = result.stdout.strip()
         return commit or None
-    except Exception:  # noqa: BLE001 — version visibility must never break startup
+    except Exception:  # noqa: BLE001. Version visibility must never break startup
         return None
 
 
@@ -238,7 +238,7 @@ class SaiCore:
                 knowledge=self.knowledge,
                 router=self.router,
                 # Development mode answers with a canned mock, and a mock
-                # cannot produce a knowledge proposal — a growth pass there
+                # cannot produce a knowledge proposal, a growth pass there
                 # spends a model call to fail parsing. Off unless asked for
                 # explicitly, which keeps the test suite from paying for it
                 # on every single turn.
@@ -250,7 +250,7 @@ class SaiCore:
                 persist=persist_knowledge,
             )
         )
-        # Domain Formation (WORLD-001B) — turns Domain Signals into
+        # Domain Formation (WORLD-001B). Turns Domain Signals into
         # conservative, PROVISIONAL DomainCandidates. Shares self.world's own
         # enabled flag: one kill switch for the whole Personal World pipeline
         # (world.enabled in config/sai.yaml), not a second one to keep in
@@ -261,10 +261,10 @@ class SaiCore:
         self.domain_candidates = (
             domain_candidates if domain_candidates is not None else DomainCandidateStore(persist=persist_world)
         )
-        # Personal World Router (WORLD-001A) — Self items + Domain signals
+        # Personal World Router (WORLD-001A), Self items + Domain signals
         # from a completed turn, reusing this runtime's PersonalContextStore
         # and router exactly the way GrowthService reuses them above. Off by
-        # default (world.enabled in config/sai.yaml) — see
+        # default (world.enabled in config/sai.yaml), see
         # world_enabled_from_config's own docstring for why.
         self.world = (
             world
@@ -299,7 +299,7 @@ class SaiCore:
             )
         )
         # WORLD-001C: read-only projection combining Self + Domains +
-        # Knowledge + Placements — the one thing a future UI should read
+        # Knowledge + Placements. The one thing a future UI should read
         # instead of five raw stores.
         self.world_graph = PersonalWorldGraphService(
             workspace_id=self.workspace_id,
@@ -314,7 +314,7 @@ class SaiCore:
         self.portrait = PortraitService(self, portrait if portrait is not None
                                         else PortraitStore(persist=persist_portrait))
         # WORLD-001E.1: the one safe way to restart Personal World formation
-        # if early real-use data becomes polluted. Read-only construction —
+        # if early real-use data becomes polluted. Read-only construction,
         # no filesystem write happens until an actual snapshot/reset/
         # restore call, so building a SaiCore with persist_world=False
         # (every test's default) never leaves a stray directory behind.
@@ -331,7 +331,7 @@ class SaiCore:
             portrait=self.portrait.store,
         )
         # WORLD-001E.2: durable post-turn cognition job ledger. Constructing
-        # this never starts a worker — see CognitionWorker's own docstring
+        # this never starts a worker, see CognitionWorker's own docstring
         # for why activation is a separate, explicit step the live server
         # alone takes, same "construction != activation" discipline as
         # world_reset above.
@@ -340,7 +340,7 @@ class SaiCore:
             if cognition_jobs is not None
             else CognitionJobStore(persist=persist_cognition_jobs)
         )
-        # The worker itself — owns the background thread that actually
+        # The worker itself. Owns the background thread that actually
         # processes cognition_jobs. Constructing it does nothing (no thread,
         # no I/O); only the live server's own startup code ever calls
         # .start(), matching cognition_jobs' own construction-vs-activation
@@ -350,7 +350,7 @@ class SaiCore:
         self.world_reset.worker = self.cognition_worker
         # Wire source-activated growth to domain formation too, unless the
         # caller already configured self.growth's own (e.g. a test wanting
-        # them kept apart) — never clobber an explicit choice.
+        # them kept apart), never clobber an explicit choice.
         if self.growth.domain_formation is None:
             self.growth.domain_formation = self.domain_formation
         # SAI-V4-PRODUCTION-M2 (ADR-064): the person's highlights.
@@ -411,7 +411,7 @@ class SaiCore:
 
         self.collections = CollectionService(persist=persist_attachments)
         # LIVING-004B: ResearchRun history. Constructing it closes any run a
-        # previous process left unfinished — research never resumes by itself.
+        # previous process left unfinished, research never resumes by itself.
         self.research = research_mod.ResearchService(research_store, persist=persist_research)
         # LIVING-004C (ADR-054): governed web search. Off unless config enables it, the
         # Workspace permits it, a key is configured AND the person consents per run.
@@ -535,7 +535,7 @@ class SaiCore:
         self.research_service = ResearchService(self)
         try:
             self.library_jobs.recover()
-        except Exception:  # noqa: BLE001 — a damaged jobs file must not stop the runtime
+        except Exception:  # noqa: BLE001. A damaged jobs file must not stop the runtime
             import logging
 
             logging.getLogger(__name__).exception("library job recovery failed")
@@ -548,7 +548,7 @@ class SaiCore:
         self._sessions: dict[str, ConversationSession] = {}
         self.state = RuntimeState.IDLE
         self.last_run: Optional[SaiRun] = None
-        # Runtime identity (FOUNDATION-CORR-001 §19) — lets a reviewer tell
+        # Runtime identity (FOUNDATION-CORR-001 §19), lets a reviewer tell
         # which process they're actually hitting when several are running.
         self._pid = os.getpid()
         self._started_at = _utcnow()
@@ -957,7 +957,7 @@ class SaiCore:
 
         Events are emitted only around a real fetch attempt, so the runtime
         circuit lights "source reading" exactly when the network was touched
-        — a link merely mentioned emits nothing. Safe metadata only: host,
+        a link merely mentioned emits nothing. Safe metadata only: host,
         kind, status, sizes, timings; never the page text.
         """
         if self.read_now is None:
@@ -1003,7 +1003,7 @@ class SaiCore:
         Each id is resolved again here (scope, state), whoever called. Text
         comes from the snapshot cache when these bytes were already
         extracted; otherwise it is extracted now, and only then are
-        source.extract.* emitted — the circuit never shows work that did not
+        source.extract.* emitted. The circuit never shows work that did not
         run in this turn. Events carry kind, status, sizes and timing; never
         a file name or any of its text.
         """
@@ -1049,7 +1049,7 @@ class SaiCore:
         """RUNTIME-CHAT-003C: send one image to the declared vision route.
         No eligible route -> an honest unread image, and no event (nothing
         ran). Events name the provider, model and egress host that received
-        the image — never its bytes, EXIF or a path."""
+        the image, never its bytes, EXIF or a path."""
         egress = self.attachments.vision.disclosure()
         if egress is None:
             return file_reading.file_read(rec, None, reused=False, failure="VISION_PROVIDER_UNAVAILABLE")
@@ -1160,7 +1160,7 @@ class SaiCore:
                         "using development fallback."
                     )
                     # The router's account of why every real route failed
-                    # survives the hop to mock (RUNTIME-SETTINGS-002) — it is
+                    # survives the hop to mock (RUNTIME-SETTINGS-002). It is
                     # the only thing that explains a mock answer.
                     carried = {
                         k: meta[k]
@@ -1335,7 +1335,7 @@ class SaiCore:
 
         # REALUSE-CORR-001: an answer the provider cut off is not a normal
         # completion. The runtime must not present an output-budget
-        # termination as a finished reply — the user asked for five sections
+        # termination as a finished reply, the user asked for five sections
         # and got one, with nothing on screen saying so.
         if model_resp.truncated:
             warnings.append(
@@ -1399,7 +1399,7 @@ class SaiCore:
         )
 
     def safe_status(self) -> dict[str, Any]:
-        """Safe runtime status — prefer derivation from RuntimeEvents when available.
+        """Safe runtime status, prefer derivation from RuntimeEvents when available.
 
         Never waits on a provider probe: `available` is the router's last probe
         result (None until the first one finishes), refreshed in the background.
@@ -1513,7 +1513,7 @@ class SaiCore:
         return [e.to_safe_dict() for e in self.events.get_events_for_run(run_id)]
 
     def recent_events(self, limit: int = 100) -> list[dict[str, Any]]:
-        """The recent feed, this Workspace's runs only — filtered before the limit."""
+        """The recent feed, this Workspace's runs only, filtered before the limit."""
         return [e.to_safe_dict() for e in self._visible_recent_events()[-limit:]]
 
     def run_summary(self, run_id: Optional[str] = None) -> dict[str, Any]:
@@ -1531,7 +1531,7 @@ class SaiCore:
         return summary
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Compact, safe summaries of recent runs — history drill-down stays at run_summary()."""
+        """Compact, safe summaries of recent runs. History drill-down stays at run_summary()."""
         run_ids = [r for r in self.events.store.list_run_ids(None) if self._run_visible(r)]
         return [self.events.run_summary(r) for r in run_ids[:limit]]
 
@@ -1551,7 +1551,7 @@ class SaiCore:
         """Persist an Outcome for `run_id`, then attempt trust-gated learning.
 
         The Outcome is always stored, even when the run's history turns out
-        to be untrustworthy — only learning generation (CASE/PATTERN) stops
+        to be untrustworthy, only learning generation (CASE/PATTERN) stops
         in that case (MVP-004 §4/§21).
         """
         self._assert_run_owned(run_id)
@@ -1566,7 +1566,7 @@ class SaiCore:
             user_confirmed=bool(user_confirmed),
             metadata=dict(metadata or {}),
         )
-        self.outcomes.append(record)  # PersistenceError propagates — caller must not report false success
+        self.outcomes.append(record)  # PersistenceError propagates. Caller must not report false success
 
         history = self.events.history_integrity(run_id)
         trustworthy = history["status"] == "COMPLETE"
@@ -1586,12 +1586,12 @@ class SaiCore:
             try:
                 record = self.outcomes.append(replace(record, metadata={**record.metadata, "learning_pending": True}))
             except PersistenceError:
-                reason = "outcome stored; pending flag not persisted"  # the same disk — still never a raise
+                reason = "outcome stored; pending flag not persisted"  # the same disk, still never a raise
             result_payload = {"learning_status": "PENDING", "reason": reason, "case_id": None, "pattern_id": None}
         return {"outcome": record.to_safe_dict(), **result_payload}
 
     def get_outcome(self, run_id: str) -> Optional[dict[str, Any]]:
-        # Reading across workspaces is a leak too — report as simply absent.
+        # Reading across workspaces is a leak too, report as simply absent.
         record = self.outcomes.get_latest_for_run(run_id, workspace_id=self.workspace_id)
         return record.to_safe_dict() if record else None
 
@@ -1599,7 +1599,7 @@ class SaiCore:
         return [o.to_safe_dict() for o in self.outcomes.list_recent(limit, workspace_id=self.workspace_id)]
 
     def confirm_memory(self, record_id: str, status: str) -> dict[str, Any]:
-        """MVP-004 §16 — the only allowed status transition seam. Raises
+        """MVP-004 §16, the only allowed status transition seam. Raises
         KeyError (not found) / ValueError (bad status or kind); caller maps
         those to 404/400."""
         existing = self.memory.get(record_id)
@@ -1718,7 +1718,7 @@ class SaiCore:
 
         The visible transcript may be arbitrarily long; the model's active
         context stays bounded by ConversationSession.max_turns. Only the tail
-        is replayed — never the whole lifetime of the thread.
+        is replayed, never the whole lifetime of the thread.
         """
         # A resumed turn (RUNTIME-DURABILITY-001) rebuilds without its own
         # already-saved user message, which handle() adds back exactly once.
@@ -1759,11 +1759,11 @@ class SaiCore:
         so the caller can 404 rather than silently starting a new one.
 
         WORLD-001E.2: `async_cognition` defaults to False, so every existing
-        caller (tests, the CLI) gets EXACTLY today's synchronous behavior —
-        this parameter changes nothing unless a caller explicitly opts in.
+        caller (tests, the CLI) gets EXACTLY today's synchronous behavior.
+        This parameter changes nothing unless a caller explicitly opts in.
         The live HTTP server is the one caller that passes True: instead of
         running run_post_turn_cognition() inline (which is what made a real
-        turn take ~40s median — see ADR), it durably enqueues a
+        turn take ~40s median, see ADR), it durably enqueues a
         CognitionJob and returns immediately. response.metadata["cognition"]
         then carries {job_id, status} instead of {growth, world,
         domain_formation}; a background CognitionWorker (started once at
@@ -1830,7 +1830,7 @@ class SaiCore:
                 role=MessageRole.USER.value,
                 content=request.input,
                 workspace_id=self.workspace_id,
-                # RUNTIME-CHAT-003A: safe summaries only — no bytes, no paths.
+                # RUNTIME-CHAT-003A: safe summaries only, no bytes, no paths.
                 metadata={**({"attachments": attachments} if attachments else {}), **(key or {})},
             )
         if attachment_records:
@@ -1844,8 +1844,8 @@ class SaiCore:
             request.metadata["_client_turn_id"] = key.get("client_turn_id")
         response = self.handle(request)
 
-        # LIVING-004D: research findings never flow into Knowledge on their own —
-        # a research turn runs no post-turn growth; proposing is an explicit act.
+        # LIVING-004D: research findings never flow into Knowledge on their own.
+        # A research turn runs no post-turn growth; proposing is an explicit act.
         research_turn = bool(response.metadata.get("research"))
         async_post = async_cognition and response.status != "error" and not research_turn
         try:
@@ -1938,7 +1938,7 @@ class SaiCore:
     def _replay_turn(
         self, user: Any, assistant: Any, *, async_cognition: bool, attachment_records: Optional[list[Any]] = None
     ) -> tuple[SaiResponse, dict[str, Any]]:
-        """The saved answer, as it was — no model call, no new message, no
+        """The saved answer, as it was, no model call, no new message, no
         runtime events (nothing ran). Only a missing cognition job is made up."""
         thread = self._visible_thread(user.thread_id)
         if attachment_records:
@@ -2008,7 +2008,7 @@ class SaiCore:
     def _referenced_snapshots(self) -> set[tuple[str, str]]:
         """(blob sha256, snapshot version) of every attachment snapshot that a
         durable Candidate's provenance or an unfinished cognition job needs.
-        Computed from the stores themselves each pass — no second index."""
+        Computed from the stores themselves each pass, no second index."""
         records = self.attachments.store.records
         # Durable snapshots judged by a throwaway candidate/job store (a core
         # built without persist_knowledge / persist_cognition_jobs) would all
@@ -2092,7 +2092,7 @@ class SaiCore:
         provider: Optional[str] = None,
     ) -> dict[str, Any]:
         """Knowledge Growth -> Personal World routing -> Domain formation +
-        placement, in that order — an existing semantic dependency, not an
+        placement, in that order, an existing semantic dependency, not an
         arbitrary one: DomainFormationService.evaluate_turn cross-products
         THIS turn's freshly-written domain signals against THIS turn's
         newly-grown Knowledge, so growth must finish first.
@@ -2100,10 +2100,10 @@ class SaiCore:
         Extracted verbatim from chat()'s own former inline body (WORLD-001E.2)
         so both the synchronous default path (chat(async_cognition=False),
         every existing caller) and CognitionWorker's background path call
-        the exact same code — behavior is identical either way, only the
+        the exact same code. Behavior is identical either way, only the
         TIMING relative to the HTTP response differs. Never raises: each
         phase already contains its own failures (LIVING-003 / WORLD-001A's
-        established discipline) — an exception escaping this method would be
+        established discipline). An exception escaping this method would be
         a bug in one of those phases, not an expected outcome here.
         """
         result: dict[str, Any] = {}
@@ -2125,7 +2125,7 @@ class SaiCore:
         if receipt is not None:
             result["growth_receipt"] = receipt
 
-        # WORLD-001A: same failure containment as growth above — the
+        # WORLD-001A: same failure containment as growth above. The
         # answer is already persisted, so a routing failure is a footnote.
         world_outcome = self._turn_world(
             WorldRouterInput(
@@ -2140,9 +2140,9 @@ class SaiCore:
         result["world"] = world_outcome.to_dict()
 
         # WORLD-001B/C: consumes only THIS turn's freshly-written signals
-        # — never a history rescan. Same failure containment as above.
+        # never a history rescan. Same failure containment as above.
         # `outcome.created` (WORLD-001C) is this SAME turn's newly grown
-        # Knowledge — the shared-run placement bridge (see
+        # Knowledge, the shared-run placement bridge (see
         # DomainFormationService.evaluate_turn's own docstring).
         formation_result = self.domain_formation.evaluate_turn(
             world_outcome, run_id=run_id, knowledge_created=outcome.created
@@ -2165,8 +2165,8 @@ class SaiCore:
         )
         # AUDIT-CORR-001-C F01: bind through the same canonical per-thread
         # path every other entry point uses. This used to call
-        # `self.session.clear()` — mutating whichever thread's session was
-        # bound, i.e. the previous one — and then set active_thread_id
+        # `self.session.clear()`, mutating whichever thread's session was
+        # bound, i.e. the previous one, and then set active_thread_id
         # without registering a session for the new thread. The next
         # _sync_session_to_thread(new) therefore early-returned and left the
         # PREVIOUS thread's session bound, so a request still in flight
@@ -2181,7 +2181,7 @@ class SaiCore:
     ) -> list[dict[str, Any]]:
         """Conversations that actually contain something.
 
-        A thread with no messages is not a conversation the user had — it is
+        A thread with no messages is not a conversation the user had. It is
         an artifact of something having called create_thread. Listing those
         turns the history into a pile of identical "New conversation" rows,
         so an empty thread stays out of the list until it has a first message
@@ -2194,7 +2194,7 @@ class SaiCore:
         # This used to over-fetch by a fixed 4x, which is a guess about how
         # many empty threads sit in front of the real ones. Clicking "new
         # conversation" without typing leaves an empty thread every time, so
-        # the guess fails exactly when someone uses the product normally — and
+        # the guess fails exactly when someone uses the product normally, and
         # then history silently drops conversations that exist. A latent
         # version of this passed only because a test created everything inside
         # one timestamp second.
@@ -2277,7 +2277,7 @@ class SaiCore:
         The rows stay on disk (append-only store, and learned memory may still
         cite this thread's run_ids), but every read path treats a DELETED
         thread as absent. If it was the open thread, the bounded session is
-        cleared too — the model must not keep talking about a conversation the
+        cleared too. The model must not keep talking about a conversation the
         user just deleted.
         """
         if self._visible_thread(thread_id) is None:
@@ -2709,7 +2709,7 @@ class SaiCore:
     # --- PHASE2: cognitive surfaces for the UI ----------------------------
 
     def attention_summary(self) -> dict[str, Any]:
-        """Counts only — enough for a badge, not an attention centre."""
+        """Counts only, enough for a badge, not an attention centre."""
         proposals = self.proposals.list_by_status(
             "PROPOSED", workspace_id=self.workspace_id, limit=200
         )
@@ -2758,7 +2758,7 @@ class SaiCore:
         evidence_case_ids: list[str],
         metadata: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
-        """MVP-004 §10 — explicit, minimal seam. Never invoked automatically."""
+        """MVP-004 §10, explicit, minimal seam. Never invoked automatically."""
         record = learning.create_procedure_candidate(
             memory=self.memory,
             workspace_id=self.workspace_id,
@@ -2778,7 +2778,7 @@ class SaiCore:
         outcome_ids: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """Deterministic, trust-gated Self Review. Never mutates source code,
-        config, ModelRouter, Personal Context, or Knowledge — see
+        config, ModelRouter, Personal Context, or Knowledge, see
         sai.runtime.self_review module docstring. Proposal, not execution."""
         run_ids: list[str] = list(source_run_ids or [])
         for rid in run_ids:
@@ -2825,9 +2825,9 @@ class SaiCore:
         return _proposal_view(record) if record and record.workspace_id == self.workspace_id else None
 
     def update_proposal_status(self, proposal_id: str, status: str) -> dict[str, Any]:
-        """MVP-005 §14/§15 — the only allowed transition (APPROVED/REJECTED).
+        """MVP-005 §14/§15, the only allowed transition (APPROVED/REJECTED).
         Raises KeyError (not found) / ValueError (bad status, including
-        APPLIED — that requires a future executor system, not this seam)."""
+        APPLIED, that requires a future executor system, not this seam)."""
         existing = self.proposals.get(proposal_id)
         if existing is None:  # missing and foreign answer before the status is validated
             raise KeyError(proposal_id)

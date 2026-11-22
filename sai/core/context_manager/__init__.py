@@ -1,4 +1,4 @@
-"""Context Manager — maintains working context across loops."""
+"""Context Manager: maintains working context across loops."""
 
 from __future__ import annotations
 

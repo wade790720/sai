@@ -338,7 +338,7 @@ def synthesize(
                 response = _call_essence(
                     router, request, provider=bound_provider, models=bound_models or None,
                 )
-            except Exception:  # noqa: BLE001 — a model problem is an empty result, not a crash
+            except Exception:  # noqa: BLE001. A model problem is an empty result, not a crash
                 return finish(_empty("no_model", used))
             calls += 1
             if bound_provider is None:
@@ -581,7 +581,7 @@ def locate_quotes(library: Any, result: dict[str, Any]) -> None:
         if check.get("ok") and check.get("quote"):
             try:
                 found = library.locate(check["source_id"], check["quote"])
-            except Exception:  # noqa: BLE001 — a missing locator is not a failed check
+            except Exception:  # noqa: BLE001. A missing locator is not a failed check
                 found = None
             if found is not None:
                 check.update(found)
@@ -601,7 +601,7 @@ def _full_text(core: Any, source_id: str) -> str:
         if knowledge is not None:
             segments = knowledge.get_segments(source_id, scope_id=core.workspace_id)
             return "\n\n".join(str(getattr(seg, "text", "") or "") for seg in segments)
-    except Exception:  # noqa: BLE001 — an unreadable source is absent, not a crash
+    except Exception:  # noqa: BLE001. An unreadable source is absent, not a crash
         return ""
     return ""
 
@@ -714,7 +714,7 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
         try:
             if store.propose(str(item.get("text") or ""), refs, checks) is not None:
                 made += 1
-        except Exception:  # noqa: BLE001 — one sentence the store refuses must not cost the rest of the batch
+        except Exception:  # noqa: BLE001. One sentence the store refuses must not cost the rest of the batch
             _log.warning("claim proposal failed; the next sentence is still proposed", exc_info=True)
     if made:
         from sai.knowledge.contradictions import record_local

@@ -1,4 +1,4 @@
-"""Future extraction seam for K-003B — no model calls in K-003A."""
+"""Future extraction seam for K-003B: no model calls in K-003A."""
 
 from __future__ import annotations
 

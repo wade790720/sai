@@ -4,8 +4,8 @@
     and every other metadata dropped, bounded pixels and bytes)
     -> ONE declared vision route (disclosed egress host) -> two separate
     MODEL_DERIVED representations:
-        visible_text  (模型文字辨識)  — a transcription; may misread
-        description   (模型視覺解析)  — an interpretation; never evidence
+        visible_text  (模型文字辨識), a transcription; may misread
+        description   (模型視覺解析), an interpretation; never evidence
     -> the existing Snapshot cache, keyed by blob + prompt + preprocessing +
        provider/model.
 
@@ -83,7 +83,7 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
     quality = 88
     while True:
         buf = io.BytesIO()
-        # A fresh image object: no exif=, no icc_profile= — nothing but pixels.
+        # A fresh image object: no exif=, no icc_profile=, nothing but pixels.
         clean = Image.frombytes("RGB", im.size, im.tobytes())
         if fmt == "PNG":
             clean.save(buf, "PNG", optimize=True)
@@ -141,14 +141,14 @@ class VisionExtractor:
         return [{k: r[k] for k in ("provider", "model", "egress_host")} for r in self.routes() if r["eligible"]]
 
     def disclosure(self) -> Optional[dict[str, Any]]:
-        """Where an image WOULD go now — shown before anything is sent."""
+        """Where an image WOULD go now, shown before anything is sent."""
         routes = self.eligible()
         return routes[0] if routes else None
 
     @staticmethod
     def approved_routes(eligible: list[dict[str, Any]], consent: Any) -> list[dict[str, Any]]:
         """RUNTIME-CHAT-003D: the eligible routes the person approved for THIS
-        message — matched on provider, model AND destination host, so a route
+        message, matched on provider, model AND destination host, so a route
         change is never covered by an older approval."""
         if not isinstance(consent, list):
             return []

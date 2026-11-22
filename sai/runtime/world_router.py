@@ -1,15 +1,15 @@
-"""Personal World Router — WORLD-001A.
+"""Personal World Router: WORLD-001A.
 
 Lives in sai.runtime, not sai.cognition: it imports PersonalContextStore and
 DomainSignalStore (both runtime stores), and sai.cognition must never import
-sai.runtime back (the same direction rule LIVING-003 already established —
+sai.runtime back (the same direction rule LIVING-003 already established,
 see sai/vocabulary.py's own docstring for why that broke once before).
 
 After a completed conversation turn, Growth (sai.cognition.growth_engine)
 already asks one question: is there reusable, external Knowledge here? This
 module asks a different question about the SAME turn: does it say something
 about the user themselves (SELF), or signal interest in a topic area
-(DOMAIN_SIGNAL) — without forcing either through KnowledgeCandidate just to
+(DOMAIN_SIGNAL), without forcing either through KnowledgeCandidate just to
 reuse that pipeline.
 
     completed turn
@@ -21,16 +21,16 @@ reuse that pipeline.
                 └─► Domain signals  → DomainSignalStore (WORLD-001A, new)
 
 Most turns are transient (greetings, debugging, one-off syntax questions,
-runtime status) and must produce neither — Section D of WORLD-001A. A cheap,
+runtime status) and must produce neither, Section D of WORLD-001A. A cheap,
 deterministic pre-filter (`looks_transient`) skips the model call entirely
 for the obviously-transient majority, so this module does not double the
 per-turn model cost the way an unconditional second extraction call would
 ("do not run multiple expensive models per ordinary turn"). A turn that is
 knowledge-worthy AND self-relevant still costs two calls in v0.1 (one from
-Growth, one here) — a known, documented tradeoff, not silently hidden (see
+Growth, one here), a known, documented tradeoff, not silently hidden (see
 WORLD-001A report, Section H).
 
-FAILURE IS CONTAINED HERE — same discipline as GrowthService.run(): the
+FAILURE IS CONTAINED HERE, same discipline as GrowthService.run(): the
 person already has their answer; losing it to a routing failure would be
 the worst possible trade.
 """
@@ -66,7 +66,7 @@ def normalize(text: str) -> str:
     return "".join(ch for ch in folded if unicodedata.category(ch)[0] not in ("Z", "P", "S", "C"))
 
 
-#: TRACK-A B1: a verbatim match must be substantial — a one-character or
+#: TRACK-A B1: a verbatim match must be substantial, a one-character or
 #: common-word "match" launders a model-authored item into the person's words.
 MIN_QUOTE_CHARS = 8
 
@@ -75,9 +75,9 @@ def _quote_span(user_text: str, content: str) -> Optional[str]:
     """The person's own words for `content` (the span of the NFKC-folded user
     text whose normalized form equals normalized `content`), or None when the
     content is not in the text or is too short to count (< MIN_QUOTE_CHARS
-    normalized characters — unconditionally: "I am" or "我 喜歡" with an
+    normalized characters, unconditionally: "I am" or "我 喜歡" with an
     inserted space must not count as a statement). Substring matching cannot
-    tell a quotation ("my boss says …") from the person's own view — the span
+    tell a quotation ("my boss says …") from the person's own view. The span
     is stored so a reviewer can."""
     needle = normalize(content)
     if len(needle) < MIN_QUOTE_CHARS:
@@ -99,12 +99,12 @@ def _quote_span(user_text: str, content: str) -> Optional[str]:
 def world_enabled_from_config() -> bool:
     """Default OFF, unlike growth's default-on. This is a brand-new, not-yet
     product-consumed path that would otherwise silently add a second real
-    model call to every non-transient turn on top of Growth's own — a real
+    model call to every non-transient turn on top of Growth's own, a real
     cost the ticket explicitly warns against. Turning it on is one line in
     config/sai.yaml (world.enabled: true), same seam as growth.enabled."""
     try:
         config = load_sai_config() or {}
-    except Exception:  # noqa: BLE001 — an unreadable config must not break startup
+    except Exception:  # noqa: BLE001. An unreadable config must not break startup
         return False
     section = config.get("world")
     if not isinstance(section, dict):
@@ -113,14 +113,14 @@ def world_enabled_from_config() -> bool:
 
 
 def require_verbatim_user_statement_from_config() -> bool:
-    """TRACK-A B1 flag `world.require_verbatim_user_statement` — default OFF."""
+    """TRACK-A B1 flag `world.require_verbatim_user_statement`, default OFF."""
     try:
         section = (load_sai_config() or {}).get("world")
-    except Exception:  # noqa: BLE001 — an unreadable config never changes behaviour
+    except Exception:  # noqa: BLE001. An unreadable config never changes behaviour
         return False
     return isinstance(section, dict) and bool(section.get("require_verbatim_user_statement", False))
 
-# Reuses the same reading-task discipline as Growth's own extraction —
+# Reuses the same reading-task discipline as Growth's own extraction,
 # bounded JSON, low temperature, small output budget.
 ROUTING_TEMPERATURE = 0.0
 ROUTING_MAX_OUTPUT_TOKENS = 2048
@@ -134,10 +134,10 @@ _VALID_CATEGORIES = {c.value for c in PersonalContextCategory}
 #
 # WORLD-001A PRIVACY: never let an INFERRED (Sai-guessed) Self item durably
 # record a sensitive personal attribute. An explicit user statement is not
-# filtered here — the person said it themselves, with EXPLICIT_USER_STATEMENT
+# filtered here, the person said it themselves, with EXPLICIT_USER_STATEMENT
 # provenance, and this module still never generalizes it into Knowledge.
 # Deliberately a keyword heuristic, not an ML classifier or a privacy
-# platform — v0.1 scope, matching the ticket's own "do not build a full
+# platform, v0.1 scope, matching the ticket's own "do not build a full
 # privacy platform in this ticket."
 _SENSITIVE_KEYWORDS = (
     # medical / health
@@ -174,7 +174,7 @@ _SELF_REF_RE = re.compile(r"我|(?<![A-Za-z])(?:i|my|me)(?![A-Za-z])", re.IGNORE
 
 
 def looks_transient(user_text: str) -> bool:
-    """Cheap, deterministic — never a model call. Biased to NOT skip: a false
+    """Cheap, deterministic, never a model call. Biased to NOT skip: a false
     negative here just costs one extra (bounded, cheap) model call; a false
     positive would silently drop real Self/domain content, which is worse."""
     text = (user_text or "").strip()
@@ -225,7 +225,7 @@ def routing_system_prompt() -> str:
 
 
 #: WORLD-001E. How many already-active Self titles / Domain labels the
-#: extractor is shown so it can reuse rather than duplicate — the exact same
+#: extractor is shown so it can reuse rather than duplicate, the exact same
 #: "existing_context" discipline sai.runtime.growth_service already uses for
 #: Knowledge Concepts (see GrowthService.existing_context/MAX_EXISTING_SHOWN),
 #: applied here because sustained real use showed the same failure mode:
@@ -243,7 +243,7 @@ def build_routing_prompt(
     existing_self_titles: Optional[list[str]] = None,
     existing_domain_labels: Optional[list[str]] = None,
 ) -> str:
-    # Conversation turn first — if the budget is ever tight, the existing-
+    # Conversation turn first, if the budget is ever tight, the existing-
     # context hint is the part that may be trimmed, never the turn itself.
     parts = [f"USER: {user_text}\n\nSAI: {assistant_text}"]
     if existing_self_titles:
@@ -266,7 +266,7 @@ def parse_routing_response(raw: str) -> dict[str, Any]:
             text = text[start : end + 1]
     try:
         data = json.loads(text)
-    except Exception:  # noqa: BLE001 — a malformed routing response is a no-op, not a chat failure
+    except Exception:  # noqa: BLE001. A malformed routing response is a no-op, not a chat failure
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -320,7 +320,7 @@ class WorldRouterOutcome:
 
 
 class PersonalWorldRouter:
-    """Owns nothing new for Self storage — reuses PersonalContextStore
+    """Owns nothing new for Self storage: reuses PersonalContextStore
     exactly as-is. Owns DomainSignalStore, which is genuinely new."""
 
     def __init__(
@@ -345,14 +345,14 @@ class PersonalWorldRouter:
         )
         self.domain_signals = domain_signals if domain_signals is not None else DomainSignalStore(persist=False)
         # WORLD-001E: read-only reference, used only to show the extractor
-        # existing Domain labels for dedup — never written to from here.
+        # existing Domain labels for dedup, never written to from here.
         self.domain_candidates = domain_candidates
         self.router = router
         self.model = model
         self.enabled = enabled
 
     def route(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
-        """Never raises — a failure here must not touch the chat response
+        """Never raises. A failure here must not touch the chat response
         the person already received."""
         if not self.enabled:
             return WorldRouterOutcome(ran=False, no_change_reason="world routing is switched off")
@@ -385,7 +385,7 @@ class PersonalWorldRouter:
             response = self._generate(request, routed_input.provider)
             latency_ms = (time.perf_counter() - started) * 1000
             data = parse_routing_response(getattr(response, "text", "") or "")
-        except Exception as exc:  # noqa: BLE001 — the caller's chat flow must survive
+        except Exception as exc:  # noqa: BLE001. The caller's chat flow must survive
             return WorldRouterOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
 
         outcome = WorldRouterOutcome(
@@ -452,7 +452,7 @@ class PersonalWorldRouter:
                 if is_inference:
                     quote_span = None
                 elif sensitive:
-                    # The person said it, in their words — still never auto-confirmed.
+                    # The person said it, in their words, still never auto-confirmed.
                     outcome.skipped.append({"kind": "self_item", "reason": "sensitive_user_statement_needs_confirmation"})
             if is_inference and sensitive:
                 # Privacy guard: an inferred sensitive attribute is dropped

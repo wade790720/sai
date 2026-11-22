@@ -1,4 +1,4 @@
-"""Memory Manager — facade over five memory types."""
+"""Memory Manager: facade over five memory types."""
 
 from __future__ import annotations
 

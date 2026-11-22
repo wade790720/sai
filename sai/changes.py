@@ -147,6 +147,6 @@ def record_change(
             "refs": [str(r) for r in refs],
         }
         return ChangeLogStore().append(scrub_secrets(row))  # same scrub as the other stores
-    except Exception:  # noqa: BLE001 — the change log must never block the write it describes
+    except Exception:  # noqa: BLE001. The change log must never block the write it describes
         _log.exception("change log write failed: %s %s", kind, subject_id)
         return None

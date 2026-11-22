@@ -1,4 +1,4 @@
-"""Decision Orchestrator — Sense → Route → Reason → Decide → Interrupt → Record."""
+"""Decision Orchestrator: Sense → Route → Reason → Decide → Interrupt → Record."""
 
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
     raw blob (003A, immutable bytes)
       -> extraction (TXT/MD in process; PDF in an isolated child process)
       -> Snapshot: normalized text + real page boundaries + method/version
-         cached by (blob sha256, extractor version) — never by attachment id,
+         cached by (blob sha256, extractor version), never by attachment id,
          so two attachments over one blob share one snapshot, while scope is
          still checked on the attachment before any snapshot is looked up.
 
@@ -32,7 +32,7 @@ EXTRACTOR = "sai-003b.1"
 WORKER = Path(__file__).with_name("pdf_worker.py")
 
 READY = "READY"  # text extracted
-NO_TEXT = "NO_TEXT"  # parsed, but no text layer (a scan) — never "read"
+NO_TEXT = "NO_TEXT"  # parsed, but no text layer (a scan), never "read"
 FAILED = "FAILED"
 
 #: Outcomes that the same bytes would reproduce: cached. Anything else
@@ -91,13 +91,13 @@ class Snapshot:
     #: RUNTIME-CHAT-003C, images only: `text` is the model's transcription of
     #: visible text (模型文字辨識); `description` its interpretation (模型視覺解析).
     #: Both MODEL_DERIVED, kept apart; `vision` records route, egress host,
-    #: every attempt, sanitized size — never image bytes.
+    #: every attempt, sanitized size, never image bytes.
     description: str = ""
     description_hash: Optional[str] = None
     vision: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
-        """Receipt / event view — no text."""
+        """Receipt / event view, no text."""
         return {"status": self.status, "failure_code": self.failure_code, "method": self.method,
                 "chars": len(self.text), "page_count": self.page_count,
                 "pages_read": len(self.pages) if self.pages is not None else None,
@@ -216,7 +216,7 @@ def _finish(snap: Snapshot, started: float) -> Snapshot:
 
 
 def extract_text_file(blob: Path, sha: str, kind: str, limits: AttachmentLimits = LIMITS) -> Snapshot:
-    """TXT / Markdown. Encoding policy: UTF-8 only (a BOM is allowed) — the
+    """TXT / Markdown. Encoding policy: UTF-8 only (a BOM is allowed). The
     003A upload already refuses anything else; checked again here."""
     started = time.monotonic()
     snap = Snapshot(blob_sha=sha, version=version_for(kind), kind=kind, status=FAILED,
@@ -260,12 +260,12 @@ def _windows_job(pid: int, memory: int):
         finally:
             win32api.CloseHandle(handle)
         return job
-    except Exception:  # noqa: BLE001 — the timeout still applies
+    except Exception:  # noqa: BLE001. The timeout still applies
         return None
 
 
 def _posix_limits(memory: int):
-    def apply() -> None:  # pragma: no cover — POSIX only
+    def apply() -> None:  # pragma: no cover. POSIX only
         import resource
 
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))

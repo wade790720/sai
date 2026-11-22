@@ -1,4 +1,4 @@
-"""Model Router — Sai is not tied to any single model.
+"""Model Router: Sai is not tied to any single model.
 
 RUNTIME-001: Anthropic Messages + OpenAI Responses adapters via ModelRouter.
 """

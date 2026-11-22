@@ -16,7 +16,7 @@ _MULTI_BLANK = re.compile(r"\n{3,}")
 
 
 def normalize_text(raw: str) -> str:
-    """Normalize source text faithfully — no rewrite / summarize / translate."""
+    """Normalize source text faithfully, no rewrite / summarize / translate."""
     text = unicodedata.normalize("NFC", raw)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = text.replace("\u0000", "")

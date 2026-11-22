@@ -667,7 +667,7 @@ class _Run:
             response, attempts, stop, parsed = walk_json(
                 self.core.router, request, provider=provider["provider"], models=provider["models"],
                 task_type=PURPOSE, parse_fn=parse, before=before, charge=lambda: self._charge(tokens))
-        except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
+        except Exception as exc:  # noqa: BLE001. The request may or may not have reached the provider
             raise Stop(PARTIAL, f"request_outcome_unknown: step {step}: {type(exc).__name__}; not resent")
         text = getattr(response, "text", "") or ""
         model = getattr(response, "model", None)

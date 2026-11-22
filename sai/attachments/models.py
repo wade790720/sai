@@ -26,7 +26,7 @@ class AttachmentLimits:
     text_bytes: int = 2 * MB
     message_total_bytes: int = 40 * MB
     image_pixels: int = 40_000_000
-    #: The largest single upload of any type — the declared-length gate
+    #: The largest single upload of any type. The declared-length gate
     #: before a single byte is read.
     upload_bytes: int = 20 * MB
     upload_deadline_s: float = 60.0
@@ -46,7 +46,7 @@ class AttachmentLimits:
     pdf_workers: int = 2
     #: A snapshot outlives its blob this long, so a cognition job queued or
     #: retried after the blob expired still sees exactly what was read.
-    #: ponytail: bounded grace, not reference counting — 003E pins what Knowledge cites.
+    #: ponytail: bounded grace, not reference counting, 003E pins what Knowledge cites.
 
 
 LIMITS = AttachmentLimits()

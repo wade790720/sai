@@ -26,7 +26,7 @@ def load_knowledge_bundle(
 ) -> KnowledgeBundle:
     """Load a YAML knowledge bundle into typed models.
 
-    IDs are taken from the file as authored — this function does not mint random IDs.
+    IDs are taken from the file as authored. This function does not mint random IDs.
     """
     file_path = Path(path)
     if not file_path.exists():
@@ -56,7 +56,7 @@ def parse_knowledge_dict(
     """Parse an in-memory dict into KnowledgeBundle.
 
     Canonical bundles MUST include an explicit ``scope`` (K-002.3).
-    Missing scope is rejected — no silent default assignment.
+    Missing scope is rejected, no silent default assignment.
     """
     if "scope" not in data:
         raise KnowledgeLoadError(

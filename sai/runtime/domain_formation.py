@@ -1,4 +1,4 @@
-"""Domain Formation Service — WORLD-001B.
+"""Domain Formation Service: WORLD-001B.
 
 Turns WORLD-001A's DomainSignals into a conservative, user-specific
 DomainCandidate layer. Never a Galaxy, never auto-confirmed, never formed
@@ -6,28 +6,28 @@ from a single throwaway topic mention.
 
 FORMATION POLICY (deterministic, no fake scores):
 
-1. STRONG EXPLICIT — a USER_NAMED signal produced in the SAME turn as a
+1. STRONG EXPLICIT, a USER_NAMED signal produced in the SAME turn as a
    durable Self item (PROJECT/GOAL/INTEREST) may form a PROVISIONAL
    candidate immediately, from one observation.
-2. REPEATED INFERRED / MIXED — otherwise, a signal needs >= 2 distinct
+2. REPEATED INFERRED / MIXED, otherwise, a signal needs >= 2 distinct
    conversation-turn observations (DomainSignal.source_run_ids), OR one
    conversation observation plus separate durable Self/Knowledge support.
-3. SOURCE SUPPORT — when a conversation turn evaluates a signal that source
+3. SOURCE SUPPORT, when a conversation turn evaluates a signal that source
    growth also recorded, >= 2 distinct independence groups
-   (DomainSignal.independence_keys — KNOWLEDGE-TRUST-001 semantics: two
+   (DomainSignal.independence_keys, KNOWLEDGE-TRUST-001 semantics: two
    transcript variants of one video are ONE group), OR one independent source
    plus separate conversation/Self/Knowledge support, qualifies. Source growth
    itself never forms a region: regions come from the organize flow and from
    conversation formation.
-4. NO AUTO-CONFIRM — every formed candidate starts and stays CANDIDATE
+4. NO AUTO-CONFIRM. Every formed candidate starts and stays CANDIDATE
    (PROVISIONAL) until a human governs it (WORLD-001D).
-5. REJECTION IS PERMANENT — DomainCandidateStore.form_or_reinforce() refuses
+5. REJECTION IS PERMANENT, DomainCandidateStore.form_or_reinforce() refuses
    to write anything for a normalized label that already has a REJECTED row
    in this workspace. No re-propose seam exists in v0.1 (the ticket asks for
    one only "if the existing governance architecture supports a safe
-   semantic" — it does not yet, so none was invented).
+   semantic". It does not yet, so none was invented).
 
-CALL COST (WORLD-001B's own constraint — report this, do not hide it):
+CALL COST (WORLD-001B's own constraint, report this, do not hide it):
 this module makes ZERO additional model calls. Conversation-driven
 formation is a deterministic consumer of DomainSignalStore, itself already
 populated by WORLD-001A's existing single per-turn routing call. Source
@@ -71,7 +71,7 @@ from sai.vocabulary import REJECTED_STATUS
 
 #: PROJECT/GOAL/INTEREST are the categories the ticket names as "durable Self
 #: item" strong enough to license immediate formation (WORKING_CONTEXT and
-#: IDENTITY_OR_SELF_DESCRIPTION were already PROJECT/PROFILE per ADR-034 —
+#: IDENTITY_OR_SELF_DESCRIPTION were already PROJECT/PROFILE per ADR-034.
 #: PROFILE is deliberately excluded here, it is usually not domain-shaped).
 STRONG_SELF_CATEGORIES = frozenset({"PROJECT", "GOAL", "INTEREST"})
 
@@ -105,9 +105,9 @@ def regions_full(store: DomainCandidateStore, workspace_id: str, label: str) -> 
 class FormationResult:
     formed: list[DomainCandidate] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
-    #: WORLD-001C — placements written from the SAME evaluation pass.
+    #: WORLD-001C, placements written from the SAME evaluation pass.
     placements: list[DomainPlacement] = field(default_factory=list)
-    #: TRACK-A A4: set when the broad except fired — the pass did not complete.
+    #: TRACK-A A4: set when the broad except fired. The pass did not complete.
     error: Optional[str] = None
     #: LIB-GROWTH-DOMAIN-CAP-001: Concepts that matched no domain while the tree was full
     #: (conversation path). Source growth uses `candidates` instead.
@@ -146,7 +146,7 @@ class DomainFormationService:
         self.domain_signals = domain_signals
         self.domain_candidates = domain_candidates
         self.knowledge_candidates = knowledge_candidates
-        # WORLD-001C: None means "placement not wired in" — a no-op, same
+        # WORLD-001C: None means "placement not wired in", a no-op, same
         # optionality discipline as knowledge_candidates above.
         self.domain_placements = domain_placements
         self.enabled = enabled
@@ -165,12 +165,12 @@ class DomainFormationService:
         run_id: Optional[str] = None,
         knowledge_created: Optional[list[KnowledgeCandidate]] = None,
     ) -> FormationResult:
-        """Never raises — same failure containment as GrowthService/
+        """Never raises, same failure containment as GrowthService/
         PersonalWorldRouter. Called right after PersonalWorldRouter.route()
-        with THAT turn's outcome only — never a full history rescan.
+        with THAT turn's outcome only, never a full history rescan.
 
         `knowledge_created` (WORLD-001C) is this SAME turn's
-        GrowthOutcome.created — the shared-turn placement bridge (Path A):
+        GrowthOutcome.created, the shared-turn placement bridge (Path A):
         Knowledge grown and Domain support observed in the same run_id are
         each other's PRIMARY evidence, cheaper and more reliable than
         comparing labels across two separately-generated pieces of text
@@ -213,7 +213,7 @@ class DomainFormationService:
                         reason=f"Knowledge and Domain support both observed in conversation run {run_id}",
                     )
                 )
-        except Exception as exc:  # noqa: BLE001 — a chat turn must survive this
+        except Exception as exc:  # noqa: BLE001. A chat turn must survive this
             result.error = f"{type(exc).__name__}: {exc}"
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
@@ -268,7 +268,7 @@ class DomainFormationService:
                 )
                 result.skipped.append({"label": label, "reason": "growth_candidate"})
             self.shadow_place(outcome.created, result, run_id=run_id)
-        except Exception as exc:  # noqa: BLE001 — source activation must survive this
+        except Exception as exc:  # noqa: BLE001. Source activation must survive this
             result.error = f"{type(exc).__name__}: {exc}"
             result.skipped.append({"reason": f"formation error: {result.error}"})
         return result
@@ -300,7 +300,7 @@ class DomainFormationService:
         independence_keys: Optional[list[str]] = None,
     ) -> list[DomainPlacement]:
         """The many-to-many write: every concept created/strengthened this
-        turn/run x every domain touched this same turn/run. Idempotent —
+        turn/run x every domain touched this same turn/run. Idempotent,
         DomainPlacementStore dedupes by (knowledge_ref, domain_ref) and by
         observation_ref/independence_key within that pair, so replaying the
         same run_id (or the same set of independence keys) never duplicates
@@ -313,7 +313,7 @@ class DomainFormationService:
                 placement: Optional[DomainPlacement] = None
                 # Source-backed: one observation per distinct independence
                 # key (mirrors the DOMAIN's own independence_groups exactly)
-                # instead of one generic run-based observation — a run_id
+                # instead of one generic run-based observation. A run_id
                 # here is often synthetic/absent, but the independence keys
                 # are the real, meaningful distinct-observation identity.
                 for key in independence_keys or []:
@@ -354,7 +354,7 @@ class DomainFormationService:
     ) -> Optional[DomainCandidate]:
         explicit = signal.origin == SIGNAL_USER_NAMED
 
-        # Rule 1 — strong explicit: one observation is enough.
+        # Rule 1, strong explicit: one observation is enough.
         if explicit and strong_self_ref:
             return self._form(
                 signal,
@@ -431,7 +431,7 @@ class DomainFormationService:
         refs = list(dict.fromkeys(run_ids))
         if not refs and not independence_keys:
             # Rule 1's immediate path has no run_id/independence signal of its
-            # own to dedupe on — one synthetic, stable ref per signal is fine
+            # own to dedupe on, one synthetic, stable ref per signal is fine
             # since this only ever fires once (a second call for the same
             # signal.id is a no-op via _merge's own dedup).
             refs = [f"signal:{signal.id}"]
@@ -448,7 +448,7 @@ class DomainFormationService:
             candidate = self.domain_candidates.form_or_reinforce(
                 workspace_id=self.workspace_id, label=signal.label, observation=observation
             )
-            if candidate is None:  # a REJECTED row already owns this label — stop, never partially write
+            if candidate is None:  # a REJECTED row already owns this label, stop, never partially write
                 return None
         for key in independence_keys:
             observation = DomainObservation(
@@ -525,7 +525,7 @@ class DomainFormationService:
 
     def _matching_self_ref(self, label: str) -> Optional[str]:
         """Any active Self item (not only PROJECT/GOAL/INTEREST) counts as
-        the "separate durable Self support" leg of rule 2/3 — that bar is
+        the "separate durable Self support" leg of rule 2/3. That bar is
         deliberately lower than rule 1's immediate-formation gate, which
         stays restricted to STRONG_SELF_CATEGORIES in evaluate_turn."""
         label_tokens = tokenize(label)

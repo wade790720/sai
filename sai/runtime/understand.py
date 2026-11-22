@@ -838,7 +838,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: Optional[st
             return hit["text"]
         try:
             response, ms = _call(router, system, prompt, budget, provider, model)
-        except Exception as exc:  # noqa: BLE001 — a model problem is a failed part, not a crash
+        except Exception as exc:  # noqa: BLE001. A model problem is a failed part, not a crash
             calls.append({"phase": phase, "cached": False, "error": type(exc).__name__})
             return None
         if getattr(response, "status", "ok") != "ok" or (provider and getattr(response, "provider", provider) != provider):

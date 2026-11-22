@@ -2,7 +2,7 @@
 
 Execution status (final_status: ok|degraded|error) and History integrity
 (COMPLETE|INCOMPLETE|UNKNOWN) are separate dimensions. A run can finish
-`ok` while its history is durably incomplete — that distinction must
+`ok` while its history is durably incomplete. That distinction must
 survive a process restart, not just live inside the process that ran it.
 
 RuntimeEvent JSONL      = observable execution facts (what happened)
@@ -47,7 +47,7 @@ class HistoryIntegrityStatus(str, Enum):
 
 @dataclass
 class RunIntegrityRecord:
-    """Structural durability metadata only — never prompts, responses,
+    """Structural durability metadata only: never prompts, responses,
     Personal Context bodies, Knowledge excerpts, or secrets."""
 
     run_id: str
@@ -59,7 +59,7 @@ class RunIntegrityRecord:
     schema_version: str = "1"
     #: TRACK-A A8: False when the run completed but its answer never reached
     #: the conversation transcript (append_message raised). None = not a chat
-    #: turn / nothing known — the event history itself is still accounted for.
+    #: turn / nothing known. The event history itself is still accounted for.
     transcript_persisted: Optional[bool] = None
 
     def to_safe_dict(self) -> dict[str, Any]:
@@ -86,19 +86,19 @@ def _row_to_record(row: dict[str, Any]) -> Optional[RunIntegrityRecord]:
             schema_version=str(row.get("schema_version") or "1"),
             transcript_persisted=None if row.get("transcript_persisted") is None else bool(row["transcript_persisted"]),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
 class RunIntegrityStore:
     """Append-only JSONL store of RunIntegrityRecord, one per finalized run.
 
-    finalize() never raises — an otherwise-successful model response must
+    finalize() never raises. An otherwise-successful model response must
     not crash solely because integrity finalization failed. Instead, a
     failed durable write is tracked so is_durable() correctly reports that
     no trustworthy finalization evidence exists for that run (the record
     still lands in-memory for this process's own convenience, same
-    "in-memory always succeeds" convention as every other store here —
+    "in-memory always succeeds" convention as every other store here,
     but it is not treated as durable proof of anything).
     """
 
@@ -137,7 +137,7 @@ class RunIntegrityStore:
 
     def finalize(self, record: RunIntegrityRecord) -> bool:
         """Write the finalization record. Returns True only if durably
-        written — never raises."""
+        written, never raises."""
         with self._lock:
             self._records[record.run_id] = record
         if not self._persist:
@@ -150,7 +150,7 @@ class RunIntegrityStore:
             with self._lock:
                 self._failed_run_ids.discard(record.run_id)
             return True
-        except Exception:  # noqa: BLE001 — finalization must not crash the run
+        except Exception:  # noqa: BLE001. Finalization must not crash the run
             with self._lock:
                 self._write_error_count += 1
                 self._failed_run_ids.add(record.run_id)
@@ -187,7 +187,7 @@ class RunIntegrityStore:
 def _find_missing_sequence_ranges(
     sequences: list[int], *, expected_max_sequence: Optional[int] = None
 ) -> list[list[int]]:
-    """Sequences are always assigned 1..N contiguously — any gap in what's
+    """Sequences are always assigned 1..N contiguously, any gap in what's
     actually on disk (or a tail short of an expected max) is real loss."""
     present = sorted(set(sequences))
     if not present:
@@ -214,7 +214,7 @@ def derive_history_integrity(
     persistence_enabled: bool = True,
 ) -> dict[str, Any]:
     """Works identically whether `events`/`write_errors`/`integrity_record`
-    came from live in-process state or from a post-restart reload — same
+    came from live in-process state or from a post-restart reload, same
     philosophy as run_summary(): one derivation, two possible sources.
     """
     events_sorted = sorted(events, key=lambda e: e.sequence)
@@ -234,13 +234,13 @@ def derive_history_integrity(
         status = HistoryIntegrityStatus.INCOMPLETE
     elif not is_terminal:
         # Still in progress, or the run never reached a terminal event and no
-        # finalization evidence exists — completeness cannot be claimed yet.
+        # finalization evidence exists. Completeness cannot be claimed yet.
         status = HistoryIntegrityStatus.UNKNOWN
     elif write_errors > 0 or record_degraded:
         status = HistoryIntegrityStatus.INCOMPLETE
     elif integrity_record is None:
         # Legacy run (predates this feature) or finalization itself failed to
-        # persist durably — absence of evidence is not evidence of completeness.
+        # persist durably. Absence of evidence is not evidence of completeness.
         status = HistoryIntegrityStatus.UNKNOWN
     elif expected_count is not None and persisted_count != expected_count:
         status = HistoryIntegrityStatus.INCOMPLETE
@@ -248,8 +248,8 @@ def derive_history_integrity(
         status = HistoryIntegrityStatus.COMPLETE
 
     # AUDIT-CORR-001 F13: durability is not the same claim as logical
-    # completeness. With persistence disabled there are no write errors —
-    # nothing is written at all — so the old derivation happily reported
+    # completeness. With persistence disabled there are no write errors,
+    # nothing is written at all, so the old derivation happily reported
     # COMPLETE/durable for a run that would vanish on restart.
     if not persistence_enabled:
         status = HistoryIntegrityStatus.UNKNOWN
@@ -265,7 +265,7 @@ def derive_history_integrity(
         "missing_sequence_ranges": missing_ranges,
         # Not summed: live `write_errors` and the record's snapshotted count
         # describe the same underlying counter (the record is populated FROM
-        # it at finalization time) — summing would double-count in-process;
+        # it at finalization time), summing would double-count in-process;
         # taking the max correctly covers both the live and post-restart case.
         "write_errors": max(write_errors, record_write_errors),
         "finalized": integrity_record is not None,

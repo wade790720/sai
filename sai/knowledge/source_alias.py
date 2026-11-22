@@ -1,4 +1,4 @@
-"""Source aliases — LIVING-004R.2 (prototype).
+"""Source aliases: LIVING-004R.2 (prototype).
 
 A human may give a Source extra names ("蒼鷺調查" for "Heron Survey Field
 Notes") so that a person can find it again. Owner-approved contract:
@@ -6,13 +6,13 @@ Notes") so that a person can find it again. Owner-approved contract:
 - optional, HUMAN_SUPPLIED only, workspace-scoped, auditable;
 - non-evidence metadata: an alias is never cited, never part of a Source's
   id, content hash, authority/trust profile or citation entry;
-- nothing creates aliases on its own — no translation, no backfill.
+- nothing creates aliases on its own, no translation, no backfill.
 
 So aliases live in their own append-only JSONL, outside the Source record
 and the bundle/segment files (no field is added to `Source`; its
 `extra="forbid"` stays). Removal appends a row with `removed_at` set; the
 first row is kept, so history is the file itself. Latest row per alias_id
-is current — the same replay rule as every other append-only Sai store.
+is current, the same replay rule as every other append-only Sai store.
 
 sai.runtime.knowledge_retriever reads active aliases for relevance scoring
 only (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001): the question must contain every
@@ -117,7 +117,7 @@ def _text(value: Any, name: str, limit: int, *, alias_text: bool = False) -> str
 
 
 def _require_human(supplied_by: Any) -> None:
-    # Exact match: no case folding, no enum coercion — "human_supplied" or a
+    # Exact match: no case folding, no enum coercion, "human_supplied" or a
     # model origin label is a different supplier and is refused.
     if supplied_by != HUMAN_SUPPLIED:
         raise SourceAliasError(f"supplied_by must be {HUMAN_SUPPLIED!r}, got {supplied_by!r}")
@@ -138,7 +138,7 @@ def _row_to_alias(row: dict[str, Any]) -> Optional[SourceAlias]:
         )
         _require_human(alias.supplied_by)  # a hand-edited non-human row never loads
         return alias
-    except Exception:  # noqa: BLE001 — a bad row is skipped and counted, never fatal
+    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
         return None
 
 

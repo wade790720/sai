@@ -325,7 +325,7 @@ def start(store: ClaimStore, router: Any, route: tuple[Optional[str], Optional[s
     def work() -> None:
         try:
             _hold(item, store, router, route, shown, asked)
-        except Exception:  # noqa: BLE001 — the job reports the failure; the screen says so
+        except Exception:  # noqa: BLE001. The job reports the failure; the screen says so
             logging.getLogger(__name__).exception("claim check job failed")
 
     try:

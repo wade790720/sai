@@ -34,7 +34,7 @@ class ModelProvider(ABC):
     supports_images: bool = False
 
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
-        """Preferred entry — adapters may override for system/max_tokens mapping."""
+        """Preferred entry. Adapters may override for system/max_tokens mapping."""
         if request.images and not self.supports_images:
             # Never drop an image silently: the caller would believe it was seen.
             from sai.models.schema import ModelResponse, ProviderErrorCode

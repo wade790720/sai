@@ -6,7 +6,7 @@ per-turn nonce fence, the same knowledge_basis -> growth material resolver.
 What differs is only how the text was acquired and how it is located:
 
   * a PDF excerpt is one catalog entry PER PAGE, so a [n] citation names the
-    physical page whose extracted text was shown — never a guessed page;
+    physical page whose extracted text was shown, never a guessed page;
   * TXT / Markdown have no locator at all.
 
 Uploaded != read: only a READY snapshot contributes text or citations. A
@@ -35,12 +35,12 @@ class Excerpt:
     start: int
     end: int
     page: Optional[int] = None
-    #: RUNTIME-CHAT-003C: which body the span is in — "text" (a file, or an
+    #: RUNTIME-CHAT-003C: which body the span is in, "text" (a file, or an
     #: image's OCR "ocr") or "vision_description" (the model's interpretation).
     rep: str = "text"
 
 
-#: RUNTIME-CHAT-003C — an image's two MODEL_DERIVED representations.
+#: RUNTIME-CHAT-003C, an image's two MODEL_DERIVED representations.
 IMAGE_REPS = {
     "ocr": ("模型文字辨識", "text a vision model transcribed from the image — it can misread characters and numbers"),
     "vision_description": ("模型視覺解析", "the vision model's description of the image — an interpretation, "
@@ -60,7 +60,7 @@ class FileRead:
     attachment_id: str
     display_name: str
     kind: str
-    ref: str  # file:<blob sha256[:16]> — one source per byte content
+    ref: str  # file:<blob sha256[:16]>, one source per byte content
     status: str  # READ | UNREAD | IMAGE
     failure_code: Optional[str] = None
     snapshot: Optional[Snapshot] = None
@@ -216,7 +216,7 @@ def catalog_entries(reads: list[FileRead], start: int) -> list[dict[str, Any]]:
                 "snippet": text[group[0].start:group[0].end][:240].strip(),
                 "url": None, "provider": "Attachment", "source_kind": "ATTACHMENT",
                 # The file is the person's; an image's text/description is a
-                # model's reading of it (RUNTIME-CHAT-003C) — MODEL_DERIVED.
+                # model's reading of it (RUNTIME-CHAT-003C), MODEL_DERIVED.
                 "authority": (Authority.MODEL_DERIVED if image else Authority.USER_SUPPLIED).value,
                 "verification_state": VerificationState.UNVERIFIED.value,
                 "independence_key": r.ref,
@@ -323,8 +323,8 @@ def repoint_page_citations(
     Deterministic and conservative: only when the claim's figures (numbers of
     2+ characters) are NOT in the cited page's shown text, and ARE in exactly
     one other shown page of the same file, is the marker moved to that page.
-    Anything ambiguous — no figures, several candidate pages, figures nowhere —
-    is left as the model wrote it. Runs on the raw answer, before
+    Anything ambiguous, no figures, several candidate pages, figures nowhere.
+    Is left as the model wrote it. Runs on the raw answer, before
     finalize_citations, on both [S#] and bare [n] markers."""
     from sai.cognition.grounding import figures
 
@@ -367,7 +367,7 @@ def repoint_page_citations(
 
 def basis_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """knowledge_basis rows: enough for background growth to re-read the
-    shown text from the snapshot — no text, no path."""
+    shown text from the snapshot, no text, no path."""
     keep = ("title", "cite_id", "display_id", "attachment_id", "page", "snapshot_version", "text_hash",
             "spans", "authority", "source_kind", "read_status", "representation")
     return [{"object_id": None, "source_id": e["source_ref"], "type": "ATTACHMENT", "excerpt": e["snippet"],

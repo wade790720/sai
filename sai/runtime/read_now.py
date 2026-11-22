@@ -10,7 +10,7 @@ Boundaries this module holds, not the prompt:
     and neither is one that appears only in quoted or pasted text (R-001).
   * One hop: no crawling, no following links inside a page, no search.
   * Fetching goes through sai.connectors.web.fetch (public addresses only).
-  * A page that could not be read is FAILED with a stable code — the answer
+  * A page that could not be read is FAILED with a stable code. The answer
     has to say so; nothing is guessed from a URL or a title.
   * YouTube content counts as read ONLY with a transcript. Without one the
     source is METADATA_ONLY (official oEmbed title/channel) and says so.
@@ -212,7 +212,7 @@ class ReadSource:
     kind: str  # web | youtube
     status: str  # READ | METADATA_ONLY | FAILED
     host: str
-    #: provider:external_id — the same independence key an imported Source of
+    #: provider:external_id, the same independence key an imported Source of
     #: this page/video would carry, so a read and an import are ONE source.
     ref: Optional[str] = None
     final_url: Optional[str] = None
@@ -220,7 +220,7 @@ class ReadSource:
     site_name: Optional[str] = None
     channel: Optional[str] = None
     description: Optional[str] = None
-    text: str = ""  # prompt only — never in events or response metadata
+    text: str = ""  # prompt only, never in events or response metadata
     total_chars: int = 0
     truncated: bool = False
     failure_code: Optional[str] = None
@@ -376,7 +376,7 @@ class ReadNowStore:
                 log.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
     def text_for(self, content_hash: Optional[str]) -> Optional[str]:
-        """The text that was read, by content hash — or None if it has aged
+        """The text that was read, by content hash, or None if it has aged
         out of the bounded cache (then nothing can be grounded in it)."""
         if not content_hash:
             return None
@@ -437,7 +437,7 @@ class ReadNowStore:
 def cached_transcript(video_id: str) -> Optional[dict[str, Any]]:
     """A transcript the person already imported for this video (any variant),
     strongest authority first by the published AUTHORITY_TRUST_ORDER. Read
-    only — Read-Now never writes into the import cache, so a later
+    only. Read-Now never writes into the import cache, so a later
     `sai youtube import` still sees its own history."""
     from sai.connectors.cache import ConnectorCache
     from sai.connectors.youtube.transcript import (
@@ -513,14 +513,14 @@ class ReadNowService:
         """Never raises: every failure becomes a FAILED ReadSource.
 
         record_failures=False (LIVING-004C): a search lead that could not be
-        fetched leaves no trace — a Brave result URL is persisted only once Sai
+        fetched leaves no trace. A Brave result URL is persisted only once Sai
         has fetched the page itself."""
         import time
 
         started = time.monotonic()
         try:
             source = self._read(url)
-        except Exception as exc:  # noqa: BLE001 — a read failure must not fail the turn
+        except Exception as exc:  # noqa: BLE001. A read failure must not fail the turn
             source = ReadSource(url=redact_url(url), kind="web", status=FAILED, host=_host(url),
                                 failure_code="READ_ERROR", failure=type(exc).__name__)
         source.elapsed_ms = source.elapsed_ms or int((time.monotonic() - started) * 1000)
@@ -691,7 +691,7 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
     Each source carries a plain-language note, not a machine tag: a model
     that sees `status=METADATA_ONLY` tends to quote it back to the user, and
     one that is told only "title known" tends to fill in a length, a date
-    and a view count — so what is NOT known is listed as explicitly as what
+    and a view count, so what is NOT known is listed as explicitly as what
     is."""
     if not sources:
         return ""
@@ -766,7 +766,7 @@ def read_now_config() -> dict[str, Any]:
 
         cfg = load_yaml("config/sai.yaml") or {}
         return dict(cfg.get("read_now") or {})
-    except Exception:  # noqa: BLE001 — missing config means defaults
+    except Exception:  # noqa: BLE001. Missing config means defaults
         return {}
 
 

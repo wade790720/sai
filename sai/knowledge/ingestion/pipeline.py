@@ -213,7 +213,7 @@ def run_ingestion(
         [s.model_dump(mode="json") for s in segments],
     )
 
-    # Staged KnowledgeBundle: Source only — no Concept/Claim/Evidence fabrication
+    # Staged KnowledgeBundle: Source only, no Concept/Claim/Evidence fabrication
     notes = (
         f"K-003A staged intake. run_id={run_id}; "
         f"original_path={source_record.original_path}; "

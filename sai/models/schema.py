@@ -1,6 +1,6 @@
 """Provider-neutral model schemas (RUNTIME-001).
 
-Provider SDK payloads must NOT leak into Sai Core — adapters translate.
+Provider SDK payloads must NOT leak into Sai Core, adapters translate.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class ProviderErrorCode(str, Enum):
     BILLING_REQUIRED = "BILLING_REQUIRED"
     INVALID_REQUEST = "INVALID_REQUEST"
     # RUNTIME-CHAT-003C: images were sent to a route that cannot see them. Never
-    # a network call — refused before it (a text model may otherwise accept the
+    # a network call, refused before it (a text model may otherwise accept the
     # request and silently answer without the image; seen live on qwen-plus).
     VISION_UNSUPPORTED = "VISION_UNSUPPORTED"
 
@@ -66,7 +66,7 @@ TRANSIENT_ERRORS = {
     ProviderErrorCode.INVALID_REQUEST,
 }
 
-# Configuration / availability faults — fallback may preserve availability but MUST set degraded
+# Configuration / availability faults. Fallback may preserve availability but MUST set degraded
 CONFIGURATION_ERRORS = {
     ProviderErrorCode.NOT_CONFIGURED,
     ProviderErrorCode.AUTH_FAILED,
@@ -85,8 +85,8 @@ NO_FALLBACK_ERRORS = {
 
 
 # REALUSE-CORR-001: the output budget was a bare `or 512` inside SaiCore, and
-# the UI never sends one, so 512 tokens was the real ceiling on every answer —
-# a five-section reply stopped inside item one. Normalized here so one number
+# the UI never sends one, so 512 tokens was the real ceiling on every answer.
+# A five-section reply stopped inside item one. Normalized here so one number
 # governs every provider instead of a magic value per call site. Conservative
 # on purpose: comfortably inside the output limit of every model Sai routes to.
 DEFAULT_MAX_OUTPUT_TOKENS = 4096
@@ -108,7 +108,7 @@ def is_truncated_finish(finish_reason: Optional[str]) -> bool:
 @dataclass(frozen=True)
 class ImageInput:
     """A sanitized, bounded image for a vision-capable route (RUNTIME-CHAT-003C).
-    Bytes only travel inside the provider call — never into metadata, events,
+    Bytes only travel inside the provider call, never into metadata, events,
     logs or responses (repr hides them)."""
 
     mime: str
@@ -133,7 +133,7 @@ class ModelRequest:
 
 @dataclass
 class ModelResponse:
-    """Normalized provider response — never includes API keys."""
+    """Normalized provider response: never includes API keys."""
 
     text: str
     provider: str
@@ -155,7 +155,7 @@ class ModelResponse:
 
     def to_safe_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        # Defense in depth — scrub accidental secret leakage
+        # Defense in depth, scrub accidental secret leakage
         from sai.models.secrets import scrub_secrets
 
         return scrub_secrets(data)

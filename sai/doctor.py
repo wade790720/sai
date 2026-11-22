@@ -1,4 +1,4 @@
-"""Sai doctor — non-fatal environment checks."""
+"""Sai doctor: non-fatal environment checks."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def run_doctor() -> dict[str, Any]:
     git = shutil.which("git")
     checks.append(_check("Git", "ok" if git else "warn", git or "not found"))
 
-    # Hermes — out of scope for v0.1 (ignore / do not block)
+    # Hermes, out of scope for v0.1 (ignore / do not block)
     checks.append(
         _check("Hermes", "warn", "ignored for v0.1 - out of scope, not a blocker")
     )
@@ -139,7 +139,7 @@ def run_doctor() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         checks.append(_check("Local model endpoint", "warn", str(exc)))
 
-    # Env vars (presence only — never print values)
+    # Env vars (presence only, never print values)
     env_notes = []
     for key in ("SAI_ROOT", "SAI_LOCAL_BASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         env_notes.append(f"{key}={'set' if os.environ.get(key) else 'unset'}")

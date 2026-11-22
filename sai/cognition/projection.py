@@ -1,4 +1,4 @@
-"""Knowledge UI projection — nodes vs growth-event records.
+"""Knowledge UI projection: nodes vs growth-event records.
 
     Knowledge object  !=  Growth event  !=  Reinforcement record
 
@@ -11,18 +11,18 @@ LIVING-003-LIVE-002 adds one more distinction on top:
 
     Candidate lifecycle  !=  Universe membership
 
-Confirming a candidate is `set_status` on the SAME row (same id — see
+Confirming a candidate is `set_status` on the SAME row (same id, see
 `KnowledgeCandidateStore.set_status`, which `model_copy`s rather than
 creating a second record). Nothing here or in storage ever recreates the
 object, so "stable identity across confirm" falls out of the existing write
 path rather than needing new machinery. What this module adds is a name for
-the distinction a reader needs — `lifecycle_of()`.
+the distinction a reader needs, `lifecycle_of()`.
 
 A region is a Domain placement. `KnowledgeCandidate.galaxy_id` still parses
 so an old row loads, and this module does not read it.
 
 Storage and CognitivePlane stay untouched. This module is the boundary the
-Personal Universe UI, growth receipts, and inspector read through — the same
+Personal Universe UI, growth receipts, and inspector read through. The same
 discipline candidate_recall already applies by excluding REINFORCEMENT from
 RECALLABLE_KINDS.
 """
@@ -45,7 +45,7 @@ KNOWLEDGE_NODE_KINDS = frozenset(
 )
 
 #: Append-only change records about an existing Knowledge object. Visible in
-#: Recent Growth / inspector history — never as Emerging nodes.
+#: Recent Growth / inspector history, never as Emerging nodes.
 GROWTH_EVENT_RECORD_KINDS = frozenset({CandidateKind.REINFORCEMENT})
 
 _REF_PREFIXES = ("concept.", "relation.", "evidence.", "galaxy.", "cand_")
@@ -83,7 +83,7 @@ def is_knowledge_node(candidate: CandidateLike) -> bool:
 
     REINFORCEMENT is always a change-record. Evidence with stance CHALLENGES
     is likewise a change to an existing object (↘ challenged), not a second
-    Emerging node — matching strengthen/challenge projection symmetry.
+    Emerging node, matching strengthen/challenge projection symmetry.
     """
     kind = _kind_of(candidate)
     if kind is None or kind not in KNOWLEDGE_NODE_KINDS:
@@ -166,8 +166,8 @@ def display_title(candidate: CandidateLike) -> str:
     return raw_title
 
 
-#: What a person sees a Knowledge node's own lifecycle as. Two values only —
-#: this is display grouping (Emerging vs. Confirmed), not a new status
+#: What a person sees a Knowledge node's own lifecycle as. Two values only.
+#: This is display grouping (Emerging vs. Confirmed), not a new status
 #: vocabulary; the underlying `status` field is still the one source of truth.
 LIFECYCLE_PROVISIONAL = "PROVISIONAL"
 LIFECYCLE_CONFIRMED = "CONFIRMED"
@@ -187,9 +187,9 @@ def lifecycle_of(candidate: CandidateLike) -> str:
 
 
 def is_visible_universe_node(candidate: CandidateLike) -> bool:
-    """Knowledge-kind AND not rejected. `is_knowledge_node` stays kind-only —
+    """Knowledge-kind AND not rejected. `is_knowledge_node` stays kind-only,
     it also gates `governable`, and a rejected row is still the kind of thing
-    a person could look up by id — this is specifically the Universe-list
+    a person could look up by id. This is specifically the Universe-list
     visibility rule (rule 7: REJECTED never appears as a live node)."""
     return is_knowledge_node(candidate) and _status_of(candidate) != REJECTED_STATUS
 
@@ -298,7 +298,7 @@ def project_knowledge_node(
 ) -> dict[str, Any]:
     """Safe dict for the Universe / inspector: display title, lifecycle,
     and optional history. Confirming a candidate never recreates
-    this dict's `id` — `model_copy` in storage carries it forward, this just
+    this dict's `id`. `model_copy` in storage carries it forward, this just
     reads it back."""
     data = _as_dict(candidate)
     data["title"] = display_title(candidate)
@@ -312,7 +312,7 @@ def project_knowledge_node(
         data["recent_changes"] = summary
     # Governance belongs only to Knowledge nodes (never REINFORCEMENT).
     data["governable"] = is_knowledge_node(candidate)
-    # LIVING-004R / I4: read-time only — UNVERIFIED shows 「來源尚未核驗」.
+    # LIVING-004R / I4: read-time only. UNVERIFIED shows 「來源尚未核驗」.
     data["grounding"] = grounding_status(candidate)
     return data
 
@@ -321,7 +321,7 @@ def project_knowledge_nodes(
     candidates: list[CandidateLike],
 ) -> list[dict[str, Any]]:
     """The live Personal Universe list: Knowledge objects only, one node per
-    object, REJECTED excluded (rule 7 — a rejection is a decision, not
+    object, REJECTED excluded (rule 7. A rejection is a decision, not
     something that stays visible for reconsideration)."""
     nodes = [c for c in candidates if is_visible_universe_node(c)]
     return [

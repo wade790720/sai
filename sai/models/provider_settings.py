@@ -1,4 +1,4 @@
-"""Provider preferences — which model, whether the route is on (RUNTIME-SETTINGS-002).
+"""Provider preferences: which model, whether the route is on (RUNTIME-SETTINGS-002).
 
 Not secrets, so not `.env.local`: choosing `qwen-plus-latest` should not mean
 hand-editing the file that holds the keys. Stored in the gitignored
@@ -96,7 +96,7 @@ class ProviderSettingsStore:
                 self._first_run = dict(raw.get("first_run") or {})
                 self.file_workspace_id = str(raw.get("workspace_id") or DEFAULT_WORKSPACE_ID)
                 # RUNTIME-SETTINGS-GROQ-001: "llama4" became "groq". Only the
-                # on/off choice carries over — its model was the retired one.
+                # on/off choice carries over. Its model was the retired one.
                 old = self._data.pop("llama4", None)
                 if old and "groq" not in self._data and "enabled" in old:
                     self._data["groq"] = {"enabled": old["enabled"]}

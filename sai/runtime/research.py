@@ -1,4 +1,4 @@
-"""LIVING-004B — a bounded, user-started Research turn. No search.
+"""LIVING-004B: a bounded, user-started Research turn. No search.
 
 A ResearchRun is one chat turn that the person explicitly asked to be research
 (an instruction like 「幫我研究…」, or the one-shot UI Research switch). It
@@ -11,7 +11,7 @@ claim/evidence ledger, hard budgets, cancellation, and a durable record.
 
 Epistemic layers stay separate (LIVING-004B §11):
   quote_found     a verbatim quote exists in this run's material (check_support)
-  relation        SUPPORTS / CHALLENGES / CONTEXT / INSUFFICIENT — the model's
+  relation        SUPPORTS / CHALLENGES / CONTEXT / INSUFFICIENT, the model's
                   reading, always relation_origin = MODEL_DERIVED
   authority       the source's own authority, never raised here
 Aggregate claim statuses describe what source TEXT says, never truth:
@@ -21,7 +21,7 @@ Aggregate claim statuses describe what source TEXT says, never truth:
   CONTESTED                         quoted support AND quoted challenge
   INSUFFICIENT                      quotes exist but only as context
   QUOTE_MISMATCH                    a source was named but the quote is not in it
-  MODEL_INFERENCE                   no source at all — Sai's own reading
+  MODEL_INFERENCE                   no source at all. Sai's own reading
 There is no VERIFIED state.
 """
 
@@ -54,7 +54,7 @@ TERMINAL = frozenset({"COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED"
 #: Stops after which no further research stage may start.
 HARD_STOPS = frozenset({"CANCELLED", "TIME_BUDGET", "MODEL_CALL_LIMIT"})
 
-# LIVING-004B.1 — every code a person can see; the UI translates each one
+# LIVING-004B.1. Every code a person can see; the UI translates each one
 # (ui/src/locales/*/home.json research.*) and a test keeps both languages whole.
 STATES = ("CREATED", "PLANNING", "SEARCHING", "ACQUIRING", "ANALYZING", "SYNTHESIZING", *sorted(TERMINAL))
 STOP_REASONS = ("URL_LIMIT", "MODEL_CALL_LIMIT", "TIME_BUDGET", "CANCELLED", "SOURCE_FAILURE",
@@ -63,7 +63,7 @@ STOP_REASONS = ("URL_LIMIT", "MODEL_CALL_LIMIT", "TIME_BUDGET", "CANCELLED", "SO
 SEARCH_REFUSALS = ("SEARCH_DISABLED", "WORKSPACE_NOT_PERMITTED", "READING_DISABLED", "NOT_CONFIGURED",
                    "CONSENT_INVALID", "MONTHLY_BUDGET")
 SOURCE_STATES = ("ACQUIRED_CURRENT_RUN", "HISTORICAL_REFERENCE", "UNVERIFIED_LEGACY", "FAILED", "UNSUPPORTED")
-#: A recalled Candidate's own trust class — never current evidence. CONFIRMED is
+#: A recalled Candidate's own trust class, never current evidence. CONFIRMED is
 #: a separate governance fact (the person adopted it), not a trust class.
 TRUST_CLASSES = ("SOURCE_GROUNDED", "USER_STATEMENT", "MODEL_INFERENCE", "UNVERIFIED_LEGACY", "UNKNOWN")
 CLAIM_STATUSES = ("TEXTUALLY_SUPPORTED_MULTI_GROUP", "TEXTUALLY_SUPPORTED_SINGLE_SOURCE", "TEXTUALLY_CHALLENGED",
@@ -176,7 +176,7 @@ def _now() -> str:
 
 # -- trigger ----------------------------------------------------------------------
 
-# Quoted spans are what someone else said, not an instruction (「…」『…』“…” "…").
+# Quoted spans are what someone else said, not an instruction (「…」『…』"…" "…").
 _QUOTED = re.compile(r"「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"]*\"")
 # An instruction starts the message: 「(請/麻煩)幫我(深入)研究/查證/調查…」 or 「深入研究…」.
 # A bare 「研究」 ("研究模式是什麼") or a past tense ("我研究過") is not one.
@@ -246,7 +246,7 @@ def publisher_domain(url_or_host: str) -> str:
 
 def independence_group(entry: dict[str, Any]) -> str:
     """Same publisher / same artifact = one group. A different domain is not
-    assumed to be independent reporting — only not the same publisher."""
+    assumed to be independent reporting, only not the same publisher."""
     if entry.get("read_now"):
         if entry.get("source_kind") == "YOUTUBE":
             return f"youtube:{entry.get('channel') or entry.get('source_ref')}"
@@ -277,7 +277,7 @@ def candidate_trust(candidate: Any) -> str:
 
 class ResearchStore:
     """Append-only JSONL, one row per state change, last row per id wins
-    (the Candidate store's discipline). References and hashes only — never
+    (the Candidate store's discipline). References and hashes only, never
     source bodies (they live content-addressed in the Read-Now store)."""
 
     def __init__(self, *, persist: bool = False, persist_dir: Optional[Path] = None) -> None:
@@ -511,7 +511,7 @@ def _verdict_words(data: Any, n: int) -> Optional[list[str]]:
 
 
 def plan_queries(data: Optional[dict[str, Any]], limit: int) -> list[tuple[str, Any]]:
-    """The planner's proposed queries — transient: never stored in the run record."""
+    """The planner's proposed queries, transient: never stored in the run record."""
     out = []
     for item in (data or {}).get("search_queries") or []:
         if isinstance(item, dict) and isinstance(item.get("query"), str):
@@ -627,11 +627,11 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
 
     LIVING-004D keeps four operations apart and never merges them:
       quote_found           the quote occurs in this run's acquired text (check_support)
-      relation              what the model says the quote does — MODEL_DERIVED, and
+      relation              what the model says the quote does, MODEL_DERIVED, and
                             downgraded when the quote lacks a number the claim states
       independent_sources   publisher groups, with near-identical texts (copied or
                             syndicated reports) counted once
-      external_verification always NOT_PERFORMED — nothing here establishes truth
+      external_verification always NOT_PERFORMED, nothing here establishes truth
     """
     from sai.cognition.grounding import check_support
 
@@ -655,7 +655,7 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
         else:
             material, why = check_support(claim, cite, quote, materials)
             # check_support also rejects a quote that lacks the claim's figures;
-            # the quote still EXISTS — that is a support question, handled below.
+            # the quote still EXISTS. That is a support question, handled below.
             found = material is not None or str(why or "").startswith("figures not in the quote")
             why = None if found else why
         relation, downgrade = model_relation, None
@@ -803,7 +803,7 @@ def ledger_block(claims: list[dict[str, Any]], failures: list[dict[str, Any]], l
 
 
 def limitation_footer(run: dict[str, Any], zh: bool, *, include_stop: bool = True) -> str:
-    """What the answer could not use, in the answer's language — no raw codes."""
+    """What the answer could not use, in the answer's language, no raw codes."""
     failed = [s for s in run.get("sources") or [] if s.get("state") in ("FAILED", "UNSUPPORTED")]
     lines = []
     for s in failed:
@@ -906,7 +906,7 @@ class ResearchCoordinator:
     """Drives one ResearchRun inside SaiCore.handle(). Cancellation is
     cooperative (checked before every stage and call). The deadline is hard:
     nothing starts after it, and a fetch or model call that outlives it is
-    abandoned — the turn stops waiting and discards its result, though the
+    abandoned, the turn stops waiting and discards its result, though the
     provider or site may still finish on its own."""
 
     def __init__(self, store: ResearchStore, run: dict[str, Any], *, router: Any, provider_hint: Optional[str],
@@ -962,7 +962,7 @@ class ResearchCoordinator:
         def work() -> None:
             try:
                 box["value"] = fn()
-            except BaseException as exc:  # noqa: BLE001 — re-raised in the caller
+            except BaseException as exc:  # noqa: BLE001. Re-raised in the caller
                 box["error"] = exc
             finally:
                 done.set()

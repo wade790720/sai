@@ -102,7 +102,7 @@ def main() -> None:
             ready.update(embedder=embedder, reranker=reranker, device=device,
                          dim=int(embedder.get_embedding_dimension()))
             print(f"models ready on {device} in {time.perf_counter() - started:.1f}s", flush=True)
-        except BaseException:  # noqa: BLE001 — nothing can serve; a runtime that needs it starts it again
+        except BaseException:  # noqa: BLE001. Nothing can serve; a runtime that needs it starts it again
             traceback.print_exc()
             os._exit(1)
 

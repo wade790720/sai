@@ -1,4 +1,4 @@
-"""World State schema — formal interface between Perception and Router."""
+"""World State schema: formal interface between Perception and Router."""
 
 from __future__ import annotations
 

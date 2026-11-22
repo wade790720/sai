@@ -1,4 +1,4 @@
-"""Domain Placement — WORLD-001C.
+"""Domain Placement: WORLD-001C.
 
 The many-to-many bridge between Knowledge and Domain Candidates. One
 Knowledge object may relate to zero, one, or several Domains; a placement
@@ -47,7 +47,7 @@ def new_placement_id() -> str:
 @dataclass
 class PlacementObservation:
     support_kind: SupportKind
-    #: A distinct identity for this observation — a run_id, most commonly.
+    #: A distinct identity for this observation, a run_id, most commonly.
     observation_ref: str
     reason: str = ""
     explicit: bool = False
@@ -60,7 +60,7 @@ class DomainPlacement:
     workspace_id: str = DEFAULT_WORKSPACE_ID
     knowledge_ref: str = ""
     domain_ref: str = ""
-    #: CANDIDATE(=PROVISIONAL)/CONFIRMED/REJECTED — WORLD-001D governs
+    #: CANDIDATE(=PROVISIONAL)/CONFIRMED/REJECTED, WORLD-001D governs
     #: transitions; nothing in this ticket ever writes CONFIRMED.
     lifecycle: str = CANDIDATE_STATUS
     created_at: str = field(default_factory=_utcnow)
@@ -108,7 +108,7 @@ def _row_to_placement(row: dict[str, Any]) -> Optional[DomainPlacement]:
             origin_mix=dict(row.get("origin_mix") or {}),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
@@ -119,7 +119,7 @@ _SUPPORT_FIELDS = ("support_refs", "observation_refs", "independence_groups", "e
 
 class DomainPlacementStore:
     """Append-only JSONL. Identity = (workspace_id, knowledge_ref, domain_ref)
-    — stable, idempotent, many rows possible over time but exactly one
+    stable, idempotent, many rows possible over time but exactly one
     CURRENT row per tuple (latest wins, same "last write wins" replay as
     every other sai.runtime store)."""
 
@@ -224,15 +224,15 @@ class DomainPlacementStore:
     ) -> DomainPlacement:
         """The AUTOMATIC write path (DomainFormationService only). Same
         (workspace, knowledge_ref, domain_ref) tuple always resolves to the
-        SAME row — repeated processing of one shared turn/run reinforces
+        SAME row, repeated processing of one shared turn/run reinforces
         observation history, never duplicates the edge.
 
         A REJECTED row (WORLD-001D: a human explicitly detached this
-        placement) is returned UNCHANGED — never silently reinforced or
+        placement) is returned UNCHANGED, never silently reinforced or
         revived back to active. That would let ordinary conversation undo a
         human's explicit correction; only `attach()` (the explicit human
         governance path) may revive a detached placement. A Domain's or
-        Knowledge's OWN rejection is not checked here at all — that hides a
+        Knowledge's OWN rejection is not checked here at all, that hides a
         placement at READ time in the graph projection based on the CURRENT
         lifecycle of its two endpoints (see world_graph.py), never a
         write-time cascade, so a rejected Domain's placement rows stay
@@ -244,7 +244,7 @@ class DomainPlacementStore:
             if existing is not None:
                 merged = self._merge(existing, observation)
                 if all(getattr(merged, f) == getattr(existing, f) for f in _SUPPORT_FIELDS):
-                    return existing  # TRACK-A A5: nothing new to support it — no row, no count change
+                    return existing  # TRACK-A A5: nothing new to support it, no row, no count change
                 return self._append_and_index(merged)
             return self._append_and_index(self._merge(
                 DomainPlacement(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref), observation
@@ -253,10 +253,10 @@ class DomainPlacementStore:
     def attach(
         self, *, workspace_id: str, knowledge_ref: str, domain_ref: str, by: str = "user", reason: str = ""
     ) -> DomainPlacement:
-        """WORLD-001D. The EXPLICIT human governance path — the only way a
+        """WORLD-001D. The EXPLICIT human governance path, the only way a
         previously-detached (REJECTED-lifecycle) placement can become active
         again. Always explicit-user provenance, always ends CANDIDATE
-        (PROVISIONAL — this ticket never auto-confirms a placement either)."""
+        (PROVISIONAL, this ticket never auto-confirms a placement either)."""
         with self._write:  # Track A R7: one write lock with reset/restore
             existing = self._find(workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref)
             observation = PlacementObservation(
@@ -269,14 +269,14 @@ class DomainPlacementStore:
                 workspace_id=workspace_id, knowledge_ref=knowledge_ref, domain_ref=domain_ref
             )
             merged = self._merge(base, observation)
-            # A revived placement is explicitly reactivated — CANDIDATE, not
+            # A revived placement is explicitly reactivated, CANDIDATE, not
             # whatever REJECTED state it was frozen in.
             return self._append_and_index(replace(merged, lifecycle=CANDIDATE_STATUS))
 
     def detach(self, placement_id: str, *, by: str = "user", reason: str = "") -> Optional[DomainPlacement]:
         """WORLD-001D. Removes a placement from the active graph projection
         without deleting the Knowledge or Domain, and without erasing the
-        row's own observation history — same REJECTED-lifecycle,
+        row's own observation history, same REJECTED-lifecycle,
         read-time-only-hiding discipline DomainCandidate/Knowledge already
         use elsewhere in this codebase."""
         with self._write:  # Track A R7: one write lock with reset/restore

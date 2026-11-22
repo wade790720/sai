@@ -9,7 +9,7 @@ WHY A FILE AT ALL
 -----------------
 The K-003A pipeline reads from a path, and LIVING-001 refused to have
 `SourceEnvelope.to_ingestion_request()` write a temp file behind the caller's
-back. So the connector writes it — deterministically, by external id, where a
+back. So the connector writes it, deterministically, by external id, where a
 person can open it and see exactly what Sai read.
 
 WHY A SIDECAR RATHER THAN THE PIPELINE'S MANIFESTS
@@ -18,7 +18,7 @@ Re-import detection could scan K-003's staging artifacts for the envelope
 metadata. It would also couple this to a file shape K-003 is free to change,
 and the failure mode of that coupling is silent: every import quietly starts
 looking like a first import again. Losing a sidecar is harmless by
-comparison — it costs the "unchanged" answer, and lineage still lives in the
+comparison. It costs the "unchanged" answer, and lineage still lives in the
 envelope's external_id.
 
 ONE SOURCE, SEVERAL TRANSCRIPTS (LIVING-002C-LIVE-004)
@@ -27,14 +27,14 @@ A Notion page has one text. A YouTube video does not: the same interview can
 have a transcript the person typed, one from YouTube's panel, and one a model
 wrote down, and all three are legitimate artifacts of the same source. Keying
 the cache on the external id alone meant the newest import silently destroyed
-the previous one — a model-derived transcript overwriting a human-supplied
+the previous one, a model-derived transcript overwriting a human-supplied
 file, with no way to see what had been there.
 
 So an item may have VARIANTS. The external id still identifies the source and
 the lineage; the variant identifies which transcript, and the content hash in
 the filename identifies which version of it:
 
-    youtube/<video_id>/<variant>.<hash>.md     the artifact — immutable
+    youtube/<video_id>/<variant>.<hash>.md     the artifact, immutable
     youtube/<video_id>/<variant>.import.json   the latest import of that variant
 
 Callers with only one text per item (Notion, NotebookLM) pass no variant and
@@ -64,7 +64,7 @@ def variant_key(*parts: Optional[str]) -> str:
     """Build a variant name from the things that make a transcript distinct.
 
     Typically (method, model). The hash is NOT part of this: the variant is a
-    lineage — "the Gemini 3.8 transcript of this video" — and its successive
+    lineage, "the Gemini 3.8 transcript of this video", and its successive
     versions are separate artifacts within it.
     """
     pieces = [_safe(p) for p in parts if p and str(p).strip()]
@@ -125,7 +125,7 @@ class ConnectorCache:
 
         Newlines are pinned rather than left to the platform so the same
         source produces the same bytes everywhere. A file whose bytes depend
-        on which machine wrote it cannot be compared or hashed later — and
+        on which machine wrote it cannot be compared or hashed later, and
         the mojibake reported against the Notion connector turned out to be a
         console reading UTF-8 as ANSI, which is exactly why this contract is
         stated instead of assumed.
@@ -139,7 +139,7 @@ class ConnectorCache:
             try:
                 if path.read_text(encoding="utf-8") == body:
                     return path
-            except OSError:  # noqa: BLE001 — unreadable means rewrite it
+            except OSError:  # noqa: BLE001. Unreadable means rewrite it
                 pass
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8", newline="\n")
@@ -192,7 +192,7 @@ def _read_json(path: Path) -> Optional[dict[str, Any]]:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001 — a corrupt sidecar is not an import failure
+    except Exception:  # noqa: BLE001. A corrupt sidecar is not an import failure
         return None
     return data if isinstance(data, dict) else None
 

@@ -126,7 +126,7 @@ class OpenAICompatibleProvider(ModelProvider):
         system = kwargs.get("system")
         messages: list[dict[str, Any]] = []
         if system:
-            # A real system role — never folded into the user turn, which
+            # A real system role, never folded into the user turn, which
             # changes how every one of these models weights the instruction.
             messages.append({"role": "system", "content": str(system)})
         images = kwargs.get("images") or []

@@ -1,4 +1,4 @@
-"""Learning Engine — observation → evaluation stats (no model fine-tuning)."""
+"""Learning Engine: observation → evaluation stats (no model fine-tuning)."""
 
 from __future__ import annotations
 

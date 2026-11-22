@@ -99,7 +99,7 @@ class RuntimeEventStore:
                 "recent_buffer": len(self._recent),
                 "runs_indexed": len(self._by_run),
                 "write_errors": errors,
-                # True only once a durable write has actually failed — distinct
+                # True only once a durable write has actually failed, distinct
                 # from `persistent` (which only means "durability was requested").
                 "history_persistence_degraded": errors > 0,
                 **self._load_stats,
@@ -117,7 +117,7 @@ class RuntimeEventStore:
 
     def _dir(self) -> Path:
         # FOUNDATION-CORR-001: an explicit persist_dir was previously returned
-        # without ensuring it exists — if the caller's directory (or a parent
+        # without ensuring it exists, if the caller's directory (or a parent
         # of it) didn't already exist, every write failed with FileNotFoundError
         # and was silently swallowed, exactly the "looks like success" bug this
         # task exists to close. Always ensure the directory exists.
@@ -143,7 +143,7 @@ class RuntimeEventStore:
             line = json.dumps(event.to_safe_dict(), ensure_ascii=False, default=str)
             append_jsonl_line(path, line)
         except Exception:  # noqa: BLE001
-            # A run must not crash because history couldn't be written — but
+            # A run must not crash because history couldn't be written, but
             # unlike PersonalContext/MemoryRecord (explicit user CRUD), this is
             # never silently swallowed: it becomes an observable, sticky
             # degradation flag surfaced in stats()/safe_status() instead.
@@ -237,11 +237,11 @@ class RuntimeEventPublisher:
         )
         self.store.append(event)
         if et in TERMINAL_EVENT_TYPES:
-            # Finalize AFTER the run's event sequence is complete — the record
+            # Finalize AFTER the run's event sequence is complete. The record
             # captures how many events were assigned (not how many landed on
             # disk), so it's meaningful evidence even if some writes failed.
             self._finalize_run_integrity(run_id)
-        # Canonical bus publication — one architecture, not a second bus
+        # Canonical bus publication, one architecture, not a second bus
         self.bus.publish(EventType.RUNTIME_EVENT, event.to_safe_dict())
         with self._lock:
             listeners = list(self._listeners)
@@ -263,7 +263,7 @@ class RuntimeEventPublisher:
             persistence_write_errors=write_errors,
             persistence_degraded=write_errors > 0,
         )
-        self.integrity_store.finalize(record)  # never raises — a failed
+        self.integrity_store.finalize(record)  # never raises. A failed
         # finalization must not crash an otherwise-successful response.
 
     def get_events_for_run(self, run_id: str) -> list[RuntimeEvent]:
@@ -273,25 +273,25 @@ class RuntimeEventPublisher:
         return self.store.recent(limit)
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Compact, safe summaries for recent runs — no full event payloads."""
+        """Compact, safe summaries for recent runs, no full event payloads."""
         return [self.run_summary(rid) for rid in self.store.list_run_ids(limit)]
 
     def history_integrity(self, run_id: str) -> dict[str, Any]:
-        """COMPLETE | INCOMPLETE | UNKNOWN — works identically live or
+        """COMPLETE | INCOMPLETE | UNKNOWN. Works identically live or
         post-restart (FOUNDATION-CORR-002 §1/§5)."""
         events = self.get_events_for_run(run_id)
         write_errors = self.store.write_errors_for_run(run_id)
         record = self.integrity_store.get(run_id)
         if record is not None and not self.integrity_store.is_durable(run_id):
             # A record that failed its own durable write is not trustworthy
-            # finalization evidence — treat exactly as if none existed.
+            # finalization evidence, treat exactly as if none existed.
             record = None
         return derive_history_integrity(
             events=events,
             write_errors=write_errors,
             integrity_record=record,
             # A run can only be durable if BOTH the event log and the
-            # integrity record are actually being persisted — the integrity
+            # integrity record are actually being persisted. The integrity
             # record is the finalization evidence completeness relies on.
             persistence_enabled=bool(
                 self.store.stats().get("persistent")
@@ -300,13 +300,13 @@ class RuntimeEventPublisher:
         )
 
     def run_history_is_trustworthy(self, run_id: str) -> bool:
-        """Learning safety seam for future MVP-004 — True only when history
+        """Learning safety seam for future MVP-004. True only when history
         is durably COMPLETE. Do not learn from a run whose history may be
         missing pieces."""
         return self.history_integrity(run_id)["status"] == HistoryIntegrityStatus.COMPLETE.value
 
     def integrity_summary(self) -> dict[str, Any]:
-        """Small aggregate for /v1/status — detailed integrity belongs in
+        """Small aggregate for /v1/status, detailed integrity belongs in
         run_summary(), not here."""
         incomplete = 0
         unknown = 0
@@ -349,7 +349,7 @@ class RuntimeEventPublisher:
         )
 
     def run_summary(self, run_id: str) -> dict[str, Any]:
-        """Safe summary for future SELF-001 — no console-log scraping needed.
+        """Safe summary for future SELF-001, no console-log scraping needed.
 
         Works identically for in-memory and reloaded (post-restart) runs,
         since it only reads from get_events_for_run(). Fields absent from
@@ -382,12 +382,12 @@ class RuntimeEventPublisher:
         if events:
             last = events[-1]
             if last.event_type == RuntimeEventType.CORE_RUN_FAILED.value:
-                # Failure is terminal on its own — no CORE_RUN_COMPLETED follows it.
+                # Failure is terminal on its own, no CORE_RUN_COMPLETED follows it.
                 completed_at = last.timestamp
                 final_status = "error"
             elif last.event_type == RuntimeEventType.CORE_RUN_COMPLETED.value:
                 # Always the true last event for non-error runs; its own status
-                # field (set in core.py) already distinguishes ok vs degraded —
+                # field (set in core.py) already distinguishes ok vs degraded,
                 # CORE_RUN_DEGRADED fires *before* this, not instead of it.
                 completed_at = last.timestamp
                 final_status = last.status or "ok"
@@ -462,7 +462,7 @@ class RuntimeEventPublisher:
                 "event_count": len(events),
                 "history_integrity": integrity,
                 # An empty provenance list is NOT authoritative absence when
-                # history is incomplete — it may simply be the piece that was
+                # history is incomplete. It may simply be the piece that was
                 # lost. Never silently represent [] as "nothing was used."
                 "provenance_complete": integrity["status"] == HistoryIntegrityStatus.COMPLETE.value,
             }
@@ -479,7 +479,7 @@ def entity_is_active(
     window = events[-lookback:]
     if not window:
         return False
-    # Terminal run events mean the turn is over — no live activity
+    # Terminal run events mean the turn is over, no live activity
     if window[-1].event_type in {
         RuntimeEventType.CORE_RUN_COMPLETED.value,
         RuntimeEventType.CORE_RUN_FAILED.value,

@@ -6,7 +6,7 @@ MemoryRecord (this module)              = what Sai chose to preserve as
 They are stored separately and must not be conflated. This module only
 establishes the typed schema + an append/read JSONL store. It does NOT
 auto-create records from runs (that is MVP-004) and does NOT persist
-ConversationSession turns (that stays bounded in-memory — see
+ConversationSession turns (that stays bounded in-memory, see
 sai/runtime/session.py).
 """
 
@@ -47,7 +47,7 @@ class MemoryRecord:
     id: str = field(default_factory=new_memory_id)
     kind: str = MemoryRecordKind.CASE.value
     created_at: str = field(default_factory=_utcnow)
-    # MVP-004 §12: learning must be workspace-safe — a CASE/PATTERN/PROCEDURE
+    # MVP-004 §12: learning must be workspace-safe. A CASE/PATTERN/PROCEDURE
     # from one Workspace must never participate in another's retrieval or
     # pattern grouping. First-class field (not metadata-only) so every call
     # site is forced to reason about it, same discipline as PersonalContextItem.
@@ -80,7 +80,7 @@ def _row_to_record(row: dict[str, Any]) -> Optional[MemoryRecord]:
             metadata=dict(row.get("metadata") or {}),
             status=str(row.get("status") or "active"),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
@@ -88,7 +88,7 @@ class MemoryStore:
     """Append-oriented, JSONL-backed MemoryRecord store. No DB, no history rewrite.
 
     Corrections/updates should be modeled as a new record whose metadata
-    references the superseded id — never mutate a previously written line.
+    references the superseded id, never mutate a previously written line.
     """
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
@@ -123,7 +123,7 @@ class MemoryStore:
                     continue
                 if rec.id not in self._by_id:
                     self._order.append(rec.id)
-                self._by_id[rec.id] = rec  # last write for an id wins (no silent mutation of file — see append())
+                self._by_id[rec.id] = rec  # last write for an id wins (no silent mutation of file, see append())
             self._load_stats = {
                 "total_lines": stats["total_lines"],
                 "valid_lines": stats["valid_lines"],
@@ -172,7 +172,7 @@ class MemoryStore:
 
     def update_status(self, record_id: str, new_status: str) -> MemoryRecord:
         """Status transition = a new row for the same id (last write wins on
-        replay) — never rewrites a previous line, same discipline as
+        replay), never rewrites a previous line, same discipline as
         PersonalContextStore.update_supersede()."""
         old = self.get(record_id)
         if old is None:

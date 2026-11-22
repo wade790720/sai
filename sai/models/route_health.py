@@ -6,7 +6,7 @@ answering fine. A provider-level cooldown would have switched off the one
 model that worked.
 
 Persisted when given a path (the live runtime: data/settings/route_health.json):
-the Settings model picker shows what each model last did — a free quota the
+the Settings model picker shows what each model last did. A free quota the
 console calls "Exhausted" is invisible to Sai until a call meets it, and
 forgetting it on every restart would make the picker lie
 (RUNTIME-SETTINGS-MODELS-002). Tests and throwaway routers stay in memory.
@@ -223,7 +223,7 @@ class RouteHealth:
         return None
 
     def clear(self, provider: Optional[str] = None, model: Optional[str] = None) -> None:
-        """Lift cooldowns — one route, one provider, or all. History stays, so
+        """Lift cooldowns, one route, one provider, or all. History stays, so
         the page can still say what went wrong last time."""
         with self._lock:
             for (p, m), s in self._routes.items():

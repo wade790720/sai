@@ -1,4 +1,4 @@
-"""Marketing Universe — thin placeholder."""
+"""Marketing Universe: thin placeholder."""
 
 from __future__ import annotations
 

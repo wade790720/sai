@@ -4,7 +4,7 @@ A hardcoded `known_models` list goes stale the day a provider retires a
 model (live: Groq dropped Llama 4 Scout, and the picker kept offering it).
 The picker now asks the provider's own `/models` with the configured key,
 keeps only chat models, caches the answer briefly, and falls back to the
-config list — saying which one it is showing.
+config list, saying which one it is showing.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import httpx
 CACHE_S = 600.0
 
 #: Not chat models: speech, TTS, safety classifiers, embeddings, images.
-#: ponytail: id heuristic — providers expose no uniform "chat" flag.
+#: ponytail: id heuristic, providers expose no uniform "chat" flag.
 _NOT_CHAT = re.compile(
     r"whisper|tts|orpheus|playai|prompt-guard|safeguard|llama-guard|embed|moderation|rerank|"
     r"dall-e|gpt-image|image|wanx|audio|transcribe|realtime|search-preview",

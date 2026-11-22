@@ -924,7 +924,7 @@ class LibraryJobs:
                 router, request, provider=provider, models=models, task_type=PURPOSE,
                 parse_fn=parse, before=before, charge=charge,
             )
-        except Exception as exc:  # noqa: BLE001 — the request may or may not have reached the provider
+        except Exception as exc:  # noqa: BLE001. The request may or may not have reached the provider
             job = self._save(job, batches=self._ambiguous(job, i))
             return job, self._save(job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
         seen = {"calls": calls[0], "seconds": round(time.perf_counter() - clock, 1), "attempts": attempts,
@@ -1014,7 +1014,7 @@ class LibraryJobs:
             for job in reversed(pending):
                 try:
                     self.process(job["id"])
-                except Exception:  # noqa: BLE001 — one bad job must not stop the others
+                except Exception:  # noqa: BLE001. One bad job must not stop the others
                     logging.getLogger(__name__).exception("library job %s failed", job["id"])
                     current = self.get(job["id"])
                     if current and current["state"] == RUNNING:

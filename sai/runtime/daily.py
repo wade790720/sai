@@ -1,4 +1,4 @@
-"""Daily Sync — SAI-V4-PRODUCTION-M4 (ADR-065, SPEC `daily_sync`).
+"""Daily Sync: SAI-V4-PRODUCTION-M4 (ADR-065, SPEC `daily_sync`).
 
 A day's plan helps the person act on what they already know: every item
 points at one of their PROJECT items or highlights. The evening review is one
@@ -225,7 +225,7 @@ def _row_to(cls: Any, check: Callable[[Any], bool], row: dict[str, Any]) -> Any:
                 and _valid_date(rec.date) and _int(rec.revision) and check(rec)):
             return None
         return rec
-    except Exception:  # noqa: BLE001 — a bad row is skipped and counted, never fatal
+    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
         return None
 
 

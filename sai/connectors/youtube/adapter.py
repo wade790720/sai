@@ -1,4 +1,4 @@
-"""YouTubeAdapter — a video's transcript becomes a Source, then staged Knowledge.
+"""YouTubeAdapter: a video's transcript becomes a Source, then staged Knowledge.
 
     video id + transcript ──► YouTubeAdapter ──► SourceEnvelope ──► IngestionRequest
                                                                           │
@@ -12,7 +12,7 @@ activation stays manual, and importing a video proposes no Concept at all.
 
 WHAT A YOUTUBE SOURCE CONTAINS
 ------------------------------
-What was said, not what it meant. No summarization at connector time — a
+What was said, not what it meant. No summarization at connector time. A
 summary is an interpretation, and once it is stored as the Source there is
 nothing left to check it against. Sai may quote this text exactly because the
 text is exactly what the transcript said.
@@ -51,7 +51,7 @@ def _run_id(content_hash: str, variant: str) -> str:
     """A staging run id that identifies THIS import.
 
     K-003 derives its own id from a timestamp plus the content hash, which is
-    right until two variants of one video hold identical text — two models
+    right until two variants of one video hold identical text, two models
     agreeing, or a person's file matching what a model produced. Those are
     different artifacts and must stage separately, so the variant is folded
     in. The timestamp stays, so re-staging after a lost ledger does not
@@ -67,7 +67,7 @@ def transcript_variant(result: TranscriptResult) -> str:
 
     A video can legitimately have several: one the person typed, one from
     YouTube's panel, one a model wrote down. They are different artifacts of
-    the same source, so they are named apart — by how the text was acquired
+    the same source, so they are named apart, by how the text was acquired
     and, when a model produced it, by which model. The content hash is not
     part of this: the variant is the lineage, and its successive versions are
     artifacts within it.
@@ -161,7 +161,7 @@ class YouTubeAdapter:
         `transcript_method` says how the words were obtained; and
         `transcript_authority` says who vouches for them. All three are
         separate because collapsing any two lets one borrow the credibility of
-        another — an officially-titled video does not make its transcript
+        another. An officially-titled video does not make its transcript
         verified, and supplying a file does not either.
         """
         return SourceEnvelope(
@@ -173,7 +173,7 @@ class YouTubeAdapter:
             title=metadata.display_title(),
             source_kind=SourceKind.TRANSCRIPT,
             # An H1 gives the segmenter its first cut and makes the cached
-            # file identify itself — the Notion path has always done this.
+            # file identify itself. The Notion path has always done this.
             content=f"# {metadata.display_title()}\n\n{transcript.text}",
             uri=canonical_url(metadata.video_id),
             authors=[metadata.channel_name] if metadata.channel_name else [],
@@ -202,7 +202,7 @@ class YouTubeAdapter:
         collection_id: Optional[str] = None,
         claimed_origin: Optional[str] = None,
     ) -> YouTubeImportResult:
-        """One video, end to end. Stops at STAGING — never activates.
+        """One video, end to end. Stops at STAGING, never activates.
 
         A transcript source is required. There is no official way to download
         captions for an arbitrary public video, so silently importing a video
@@ -221,12 +221,12 @@ class YouTubeAdapter:
         result = provider.fetch(video_id)
         metadata = self.client.metadata(video_id)
 
-        # Completeness can only be measured against a known duration — and a
+        # Completeness can only be measured against a known duration, and a
         # provider that already knows it stopped early keeps that answer.
         result.coverage_ratio = coverage(result.cues, metadata.duration_seconds)
         # Only the COVERAGE finding is reported here. A provider that already
         # knows it was cut off has said so in its own words, and `complete` is
-        # False for that reason too — describing it as a coverage shortfall
+        # False for that reason too, describing it as a coverage shortfall
         # would quote a percentage nothing measured.
         if result.coverage_ratio is not None and result.complete is False:
             result.warnings.append(
@@ -241,7 +241,7 @@ class YouTubeAdapter:
         previous = self.cache.previous(video_id, variant=variant)
 
         # The envelope's own content is what gets written and what gets
-        # hashed. Writing the raw transcript instead — which this did — meant
+        # hashed. Writing the raw transcript instead, which this did, meant
         # the file on disk and the envelope described different text, so the
         # title was recorded as present and was not in the file anyone opened.
         envelope = self.to_envelope(metadata, result, collection_id=collection_id)
@@ -249,7 +249,7 @@ class YouTubeAdapter:
         content_hash = content_sha256(normalize_text(body))
 
         # The artifact name needs the hash, and the hash comes from the
-        # content — so the name is stamped into metadata afterwards. It cannot
+        # content, so the name is stamped into metadata afterwards. It cannot
         # change the hash: metadata is not part of what gets written.
         artifact = f"{variant}.{content_hash[:HASH_PREFIX_CHARS]}"
         envelope = envelope.model_copy(
@@ -313,7 +313,7 @@ class TranscriptRequired(RuntimeError):
     """No transcript was supplied and none can be fetched officially.
 
     Stated as its own type so the CLI can explain the platform limitation
-    rather than report a generic failure — this is the single thing a person
+    rather than report a generic failure. This is the single thing a person
     will hit most often, and it is not their mistake.
     """
 

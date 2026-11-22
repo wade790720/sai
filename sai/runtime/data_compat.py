@@ -96,7 +96,7 @@ def kept(core: Any) -> dict[str, str]:
         try:
             aside, live = lookup(core)
             aside = aside or (newest_unreadable(live) if live else None)
-        except Exception:  # noqa: BLE001 — one store that cannot be looked up must not hide the others
+        except Exception:  # noqa: BLE001. One store that cannot be looked up must not hide the others
             _log.exception("data_compat: could not look up the kept copy of %s", key)
             continue
         if aside:
@@ -107,6 +107,6 @@ def kept(core: Any) -> dict[str, str]:
 def _count(key: str, count: Callable[[Any], int], core: Any) -> int:
     try:
         return count(core)
-    except Exception:  # noqa: BLE001 — one store that cannot be counted must not hide the others
+    except Exception:  # noqa: BLE001. One store that cannot be counted must not hide the others
         _log.exception("data_compat: could not count skipped rows of %s", key)
         return 1  # at least one row could not be read

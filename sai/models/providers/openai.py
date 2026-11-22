@@ -1,4 +1,4 @@
-"""OpenAI Responses API adapter (httpx — no SDK objects leak to Core).
+"""OpenAI Responses API adapter (httpx: no SDK objects leak to Core).
 
 COMPATIBILITY: Local Ollama and legacy cloud_openai_compatible still use
 Chat Completions via OpenAICompatibleProvider. This provider is the modern
@@ -26,7 +26,7 @@ from sai.models.secrets import get_api_key, redact
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-5.6-terra"
 DEFAULT_HEALTH_MODEL = "gpt-5.6-luna"
-DEFAULT_HIGH_MODEL = "gpt-5.6-sol"  # documented optional alias — not auto-selected
+DEFAULT_HIGH_MODEL = "gpt-5.6-sol"  # documented optional alias, not auto-selected
 SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 
@@ -120,7 +120,7 @@ class OpenAIProvider(ModelProvider):
                 error_code=ProviderErrorCode.NOT_CONFIGURED.value,
             )
 
-        # Responses API — input may be a string or structured messages
+        # Responses API. Input may be a string or structured messages
         input_payload: Any
         if request.system:
             input_payload = [
@@ -222,7 +222,7 @@ class OpenAIProvider(ModelProvider):
     def smoke_check(self) -> ModelResponse:
         """Minimal live health check using health_model (not main model).
 
-        Omit temperature — some OpenAI models (e.g. gpt-5.6-luna) reject it.
+        Omit temperature, some OpenAI models (e.g. gpt-5.6-luna) reject it.
         """
         return self.generate_request(
             ModelRequest(prompt=SMOKE_PROMPT, max_tokens=16),

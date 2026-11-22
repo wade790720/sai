@@ -10,14 +10,14 @@ Baseline policy, applied in one deterministic pass:
     (dedup-aware), and stray temp files older than an hour are swept
 
 "Expired" is decided by policy, never by age alone: an attachment with a pin,
-or one any registered protector vouches for, is never reclaimed — not by age,
+or one any registered protector vouches for, is never reclaimed, not by age,
 not by quota.
 
-RUNTIME-CHAT-003E — raw bytes and the normalized snapshot live by different
+RUNTIME-CHAT-003E, raw bytes and the normalized snapshot live by different
 rules. The blob may expire as above; a snapshot (a document's extracted text,
 an image's OCR/description) is kept while a live attachment points at its blob
 OR any snapshot protector names it: a durable Candidate whose provenance rests
-on it (every status, REJECTED included — it is an audit record), or a cognition
+on it (every status, REJECTED included. It is an audit record), or a cognition
 job not yet finished. When nothing names it any more, it goes on the next pass.
 """
 
@@ -86,7 +86,7 @@ class Lifecycle:
 
     def protected_snapshots(self) -> set[tuple[str, str]]:
         """(sha256, version tag) of every snapshot a protector still needs.
-        A protector that fails protects everything this pass — cleanup must
+        A protector that fails protects everything this pass. Cleanup must
         never break a reference it could not check."""
         from sai.attachments.extract import version_tag
 
@@ -106,7 +106,7 @@ class Lifecycle:
         if not folder.is_dir() or not self.snapshot_protectors:
             # Nobody has said what is referenced yet (e.g. the restart sweep
             # runs inside AttachmentService() before the core registers its
-            # protector): unknown is not "unreferenced" — keep everything.
+            # protector): unknown is not "unreferenced", keep everything.
             return 0
         live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
         protected = self.protected_snapshots()

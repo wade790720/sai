@@ -1,4 +1,4 @@
-"""NotionAdapter — a Notion page becomes a SourceEnvelope, then staged Knowledge.
+"""NotionAdapter: a Notion page becomes a SourceEnvelope, then staged Knowledge.
 
     Notion page + blocks ──► NotionAdapter ──► SourceEnvelope ──► IngestionRequest
                                                                         │
@@ -7,7 +7,7 @@
                                                               STAGING (not active)
 
 Everything Notion-shaped stops at this module. Nothing downstream learns what
-a block is, and `SourceEnvelope` gained no Notion field — provider detail
+a block is, and `SourceEnvelope` gained no Notion field. Provider detail
 lives in `metadata`, which is where LIVING-001 put the boundary.
 
 WHAT THIS DELIBERATELY DOES NOT DO
@@ -72,7 +72,7 @@ DEFAULT_MAX_PAGES = 25
 # Matched by equality, never by suffix: `host.endswith("notion.com")` would
 # accept `attacker-app.notion.com` and `notion.com.evil.example` alike. The one
 # suffix rule below is `.notion.site`, because a published Notion site really
-# is `<workspace>.notion.site` — and it is a suffix with a leading dot, so
+# is `<workspace>.notion.site`, and it is a suffix with a leading dot, so
 # `notion.site.attacker.net` does not match it.
 _NOTION_HOSTS = frozenset(
     {
@@ -156,7 +156,7 @@ class FetchedPage:
     unsupported_types: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     # Child pages found in this page's blocks. Collected on every fetch, but
-    # only followed when the caller explicitly asked for a tree — a Notion
+    # only followed when the caller explicitly asked for a tree, a Notion
     # child_page block's id IS the page id, so discovery costs no extra call.
     child_page_ids: list[str] = field(default_factory=list)
     child_page_titles: dict[str, str] = field(default_factory=dict)
@@ -206,7 +206,7 @@ class ImportReport:
 
     Counts are kept separate on purpose. "Imported 12 pages" while three
     failed on permissions is not a success, and a report that cannot say so
-    is worse than no report — the person would activate a bundle believing it
+    is worse than no report. The person would activate a bundle believing it
     holds material it does not.
     """
 
@@ -434,7 +434,7 @@ class NotionAdapter:
         root_external_id: Optional[str] = None,
         depth: int = 0,
     ) -> ImportResult:
-        """One page, end to end. Stops at STAGING — never activates."""
+        """One page, end to end. Stops at STAGING, never activates."""
         fetched = self.fetch_page(url_or_id)
         envelope = self.to_envelope(
             fetched,
@@ -489,7 +489,7 @@ class NotionAdapter:
         *,
         include_child_pages: bool = False,
     ) -> ImportReport:
-        """Import a page, and — only on explicit opt-in — its descendants.
+        """Import a page, and, only on explicit opt-in, its descendants.
 
         Each page becomes its OWN SourceEnvelope and its own ingestion run.
         Flattening a tree into one giant source would make every retrieved
@@ -498,7 +498,7 @@ class NotionAdapter:
         Traversal is breadth-first from the selected root and enqueues only
         ids discovered as `child_page` blocks of pages already visited. There
         is no search, no workspace listing, and therefore no path out of the
-        selected subtree — containment is structural, not a filter.
+        selected subtree. Containment is structural, not a filter.
         """
         root_id = parse_page_ref(url_or_id)
         report = ImportReport(root_page_id=root_id)
@@ -566,7 +566,7 @@ class NotionAdapter:
         """What we recorded the last time this exact page was imported.
 
         A sidecar beside the cached text, not a scan of K-003's staging
-        artifacts — see sai/connectors/cache.py for why.
+        artifacts, see sai/connectors/cache.py for why.
         """
         return self._cache.previous(external_id)
 
@@ -592,7 +592,7 @@ def _child_pages(blocks: list[dict[str, Any]]) -> tuple[list[str], dict[str, str
     """Child pages anywhere in this page's block tree.
 
     A `child_page` block's own id IS the page id it points at, so discovery
-    costs nothing extra — and finding them here rather than by searching is
+    costs nothing extra, and finding them here rather than by searching is
     what keeps a tree import confined to the selected page's descendants.
     """
     ids: list[str] = []
@@ -622,7 +622,7 @@ def _parent_ref(parent: dict[str, Any]) -> Optional[str]:
     """Parent identity as a single readable reference.
 
     In this API generation a page's parent can be a data source rather than a
-    database — `data_source_id` is checked first for exactly that reason.
+    database. `data_source_id` is checked first for exactly that reason.
     """
     for key in ("data_source_id", "database_id", "page_id", "block_id"):
         value = parent.get(key)

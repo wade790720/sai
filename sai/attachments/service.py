@@ -1,4 +1,4 @@
-"""Attachment intake (RUNTIME-CHAT-003A) — the use case between HTTP and disk.
+"""Attachment intake (RUNTIME-CHAT-003A): the use case between HTTP and disk.
 
     bounded network stream -> server-named temp file (+ SHA-256 while it
     streams) -> type from the bytes -> per-type byte / pixel limits ->
@@ -177,7 +177,7 @@ class AttachmentService:
         return rec
 
     def resolve_for_message(self, ids: Any, workspace_id: str) -> list[AttachmentRecord]:
-        """Validate a chat message's attachment_ids — before any model work."""
+        """Validate a chat message's attachment_ids, before any model work."""
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
             raise AttachmentError(400, "invalid_attachment_id", "attachment_ids must be a list of ids")
         if len(set(ids)) != len(ids):
@@ -238,7 +238,7 @@ class AttachmentService:
     def extract(self, rec: AttachmentRecord, approved: Optional[list[dict[str, Any]]] = None) -> extract.Snapshot:
         """Extract now. Deterministic outcomes are cached; a timeout or a busy
         reader is not, so the next use simply tries again (same bytes, same
-        snapshot — retries are idempotent)."""
+        snapshot. Retries are idempotent)."""
         blob = self.store.blob_path(rec.sha256)
         if self.is_image(rec):
             snap = self.vision.extract(blob, rec.sha256, rec.kind, approved=approved)
@@ -262,7 +262,7 @@ class AttachmentService:
             state = snap.summary() if snap else {"status": "PENDING"}
         out = {**rec.summary(), "extraction": state}
         if self.is_image(rec) and self.vision is not None:
-            # RUNTIME-CHAT-003C: BEFORE anything is sent — which provider,
+            # RUNTIME-CHAT-003C: BEFORE anything is sent, which provider,
             # model and host would receive this image (None: none can).
             routes = self.vision.eligible()
             out["vision_egress"] = routes[0] if routes else None
@@ -275,7 +275,7 @@ class AttachmentService:
 
     def material_for(self, basis: dict[str, Any], workspace_id: str) -> Optional[str]:
         """KNOWLEDGE-TRUST-002 resolver: exactly the excerpt a turn showed the
-        model, re-read from the immutable snapshot — or None (then nothing
+        model, re-read from the immutable snapshot, or None (then nothing
         can be grounded in it). Scope is checked on the attachment record;
         an expired attachment's snapshot still resolves within its grace."""
         rec = self.store.records.get(str(basis.get("attachment_id") or ""))

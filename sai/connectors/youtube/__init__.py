@@ -1,4 +1,4 @@
-"""YouTube Source Connector (LIVING-002C) — transcripts into STAGING.
+"""YouTube Source Connector (LIVING-002C): transcripts into STAGING.
 
 Metadata and transcripts are separate capabilities with separate trust
 stories: metadata has official keyless answers, transcripts do not. Every

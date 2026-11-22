@@ -1,4 +1,4 @@
-"""LIVING-004C — governed search discovery (ADR-054, provider per ADR-055).
+"""LIVING-004C: governed search discovery (ADR-054, provider per ADR-055).
 
 Owner-approved v0.1 (2026-09-27): a search provider behind this Query Gateway
 (Tavily by owner decision ADR-055; the Brave adapter stays available);
@@ -21,11 +21,11 @@ Per exact query:
                       Workspace's private material that the person did not
                       write in this question (Controlled Semantic Expansion)
   monthly budget   -> atomic local reservation before the call, settled after,
-                      in the provider's own unit (Tavily credits, Brave USD) —
+                      in the provider's own unit (Tavily credits, Brave USD),
                       a LOCAL ceiling, not a provider billing guarantee
   adapter          -> provider-neutral; returns transient leads (URL + rank)
   audit            -> sanitized query, origin, provider, time, status, billing
-                      outcome — never provider titles, snippets, rankings, raw
+                      outcome, never provider titles, snippets, rankings, raw
                       payloads or result URLs; only Sources Sai later fetched
                       itself are persisted (owner storage policy; Brave API
                       terms §3(b))
@@ -200,7 +200,7 @@ def check_query(query: str, origin: Any, *, denied_terms: set[str],
 
 class SearchBudget:
     """A LOCAL monthly ceiling for ONE provider's search spend, in that
-    provider's unit (Tavily credits, Brave USD) — model usage is accounted
+    provider's unit (Tavily credits, Brave USD). Model usage is accounted
     elsewhere. Reserved before each search at `cost_per_search`, settled after
     it (at the provider-reported amount when it reports one). Reserved, billed
     and unknown outcomes (abandoned / timed out) all count as spent; only a
@@ -274,7 +274,7 @@ class SearchBudget:
 
 @dataclass(frozen=True)
 class SearchLead:
-    """A discovered URL — TRANSIENT, never persisted and never evidence. It
+    """A discovered URL: TRANSIENT, never persisted and never evidence. It
     becomes a Source only after Sai fetches it itself (Read-Now / SafeFetcher)."""
 
     url: str
@@ -491,7 +491,7 @@ class SearchSession:
             self.budget.settle(reservation, "UNKNOWN")  # sent; may still be billed
             self.audit.append(self._row(outbound, origin, "ABANDONED", reservation, "UNKNOWN", "TIME_BUDGET"))
             raise
-        except Exception:  # noqa: BLE001 — sent, outcome unknown: counted as spent
+        except Exception:  # noqa: BLE001. Sent, outcome unknown: counted as spent
             self.budget.settle(reservation, "UNKNOWN")
             self.audit.append(self._row(outbound, origin, "ERROR", reservation, "UNKNOWN", "ADAPTER_EXCEPTION"))
             return [], "PROVIDER_FAILURE"
@@ -511,7 +511,7 @@ class SearchSession:
         """The planner said USER_ORIGIN; the words are not the person's.
 
         The query continues as RESEARCH_DERIVED and still has to pass grounding.
-        Its text is not kept here — only an executed search stores a query.
+        Its text is not kept here, only an executed search stores a query.
         """
         if self.consent is not None:
             self.audit.append(self._row(None, origin, "DOWNGRADED", None, None, "GATEWAY_ORIGIN_DOWNGRADED"))

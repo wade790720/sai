@@ -1,4 +1,4 @@
-"""ModelRouter — provider-neutral selection + minimal fallback (RUNTIME-001)."""
+"""ModelRouter: provider-neutral selection + minimal fallback (RUNTIME-001)."""
 
 from __future__ import annotations
 
@@ -230,7 +230,7 @@ class ModelRouter:
         `providers.<name>.model_chain` in config/models.yaml, keyed by Capability
         value. A capability with no chain of its own uses that provider's GENERAL
         chain (primary still first). GENERAL missing too is `[model]`. A capability
-        that HAS a chain — even one model — is never overridden by GENERAL
+        that HAS a chain, even one model. Is never overridden by GENERAL
         (MODEL-CHAIN-002 / GRANT-CHAIN N3). The provider's current model
         (Settings > environment > config) leads the GENERAL chain (and a GENERAL
         fallback); a model chosen in Settings or the environment also moves to
@@ -405,7 +405,7 @@ class ModelRouter:
             )
 
         # Named OpenAI-compatible cloud slots (Kimi K3, Groq, Qwen / DashScope,
-        # NVIDIA NIM, Cerebras — PROVIDERS-FREE-TIER-001)
+        # NVIDIA NIM, Cerebras, PROVIDERS-FREE-TIER-001)
         for name in ("kimi", "groq", "qwen", "nvidia", "cerebras"):
             cfg = providers_cfg.get(name) or {}
             if not cfg.get("enabled", False):
@@ -468,7 +468,7 @@ class ModelRouter:
 
         # LIB-ROUTING-RULE-001: library order is authoritative; do not prepend
         # CAPABILITY_ROUTES (FAST would put groq ahead of qwen), latency prefer,
-        # or complex_reasoning — those exist for chat, not library consent.
+        # or complex_reasoning, those exist for chat, not library consent.
         library = task_type == "library"
         if capability and capability in CAPABILITY_ROUTES and not library:
             order = list(CAPABILITY_ROUTES[capability]) + [p for p in order if p not in CAPABILITY_ROUTES[capability]]
@@ -494,7 +494,7 @@ class ModelRouter:
                 seen.add(c)
                 ordered.append(c)
 
-        # Same availability predicate as the fallback chain — checking it in
+        # Same availability predicate as the fallback chain, checking it in
         # one path and forgetting the other is how F09 survived (AUDIT-CORR-001-D).
         for name in ordered:
             if self.provider_available(name):
@@ -533,7 +533,7 @@ class ModelRouter:
     def _probe(self, name: str, provider: Any) -> bool:
         try:
             result = bool(provider.available())
-        except Exception:  # noqa: BLE001 — an exploding probe is not available
+        except Exception:  # noqa: BLE001. An exploding probe is not available
             result = False
         self._availability_cache[name] = (time.monotonic(), id(provider), result)
         return result
@@ -574,9 +574,9 @@ class ModelRouter:
     ) -> ModelResponse:
         """The normalized failure for 'nothing may serve this request'.
 
-        One helper because there are two ways to get here — the privacy
+        One helper because there are two ways to get here, the privacy
         allowlist emptied the chain, or every candidate turned out to be
-        unavailable — and both must fail identically rather than one of them
+        unavailable, and both must fail identically rather than one of them
         quietly falling through to mock.
         """
         return ModelResponse(
@@ -596,7 +596,7 @@ class ModelRouter:
                 "degraded": True,
                 "privacy_requirement": privacy_requirement,
                 # None when the configuration declares no constraint for this
-                # requirement — the chain was then empty purely because
+                # requirement. The chain was then empty purely because
                 # nothing is available.
                 "privacy_allowed": sorted(allow) if allow is not None else None,
                 "attempted_providers": [],
@@ -608,7 +608,7 @@ class ModelRouter:
 
         AUDIT-CORR-001-D F09: eligibility is privacy AND availability. Being
         present in the registry is not the same as being able to serve a
-        request — a local provider that was privacy-allowed but whose
+        request. A local provider that was privacy-allowed but whose
         available() returned False stayed in the executable fallback chain and
         generate_request() called it anyway. Both conditions are checked here
         so no caller can satisfy one and forget the other.
@@ -664,7 +664,7 @@ class ModelRouter:
 
         # AUDIT-CORR-001 F09: this list was hardcoded and unfiltered, so a
         # local_only request fell back to Anthropic/OpenAI. A provider excluded
-        # by privacy filtering must never be reintroduced — not as a fallback,
+        # by privacy filtering must never be reintroduced, not as a fallback,
         # not as an explicit preference. If nothing is eligible the caller gets
         # an empty chain and must surface unavailability rather than leak.
         #
@@ -784,7 +784,7 @@ class ModelRouter:
         # RUNTIME-SETTINGS-002.5: the turn is judged against the first route it
         # can actually try. A route still cooling down from an EARLIER turn gets
         # no call on this one (and Settings already shows the next route), so
-        # answering past it is not this turn's fallback — unless the caller
+        # answering past it is not this turn's fallback, unless the caller
         # asked for that provider by name. Same predicate as the loop below.
         def models_of(n: str) -> list[str]:
             # MODEL-CHAIN-001: an explicit model, or no fallback, is one model only.
@@ -810,8 +810,8 @@ class ModelRouter:
         attempted: list[str] = []  # providers actually called over the network
         config_failure: Optional[tuple[str, str]] = None  # (provider, code)
         # RUNTIME-SETTINGS-002: every hop, in order, with its own reason. The
-        # old metadata kept one (provider, code) pair — the first
-        # *configuration* failure — so a chain where Anthropic ran out of
+        # old metadata kept one (provider, code) pair, the first
+        # *configuration* failure, so a chain where Anthropic ran out of
         # credit and Kimi merely had no key reported "NOT_CONFIGURED / kimi".
         attempts: list[dict[str, Any]] = []
         root: Optional[dict[str, Any]] = None  # first real reason the chain moved on
@@ -860,7 +860,7 @@ class ModelRouter:
                 continue
             # AUDIT-CORR-001-D F09: privacy-allowed is not the same as able to
             # serve a request. An unavailable provider is skipped without a
-            # single generation call — and the skip is not silence
+            # single generation call, and the skip is not silence
             # (RUNTIME-002): it still marks the answer degraded.
             if not self.provider_eligible(name, privacy_requirement=privacy_requirement):
                 attempts.append(
@@ -993,7 +993,7 @@ class ModelRouter:
                                wall_ms=(time.perf_counter() - call_started) * 1000)
                 if ok:
                     self._record_success(name, model_name, result)
-                    # Real traffic only — a Settings "Test" is not an answer.
+                    # Real traffic only. A Settings "Test" is not an answer.
                     self.last_success = {
                         "provider": name,
                         "model": model_name,
@@ -1092,7 +1092,7 @@ class ModelRouter:
 
     def check_route(self, name: str, model: Optional[str] = None) -> dict[str, Any]:
         """Test one route with the smallest real request. Clears that route's
-        cooldown first — a person pressing Test is the manual recheck."""
+        cooldown first. A person pressing Test is the manual recheck."""
         p = self.providers.get(name)
         if p is None:
             raise KeyError(name)
@@ -1196,7 +1196,7 @@ class ModelRouter:
     def _seed_with_subscription(self, names: list[str]) -> list[str]:
         """CAPABILITY_ROUTES / routing_rules lists omit codex_subscription. When the
         ChatGPT subscription is on, append it so _owner_sorted / pinned_first can
-        lead — same inject _fallback_chain and the library path already use
+        lead, same inject _fallback_chain and the library path already use
         (ADR-102 / SAI-363). Without this, predicted_answer_route and chat-shaped
         active_answer_route skip the subscription and land on the next free-tier
         house (often qwen), while Settings next_route and generate_request lead
@@ -1210,11 +1210,11 @@ class ModelRouter:
     def predicted_answer_route(self) -> Optional[dict[str, Any]]:
         """RUNTIME-CHAT-003D: the engine the next ordinary chat turn would try
         first (configured, enabled, not cooling down) and the host that would
-        receive the prompt — including any text derived from an image. A
+        receive the prompt, including any text derived from an image. A
         prediction: a failing engine hands the turn to the next one."""
         from urllib.parse import urlsplit
 
-        # The declared order only: no availability probe — disclosing where
+        # The declared order only: no availability probe, disclosing where
         # text WOULD go must not itself reach out to any provider.
         for name in self._seed_with_subscription(CAPABILITY_ROUTES[Capability.GENERAL.value]):
             p = self.providers.get(name)
@@ -1318,18 +1318,18 @@ class ModelRouter:
         chat really answers from the next one. Calls no provider.
 
         Order: with task_type, routing_rules[task_type] (else default); without task_type,
-        the chat GENERAL capability order — unchanged for ordinary chat. Library uses pass
+        the chat GENERAL capability order, unchanged for ordinary chat. Library uses pass
         task_type="library". The YAML list is the seed; Owner Settings order then applies
         (ADR-102). The ChatGPT subscription is absent from that YAML list, so when it is
-        on it is appended here before sorting — the same inject _fallback_chain already
-        does — otherwise pinned_first cannot surface it (SAI-363).
+        on it is appended here before sorting. The same inject _fallback_chain already
+        does. Otherwise pinned_first cannot surface it (SAI-363).
 
         LIB-GRANT-CHAIN-001 (ADR-087): with chain=True a provider is usable when any model
         of its GENERAL chain is. The result names that model and the whole chain.
 
         When chain=True, prefer a provider that still has an AVAILABLE model (last call
         succeeded). If every observed model of a house last failed, skip that house while
-        another configured house still has an open model — never-tried siblings of
+        another configured house still has an open model, never-tried siblings of
         exhausted free-tier codes no longer trap library / essence on a dead chain.
         """
         from urllib.parse import urlsplit
@@ -1392,7 +1392,7 @@ class ModelRouter:
         return proven or healthy_fallback or depleted_fallback
 
     def generate_vision(self, request: ModelRequest, *, provider: str, model: str) -> ModelResponse:
-        """One call to one declared vision route — no fallback here; the caller
+        """One call to one declared vision route, no fallback here; the caller
         walks the routes and records every attempt it makes."""
         if not request.images or not self.can_see(provider, model):
             return ModelResponse(text="", provider=provider, model=model, status="error",

@@ -1,4 +1,4 @@
-"""Transcripts — where they come from, and how honest Sai is about it.
+"""Transcripts: where they come from, and how honest Sai is about it.
 
 THE PLATFORM REALITY THIS MODULE EXISTS TO EXPOSE
 --------------------------------------------------
@@ -9,7 +9,7 @@ the captions of an arbitrary public video.
 
 So transcript acquisition is NOT the same capability as metadata
 acquisition, and this module keeps them apart rather than papering over the
-gap — because a later answer that quotes an interview is only as trustworthy
+gap, because a later answer that quotes an interview is only as trustworthy
 as the text it quotes.
 
 ACQUISITION METHOD IS NOT SOURCE AUTHORITY
@@ -36,7 +36,7 @@ produces MODEL_DERIVED, because what came back is a model's account of the
 audio rather than anybody's caption track. See sai/connectors/youtube/gemini.py.
 
 PLATFORM_VERIFIED is reserved for a transcript obtained through a verifiable
-official platform path — today, nothing. It cannot be inferred from a
+official platform path, today, nothing. It cannot be inferred from a
 filename, an extension, or the person saying where they got it, and
 `TranscriptResult` refuses to be constructed as PLATFORM_VERIFIED without
 naming what did the verifying.
@@ -71,7 +71,7 @@ SUPPORTED_SUFFIXES = {".txt", ".md", ".markdown", ".vtt", ".srt"}
 # not stranded on its own as a "segment".
 PARAGRAPH_TARGET_CHARS = 400
 
-# Below this, a run of text is left alone — splitting a short line would
+# Below this, a run of text is left alone, splitting a short line would
 # fragment a transcript that already has usable structure.
 LONG_LINE_CHARS = 600
 
@@ -90,7 +90,7 @@ class TranscriptMethod(str, Enum):
 
 
 class TranscriptAuthority(str, Enum):
-    """Who vouches for this text — NOT how it was obtained.
+    """Who vouches for this text: NOT how it was obtained.
 
     PLATFORM_VERIFIED  came through a verifiable official platform path
     USER_SUPPLIED      the person provided it; its origin is their claim
@@ -99,7 +99,7 @@ class TranscriptAuthority(str, Enum):
     UNKNOWN            nothing can be said about where it came from
 
     MODEL_DERIVED is not a weaker PLATFORM_VERIFIED, it is a different claim.
-    An official, documented, keyed API carried the request — and what came
+    An official, documented, keyed API carried the request, and what came
     back is still a model's account of what it heard, which can smooth
     disfluencies, drop a passage, or produce a fluent sentence nobody said:
 
@@ -127,7 +127,7 @@ METHOD_DEFAULT_AUTHORITY: dict["TranscriptMethod", TranscriptAuthority] = {
 
 #: How much a transcript is worth trusting, strongest first. Published so a
 #: future chooser has one place to read rather than each caller inventing an
-#: order — nothing in Sai selects between transcripts today, and this does not
+#: order, nothing in Sai selects between transcripts today, and this does not
 #: make it do so.
 AUTHORITY_TRUST_ORDER: tuple[TranscriptAuthority, ...] = (
     TranscriptAuthority.PLATFORM_VERIFIED,
@@ -185,7 +185,7 @@ class TranscriptResult:
     claimed_origin: Optional[str] = None
 
     #: Which model wrote this down, for MODEL_DERIVED transcripts. Recorded
-    #: because "a model transcribed it" is not one fact — models differ, and a
+    #: because "a model transcribed it" is not one fact, models differ, and a
     #: transcript that turns out to be wrong has to be attributable.
     generated_by: Optional[str] = None
     generated_at: Optional[str] = None
@@ -194,8 +194,8 @@ class TranscriptResult:
     #: Known-incomplete, independently of coverage. A provider that hit an
     #: output limit KNOWS the end is missing even when duration is unknown.
     truncated: bool = False
-    #: SOURCE  — timings came from the file and are as good as it is
-    #: NONE    — no timings; nothing here is citable as a position
+    #: SOURCE. Timings came from the file and are as good as it is
+    #: NONE, no timings; nothing here is citable as a position
     timestamp_policy: str = "SOURCE"
 
     def __post_init__(self) -> None:
@@ -271,8 +271,8 @@ class TranscriptResult:
 
 
 class TranscriptProvider(Protocol):
-    """The seam. A future provider — an official captions grant, a local
-    speech-to-text engine — implements this and nothing else changes.
+    """The seam. A future provider: an official captions grant, a local
+    speech-to-text engine. Implements this and nothing else changes.
 
     `authority` is what the provider can honestly claim for everything it
     produces. Only a provider that genuinely went through an official
@@ -319,7 +319,7 @@ def ideographic_spacing_ratio(text: str) -> float:
     copying that out yields "一 個 人" instead of "一個人". It reads fine to a
     human and is quietly catastrophic for retrieval: Sai's CJK tokenizer
     builds overlapping bigrams from adjacent characters, so single-character
-    "words" collapse it to single-character matching — which matches almost
+    "words" collapse it to single-character matching, which matches almost
     everything, i.e. nothing useful.
     """
     adjacent = len(_ADJACENT_PAIR.findall(text))
@@ -329,7 +329,7 @@ def ideographic_spacing_ratio(text: str) -> float:
 
 
 def collapse_ideographic_spacing(text: str) -> tuple[str, int]:
-    """Remove the artifact spacing — but only when it IS the artifact.
+    """Remove the artifact spacing, but only when it IS the artifact.
 
     Measured first, never applied blindly: a space between an ideograph and a
     number or a Latin word is ordinary typography ("年營收 4 億") and is left
@@ -355,7 +355,7 @@ def split_long_run(text: str, *, target: int = PARAGRAPH_TARGET_CHARS) -> list[s
 
     sentences = [s for s in _SENTENCE_END.split(text) if s.strip()]
     if len(sentences) <= 1:
-        # No sentence punctuation at all — fall back to hard slices rather
+        # No sentence punctuation at all, fall back to hard slices rather
         # than leave one unusable block. Reported by the caller as a warning.
         return [text[i : i + target] for i in range(0, len(text), target)]
 
@@ -537,8 +537,8 @@ def collapse_rolling_duplicates(cues: list[TranscriptCue]) -> tuple[list[Transcr
 
     Left alone, a one-hour talk is imported with every sentence two or three
     times, which then gets retrieved and quoted back as if the speaker
-    stammered. Only an exact repeat or a strict prefix-extension is removed —
-    a speaker who genuinely says the same sentence twice, separated by other
+    stammered. Only an exact repeat or a strict prefix-extension is removed.
+    A speaker who genuinely says the same sentence twice, separated by other
     words, keeps both.
     """
     out: list[TranscriptCue] = []
@@ -655,7 +655,7 @@ def _stamp(seconds: float) -> str:
 def coverage(cues: list[TranscriptCue], duration_seconds: Optional[float]) -> Optional[float]:
     """How much of the video the transcript actually covers.
 
-    None when the duration is unknown — a completeness claim without a
+    None when the duration is unknown. A completeness claim without a
     denominator is not a measurement.
     """
     if not duration_seconds or duration_seconds <= 0:
@@ -675,7 +675,7 @@ class FileTranscriptProvider:
     """A transcript the person handed over, or one already on their disk.
 
     Always available, which is why it is the primary path rather than the
-    fallback — but availability is not authority. Sai knows only that this
+    fallback, but availability is not authority. Sai knows only that this
     person gave it this file. Where the text originally came from is their
     claim, kept as `claimed_origin` and never promoted.
     """
@@ -727,7 +727,7 @@ class FileTranscriptProvider:
 
         warnings: list[str] = []
         if raw_ratio >= IDEOGRAPHIC_SPACING_THRESHOLD:
-            # Repaired, and said out loud — a silent fix would hide that the
+            # Repaired, and said out loud. A silent fix would hide that the
             # export is producing text nobody should paste anywhere else.
             warnings.append(
                 f"the source file had a space between {raw_ratio:.0%} of adjacent "

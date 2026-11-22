@@ -313,7 +313,7 @@ class PortraitService:
         def work() -> None:
             try:
                 self.write(trigger, locale, parts, stopping=stopping)
-            except Exception:  # noqa: BLE001 — a failed background write must never stop the worker
+            except Exception:  # noqa: BLE001. A failed background write must never stop the worker
                 log.exception("portrait write failed")
             finally:
                 self._run_lock.release()
@@ -337,7 +337,7 @@ class PortraitService:
                                      metadata={"sai_run_id": run_id, "task": "self_portrait"}),
                         provider="mock" if self.core.prefer_mock else None,
                         allow_fallback=self.core.allow_fallback)
-            except BaseException as exc:  # noqa: BLE001 — reported as model_failed by the caller
+            except BaseException as exc:  # noqa: BLE001. Reported as model_failed by the caller
                 box["error"] = exc
 
         thread = threading.Thread(target=call, name="self-portrait-call", daemon=True)
@@ -400,7 +400,7 @@ class PortraitService:
             return self._fail(record, generation, "invalid_reply", "truncated")
         try:
             draft, dropped = check_reply(resp.text or "", inputs)
-        except Exception as exc:  # noqa: BLE001 — a reply of the wrong shape must still start the cooldown
+        except Exception as exc:  # noqa: BLE001. A reply of the wrong shape must still start the cooldown
             return self._fail(record, generation, "invalid_reply", type(exc).__name__)
         if draft is None:
             return self._fail(record, generation, "invalid_reply", "not_json")

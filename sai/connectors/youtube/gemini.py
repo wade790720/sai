@@ -1,4 +1,4 @@
-"""Gemini as a transcript provider — official transport, model-derived text.
+"""Gemini as a transcript provider: official transport, model-derived text.
 
 WHY THIS IS NOT "THE OFFICIAL TRANSCRIPT"
 -----------------------------------------
@@ -17,7 +17,7 @@ produced it, and is never mistaken for PLATFORM_VERIFIED.
 
 TIMESTAMPS ARE DELIBERATELY NOT COLLECTED
 -----------------------------------------
-Direct YouTube-URL processing is documented and widely reported to drift —
+Direct YouTube-URL processing is documented and widely reported to drift,
 a thirty-minute video's timestamps running out around seventeen minutes, and
 positions off by five to ten. A citation that points confidently at the wrong
 minute is worse than one that points at the whole transcript, so this
@@ -26,7 +26,7 @@ Segmentation falls back to sentence boundaries, which are real.
 
 PREVIEW CAPABILITY
 ------------------
-Public videos only — private and unlisted are not supported. Pricing and
+Public videos only. Private and unlisted are not supported. Pricing and
 limits are in preview and will change. Sai does not depend on this: the
 manual `--transcript` path remains the primary one and works with no key.
 """
@@ -69,7 +69,7 @@ TRANSCRIPT_TEMPERATURE = 0.0
 DEFAULT_TIMEOUT = 900.0
 
 #: What the model is asked to do. Stated as prohibitions because the failure
-#: mode is not refusal — it is a fluent, helpful summary returned in place of
+#: mode is not refusal. It is a fluent, helpful summary returned in place of
 #: the words, which looks like success.
 TRANSCRIPTION_PROMPT = """Transcribe this video. Write down what is actually said, nothing else.
 
@@ -255,7 +255,7 @@ def _extract_text(body: dict[str, Any]) -> str:
     """Find the generated text.
 
     `output_text` is the documented convenience field. The older
-    `candidates[].content.parts[].text` shape is also accepted — this is a
+    `candidates[].content.parts[].text` shape is also accepted. This is a
     preview API, and failing to read a transcript that did arrive would be a
     worse outcome than reading one from a second known location.
     """
@@ -284,7 +284,7 @@ def _extract_text(body: dict[str, Any]) -> str:
 
 
 def _finish_reason(body: dict[str, Any]) -> Optional[str]:
-    """Why generation stopped — the only defensible truncation signal.
+    """Why generation stopped, the only defensible truncation signal.
 
     Returns None when the response does not say, which is not the same as
     "it finished". A caller that cannot establish completeness must report
@@ -317,7 +317,7 @@ def _error_message(response: httpx.Response) -> str:
             error = body.get("error")
             if isinstance(error, dict):
                 detail = str(error.get("message") or "")
-    except Exception:  # noqa: BLE001 — an unreadable error body is not the error
+    except Exception:  # noqa: BLE001. An unreadable error body is not the error
         detail = ""
     suffix = f": {redact(detail)}" if detail else ""
     return f"Gemini returned {response.status_code}{suffix}"

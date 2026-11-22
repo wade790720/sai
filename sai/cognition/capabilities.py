@@ -1,4 +1,4 @@
-"""The cognitive plane — the only thing Sai is allowed to change.
+"""The cognitive plane: the only thing Sai is allowed to change.
 
 LIVING-001's central rule is that Sai may grow its knowledge and may not
 change the system that runs it. Written as a prompt instruction that rule is
@@ -96,7 +96,7 @@ class CognitiveProvenance(BaseModel):
     """Where a proposed piece of knowledge came from.
 
     Required on every write. A candidate without provenance cannot be judged
-    later — only believed or deleted — and "believed because it was already
+    later, only believed or deleted, and "believed because it was already
     there" is exactly the failure this system exists to prevent.
     """
 
@@ -116,8 +116,8 @@ class CognitiveProvenance(BaseModel):
     locator: Optional[str] = None
     #: RUNTIME-CHAT-003E, set only for a SOURCE_GROUNDED item: the authority
     #: of the material it is grounded in (USER_SUPPLIED file text, MODEL_DERIVED
-    #: image transcription, UNKNOWN web page…) — carried, never upgraded by
-    #: confirmation or recall — and what that material was ("file", "image_ocr",
+    #: image transcription, UNKNOWN web page…), carried, never upgraded by
+    #: confirmation or recall, and what that material was ("file", "image_ocr",
     #: "web", …). A model's visual description can never be here: it grounds nothing.
     source_authority: Optional[str] = None
     representation: Optional[str] = None
@@ -162,7 +162,7 @@ CAPABILITIES: dict[str, str] = {
 }
 
 # Named so their absence is testable. Nothing reads this to decide whether to
-# allow something — the allow-list above already decided that.
+# allow something, the allow-list above already decided that.
 CONTROL_PLANE_CAPABILITIES = frozenset(
     {
         "system.write_file",
@@ -218,7 +218,7 @@ class CognitivePlane:
         # (source, target, type) of the relations this episode wrote, by concept identity.
         self._relation_keys: set[tuple[str, str, str]] = set()
         # TRACK-A A3: what the engine knows about how this episode ended
-        # ({"partial": True, "error": …}) — plane state, never a model input,
+        # ({"partial": True, "error": …}), plane state, never a model input,
         # so record_growth's own signature stays (self, summary).
         self.event_metadata: dict[str, Any] = {}
 
@@ -532,7 +532,7 @@ class CognitivePlane:
         """Record that an existing concept held up again.
 
         Kept apart from add_evidence because it makes no epistemic claim of
-        its own — it is "seen again", not "here is why it is true", and
+        its own. It is "seen again", not "here is why it is true", and
         counting the two together would inflate the evidence record.
         """
         prov = self._provenance(provenance)
@@ -557,8 +557,8 @@ class CognitivePlane:
         """Propose that a cluster has become a domain of its own.
 
         This is a proposal and stays one. It is written with status CANDIDATE
-        like everything else, and only `candidates.approve_candidate` — which
-        this class does not expose — can move it. No percentage of maturity is
+        like everything else, and only `candidates.approve_candidate`, which
+        this class does not expose. Can move it. No percentage of maturity is
         computed, because there is no measurement here that would support one.
         """
         prov = self._provenance(provenance)
@@ -587,7 +587,7 @@ class CognitivePlane:
     def record_growth(self, *, summary: str = "") -> GrowthEvent:
         """Close the episode: persist what this plane actually changed.
 
-        Returns the event even when nothing changed — an explicitly empty
+        Returns the event even when nothing changed. An explicitly empty
         delta is a useful answer, and silently writing nothing would leave a
         caller unable to tell "no growth" from "not recorded".
         """
@@ -603,8 +603,8 @@ class CognitivePlane:
 
 
 def _slug(text: str) -> str:
-    """Stable id fragment. Non-ASCII is kept — a Chinese concept should not
-    become `concept.` — only characters that break id parsing are replaced."""
+    """Stable id fragment. Non-ASCII is kept. A Chinese concept should not
+    become `concept.`, only characters that break id parsing are replaced."""
     out = []
     for ch in str(text).strip().lower():
         out.append(ch if (ch.isalnum() or ch in "._-") else "_")

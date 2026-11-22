@@ -1,6 +1,6 @@
 """Typed Knowledge Universe models (K-001).
 
-Semantic object types are first-class — this is not a generic Node/Edge graph.
+Semantic object types are first-class. This is not a generic Node/Edge graph.
 Internal fields use stable machine IDs and canonical English (no name_zh/en).
 """
 
@@ -96,7 +96,7 @@ class RelationStatus(str, Enum):
 class KnowledgeScopeKind(str, Enum):
     """Ownership kind for a KnowledgeBundle (K-002.3).
 
-    KERNEL and TEMPLATE are deliberately absent — they must not own
+    KERNEL and TEMPLATE are deliberately absent. They must not own
     mutable Knowledge Universe content.
     """
 
@@ -231,7 +231,7 @@ class Principle(KnowledgeBase):
     type: KnowledgeObjectType = KnowledgeObjectType.PRINCIPLE
     name: str
     statement: str
-    # Applicability domain text — NOT KnowledgeScope ownership (see KnowledgeBundle.scope).
+    # Applicability domain text, NOT KnowledgeScope ownership (see KnowledgeBundle.scope).
     scope: Optional[str] = None
     known_exceptions: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)

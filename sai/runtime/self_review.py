@@ -6,7 +6,7 @@
 Core safety principle: Proposal != Execution.
 
   Sai may say:    "I think this should change."   (AdjustmentProposal, PROPOSED)
-  Sai may NEVER say: "I changed it."               — nothing here mutates
+  Sai may NEVER say: "I changed it.", nothing here mutates
                                                        source, config, the
                                                        ModelRouter, Personal
                                                        Context, or Knowledge.
@@ -15,7 +15,7 @@ Evidence selection is deterministic (no LLM judging another LLM's output):
 four small, explainable review classes over run_summary()/OutcomeRecord/
 MemoryRecord fields already produced by MVP-001..004. A natural-language
 phrasing pass (e.g. via Qwen) is an optional later cosmetic step on top of
-this deterministic evidence — MVP-005 must work with zero model calls.
+this deterministic evidence. MVP-005 must work with zero model calls.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def _truncate(text: str, limit: int) -> str:
 
 
 def _behavioral_confidence(count: int) -> float:
-    """MVP-005 §9 — conservative, explainable, never near-certain for
+    """MVP-005 §9, conservative, explainable, never near-certain for
     behavioral/user-preference inference."""
     if count <= 1:
         return 0.60
@@ -470,7 +470,7 @@ def generate_self_review(
 
 def approve_or_reject_proposal(proposals: ProposalStore, proposal_id: str, status: str) -> AdjustmentProposal:
     """The only allowed status transition. APPLIED is deliberately never a
-    valid target here — approval records human intent, it does not execute
+    valid target here, approval records human intent, it does not execute
     anything; a future executor system would need its own seam."""
     status = str(status).upper()
     if status not in _ALLOWED_PROPOSAL_TRANSITIONS:

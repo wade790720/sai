@@ -1,4 +1,4 @@
-"""Claude-compatible Skills — SAI-V4-PRODUCTION-M6b (ADR-068, SPEC `skills`).
+"""Claude-compatible Skills: SAI-V4-PRODUCTION-M6b (ADR-068, SPEC `skills`).
 
 A Skill is a folder with SKILL.md (YAML frontmatter name + description, a
 markdown body) and optional reference files. It guides how Sai thinks and
@@ -267,7 +267,7 @@ def _row_to_skill(row: dict[str, Any]) -> Optional[Skill]:
               and sk.status in STATUSES and isinstance(sk.revision, int) and isinstance(sk.skill_md, str)
               and isinstance(sk.files, list) and isinstance(sk.source, dict) and NAME_RE.fullmatch(sk.name))
         return sk if ok else None
-    except Exception:  # noqa: BLE001 — a bad row is skipped and counted, never fatal
+    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
         return None
 
 

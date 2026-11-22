@@ -335,7 +335,7 @@ class ClaimStore:
         for row in raw:
             try:
                 op = ClaimOp.model_validate(row)
-            except Exception as exc:  # noqa: BLE001 — a row that is not an op is counted, never raised
+            except Exception as exc:  # noqa: BLE001. A row that is not an op is counted, never raised
                 state.integrity["invalid_ops"] += 1
                 state.invalid.append({"op_id": str(row.get("op_id") or "?"), "reason": f"not an op: {type(exc).__name__}"})
                 continue

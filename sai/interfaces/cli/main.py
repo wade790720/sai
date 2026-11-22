@@ -31,7 +31,7 @@ def _print_json(data: Any) -> None:
 @click.group()
 @click.version_option(version="0.1.0", prog_name="sai")
 def cli() -> None:
-    """Sai — Personal Cognitive OS (v0.1)"""
+    """Sai, Personal Cognitive OS (v0.1)"""
     from sai.paths import assert_isolated_root
 
     assert_isolated_root()  # TEST-ISOLATION-002: before ensure_data_dirs creates anything
@@ -213,7 +213,7 @@ def record_outcome(episode_id: str, outcome: str, note: str, port: int) -> None:
 
 @cli.group("notion")
 def notion() -> None:
-    """Notion Source Connector (LIVING-002A) — read-only, manual import."""
+    """Notion Source Connector (LIVING-002A), read-only, manual import."""
 
 
 @notion.command("status")
@@ -353,7 +353,7 @@ def notion_import(
 
 @cli.group("youtube")
 def youtube() -> None:
-    """YouTube Source Connector (LIVING-002C) — transcripts into STAGING."""
+    """YouTube Source Connector (LIVING-002C), transcripts into STAGING."""
 
 
 @youtube.command("import")
@@ -478,7 +478,7 @@ def youtube_import(
 
 @cli.group("notebooklm")
 def notebooklm() -> None:
-    """NotebookLM bridge (LIVING-002C) — import a curated collection."""
+    """NotebookLM bridge (LIVING-002C), import a curated collection."""
 
 
 @notebooklm.command("import")
@@ -499,7 +499,7 @@ def notebooklm_import(
     """Import an exported NotebookLM notebook as a SourceCollection.
 
     PATH is a folder of exported sources, or one manifest file listing them.
-    Consumer NotebookLM has no public API, so Sai reads what you export — it
+    Consumer NotebookLM has no public API, so Sai reads what you export. It
     does not log in, scrape, or automate a browser.
 
     Use --note for anything NotebookLM WROTE (a summary, a study guide). Those

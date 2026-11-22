@@ -1,7 +1,7 @@
 """Allowlisted provider API-key slots for local Workspace configuration.
 
 UI may collect masked values and POST them to the local runtime only.
-Values are written to `.env.local` — never YAML, LOG, Knowledge, or Templates.
+Values are written to `.env.local`, never YAML, LOG, Knowledge, or Templates.
 """
 
 from __future__ import annotations

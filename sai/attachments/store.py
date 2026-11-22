@@ -128,7 +128,7 @@ class AttachmentStore:
         return self.root / "registry" / "attachments.jsonl"
 
     def _load(self) -> None:
-        # TRACK-A A6: per-line decode — a torn multibyte tail (crash mid-append)
+        # TRACK-A A6: per-line decode, a torn multibyte tail (crash mid-append)
         # skips that line only, never raises UnicodeDecodeError for the file.
         rows, self.load_stats = read_jsonl_safe(self._registry())
         for row in rows:

@@ -1,4 +1,4 @@
-"""Knowledge Candidates — what Sai may create, and what that does not mean.
+"""Knowledge Candidates: what Sai may create, and what that does not mean.
 
 A node appearing in the Universe does not mean Sai believes it is true. The
 existing Learned Experience pipeline already draws that line (a second
@@ -21,8 +21,8 @@ performs it.
 
 STATUS VOCABULARY
 -----------------
-Reused verbatim from sai.vocabulary — the same names Learned Experience
-uses —
+Reused verbatim from sai.vocabulary. The same names Learned Experience
+uses,
 CANDIDATE / OBSERVED / CONFIRMED / REJECTED already mean exactly the right
 things, and a second competing vocabulary for the same idea is how two parts
 of one system end up disagreeing about what "confirmed" is.
@@ -70,15 +70,15 @@ class CandidateKind(str, Enum):
     """What kind of cognitive object is being proposed.
 
     GALAXY_PROMOTION is here rather than in its own store because a galaxy
-    proposal is the same shape as every other candidate — a proposed change
-    to the universe, with provenance, awaiting a human — and giving it a
+    proposal is the same shape as every other candidate, a proposed change
+    to the universe, with provenance, awaiting a human, and giving it a
     parallel store would duplicate the approval path that must stay singular.
     """
 
     CONCEPT = "CONCEPT"
     RELATION = "RELATION"
     EVIDENCE = "EVIDENCE"
-    # "seen again" — no epistemic claim of its own, so it is not EVIDENCE.
+    # "seen again", no epistemic claim of its own, so it is not EVIDENCE.
     REINFORCEMENT = "REINFORCEMENT"
     GALAXY_PROMOTION = "GALAXY_PROMOTION"
 
@@ -162,7 +162,7 @@ class RevisionConflict(CandidateError):
         self.current_revision = current_revision
 
 
-# KNOWLEDGE-GOV-001: what a person may reword before confirming — user-facing
+# KNOWLEDGE-GOV-001: what a person may reword before confirming, user-facing
 # text only, with a length bound. Identity (payload ids, relation endpoints,
 # stance, kind) is not editable: a different claim is a different candidate.
 REQUIRED_TEXT = frozenset({"canonical_name", "summary", "statement"})
@@ -175,7 +175,7 @@ class KnowledgeCandidate(BaseModel):
     """A proposed addition to a Personal Universe.
 
     `payload` holds the object itself, already validated against the real
-    Knowledge model for its kind (see capabilities.py) — so a candidate that
+    Knowledge model for its kind (see capabilities.py), so a candidate that
     a human approves can be promoted without a second round of guessing what
     the fields meant.
     """
@@ -191,7 +191,7 @@ class KnowledgeCandidate(BaseModel):
     title: str
     payload: dict[str, Any] = Field(default_factory=dict)
 
-    # Where this came from. Required — see capabilities.py; a candidate whose
+    # Where this came from. Required, see capabilities.py; a candidate whose
     # origin is unknown cannot be judged, only believed.
     provenance: dict[str, Any] = Field(default_factory=dict)
     source_refs: list[str] = Field(default_factory=list)
@@ -264,7 +264,7 @@ class KnowledgeCandidateStore:
             for row in rows:
                 try:
                     cand = KnowledgeCandidate.model_validate(row)
-                except Exception:  # noqa: BLE001 — one odd row must not break startup
+                except Exception:  # noqa: BLE001. One odd row must not break startup
                     parse_skipped += 1
                     continue
                 if cand.id not in self._by_id:
@@ -279,8 +279,8 @@ class KnowledgeCandidateStore:
     def append(self, candidate: KnowledgeCandidate) -> KnowledgeCandidate:
         """TRACK-A A1: the whole check-then-write runs under `_write`, so two
         threads cannot interleave lines, and a NEW run-derived candidate that
-        repeats (owner, run_id, kind, title) of one already stored — a growth
-        retry after a partial pass — returns that row instead of a duplicate.
+        repeats (owner, run_id, kind, title) of one already stored, a growth
+        retry after a partial pass. Returns that row instead of a duplicate.
         A re-append of an existing id (status, revision) is never deduplicated."""
         with self._write:
             if candidate.run_id:
@@ -494,7 +494,7 @@ class KnowledgeCandidateStore:
         limit: int = 200,
     ) -> list[KnowledgeCandidate]:
         """Newest first. `owner` filters on the full triple, never on
-        workspace alone — a partial ownership filter is how one universe's
+        workspace alone. A partial ownership filter is how one universe's
         candidates leak into another's view."""
         with self._lock:
             items = [self._by_id[i] for i in reversed(self._order)]
@@ -634,12 +634,12 @@ _CONVERSATION_RUN = re.compile(r"^run_[0-9a-f]{12}$")
 
 def grounding_status(candidate: Any) -> Optional[str]:
     """LIVING-004R / OQ-026 (I4): how a SOURCE_GROUNDED item's grounding stands,
-    derived at read time — never written back.
+    derived at read time, never written back.
 
     QUOTE_CHECKED     a verbatim quote was checked against acquired material
                       (KNOWLEDGE-TRUST-002 sets `support` only then)
     ACTIVATED_SOURCE  grown from a source a person imported and activated
-    UNVERIFIED        conversation-derived with no checked quote — the items
+    UNVERIFIED        conversation-derived with no checked quote, the items
                       admitted before KNOWLEDGE-TRUST-002: 「來源尚未核驗」
     None              not a SOURCE_GROUNDED item
     """
@@ -694,7 +694,7 @@ def revise_candidate(
     expected_revision: int,
     revised_by: str,
 ) -> tuple[KnowledgeCandidate, bool]:
-    """Human rewording before a decision — the same governance seam as
+    """Human rewording before a decision, the same governance seam as
     approve_candidate (a module function the CognitivePlane cannot reach), and
     never a decision itself: the status stays CANDIDATE/OBSERVED."""
     who = str(revised_by or "").strip()
@@ -717,7 +717,7 @@ def approve_candidate(
     `CognitivePlane` does not expose this and cannot reach it: the capability
     registry is built from the plane's own bound methods, so a capability
     name that resolves to this function does not exist. That is the structural
-    half of "Galaxy promotion cannot occur without governed approval" — the
+    half of "Galaxy promotion cannot occur without governed approval". The
     other half is that this requires `approved_by`, which only a caller acting
     for a person can supply.
     """
@@ -735,7 +735,7 @@ def approve_candidate(
 def reject_candidate(
     store: KnowledgeCandidateStore, candidate_id: str, *, rejected_by: str, reason: str = ""
 ) -> KnowledgeCandidate:
-    """Human rejection — the same governance seam as approve_candidate."""
+    """Human rejection, the same governance seam as approve_candidate."""
     who = str(rejected_by or "").strip()
     if not who:
         raise CandidateError("rejection requires rejected_by")

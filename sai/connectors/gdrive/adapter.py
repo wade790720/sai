@@ -1,4 +1,4 @@
-"""DriveAdapter — a picked Drive file becomes a SourceEnvelope, then staged Knowledge.
+"""DriveAdapter: a picked Drive file becomes a SourceEnvelope, then staged Knowledge.
 
     Drive file ──► DriveAdapter ──► SourceEnvelope ──► IngestionRequest ──► K-003A ──► STAGING
 

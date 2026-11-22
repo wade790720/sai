@@ -41,7 +41,7 @@ def dominant_script(texts: Iterable[str]) -> Optional[str]:
 
 
 def corpus_titles(bundles: Iterable[Any]) -> list[str]:
-    """C2: titles of the activated bundles (bundle and Source titles) — never segment text."""
+    """C2: titles of the activated bundles (bundle and Source titles), never segment text."""
     out: list[str] = []
     for b in bundles:
         out.append(getattr(b, "title", None) or "")
@@ -85,7 +85,7 @@ class QueryRewriter:
         return allow is not None and local is not None and allow <= local
 
     def rewrite(self, question: str) -> list[str]:
-        """C5: the only input is the question itself — no Knowledge, no Personal Context."""
+        """C5: the only input is the question itself, no Knowledge, no Personal Context."""
         if self.local_only():
             return []
         with call_scope(stage="query_rewrite"):

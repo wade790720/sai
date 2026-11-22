@@ -12,7 +12,7 @@ been a recurring source of bugs:
       resets on restart, reconstructed from a thread when one is reopened.
 
   RuntimeEvent history (sai.runtime.stream)
-      What execution did. Structural facts only — it deliberately never
+      What execution did. Structural facts only, it deliberately never
       stored prompt/response bodies, so the transcript cannot be derived
       from it.
 
@@ -61,7 +61,7 @@ def new_message_id() -> str:
 class ThreadStatus(str, Enum):
     ACTIVE = "ACTIVE"
     ARCHIVED = "ARCHIVED"
-    # ponytail: delete is a tombstone, not a purge — the store is append-only
+    # ponytail: delete is a tombstone, not a purge. The store is append-only
     # and a thread's run_ids may still be cited by learned memory. The rows
     # stay on disk until a compaction pass exists; nothing can reach them.
     DELETED = "DELETED"
@@ -94,7 +94,7 @@ class ConversationMessage:
     role: str = MessageRole.USER.value
     content: str = ""
     created_at: str = field(default_factory=_utcnow)
-    # Present on assistant messages — the bridge to run_summary provenance.
+    # Present on assistant messages, the bridge to run_summary provenance.
     run_id: Optional[str] = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -139,7 +139,7 @@ def _row_to_thread(row: dict[str, Any]) -> Optional[ConversationThread]:
             status=str(row["status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
@@ -164,7 +164,7 @@ def _row_to_message(row: dict[str, Any]) -> Optional[ConversationMessage]:
 class ConversationStore:
     """Append-oriented JSONL store for threads + messages.
 
-    Threads are event-sourced the same way PersonalContext is — "current
+    Threads are event-sourced the same way PersonalContext is, "current
     state" is the latest row for an id, and an update appends rather than
     rewriting. Messages are pure appends; a transcript is never edited.
     """
@@ -285,7 +285,7 @@ class ConversationStore:
         status: Optional[str] = None,
         limit: int = 50,
     ) -> list[ConversationThread]:
-        """Most recently updated first — what a history sidebar wants."""
+        """Most recently updated first, what a history sidebar wants."""
         with self._lock:
             threads = list(self._threads.values())
         if workspace_id:

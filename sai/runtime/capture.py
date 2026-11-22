@@ -1,4 +1,4 @@
-"""Capture surface — SAI-V4-PRODUCTION-M5 (ADR-067, SPEC `capture_surface`).
+"""Capture surface: SAI-V4-PRODUCTION-M5 (ADR-067, SPEC `capture_surface`).
 
 The browser extension pairs with one Workspace through a one-time code, then
 sends highlights with a capture token. The

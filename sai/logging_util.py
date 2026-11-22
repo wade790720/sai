@@ -1,4 +1,4 @@
-"""Logging helpers — redact secrets, write structured logs under data/logs."""
+"""Logging helpers: redact secrets, write structured logs under data/logs."""
 
 from __future__ import annotations
 

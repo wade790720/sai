@@ -1,12 +1,12 @@
-"""What an upload really is — decided from its bytes (RUNTIME-CHAT-003A).
+"""What an upload really is: decided from its bytes (RUNTIME-CHAT-003A).
 
 The extension and the browser's MIME type are claims. The content decides
 the type; the extension may only (a) choose between txt and md for text,
 and (b) cause a rejection when it names a different type than the bytes are
 ("report.pdf" that is really a PNG) or a type Sai never accepts.
 
-Allowed v0.1: txt, md, pdf, png, jpeg, webp. Everything else — SVG, HTML,
-archives, executables, Office formats, other images — is refused. Nothing
+Allowed v0.1: txt, md, pdf, png, jpeg, webp. Everything else, SVG, HTML,
+archives, executables, Office formats, other images. Is refused. Nothing
 here executes, renders or decodes more than it has to.
 """
 
@@ -111,7 +111,7 @@ def validate_text(path: Path) -> None:
 
 
 def validate_pdf(path: Path, size: int) -> None:
-    """Structural sanity only — page parsing is RUNTIME-CHAT-003B's."""
+    """Structural sanity only. Page parsing is RUNTIME-CHAT-003B's."""
     with path.open("rb") as fh:
         fh.seek(max(0, size - 2048))
         tail = fh.read()

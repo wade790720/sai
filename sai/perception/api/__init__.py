@@ -43,7 +43,7 @@ def fetch_lol_live_client_data(
 ) -> dict[str, Any]:
     """
     Fetch Riot Live Client Data API.
-    Only available during an active game. Never crash — return structured fallback.
+    Only available during an active game. Never crash, return structured fallback.
     """
     cfg = load_sai_config().get("lol", {})
     url = url or cfg.get("live_client_url", "https://127.0.0.1:2999/liveclientdata/allgamedata")

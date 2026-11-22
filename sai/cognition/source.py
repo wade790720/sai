@@ -1,4 +1,4 @@
-"""SourceEnvelope — one contract every external source must become (LIVING-001 §3).
+"""SourceEnvelope: one contract every external source must become (LIVING-001 §3).
 
 Today the only way material enters Knowledge is `IngestionRequest`, which
 takes a `source_path` on the local disk. That is fine for a file and wrong
@@ -19,7 +19,7 @@ kind, content, provenance) and keeps what only one provider can say in
 `metadata`. Nothing provider-specific enters Knowledge Core.
 
 This module defines the contract and the bridge into the existing pipeline.
-It deliberately implements NO adapters — those are later tickets.
+It deliberately implements NO adapters. Those are later tickets.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class SourceEnvelope(BaseModel):
     `content` and `content_ref` are mutually exclusive and one is required:
     an envelope that carries neither is a promise of material that does not
     exist, and one that carries both has two answers to "what did we ingest?"
-    — the question provenance exists to settle.
+    the question provenance exists to settle.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -81,12 +81,12 @@ class SourceEnvelope(BaseModel):
 
     # Inline text, or a pointer to it (a local path today; a fetched artifact
     # path once connectors exist). Never a remote URL to be fetched at read
-    # time — retrieval happens in the adapter, not in the pipeline.
+    # time. Retrieval happens in the adapter, not in the pipeline.
     content: Optional[str] = None
     content_ref: Optional[str] = None
 
     # Provider-side identity. `external_scope` is the container the item came
-    # from — a Notion workspace, a Drive folder, a YouTube channel — and is
+    # from, a Notion workspace, a Drive folder, a YouTube channel, and is
     # what a future re-sync or revocation has to key on.
     external_id: Optional[str] = None
     external_scope: Optional[str] = None

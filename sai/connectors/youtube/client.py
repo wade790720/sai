@@ -1,4 +1,4 @@
-"""YouTube video identity and metadata — official surfaces only.
+"""YouTube video identity and metadata: official surfaces only.
 
 TWO CAPABILITIES, NOT ONE
 -------------------------
@@ -15,7 +15,7 @@ Metadata paths, in order of preference and both official:
              date, duration and language.
 
 Neither is required. Without any network answer a video still imports with
-its id and canonical URL, and the missing fields stay missing — a title
+its id and canonical URL, and the missing fields stay missing. A title
 invented from a URL slug would be a fabricated fact about someone's video.
 """
 
@@ -167,7 +167,7 @@ class VideoMetadata:
 
 
 class YouTubeClient:
-    """Official metadata lookups. Read-only by construction — there is no
+    """Official metadata lookups. Read-only by construction: there is no
     method here that writes anything to YouTube."""
 
     def __init__(
@@ -204,7 +204,7 @@ class YouTubeClient:
         if self._key():
             try:
                 return self._from_data_api(video_id)
-            except Exception as exc:  # noqa: BLE001 — fall through to oEmbed
+            except Exception as exc:  # noqa: BLE001. Fall through to oEmbed
                 fallback = self._safe_oembed(video_id)
                 fallback.warnings.insert(
                     0, f"YouTube Data API lookup failed: {redact(str(exc))}"
@@ -280,7 +280,7 @@ class YouTubeClient:
 
 
 def parse_iso8601_duration(value: Any) -> Optional[float]:
-    """PT1H23M45S → seconds. None when absent or unparsable — never a guess."""
+    """PT1H23M45S → seconds. None when absent or unparsable, never a guess."""
     text = str(value or "").strip()
     if not text:
         return None

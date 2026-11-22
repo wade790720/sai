@@ -16,7 +16,7 @@ levels ('#'..'######'), table rows as pipe rows, and images as
 
 If the layout-skipping pass leaves almost nothing (an unclosed <nav> can
 swallow a page in a forgiving parser), a second pass keeps layout blocks and
-only drops code — less clean, never empty by accident.
+only drops code, less clean, never empty by accident.
 """
 
 from __future__ import annotations
@@ -208,7 +208,7 @@ def _parse(html: str, skip: frozenset[str], document: bool = False) -> _Parser:
     try:
         parser.feed(html)
         parser.close()
-    except Exception:  # noqa: BLE001 — a malformed page yields what was read so far
+    except Exception:  # noqa: BLE001. A malformed page yields what was read so far
         parser._flush()
     return parser
 

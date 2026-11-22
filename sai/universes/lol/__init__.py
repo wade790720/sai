@@ -1,4 +1,4 @@
-"""LOL Universe — read-only coaching."""
+"""LOL Universe: read-only coaching."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Coding Universe — thin v0.1 for router validation."""
+"""Coding Universe: thin v0.1 for router validation."""
 
 from __future__ import annotations
 

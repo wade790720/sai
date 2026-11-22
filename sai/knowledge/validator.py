@@ -116,7 +116,7 @@ def _validate_scope(bundle: KnowledgeBundle) -> list[str]:
     """
     errors: list[str] = []
     scope = bundle.scope
-    if scope is None:  # pragma: no cover — required field
+    if scope is None:  # pragma: no cover. Required field
         errors.append("missing scope: KnowledgeBundle.scope is required")
         return errors
 
@@ -156,7 +156,7 @@ def _validate_hypothesis(hyp: Hypothesis, known: set[str], errors: list[str]) ->
     }:
         errors.append(f"hypothesis {hyp.id}: invalid status {hyp.status}")
     if hyp.status == HypothesisStatus.PROVISIONAL and not hyp.needs_verification:
-        # Allowed but note — not an error; needs_verification may be false after review.
+        # Allowed but note, not an error; needs_verification may be false after review.
         pass
 
 
@@ -176,7 +176,7 @@ def _validate_relation(rel: Relation, known: set[str], errors: list[str]) -> Non
         if rel.status is None:
             # Default expectation documented: treat missing as weak/provisional
             pass
-        # Forbid pretending analogy is identity via notes keyword abuse — keep minimal
+        # Forbid pretending analogy is identity via notes keyword abuse, keep minimal
         if rel.notes and "SAME_AS" in rel.notes.upper().replace(" ", ""):
             errors.append(
                 f"relation {rel.id}: ANALOGOUS_TO must not be treated as SAME_AS"

@@ -18,7 +18,7 @@ the person's messages never do. Models follow the person's provider order only
 `jev_domain_shadow` sends a Concept's title and summary (PLACEMENT_TEXT_MAX)
 and the active Domains' names; `domain_names` sends
 the proposed names. Locally only a hash of the input, the decisions and
-timings are kept — never the text.
+timings are kept, never the text.
 
 Provider-neutral: anything with `name` and `ask(state, questions) -> answers`
 can stand in for Jev. Calls run on one background thread; a full queue drops
@@ -375,7 +375,7 @@ class ReflexShadow:
             decision, confidence = _choice(self.provider.ask({"claim": row["claim_text"], "evidence": row["quote"]},
                                                              q))
             return decision, confidence, (time.perf_counter() - t0) * 1000, None
-        except Exception as exc:  # noqa: BLE001 — a failure keeps the current path for this row
+        except Exception as exc:  # noqa: BLE001. A failure keeps the current path for this row
             return None, None, (time.perf_counter() - t0) * 1000, type(exc).__name__
 
     def domain_placement(self, title: str, summary: str, domains: list[Any], baseline: list[str], *,
@@ -404,7 +404,7 @@ class ReflexShadow:
         try:
             answers = self.provider.ask({"topic": about}, q)
             p_yes = {n: float(answers[f"n{i}"]["noul"]) for i, n in enumerate(names)}
-        except Exception:  # noqa: BLE001 — the names are still shown, without a pick
+        except Exception:  # noqa: BLE001. The names are still shown, without a pick
             return None
         best = max(p_yes, key=p_yes.get)
         return {"pick": best if p_yes[best] >= YES_MIN else None, "p_yes": p_yes,

@@ -102,7 +102,7 @@ def load_dotenv_once(*, force: bool = False) -> None:
 
 
 def reset_dotenv_cache_for_tests() -> None:
-    """Test helper — allow reload after env mutation."""
+    """Test helper, allow reload after env mutation."""
     global _ENV_LOADED
     _ENV_LOADED = False
 
@@ -182,7 +182,7 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
             new_lines.append("")
         new_lines.append(f"{env_name}={value}")
 
-    # TRACK-A A7: same directory, then os.replace — a crash mid-write never
+    # TRACK-A A7: same directory, then os.replace, a crash mid-write never
     # leaves a truncated .env.local behind.
     # mkstemp gives each attempt its own file, created with restrictive mode
     # before any secret is written. Close it before replace (Windows).

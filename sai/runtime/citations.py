@@ -15,14 +15,14 @@ from sai.runtime.epistemics import group_independence, profile_for_source
 from sai.runtime.safe_source import safe_title, safe_url
 
 # Model-facing ids: [S1], [S2], …
-# Models sometimes write the marker with full-width brackets (【S1】 / ［S1］) —
+# Models sometimes write the marker with full-width brackets (【S1】 / ［S1］),
 # the same citation; left raw it would leak an internal id (RUNTIME-CHAT-003D smoke).
 CITE_TOKEN_RE = re.compile(r"[\[【［]S(\d+)[\]】］]", re.IGNORECASE)
 
 # Display / legacy numeric markers the UI also understands.
 DISPLAY_CITE_RE = re.compile(r"\[(\d+)\](?!\()")
 
-# RUNTIME-CHAT-001.2: a bare [n] the MODEL writes is not a citation — only the
+# RUNTIME-CHAT-001.2: a bare [n] the MODEL writes is not a citation, only the
 # [S#] ids this turn handed it are. A bare [n] is an earlier answer's display
 # marker copied back from history (or a guess); binding it to whatever source
 # n is now would cite the wrong thing. 1-3 digits, so a year like [2024] stays.
@@ -281,7 +281,7 @@ INTERNAL_BRACKET_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Bare or pipe-tagged internal type labels (live leak: "…尚未經你確認）[CONCEPT]" —
+# Bare or pipe-tagged internal type labels (live leak: "…尚未經你確認）[CONCEPT]",
 # the model shortened the Candidate block's "[CONCEPT | status=… | title]" into
 # a citation). Upper case only, and only Sai's own knowledge / candidate /
 # memory vocabulary, so "[Concept]" or "[GOAL]" a person writes are left alone.
@@ -351,7 +351,7 @@ def build_citation_catalog(
 
     `start` lets Read-Now sources (RUNTIME-CHAT-002) take [S1]… first.
 
-    Does not invent sources — only what retrieval already returned.
+    Does not invent sources, only what retrieval already returned.
 
     KNOWLEDGE-TRUST-001: each entry also carries an epistemic profile
     (authority / verification_state / independence_key / source_label),
@@ -399,11 +399,11 @@ def build_citation_catalog(
             "title": safe_title(title) or f"Source {index}",
             "snippet": str(excerpt or "").strip(),
             # SEC-SOURCE-PATH-001: a locally ingested Source's uri is its
-            # absolute path — provenance, kept on the Source; never a link.
+            # absolute path, provenance, kept on the Source; never a link.
             "url": safe_url(uri_by_source.get(str(source_id))) if source_id else None,
             "provider": _provider_from_kind(source_kind),
             "source_kind": source_kind,
-            # KNOWLEDGE-TRUST-001 — separate from relevance/citation presence.
+            # KNOWLEDGE-TRUST-001, separate from relevance/citation presence.
             "authority": profile.authority.value,
             "verification_state": profile.verification_state.value,
             "independence_key": profile.independence_key,
@@ -433,7 +433,7 @@ def format_knowledge_for_prompt(catalog: list[dict[str, Any]]) -> str:
 
     KNOWLEDGE-TRUST-001: retrieval put these items here because they are
     RELEVANT, not because they are verified. "Evidence" was dropped from the
-    header — that word alone was licensing the model to treat a stored note
+    header. That word alone was licensing the model to treat a stored note
     the same as a checked fact. Each item now carries its own compact
     authority/verification tag, and items sharing one independence_key are
     flagged as one source, not several.
@@ -566,7 +566,7 @@ def finalize_citations(
     """Map [S#] markers onto display [n], drop fabricated ids, strip leaks.
 
     Returns (display_text, citations_used, rejected_ids).
-    Citations reuse catalog entries — no duplicate provenance storage.
+    Citations reuse catalog entries, no duplicate provenance storage.
 
     RUNTIME-CHAT-001.2: `catalog` is THIS turn's catalog only, and only the
     [S#] ids it defines can become citations. A bare [n] from the model is
@@ -583,7 +583,7 @@ def finalize_citations(
         key = f"S{num}".upper()
         if key not in by_cite:
             rejected.append(key)
-            return ""  # fabricated — drop, do not show
+            return ""  # fabricated, drop, do not show
         if key not in used_keys:
             used_keys.append(key)
         display = by_cite[key]["display_id"]

@@ -9,7 +9,7 @@ never reaches mock.
 
 JOB-RETRY-TIMEOUT-001: timeout / 5xx / disconnect may already have been billed. The
 walk stops (they are not CHAIN_SWITCH). A later retry of the same job must wait for
-the next round after cooldown — see may_have_been_served / next_round_not_before —
+the next round after cooldown, see may_have_been_served / next_round_not_before,
 and must never hop to the next model while the timed-out route is still cooling.
 """
 
@@ -50,7 +50,7 @@ def routing_task_type(task_type: str) -> str:
     """Map a library purpose onto the shared `library` routing rule; leave others alone."""
     return LIBRARY_ROUTE if task_type in LIBRARY_USES else task_type
 
-#: The request may already have been served — stop; next round after cooldown, no model hop.
+#: The request may already have been served, stop; next round after cooldown, no model hop.
 #: Same set ModelRouter / route_health treat as transient (TIMEOUT, NETWORK, PROVIDER_ERROR).
 MAY_HAVE_BEEN_SERVED = frozenset({
     ProviderErrorCode.TIMEOUT.value,
@@ -58,8 +58,8 @@ MAY_HAVE_BEEN_SERVED = frozenset({
     ProviderErrorCode.PROVIDER_ERROR.value,
 })
 
-#: Match route_health._TRANSIENT for TIMEOUT/NETWORK/PROVIDER_ERROR — shared next-round wait.
-_NEXT_ROUND_WAIT = (15, 120)  # base, cap — seconds; exponential on consecutive failures
+#: Match route_health._TRANSIENT for TIMEOUT/NETWORK/PROVIDER_ERROR, shared next-round wait.
+_NEXT_ROUND_WAIT = (15, 120)  # base, cap, seconds; exponential on consecutive failures
 
 
 def answer_route(router: Any, *, task_type: str, capability: str) -> tuple[Optional[str], Optional[str]]:
@@ -121,7 +121,7 @@ def switches(response: Any) -> bool:
 
     Only a refusal-before-answer (CHAIN_SWITCH), including a cooldown whose last
     error was one of those. A cooldown left by TIMEOUT / NETWORK / PROVIDER_ERROR
-    does not switch — that earlier request may already have been served
+    does not switch. That earlier request may already have been served
     (JOB-RETRY-TIMEOUT-001); the caller waits for the next round instead.
     """
     return getattr(response, "error_code", None) in CHAIN_SWITCH
@@ -167,7 +167,7 @@ def served_error_code(code_or_text: Optional[str]) -> Optional[str]:
 
 
 def next_round_wait_s(code: str = ProviderErrorCode.TIMEOUT.value, *, consecutive_failures: int = 1) -> float:
-    """Seconds until a next-round retry may run — same transient backoff as route_health."""
+    """Seconds until a next-round retry may run, same transient backoff as route_health."""
     base, cap = _NEXT_ROUND_WAIT
     n = max(1, int(consecutive_failures))
     return float(min(cap, base * 2 ** (n - 1)))

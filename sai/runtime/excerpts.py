@@ -1,4 +1,4 @@
-"""The person's highlights — SAI-V4-PRODUCTION-M2 (ADR-064, SPEC `excerpt`).
+"""The person's highlights: SAI-V4-PRODUCTION-M2 (ADR-064, SPEC `excerpt`).
 
 An Excerpt records that the person marked a passage as important, with their
 own note and intent. It is an act of attention, not a claim about the world:
@@ -249,7 +249,7 @@ def _row_to_excerpt(row: dict[str, Any]) -> Optional[Excerpt]:
                 and isinstance(exc.quote, str) and isinstance(exc.note, str)):
             return None
         return exc
-    except Exception:  # noqa: BLE001 — a bad row is skipped and counted, never fatal
+    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
         return None
 
 

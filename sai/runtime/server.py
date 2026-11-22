@@ -125,7 +125,7 @@ def _gdrive_adapter(core: Any) -> Any:
 
 
 def _active_workspace_id() -> str:
-    """Which Workspace this runtime process serves — one runtime, one active
+    """Which Workspace this runtime process serves, one runtime, one active
     Workspace (FOUNDATION-CORR-001 §1 convention). Override for a dedicated
     acceptance/demo run without touching workspace.local-default; defaults
     unchanged for ordinary local use."""
@@ -133,7 +133,7 @@ def _active_workspace_id() -> str:
 
 # Localhost-only trust model (FOUNDATION-CORR-001 §18): this server binds to
 # 127.0.0.1 by default and is meant only for a local UI dev server talking to
-# it from the browser. No accounts/auth — that boundary is enforced by never
+# it from the browser. No accounts/auth. That boundary is enforced by never
 # binding beyond loopback, not by CORS. CORS here only controls which *browser
 # page origins* may read responses; it is not an authentication mechanism.
 def _extra_origins(raw: str) -> frozenset[str]:
@@ -211,14 +211,14 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_conversations=True,
         persist_personal_context=True,
         persist_knowledge=True,
-        # WORLD-001E: found missing during heavy-use readiness testing —
+        # WORLD-001E: found missing during heavy-use readiness testing,
         # without this, Domain Signals/Candidates/Placements lived only in
         # this process's memory and were silently destroyed on every
         # restart, even though world.enabled=true implies they should
         # survive like every other Personal World store does.
         persist_world=True,
         # WORLD-001E.2: same class of gap as persist_world above, caught
-        # before it shipped this time — without this, the cognition job
+        # before it shipped this time, without this, the cognition job
         # ledger would exist only in memory and every job's phase-level
         # recovery state (the whole point of this ticket) would vanish on
         # every restart.
@@ -284,7 +284,7 @@ def get_core() -> SaiCore:
             }
             _CORE = _build_core(prefer_mock)
             # WORLD-001E.2: the live server is the ONLY caller that ever starts
-            # a CognitionWorker — a SaiCore built anywhere else (tests, CLI)
+            # a CognitionWorker, a SaiCore built anywhere else (tests, CLI)
             # never does, by design (see CognitionWorker's own docstring). This
             # also runs the worker's crash-recovery pass (stale RUNNING -> PENDING)
             # synchronously, before this function returns, so any job orphaned
@@ -374,7 +374,7 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
 def reset_core() -> None:
     """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets.
 
-    WORLD-001E.2: stop the outgoing core's CognitionWorker first — its
+    WORLD-001E.2: stop the outgoing core's CognitionWorker first. Its
     background thread holds a reference to THIS core object specifically
     (core.growth/core.world/core.domain_formation), so an orphaned worker
     left running against a core that get_core() no longer returns would
@@ -394,7 +394,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     server_version = "SaiRuntime/0.1"
     # RUNTIME-NET-001 / ADR-052: HTTP/1.1 + Content-Length keep-alive is the
     # supported loopback contract on Windows. Keep-alive is allowed ONLY when
-    # this request's body boundary is known and fully consumed — otherwise
+    # this request's body boundary is known and fully consumed. Otherwise
     # unread body bytes are parsed as the next request (request smuggling).
     protocol_version = "HTTP/1.1"
     # Idle wait for the next request on a keep-alive socket (and for the first
@@ -450,7 +450,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def _cors(self) -> None:
         origin = self.headers.get("Origin")
-        # Reject arbitrary Origin by default — only echo back an explicitly
+        # Reject arbitrary Origin by default, only echo back an explicitly
         # allowed local UI origin. A request with no Origin header (curl,
         # server-to-server) is unaffected either way; CORS is enforced by
         # browsers, not by this server refusing the request itself.
@@ -488,12 +488,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         RUNTIME-NET-001: on this Windows loopback, HTTP/1.0 close-per-request
         races as WinError 10054. Keep-alive with Content-Length is the supported
-        path — but ONLY when this request's body was fully consumed (or there
+        path, but ONLY when this request's body was fully consumed (or there
         was no body). Refusing before/during a body read and then keeping the
         socket open lets unread bytes become the next request (smuggling /
         CSRF bypass of the F11 Origin guard).
 
-        Empty raw_requestline (client EOF / idle timeout) must terminate —
+        Empty raw_requestline (client EOF / idle timeout) must terminate,
         restoring keep-alive there busy-loops the worker (003E).
         """
         # Clear so a prior keep-alive request line cannot mask EOF/timeout.
@@ -506,7 +506,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             self.close_connection = True
             return
-        except Exception:  # noqa: BLE001 — SAI-487: a route bug answers 500, never a dropped socket
+        except Exception:  # noqa: BLE001. SAI-487: a route bug answers 500, never a dropped socket
             logging.getLogger(__name__).exception(
                 "unhandled error in %s %s", getattr(self, "command", "?"), urlparse(getattr(self, "path", "")).path
             )
@@ -517,12 +517,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if getattr(self, "_headers_buffer", None) or not self._response_started:
                 try:
                     self._send_internal_error()
-                except Exception:  # noqa: BLE001 — the socket is gone; the log line above is the record
+                except Exception:  # noqa: BLE001. The socket is gone; the log line above is the record
                     pass
             return
 
         # Peer closed (FIN / SHUT_WR) or idle TimeoutError inside the base
-        # handler left raw_requestline empty — terminate this connection.
+        # handler left raw_requestline empty, terminate this connection.
         if not self.raw_requestline:
             self.close_connection = True
             return
@@ -683,8 +683,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def send_header(self, keyword: str, value: str) -> None:
         # SEC-HTTP-CONNECTION-CLOSE-001: a response that says Connection: close
-        # (stdlib send_error: 400/414/431/501/505) ends the connection —
-        # handle_one_request must not reopen it from a body-less boundary or
+        # (stdlib send_error: 400/414/431/501/505) ends the connection.
+        # Handle_one_request must not reopen it from a body-less boundary or
         # from the previous request's stale headers. Any comma-separated token
         # equal to "close" (optional SP/HTAB, any case) latches; nothing later
         # in this request clears the latch.
@@ -788,7 +788,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(500, {"ok": False, "error": "settings_not_saved", "reason": reason})
 
     def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True, gzip_ok: bool = False) -> None:
-        # SEC-SOURCE-PATH-001: the one outward boundary — any url/uri that is
+        # SEC-SOURCE-PATH-001: the one outward boundary. Any url/uri that is
         # not an http(s) link (a local path, file:, javascript:…) leaves as null,
         # including records stored before the catalog stopped carrying paths.
         # scrub=False only for the one response that hands out a capture token (M5).
@@ -812,7 +812,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._finish_response_lifecycle()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             # The caller hung up before we finished writing. Nothing to
-            # recover and nothing to report — just stop using this socket.
+            # recover and nothing to report, just stop using this socket.
             self._force_close = True
             self.close_connection = True
 
@@ -943,7 +943,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._finish_response_lifecycle()
 
     def _attachment_preview(self, core: Any, attachment_id: str) -> None:
-        """RUNTIME-CHAT-003D: a small thumbnail of an IMAGE attachment — the
+        """RUNTIME-CHAT-003D: a small thumbnail of an IMAGE attachment, the
         003C sanitizer's pixel-only re-encode (no EXIF/GPS/ICC), never the
         uploaded bytes. Only for the allowed UI origin (a page elsewhere
         cannot embed it: an <img> carries no Origin), only in scope, never
@@ -980,7 +980,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._finish_response_lifecycle()
 
     def _upload_attachment(self) -> None:
-        """POST /v1/attachments — raw bytes, application/octet-stream, the
+        """POST /v1/attachments, raw bytes, application/octet-stream, the
         display name in X-Sai-Filename (percent-encoded UTF-8). Origin and
         content-type were already checked; nothing is read before the declared
         length is. The response carries an attachment_id, never a path."""
@@ -1029,7 +1029,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         except AttachmentError as exc:
             # After a full stream the body is consumed (stream() marks it).
-            # Before any byte (e.g. storage full on declared length) it is not —
+            # Before any byte (e.g. storage full on declared length) it is not,
             # _want_keepalive decides from _body_fully_consumed.
             self._json(exc.status, exc.payload())
             return
@@ -1811,14 +1811,14 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def _reject_body(self, exc: "http_input.BodyError") -> None:
         # Any body-reader failure that left unread bytes (or never started a
-        # declared body) must close — keep-alive is decided centrally.
+        # declared body) must close. Keep-alive is decided centrally.
         self._json(exc.status, exc.payload())
 
     # --- AUDIT-CORR-001 F11: local mutation boundary ----------------------
     #
     # Threat model is unchanged: local, single-user, loopback. The gap was
     # that CORS response headers only stop a foreign page from READING a
-    # reply — the mutation still happened. A `text/plain` POST is a CORS
+    # reply, the mutation still happened. A `text/plain` POST is a CORS
     # "simple request", so any site the user visited could silently rewrite
     # Personal Context. This is not auth; it is an origin boundary.
     _SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
@@ -2072,7 +2072,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/turns/"):
-            # RUNTIME-DURABILITY-001: where one logical send stands — the
+            # RUNTIME-DURABILITY-001: where one logical send stands. The
             # authoritative answer to "did my message arrive?". Unknown, foreign
             # or malformed keys are all simply not found.
             key = path[len("/v1/turns/"):]
@@ -2102,7 +2102,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/providers/keys", "/providers/keys"):
-            # Status only — never includes raw secrets
+            # Status only, never includes raw secrets
             self._json(200, {"ok": True, "providers": list_key_status()})
             return
 
@@ -2127,7 +2127,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "skipped": data_compat.skipped(core), "kept": data_compat.kept(core)})
             return
 
-        # LIVING-004B: read-only Research history (states, refs, short quotes — no page text).
+        # LIVING-004B: read-only Research history (states, refs, short quotes, no page text).
         if path == "/v1/research":
             try:
                 limit = max(1, min(int((qs.get("limit") or ["20"])[0]), 100))
@@ -2360,7 +2360,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         # --- Personal World (WORLD-001A) -----------------------------------
         #
         # Read-only debug surface: the current Self items (active, any
-        # lifecycle — including CANDIDATE inferences that select_relevant_context
+        # lifecycle, including CANDIDATE inferences that select_relevant_context
         # never puts in front of a model) and recent Domain signals, so a
         # future UI/test can inspect provenance/lifecycle without reading
         # data/context or data/world JSONL by hand.
@@ -2390,7 +2390,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        # WORLD-001B — DomainCandidates: PROVISIONAL, never a Galaxy, never
+        # WORLD-001B, DomainCandidates: PROVISIONAL, never a Galaxy, never
         # auto-confirmed. ?all=1 includes REJECTED rows for audit.
         if path in ("/v1/world/domains", "/world/domains"):
             include_all = (qs.get("all") or ["0"])[0] == "1"
@@ -2416,7 +2416,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001C — the one read a future UI should use instead of
+        # WORLD-001C. The one read a future UI should use instead of
         # fishing across /v1/context, /v1/world/domains and /v1/universe
         # separately: Self + Domains + Knowledge + Placements, already
         # cross-referenced and REJECTED-filtered.
@@ -2474,11 +2474,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         # WORLD-001E: heavy-use observability. Every count/list below already
         # exists across /v1/world, /v1/world/placements and /v1/status
-        # separately — this is that same data in one read-only call, for
+        # separately. This is that same data in one read-only call, for
         # debugging real usage without stitching four requests together by
         # hand. It does NOT add new persistence: a per-turn SKIP decision
         # (routing chose not to write anything) still isn't retrievable after
-        # the fact, since nothing about a skip is ever written anywhere —
+        # the fact, since nothing about a skip is ever written anywhere,
         # only the immediate /v1/chat response for that turn carries it.
         if path in ("/v1/world/debug", "/world/debug"):
             self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
@@ -2487,7 +2487,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             domains_all = core.domain_candidates.list_all(workspace_id=core.workspace_id)
             placements = core.domain_placements.list_all(workspace_id=core.workspace_id)
             last_run = core.last_run.to_safe_dict() if core.last_run else None
-            # WORLD-001E.2 — recent post-turn cognition jobs. This is the
+            # WORLD-001E.2, recent post-turn cognition jobs. This is the
             # thing that closes the "current-state only" gap WORLD-001E's
             # own report flagged: a turn's world/domain_formation/growth
             # metadata used to be visible ONLY in that turn's own
@@ -2529,9 +2529,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        # WORLD-001E.1 — read-only list of this workspace's reset/restore
+        # WORLD-001E.1, read-only list of this workspace's reset/restore
         # snapshots (dev/debug surface; a polished Restore UI is optional
-        # for v0.1). Never exposes a raw filesystem path — snapshot_id is
+        # for v0.1). Never exposes a raw filesystem path. Snapshot_id is
         # an opaque identifier, resolved back to a path only internally by
         # PersonalWorldResetService.
         if path in ("/v1/world/reset/snapshots", "/world/reset/snapshots"):
@@ -2543,12 +2543,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "count": len(snapshots), "snapshots": snapshots})
             return
 
-        # WORLD-001E.2 — read-only post-turn cognition job inspection. A UI
+        # WORLD-001E.2, read-only post-turn cognition job inspection. A UI
         # polls GET /v1/cognition/jobs/{id} using the job_id every /v1/chat
         # response already carries; the bounded list is the observability
         # surface for "what has cognition been doing lately" GET /v1/world/debug
         # also summarizes. to_summary_dict() never includes user_text/
-        # assistant_text — this stays a status/diagnostic view, not a
+        # assistant_text. This stays a status/diagnostic view, not a
         # transcript export.
         if path.startswith("/v1/cognition/jobs/") or path.startswith("/cognition/jobs/"):
             prefix = "/v1/cognition/jobs/" if path.startswith("/v1/cognition/jobs/") else "/cognition/jobs/"
@@ -2562,7 +2562,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         if path in ("/v1/cognition/jobs", "/cognition/jobs"):
             # WORLD-UI-003: ?run_id= finds one turn's job without scanning a
-            # recent window — Home's runtime circuit replays an older turn
+            # recent window, Home's runtime circuit replays an older turn
             # (or rebuilds after a reload) from run_id, which every message
             # already carries.
             run_id = (qs.get("run_id") or [None])[0]
@@ -2771,7 +2771,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                             "source_kind": s.source_kind.value,
                             # Where this came from. Stored at ingestion and
                             # exposed here so "show me the original" is one
-                            # click rather than a trip through the YAML —
+                            # click rather than a trip through the YAML,
                             # which is the whole reason imported knowledge
                             # keeps a uri (REALUSE-CORR-003).
                             "uri": s.uri,
@@ -2956,7 +2956,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check", "login", "logout"):
-            # RUNTIME-SETTINGS-002: change a route or test it, live — the
+            # RUNTIME-SETTINGS-002: change a route or test it, live. The
             # next request uses the new model with no restart.
             name, action = path[len("/v1/providers/") :].rsplit("/", 1)
             router = core.router
@@ -2996,7 +2996,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     self._settings_not_saved(exc)
                     return
                 router.apply_settings()
-                # A settings change rechecks the route it changed — not every
+                # A settings change rechecks the route it changed, not every
                 # model of the provider: switching away from an exhausted
                 # qwen-plus must leave qwen-plus blocked.
                 router.health.clear(name, router.providers[name].model)
@@ -3086,7 +3086,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             # I3: the one-shot UI Research switch, for this send only.
             if data.get("research_mode") is True:
                 req.metadata["_research_mode"] = True
-            # LIVING-004C: the per-run web-search grant — top-level only, typed, never inferred.
+            # LIVING-004C: the per-run web-search grant, top-level only, typed, never inferred.
             grant = data.get("search_consent")
             if isinstance(grant, dict):
                 req.metadata["_search_consent"] = {
@@ -3118,7 +3118,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                  "message": "client_turn_id must be 8-64 characters of A-Z a-z 0-9 _ -"})
                 return
             try:
-                # WORLD-001E.2: the answer returns as soon as it exists —
+                # WORLD-001E.2: the answer returns as soon as it exists,
                 # Growth/Personal World/Domain formation run as a durable
                 # background job instead of inline here (see ADR). resp
                 # carries metadata.cognition={job_id, status} in place of
@@ -3180,7 +3180,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": "metadata must be an object"})
                 return
             # Owner decision 2: model-only provenances are written by the world
-            # router, never by a client — a hand-entered row cannot pose as one.
+            # router, never by a client. A hand-entered row cannot pose as one.
             if str(data.get("provenance") or "manual") in _MODEL_ONLY_PROVENANCE:
                 self._json(400, {"ok": False, "error": "provenance is reserved for model-extracted items"})
                 return
@@ -3196,7 +3196,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     metadata={k: v for k, v in (data.get("metadata") or {}).items() if k not in _CONFIRMATION_KEYS},
                 )
             except PersistenceError as exc:
-                # Durable write actually failed — must not report 200/201 as
+                # Durable write actually failed. Must not report 200/201 as
                 # if it succeeded (FOUNDATION-CORR-001 §11).
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
@@ -3247,7 +3247,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         # Confirm / reject are HUMAN decisions. They live on the service the
-        # HTTP layer calls for a person, never on CognitivePlane — the model
+        # HTTP layer calls for a person, never on CognitivePlane. The model
         # cannot confirm its own proposal (LIVING-003 §21).
         if path == "/v1/settings/research-search":
             # LIVING-004C: Workspace permission only (bool). Search also needs config,
@@ -3358,7 +3358,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/growth/candidates/") and path.endswith("/revise"):
-            # KNOWLEDGE-GOV-001: Edit Before Confirm — the person's rewording of
+            # KNOWLEDGE-GOV-001: Edit Before Confirm, the person's rewording of
             # an undecided candidate, checked against the version they saw.
             candidate_id = path[len("/v1/growth/candidates/") : -len("/revise")]
             try:
@@ -3482,7 +3482,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
             # LIVING-003 §29: activation is the governance gate. A connector
             # import stages; a HUMAN activates; only then may Sai grow from
-            # it. Growth failing here is a footnote — the activation already
+            # it. Growth failing here is a footnote. The activation already
             # succeeded and must not be reported as failed.
             # LIB-ACTIVATE-GROWTH-GRANT-001: and only under an Owner grant (grant_id); without one it skips.
             growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=data.get("grant_id"))
@@ -3571,9 +3571,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "conversation_turns": 0})
             return
 
-        # WORLD-001D — manual placement (attach). Human action only: both
+        # WORLD-001D, manual placement (attach). Human action only: both
         # ends must already exist and be currently active/non-rejected in
-        # this workspace before a placement is written — no raw attach onto
+        # this workspace before a placement is written, no raw attach onto
         # a dangling or rejected id.
         # ADR-074: 3 plain names from the model, Jev's verdict. Saves nothing;
         # the person confirms one with PATCH {display_name}. Off unless switched on.
@@ -3591,7 +3591,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             titles = [c.title for c in (core.growth.candidates.get(r) for r in refs) if c is not None]
             try:
                 out = domain_names.suggest(router=core.router, reflex=core.reflex, domain=domain, titles=titles)
-            except Exception as exc:  # noqa: BLE001 — a model failure is a reply, not a crash
+            except Exception as exc:  # noqa: BLE001. A model failure is a reply, not a crash
                 self._json(502, {"ok": False, "error": f"{type(exc).__name__}"})
                 return
             self._json(200, {"ok": True, "domain_id": domain.id, **out})
@@ -3627,10 +3627,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "placement": placement.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001E.1 — Safe Personal World Reset & Recovery. Governed
+        # WORLD-001E.1, Safe Personal World Reset & Recovery. Governed
         # backend actions only: the UI never deletes/rewrites these files
-        # directly. Every route below is owner/workspace/universe-scoped —
-        # an explicit workspace_id that does not match this runtime's own
+        # directly. Every route below is owner/workspace/universe-scoped.
+        # An explicit workspace_id that does not match this runtime's own
         # core.workspace_id is refused (cross-workspace reset blocked),
         # never silently redirected to "the caller must have meant this
         # one." No model ever calls these; a human action only.
@@ -3680,8 +3680,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **result.to_dict()})
             return
 
-        # WORLD-001E.2 — manual retry, only ever for a job already FAILED
-        # (attempts exhausted) — never a way to re-run a SUCCEEDED job or
+        # WORLD-001E.2, manual retry, only ever for a job already FAILED
+        # (attempts exhausted), never a way to re-run a SUCCEEDED job or
         # jump a PENDING one. Requeues to PENDING; the worker's own poll
         # loop picks it up and resumes from whichever phase was not yet
         # PHASE_SUCCEEDED, same as automatic recovery.
@@ -3762,7 +3762,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             try:
                 # WORLD-001A/D: {"reject": true} / {"confirm": true} are
                 # governance (a human judged this Self item), distinct from
-                # an edit — never routed through update_supersede.
+                # an edit, never routed through update_supersede.
                 if data.get("reject") is True:  # JSON true only: "false" is not a decision
                     item = core.personal_context.reject(item_id, reason=str(data.get("reason") or ""))
                     if item is None:
@@ -3802,7 +3802,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
             domain_id = _own_id(core, core.domain_candidates, path[len(prefix):])
             # WORLD-001D: confirm/rename join WORLD-001B's reject. Exactly
-            # one action per call — no combined/implicit patching.
+            # one action per call, no combined/implicit patching.
             if data.get("reject") is True:
                 domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
             elif data.get("confirm") is True:
@@ -3836,7 +3836,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001D — placement detach. Hides it from the active graph
+        # WORLD-001D, placement detach. Hides it from the active graph
         # (world_graph.py's REJECTED filter), never deletes the Knowledge or
         # Domain, never erases the row's own observation history.
         if path.startswith("/v1/world/placements/") or path.startswith("/world/placements/"):
@@ -4033,7 +4033,7 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: A
 
     Reads the staged segments rather than the Source metadata, because the
     segments are the words. `source_ref` comes from the envelope provenance
-    the connector recorded, which is `provider:external_id` — the INDEPENDENCE
+    the connector recorded, which is `provider:external_id`, the INDEPENDENCE
     boundary, so two transcript variants of one video can never be counted as
     two agreeing sources.
 
@@ -4067,7 +4067,7 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: A
             grant=grant,
         )
         return outcome.to_dict()
-    except Exception as exc:  # noqa: BLE001 — activation already succeeded
+    except Exception as exc:  # noqa: BLE001. Activation already succeeded
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
@@ -4159,7 +4159,7 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     # WORLD-001E.2: runs the crash-recovery pass (any job left RUNNING by a
     # previous process becomes PENDING again) before this process accepts
     # its first request, then starts polling. See get_core()'s matching
-    # comment — this is the OTHER core-construction path (serve() builds
+    # comment. This is the OTHER core-construction path (serve() builds
     # _CORE directly rather than through get_core()).
     _CORE.cognition_worker.start()
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)

@@ -1,4 +1,4 @@
-"""SELF-DOCUMENT-001: "Sai 怎麼看我" — the Self document and its narratives.
+"""SELF-DOCUMENT-001: "Sai 怎麼看我": the Self document and its narratives.
 
 The document is a projection of Personal Context items, built on each read
 and never stored. The only new data is a SelfNarrative: one short text per
@@ -85,7 +85,7 @@ def _row_to_narrative(row: dict[str, Any]) -> Optional[SelfNarrative]:
             created_at=str(row.get("created_at") or ""),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — an odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. An odd row is skipped, not fatal
         return None
 
 
@@ -343,7 +343,7 @@ NARRATIVE_PROMPT_HEAD = "Section: "
 
 
 def narrative_prompt(category: str, items: list[Any]) -> str:
-    """§3 input: this section's settled items and their quotes only — no guesses,
+    """§3 input: this section's settled items and their quotes only, no guesses,
     no other section, no conversation history."""
     lines = [f"{NARRATIVE_PROMPT_HEAD}{category}", "Items:"]
     for i in items:

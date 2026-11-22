@@ -1,7 +1,7 @@
 """Shared append-only JSONL helpers (MVP-001, CORE-APPEND-INTEGRITY-001).
 
 Used by both Runtime Event History (sai/runtime/history.py) and the
-Memory Record store (sai/runtime/memory.py) — same "skip malformed lines,
+Memory Record store (sai/runtime/memory.py), same "skip malformed lines,
 never crash startup" contract, one implementation.
 
 `append_jsonl_line` is the one append seam for canonical JSONL stores.
@@ -96,12 +96,12 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
     try:
         raw = path.read_bytes()
-    except Exception:  # noqa: BLE001 — unreadable file must not crash startup
+    except Exception:  # noqa: BLE001. Unreadable file must not crash startup
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
 
     # Decode per line, not per file (AUDIT-CORR-001 F05). Decoding the whole
-    # file meant a single truncated multibyte tail — the normal shape of a
-    # crash mid-append — raised UnicodeDecodeError for *everything*, so a
+    # file meant a single truncated multibyte tail, the normal shape of a
+    # crash mid-append, raised UnicodeDecodeError for *everything*, so a
     # history of valid rows loaded as zero rows with zero reported errors.
     # Corruption must be partial and observable, never "there is no data".
     for raw_line in raw.splitlines():
@@ -114,7 +114,7 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
             if not isinstance(obj, dict):
                 raise ValueError("not a JSON object")
             rows.append(obj)
-        except Exception:  # noqa: BLE001 — one bad line must not stop the rest
+        except Exception:  # noqa: BLE001. One bad line must not stop the rest
             skipped += 1
     return rows, {
         "total_lines": total,

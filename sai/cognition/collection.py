@@ -1,9 +1,9 @@
-"""SourceCollection — "these sources belong together" (LIVING-002C §11).
+"""SourceCollection: "these sources belong together" (LIVING-002C §11).
 
 The useful thing about a NotebookLM notebook is rarely its generated answer.
 It is the curation: someone decided that ten interviews, three PDFs and a set
 of notes are about one subject. That judgement is worth keeping, and it is
-not expressible anywhere else in Sai — a KnowledgeBundle is an import unit,
+not expressible anywhere else in Sai. A KnowledgeBundle is an import unit,
 not a subject.
 
 So a collection is provider-neutral from the start. NotebookLM is the first
@@ -64,7 +64,7 @@ class MemberOrigin(str, Enum):
     """Whose words these are.
 
     ORIGINAL is the source itself. SYNTHESIS is something a tool wrote ABOUT
-    the sources — a NotebookLM summary, study guide or note. Keeping them
+    the sources, a NotebookLM summary, study guide or note. Keeping them
     apart is the whole reason this field exists: a summary of an interview
     must never be citable as the interview.
     """
@@ -160,7 +160,7 @@ class SourceCollectionStore:
             for row in rows:
                 try:
                     coll = SourceCollection.model_validate(row)
-                except Exception:  # noqa: BLE001 — one odd row must not break startup
+                except Exception:  # noqa: BLE001. One odd row must not break startup
                     skipped += 1
                     continue
                 if coll.id not in self._by_id:
@@ -197,7 +197,7 @@ class SourceCollectionStore:
     def list(
         self, *, owner: Optional[UniverseRef] = None, limit: int = 100
     ) -> list[SourceCollection]:
-        """Newest first, filtered on the full ownership triple — a partial
+        """Newest first, filtered on the full ownership triple. A partial
         filter is how one universe's collections leak into another's view."""
         with self._lock:
             items = [self._by_id[i] for i in reversed(self._order)]

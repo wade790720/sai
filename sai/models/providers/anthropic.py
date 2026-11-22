@@ -1,4 +1,4 @@
-"""Anthropic Messages API adapter (httpx — no SDK objects leak to Core)."""
+"""Anthropic Messages API adapter (httpx: no SDK objects leak to Core)."""
 
 from __future__ import annotations
 

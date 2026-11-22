@@ -1,4 +1,4 @@
-"""General Universe — default fallback."""
+"""General Universe: default fallback."""
 
 from __future__ import annotations
 

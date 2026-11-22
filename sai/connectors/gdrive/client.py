@@ -2,7 +2,7 @@
 
 Three GETs and nothing else: file metadata, Google Docs export, and file
 download. Any other method or path is refused before the network is touched
-— asserted by test — so this client cannot write back to anyone's Drive.
+asserted by test, so this client cannot write back to anyone's Drive.
 """
 
 from __future__ import annotations

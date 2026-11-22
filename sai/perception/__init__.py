@@ -1,1 +1,1 @@
-"""Perception package — Windows / process / screen / API."""
+"""Perception package: Windows / process / screen / API."""

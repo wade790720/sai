@@ -4,7 +4,7 @@
 NOT general translation. NOT embeddings. NOT a model call. A tiny, generic,
 documented alias table for a small canonical vocabulary the selectors
 already reason about (category names, a few structural nouns). No personal
-content is ever hardcoded here — only category/concept words.
+content is ever hardcoded here, only category/concept words.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from sai.text_fold import fold_script
 
 
 
-# Bidirectional generic vocabulary — deliberately small. Add here only if a
+# Bidirectional generic vocabulary, deliberately small. Add here only if a
 # term is a structural/category concept, never a specific user's content.
 GENERIC_ALIASES: dict[str, list[str]] = {
     "goal": ["目標"],
@@ -38,7 +38,7 @@ CATEGORY_HINTS: dict[str, list[str]] = {
     "LANGUAGE": ["語言", "language"],
 }
 
-# Explicit "the user is asking about workspace knowledge in general" signal —
+# Explicit "the user is asking about workspace knowledge in general" signal,
 # used only as a small bounded fallback when normal lexical scoring finds
 # nothing (see KnowledgeRetriever). Generic phrasing only.
 _KNOWLEDGE_SEEKING_PATTERN = r"專案知識|知識庫|project\s*knowledge|workspace\s*knowledge|根據.*(知識|資料)"
@@ -105,8 +105,8 @@ def tokenize(text: str) -> set[str]:
     Experience and Personal Context were all equally unable to select anything
     written in Chinese.
 
-    Spaceless scripts are therefore indexed as overlapping character bigrams —
-    the standard approach when no segmenter is available, and one that needs no
+    Spaceless scripts are therefore indexed as overlapping character bigrams.
+    The standard approach when no segmenter is available, and one that needs no
     dictionary, no model and no new dependency. "現金流" yields 現金 and 金流,
     so it matches a document containing 現金流優先 without either side having
     to guess where the word boundaries are.
@@ -126,7 +126,7 @@ def tokenize(text: str) -> set[str]:
 
 
 #: LIVING-004R: English function words that say nothing about a topic. Scoring
-#: only — stored text, quotes, identifiers and what the user sees keep them.
+#: only, stored text, quotes, identifiers and what the user sees keep them.
 #: Deliberately small: words that double as names or terms (go, it, us, no,
 #: can, will) are NOT here, so "Go concurrency" or "IT security" still match.
 EN_STOPWORDS = frozenset(
@@ -137,7 +137,7 @@ EN_STOPWORDS = frozenset(
 
 
 def scoring_tokens(text: str) -> set[str]:
-    """`tokenize` minus English stopwords — for relevance scores only."""
+    """`tokenize` minus English stopwords, for relevance scores only."""
     return tokenize(text) - EN_STOPWORDS
 
 

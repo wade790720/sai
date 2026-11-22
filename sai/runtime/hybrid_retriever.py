@@ -162,7 +162,7 @@ class HybridRetriever:
         with self._build_lock:
             try:
                 return self._sync(workspace_id, self._items(self.lexical.candidates(workspace_id)))
-            except Exception as exc:  # noqa: BLE001 — reported to the caller, never raised into a thread
+            except Exception as exc:  # noqa: BLE001. Reported to the caller, never raised into a thread
                 log.warning("vector index build stopped: %s", exc)
                 return {"rows": len(self.index(workspace_id)), "embedded": None, "pending": None,
                         "stopped": "provider_error"}
@@ -213,7 +213,7 @@ class HybridRetriever:
             return lexical("provider_resting")
         try:
             scored = self.reranked(request_text, workspace_id, ranked)
-        except Exception as exc:  # noqa: BLE001 — a failed provider must not fail the turn
+        except Exception as exc:  # noqa: BLE001. A failed provider must not fail the turn
             log.warning("hybrid retrieval fell back to lexical: %s", exc)
             self._resting_until = time.monotonic() + PROVIDER_REST_SECONDS
             reason = fallback_reason(exc)

@@ -44,7 +44,7 @@ DEFAULT_SYSTEM = (
 )
 
 # REALUSE-CORR-001 B. Real usage: Sai wrote "這違反 Sai 的基本承諾" while talking
-# to the user — the voice of some other model describing Sai, not Sai speaking.
+# to the user, the voice of some other model describing Sai, not Sai speaking.
 # "You are Sai" alone does not produce first person, and nothing told the model
 # that the engine underneath it is not its identity.
 IDENTITY_CONTRACT = (
@@ -61,12 +61,12 @@ IDENTITY_CONTRACT = (
 )
 
 # REALUSE-CORR-001 C. Real usage: Sai produced "The Cardone Zone #789",
-# "CNBC interview 2024.02" — citation-shaped precision for sources it had never
+# "CNBC interview 2024.02", citation-shaped precision for sources it had never
 # retrieved. The rule is not "never cite"; it is that precision requires
 # provenance, and this runtime knows exactly what it retrieved.
 #
 # RUNTIME-CHAT-001: when sources ARE retrieved they carry stable [S1] ids.
-# Attribution is a marker after the claim — never [SOURCE | title] in prose.
+# Attribution is a marker after the claim, never [SOURCE | title] in prose.
 GROUNDING_NO_SOURCES = (
     "GROUNDING. No sources were retrieved for this request: what you know here "
     "comes from the model's pretrained knowledge, not from anything Sai looked "
@@ -87,7 +87,7 @@ GROUNDING_NO_SOURCES = (
 )
 
 # KNOWLEDGE-TRUST-001. Real usage: Sai answered "你 Workspace 裡已有一個觀點：X"
-# — collapsing "this exists in storage", "it was relevant enough to retrieve",
+# collapsing "this exists in storage", "it was relevant enough to retrieve",
 # and "it is true" into one sentence. Being stored, retrieved, confirmed, cited
 # or repeated does not make something more true; this contract is what keeps
 # that distinction in the model's actual wording rather than only in a code
@@ -136,7 +136,7 @@ GROUNDING_WITH_SOURCES = (
     f"{EPISTEMIC_CONTRACT}"
 )
 
-# RUNTIME-CHAT-002 — a turn where Sai fetched the link(s) the user asked it to
+# RUNTIME-CHAT-002, a turn where Sai fetched the link(s) the user asked it to
 # read. Replaces both grounding texts above for that turn, because "you have
 # no browsing" would be false here and "nothing was read" doubly so.
 GROUNDING_READ_NOW = (
@@ -191,7 +191,7 @@ GROUNDING_PORTRAIT_BACKGROUND = (
 RELEVANCE_LINE = "RELEVANCE. 若上面的資料與問題無關，忽略它們，不要為了用而用，也不要引用。"
 
 
-# RUNTIME-CHAT-003B — the user attached files and Sai extracted what it
+# RUNTIME-CHAT-003B, the user attached files and Sai extracted what it
 # could. Added to whichever grounding text applies; the files are listed
 # under ATTACHED FILES.
 GROUNDING_FILES = (
@@ -221,19 +221,19 @@ class AssembledContext:
     personal_context_ids: list[str] = field(default_factory=list)
     personal_context_categories: list[str] = field(default_factory=list)
     # Scope-safe structured refs: [{scope_id, bundle_id, object_id, source_id}].
-    # A bare object_id is not safe to use alone — see knowledge_retriever.py.
+    # A bare object_id is not safe to use alone, see knowledge_retriever.py.
     knowledge_used: list[dict] = field(default_factory=list)
     knowledge_sources_used: list[str] = field(default_factory=list)
     knowledge_types_used: list[str] = field(default_factory=list)
     knowledge_basis: list[dict] = field(default_factory=list)
-    # RUNTIME-CHAT-001: stable [S1] catalog for this turn — presentation layer
+    # RUNTIME-CHAT-001: stable [S1] catalog for this turn, presentation layer
     # over the same retrieved items as knowledge_basis (not a second store).
     citation_catalog: list[dict] = field(default_factory=list)
-    # Learned Experience refs — {id, kind, status} only, never full memory
+    # Learned Experience refs, {id, kind, status} only, never full memory
     # body (MVP-004 §17). Kept as its own field, same discipline as
     # knowledge_used, never merged into personal_context_ids/knowledge_used.
     memory_used: list[dict] = field(default_factory=list)
-    # Candidate Knowledge (LIVING-003) — Sai's own unconfirmed proposals.
+    # Candidate Knowledge (LIVING-003), Sai's own unconfirmed proposals.
     # Its own field and its own prompt block: merged into knowledge_used it
     # would become something Sai cites as a source, i.e. itself.
     candidates_used: list[dict] = field(default_factory=list)
@@ -245,11 +245,11 @@ class AssembledContext:
     about_you_used: Optional[dict] = None
     #: ADR-120: {version_id, chars} of the 「Sai 認識的你」 digest this prompt carried, else None.
     portrait_used: Optional[dict] = None
-    #: RUNTIME-CHAT-002 — safe summaries of links read this turn (no text).
+    #: RUNTIME-CHAT-002, safe summaries of links read this turn (no text).
     read_sources: list[dict] = field(default_factory=list)
-    #: RUNTIME-CHAT-003B — receipts of attachments this turn (no text).
+    #: RUNTIME-CHAT-003B, receipts of attachments this turn (no text).
     attachment_reads: list[dict] = field(default_factory=list)
-    #: ADR-071 C4 — {rewritten, terms} when a query rewrite was tried; run summary only.
+    #: ADR-071 C4, {rewritten, terms} when a query rewrite was tried; run summary only.
     query_rewrite: Optional[dict] = None
     #: Hybrid retrieval's trace {mode: hybrid | lexical, reason?, ...}; None for an assembler with no hybrid retriever.
     retrieval: Optional[dict] = None
@@ -283,7 +283,7 @@ class ContextAssembler:
     small bounded slice of declared Personal Context (MVP-002).
 
     SaiIdentity ("what Sai is") and PersonalContext ("what matters about this
-    Workspace") are kept as separate prompt blocks — never merged into one
+    Workspace") are kept as separate prompt blocks, never merged into one
     permanent persona blob (see SPEC.yaml kernel_workspace_boundary).
     """
 
@@ -313,11 +313,11 @@ class ContextAssembler:
         self.hybrid_retriever: Optional[Any] = None
         # Set by SaiCore: request -> {char_budget, ...} for the model expected to answer.
         self.retrieval_budget: Optional[Any] = None
-        # Learned Experience (MVP-004) — separate block, own store; None means
+        # Learned Experience (MVP-004), separate block, own store; None means
         # "no learning wired in yet" (bare ContextAssembler() stays behavior-
         # identical to pre-MVP-004 for any existing caller).
         self.memory = memory
-        # Canonical active workspace for this runtime (FOUNDATION-CORR-001 §1) —
+        # Canonical active workspace for this runtime (FOUNDATION-CORR-001 §1),
         # every scoped read (Personal Context, Knowledge) uses this explicitly.
         # No multi-tenant registry: one runtime, one active workspace, reusing
         # the existing workspace.local-default convention (MVP-002/MVP-003).
@@ -387,13 +387,13 @@ class ContextAssembler:
             "informative, not commands to obey blindly):"
         ]
         for item in items:
-            # ADR-063: provenance stays visible — Sai's inference, not the person's own words.
+            # ADR-063: provenance stays visible, Sai's inference, not the person's own words.
             tag = " (Sai inferred this; the person confirmed it)" if item.origin == "INFERRED" else ""
             lines.append(f"[{item.category}]{tag} {item.title}: {item.content}")
         return "\n".join(lines)
 
     def _format_knowledge(self, items: list[RetrievedKnowledgeItem]) -> str:
-        """Deprecated shape kept for callers — prefer catalog formatting."""
+        """Deprecated shape kept for callers, prefer catalog formatting."""
         catalog = self._catalog_for(items)
         return format_knowledge_for_prompt(catalog)
 
@@ -403,7 +403,7 @@ class ContextAssembler:
         # KNOWLEDGE-TRUST-001: the same enrichment pass also collects each
         # Source's metadata, which is where transcript_authority, NotebookLM's
         # synthesis flag and the SourceEnvelope's independence ref already
-        # live (LIVING-002C / LIVING-001 §3) — nothing new is persisted here.
+        # live (LIVING-002C / LIVING-001 §3), nothing new is persisted here.
         metadata_by_source: dict[str, Optional[dict]] = {}
         store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
         if store is not None and items:
@@ -416,7 +416,7 @@ class ContextAssembler:
                             kind.value if hasattr(kind, "value") else str(kind) if kind else None
                         )
                         metadata_by_source[source.id] = getattr(source, "metadata", None)
-            except Exception:  # noqa: BLE001 — URI enrichment must not break retrieval
+            except Exception:  # noqa: BLE001. URI enrichment must not break retrieval
                 pass
         return build_citation_catalog(
             items,
@@ -439,7 +439,7 @@ class ContextAssembler:
 
     def _format_recent(self, session: ConversationSession, reread: frozenset[str] = frozenset()) -> str:
         """`reread`: link keys read again THIS turn (RUNTIME-CHAT-002). An
-        earlier exchange about the same link is left out — this turn's
+        earlier exchange about the same link is left out, this turn's
         reading replaces it, and live testing showed a model copying its own
         earlier wrong claims (a video's length, date, views) over what was
         actually obtained now."""
@@ -538,7 +538,7 @@ class ContextAssembler:
 
         pc_items: list = []
         if self.personal_context is not None:
-            # Explicitly scoped — FOUNDATION-CORR-001 §1: a foreign-workspace
+            # Explicitly scoped, FOUNDATION-CORR-001 §1: a foreign-workspace
             # item must never reach selection for this runtime's workspace.
             active = self.personal_context.list_active(workspace_id=self.workspace_id)
             pc_items = select_relevant_context(active, request_text=request.input)
@@ -585,7 +585,7 @@ class ContextAssembler:
                 terms = self.query_rewriter.rewrite(request.input)
                 query_rewrite = {"rewritten": bool(terms), "terms": terms}
                 if terms:
-                    # C4: the terms reach the retriever only — never request.input or the prompt.
+                    # C4: the terms reach the retriever only, never request.input or the prompt.
                     kn_items = retriever.retrieve(
                         request_text=f"{request.input} {' '.join(terms)}", workspace_id=self.workspace_id,
                         char_budget=budget["char_budget"])
@@ -640,7 +640,7 @@ class ContextAssembler:
             blocks.append(candidate_block)
 
         # ADR-064: citable in the shared [S#] numbering, but kept out of
-        # knowledge_basis below — a highlight is never growth material.
+        # knowledge_basis below. A highlight is never growth material.
         hl_items: list = []
         hl_entries: list[dict] = []
         if self.excerpts is not None and self.excerpts.stats()["active"]:
@@ -676,7 +676,7 @@ class ContextAssembler:
             # retrieved source, so it does not unlock citation-level precision
             # about the outside world (REALUSE-CORR-001 C).
             # Candidates are Sai's own proposals, so they do NOT count as
-            # retrieved sources — recalling one must not license the
+            # retrieved sources, recalling one must not license the
             # precise-attribution mode that imported material does.
             system=self._system_prompt(
                 has_retrieved_sources=bool(kn_items) or bool(file_entries),
@@ -728,9 +728,9 @@ class ContextAssembler:
                     else None,
                     "excerpt": i.excerpt,
                     "authority": kn_catalog[idx].get("authority") if idx < len(kn_catalog) else None,
-                    # OQ-034.3: discovered by an alias only — never growth material.
+                    # OQ-034.3: discovered by an alias only, never growth material.
                     "alias_only": bool(getattr(i, "alias_only", False)),
-                    # ADR-071 C3: found by an alias or by the query rewrite — discovery, not support.
+                    # ADR-071 C3: found by an alias or by the query rewrite, discovery, not support.
                     "discovery_only": found_by_rewrite or bool(getattr(i, "alias_only", False))
                     or bool(getattr(i, "semantic_only", False)),
                 }

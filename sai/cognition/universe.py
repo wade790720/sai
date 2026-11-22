@@ -1,4 +1,4 @@
-"""Personal Universe — the top-level cognitive container (LIVING-001 §1/§2).
+"""Personal Universe: the top-level cognitive container (LIVING-001 §1/§2).
 
 A Personal Universe is the container a workspace's knowledge lives in.
 A region is a Domain candidate. Membership is a Domain placement. This
@@ -14,7 +14,7 @@ later is the destructive rewrite this module is here to avoid.
     workspace_id  which workspace produced it       workspace.local-default
     universe_id   which universe it lives in        universe.personal-default
 
-`workspace_id` is NOT re-invented here — it is the same DEFAULT_WORKSPACE_ID
+`workspace_id` is NOT re-invented here. It is the same DEFAULT_WORKSPACE_ID
 that PersonalContext, Memory and Proposals already stamp, so one workspace
 means one thing everywhere.
 
@@ -112,8 +112,8 @@ class UniverseRef(BaseModel):
     def consistent(self) -> bool:
         """Does universe_id agree with the workspace it claims to come from?
 
-        A ref that fails this was assembled by hand from mismatched parts —
-        the shape a cross-workspace write attempt actually takes.
+        A ref that fails this was assembled by hand from mismatched parts.
+        The shape a cross-workspace write attempt actually takes.
         """
         try:
             return self.universe_id == universe_id_for_workspace(self.workspace_id)

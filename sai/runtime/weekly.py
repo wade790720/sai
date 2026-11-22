@@ -97,7 +97,7 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
         log = ChangeLogStore().query(since=first, until=last, tenant_id=ws, offset_minutes=offset_minutes)
     except (ValueError, OverflowError):
         raise DailyError("invalid_date") from None
-    in_week = lambda d: first <= str(d) <= last  # noqa: E731 — local dates compare as ISO text
+    in_week = lambda d: first <= str(d) <= last  # noqa: E731. Local dates compare as ISO text
     reviews = [r for r in core.daily.list_reviews(ws) if in_week(r.date)]
     plans = {p.date: p for p in core.daily.list_plans(ws)}
     confirmed = [plans[d] for d in sorted(plans) if in_week(d) and plans[d].status == "CONFIRMED"]
@@ -222,7 +222,7 @@ def _write_summary(core: Any, week: Optional[str], offset_minutes: int, store: W
                 ModelRequest(prompt=_prompt(keyed), system=SYSTEM, capability=Capability.GENERAL.value,
                              temperature=0.2, max_tokens=700, metadata={"sai_run_id": run_id, "task": "weekly_review"}),
                 provider="mock" if core.prefer_mock else None, allow_fallback=core.allow_fallback)
-    except Exception:  # noqa: BLE001 — a failed summary leaves the numbers; it never escapes into the route
+    except Exception:  # noqa: BLE001. A failed summary leaves the numbers; it never escapes into the route
         _log.exception("weekly summary failed: %s", monday)
         raise DailyError("model_failed", 502)
     if resp.status != "ok":

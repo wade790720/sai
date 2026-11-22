@@ -171,7 +171,7 @@ def block_to_lines(block: dict[str, Any], *, depth: int = 0, ordinal: int = 1) -
 
     if btype == "table_row":
         # Only reachable if a row arrives detached from its table. Render the
-        # cells rather than report the block as unsupported — the words are
+        # cells rather than report the block as unsupported. The words are
         # still the page's content.
         cells = body.get("cells")
         if isinstance(cells, list) and cells:
@@ -192,7 +192,7 @@ def cell_to_text(cell: Any) -> str:
 
     A pipe inside a cell would end the column early and shift every value
     after it into the wrong header, so it is escaped. A newline would end the
-    row entirely, so it becomes a space — the alternative is a `<br>`, and
+    row entirely, so it becomes a space. The alternative is a `<br>`, and
     literal `<br>` in Sai's own text is a bug we have already fixed once.
     """
     text = rich_text_to_plain(cell)
@@ -208,7 +208,7 @@ def table_to_lines(table: dict[str, Any], *, depth: int = 0) -> list[str]:
     Width is the WIDEST row, not the first row and not `table_width`. A
     malformed export where one row carries an extra cell is real, and the
     markdown convention of ignoring surplus cells would drop content silently
-    — which is the one thing an importer must never do.
+    which is the one thing an importer must never do.
     """
     body = table.get("table") if isinstance(table.get("table"), dict) else {}
     rows_raw = [
@@ -264,7 +264,7 @@ def blocks_to_text(blocks: list[dict[str, Any]], *, depth: int = 0) -> str:
 
         if btype == "table":
             # Rendered from its own rows, so the generic child walk below is
-            # skipped — otherwise every row would also appear a second time
+            # skipped. Otherwise every row would also appear a second time
             # as loose text underneath the table.
             rendered = table_to_lines(block, depth=depth)
             if rendered:

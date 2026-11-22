@@ -8,8 +8,8 @@ WHY THIS MODULE EXISTS
 ----------------------
 `DEFAULT_WORKSPACE_ID` was defined in `sai/runtime/personal_context.py` and the
 candidate lifecycle in `sai/runtime/learning.py`, because those were the first
-places that needed them. `sai/cognition` then imported both — deliberately,
-to avoid inventing a second vocabulary for the same ideas — and that was fine
+places that needed them. `sai/cognition` then imported both, deliberately,
+to avoid inventing a second vocabulary for the same ideas, and that was fine
 until LIVING-003 made the runtime import the cognitive plane back. Two halves
 importing each other is a circular import, and the reason it happened is that
 a shared vocabulary had been living inside one of the participants.
@@ -20,7 +20,7 @@ works and nothing had to be renamed.
 
 from __future__ import annotations
 
-#: The one workspace this runtime serves. Not a tenant registry — one
+#: The one workspace this runtime serves. Not a tenant registry, one
 #: instance, one active workspace (FOUNDATION-CORR-001 §1).
 DEFAULT_WORKSPACE_ID = "workspace.local-default"
 

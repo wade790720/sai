@@ -2,7 +2,7 @@
 
 PersistenceError: a durable write was requested (persist=True) and the disk
 operation actually failed. Callers must not report success when this could
-have been raised — silently swallowing a failed write is exactly the bug
+have been raised. Silently swallowing a failed write is exactly the bug
 this type exists to prevent. Carries safe, structural metadata only: no
 paths, no content, no secrets.
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 class AmbiguousReferenceError(ValueError):
     """A caller supplied a bare/unscoped identifier that matches more than one
-    candidate. The contract is: never silently widen to "all matches" — the
+    candidate. The contract is: never silently widen to "all matches". The
     caller must either disambiguate (a scoped ref) or accept the error."""
 
 

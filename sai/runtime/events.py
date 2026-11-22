@@ -1,6 +1,6 @@
 """Canonical Runtime Event contract (RUNTIME-003).
 
-Observable execution facts — not hidden chain-of-thought.
+Observable execution facts, not hidden chain-of-thought.
 Published through the existing EventBus (EventType.RUNTIME_EVENT).
 """
 
@@ -35,12 +35,12 @@ class RuntimeEventType(str, Enum):
     CORE_RUN_DEGRADED = "core.run.degraded"
     CORE_RUN_FAILED = "core.run.failed"
     CORE_RUN_COMPLETED = "core.run.completed"
-    # RUNTIME-CHAT-002 — emitted only when a link was actually fetched.
+    # RUNTIME-CHAT-002, emitted only when a link was actually fetched.
     SOURCE_READ_STARTED = "source.read.started"
     SOURCE_READ_COMPLETED = "source.read.completed"
     SOURCE_READ_FAILED = "source.read.failed"
     # RUNTIME-CHAT-003B: an attachment's text extracted DURING this run (a
-    # snapshot reused from the cache emits nothing — nothing ran).
+    # snapshot reused from the cache emits nothing, nothing ran).
     SOURCE_EXTRACT_STARTED = "source.extract.started"
     SOURCE_EXTRACT_COMPLETED = "source.extract.completed"
     SOURCE_EXTRACT_FAILED = "source.extract.failed"
@@ -61,7 +61,7 @@ class RuntimeEventType(str, Enum):
     RESEARCH_CANCELLED = "research.cancelled"
     RESEARCH_TIMED_OUT = "research.timed_out"
     RESEARCH_FAILED = "research.failed"
-    # LIVING-004C: counts, status and provider only — never the query text
+    # LIVING-004C: counts, status and provider only, never the query text
     RESEARCH_SEARCH_COMPLETED = "research.search.completed"
     RESEARCH_SEARCH_FAILED = "research.search.failed"
     RESEARCH_SEARCH_REFUSED = "research.search.refused"

@@ -1,4 +1,4 @@
-"""Bringing grown knowledge back — labelled as what it is.
+"""Bringing grown knowledge back: labelled as what it is.
 
 A candidate that is written and never read again is decoration. The point of
 LIVING-003 is that Sai learns something and then USES it, so candidates have
@@ -60,7 +60,7 @@ RECALLABLE_KINDS = frozenset({CandidateKind.CONCEPT, CandidateKind.RELATION})
 RECALLABLE_STATUSES = frozenset({CANDIDATE_STATUS, OBSERVED_STATUS, CONFIRMED_STATUS})
 
 #: LIVING-004R: among items that already passed the relevance threshold, a
-#: person-accepted item wins a tie — and only a tie: half a matching term, so
+#: person-accepted item wins a tie, and only a tie: half a matching term, so
 #: one more real match always outranks it. CONFIRMED is acceptance, not truth.
 CONFIRMED_PREFERENCE = 0.5
 
@@ -75,10 +75,10 @@ class RecalledCandidate:
     score: float
     provenance_origin: Optional[str] = None
     #: RUNTIME-CHAT-003E: authority / representation of what a SOURCE_GROUNDED
-    #: item rests on — recall says so instead of presenting it as plain fact.
+    #: item rests on. Recall says so instead of presenting it as plain fact.
     source_authority: Optional[str] = None
     representation: Optional[str] = None
-    #: LIVING-004R: grounding_status() — UNVERIFIED reads 「來源尚未核驗」.
+    #: LIVING-004R: grounding_status(). UNVERIFIED reads 「來源尚未核驗」.
     grounding: Optional[str] = None
     #: Linked CHALLENGES evidence by how it is supported (only non-zero keys):
     #: source_supported / user_raised / source_unverified / sai_inference.
@@ -100,7 +100,7 @@ def retrieve_candidates(
     """Lexically relevant, unrejected candidates for this universe.
 
     Deliberately the same cheap lexical selection the rest of the runtime
-    uses — LIVING-003 explicitly does not add embeddings, and a candidate that
+    uses. LIVING-003 explicitly does not add embeddings, and a candidate that
     only a vector search could find is not one this layer should be surfacing
     unasked.
     """
@@ -246,7 +246,7 @@ def _spaceless_runs(text: str) -> list[str]:
 
 def _challenges_by_target(rows: list) -> dict[str, dict]:
     """LIVING-004R: CHALLENGES evidence per target, sorted by how each one is
-    supported — never a bare count. REJECTED evidence is gone; an edited
+    supported, never a bare count. REJECTED evidence is gone; an edited
     grounded record is the person's statement now (KNOWLEDGE-GOV-001)."""
     out: dict[str, dict] = {}
     for ev in rows:
@@ -298,7 +298,7 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
     proximity.
 
     KNOWLEDGE-TRUST-001: the old header called every item here "NOT confirmed"
-    even when its own line said status=CONFIRMED — a real internal
+    even when its own line said status=CONFIRMED, a real internal
     contradiction. CONFIRMED means the user accepted the item into their
     working model (user_acceptance), which is still not the same claim as
     external verification, so it gets its own accurate note instead of being
@@ -330,7 +330,7 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
         elif item.provenance_origin == "SOURCE_GROUNDED" and item.source_authority == "USER_SUPPLIED":
             line += " (from a file the user supplied — what the file says, not externally verified)"
         elif item.grounding == "UNVERIFIED":
-            # LIVING-004R / I4: 「來源尚未核驗」 — read time only, the row is untouched.
+            # LIVING-004R / I4: 「來源尚未核驗」，read time only, the row is untouched.
             line += (" (its source was never verified — treat it as an unchecked note, not as what "
                      "a source says)")
         line += _challenge_note(item)

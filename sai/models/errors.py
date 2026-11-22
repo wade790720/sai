@@ -2,7 +2,7 @@
 
 Each adapter used to map status codes on its own, and all three got the same
 real case wrong: DashScope answers an exhausted free tier with HTTP 403, so
-`AllocationQuota.FreeTierOnly` became AUTH_FAILED — a perfectly good key
+`AllocationQuota.FreeTierOnly` became AUTH_FAILED, a perfectly good key
 reported as broken. HTTP status is the weakest signal a provider sends; the
 native error code and type are read first, the message second, the status
 only when neither says anything.

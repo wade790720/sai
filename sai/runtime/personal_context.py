@@ -1,14 +1,14 @@
-"""Minimal persistent Personal Context — declared user/Workspace facts (MVP-002).
+"""Minimal persistent Personal Context: declared user/Workspace facts (MVP-002).
 
 Hard rule (SPEC.yaml kernel_workspace_boundary): PERSONAL DATA MUST NEVER
-BECOME KERNEL LOGIC. Everything here is Workspace data — an item, not a
-code path — read by ContextAssembler, never hardcoded into a system prompt
+BECOME KERNEL LOGIC. Everything here is Workspace data, an item, not a
+code path, read by ContextAssembler, never hardcoded into a system prompt
 or provider adapter.
 
 Separate from:
-  - sai.runtime.session.ConversationSession — bounded in-memory turns
-  - sai.runtime.memory.MemoryStore          — reusable CASE/PATTERN/PROCEDURE
-  - Runtime History (sai.runtime.stream)     — what happened, not what's true
+  - sai.runtime.session.ConversationSession, bounded in-memory turns
+  - sai.runtime.memory.MemoryStore, reusable CASE/PATTERN/PROCEDURE
+  - Runtime History (sai.runtime.stream), what happened, not what's true
 
 MVP-002 only supports origin=DECLARED being created. INFERRED is an
 accepted schema value (so future proposals have somewhere to land) but
@@ -64,7 +64,7 @@ class PersonalContextCategory(str, Enum):
     LANGUAGE = "LANGUAGE"
     #: WORLD-001A. A topic the user has signaled interest in without it being
     #: a PROJECT (something underway), a GOAL (something wanted) or a VALUE
-    #: (a standing principle) — none of the existing categories fit "我對管理
+    #: (a standing principle), none of the existing categories fit "我對管理
     #: 與行銷有興趣" without stretching. Every other suggested WORLD-001A
     #: category (PREFERENCE, GOAL, PROJECT, CONSTRAINT, VALUE) already existed
     #: here; IDENTITY_OR_SELF_DESCRIPTION is PROFILE and WORKING_CONTEXT is
@@ -74,7 +74,7 @@ class PersonalContextCategory(str, Enum):
 
 class PersonalContextOrigin(str, Enum):
     DECLARED = "DECLARED"
-    INFERRED = "INFERRED"  # schema/proposal seam only — never auto-created in MVP-002
+    INFERRED = "INFERRED"  # schema/proposal seam only, never auto-created in MVP-002
 
 
 class PersonalContextProvenance(str, Enum):
@@ -86,7 +86,7 @@ class PersonalContextProvenance(str, Enum):
 
 def _default_lifecycle(origin: str) -> str:
     """WORLD-001A governance default: an explicit user statement is usable
-    immediately (CONFIRMED — 'user stated', never 'externally verified'); a
+    immediately (CONFIRMED, 'user stated', never 'externally verified'); a
     Sai inference about the user starts CANDIDATE and stays out of context
     selection by default (select_relevant_context excludes non-DECLARED
     items unless a caller explicitly opts in) until a human reviews it."""
@@ -108,19 +108,19 @@ class PersonalContextItem:
     supersedes: Optional[str] = None
     source_run_ids: list[str] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
-    #: WORLD-001A. CANDIDATE / OBSERVED / CONFIRMED / REJECTED — the same
+    #: WORLD-001A. CANDIDATE / OBSERVED / CONFIRMED / REJECTED, the same
     #: vocabulary sai.vocabulary already shares with Knowledge Candidates and
     #: Learned Experience, not a second competing lifecycle. REJECTED is
     #: reached only via PersonalContextStore.reject(), which also archives
     #: the item, so existing status=="active" filtering (list_active,
-    #: select_relevant_context) already excludes it — no separate lifecycle
+    #: select_relevant_context) already excludes it, no separate lifecycle
     #: filter was added to those paths.
     lifecycle: str = CANDIDATE_STATUS
 
     @property
     def legacy_auto_admitted(self) -> bool:
         """Owner decision 2: a model-extracted row that became CONFIRMED with no
-        human confirm() — only possible before that policy. Read-time label;
+        human confirm(), only possible before that policy. Read-time label;
         the stored row is never rewritten."""
         return (
             self.provenance == PersonalContextProvenance.EXPLICIT_USER_STATEMENT.value
@@ -186,18 +186,18 @@ def _row_to_item(row: dict[str, Any]) -> Optional[PersonalContextItem]:
             supersedes=row.get("supersedes"),
             source_run_ids=list(row.get("source_run_ids") or []),
             metadata=dict(row.get("metadata") or {}),
-            # A row persisted before WORLD-001A has no lifecycle key — default
+            # A row persisted before WORLD-001A has no lifecycle key, default
             # it exactly as a fresh create() would, never invented as CONFIRMED
             # for a pre-existing INFERRED row.
             lifecycle=str(row.get("lifecycle") or _default_lifecycle(origin)),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
 class PersonalContextStore:
     """Append-oriented JSONL store. Current state = latest row per id (event-sourced
-    "last write wins" replay); every historical row stays on disk — "edit" and
+    "last write wins" replay); every historical row stays on disk, "edit" and
     "delete" both append, never rewrite a previous line.
     """
 
@@ -230,7 +230,7 @@ class PersonalContextStore:
     @property
     def is_persistent(self) -> bool:
         """WORLD-001E.1: file_path() always resolves to a real path even
-        when persist=False (the store just never writes there) — a caller
+        when persist=False (the store just never writes there), a caller
         doing raw file I/O (world_reset.py) must check this first, or it
         risks reading/corrupting a real file that this in-memory-only
         store instance has nothing to do with."""
@@ -239,7 +239,7 @@ class PersonalContextStore:
     def raw_rows(self) -> list[dict[str, Any]]:
         """WORLD-001E.1: unparsed JSONL rows exactly as persisted. Unlike
         list_active()/get(), this preserves whether a row's `lifecycle` key
-        was literally present or absent on disk — the one durable signal
+        was literally present or absent on disk, the one durable signal
         that distinguishes a row written before WORLD-001A's schema change
         from one written by it or after (see _row_to_item's own comment)."""
         rows, _ = read_jsonl_safe(self._file())
@@ -248,7 +248,7 @@ class PersonalContextStore:
     def reload_from_disk(self) -> None:
         """WORLD-001E.1: re-sync in-memory state after an external rewrite
         of this store's file (world_reset.py's staged replace). Clears the
-        index first — _load_existing() only ever adds, it was written
+        index first, _load_existing() only ever adds, it was written
         assuming it runs once at construction against an empty index."""
         with self._write:  # no confirm/reinforce may interleave with the re-sync
             with self._lock:
@@ -468,7 +468,7 @@ class PersonalContextStore:
             return new
 
     def deactivate(self, item_id: str) -> Optional[PersonalContextItem]:
-        """"Delete" = tombstone. Same id, new archived row appended — audit
+        """"Delete" = tombstone. Same id, new archived row appended. Audit
         history stays inspectable, nothing is physically removed."""
         with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
             old = self.get(item_id)
@@ -484,12 +484,12 @@ class PersonalContextStore:
 
     def confirm(self, item_id: str, *, by: str = "user") -> Optional[PersonalContextItem]:
         """WORLD-001D. A human said "對，這是我" to a CANDIDATE-lifecycle
-        (almost always INFERRED) Self item — the only way that lifecycle
+        (almost always INFERRED) Self item. The only way that lifecycle
         ever becomes CONFIRMED besides the DECLARED-origin default set at
         create() time. Same append-only discipline as reject(): a new row,
         same id, prior rows untouched. Confirming an already-CONFIRMED item
-        (e.g. a DECLARED one) is a harmless idempotent no-op, not an error —
-        there is no "more confirmed" state to move it to.
+        (e.g. a DECLARED one) is a harmless idempotent no-op, not an error.
+        There is no "more confirmed" state to move it to.
 
         CONFIRMED here means "the user accepted this into their working
         model," never "externally verified" (KNOWLEDGE-TRUST-001 discipline,
@@ -512,10 +512,10 @@ class PersonalContextStore:
             )
 
     def reject(self, item_id: str, *, reason: str = "") -> Optional[PersonalContextItem]:
-        """WORLD-001A. A human said this Self item is wrong — distinct from
+        """WORLD-001A. A human said this Self item is wrong, distinct from
         deactivate()/update_supersede()'s "no longer current" semantics. Same
         append-only discipline: a new REJECTED+archived row for the same id,
-        the prior rows untouched. REJECTED is terminal — nothing in this
+        the prior rows untouched. REJECTED is terminal, nothing in this
         module transitions a rejected item back to active."""
         with self._write:  # Track A R4 D1: one lock with reinforce/confirm/reject
             old = self.get(item_id)
@@ -537,7 +537,7 @@ class PersonalContextStore:
     def reinforce(
         self, item_id: str, *, source_run_ids: Optional[list[str]] = None
     ) -> Optional[PersonalContextItem]:
-        """WORLD-001A. The same Self item was observed again — bump an
+        """WORLD-001A. The same Self item was observed again, bump an
         observation count rather than create a duplicate row for the same
         idea. Same id, same content; only metadata/updated_at change, so this
         is never a second, competing "truth" about the user. TRACK-A A5: the
@@ -579,7 +579,7 @@ class PersonalContextStore:
     def find_similar_active(
         self, *, workspace_id: str, category: str, content: str, title: str = ""
     ) -> Optional[PersonalContextItem]:
-        """Conservative duplicate detection — normalized exact match only
+        """Conservative duplicate detection, normalized exact match only
         (lowercase, whitespace-collapsed), never embeddings/semantic
         similarity (WORLD-001A explicitly forbids adding either here)."""
         norm_content = self._normalize(content)
@@ -646,7 +646,7 @@ class PersonalContextStore:
 # --- bounded, deterministic, explainable selection --------------------------
 
 # Relevance boost by category, applied only when the item already has some
-# signal (token overlap or an explicit category hint) — this is a *priority
+# signal (token overlap or an explicit category hint). This is a *priority
 # tie-breaker*, never a blanket always-include. An unrelated CONSTRAINT still
 # scores 0 and is excluded (FOUNDATION-CORR-001 §4).
 _CATEGORY_PRIORITY_WEIGHT = {
@@ -670,7 +670,7 @@ _TRUNCATION_MARKER = "[truncated]"
 
 def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tuple[str, bool]:
     """Fit (title + content) into remaining_budget chars. Budget measures
-    title + content only — the `[CATEGORY] ` wrapper and block separators
+    title + content only, the `[CATEGORY] ` wrapper and block separators
     _format_personal_context() adds are small fixed per-item overhead, not
     counted here (documented policy, FOUNDATION-CORR-001 §3).
 
@@ -703,26 +703,26 @@ def select_relevant_context(
     char_budget: int = DEFAULT_CHAR_BUDGET,
     include_inferred: bool = False,
 ) -> list[PersonalContextItem]:
-    """No embeddings, no extra model call — deterministic keyword/category scoring.
+    """No embeddings, no extra model call, deterministic keyword/category scoring.
 
     Invariants (FOUNDATION-CORR-001):
-      - origin: by default only CONFIRMED items are eligible — DECLARED ones,
+      - origin: by default only CONFIRMED items are eligible, DECLARED ones,
         and INFERRED ones a human confirmed via confirm() (ADR-063). Any other
         INFERRED item needs the caller's explicit include_inferred=True.
       - LANGUAGE: one reserved slot, guaranteed ahead of everything else if
-        any eligible LANGUAGE item exists — cannot be evicted by CONSTRAINTs.
+        any eligible LANGUAGE item exists. Cannot be evicted by CONSTRAINTs.
       - CONSTRAINT: no blanket baseline. Gets a category priority weight
         (tie-breaker) like PROJECT/GOAL/etc, PLUS an unconditional include
         only if explicitly marked metadata["global_priority"]=True. An
         unrelated constraint with no signal still scores 0 and is dropped.
       - category hints: if the request names a category in Chinese or
-        English (目標/goal, 限制/constraint, 專案/project — see
+        English (目標/goal, 限制/constraint, 專案/project, see
         sai.runtime.lexical_bridge), items of that category get a relevance
         bonus even with zero literal token overlap against their content.
       - hard budget: total selected (title + content) chars never exceeds
         char_budget, including the first item and including truncation of
         oversized items with a "[truncated]" marker. Truncation is applied
-        only to the returned copy — the store's persisted item is untouched.
+        only to the returned copy. The store's persisted item is untouched.
     """
     # A DECLARED-origin CANDIDATE (model-extracted, awaiting confirm()) is not
     # yet the person's accepted model of themselves (decision 2). An INFERRED
@@ -756,7 +756,7 @@ def select_relevant_context(
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
     # Reserve one slot for the single best-scoring LANGUAGE item, guaranteed
-    # first regardless of how many CONSTRAINT/PROJECT items outscore it —
+    # first regardless of how many CONSTRAINT/PROJECT items outscore it.
     # LANGUAGE items aren't in `scored` unless they also have signal, so also
     # separately pull in the most-recently-updated eligible LANGUAGE item if
     # none scored (LANGUAGE is small and cheap enough to always include).
@@ -786,10 +786,10 @@ def select_relevant_context(
         remaining = char_budget - used_chars
         if remaining <= 0:
             break
-        # Clamp the title itself too — a pathological oversized title must
+        # Clamp the title itself too. A pathological oversized title must
         # not be the one exception to the hard budget invariant.
         title = item.title if len(item.title) <= remaining else item.title[:remaining]
         content, _truncated = _truncate_to_budget(title, item.content, remaining)
-        selected.append(replace(item, title=title, content=content))  # never persisted back — render copy only
+        selected.append(replace(item, title=title, content=content))  # never persisted back, render copy only
         used_chars += len(title) + len(content)
     return selected

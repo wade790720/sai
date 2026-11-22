@@ -1,13 +1,13 @@
-"""Adjustment Proposal — a requested future change, never an executed one (MVP-005).
+"""Adjustment Proposal: a requested future change, never an executed one (MVP-005).
 
 Core safety principle: Proposal != Execution. Sai may say "I think this
 should change" (a PROPOSED, later possibly APPROVED, record). It may never
-say "I changed it" through anything in this module — nothing here ever
+say "I changed it" through anything in this module, nothing here ever
 touches source code, config, ModelRouter, Personal Context, or Knowledge.
 
 Kept separate from MemoryRecord on purpose: Memory is learned experience
 (what happened, reusable as context); a Proposal is a requested future
-change (a workflow item with a status lifecycle) — different semantics,
+change (a workflow item with a status lifecycle), different semantics,
 different store.
 """
 
@@ -45,14 +45,14 @@ class ProposalTargetScope(str, Enum):
     WORKFLOW = "WORKFLOW"
     UI_BEHAVIOR = "UI_BEHAVIOR"
     CONFIGURATION = "CONFIGURATION"
-    SOURCE_CODE = "SOURCE_CODE"  # allowed as a proposal only — never executed here
+    SOURCE_CODE = "SOURCE_CODE"  # allowed as a proposal only, never executed here
 
 
 class ProposalStatus(str, Enum):
     PROPOSED = "PROPOSED"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
-    # Schema-valid so a FUTURE executor has somewhere to land — MVP-005 has
+    # Schema-valid so a FUTURE executor has somewhere to land. MVP-005 has
     # no endpoint or code path that ever writes this value.
     APPLIED = "APPLIED"
 
@@ -103,13 +103,13 @@ def _row_to_record(row: dict[str, Any]) -> Optional[AdjustmentProposal]:
             status=str(row["status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
 class ProposalStore:
     """Append-oriented, JSONL-backed AdjustmentProposal store. No DB, no
-    rewrite — a status change or evidence update is a new row for the same
+    rewrite. A status change or evidence update is a new row for the same
     id (last write wins on replay), same discipline as MemoryStore."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
@@ -187,7 +187,7 @@ class ProposalStore:
         return records[:limit]
 
     def update_status(self, proposal_id: str, new_status: str) -> AdjustmentProposal:
-        """Raw status write — no allowed-transition validation here (that
+        """Raw status write, no allowed-transition validation here (that
         lives in sai.runtime.self_review.approve_or_reject_proposal, the only
         caller reachable from SaiCore/HTTP). Mirrors MemoryStore.update_status."""
         old = self.get(proposal_id)
@@ -208,7 +208,7 @@ class ProposalStore:
     ) -> AdjustmentProposal:
         """Proposal deduplication (MVP-005 §17): merge new evidence into an
         already-PROPOSED proposal with the same signature instead of creating
-        a duplicate. A new row for the same id — never rewrites a prior line.
+        a duplicate. A new row for the same id, never rewrites a prior line.
         PROPOSAL-ZH-TW-001: the merged evidence, its English observation and
         its sentence data are replaced together."""
         old = self.get(proposal_id)

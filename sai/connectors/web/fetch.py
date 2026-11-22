@@ -7,12 +7,12 @@ public name that resolves to any of those. So:
   * http/https only, ports 80/443 only, no credentials in the URL
   * every address a host resolves to must be public (ipaddress.is_global)
   * the check happens INSIDE the connect call and the socket connects to the
-    very address that was checked — a second DNS answer (rebinding) never
+    very address that was checked, a second DNS answer (rebinding) never
     gets a chance. TLS still verifies the certificate against the hostname,
     because httpcore passes the original host as SNI / server_hostname.
   * every redirect hop is re-checked the same way, at most MAX_REDIRECTS
   * one overall deadline, a byte cap on the wire AND after decompression
-  * text/html, xhtml, text/plain, markdown only — anything else is refused
+  * text/html, xhtml, text/plain, markdown only, anything else is refused
     rather than fed to a model as bytes
 
 httpcore is used directly (it ships with httpx, a declared dependency)
@@ -100,7 +100,7 @@ def is_public_ip(value: str) -> bool:
 
 def check_url(url: str) -> str:
     """Structural checks, before any DNS. Returns the normalized URL
-    (fragment dropped — it never reaches a server anyway)."""
+    (fragment dropped, it never reaches a server anyway)."""
     raw = (url or "").strip()
     try:
         parts = urlsplit(raw)

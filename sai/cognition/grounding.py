@@ -6,7 +6,7 @@ origin SOURCE_GROUNDED only when it names the source material it came from
 AND quotes a short passage that is really in that material:
 
   * the quote must occur in the material (normalized: case, width, spaces
-    and punctuation ignored — nothing semantic)
+    and punctuation ignored, nothing semantic)
   * every figure in the claim (a year, a count, an amount) must occur in the
     quote, because a fabricated number is exactly what a real-but-irrelevant
     quote would otherwise launder
@@ -14,7 +14,7 @@ AND quotes a short passage that is really in that material:
 That is a deterministic check against what Sai actually acquired, not a
 judgement of truth: the source itself can still be wrong, and its authority
 (MODEL_DERIVED transcript, unverified web page…) travels unchanged. Anything
-that fails is not dropped by this module — the caller downgrades it to
+that fails is not dropped by this module, the caller downgrades it to
 ASSISTANT_INFERENCE, which may still be a concept but never evidence.
 
 Adapter-neutral: a material is just (id, ref, title, authority, kind, text).
@@ -44,18 +44,18 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 class SourceMaterial:
     """What a source actually contained, as shown to the extractor."""
 
-    id: str  # M1, M2… — the handle the extractor must cite
-    ref: str  # provider:external_id / source id — what provenance records
+    id: str  # M1, M2…, the handle the extractor must cite
+    ref: str  # provider:external_id / source id, what provenance records
     title: str
     authority: str
     kind: str  # web | youtube | youtube_metadata | workspace | file …
     text: str
     #: RUNTIME-CHAT-003B: the PDF page this material IS (all pages share one
-    #: file-level ref). None for anything without pages — or, on a returned
+    #: file-level ref). None for anything without pages, or, on a returned
     #: support, when the quote is on several pages and no single one is proven.
     page: Optional[int] = None
     #: RUNTIME-CHAT-003E: which immutable snapshot representation this text is
-    #: ({attachment_id, snapshot_version, text_hash, representation}) — what a
+    #: ({attachment_id, snapshot_version, text_hash, representation}), what a
     #: durable Candidate keeps so its provenance stays resolvable. Attachments only.
     snapshot: Optional[dict[str, Any]] = None
 
@@ -79,7 +79,7 @@ def normalize(text: str) -> str:
 
 
 # R-001: words in the same sentence, just before a quote, that make it someone's
-# claim, a myth, a question or a condition — not what the source asserts.
+# claim, a myth, a question or a condition, not what the source asserts.
 # shortcut: a fixed cue list (en/zh), prefix only; a framing cue inside the quote
 # itself or after it ("…, but trials found no benefit") is not seen.
 _FRAMING = re.compile(
@@ -123,7 +123,7 @@ def check_support(
     Page-specific provenance requires page-specific support (RUNTIME-CHAT-003B):
     naming one page's material (M2) searches that page only; naming the file
     ref searches every page, and the returned material keeps a page only when
-    the quote is on exactly one of them — otherwise page is None (file-level).
+    the quote is on exactly one of them. Otherwise page is None (file-level).
     """
     if not materials:
         return None, "no source material was acquired for this pass"

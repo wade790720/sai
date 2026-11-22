@@ -27,7 +27,7 @@ class EventType(str, Enum):
     SYSTEM_STARTED = "SYSTEM_STARTED"
     SYSTEM_STOPPED = "SYSTEM_STOPPED"
     ERROR = "ERROR"
-    # RUNTIME-003 — domain runtime facts (payload carries RuntimeEvent fields)
+    # RUNTIME-003, domain runtime facts (payload carries RuntimeEvent fields)
     RUNTIME_EVENT = "RUNTIME_EVENT"
 
 
@@ -85,7 +85,7 @@ class EventBus:
         for listener in listeners + any_listeners:
             try:
                 listener(event)
-            except Exception as exc:  # noqa: BLE001 — never crash bus
+            except Exception as exc:  # noqa: BLE001. Never crash bus
                 logger.exception("Event listener failed for %s: %s", event_type, exc)
         return event
 

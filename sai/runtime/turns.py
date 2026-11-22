@@ -3,7 +3,7 @@
 The client names each send with an opaque `client_turn_id` and reuses it for
 every retry of that same send. The transcript itself is the idempotency
 record: the USER and ASSISTANT messages of a turn carry the key, and the
-cognition job is found by the assistant message's run_id — so the state of a
+cognition job is found by the assistant message's run_id, so the state of a
 turn is re-derived from durable stores after any crash or restart, and there
 is no second store to keep in step or to clean up (it lives exactly as long as
 the transcript does).
@@ -108,7 +108,7 @@ _JOB_STATUS = {JOB_PENDING: "queued", JOB_RUNNING: "running", JOB_SUCCEEDED: "su
 
 def turn_view(user: ConversationMessage, assistant: Optional[ConversationMessage], job: Optional[CognitionJob],
               *, replayed: bool, job_reused: bool = False, enqueue_failed: bool = False) -> dict[str, Any]:
-    """The machine-readable state of one logical turn — ids and states only."""
+    """The machine-readable state of one logical turn, ids and states only."""
     md = user.metadata
     if assistant is None:
         state, post = USER_PERSISTED, "not_started"

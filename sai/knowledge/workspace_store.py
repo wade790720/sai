@@ -7,12 +7,12 @@ explicit seam to actually get it there:
     promote_bundle(run_id, destination_scope=workspace.local-default)
 
 Deterministic, provenance-preserving (the original Source id, content_hash,
-and ingestion_run_id are carried forward unchanged — only `scope` and the
-bundle `id` change), and never automatic — nothing calls this except an
+and ingestion_run_id are carried forward unchanged, only `scope` and the
+bundle `id` change), and never automatic, nothing calls this except an
 explicit operator/API call.
 
 Reuses the existing YAML KnowledgeBundle format (sai.knowledge.loader) and
-the existing SourceSegment JSONL shape from K-003A — no new serialization
+the existing SourceSegment JSONL shape from K-003A, no new serialization
 format, no database.
 """
 
@@ -146,7 +146,7 @@ def promote_bundle(
     # of view. Writing the bundle YAML first and the segments second meant a
     # failed segment write left a Source that loaded as active with zero
     # segments and no visible error. Stage both beside the destination, then
-    # publish by rename — a failure leaves nothing activated.
+    # publish by rename, a failure leaves nothing activated.
     tmp_bundle = bundle_out.with_suffix(bundle_out.suffix + ".tmp")
     tmp_segments = segments_out.with_suffix(segments_out.suffix + ".tmp")
     backup_bundle = bundle_out.with_suffix(bundle_out.suffix + ".bak")
@@ -177,8 +177,8 @@ def promote_bundle(
     #
     # Two live files cannot be renamed in a single syscall, and the previous
     # version of this code simply issued two independent replace() calls. On a
-    # REPEAT activation — the same staging run id, so the same destination
-    # filenames — a failure between them left `old bundle metadata + NEW
+    # REPEAT activation, the same staging run id, so the same destination
+    # filenames. A failure between them left `old bundle metadata + NEW
     # segments` live: a combination that was never activated and whose
     # provenance is a lie. The previous generation is now moved aside first
     # and put back on any failure, so the live pair is either entirely the new
@@ -277,7 +277,7 @@ class WorkspaceKnowledgeStore:
 
     Startup restoration: replays every *.yaml under data/knowledge/workspace/
     (or persist_dir). A malformed bundle file is skipped and counted, never
-    raised — same discipline as RuntimeEventStore/PersonalContextStore.
+    raised, same discipline as RuntimeEventStore/PersonalContextStore.
     """
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[PathLike] = None) -> None:
@@ -285,7 +285,7 @@ class WorkspaceKnowledgeStore:
         self._root = Path(persist_dir) if persist_dir else default_workspace_root()
         self._lock = threading.Lock()
         # Bundle identity (bundle.id) is only unique within its own scope
-        # (K-002.3) — keying bundles by bare id would let a second scope's
+        # (K-002.3), keying bundles by bare id would let a second scope's
         # bundle silently overwrite/merge with a same-id bundle from another
         # scope. Canonical key is (scope_id, bundle_id) everywhere internally.
         self._bundles: dict[tuple[str, str], KnowledgeBundle] = {}
@@ -294,10 +294,10 @@ class WorkspaceKnowledgeStore:
         self._merge_rows: list[dict[str, Any]] = []
         # Segment/source identity (source_id, segment object_id) also repeats
         # across scopes AND across bundles within one scope (K-003A restarts
-        # segment numbering per ingestion run) — keyed by (scope_id, source_id)
+        # segment numbering per ingestion run), keyed by (scope_id, source_id)
         # so a same-named source in a different scope can never contaminate
         # this scope's retrieval (FOUNDATION-CORR-001 §5/§6).
-        # AUDIT-CORR-001 F08: (scope_id, source_id) was not a unique key —
+        # AUDIT-CORR-001 F08: (scope_id, source_id) was not a unique key,
         # K-003A restarts segment numbering per ingestion run, so two bundles
         # in ONE scope can legitimately carry the same source_id. Keying
         # without the bundle let the second activation overwrite the first
@@ -327,12 +327,12 @@ class WorkspaceKnowledgeStore:
                     scanned += 1
                     try:
                         bundle = load_knowledge_bundle(bundle_path, validate=True)
-                    except Exception:  # noqa: BLE001 — one bad bundle must not break startup
+                    except Exception:  # noqa: BLE001. One bad bundle must not break startup
                         skipped += 1
                         continue
                     if bundle.scope.id != scope_id:
                         # Directory placement must agree with the bundle's own declared
-                        # scope — a mismatch here would be exactly the kind of silent
+                        # scope. A mismatch here would be exactly the kind of silent
                         # cross-scope contamination this task exists to close.
                         skipped += 1
                         continue
@@ -400,7 +400,7 @@ class WorkspaceKnowledgeStore:
     def get_segments(
         self, source_id: str, *, scope_id: str, bundle_id: Optional[str] = None
     ) -> list[SourceSegment]:
-        """scope_id is required — a bare source_id is not a safe global key
+        """scope_id is required. A bare source_id is not a safe global key
         (the same source_id can legitimately exist in two different scopes
         with entirely different content; see FOUNDATION-CORR-001 §5/§6).
 
@@ -430,7 +430,7 @@ class WorkspaceKnowledgeStore:
         return out
 
     def reload(self) -> None:
-        """Re-scan disk — used right after an explicit promote_bundle() call
+        """Re-scan disk, used right after an explicit promote_bundle() call
         so the same running process can retrieve newly activated knowledge
         without a restart. The previous maps stay visible until the new ones
         are assigned."""
@@ -469,7 +469,7 @@ class WorkspaceKnowledgeStore:
         return None
 
     def suggest_merges(self, *, scope_id: str) -> list[dict[str, Any]]:
-        """Concepts that already share a key. A suggestion only — nothing is merged."""
+        """Concepts that already share a key. A suggestion only, nothing is merged."""
         groups: dict[str, list[str]] = {}
         for concept in self._live_concepts(scope_id):
             key = concept_key(concept.canonical_name)

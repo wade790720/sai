@@ -1,4 +1,4 @@
-"""NotebookLM bridge — import the curation, not the conclusions.
+"""NotebookLM bridge: import the curation, not the conclusions.
 
 WHAT NOTEBOOKLM ACTUALLY OFFERS
 -------------------------------
@@ -32,7 +32,7 @@ A NotebookLM summary of an interview is not the interview. Marking it is not
 a nicety: Sai's grounding contract lets it quote a Source exactly, and a
 summary quoted as if it were the transcript would put invented wording in a
 real person's mouth. So synthesis has to be named explicitly by the person
-(`--note`), never guessed from a filename — a heuristic that is right most of
+(`--note`), never guessed from a filename. A heuristic that is right most of
 the time is how the one that matters gets mislabelled.
 """
 
@@ -297,7 +297,7 @@ class NotebookLMBridge:
         A YouTube link becomes a PENDING member with its real video id, so the
         collection knows what is missing and a later `sai youtube import` of
         that video joins the same collection rather than starting a stranger.
-        Any other URL is UNRESOLVED — recorded, because a notebook that lists
+        Any other URL is UNRESOLVED, recorded, because a notebook that lists
         twelve sources should not silently become a collection of four.
         """
         try:
@@ -351,7 +351,7 @@ def _member_id(export_root: Path, path: Path) -> str:
 
     NotebookLM gives no per-source id, so the most stable thing available is
     where the file sits in the export. Deriving it from the collection's uuid
-    instead — which is what the first version did — meant every re-import of
+    instead, which is what the first version did, meant every re-import of
     the same notebook opened an unrelated source lineage, and "is this the
     same document, updated?" became unanswerable.
     """

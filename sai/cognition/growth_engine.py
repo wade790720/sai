@@ -1,4 +1,4 @@
-"""The Knowledge Growth Engine — where Sai starts to visibly learn.
+"""The Knowledge Growth Engine: where Sai starts to visibly learn.
 
     GrowthInput  ──►  extraction (a model)  ──►  GrowthProposal
                                                       │
@@ -15,7 +15,7 @@ THE MODEL PROPOSES. IT DOES NOT WRITE.
 Everything here is arranged around one separation. A model reads a
 conversation or a source and says what it thinks changed; this module decides
 whether any of that is allowed, and `CognitivePlane` is the only thing that
-touches storage. The model never authors a count either — the delta is
+touches storage. The model never authors a count either. The delta is
 accumulated from writes that returned, so a refused or malformed proposal
 cannot inflate it.
 
@@ -24,8 +24,8 @@ That is why LIVING-001 built the plane before anything needed it.
 NOT EVERY CONVERSATION IS KNOWLEDGE
 -----------------------------------
 The most likely failure of a feature like this is not that it learns wrong
-things. It is that it learns constantly — a Concept per greeting, thirty
-nodes from one paragraph — until the universe is noise and the person stops
+things. It is that it learns constantly, a Concept per greeting, thirty
+nodes from one paragraph. Until the universe is noise and the person stops
 trusting any of it. So "no durable change" is the expected result of an
 ordinary turn, it is a first-class outcome rather than a failure, and the
 bounds are deliberately small.
@@ -63,7 +63,7 @@ from sai.models.schema import Capability, ModelRequest
 
 # Conservative per-pass bounds. A model producing thirty concepts from one
 # paragraph is a failure, not growth, and the cost of being too strict here is
-# only that a genuinely rich turn contributes less than it could — which the
+# only that a genuinely rich turn contributes less than it could, which the
 # next turn can still do.
 MAX_CONCEPTS = 5
 MAX_RELATIONS = 8
@@ -82,7 +82,7 @@ EXTRACTION_MAX_OUTPUT_TOKENS = 8192
 # already concept.scarcity" instead of inventing a fourth spelling of it.
 MAX_EXISTING_SHOWN = 24
 
-# A growth pass reads the current turn and a bounded slice of context — never
+# A growth pass reads the current turn and a bounded slice of context, never
 # an entire conversation history.
 MAX_INPUT_CHARS = 12000
 
@@ -95,7 +95,7 @@ class GrowthOrigin(str, Enum):
 class GrowthError(RuntimeError):
     """Raised when a growth pass cannot run at all.
 
-    Never allowed to reach the user's conversation — see `GrowthOutcome`.
+    Never allowed to reach the user's conversation, see `GrowthOutcome`.
     """
 
 
@@ -114,7 +114,7 @@ class GrowthInput:
     reference: str
     run_id: Optional[str] = None
     #: provider:external_id of the source, when there is one. This is the
-    #: INDEPENDENCE boundary — see `independence_key`.
+    #: INDEPENDENCE boundary, see `independence_key`.
     source_ref: Optional[str] = None
     source_authority: Optional[str] = None
     source_origin: Optional[str] = None
@@ -143,7 +143,7 @@ class GrowthOutcome:
     no_change_reason: Optional[str] = None
     rejected: list[dict[str, Any]] = field(default_factory=list)
     #: KNOWLEDGE-TRUST-002: items the model labelled SOURCE_GROUNDED whose
-    #: support could not be found in the acquired material — kept as
+    #: support could not be found in the acquired material, kept as
     #: ASSISTANT_INFERENCE (or refused, for evidence), with the reason.
     downgraded: list[dict[str, Any]] = field(default_factory=list)
     #: SEMANTIC-EXTRACTION-002. Quotes that were not in the corresponding
@@ -158,7 +158,7 @@ class GrowthOutcome:
     #: True only for the structural idempotency short-circuit
     #: (LIVING-003-LIVE-003B): a GrowthEvent already exists for this run_id,
     #: so no extraction ran and nothing new was written. `delta` on this
-    #: outcome is empty by construction — it reports what THIS call
+    #: outcome is empty by construction, it reports what THIS call
     #: contributed, which is nothing; `event` still points at the original,
     #: durable event for traceability.
     already_grown: bool = False
@@ -168,7 +168,7 @@ class GrowthOutcome:
         return not self.delta.is_empty()
 
     def receipt(self) -> Optional[dict[str, Any]]:
-        """What the UI shows after a turn — or nothing.
+        """What the UI shows after a turn, or nothing.
 
         Returns None when nothing durable happened, because a receipt for an
         empty delta would be a claim of growth that did not occur. That is the
@@ -179,7 +179,7 @@ class GrowthOutcome:
         return {
             "delta": self.delta.model_dump(mode="json"),
             "event_id": self.event.id if self.event else None,
-            # Knowledge nodes only — reinforcement/challenge records stay in
+            # Knowledge nodes only. Reinforcement/challenge records stay in
             # the delta counts, never as duplicate "created" list items.
             "created": project_receipt_created(list(self.created)),
             # ADR-087: the provider and model that answered.
@@ -223,7 +223,7 @@ EXTRACTION_ORIGINS: dict[str, ProvenanceOrigin] = {
 }
 
 #: Origins that cannot produce Evidence. Sai saying something is not evidence
-#: that it is true — an inference may raise a Concept for later checking, but
+#: that it is true. An inference may raise a Concept for later checking, but
 #: it may not become an external observation supporting one.
 NON_EVIDENTIAL_ORIGINS = frozenset({ProvenanceOrigin.ASSISTANT_INFERENCE})
 
@@ -233,7 +233,7 @@ def independence_key(source_ref: Optional[str]) -> Optional[str]:
 
     `provider:external_id`. Two transcript variants of one video are two
     artifacts of the SAME source, and counting them as two agreeing witnesses
-    would manufacture consensus out of a filing decision — the same mistake
+    would manufacture consensus out of a filing decision, the same mistake
     duplicate paths caused in F02.
     """
     ref = (source_ref or "").strip()
@@ -317,7 +317,7 @@ class KnowledgeGrowthEngine:
     def grow(
         self, growth_input: GrowthInput, *, existing: Optional[list[dict[str, Any]]] = None
     ) -> GrowthOutcome:
-        """Run one growth pass. Never raises — a failure is reported, not thrown.
+        """Run one growth pass. Never raises. A failure is reported, not thrown.
 
         The caller is a conversation turn or a source activation, and neither
         may fail because cognition extraction did.
@@ -342,7 +342,7 @@ class KnowledgeGrowthEngine:
             outcome.no_change_reason = proposal.get("no_change_reason") or None
             self._apply(proposal, growth_input, outcome, existing or [])
 
-        except Exception as exc:  # noqa: BLE001 — growth must never break the caller
+        except Exception as exc:  # noqa: BLE001. Growth must never break the caller
             outcome.ok = False
             outcome.error = f"{type(exc).__name__}: {exc}"
             outcome.provider = outcome.provider or self.provider
@@ -416,7 +416,7 @@ class KnowledgeGrowthEngine:
             existing_ref = _text(item.get("use_existing"))
             if existing_ref:
                 # The model recognised this as something already known. That
-                # is a success, not a no-op — it is what stops four spellings
+                # is a success, not a no-op. It is what stops four spellings
                 # of one idea becoming four nodes. K-003B: only when the id is
                 # a Concept this workspace really has; otherwise say so.
                 problem = self.plane.use_existing_problem(existing_ref)
@@ -567,7 +567,7 @@ class KnowledgeGrowthEngine:
         # KNOWLEDGE-TRUST-002: in an exchange, the model's SOURCE_GROUNDED
         # label is a claim, checked here against the material Sai actually
         # acquired. A source being present in the turn, or the answer citing
-        # [1], proves nothing — only a verbatim quote that is in the material
+        # [1], proves nothing, only a verbatim quote that is in the material
         # (with the claim's figures in it) does. Failing that, the item is
         # Sai's inference, and the evidence rule below applies to it.
         if (
@@ -680,7 +680,7 @@ MAX_ALIAS_CHARS = 60
 
 
 def _aliases(raw: Any, name: str) -> list[str]:
-    """LIVING-004R: the extractor's other names for a concept — bounded, text
+    """LIVING-004R: the extractor's other names for a concept, bounded, text
     only, never the canonical name again. Model-derived (the capability says so
     in the candidate's metadata) and governed like the rest of the candidate."""
     out: list[str] = []
@@ -848,10 +848,10 @@ def _text(value: Any) -> str:
 
 
 def require_quote_for_activated_source() -> bool:
-    """TRACK-A B2 flag `growth.require_quote_for_activated_source` — default OFF."""
+    """TRACK-A B2 flag `growth.require_quote_for_activated_source`, default OFF."""
     try:
         section = (load_sai_config() or {}).get("growth")
-    except Exception:  # noqa: BLE001 — an unreadable config never changes behaviour
+    except Exception:  # noqa: BLE001. An unreadable config never changes behaviour
         return False
     return isinstance(section, dict) and bool(section.get("require_quote_for_activated_source", False))
 

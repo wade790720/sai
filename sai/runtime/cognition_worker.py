@@ -1,21 +1,21 @@
 """Background worker for post-turn CognitionJobs (WORLD-001E.2).
 
-A real, supervised, single-process background thread — not a fire-and-forget
+A real, supervised, single-process background thread, not a fire-and-forget
 `threading.Thread` spawned per request. The thing that makes job processing
 durable is NOT the thread (a thread dies with the process, same as any
-other) — it is that every phase's progress is written to CognitionJobStore
+other). It is that every phase's progress is written to CognitionJobStore
 BEFORE the next phase starts, so start()'s own recovery pass can always pick
 up exactly where a crashed process left off. The thread is just the
 scheduler; the job store is the durability.
 
-PHASE-LEVEL CHECKPOINTING IS THE IDEMPOTENCY MECHANISM. Processing a job —
+PHASE-LEVEL CHECKPOINTING IS THE IDEMPOTENCY MECHANISM. Processing a job,
 whether it is brand new, or being resumed after a crash, or being manually
-retried after a FAILED terminal state — always walks phases in
+retried after a FAILED terminal state. Always walks phases in
 PHASE_ORDER and skips any phase already PHASE_SUCCEEDED, calling into the
 SAME sai.runtime.core.SaiCore.growth / .world / .domain_formation objects
 `chat()`'s synchronous path uses (via the SAME growth.from_conversation() /
 world.route() / domain_formation.evaluate_turn() calls
-run_post_turn_cognition() also makes) — never a second, competing
+run_post_turn_cognition() also makes), never a second, competing
 implementation of what those phases do.
 """
 
@@ -48,16 +48,16 @@ log = logging.getLogger(__name__)
 
 
 def _utcnow() -> str:
-    # Same microsecond precision as cognition_job.py's own _utcnow() —
-    # this value is compared directly against CognitionJob.updated_at
+    # Same microsecond precision as cognition_job.py's own _utcnow().
+    # This value is compared directly against CognitionJob.updated_at
     # strings in list_stale_running(), so the two must match.
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 class CognitionWorker:
-    """Owns exactly one background thread. Construction does nothing —
+    """Owns exactly one background thread. Construction does nothing,
     same "construction != activation" discipline as PersonalWorldResetService
-    (WORLD-001E.1) — a SaiCore built for a test never spins this up just
+    (WORLD-001E.1), a SaiCore built for a test never spins this up just
     because CognitionWorker(core=core) was called; only the live server's
     startup code calls start()."""
 
@@ -73,14 +73,14 @@ class CognitionWorker:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self) -> None:
-        """Idempotent — calling start() on an already-running worker is a
+        """Idempotent, calling start() on an already-running worker is a
         no-op, not a second thread. Recovery runs synchronously, on the
-        caller's own thread, BEFORE the worker thread is spawned — so by
+        caller's own thread, BEFORE the worker thread is spawned, so by
         the time start() returns, every stale-RUNNING job from a previous
         process is already back to PENDING and visible to any caller."""
         if self._thread is not None and self._thread.is_alive():
             # TRACK-A A10: never a second loop. A stop() whose join timed out
-            # left this thread alive with the stop flag set — cancel that stop
+            # left this thread alive with the stop flag set. Cancel that stop
             # so the existing loop keeps serving instead of exiting unwatched.
             self._stop_event.clear()
             return
@@ -106,7 +106,7 @@ class CognitionWorker:
     def _recover_stale_running(self) -> None:
         """A job still RUNNING with updated_at older than THIS process's own
         start time cannot possibly be genuinely in progress in THIS process
-        — it was left behind by one that died. Reset to PENDING; phase-level
+        it was left behind by one that died. Reset to PENDING; phase-level
         progress on the job record is untouched, so processing resumes from
         the first phase that was not yet PHASE_SUCCEEDED, not from scratch."""
         assert self._started_at is not None
@@ -130,14 +130,14 @@ class CognitionWorker:
             return
         try:
             portrait.tick(stopping=self._stop_event.is_set)
-        except Exception:  # noqa: BLE001 — the article must never stop the worker
+        except Exception:  # noqa: BLE001. The article must never stop the worker
             log.exception("portrait tick failed")
 
     def _process_next(self) -> bool:
         """FIFO per workspace. This process serves exactly one workspace
         (FOUNDATION-CORR-001 §1 convention), so a single global queue is
         already workspace-ordered; a future multi-workspace runtime would
-        need one worker per workspace, not a fan-out here — explicitly out
+        need one worker per workspace, not a fan-out here, explicitly out
         of this ticket's 'no distributed infrastructure' scope."""
         pending = self._core.cognition_jobs.list_pending(workspace_id=self._core.workspace_id)
         if not pending:
@@ -159,7 +159,7 @@ class CognitionWorker:
         the same batch on the same model.
         """
         store = self._core.cognition_jobs
-        # Fresh read — callers may pass a stale snapshot after a prior attempt.
+        # Fresh read. Callers may pass a stale snapshot after a prior attempt.
         job = store.get(job.id) or job
         if job.not_before and job.not_before > _utcnow():
             return job  # next round; call count unchanged
@@ -176,14 +176,14 @@ class CognitionWorker:
 
         for phase in PHASE_ORDER:
             if job.phases.get(phase, {}).get("status") == PHASE_SUCCEEDED:
-                continue  # already durably done — resume, never redo
+                continue  # already durably done, resume, never redo
             try:
                 started = time.perf_counter()
                 summary = self._run_phase(job, phase)
                 elapsed = (time.perf_counter() - started) * 1000
                 job = store.update_phase(job.id, phase, status=PHASE_SUCCEEDED, summary=summary, elapsed_ms=elapsed) or job
                 self._note_growth(job, phase, summary)
-            except Exception as exc:  # noqa: BLE001 — a phase's own model/provider calls already self-contain their failures (ok=False); this is the residual, genuinely unexpected path
+            except Exception as exc:  # noqa: BLE001. A phase's own model/provider calls already self-contain their failures (ok=False); this is the residual, genuinely unexpected path
                 elapsed = (time.perf_counter() - started) * 1000
                 message = str(exc)
                 store.update_phase(
@@ -251,11 +251,11 @@ class CognitionWorker:
         if phase == PHASE_DOMAIN_FORMATION:
             # DomainFormationService.evaluate_turn() reads exactly two
             # fields off `outcome` (self_items_written/domain_signals_written
-            # — both already-serialized lists of {id, label/category, ...}
+            # both already-serialized lists of {id, label/category ...}
             # dicts) and needs the REAL KnowledgeCandidate objects Growth
             # created, not their ids. Both are fully recoverable from the
-            # phase summaries already checkpointed on this job — world's
-            # own to_dict() and growth's own to_dict()["created_ids"] — so
+            # phase summaries already checkpointed on this job, world's
+            # own to_dict() and growth's own to_dict()["created_ids"], so
             # this phase never needs growth/world's live in-process objects,
             # which is exactly what makes it safely re-runnable/resumable
             # after a crash: nothing here depends on anything not already
@@ -269,7 +269,7 @@ class CognitionWorker:
             created_ids = list(growth_summary.get("created_ids") or [])
             if not created_ids:
                 # TRACK-A A2: an already_grown retry checkpoints created_ids=[]
-                # — the durable GrowthEvent still names what that run created.
+                # the durable GrowthEvent still names what that run created.
                 event = core.growth.growth.for_run(core.growth.ref, job.run_id)
                 created_ids = list(event.candidate_ids) if event is not None else []
             created = [c for c in (core.growth.candidates.get(cid) for cid in created_ids) if c is not None]

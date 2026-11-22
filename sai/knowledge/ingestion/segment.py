@@ -55,7 +55,7 @@ def segment_text(
     for heading, body_lines in sections:
         body = "\n".join(body_lines).strip()
         if not body and heading:
-            # Heading-only section — keep as its own segment for traceability.
+            # Heading-only section, keep as its own segment for traceability.
             raw_segments.append((heading, heading))
             continue
         if not body:

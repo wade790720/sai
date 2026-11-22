@@ -1,7 +1,7 @@
-"""Self Review — evidence-based observation about past runs (MVP-005).
+"""Self Review: evidence-based observation about past runs (MVP-005).
 
 A SelfReviewRecord is what Sai concluded from inspecting its own trustworthy
-Runtime History/Outcome/Memory evidence — kept separate from all of:
+Runtime History/Outcome/Memory evidence, kept separate from all of:
   RuntimeEvent (sai.runtime.stream)   = what execution did
   OutcomeRecord (sai.runtime.outcome) = how the user judged a run
   MemoryRecord (sai.runtime.memory)   = reusable learned experience
@@ -85,14 +85,14 @@ def _row_to_record(row: dict[str, Any]) -> Optional[SelfReviewRecord]:
             review_status=str(row["review_status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001 — a structurally-odd row is skipped, not fatal
+    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
         return None
 
 
 class SelfReviewStore:
     """Append-oriented, JSONL-backed SelfReviewRecord store. No DB, no rewrite.
 
-    A review is a historical record of reasoning, not a workflow item — it
+    A review is a historical record of reasoning, not a workflow item. It
     has no status-transition seam (unlike AdjustmentProposal).
     """
 

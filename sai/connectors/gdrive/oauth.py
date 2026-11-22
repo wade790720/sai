@@ -96,7 +96,7 @@ class DriveOAuth:
         return bool(get_api_key(API_KEY_ENV) and get_api_key(APP_ID_ENV))
 
     def status(self) -> dict[str, Any]:
-        """Booleans only — never a value."""
+        """Booleans only, never a value."""
         return {
             "configured": self.configured(),
             "picker_configured": self.picker_configured(),
@@ -192,7 +192,7 @@ class DriveOAuth:
         }
 
     def disconnect(self) -> dict[str, Any]:
-        """Revoke at Google, then forget locally — the local delete happens even
+        """Revoke at Google, then forget locally. The local delete happens even
         when the revoke call fails, and the answer says which happened."""
         refresh = get_api_key(REFRESH_TOKEN_ENV)
         revoked = False

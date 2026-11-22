@@ -10,7 +10,7 @@ and it never reads more than a limit fixed on the server side.
       -> bounded read with ONE total deadline for the whole body
       -> strict JSON object parse (no silent "treat it as {}")
 
-HTTP only — nothing here knows about chat, knowledge or models. Raw attachment
+HTTP only, nothing here knows about chat, knowledge or models. Raw attachment
 uploads (RUNTIME-CHAT-003A) are a different resource class with their own
 limit; `read_body` is written to be reused there, not the JSON limits.
 """
@@ -28,7 +28,7 @@ KIB = 1024
 @dataclass(frozen=True)
 class RuntimeInputLimits:
     """Server-side input budget. Bytes for resources, characters for the
-    product contract — they are different quantities (a CJK character is 3
+    product contract. They are different quantities (a CJK character is 3
     UTF-8 bytes, an emoji 4)."""
 
     #: Any JSON endpoint. Largest legitimate body today is a chat turn

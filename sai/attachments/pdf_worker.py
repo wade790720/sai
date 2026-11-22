@@ -30,7 +30,7 @@ def main(path, max_pages, max_chars):
     try:
         reader = PdfReader(path, strict=False)
         if reader.is_encrypted:
-            # Only the empty user password — what every viewer tries for a
+            # Only the empty user password, what every viewer tries for a
             # PDF with owner-only restrictions. Nothing is guessed.
             try:
                 if not reader.decrypt(""):
@@ -49,7 +49,7 @@ def main(path, max_pages, max_chars):
             break
         try:
             text = reader.pages[i].extract_text() or ""
-        except Exception:  # noqa: BLE001 — one bad page does not sink the document
+        except Exception:  # noqa: BLE001. One bad page does not sink the document
             text = ""
             failed.append(i + 1)
         if used + len(text) > max_chars:

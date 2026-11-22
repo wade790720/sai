@@ -1,4 +1,4 @@
-"""Google Drive Source Connector (LIVING-002B, ADR-072) — read-only, picked files only.
+"""Google Drive Source Connector (LIVING-002B, ADR-072): read-only, picked files only.
 
     Google Picker -> file id -> DriveAdapter -> SourceEnvelope -> K-003A pipeline -> STAGING
 

@@ -163,7 +163,7 @@ def from_router(router: Any) -> Optional[EmbeddingProvider]:
                                 latency_ms=latency_ms, usage=usage, mock=False, task_type=TASK_TYPE, capability=None)
             if ok:
                 router.usage.record(name, model, usage)
-        except Exception:  # noqa: BLE001 — bookkeeping never changes the call's outcome
+        except Exception:  # noqa: BLE001. Bookkeeping never changes the call's outcome
             logging.getLogger(__name__).warning("model call log: could not record a retrieval call", exc_info=True)
 
     return OpenAICompatibleEmbedding(

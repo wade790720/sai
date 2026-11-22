@@ -431,7 +431,7 @@ def combine(checks: list[dict[str, Any]], model_label: Optional[str] = None) -> 
     result counts only while no model label exists. ENTAILED comes only from a model that said ENTAILED.
 
     When the quote has an X, not Y contrast, the claim is about X (`quote_contrast_x`), and there is no firm
-    local failure, a model CONTRADICTED is demoted to NEUTRAL with set_by contrast — the model may have read
+    local failure, a model CONTRADICTED is demoted to NEUTRAL with set_by contrast. The model may have read
     the denied Y as a contradiction of the affirmed X. This never creates ENTAILED."""
     label, by = (model_label, "model") if model_label in _RANK else (None, None)
     for check in checks:
@@ -547,7 +547,7 @@ def model_check(router: Any, claims: list[dict[str, Any]], *, provider: str, mod
                            metadata={"purpose": purpose, **(metadata or {})})
     try:
         response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=purpose)
-    except Exception as exc:  # noqa: BLE001 — a model problem leaves the labels UNCHECKED
+    except Exception as exc:  # noqa: BLE001. A model problem leaves the labels UNCHECKED
         return {}, {"phase": "support", "sent": True, "asked": len(asked), "error": type(exc).__name__}
     record: dict[str, Any] = {"phase": "support", "sent": True, "asked": len(asked), "attempts": attempts,
                               "answered_model": getattr(response, "model", None),
@@ -590,7 +590,7 @@ def claim_guard(text: str) -> dict[str, Any]:
                        | {"".join(m.group(0).split()) for m in _DATE_SHAPES.finditer(plain)})
         return {"quantities": quantities, "negated": _negated(plain), "directions": directions,
                 "conditions": _conditions(plain), "hedged": bool(_HEDGE.search(plain)), "times": times, "ok": True}
-    except Exception:  # noqa: BLE001 — a guard that cannot be computed keys the claim by its raw text instead
+    except Exception:  # noqa: BLE001. A guard that cannot be computed keys the claim by its raw text instead
         return {"quantities": [], "negated": False, "directions": {}, "conditions": [], "hedged": False,
                 "times": [], "ok": False}
 
