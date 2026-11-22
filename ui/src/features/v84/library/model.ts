@@ -336,3 +336,10 @@ export function importOutcomes(
     return { path: i.original_path || i.path, outcome: o, ...(o === 'added' && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}) }
   })]
 }
+
+export const kindLabel = (t: TFunction, kind: string | null) =>
+  t(kind ? `library.kind.${kind}` : 'library.kind.FILE', { defaultValue: t('library.kind.FILE') })
+
+export const placeName = (t: TFunction, place: Pick<Place, 'region'>) => place.region?.name ?? t('library.unplaced')
+
+export const regionsOf = (tree: LibraryTree) => tree.regions.map((g) => g.region)
