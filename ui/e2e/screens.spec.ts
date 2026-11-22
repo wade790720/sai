@@ -40,6 +40,7 @@ async function shot(page: Page, name: string) {
   // 最近造訪 updates once the shown page is committed to history, a moment after the view settles.
   await expect(page.locator('#v84recent[data-sync-pending="true"]')).toHaveCount(0, { timeout: 20_000 })
   if (height > 900) await page.setViewportSize({ width: 1440, height })
+  await page.evaluate(() => document.fonts.ready)
   await expect.soft(page).toHaveScreenshot(name, { mask: [page.locator('.d-loading')], timeout: 30_000 })
   if (height > 900) await page.setViewportSize({ width: 1440, height: 900 })
 }
@@ -48,9 +49,6 @@ async function shot(page: Page, name: string) {
 test.use({ reducedMotion: 'reduce' })
 
 test.beforeEach(async ({ page }) => {
-  // index.html asks Google Fonts for Inter and Noto Sans TC. Whether that answers in time changed the text between runs,
-  // so the screens always use the runner's own fonts.
-  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort())
   await page.clock.setFixedTime(NOW)
   await page.addInitScript(() => localStorage.setItem('sai.ui.locale', 'zh-TW'))
 })

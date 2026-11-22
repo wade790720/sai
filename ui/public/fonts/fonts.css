@@ -1,0 +1,4 @@
+/* Product fonts, shipped with the app (SIL OFL 1.1, licenses next to the files). Rebuild: ui/scripts/build-fonts.py */
+@font-face { font-family: "Inter"; font-weight: 400 600; font-style: normal; font-display: swap; src: url("/fonts/Inter.woff2") format("woff2"); }
+@font-face { font-family: "Noto Sans TC"; font-weight: 400 600; font-style: normal; font-display: swap; src: url("/fonts/NotoSansTC.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 600; font-style: normal; font-display: swap; src: url("/fonts/JetBrainsMono.woff2") format("woff2"); }
