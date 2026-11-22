@@ -162,6 +162,12 @@ function store(over: Partial<LibraryStore> = {}): Omit<LibraryStore, 'imports'> 
   }
 }
 
+/** Replays every setProposals call on `start`, the way the real store's setState would. */
+function applied(lib: Omit<LibraryStore, 'imports'>, start: LibraryProposal[]): LibraryProposal[] {
+  const calls = vi.mocked(lib.setProposals).mock.calls
+  return calls.reduce((rows, [next]) => (typeof next === 'function' ? next(rows) : next), start)
+}
+
 let root: Root | null = null
 let host: HTMLElement | null = null
 afterEach(() => {
@@ -945,7 +951,24 @@ describe('reorganize', () => {
     const row = el.querySelector('[data-testid="v85-proposal"]')
     await click(row?.querySelector('[data-testid="v85-proposal-accept"]'))
     expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v1/library/proposals/p1/accept'))).toBe(true)
-    expect(lib.setProposals).toHaveBeenCalledWith([fresh, none])
+    expect(applied(lib, [proposal, fresh, none])).toEqual([fresh, none])
+  })
+  it('keeps both decisions when a second proposal is decided before the list redraws', async () => {
+    const calls: Call[] = []
+    const base: LibraryProposal = {
+      id: 'p1', source_id: 'a', status: 'PENDING', reason: '',
+      from: { region_id: null, region_name: null, title: 'A' },
+      to: { region_id: 'dom_1', region_name: '系統', new_region: null, title: 'A' },
+    }
+    const rows = [base, { ...base, id: 'p2' }, { ...base, id: 'p3' }]
+    stub(calls)
+    const lib = store({ proposals: rows })
+    const el = await draw({ view: 'reorg' }, lib)
+    // The mock store never redraws, so both handlers see the first list, as a quick double decision would.
+    const [first, second] = el.querySelectorAll('[data-testid="v85-proposal"]')
+    await click(first.querySelector('[data-testid="v85-proposal-accept"]'))
+    await click(second.querySelector('[data-testid="v85-proposal-skip"]'))
+    expect(applied(lib, rows).map((p) => p.id)).toEqual(['p3'])
   })
   it('names the most model calls, grants exactly that, and lists the sources a failed run left without a suggestion', async () => {
     const calls: Call[] = []

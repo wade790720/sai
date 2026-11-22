@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +23,37 @@ function byId(citations: Citation[] | undefined): Map<string, Citation> {
   return map
 }
 
+// Module level: react-markdown treats these as component types, so a new object per render
+// remounts CodeBlock and CitationMark and drops their state (copied, open preview).
+const PLUGINS = [remarkGfm, remarkLiteralBreaks]
+
+const STATIC: Components = {
+  pre({ children }) {
+    return <>{children}</>
+  },
+  code(props) {
+    const { className, children, ...rest } = props
+    const text = String(children).replace(/\n$/, '')
+    const match = /language-([\w+-]+)/.exec(className || '')
+    const isBlock = text.includes('\n') || Boolean(match)
+    if (!isBlock) {
+      return (
+        <code className="sai-prose__code" {...rest}>
+          {children}
+        </code>
+      )
+    }
+    return <CodeBlock code={text} language={match?.[1]} />
+  },
+  table({ children, ...rest }) {
+    return (
+      <div className="sai-prose__table-scroll">
+        <table {...rest}>{children}</table>
+      </div>
+    )
+  },
+}
+
 export function MarkdownMessage({
   content,
   citations,
@@ -29,27 +61,11 @@ export function MarkdownMessage({
   content: string
   citations?: Citation[]
 }) {
-  const catalog = byId(citations)
+  const catalog = useMemo(() => byId(citations), [citations])
   const prepared = injectCitationLinks(content || '')
 
-  const components: Components = {
-    pre({ children }) {
-      return <>{children}</>
-    },
-    code(props) {
-      const { className, children, ...rest } = props
-      const text = String(children).replace(/\n$/, '')
-      const match = /language-([\w+-]+)/.exec(className || '')
-      const isBlock = text.includes('\n') || Boolean(match)
-      if (!isBlock) {
-        return (
-          <code className="sai-prose__code" {...rest}>
-            {children}
-          </code>
-        )
-      }
-      return <CodeBlock code={text} language={match?.[1]} />
-    },
+  const components = useMemo<Components>(() => ({
+    ...STATIC,
     a({ href, children, ...rest }) {
       const citeMatch = href ? CITE_HREF.exec(href) : null
       if (citeMatch) {
@@ -66,18 +82,11 @@ export function MarkdownMessage({
         </a>
       )
     },
-    table({ children, ...rest }) {
-      return (
-        <div className="sai-prose__table-scroll">
-          <table {...rest}>{children}</table>
-        </div>
-      )
-    },
-  }
+  }), [catalog])
 
   return (
     <div className="sai-prose">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkLiteralBreaks]} components={components}>
+      <ReactMarkdown remarkPlugins={PLUGINS} components={components}>
         {prepared}
       </ReactMarkdown>
       {catalog.size > 0 ? (

@@ -19,7 +19,7 @@ export interface LibraryData {
 
 export interface LibraryStore extends LibraryData {
   refresh(): void
-  setProposals(rows: LibraryProposal[]): void
+  setProposals(rows: LibraryProposal[] | ((prev: LibraryProposal[]) => LibraryProposal[])): void
   setEssence(regionId: string, essence: EssenceResult | null): void
   /** A source page that was opened: its title and region, for the breadcrumb. */
   notePage(page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>): void
@@ -71,7 +71,8 @@ export function useLibraryData(language: string): LibraryStore {
     window.addEventListener('sai:library', refresh)
     return () => window.removeEventListener('sai:library', refresh)
   }, [refresh])
-  const setProposals = useCallback((rows: LibraryProposal[]) => setData((prev) => ({ ...prev, proposals: rows })), [])
+  const setProposals = useCallback((rows: LibraryProposal[] | ((prev: LibraryProposal[]) => LibraryProposal[])) =>
+    setData((prev) => ({ ...prev, proposals: typeof rows === 'function' ? rows(prev.proposals) : rows })), [])
   const setEssence = useCallback((regionId: string, essence: EssenceResult | null) => setData((prev) => {
     const essences = new Map(prev.essences)
     essences.set(regionId, essence)

@@ -1290,7 +1290,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const decide = async (p: LibraryProposal, v: 'accept' | 'reject') => {
     try {
       await runtimeLibraryDecide(p.id, v)
-      setProposals(proposals.filter((x) => x.id !== p.id))
+      setProposals((prev) => prev.filter((x) => x.id !== p.id))
       setDecided((list) => [...list, { p, v }])
       if (v === 'accept') refresh()
     } catch (err) {
@@ -1306,7 +1306,7 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       for (const id of result.stale) left[id] = 'stale'
       setBlocked(left)
       setDecided((list) => [...list, ...proposals.filter((x) => !(x.id in left)).map((p) => ({ p, v: 'accept' as const }))])
-      setProposals(proposals.filter((x) => x.id in left))
+      setProposals((prev) => prev.filter((x) => x.id in left))
       refresh()
     } catch { setNote('failed') } finally { setBusy(false) }
   }
