@@ -297,10 +297,6 @@
   gap: var(--sai-space-8);
 }
 
-.sai-why__toggle {
-  align-self: flex-start;
-}
-
 .sai-why__body {
   overflow: hidden;
   display: flex;
@@ -681,50 +677,6 @@
 .sai-msg--user .sai-msg__body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* RUNTIME-CHAT-002: one quiet line per link above the answer, in shape and words, never colour alone. */
-.sai-read {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sai-space-3);
-  margin: 0 0 var(--sai-space-10);
-  padding: 0;
-  list-style: none;
-  font-size: var(--sai-fs-11-5);
-  line-height: 1.4;
-  color: var(--sai-text-secondary);
-}
-
-.sai-read__item {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sai-space-7);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.sai-read__dot {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--sai-radius-1);
-  background: var(--sai-sem-knowledge);
-  transform: translateY(-1px);
-}
-
-.sai-read__item.is-metadata_only .sai-read__dot {
-  background: transparent;
-  border: 1px solid var(--sai-sem-attention);
-}
-
-.sai-read__item.is-failed {
-  color: var(--sai-sem-attention);
-}
-
-.sai-read__item.is-failed .sai-read__dot {
-  background: transparent;
-  border: 1px dashed var(--sai-sem-attention);
 }
 
 .sai-msg__truncated {
