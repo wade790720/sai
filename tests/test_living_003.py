@@ -10,6 +10,7 @@ Temp roots, fake routers. No network, no real writes, no paid calls.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -314,7 +315,9 @@ def test_m_the_engine_writes_only_through_the_plane() -> None:
 
     source = inspect.getsource(mod)
     assert "KnowledgeCandidateStore(" not in source
-    assert ".append(" not in source.split("def _apply")[1].split("def _provenance")[0] or True
+    apply_body = source.split("def _apply")[1].split("def _provenance")[0]
+    # _apply appends only to its own report and a local list, never to a store.
+    assert set(re.findall(r"([\w.]+)\.append\(", apply_body)) <= {"outcome.created", "outcome.rejected", "evidence_items"}
     assert "self.plane." in source
 
 
