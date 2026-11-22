@@ -95,7 +95,7 @@
 .atlas-layers .atlas-card>span { color:var(--atlas-design); }
 .atlas-journey { padding:var(--sai-space-24) 0; border-bottom:1px solid var(--sai-hairline); }.architecture-atlas .atlas-journey ol { padding:var(--sai-space-12) 0 var(--sai-space-12) var(--sai-space-24); }.architecture-atlas .atlas-journey li { padding:var(--sai-space-4) 0; margin:0; }
 .atlas-footer { font-size:var(--sai-fs-12); color:var(--sai-text-secondary); border-top:1px solid var(--sai-hairline); margin-top:var(--sai-space-32); padding-top:var(--sai-space-16); }
-.atlas-sr { position:absolute; width:1px; height:1px; padding:0; margin:-var(--sai-space-1); overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.atlas-sr { position:absolute; width:1px; height:1px; padding:0; margin:calc(-1 * var(--sai-space-1)); overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .atlas-view { width:100%; max-width:none; margin-inline:0; }
 .atlas-view>.atlas-heading:first-child { margin-top:0; }
 .atlas-view .atlas-heading h2 { font-size:var(--sai-fs-19); }
