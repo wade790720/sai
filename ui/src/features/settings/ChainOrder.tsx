@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { runtimeProviderChain, type ControlCenter, type ProviderCard } from '../../lib/runtimeApi'
@@ -42,23 +42,23 @@ export function ChainOrder({ view, onView, onEdit }: {
   onEdit: (card: ProviderCard) => void
 }) {
   const copy = useSettingsCopy()
-  const [rows, setRows] = useState<ProviderCard[]>(view.providers)
+  const [pending, setPending] = useState<ProviderCard[] | null>(null)  // the moved order while it saves
+  const rows = pending ?? view.providers
   const [dragging, setDragging] = useState<number | null>(null)
   const dragFrom = useRef<number | null>(null)  // a ref: drop must see the index even before a re-render
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => setRows(view.providers), [view.providers])
 
   async function move(from: number, to: number) {
     const next = moved(rows, from, to)
     if (!next) return
-    const previous = rows
-    setRows(next)
+    setPending(next)
     setError(null)
     try {
       onView(await saveChain(next))
     } catch (e) {
-      setRows(previous)
       setError(copy(notSavedReason(e) ?? '順序沒有存成功，請再試一次。'))
+    } finally {
+      setPending(null)
     }
   }
 

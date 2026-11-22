@@ -10,16 +10,22 @@ export const PALETTES: Record<Theme, Record<PartId, string>> = {
 
 const KEY = 'sai.home.theme'
 
+// Read once: callers run on every render (once per chat message).
+let cached: Theme | null = null
+
 export function readTheme(): Theme {
+  if (cached) return cached
   try {
     const v = localStorage.getItem(KEY)
-    return v === 'ocean' || v === 'neon' ? v : 'sai'
+    cached = v === 'ocean' || v === 'neon' ? v : 'sai'
   } catch {
-    return 'sai'
+    cached = 'sai'
   }
+  return cached
 }
 
 export function writeTheme(theme: Theme) {
+  cached = theme
   try {
     localStorage.setItem(KEY, theme)
   } catch {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   RuntimeHttpError,
   runtimeAttachment,
@@ -25,8 +25,8 @@ const CONSENT_KEY = 'sai.visionConsent.v1'
 
 function loadApprovals(): Set<string> {
   try {
-    const raw = localStorage.getItem(CONSENT_KEY)
-    return new Set(Array.isArray(JSON.parse(raw || '[]')) ? (JSON.parse(raw || '[]') as string[]) : [])
+    const parsed: unknown = JSON.parse(localStorage.getItem(CONSENT_KEY) || '[]')
+    return new Set(Array.isArray(parsed) ? (parsed as string[]) : [])
   } catch {
     return new Set()
   }
@@ -75,7 +75,7 @@ export type AttachmentsApi = {
 
 const Ctx = createContext<AttachmentsApi | null>(null)
 export const AttachmentsProvider = Ctx.Provider
-export const useAttachments = () => useContext(Ctx)
+export const useAttachments = () => use(Ctx)
 
 export function useAttachmentsState(opts: {
   onFirstAttach?: () => void
@@ -266,8 +266,10 @@ export function useAttachmentsState(opts: {
     [routes],
   )
 
-  const { ids, busy } = sendState(chips)
-  return {
+  const { ids, busy } = useMemo(() => sendState(chips), [chips])
+  const consentPayload = useCallback(() => (approved ? routes : undefined), [approved, routes])
+  const { onReconcile, onResend } = opts
+  return useMemo(() => ({
     chips,
     previews,
     announcement,
@@ -283,10 +285,11 @@ export function useAttachmentsState(opts: {
     approved,
     approvalChanged,
     setApproved,
-    consentPayload: () => (approved ? routes : undefined),
+    consentPayload,
     delivery,
     setDelivery,
-    onReconcile: opts.onReconcile,
-    onResend: opts.onResend,
-  }
+    onReconcile,
+    onResend,
+  }), [chips, previews, announcement, busy, ids, addFiles, retry, remove, reattach, markSent, routes, answerRoute, approved,
+    approvalChanged, setApproved, consentPayload, delivery, onReconcile, onResend])
 }

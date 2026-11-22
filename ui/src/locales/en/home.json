@@ -52,8 +52,6 @@
     "untitled": "Untitled conversation"
   },
   "why": {
-    "show": "Why this response?",
-    "hide": "Hide",
     "loading": "Loading…",
     "unavailable": "Trace unavailable right now.",
     "incompleteHistory": "Some reasoning history may be incomplete, so this list may not be the whole picture.",
@@ -66,9 +64,7 @@
       "knowledge": "Knowledge",
       "experience": "Past experience"
     },
-    "used": "Used",
-    "inspect": "Inspect",
-    "less": "Less"
+    "used": "Used"
   },
   "state": {
     "idle": "Idle",
@@ -174,7 +170,6 @@
     "srAnswered": "Answered",
     "srDigesting": "Sai has answered and is digesting this conversation",
     "srDone": "This turn's background work is done",
-    "traceAction": "Execution path",
     "sum": {
       "personal": "Context {{n}}",
       "knowledge": "Knowledge {{n}}",
@@ -208,36 +203,6 @@
     },
     "researchSources": "{{n}} sources",
     "researchClaims": "{{n}} claims"
-  },
-  "readNow": {
-    "aria": "Links read",
-    "read": "Read: {{name}}",
-    "readPartial": "Read (only the first part): {{name}}",
-    "readTranscript": "Read the video transcript: {{name}}",
-    "titleOnly": "Only the video's title and channel, no transcript: {{name}}",
-    "failed": "Could not read {{host}}: {{reason}}",
-    "readShort": "read",
-    "titleOnlyShort": "title only",
-    "failedShort": "not read",
-    "reason": {
-      "BLOCKED_ADDRESS": "an internal or private network address, which Sai does not read",
-      "BLOCKED_PORT": "only standard web ports are read",
-      "UNSUPPORTED_SCHEME": "only http / https links can be read",
-      "CREDENTIALS_IN_URL": "the link carries a username or password",
-      "INVALID_URL": "the link is not valid",
-      "DNS_FAILED": "the site could not be found",
-      "CONNECT_FAILED": "could not connect to the site",
-      "TLS_FAILED": "the site's secure connection could not be verified",
-      "TIMEOUT": "the site took too long",
-      "TOO_LARGE": "the page is too large",
-      "TOO_MANY_REDIRECTS": "too many redirects",
-      "HTTP_ERROR": "the site refused or could not find the page",
-      "UNSUPPORTED_CONTENT_TYPE": "not a readable page (a PDF or an image, for example)",
-      "UNSUPPORTED_ENCODING": "the page used a compression Sai cannot read",
-      "NO_READABLE_TEXT": "the page only shows content after running scripts",
-      "VIDEO_UNAVAILABLE": "the video does not exist, was removed or is not public",
-      "OTHER": "an error occurred while reading"
-    }
   },
   "attachments": {
     "add": "Add files or photos",

@@ -34,13 +34,16 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   const rows = useMemo(() => pickerRows({ concepts, domains, suggestion: suggestion ?? null, query }), [concepts, domains, suggestion, query])
-  const sections: { head: string; rows: PickRow[] }[] = []
-  for (const row of rows) {
-    const head = row.kind === 'match' || row.kind === 'new' ? row.group ?? t('filing.noDomain') : ''
-    const last = sections[sections.length - 1]
-    if (last && last.head === head) last.rows.push(row)
-    else sections.push({ head, rows: [row] })
-  }
+  const sections = useMemo(() => {
+    const out: { head: string; rows: { row: PickRow; i: number }[] }[] = []
+    rows.forEach((row, i) => {
+      const head = row.kind === 'match' || row.kind === 'new' ? row.group ?? t('filing.noDomain') : ''
+      const last = out[out.length - 1]
+      if (last && last.head === head) last.rows.push({ row, i })
+      else out.push({ head, rows: [{ row, i }] })
+    })
+    return out
+  }, [rows, t])
   const known = value ? concepts.find((c) => c.id === value) ?? (suggestion?.id === value ? suggestion : null) ?? current : null
 
   const close = (refocus: boolean) => {
@@ -117,10 +120,9 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
           />
           <div id={`${id}-list`} role="listbox" aria-label={t('filing.label')} className="p-list">
             {sections.map((sec) => (
-              <div key={sec.rows[0].key} role="group" aria-labelledby={sec.head ? `${id}-g-${sec.rows[0].key}` : undefined}>
-                {sec.head && <div id={`${id}-g-${sec.rows[0].key}`} role="presentation" className="p-head">{sec.head}</div>}
-                {sec.rows.map((row) => {
-                  const i = rows.indexOf(row)
+              <div key={sec.rows[0].row.key} role="group" aria-labelledby={sec.head ? `${id}-g-${sec.rows[0].row.key}` : undefined}>
+                {sec.head && <div id={`${id}-g-${sec.rows[0].row.key}`} role="presentation" className="p-head">{sec.head}</div>}
+                {sec.rows.map(({ row, i }) => {
                   return (
                     <div
                       key={row.key}

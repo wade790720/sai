@@ -42,7 +42,7 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
 
       <Stack gap={6} as="section" aria-labelledby="sn-set-lang">
         <h2 id="sn-set-lang">{t('language.title')}</h2>
-        <LanguageSwitcher shared />
+        <LanguageSwitcher />
       </Stack>
 
       <ArchiveFolder />

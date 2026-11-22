@@ -5,7 +5,7 @@ import { act, type ChangeEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
-import { AboutYouNote, SAVE_PAUSE_MS } from './AboutYouNote'
+import { AboutYouNote, DRAFT_PAUSE_MS, SAVE_PAUSE_MS } from './AboutYouNote'
 
 vi.mock('./MarkdownEditor', () => ({
   MarkdownEditor: ({ value, onChange }: { value: string; onChange: (md: string) => void }) => (
@@ -294,6 +294,7 @@ describe('AboutYouNote', () => {
     await type('old, and new typing')
     expect(text()).toContain('上次離開時有一段沒有儲存的內容')
     expect(button('恢復未儲存的內容')!.disabled).toBe(true)
+    await wait(DRAFT_PAUSE_MS)
     expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).drafts).toEqual([{ markdown: 'earlier', base_version_id: 'v0' }])
     expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'old, and new typing', base_version_id: 'v0' })
     await wait(SAVE_PAUSE_MS)
@@ -336,6 +337,17 @@ describe('AboutYouNote', () => {
     expect(JSON.parse(sessionStorage.getItem(`${DRAFT}.offered`)!).drafts.map((d: { markdown: string }) => d.markdown)).toEqual(['earlier'])
   })
 
+  it('writes the draft after a pause, and at once when the page unmounts', async () => {
+    runtime({ markdown: 'old', version_id: 'v0' }, () => ({ status: 500, body: { ok: false } }))
+    await draw()
+    await type('o')
+    await type('ol, typed')
+    expect(sessionStorage.getItem(DRAFT)).toBeNull()
+    await act(async () => { root?.unmount() })
+    root = null
+    expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'ol, typed', base_version_id: 'v0' })
+  })
+
   it('keeps an over-the-limit text across in-app navigation until it is discarded', async () => {
     runtime({ markdown: 'old', version_id: 'v0' })
     await draw()
@@ -355,6 +367,7 @@ describe('AboutYouNote', () => {
       (n === 2 ? { status: 409, body: { ok: false, error: 'version_conflict', current_version_id: 'v9' } } : undefined)!)
     await draw()
     await type('first')
+    await wait(DRAFT_PAUSE_MS)
     expect(JSON.parse(sessionStorage.getItem(DRAFT)!)).toEqual({ v: 1, markdown: 'first', base_version_id: 'v0' })
     await wait(SAVE_PAUSE_MS)
     expect(text()).toContain('已儲存')

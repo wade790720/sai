@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Excerpt } from '../../../lib/runtimeApi'
 import { useToast } from '../../../components/Toast'
-import { useHighlights } from './HighlightStore'
-import { SavedHighlight, StickyView } from './Sticky'
+import { useHighlightActions, useHighlights } from './HighlightStore'
+import { OpenSourceLink, SavedHighlight, StickyView } from './Sticky'
+import { excerptSource, fmtTime } from '../video/model'
 import './highlight.css'
 
 /**
@@ -61,12 +62,32 @@ export function HighlightInspector({ root }: { root?: HTMLElement | null }) {
   )
 }
 
+/** The side panel adds the source and, for a web highlight, the words around the quote. */
 function InspectorBody({ ex }: { ex: Excerpt }) {
   const { t } = useTranslation('saiHighlight')
-  const { inspect } = useHighlights()
+  const { inspect } = useHighlightActions()
+  const close = () => inspect(null)
+  const src = excerptSource(ex)
+  const web = ex.anchor.kind === 'web' ? ex.anchor : null
+  const quote = <>
+    {web?.prefix && <span className="s-ctx">…{web.prefix} </span>}
+    {ex.quote}
+    {web?.suffix && <span className="s-ctx"> {web.suffix}…</span>}
+  </>
   return (
     <aside className="sn-hl-sticky is-view sn-hl-insp" aria-label={t('inspector.label')}>
-      <SavedHighlight ex={ex} panel canOpen onClose={() => inspect(null)} />
+      <SavedHighlight ex={ex} quote={quote} open={<OpenSourceLink ex={ex} onClose={close} />} onClose={close}>
+        <div className="s-sec">
+          <span>{t('inspector.source')}</span>
+          <p>
+            {ex.source_state === 'SOURCE_DELETED' ? t('inspector.sourceDeleted')
+              : src?.kind === 'video' ? t('inspector.inVideo', { time: fmtTime(src.t) })
+                : src?.kind === 'web' ? t('inspector.onSite', { domain: src.domain || src.url })
+                  : t(ex.quote_origin === 'SAI_REPLY' ? 'inspector.fromSai' : 'inspector.fromYou')}
+          </p>
+          {web?.title && <p className="s-title">{web.title}</p>}
+        </div>
+      </SavedHighlight>
     </aside>
   )
 }

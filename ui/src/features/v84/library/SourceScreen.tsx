@@ -1,0 +1,494 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Pencil } from 'lucide-react'
+import { Badge } from '../../../components/Badge'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
+import { Dialog } from '../../../components/Dialog'
+import { IconButton } from '../../../components/IconButton'
+import { Input } from '../../../components/Input'
+import { Link } from '../../../components/Link'
+import { Tooltip } from '../../../components/Tooltip'
+import {
+  RuntimeHttpError, runtimeActivateStaged, runtimeEssenceSaved, runtimeLibraryAlias, runtimeLibraryDelete,
+  runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
+  type LibraryDeleteImpact, type RefinePreview, type RefinedDocument,
+} from '../../../lib/runtimeApi'
+import { ActivateConsent, GrowConsent } from '../../sai-home/collection/ActivateConsent'
+import { grownLabel, type LibraryCitedBy, type LibraryPage } from '../../sai-home/knowledge/library/model'
+import { OriginalBody } from './OriginalMarkdown'
+import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeKey, stagedRunId } from './model'
+import type { LibraryContext } from './LibraryScreens'
+import { RemoveRefined } from './RefinedScreen'
+import { KeepAsIs, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
+
+function CitedBy({ rows, total, onOpen }: { rows: readonly LibraryCitedBy[]; total: number; onOpen: LibraryContext['onOpenAnswer'] }) {
+  const { t, i18n } = useTranslation('saiShell')
+  const when = (iso: string) => {
+    const d = new Date(iso)
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
+  }
+  return (
+    <>
+      <ol className="lcited" data-testid="v85-cited-by">
+        {rows.map((r) => (
+          <li key={r.message_id}>
+            {r.deleted
+              ? <span className="gone">{t('library.src.citedDeleted')}</span>
+              : <Link onClick={() => onOpen(r.thread_id, r.message_id)}>{r.title || t('library.src.citedUntitled')}</Link>}
+            <time dateTime={r.created_at}>{when(r.created_at)}</time>
+          </li>
+        ))}
+      </ol>
+      {total > rows.length && <p className="why">{t('library.src.citedShown', { shown: rows.length, count: total })}</p>}
+    </>
+  )
+}
+
+export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: LibraryContext }) {
+  const { t, i18n } = useTranslation('saiShell')
+  const { lib } = ctx
+  const id = key ? routeId(key) : null
+  const [revision, setRevision] = useState(0)
+  const [page, setPage] = useState<LibraryPage | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [summary, setSummary] = useState<string | null>(null)
+  const [originalFailed, setOriginalFailed] = useState(false)
+  const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
+  const { notePage, refresh } = lib
+
+  useEffect(() => {
+    if (!id) return
+    let live = true
+    setFailed(false)
+    runtimeLibrarySource(id).then((next) => {
+      if (!live) return
+      setPage(next)
+      notePage(next)
+    }, () => { if (live) { setPage(null); setFailed(true) } })
+    runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
+      .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
+    return () => { live = false }
+  }, [id, revision, i18n.language, notePage])
+
+  const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
+  const refine = useRefine(id, revision, reload, refresh)
+  const act = useActivate(page, reload)
+
+  if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
+  if (deleted) {
+    return (
+      <div data-testid="v85-source-deleted">
+        <div className="over">{t('library.paneLibrary')}</div>
+        <p className="why" role="status">{deleted.already_deleted ? t('library.src.deleteAlready') : t('library.src.deleteDone', { title: deleted.title ?? '' })}</p>
+        <div className="opts"><Button data-go="doc:lib">{t('library.src.backToLibrary')}</Button></div>
+      </div>
+    )
+  }
+  if (failed) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.failed')} <Link onClick={() => setRevision((n) => n + 1)}>{t('library.retry')}</Link></p></>
+  if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
+
+  const place = placeOf(lib.tree, page)
+  const revisions = [...(page.revisions ?? [])].reverse()
+  const current = page.revisions?.find((r) => r.current)?.revision ?? 1
+  const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'CONVERSATION' ? t('library.src.whereChat') : t('library.localFile')
+  const day = monthDay(page.imported_at)
+  const siblings = lib.sources ? inPlace(lib.sources, page.primary_region).filter((s) => s.id !== page.id) : []
+
+  const openOriginal = async () => {
+    setOriginalFailed(false)
+    if (page.original.uri) { window.open(page.original.uri, '_blank', 'noopener'); return }
+    // PDF, images and text open in a new tab; HTML and other types download, so no script in them runs here.
+    const tab = page.original.inline ? window.open('', '_blank') : null
+    try {
+      const { blob, name, inline } = await runtimeLibraryOriginal(page.id)
+      const url = URL.createObjectURL(blob)
+      if (inline && tab) tab.location.href = url
+      else {
+        tab?.close()
+        const link = document.createElement('a')
+        link.href = url
+        link.download = name
+        link.click()
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      tab?.close()
+      setOriginalFailed(true)
+    }
+  }
+
+  return (
+    <div data-testid="v85-lib-source-page" data-source-id={page.id}>
+      <div className="over">{t('library.paneLibrary')}</div>
+      <RenameTitle page={page} onRenamed={reload} />
+      {page.original_title && page.original_title !== page.title && <div className="meta">{t('library.originalTitle', { title: page.original_title })}</div>}
+      <div className="meta">
+        {kindLabel(t, page.source_kind)} · {where}{day && ` · ${t('library.src.importedOn', { day })}`} · {t('library.versionN', { n: current })} · {t('library.src.citedTimes', { count: page.citation_count })} · {page.active ? t('library.active') : t('library.staged')}
+      </div>
+      <dl className="lplace" data-testid="v85-source-place">
+        <dt>{t('library.src.primaryRegion')}</dt>
+        <dd data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
+          {place ? <Link data-go={`shelf:${place.key}`}>{placeName(t, place)}</Link> : placeName(t, { region: page.primary_region })}
+          {lib.tree && <MoveToRegion source={page} regions={regionsOf(lib.tree)} onMoved={reload} />}
+        </dd>
+        {page.also_in.length > 0 && <>
+          <dt>{t('library.src.alsoIn')}</dt>
+          <dd data-testid="v85-source-also-in">{page.also_in.map((r, i) => <span key={r.id}>{i > 0 && t('library.listSep')}<Link data-go={`shelf:${routeKey(r.id)}`}>{r.name}</Link></span>)}</dd>
+        </>}
+        <dt>{t('library.src.sourceFolder')}</dt>
+        <dd data-testid="v85-source-folder">{page.source_folder || t('library.noFolder')}</dd>
+      </dl>
+      <div className="libacts" data-n="lacts">
+        <Button variant="primary" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
+          title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</Button>
+        <Button data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>
+        <Button data-testid="v85-refine-open" disabled={refine.busy}
+          onClick={refine.open}>{t('library.src.refine')}</Button>
+        {refine.result && !refine.result.stale && (
+          <Button data-testid="v85-open-refined" data-go={`refined:${refine.result.id}`}>{t('library.src.openRefined')}</Button>
+        )}
+        <KeepAsIs sourceId={page.id} refined={refine.flag} onDone={reload} />
+        <DeleteSource page={page} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
+      </div>
+      {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
+      <RefinePanel refine={refine} page={page} onKept={reload} />
+      {!page.active && <ActivateSection page={page} act={act} />}
+      {summary && (
+        <section className="sec" data-n="lsum">
+          <h3>{t('library.summary')}</h3>
+          <p className="ess">{summary}</p>
+        </section>
+      )}
+      <section className="sec" data-n="lorig">
+        <h3>{t('library.originalFile')}</h3>
+        <OriginalBody id={page.id} markdown={page.original.markdown} />
+        {page.original.uri && <p className="lpath">{page.original.uri}</p>}
+        {page.figures.map((figure, i) => figure.src
+          ? <img key={`${figure.src}:${i}`} className="lfig" src={figure.src} alt="" />
+          : figure.path ? <p key={`${figure.path}:${i}`} className="lpath">{figure.path}</p> : null)}
+      </section>
+      <section className="sec" data-n="lgrow">
+        <h3>{t('library.src.grown')}</h3>
+        {page.concepts.length || page.candidates.length
+          ? <div className="lchips">
+            {page.concepts.map((c) => <Badge key={c.id} tone="accent">{c.title}</Badge>)}
+            {page.candidates.map((c) => <Badge key={c.id} dashed>{grownLabel(c, t)}</Badge>)}
+          </div>
+          : <p className="lnone">{t('library.src.noConcepts')}</p>}
+      </section>
+      {page.active && <ActivateSection page={page} act={act} />}
+      <section className="sec" data-n="lrev">
+        <h3>{t('library.src.versions')}</h3>
+        {revisions.length > 1
+          ? <ol className="lrev">{revisions.map((r) => (
+            <li key={r.id} className={r.current ? 'cur' : ''}>
+              {r.current ? <b>{t('library.versionN', { n: r.revision })}</b> : <Link data-go={`src:${routeKey(r.id)}`}>{t('library.versionN', { n: r.revision })}</Link>}
+              <span>{monthDay(r.imported_at)}{r.current ? ` · ${t('library.current')}` : ''}</span>
+            </li>
+          ))}</ol>
+          : <ol className="lrev"><li className="cur"><b>{t('library.versionN', { n: 1 })}</b><span>{day}{day && ' · '}{t('library.current')}</span></li></ol>}
+        {revisions.length > 1 && <p className="why">{t('library.src.oldKept')}</p>}
+        {page.restored_from && <p className="why">{t('library.restored', { n: page.revisions?.find((r) => r.id === page.restored_from)?.revision ?? '?' })}</p>}
+        {page.same_bytes_as && <p className="why">{t('library.sameBytes')} <Link data-go={`src:${routeKey(page.same_bytes_as)}`}>{t('library.openSameBytes')}</Link></p>}
+        {(page.same_content ?? []).length > 0 && (
+          <p className="why">{t('library.sameContent')} {page.same_content?.map((c) => <Link key={c.id} title={c.path} data-go={`src:${routeKey(c.id)}`}>{c.path || c.title} </Link>)}</p>
+        )}
+      </section>
+      <section className="sec" data-n="lcite">
+        <h3>{t('library.src.citedBy', { count: page.citation_count })}</h3>
+        {page.citation_count > 0
+          ? <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
+          : <p className="lnone">{t('library.citedEmpty')}</p>}
+      </section>
+      <AliasEditor page={page} onAdded={(value) => setPage({ ...page, aliases: [...(page.aliases ?? []), value] })} />
+      <section className="sec">
+        <h3>{t('library.src.siblings')}</h3>
+        {siblings.length ? <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.src.noSiblings')}</p>}
+      </section>
+    </div>
+  )
+}
+
+function RenameTitle({ page, onRenamed }: { page: LibraryPage; onRenamed: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameError, setRenameError] = useState(false)
+  const rename = async () => {
+    if (renaming === null || !renaming.trim()) return
+    if (renaming.trim() === page.title) { setRenaming(null); return }
+    setRenameError(false)
+    try { await runtimeLibraryRename(page.id, renaming); setRenaming(null); onRenamed() } catch { setRenameError(true) }
+  }
+  return <>
+    {renaming !== null
+      ? (
+        <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
+          <h1 className="ttl"><Input className="lrn" data-testid="v85-rename-input" aria-label={t('library.renameLabel')} value={renaming} maxLength={80} autoFocus
+            onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} /></h1>
+          <div className="opts opts--under-title">
+            <Button variant="primary" type="submit" data-testid="v85-rename-save" disabled={!renaming.trim()}>{t('library.renameSave')}</Button>
+            <Button variant="text" onClick={() => setRenaming(null)}>{t('library.cancel')}</Button>
+          </div>
+        </form>
+      )
+      : (
+        <h1 className="ttl">
+          {page.title}
+          <Tooltip label={t('library.rename')}>
+            <IconButton data-testid="v85-rename" label={t('library.rename')} onClick={() => setRenaming(page.title)}><Pencil size={16} aria-hidden="true" /></IconButton>
+          </Tooltip>
+        </h1>
+      )}
+    {renameError && <p className="lerr" role="alert">{t('library.renameFailed')}</p>}
+  </>
+}
+
+function AliasEditor({ page, onAdded }: { page: LibraryPage; onAdded: (alias: string) => void }) {
+  const { t } = useTranslation('saiShell')
+  const [aliasing, setAliasing] = useState(false)
+  const [alias, setAlias] = useState('')
+  const [aliasError, setAliasError] = useState(false)
+  const addAlias = async () => {
+    const value = alias.trim()
+    if (!value) return
+    setAliasError(false)
+    try {
+      await runtimeLibraryAlias(page.id, value)
+      onAdded(value)
+      setAlias(''); setAliasing(false)
+    } catch { setAliasError(true) }
+  }
+  return (
+    <section className="sec" data-n="lalias">
+      <h3>{t('library.aliases')}</h3>
+      <div className="lchips">
+        {(page.aliases ?? []).map((a) => <Badge key={a}>{a}</Badge>)}
+        {aliasing
+          ? <form onSubmit={(e) => { e.preventDefault(); void addAlias() }}>
+            <Input data-testid="v85-alias-input" aria-label={t('library.aliases')} placeholder={t('library.src.aliasPlaceholder')} value={alias} autoFocus
+              onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAliasing(false) } }} />
+          </form>
+          : <Button variant="text" data-testid="v85-alias-add" onClick={() => setAliasing(true)}>{t('library.src.addAlias')}</Button>}
+      </div>
+      {aliasError && <p className="lerr" role="alert">{t('library.aliasFailed')}</p>}
+      <p className="why">{t('library.src.aliasHint')}</p>
+    </section>
+  )
+}
+
+/** The delete button, its impact dialog and its error. Focus goes to 取消 when the dialog opens and back after. */
+function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impact: LibraryDeleteImpact) => void }) {
+  const { t } = useTranslation('saiShell')
+  const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
+  const deleteCancel = useRef<HTMLButtonElement>(null)
+  const deleteOpen = useRef<HTMLButtonElement>(null)
+  const deleteWasOpen = useRef(false)
+  useEffect(() => {
+    if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
+    else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
+  }, [deleteImpact])
+  const askDelete = async () => {
+    setDeleteFailed(false); setDeleteBusy(true)
+    try {
+      const impact = await runtimeLibraryDelete(page.id)
+      if (impact.already_deleted) onDeleted(impact); else setDeleteImpact(impact)
+    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+  }
+  const confirmDelete = async () => {
+    setDeleteFailed(false); setDeleteBusy(true)
+    try {
+      const result = await runtimeLibraryDelete(page.id, true)
+      setDeleteImpact(null); onDeleted({ ...result, title: page.title })
+    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+  }
+  return <>
+    <Button variant="text" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
+      onClick={() => void askDelete()}>{t('library.src.delete')}</Button>
+    <Dialog open={deleteImpact !== null} onClose={() => setDeleteImpact(null)} closeLabel={t('library.cancel')}
+      title={t('library.src.deleteTitle', { title: deleteImpact?.title ?? page.title })}
+      footer={<>
+        <Button variant="text" ref={deleteCancel} data-testid="v85-delete-cancel" onClick={() => setDeleteImpact(null)}>{t('library.cancel')}</Button>
+        <Button variant="danger" data-testid="v85-delete-send" disabled={deleteBusy} onClick={() => void confirmDelete()}>{t('library.src.deleteConfirm')}</Button>
+      </>}>
+      {deleteImpact && <div data-testid="v85-delete-confirm">
+        <ul>
+          <li>{(deleteImpact.ids?.length ?? 1) > 1 ? t('library.src.deleteWholeMany', { count: deleteImpact.ids?.length }) : t('library.src.deleteWhole')}</li>
+          <li data-testid="v85-delete-refined">{t('library.src.deleteRefined', { count: deleteImpact.refined ?? 0 })}</li>
+          <li data-testid="v85-delete-claims">{t('library.src.deleteClaims', { count: deleteImpact.claims ?? 0 })}</li>
+          <li data-testid="v85-delete-concepts">{t('library.src.deleteConcepts', { count: deleteImpact.concepts ?? 0 })}</li>
+        </ul>
+        <p>{t('library.src.deleteKeep')}</p>
+      </div>}
+    </Dialog>
+    {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}</span>}
+  </>
+}
+
+/** 提煉 for one source: the saved preview and result, and the consent flow. */
+function useRefine(id: string | null, revision: number, reload: () => void, refresh: () => void) {
+  const [open, setOpen] = useState(false)
+  const [preview, setPreview] = useState<RefinePreview | null>(null)
+  const [result, setResult] = useState<RefinedDocument | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [agree, setAgree] = useState(false)
+  const [override, setOverride] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    let live = true
+    runtimeLibraryRefineGet(id).then((body) => {
+      if (!live) return
+      setPreview(body.preview)
+      setResult(body.result)
+    }, () => undefined)
+    return () => { live = false }
+  }, [id, revision])
+
+  const flag: RefinedFlag = result ? { id: result.id, stale: Boolean(result.stale), as_is: result.mode === 'as_is' } : null
+  const openPanel = () => {
+    setOpen(true); setAgree(false); setError(null); setOverride(false)
+    if (id && preview?.mode === 'skipped' && !(flag && !flag.stale)) {
+      void runtimeLibraryRefine(id, preview).then(() => {
+        window.dispatchEvent(new Event('sai:library'))
+        reload()
+      }, () => undefined)
+    }
+  }
+  const send = () => {
+    if (!id || !preview) return
+    setBusy(true); setError(null)
+    void runtimeLibraryRefine(id, preview, override).then((doc) => {
+      setBusy(false)
+      if (doc.mode === 'skipped') {
+        setPreview({ ...preview, mode: 'skipped', calls: 0, override_calls: preview.windows, rule: doc.rule, outline: doc.outline })
+        setOverride(false)
+        return
+      }
+      setResult(doc); setOpen(false); refresh()
+    }, (err) => {
+      const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'
+      setError(code); setBusy(false)
+    })
+  }
+  return {
+    isOpen: open, close: () => setOpen(false), open: openPanel, preview, result, flag, busy, error, agree, setAgree, override,
+    startOverride: () => { setOverride(true); setAgree(false); setError(null) },
+    send,
+    removed: (now: RefinedDocument | null) => { setResult(now); refresh() },
+  }
+}
+
+function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRefine>; page: LibraryPage; onKept: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const { preview, result, flag, override } = refine
+  return <>
+    {refine.isOpen && preview && preview.mode === 'skipped' && !override && (
+      <section className="lconsent" data-testid="v85-refine-skip">
+        <h4>{t('library.src.refineSkipTitle')}</h4>
+        <p>{t('library.src.refineSkipWhy', {
+          headings: preview.rule?.headings ?? 0,
+          tables: preview.rule?.tables ?? 0,
+          chars: preview.rule?.chars ?? 0,
+        })}</p>
+        <h4>{t('library.src.outline')}</h4>
+        <ol className="lrev" data-testid="v85-refine-outline">
+          {(preview.outline ?? []).map((o) => <li key={o.segment_id} data-segment-id={o.segment_id}><span>{o.text}</span></li>)}
+        </ol>
+        <p>{t('library.src.refineOverrideNote')}</p>
+        {!(flag && !flag.stale) && <p>{t('library.src.keepAsIsNote')}</p>}
+        <div className="opts">
+          <Button data-testid="v85-refine-override"
+            disabled={!preview.provider || !preview.windows}
+            onClick={refine.startOverride}>{t('library.src.refineOverride')}</Button>
+          <KeepAsIs sourceId={page.id} refined={flag} onDone={() => { refine.close(); onKept() }} />
+          <Button variant="text" onClick={refine.close}>{t('library.cancel')}</Button>
+        </div>
+      </section>
+    )}
+    {refine.isOpen && preview && (preview.mode !== 'skipped' || override) && (
+      <div className="lconsent" data-testid="v85-refine-consent">
+        <p>{t('library.src.refineConsent', {
+          title: preview.title || page.title,
+          provider: preview.provider || '—',
+          chain: (preview.chain || []).join(t('library.listSep')) || (preview.model || '—'),
+          calls: override ? preview.override_calls ?? preview.windows : preview.calls,
+        })}</p>
+        <label className="tg">
+          <Checkbox checked={refine.agree} onChange={refine.setAgree} data-testid="v85-refine-agree" />
+          {t('library.src.refineAgree')}
+        </label>
+        {refine.error && <p className="lerr" role="alert">{t(`library.src.refineError.${refine.error}`, { defaultValue: t('library.src.refineFailed') })}</p>}
+        <div className="opts">
+          <Button variant="primary" data-testid="v85-refine-send"
+            disabled={!refine.agree || refine.busy || !(override ? preview.provider && preview.windows : preview.ok)}
+            onClick={refine.send}>{t('library.src.refineSend')}</Button>
+          <Button variant="text" onClick={refine.close} disabled={refine.busy}>{t('library.cancel')}</Button>
+        </div>
+      </div>
+    )}
+    {result?.stale && (
+      <div className="lstale" data-testid="v85-refined-stale">
+        <p role="status">{t('library.src.refineStale')}</p>
+        <div className="opts">
+          <Button data-testid="v85-refined-again" disabled={refine.busy} onClick={refine.open}>{t('library.src.reRefine')}</Button>
+          <RemoveRefined id={result.id} onRemoved={refine.removed} />
+        </div>
+      </div>
+    )}
+    {result?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
+  </>
+}
+
+type GrowNote = { kind: 'done' | 'none' | 'failed' | 'activated'; reason?: string }
+
+/** Activate a staged source, or grow from an active one. Lives in SourceScreen so the note survives the section moving once the page turns active. */
+function useActivate(page: LibraryPage | null, reload: () => void) {
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<GrowNote | null>(null)
+  const run = page ? stagedRunId(page.id) : null
+  const activate = async (grantId?: string) => {
+    if (!run || !page) return
+    setConsentOpen(false); setBusy(true); setNote(null)
+    try {
+      const result = await runtimeActivateStaged(run, grantId)
+      const g = result.growth
+      if (!grantId && !page.active) setNote({ kind: 'activated' })
+      else if (g?.ran) setNote({ kind: 'done' })
+      else setNote({ kind: 'none', reason: g?.already_grown ? 'already_grown' : g?.no_change_reason ?? 'unknown' })
+      reload()
+    } catch {
+      setNote({ kind: 'failed' })
+    } finally { setBusy(false) }
+  }
+  return { run, consentOpen, setConsentOpen, busy, note, setNote, activate }
+}
+
+/** 啟用 on a staged source, 長出 on an active one. SourceScreen draws it above the original while staged, below it once active. */
+function ActivateSection({ page, act }: { page: LibraryPage; act: ReturnType<typeof useActivate> }) {
+  const { t } = useTranslation('saiShell')
+  const { run, note } = act
+  if (!run) return null
+  const grow = page.active
+  return (
+    <section className="sec" data-testid="v85-activate">
+      <h3>{grow ? t('library.src.grow') : t('library.src.activate')}</h3>
+      {!grow && <p className="lnone">{t('library.src.stagedNote')}</p>}
+      {act.consentOpen
+        ? grow
+          ? <GrowConsent runIds={[run]} busy={act.busy}
+            onConfirm={(grantId) => { if (grantId) void act.activate(grantId); else act.setConsentOpen(false) }} onCancel={() => act.setConsentOpen(false)} />
+          : <ActivateConsent runIds={[run]} busy={act.busy} onConfirm={(grantId) => void act.activate(grantId)} onCancel={() => act.setConsentOpen(false)} />
+        : <div className="opts"><Button data-testid="v85-activate-open" disabled={act.busy} onClick={() => { act.setNote(null); act.setConsentOpen(true) }}>
+          {grow ? t('library.src.growFrom') : t('library.src.activateThis')}</Button></div>}
+      {note?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
+      {note?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
+      {note?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: note.reason })}</p>}
+      {note?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
+    </section>
+  )
+}

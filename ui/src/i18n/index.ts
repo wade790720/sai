@@ -1,26 +1,7 @@
-import i18n from 'i18next'
+import i18n, { type BackendModule, type ResourceKey } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
-import enCommon from '../locales/en/common.json'
-import enKnowledge from '../locales/en/knowledge.json'
-import enArchitecture from '../locales/en/architecture.json'
-import enDocs from '../locales/en/docs.json'
-import enEntities from '../locales/en/knowledgeEntities.json'
-import enHome from '../locales/en/home.json'
-import enBoard from '../locales/en/board.json'
-import enSaiShell from '../locales/en/saiShell.json'
-import enSaiChat from '../locales/en/saiChat.json'
-import enSaiSetup from '../locales/en/saiSetup.json'
-import enSaiHighlight from '../locales/en/saiHighlight.json'
-import enSaiKnowledge from '../locales/en/saiKnowledge.json'
-import enSaiSelf from '../locales/en/saiSelf.json'
-import enSaiWorkspace from '../locales/en/saiWorkspace.json'
-
 import zhCommon from '../locales/zh-TW/common.json'
-import zhKnowledge from '../locales/zh-TW/knowledge.json'
-import zhArchitecture from '../locales/zh-TW/architecture.json'
-import zhDocs from '../locales/zh-TW/docs.json'
-import zhEntities from '../locales/zh-TW/knowledgeEntities.json'
 import zhHome from '../locales/zh-TW/home.json'
 import zhBoard from '../locales/zh-TW/board.json'
 import zhSaiShell from '../locales/zh-TW/saiShell.json'
@@ -41,12 +22,9 @@ import {
   type AppLocale,
 } from './locales'
 
+/** The namespaces every screen may use. The dev docs add theirs (devDocs, docs) when they load. */
 export const i18nNamespaces = [
   'common',
-  'knowledge',
-  'architecture',
-  'docs',
-  'knowledgeEntities',
   'home',
   'board',
   'saiShell',
@@ -58,29 +36,10 @@ export const i18nNamespaces = [
   'saiWorkspace',
 ] as const
 
-const resources = {
-  en: {
-    common: enCommon,
-    knowledge: enKnowledge,
-    architecture: enArchitecture,
-    docs: enDocs,
-    knowledgeEntities: enEntities,
-    home: enHome,
-    board: enBoard,
-    saiShell: enSaiShell,
-    saiChat: enSaiChat,
-    saiSetup: enSaiSetup,
-    saiHighlight: enSaiHighlight,
-    saiKnowledge: enSaiKnowledge,
-    saiSelf: enSaiSelf,
-    saiWorkspace: enSaiWorkspace,
-  },
+/** zh-TW, the default, ships in the main chunk; English comes in as its own chunks the first time it is needed. */
+const bundled = {
   'zh-TW': {
     common: zhCommon,
-    knowledge: zhKnowledge,
-    architecture: zhArchitecture,
-    docs: zhDocs,
-    knowledgeEntities: zhEntities,
     home: zhHome,
     board: zhBoard,
     saiShell: zhSaiShell,
@@ -93,12 +52,32 @@ const resources = {
   },
 }
 
+// The dev docs import docs.json themselves.
+const english = import.meta.glob<{ default: ResourceKey }>(['../locales/en/*.json', '!../locales/en/docs.json'])
+
+/**
+ * Loads English on demand: as the start language or on a switch.
+ * i18next waits for it before it reports the new language, so a switch never shows keys.
+ */
+const lazyEnglish: BackendModule = {
+  type: 'backend',
+  init: () => undefined,
+  read(lng, ns, done) {
+    const load = english[`../locales/${lng}/${ns}.json`]
+    if (!load) return done(new Error(`no ${lng}/${ns}.json to load`), false)
+    load().then((m) => done(null, m.default), (err: Error) => done(err, false))
+  },
+}
+
 const initial = detectInitialLocale(readStoredLocale())
 
-void i18n.use(initReactI18next).init({
-  resources,
+const loaded = i18n.use(lazyEnglish).use(initReactI18next).init({
+  resources: bundled,
+  partialBundledLanguages: true,
   lng: initial,
-  fallbackLng: 'en',
+  // zh-TW is bundled and has every key en has (tests/ui/test_ui_i18n.py checks), so a zh-TW start never fetches English.
+  fallbackLng: 'zh-TW',
+  load: 'currentOnly',
   defaultNS: 'common',
   ns: [...i18nNamespaces],
   interpolation: { escapeValue: false },
@@ -114,6 +93,9 @@ if (typeof document !== 'undefined') {
     document.documentElement.lang = lng
   })
 }
+
+/** Resolves when the start language's strings are in. Only an English start waits for a chunk. */
+export const i18nReady: Promise<unknown> = initial in bundled ? Promise.resolve() : loaded
 
 export async function setAppLocale(locale: AppLocale): Promise<void> {
   persistLocale(locale)

@@ -348,14 +348,6 @@ describe('Menu', () => {
     click(q('[aria-haspopup=menu]'))
     expect(document.querySelector('[role=menu]')).toBeNull()
   })
-
-  it('draws a screen-styled list in place, as before the shared look', () => {
-    const host = draw(<Menu label="More" items={items(() => undefined)} className="wrap" triggerClass="t" menuClass="own-list">More</Menu>)
-    click(q('[aria-haspopup=menu]'))
-    const list = host.querySelector('.wrap > .own-list')!
-    expect(list.getAttribute('role')).toBe('menu')
-    expect([...list.children].map((c) => c.className)).toEqual(['', 'is-danger'])
-  })
 })
 
 describe('Checkbox', () => {

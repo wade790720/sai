@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeClaimAct, type ClaimAction, type Portrait, type PortraitSection } from '../../../lib/runtimeApi'
+import { runtimeClaimAct, type ClaimAction, type PortraitSection } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
 import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
@@ -13,6 +13,7 @@ import { Evidence } from './Evidence'
 import { ITEM_BADGE, itemBadge, localDate } from './model'
 import { importOrigin, ItemOrigin } from './ReviewView'
 import { PortraitArticle } from './PortraitArticle'
+import { usePortrait } from './usePortrait'
 import { ChangeList, sourceLine, type Act } from './changes'
 import '../growth/growth.css'
 import './selfDocument.css'
@@ -47,7 +48,10 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
   }, [reload, t, toast])
 
   const pal = PALETTES[readTheme()]
-  const [portrait, setPortrait] = useState<Portrait | null>(null)
+  const portraitHandle = usePortrait(reload)
+  const portrait = portraitHandle.state?.portrait ?? null
+  // Until the portrait answers, the claims it cites cannot be told apart from the rest.
+  const portraitKnown = portraitHandle.state !== null || portraitHandle.failed
   const all = model?.statements
   const cited = useMemo(() => new Set(portrait?.sections.flatMap((s) => s.items) ?? []), [portrait])
   const statements = useMemo(() => (all ?? []).filter((s) => !s.item || !cited.has(s.item.id)), [all, cited])
@@ -78,11 +82,11 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
       {!model && !failed && <p className="sn-g-empty">{t('loading')}</p>}
       {model && showChanges && <ChangeList changes={model.doc.changes} />}
 
-      <PortraitArticle basis={basis} onOpenNote={onOpenNote} onOpenSettings={onOpenSettings} onStart={onStart} onChange={reload} onPortrait={setPortrait} />
+      <PortraitArticle portrait={portraitHandle} basis={basis} onOpenNote={onOpenNote} onOpenSettings={onOpenSettings} onStart={onStart} />
 
       {model && portrait && statements.length > 0 && <h2 className="sn-portrait-rest">{t('portrait.otherBasis')}</h2>}
 
-      {model && statements.length > 0 && LAYERS.map(({ layer, categories }) => {
+      {model && portraitKnown && statements.length > 0 && LAYERS.map(({ layer, categories }) => {
         const shown = categories.filter((c) => statements.some((s) => s.category === c))
         if (shown.length === 0 && layer === 'other') return null
         return (

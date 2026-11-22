@@ -11,6 +11,7 @@ import { Select } from '../../../components/Select'
 import { layerRoot } from '../../../components/cx'
 import { FirstRunContext, emptyContextDraft, type ContextDraft, type SavedContext } from './FirstRunContext'
 import { FirstRunSocial } from './FirstRunSocial'
+import { useCollectionImport } from '../collection/useCollectionImport'
 import '../settings/sai-setup.css'
 
 const STEPS = ['tour', 'social', 'context', 'key'] as const
@@ -26,14 +27,17 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   const [provider, setProvider] = useState<KeyId>('anthropic')
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
-  const [imported, setImported] = useState<number | null>(null)
+  const social = useCollectionImport()
+  const imported = social.collection?.status === 'CONFIRMED' ? social.collection.summary?.personal.length ?? 0 : null
+  const socialBusy = social.phase === 'uploading' || social.phase === 'inventory' || social.phase === 'confirming'
   const [contextDraft, setContextDraft] = useState<ContextDraft>(emptyContextDraft)
   const [contextSaved, setContextSaved] = useState<Record<string, SavedContext>>({})
-  const [stepBusy, setStepBusy] = useState(false)
+  const [contextBusy, setContextBusy] = useState(false)
   const modalRef = useRef<HTMLDivElement>(null)
   const hasKey = cards.some((c) => c.credential && c.configured)
   const steps: readonly Step[] = hasKey ? STEPS.slice(0, -1) : STEPS
   const name = steps[Math.min(step, steps.length - 1)]
+  const stepBusy = name === 'social' ? socialBusy : name === 'context' && contextBusy
   const next = () => (step >= steps.length - 1 ? finish() : setStep((n) => n + 1))
   const back = () => { setValue(''); setStep((n) => n - 1) }
 
@@ -92,7 +96,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
       <div className="sn-set-first" role="dialog" aria-modal="true" aria-labelledby="sn-set-first-title">
         <div className="sn-set-first__top">
           <b>{t('first.title')}</b>
-          <LanguageSwitcher shared className="sn-set-lang" />
+          <LanguageSwitcher className="sn-set-lang" />
         </div>
         <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: steps.length })}>
           {steps.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}
@@ -111,8 +115,8 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
             </div>
           </form>
         )}
-        {name === 'social' && <FirstRunSocial onNext={next} imported={imported} onImported={setImported} onBusy={setStepBusy} />}
-        {name === 'context' && <FirstRunContext onNext={next} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} onBusy={setStepBusy} />}
+        {name === 'social' && <FirstRunSocial onNext={next} imp={social} imported={imported} busy={socialBusy} />}
+        {name === 'context' && <FirstRunContext onNext={next} draft={contextDraft} setDraft={setContextDraft} saved={contextSaved} setSaved={setContextSaved} busy={contextBusy} setBusy={setContextBusy} />}
         {name === 'key' && (
           <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) void save() }}>
             <h2 id="sn-set-first-title">{t('first.keyTitle')}</h2>

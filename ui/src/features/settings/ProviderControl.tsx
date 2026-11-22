@@ -125,6 +125,7 @@ export function ProviderControl({
 
       {editing && (
         <EngineDrawer
+          key={editing.id}
           card={editing}
           providers={view.providers}
           checking={view.check_all?.checking?.[editing.id] ?? []}
@@ -186,20 +187,21 @@ function EngineDrawer({
   const [err, setErr] = useState<string | null>(null)
   const [check, setCheck] = useState<RouteCheck | null>(null)
   const [advanced, setAdvanced] = useState(false)
+  // The runtime can change this card's model while the drawer is open (a key saved, a default filled in);
+  // follow it so Save never writes the stale one back. The saved message stays.
+  const [seenModel, setSeenModel] = useState(card.model)
+  if (seenModel !== card.model) {
+    setSeenModel(card.model)
+    setModel(card.model)
+    setCheck(null)
+  }
   const subscription = card.kind === 'subscription'
   const name = card.kind === 'local' ? copy('本機模型') : card.label
   const position = providers.findIndex((p) => p.id === card.id)
 
-  useEffect(() => {
-    setModel(card.model)
-    setMsg(null)
-    setErr(null)
-    setCheck(null)
-  }, [card.id, card.model])
-
+  const routes = [card.route, ...card.other_routes].filter((r): r is RouteState => !!r)
   const named = model.trim() || card.model
-  const known =
-    [card.route, ...card.other_routes].find((r): r is RouteState => !!r && r.model === named) ?? null
+  const known = routes.find((r) => r.model === named) ?? null
   const viewingCurrent = named === card.model
   const shownHealth = known?.health ?? (viewingCurrent ? card.health : 'UNKNOWN')
   const { text: status, tone } = providerStatus(card, shownHealth, known)
@@ -213,6 +215,7 @@ function EngineDrawer({
       onView(res)
       setCheck(res.check ?? null)
       if (!res.check || res.check.ok) setMsg(saved)
+      return res
     } catch (e) {
       setErr(softError(e))
     } finally {
@@ -220,10 +223,14 @@ function EngineDrawer({
     }
   }
 
-  const save = () => run('save', () =>
-    model.trim() !== card.model && (model.trim() || subscription)
-      ? runtimeProviderSettings(card.id, { model: model.trim() })
-      : runtimeProviders(), copy('已儲存'))
+  const save = async () => {
+    const res = await run('save', () =>
+      model.trim() !== card.model && (model.trim() || subscription)
+        ? runtimeProviderSettings(card.id, { model: model.trim() })
+        : runtimeProviders(), copy('已儲存'))
+    const savedModel = res?.providers.find((p) => p.id === card.id)?.model
+    if (savedModel !== undefined && savedModel !== card.model) setModel(savedModel)
+  }
   const test = () => run('test', () => runtimeProviderCheck(card.id, model.trim() || undefined), null)
   const chain = (next: ProviderCard[] | null) => next && run('chain', () => saveChain(next), copy('已儲存'))
 
@@ -291,7 +298,7 @@ function EngineDrawer({
               ].map((m) => ({
                 ...describeModel(
                   m,
-                  [card.route, ...card.other_routes].filter((r): r is RouteState => !!r),
+                  routes,
                   live && m !== '' && !listed.includes(m),
                   checking.includes(m),
                 ),
@@ -404,6 +411,8 @@ const ADD_PRESETS = [
   { id: 'custom', label: '自訂（本機/OpenAI 相容）' },
 ] as const
 
+const presetProvider = (preset: string) => (preset === 'custom' ? 'local_openai_compatible' : preset)
+
 function AddEngineDrawer({
   providers,
   onClose,
@@ -416,17 +425,13 @@ function AddEngineDrawer({
   const copy = useSettingsCopy()
   const [preset, setPreset] = useState<string>('qwen')
   const [key, setKey] = useState('')
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState(() => providers.find((p) => p.id === presetProvider('qwen'))?.model ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   const isCustom = preset === 'custom'
-  const providerId = isCustom ? 'local_openai_compatible' : preset
+  const providerId = presetProvider(preset)
   const card = providers.find((p) => p.id === providerId)
-
-  useEffect(() => {
-    if (card) setModel(card.model)
-  }, [card])
 
   async function submit() {
     if (!isCustom && !key.trim()) {
@@ -459,7 +464,11 @@ function AddEngineDrawer({
         <div className="sai-drawer__body">
           <div className="sai-drawer__field">
             <span>{copy("服務商")}</span>
-            <Select value={preset} onChange={setPreset} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p.id, label: copy(p.label) }))} />
+            <Select value={preset} onChange={(next) => {
+              setPreset(next)
+              const nextCard = providers.find((p) => p.id === presetProvider(next))
+              if (nextCard) setModel(nextCard.model)
+            }} label={copy("服務商")} options={ADD_PRESETS.map((p) => ({ value: p.id, label: copy(p.label) }))} />
           </div>
           <div className="sai-drawer__field">
             <span>{copy("模型")}</span>

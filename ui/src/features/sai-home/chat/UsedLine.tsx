@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'framer-motion'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
@@ -49,6 +49,7 @@ function recalledHighlights(used: unknown, citations: readonly Citation[]): Reca
 export function UsedLine({ message }: { message: StreamMessage }) {
   const { t } = useTranslation('saiChat')
   const { items, inspect, openSource } = useHighlights()
+  const byId = useMemo(() => new Map(items.map((e) => [e.id, e])), [items])
   const [open, setOpen] = useState<'highlights' | 'notes' | 'web' | 'skills' | null>(null)
   const [whyOpen, setWhyOpen] = useState(false)
   const citations = Array.isArray(message.metadata?.citations) ? message.metadata.citations : []
@@ -71,7 +72,12 @@ export function UsedLine({ message }: { message: StreamMessage }) {
   const toggle = (which: 'highlights' | 'notes' | 'web' | 'skills') => setOpen((v) => (v === which ? null : which))
 
   return (
-    <div className="sn-chat-used">
+    // The detail panel closes on Escape from its own row, so one key press does not close every open panel.
+    <div className="sn-chat-used" onKeyDown={(e) => {
+      if (e.key !== 'Escape' || !whyOpen) return
+      setWhyOpen(false)
+      e.currentTarget.querySelector<HTMLElement>('[data-why-toggle]')?.focus()
+    }}>
       {fallback && (
         <p className="sn-chat-retrieval-fallback" role="status" data-testid="retrieval-fallback" data-reason={fallback.reason}>
           {t(`retrievalFallback.${fallback.reason}`)}
@@ -97,7 +103,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
           {open === 'highlights' && (
             <ul className="sn-chat-used-list is-hl">
               {highlights.map((c) => {
-                const ex = items.find((e) => e.id === c.excerpt_id)
+                const ex = byId.get(c.excerpt_id)
                 const quote = c.snippet || ex?.quote || ''
                 return (
                 <li key={c.excerpt_id}>
@@ -184,13 +190,13 @@ export function UsedLine({ message }: { message: StreamMessage }) {
       )}
       {message.run_id && <Feedback runId={message.run_id} />}
       {message.run_id && (
-        <Link variant="quiet" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
+        <Link variant="quiet" data-why-toggle aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
           {whyOpen ? t('used.hideDetail') : t('used.detail')}
         </Link>
       )}
       <AnimatePresence initial={false}>
         {whyOpen && message.run_id && (
-          <WhyPanel key="why" runId={message.run_id} onClose={() => setWhyOpen(false)} />
+          <WhyPanel key="why" runId={message.run_id} />
         )}
       </AnimatePresence>
     </div>

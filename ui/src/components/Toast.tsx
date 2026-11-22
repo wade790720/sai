@@ -4,7 +4,7 @@
  * Rewritten for Sai: no code or package from it; CSS transitions on transform and opacity, Sai tokens, a close
  * button that is always there, an alert role for errors, both reduced-motion switches.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
@@ -26,10 +26,13 @@ interface ToastProps {
   tone?: ToastTone
   className?: string
   children: ReactNode
-  /** With `onClose` the notice can be closed: the close button, a swipe down, or the timer. Without it the notice is plain content. */
-  onClose?: (reason: ToastCloseReason) => void
-  /** Name of the close button. Required with `onClose`. */
-  closeLabel?: string
+}
+
+interface ClosableToastProps extends ToastProps {
+  /** Called once the notice has gone: the close button, a swipe, the timer or `closing`. */
+  onClose: (reason: ToastCloseReason) => void
+  /** Name of the close button. */
+  closeLabel: string
   /** Milliseconds until the notice closes itself; 0 keeps it open. The timer waits while the pointer or the keyboard focus is on it. */
   duration?: number
   /** Closes the notice from outside (the provider's Esc). Changing it to a reason starts the leaving fade. */
@@ -41,9 +44,7 @@ interface ToastProps {
 const ROLE = (tone: ToastTone) => (tone === 'error' ? 'alert' : 'status')
 
 /** A short notice. An error is announced at once (role="alert"); the rest wait their turn (role="status"). */
-export function Toast(props: ToastProps) {
-  if (props.onClose) return <ClosableToast {...props} onClose={props.onClose} />
-  const { tone = 'info', className, children } = props
+export function Toast({ tone = 'info', className, children }: ToastProps) {
   return (
     <div role={ROLE(tone)} className={cx('d-alert d-alert-soft sai-toast', tone === 'error' && 'd-alert-error', className)}>
       {children}
@@ -51,7 +52,8 @@ export function Toast(props: ToastProps) {
   )
 }
 
-function ClosableToast({ tone = 'info', className, children, onClose, closeLabel, duration = 0, closing, live = true }: ToastProps & { onClose: (reason: ToastCloseReason) => void }) {
+/** A notice that can be closed: the close button, a swipe toward its edge, or the timer. */
+export function ClosableToast({ tone = 'info', className, children, onClose, closeLabel, duration = 0, closing, live = true }: ClosableToastProps) {
   const [leaving, setLeaving] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const hold = useRef({ hover: false, focus: false, drag: false })
@@ -239,9 +241,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div ref={stack} className="sai-toast-stack" data-edge={TOAST_EDGE}>
           {shown.map((s) => (
             <div key={s.id} data-toast={s.id}>
-              <Toast tone={s.tone} live={false} duration={TOAST_MS} closeLabel={t('actions.closeNotice')} closing={s.closing} onClose={(reason) => remove(s, reason)}>
+              <ClosableToast tone={s.tone} live={false} duration={TOAST_MS} closeLabel={t('actions.closeNotice')} closing={s.closing} onClose={(reason) => remove(s, reason)}>
                 {s.message}
-              </Toast>
+              </ClosableToast>
             </div>
           ))}
         </div>,
@@ -252,4 +254,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useToast = () => useContext(ToastContext)
+export const useToast = () => use(ToastContext)

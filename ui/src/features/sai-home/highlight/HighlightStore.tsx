@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   RuntimeHttpError,
@@ -24,11 +24,18 @@ export interface HighlightFocus { messageId: string; excerptId?: string; seq: nu
 export interface HighlightView { id: string; rect: DOMRect; live?: LiveAnchor }
 type Patch = Omit<Parameters<typeof runtimeUpdateHighlight>[1], 'expected_revision'>
 
-interface HighlightStore {
+interface HighlightState {
   items: Excerpt[]
   loaded: boolean
   concepts: ConceptOption[]
   domains: DomainOption[]
+  inspecting: string | null
+  /** The floating sticky note over a mark or pin on screen (chat, video transcript). */
+  viewing: HighlightView | null
+  focus: HighlightFocus | null
+}
+
+interface HighlightActions {
   refresh: () => Promise<void>
   /** Re-read the concepts and domains (after the person made a concept). */
   reloadConcepts: () => Promise<void>
@@ -36,19 +43,19 @@ interface HighlightStore {
   landed: (ex: Excerpt, from: DOMRect | null) => void
   patch: (ex: Excerpt, patch: Patch) => Promise<boolean>
   remove: (ex: Excerpt) => Promise<boolean>
-  inspecting: string | null
   /** The full side inspector: Knowledge, Ctrl+K / ?highlight= links, and highlights whose source is gone. */
   inspect: (id: string | null) => void
-  /** The floating sticky note over a mark or pin on screen (chat, video transcript). */
-  viewing: HighlightView | null
   view: (v: HighlightView | null) => void
-  focus: HighlightFocus | null
   clearFocus: () => void
   /** Chat: the message in its thread. Video: the in-Sai video page at t_start. Web: the highlight card (its link opens the page). */
   openSource: (src: SourceRef | Excerpt) => void
 }
 
-const Ctx = createContext<HighlightStore | null>(null)
+type HighlightStore = HighlightState & HighlightActions
+
+// Two contexts: a component that only calls actions does not re-render when a note opens or the list changes.
+const StateCtx = createContext<HighlightState | null>(null)
+const ActionsCtx = createContext<HighlightActions | null>(null)
 
 
 /**
@@ -70,7 +77,10 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   useEffect(() => { openThreadRef.current = openThread })
 
   const refresh = useCallback(
-    () => runtimeHighlights({ limit: HIGHLIGHT_LIMIT }).then(setItems, () => undefined).finally(() => setLoaded(true)),
+    () => runtimeHighlights({ limit: HIGHLIGHT_LIMIT })
+      // Keep the old array when nothing changed, so a tab focus does not redraw every mark.
+      .then((next) => setItems((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)), () => undefined)
+      .finally(() => setLoaded(true)),
     [],
   )
 
@@ -152,22 +162,37 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     setViewing(v)
   }, [inspect])
 
-  const value = useMemo<HighlightStore>(() => ({
-    items, loaded, concepts, domains, reloadConcepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view,
-    focus, clearFocus, openSource,
-  }), [items, loaded, concepts, domains, reloadConcepts, refresh, landed, patch, remove, inspecting, inspect, viewing, view, focus, clearFocus, openSource])
+  const state = useMemo<HighlightState>(
+    () => ({ items, loaded, concepts, domains, inspecting, viewing, focus }),
+    [items, loaded, concepts, domains, inspecting, viewing, focus],
+  )
+  const actions = useMemo<HighlightActions>(
+    () => ({ reloadConcepts, refresh, landed, patch, remove, inspect, view, clearFocus, openSource }),
+    [reloadConcepts, refresh, landed, patch, remove, inspect, view, clearFocus, openSource],
+  )
 
   return (
-    <Ctx.Provider value={value}>
-      {children}
-      {flight && <Flight key={flight.id} f={flight} onDone={() => { setFlight(null); toast(t('landed')) }} />}
-    </Ctx.Provider>
+    <ActionsCtx value={actions}>
+      <StateCtx value={state}>
+        {children}
+        {flight && <Flight key={flight.id} f={flight} onDone={() => { setFlight(null); toast(t('landed')) }} />}
+      </StateCtx>
+    </ActionsCtx>
   )
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useHighlights(): HighlightStore {
-  const store = useContext(Ctx)
-  if (!store) throw new Error('useHighlights needs HighlightProvider')
-  return store
+  const state = use(StateCtx)
+  const actions = use(ActionsCtx)
+  if (!state || !actions) throw new Error('useHighlights needs HighlightProvider')
+  return useMemo(() => ({ ...state, ...actions }), [state, actions])
+}
+
+/** The actions alone; stable across highlight changes. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useHighlightActions(): HighlightActions {
+  const actions = use(ActionsCtx)
+  if (!actions) throw new Error('useHighlightActions needs HighlightProvider')
+  return actions
 }

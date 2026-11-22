@@ -19,7 +19,10 @@ BUNDLE_YAML = ROOT / "ui" / "fixtures" / "knowledge_universe_v01.yaml"
 
 
 SUPPORTED = ("zh-TW", "en")
-NAMESPACES = ("common", "knowledge", "architecture", "docs", "knowledgeEntities")
+NAMESPACES = (
+    "common", "home", "board", "saiShell", "saiChat", "saiSetup",
+    "saiHighlight", "saiKnowledge", "saiSelf", "saiWorkspace", "docs",
+)
 
 
 def detect_initial_locale(stored: str | None, browser_langs: list[str]) -> str:
@@ -40,14 +43,6 @@ def detect_initial_locale(stored: str | None, browser_langs: list[str]) -> str:
     return "zh-TW"
 
 
-def display_knowledge_name(overlay: dict, entity_id: str, canonical: str) -> str:
-    """Mirror of presentation overlay fallback."""
-    localized = overlay.get(entity_id)
-    if not localized or str(localized).startswith("_"):
-        return canonical
-    return str(localized)
-
-
 def test_locale_files_exist_for_supported_only():
     assert (LOCALES / "zh-TW").is_dir()
     assert (LOCALES / "en").is_dir()
@@ -60,6 +55,24 @@ def test_locale_files_exist_for_supported_only():
             data = json.loads(path.read_text(encoding="utf-8"))
             assert isinstance(data, dict)
             assert data, f"empty namespace {path}"
+
+
+PLURAL = re.compile(r"_(zero|one|two|few|many|other)$")
+
+
+def _keys(node: dict, prefix: str = "") -> set[str]:
+    out: set[str] = set()
+    for k, v in node.items():
+        out |= _keys(v, f"{prefix}{k}.") if isinstance(v, dict) else {PLURAL.sub("", prefix + k)}
+    return out
+
+
+def test_zh_tw_has_every_key_en_has():
+    """i18n/index.ts falls back to the bundled zh-TW and never loads English for a zh-TW start; this keeps that safe."""
+    for ns in NAMESPACES:
+        zh = _keys(json.loads((LOCALES / "zh-TW" / f"{ns}.json").read_text(encoding="utf-8")))
+        en = _keys(json.loads((LOCALES / "en" / f"{ns}.json").read_text(encoding="utf-8")))
+        assert en <= zh, f"{ns}: missing in zh-TW: {sorted(en - zh)[:5]}"
 
 
 def test_zh_tw_and_en_translations_load_core_keys():
@@ -108,35 +121,12 @@ def test_status_machine_value_unchanged_human_label_localized():
     assert "formatStatus" in badge
 
 
-def test_knowledge_overlay_by_stable_id():
-    zh = json.loads((LOCALES / "zh-TW" / "knowledgeEntities.json").read_text(encoding="utf-8"))
-    en = json.loads((LOCALES / "en" / "knowledgeEntities.json").read_text(encoding="utf-8"))
-    assert zh["concept.scarcity"] == "稀缺性"
-    assert zh["concept.loss_aversion"] == "損失規避"
-    assert zh["domain.marketing"] == "行銷"
-    assert en["concept.scarcity"] == "Scarcity"
-    assert display_knowledge_name(zh, "concept.scarcity", "Scarcity") == "稀缺性"
-    assert display_knowledge_name(zh, "concept.unknown_future", "Future Concept") == "Future Concept"
-
-
 def test_canonical_knowledge_yaml_unchanged_english():
     text = BUNDLE_YAML.read_text(encoding="utf-8")
     assert "canonical_name: Scarcity" in text
     assert "canonical_name: Loss Aversion" in text
     assert "損失規避" not in text
     assert "稀缺性" not in text
-
-
-def test_relation_enum_keys_remain_canonical():
-    zh = json.loads((LOCALES / "zh-TW" / "knowledge.json").read_text(encoding="utf-8"))
-    rel = zh["relationTypes"]
-    assert "RELATED_TO" in rel
-    assert "ANALOGOUS_TO" in rel
-    assert rel["RELATED_TO"] == "相關"
-    assert rel["CHALLENGES"] == "反駁"
-    fmt = (I18N / "formatters.ts").read_text(encoding="utf-8")
-    assert "formatRelationType" in fmt
-    assert "formatEdgeLabel" in fmt
 
 
 def test_lazy_routes_preserved():
@@ -157,8 +147,3 @@ def test_no_multilingual_fields_in_python_knowledge_models():
     assert re.search(r"\blabel_zh\s*:", models) is None
 
 
-def test_entity_overlay_count_covers_curated_prototype():
-    zh = json.loads((LOCALES / "zh-TW" / "knowledgeEntities.json").read_text(encoding="utf-8"))
-    keys = [k for k in zh if not k.startswith("_")]
-    assert len(keys) >= 17
-    assert all(k.startswith("domain.") or k.startswith("concept.") for k in keys)

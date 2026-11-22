@@ -13,10 +13,7 @@
 
 
     { "file": "features/sai-home/onboarding/FirstRunSocial.tsx", "count": 1, "reason": "exception: the hidden <input type=file> behind 選擇 Instagram 匯出檔 (hidden, opened by the shared Button); no shared control picks files" },
-    { "file": "i18n/LanguageSwitcher.tsx", "count": 1, "reason": "not converted yet: the old look of the language switch, used by first run and the docs page (設定頁 uses the shared look)" },
 
-    { "file": "features/runtime/RuntimeCircuit.tsx", "count": 4, "reason": "not converted yet: the runtime circuit panel" },
-    { "file": "features/settings/RuntimeControl.tsx", "count": 2, "reason": "not converted: no file imports it (dead code, in followups)" },
     { "file": "features/v84/DataVolumeSwitch.tsx", "count": 1, "reason": "not converted yet: the developer-mode test data switch (空/少/多)" },
 
     { "file": "features/dev-docs/RoadmapMapView.tsx", "count": 6, "reason": "not converted yet: dev-docs (protected path)" },
@@ -51,8 +48,8 @@
     { "file": "features/dev-docs/roadmap-map.css", "count": 1, "reason": "protected path: dev-docs" }
   ],
   "notCounted": [
-    { "file": "features/v84/library/LibraryScreens.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
-    { "file": "features/v84/library/LibraryScreens.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
+    { "file": "features/v84/library/RegionScreen.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
+    { "file": "features/v84/library/ReorgScreen.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
     { "file": "features/v84/library/TopicReview.tsx", "marker": "<progress", "reason": "exception: <progress> of the support check; no shared control" },
     { "file": "features/home/ResearchPanel.tsx", "marker": "<details", "reason": "exception: <details>/<summary> of the research card; the browser's own disclosure" },
     { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "TaskItem.configure", "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX" },

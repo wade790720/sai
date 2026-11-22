@@ -388,14 +388,6 @@
   min-width: 180px;
 }
 
-.sn-set-row .sai-picker__trigger {
-  padding: var(--sai-space-8) var(--sai-space-10);
-  border-radius: var(--sai-radius-9);
-  background: transparent;
-  color: var(--sai-text-secondary);
-  font-size: var(--sai-fs-13);
-}
-
 .sn-set-actions {
   display: flex;
   justify-content: flex-end;

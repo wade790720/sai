@@ -9,6 +9,7 @@ import { MarkdownEditor } from './MarkdownEditor'
 type Status = 'saved' | 'dirty' | 'saving' | 'failed' | 'conflict' | 'tooLong'
 
 export const SAVE_PAUSE_MS = 5000
+export const DRAFT_PAUSE_MS = 300
 const SUGGESTED = ['personality', 'faith', 'beliefs', 'goals', 'manifest', 'movies'] as const
 
 const chars = (s: string) => [...s].length
@@ -73,6 +74,7 @@ export function AboutYouNote() {
   const [offer, setOffer] = useState<Draft | null>(null)
   const live = useRef({ value: '', saved: '', base: null as string | null | undefined, status: 'saved' as Status, key: '', offer: null as Draft | null })
   const timer = useRef<number | null>(null)
+  const draftTimer = useRef<number | null>(null)
 
   const show = (next: Status) => { live.current.status = next; setStatus(next) }
 
@@ -82,6 +84,17 @@ export function AboutYouNote() {
     if (l.value === l.saved) dropDraft(l.key)
     else writeDraft(l.key, l.base === undefined ? { markdown: l.value } : { markdown: l.value, base_version_id: l.base })
   }, [])
+  // The draft can be 20k characters: write it after a short pause, not on every keystroke.
+  const rememberSoon = () => {
+    if (draftTimer.current !== null) window.clearTimeout(draftTimer.current)
+    draftTimer.current = window.setTimeout(() => { draftTimer.current = null; remember() }, DRAFT_PAUSE_MS)
+  }
+  const flushDraft = useCallback(() => {
+    if (draftTimer.current === null) return
+    window.clearTimeout(draftTimer.current)
+    draftTimer.current = null
+    remember()
+  }, [remember])
 
   const answerOffer = () => {
     const key = live.current.key
@@ -137,7 +150,7 @@ export function AboutYouNote() {
   const onChange = (md: string) => {
     live.current.value = md
     setValue(md)
-    remember()
+    rememberSoon()
     if (live.current.status === 'conflict') return
     if (chars(md) > maxChars) { show('tooLong'); return }
     show(md === live.current.saved ? 'saved' : 'dirty')
@@ -146,7 +159,7 @@ export function AboutYouNote() {
   }
 
   useEffect(() => {
-    const flush = () => void save(true)
+    const flush = () => { flushDraft(); void save(true) }
     const hidden = () => { if (document.visibilityState === 'hidden') flush() }
     const confirmLeave = (e: BeforeUnloadEvent) => {
       if (live.current.value === live.current.saved) return
@@ -162,7 +175,7 @@ export function AboutYouNote() {
       document.removeEventListener('visibilitychange', hidden)
       flush()
     }
-  }, [save])
+  }, [save, flushDraft])
 
   const keepMine = async () => {
     try {

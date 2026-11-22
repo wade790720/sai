@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -10,12 +10,11 @@ import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
 import { ChatView } from '../sai-home/chat/ChatView'
-import { HighlightProvider, useHighlights } from '../sai-home/highlight/HighlightStore'
+import { HighlightProvider, useHighlightActions } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
 import { ReviewView } from '../sai-home/self/ReviewView'
-import { AboutYouView } from '../sai-home/self/AboutYouView'
 import { loadYouClaims, type YouClaim } from '../sai-home/self/claims'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
@@ -40,6 +39,9 @@ import { canOpen, markSeen, onJobScreen, orbLine, orbState, readSeen, unseenOf, 
 import '../sai-home/shell/sai-home-next.css'
 import './replica/replica.css'
 import './workspace.css'
+
+// The self page pulls in the note editor (tiptap); load it only when that page opens.
+const AboutYouView = lazy(() => import('../sai-home/self/AboutYouView').then((m) => ({ default: m.AboutYouView })))
 
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 const shellT = i18n.getFixedT(null, 'saiShell')
@@ -519,11 +521,13 @@ function Frame() {
     openChatPage()
     return openThread(id)
   }, [openThread, openChatPage])
-  const askSource = (source: { id: string; title: string; summary: string }) => {
-    conv.askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
+  const { askAbout } = conv
+  const askSource = useCallback((source: { id: string; title: string; summary: string }) => {
+    askAbout({ type: 'source', id: source.id, label: source.title, summary: source.summary }, source.title)
     openChatPage()
-  }
-  const atlas = new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: 0, concepts: [] })), lib.tree, null, '').filter((d) => !d.unplaced).map((d) => d.id))
+  }, [askAbout, openChatPage])
+  const atlas = useMemo(() => new Set(mapSkeleton((data?.ix?.domains ?? []).filter((d) => !d.unplaced).map((d) => ({ id: d.id, label: d.label, count: 0, concepts: [] })), lib.tree, null, '').filter((d) => !d.unplaced).map((d) => d.id)), [data?.ix, lib.tree])
+  const libCtx = useMemo(() => ({ lib, atlas, onAsk: askSource }), [lib, atlas, askSource])
   const libraryDrawn = useCallback(() => engine.current?.libraryDrawn(), [])
 
   const panelBody = panel === 'review' ? <ReviewView /> : null
@@ -558,8 +562,8 @@ function Frame() {
         <div className="v84r-panelbody">{panelBody}</div>
       </div>, host)}
     {host && !panel && pageBody && createPortal(<div className="v84r-panelwrap"><div className="v84r-panelbody">{pageBody}</div></div>, host)}
-    {selfHost && createPortal(<AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} />, selfHost)}
-    {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={{ lib, atlas, onAsk: askSource }} onDrawn={libraryDrawn} />}
+    {selfHost && createPortal(<Suspense fallback={null}><AboutYouView onStart={() => setFirstRun(true)} onOpenSettings={() => { void engine.current?.go('doc:settings') }} /></Suspense>, selfHost)}
+    {libHost && libRoute && <Library host={libHost} route={libRoute} ctx={libCtx} onDrawn={libraryDrawn} />}
     {firstRun && <FirstRun onDone={(review) => { setFirstRun(false); setReloadData((n) => n + 1); lib.refresh(); if (review) setPanel('review') }} />}
     <HighlightInspector root={host?.closest<HTMLElement>('.v84-workspace') ?? null} />
     {conceptId && started.data?.ix && createPortal(<ConceptPanel key={conceptId} cid={conceptId} ix={started.data.ix} canon={started.data.canon} notice={conceptNotice?.id === conceptId ? conceptNotice.text : null} onChanged={conceptChanged} onHold={setConceptHeld} />, conceptEl)}
@@ -570,7 +574,7 @@ function Frame() {
 
 function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
-  const { inspect } = useHighlights()
+  const { inspect } = useHighlightActions()
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const thread = params.get('thread')
@@ -592,10 +596,13 @@ function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (
   return null
 }
 
-function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
-  const { openSource } = useHighlights()
-  return <LibraryHost {...rest} ctx={{ ...ctx, onOpenAnswer: (threadId, messageId) => openSource({ thread_id: threadId, message_id: messageId }) }} />
-}
+// Memoized so chat streaming in Frame does not redraw the Library while it is open.
+const Library = memo(function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
+  const { openSource } = useHighlightActions()
+  const onOpenAnswer = useCallback((threadId: string, messageId: string) => openSource({ thread_id: threadId, message_id: messageId }), [openSource])
+  const full = useMemo(() => ({ ...ctx, onOpenAnswer }), [ctx, onOpenAnswer])
+  return <LibraryHost {...rest} ctx={full} />
+})
 
 
 export function SaiWorkspace() { return <ToastProvider><Frame /></ToastProvider> }

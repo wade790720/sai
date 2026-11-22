@@ -5,8 +5,9 @@ on:
     branches: [main]
     # Only the inputs of validate_docs and the six tests below, so ui/ and docs/atlas/ PRs skip this paid
     # Windows job. The records almost every PR appends (LOG, BRIEF, state parts, ROADMAP) are excluded:
-    # validate_docs checks them on sai-wsl (Python 3.13) in ci.yml for every PR. GitHub reads only the
-    # first 300 changed files of a PR for this filter.
+    # validate_docs checks them on sai-wsl (Python 3.13) in ci.yml for every PR. tests/ui/ only reads ui/
+    # files and is none of the six tests, so a UI PR that updates it skips this job too. GitHub reads only
+    # the first 300 changed files of a PR for this filter.
     paths:
       - 'sai/**'
       - 'tests/**'
@@ -22,6 +23,7 @@ on:
       - '!docs/source/BRIEF.md'
       - '!docs/source/state/**'
       - '!docs/source/ROADMAP.yaml'
+      - '!tests/ui/**'
 
 permissions:
   contents: read

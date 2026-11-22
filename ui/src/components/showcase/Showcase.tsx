@@ -23,7 +23,7 @@ import { Spinner } from '../Spinner'
 import { Switch } from '../Switch'
 import { Tabs } from '../Tabs'
 import { Textarea } from '../Textarea'
-import { Toast, ToastProvider, useToast } from '../Toast'
+import { ClosableToast, Toast, ToastProvider, useToast } from '../Toast'
 import { Tooltip } from '../Tooltip'
 import './showcase.css'
 
@@ -285,8 +285,8 @@ export function Showcase() {
         <Row label={t('info')}><Toast>{t('toast')}</Toast></Row>
         <Row label={t('error')}><Toast tone="error">{t('toastError')}</Toast></Row>
         <Row label={tr('actions.closeNotice')}>
-          <Toast key={round} onClose={() => setRound((r) => r + 1)} closeLabel={tr('actions.closeNotice')}>{t('toast')}</Toast>
-          <Toast key={-round - 1} tone="error" onClose={() => setRound((r) => r + 1)} closeLabel={tr('actions.closeNotice')}>{t('toastError')}</Toast>
+          <ClosableToast key={round} onClose={() => setRound((r) => r + 1)} closeLabel={tr('actions.closeNotice')}>{t('toast')}</ClosableToast>
+          <ClosableToast key={-round - 1} tone="error" onClose={() => setRound((r) => r + 1)} closeLabel={tr('actions.closeNotice')}>{t('toastError')}</ClosableToast>
         </Row>
         <Row label={t('toastHint')}>
           <ToastTrigger label={t('toastShow')} message={t('toast')} />

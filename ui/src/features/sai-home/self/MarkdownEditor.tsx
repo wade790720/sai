@@ -6,7 +6,7 @@ import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 type Block = { id: string; run: (editor: Editor, range: Range) => void }
@@ -109,7 +109,7 @@ export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: strin
   const setMenu = (m: Menu | null) => { menuRef.current = m; setMenuState(m) }
   const emitted = useRef(value)
   const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
+  useLayoutEffect(() => { onChangeRef.current = onChange })
   const label = (id: string) => t(`note.block.${id}`)
 
   const editor = useEditor({

@@ -1,0 +1,203 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '../../../components/Badge'
+import { Button } from '../../../components/Button'
+import { Checkbox } from '../../../components/Checkbox'
+import { Link } from '../../../components/Link'
+import { runtimeEssence, runtimeEssenceSaved, type EssenceResult } from '../../../lib/runtimeApi'
+import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
+import { EVIDENCE, byFolder, essenceCallCeiling, findPlace, inPlace, monthDay, placeName, regionsOf } from './model'
+import { SummaryVersions, TopicClaims } from './TopicReview'
+import type { LibraryContext } from './LibraryScreens'
+import { KeepPlaceAsIs, Loading, SourceRows } from './rows'
+
+export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: LibraryContext }) {
+  const { t } = useTranslation('saiShell')
+  const { lib, atlas } = ctx
+  if (!lib.tree || !lib.sources) return <Loading failed={lib.failed} onRetry={lib.refresh} />
+  const place = findPlace(lib.tree, placeKey)
+  if (!place) return <><div className="over">{t('library.paneLibrary')}</div><p className="lnone" role="alert">{t('library.region.notFound')}</p><Link data-go="doc:lib">{t('library.region.back')}</Link></>
+  const list = inPlace(lib.sources, place.region, new Set(lib.tree.regions.map((g) => g.region.id)))
+  const active = list.filter((s) => s.active).length
+  const cited = list.reduce((n, s) => n + s.citation_count, 0)
+  const regions = regionsOf(lib.tree)
+  const name = placeName(t, place)
+
+  return (
+    <div data-testid="v85-lib-region-page" data-region-id={place.region?.id ?? ''}>
+      <div className="over">{t('library.paneLibrary')}</div>
+      <h1 className="ttl">{name}</h1>
+      <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
+      {place.region && atlas.has(place.region.id) && <div className="libacts"><Link data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</Link></div>}
+      {place.region && <Essence regionId={place.region.id} count={list.length} ctx={ctx} />}
+      {place.region && <RegionRecord regionId={place.region.id} ctx={ctx} />}
+      {!place.region && list.length > 0 && lib.proposals.length === 0 && <div className="libacts"><Link data-testid="v85-region-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link></div>}
+      {!place.region && <p className="why" data-testid="v85-unplaced-no-record">{t('library.region.unplacedNoRecord')}</p>}
+      <section className="sec" data-n="lsrcs">
+        <h3>{t('library.region.sourcesHeading')}</h3>
+        {!list.length && <p className="lnone">{t('library.region.noSources')}</p>}
+        <KeepPlaceAsIs list={list} />
+        {place.region
+          ? <SourceRows list={list} regions={regions} onMoved={lib.refresh} />
+          : byFolder(list).map(({ folder, sources: rows }) => (
+            <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
+              <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
+              <SourceRows list={rows} regions={regions} onMoved={lib.refresh} />
+            </div>
+          ))}
+      </section>
+    </div>
+  )
+}
+
+function RegionRecord({ regionId, ctx }: { regionId: string; ctx: LibraryContext }) {
+  const { i18n } = useTranslation('saiShell')
+  const stamp = ctx.lib.essences.get(regionId)?.at ?? undefined
+  return <>
+    <SummaryVersions regionId={regionId} language={i18n.language} stamp={stamp} />
+    <TopicClaims regionId={regionId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} />
+  </>
+}
+
+type Ess = EssenceResult | null
+
+function Essence({ regionId, count, ctx }: { regionId: string; count: number; ctx: LibraryContext }) {
+  const { t, i18n } = useTranslation('saiShell')
+  const { lib } = ctx
+  const saved = lib.essences.get(regionId)
+  const [essence, setEssence] = useState<Ess | undefined>(saved)
+  const [asking, setAsking] = useState(false)
+  const [agree, setAgree] = useState(false)
+  const [needAgree, setNeedAgree] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState<Set<number>>(() => new Set())
+  const [left, setLeft] = useState<{ id: string; title?: string }[]>([])
+
+  useEffect(() => {
+    let live = true
+    runtimeEssenceSaved({ region_id: regionId, language: i18n.language })
+      .then((found) => { if (live) setEssence(found) }, () => { if (live) setEssence((prev) => prev ?? null) })
+    return () => { live = false }
+  }, [regionId, i18n.language])
+
+  const title = (id: string) => lib.source(id)?.title ?? id
+  const run = async () => {
+    if (!agree) { setNeedAgree(true); return }
+    setBusy(true); setError(null); setAsking(false)
+    try {
+      const result = await runtimeEssence({ region_id: regionId, language: i18n.language })
+      setLeft(result.unread ?? [])
+      if (!result.ok || !Array.isArray(result.logic) || result.logic.length === 0) { setError(result.error || 'failed'); return }
+      const next = { ...result, stale: false }
+      setEssence(next)
+      lib.setEssence(regionId, next)
+    } catch {
+      setError('failed')
+    } finally {
+      setBusy(false); setAgree(false)
+    }
+  }
+  const consent = (
+    <div className="lconsent" data-testid="v85-essence-consent">
+      <small>{t('library.consentLeaves')}</small>
+      <p data-testid="v85-essence-consent-body">{t('library.ess.consentBody', { count, calls: essenceCallCeiling(count) })}</p>
+      <label className="tg"><Checkbox data-testid="v85-essence-agree" checked={agree} onChange={(on) => { setAgree(on); setNeedAgree(false) }} /> {t('library.ess.agree')}</label>
+      {needAgree && <p className="lerr" role="alert">{t('library.ess.needAgree')}</p>}
+      <div className="opts">
+        <Button variant="primary" data-testid="v85-essence-go" onClick={() => void run()}>{t('library.ess.send')}</Button>
+        <Button variant="text" onClick={() => { setAsking(false); setAgree(false); setNeedAgree(false) }}>{t('library.cancel')}</Button>
+      </div>
+    </div>
+  )
+  const err = error && <p className="lerr" data-testid="v85-essence-error" data-error={error} role="alert">{t([`library.essenceError.${error}`, 'library.essenceFailed'])}</p>
+  const has = essence && essence.logic?.length > 0
+  const unreadRows = left.length ? left : (essence?.unread ?? [])
+  const unreadNote = unreadRows.length > 0
+    ? <p className="why" data-testid="v85-essence-unread">{t('library.ess.unread', { titles: unreadRows.map((row) => row.title || row.id).join(i18n.language.startsWith('en') ? ', ' : '、') })}</p>
+    : null
+  const coverage = essence && typeof essence.chars_total === 'number'
+    ? <p className="why" data-testid="v85-essence-coverage">{t('library.ess.coverage', { read: essence.chars_read ?? 0, total: essence.chars_total })}</p>
+    : null
+
+  if (busy) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
+  if (essence === undefined) return <section className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.ess.loading')}</p></section>
+  if (!has) return (
+    <section className="sec" data-n="less" data-testid="v85-essence">
+      <h3>{t('library.ess.heading')}</h3>
+      <p className="lnone">{t('library.ess.none')}</p>
+      {err}
+      {unreadNote}
+      {asking ? consent : count > 0 && <div className="opts"><Button data-testid="v85-essence-ask" onClick={() => setAsking(true)}>{t('library.ess.extract', { count })}</Button></div>}
+    </section>
+  )
+  const stale = Boolean(essence.stale)
+  const at = monthDay(essence.at)
+  return (
+    <section className="sec" data-n="less" data-testid="v85-essence">
+      <h3>{t('library.ess.heading')}{at && ` · ${t('library.ess.extractedOn', { day: at })}`}</h3>
+      {essence.question && <p className="why">{t('library.essenceQuestion', { question: essence.question })}</p>}
+      {stale && !asking && (
+        <div className="lstale" data-testid="v85-essence-stale">
+          <p>{t('library.ess.staleNote')}</p>
+          <Button onClick={() => setAsking(true)}>{t('library.ess.again')}</Button>
+        </div>
+      )}
+      {asking && consent}
+      {err}
+      {essence.summary && <p className={`ess${stale ? ' dim' : ''}`}>{essence.summary}</p>}
+      {coverage}
+      {unreadNote}
+      <div className="llogic">
+        {essence.logic.map((sentence, i) => {
+          const ev = essence.evidence?.[i]
+          const look = ev ? EVIDENCE[ev.label] : null
+          const isOpen = open.has(i)
+          return (
+            <div key={`${i}:${sentence.text}`} className={`lsent${look ? ` k-${look.tone}` : ''}${isOpen ? ' open' : ''}`} data-testid="v85-essence-sentence" data-label={ev?.label ?? ''}
+              role="button" tabIndex={0} aria-expanded={isOpen}
+              onClick={(e) => { if (!(e.target as HTMLElement).closest('.lwhy')) setOpen((prev) => toggle(prev, i)) }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((prev) => toggle(prev, i)) } }}>
+              <p>{look && <Badge className="lev" tone={look.tone === 'ok' ? 'accent' : 'neutral'} dashed={look.tone === 'pen'}>{t(look.labelKey)}</Badge>}{sentence.text}</p>
+              {sentence.source_ids.length > 0 && <span className="lsrc">{sentence.source_ids.map(title).join(' · ')}</span>}
+              <div className="lwhy">
+                <small>{t('library.evidence.why')}</small>
+                {ev && ev.checks.length > 0
+                  ? ev.checks.map((check, j) => (
+                    <blockquote key={`${check.source_id}:${j}`}>
+                      <b>{title(check.source_id)}{quoteLocator(check, t) && ` · ${quoteLocator(check, t)}`}</b>
+                      {check.quote ? t('library.quote', { text: check.quote }) : ''}
+                      {!check.ok && ev.label !== 'INFERRED' && <em>{t(`library.evidence.reason.${reasonKey(check.reason)}`)}</em>}
+                    </blockquote>
+                  ))
+                  : <p>{ev ? t('library.ess.noQuote') : t('library.ess.noBasis')}</p>}
+                {look && <em>{t(look.hintKey)}</em>}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {(essence.conflicts ?? []).map((c, i) => (
+        <div key={`${i}:${c.about}`} className="lconf" data-n={i === 0 ? 'lconf' : undefined} data-testid="v85-essence-conflict" data-status={c.status}>
+          <h4><i />{t('library.ess.conflictHead', { kind: c.status === 'CONFLICTED' ? t('library.evidence.conflicts') : t('library.evidence.UNCONFIRMED'), about: c.about })}</h4>
+          {c.sides.map((side, j) => (
+            <div key={`${side.source_id}:${j}`} className="lside">
+              <b>{title(side.source_id)} · {side.position}</b>
+              {side.quote && <blockquote>{t('library.quote', { text: side.quote })}</blockquote>}
+              {!side.ok && <p className="why">{t(`library.evidence.reason.${reasonKey(side.reason)}`)}</p>}
+            </div>
+          ))}
+          <p className="why">{c.status === 'CONFLICTED' ? t('library.ess.conflictSides') : t('library.ess.conflictUnconfirmed')}</p>
+        </div>
+      ))}
+      {!stale && !asking && <div className="opts opts--after"><Button variant="text" data-testid="v85-essence-again" onClick={() => setAsking(true)}>{t('library.ess.again')}</Button></div>}
+    </section>
+  )
+}
+
+function toggle(set: Set<number>, i: number) {
+  const next = new Set(set)
+  if (next.has(i)) next.delete(i)
+  else next.add(i)
+  return next
+}

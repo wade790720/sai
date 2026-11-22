@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   runtimeChat,
@@ -114,6 +114,9 @@ export function useConversation() {
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [threadsState, setThreadsState] = useState<{ kind: 'loading' } | { kind: 'ready'; value: null } | { kind: 'failed'; error: unknown }>({ kind: 'loading' })
   const [input, setInput] = useState('')
+  // submit reads the draft at call time; a dependency would rebuild it on every keystroke.
+  const inputRef = useRef(input)
+  useEffect(() => { inputRef.current = input }, [input])
   const carried = useRef<RuntimeSelectedContext | null>(null)
   const [contextStaged, setContextStaged] = useState(false)
   const [reasoning, setReasoning] = useState(false)
@@ -137,12 +140,10 @@ export function useConversation() {
   const submitRef = useRef<() => void>(() => undefined)
   const reconcileRef = useRef<() => void>(() => undefined)
   const announce = useCallback((key: string, vars?: Record<string, unknown>) => t(key, vars ?? {}), [t])
-  const attachments = useAttachmentsState({
-    announce,
-    onFirstAttach: () => setInput((prev) => (prev.trim() ? prev : t('attachments.defaultPrompt'))),
-    onReconcile: () => reconcileRef.current(),
-    onResend: () => submitRef.current(),
-  })
+  const onFirstAttach = useCallback(() => setInput((prev) => (prev.trim() ? prev : t('attachments.defaultPrompt'))), [t])
+  const onReconcile = useCallback(() => reconcileRef.current(), [])
+  const onResend = useCallback(() => submitRef.current(), [])
+  const attachments = useAttachmentsState({ announce, onFirstAttach, onReconcile, onResend })
 
   const restoreLatestTurn = useCallback(
     (msgs: StreamMessage[]) => {
@@ -219,7 +220,7 @@ export function useConversation() {
   }, [researchArmed])
 
   const submit = useCallback(async (textOverride?: string): Promise<boolean> => {
-    let text = (textOverride ?? input).trim()
+    let text = (textOverride ?? inputRef.current).trim()
     if (reasoning || attachments.busy || inFlight.current) return false
     if (!text && attachments.ids.length) text = t('attachments.defaultPrompt')
     if (!text) return false
@@ -337,7 +338,7 @@ export function useConversation() {
       if (lifecycle.settle(owned)) setReasoning(false)
     }
     return true
-  }, [input, reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
+  }, [reasoning, threadId, refreshThreads, lifecycle, t, beginCircuit, completeCircuit, clearCircuit, attachments, researchArmed, searchChoice, searchStatus])
   useEffect(() => {
     submitRef.current = () => void submit()
   }, [submit])
@@ -460,6 +461,11 @@ export function useConversation() {
     [threadId, refreshThreads, lifecycle, t, clearCircuit],
   )
 
+  const research = useMemo(
+    () => ({ armed: researchArmed, setArmed: setResearchArmed, activeKey: researchKey, searchChoice, setSearchChoice, searchStatus }),
+    [researchArmed, researchKey, searchChoice, searchStatus],
+  )
+
   return {
     messages,
     threadId,
@@ -477,7 +483,7 @@ export function useConversation() {
     scrollRef,
     circuit,
     attachments,
-    research: { armed: researchArmed, setArmed: setResearchArmed, activeKey: researchKey, searchChoice, setSearchChoice, searchStatus },
+    research,
     submit,
     contextStaged,
     askAbout,

@@ -52,8 +52,6 @@
     "untitled": "未命名對話"
   },
   "why": {
-    "show": "為什麼這樣回答？",
-    "hide": "收合",
     "loading": "載入中…",
     "unavailable": "目前取不到追溯資料。",
     "incompleteHistory": "這次的推理歷程可能不完整，以下列出的未必是全貌。",
@@ -66,9 +64,7 @@
       "knowledge": "知識",
       "experience": "過往經驗"
     },
-    "used": "用到",
-    "inspect": "看細節",
-    "less": "收合細節"
+    "used": "用到"
   },
   "state": {
     "idle": "待機",
@@ -174,7 +170,6 @@
     "srAnswered": "已回答",
     "srDigesting": "Sai 已經回答你，正在消化這次對話",
     "srDone": "這一輪的背景整理完成",
-    "traceAction": "執行路徑",
     "sum": {
       "personal": "個人脈絡 {{n}}",
       "knowledge": "知識 {{n}}",
@@ -208,36 +203,6 @@
     },
     "researchSources": "{{n}} 個來源",
     "researchClaims": "{{n}} 項主張"
-  },
-  "readNow": {
-    "aria": "讀取的連結",
-    "read": "已讀取：{{name}}",
-    "readPartial": "已讀取（只讀到前面一部分）：{{name}}",
-    "readTranscript": "已讀取影片逐字稿：{{name}}",
-    "titleOnly": "只取得影片標題與頻道，沒有逐字稿：{{name}}",
-    "failed": "無法讀取 {{host}}：{{reason}}",
-    "readShort": "已讀取",
-    "titleOnlyShort": "只有標題",
-    "failedShort": "讀不到",
-    "reason": {
-      "BLOCKED_ADDRESS": "這是內部或私人網路位址，Sai 不讀取",
-      "BLOCKED_PORT": "只讀取標準網頁連接埠",
-      "UNSUPPORTED_SCHEME": "只能讀取 http / https 連結",
-      "CREDENTIALS_IN_URL": "連結帶有帳號密碼，不讀取",
-      "INVALID_URL": "連結格式不正確",
-      "DNS_FAILED": "找不到這個網站",
-      "CONNECT_FAILED": "連不上這個網站",
-      "TLS_FAILED": "網站的安全連線驗證失敗",
-      "TIMEOUT": "網站回應太慢",
-      "TOO_LARGE": "頁面太大",
-      "TOO_MANY_REDIRECTS": "轉址次數太多",
-      "HTTP_ERROR": "網站拒絕或找不到這個頁面",
-      "UNSUPPORTED_CONTENT_TYPE": "不是可讀的網頁（例如 PDF 或圖片）",
-      "UNSUPPORTED_ENCODING": "頁面的壓縮格式無法讀取",
-      "NO_READABLE_TEXT": "頁面需要執行程式才會顯示內容",
-      "VIDEO_UNAVAILABLE": "影片不存在、已下架或不公開",
-      "OTHER": "讀取時發生錯誤"
-    }
   },
   "attachments": {
     "add": "新增檔案或相片",

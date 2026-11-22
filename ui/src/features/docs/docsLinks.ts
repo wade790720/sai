@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import type { SourceRef } from './types'
 
 /**
@@ -7,7 +7,7 @@ import type { SourceRef } from './types'
  */
 export const DocsHrefContext = createContext<(to: string) => string>((to) => to)
 
-export const useDocsHref = () => useContext(DocsHrefContext)
+export const useDocsHref = () => use(DocsHrefContext)
 
 /**
  * The "open in editor" and "copy path" buttons for a file and line. Only the
@@ -16,4 +16,4 @@ export const useDocsHref = () => useContext(DocsHrefContext)
  */
 export const DocsSourceActionsContext = createContext<((source: SourceRef) => ReactNode) | null>(null)
 
-export const useDocsSourceActions = () => useContext(DocsSourceActionsContext)
+export const useDocsSourceActions = () => use(DocsSourceActionsContext)
