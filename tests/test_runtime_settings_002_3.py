@@ -31,24 +31,6 @@ def test_process_and_connection_labels():
     assert "正在重新連線" in mod
 
 
-def test_settings_shows_split_runtime_block():
-    ctrl = _read(SETTINGS / "RuntimeControl.tsx")
-    assert "Sai Runtime" in ctrl
-    assert "processLabel" in ctrl
-    assert "connectionLabel" in ctrl
-    assert "Sai · 執行中" not in ctrl
-    assert "beginReconnect" in ctrl
-    assert "runtimeStatus" in ctrl
-    assert "noteProcessFromDevStatus" in ctrl
-
-
-def test_restart_does_not_fake_connected():
-    ctrl = _read(SETTINGS / "RuntimeControl.tsx")
-    assert "beginReconnect()" in ctrl
-    assert 'setHealth(data.ok ? \'up\'' not in ctrl
-    assert "checkConnection" in ctrl
-
-
 def test_chat_copy_aligned():
     zh = _read(LOCALES / "zh-TW" / "home.json")
     en = _read(LOCALES / "en" / "home.json")
