@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   runtimeEssenceSaved, runtimeLibrary, runtimeLibraryProposals, runtimeLibrarySources, type EssenceResult,
 } from '../../../lib/runtimeApi'
@@ -82,14 +82,20 @@ export function useLibraryData(language: string): LibraryStore {
     pages.current.set(page.id, { title: page.title, primary_region: page.primary_region })
   }, [])
   const sources = data.sources
+  const byId = useMemo(() => new Map((sources ?? []).map((s) => [s.id, s])), [sources])
   const source = useCallback((id: string) => {
-    const row = sources?.find((s) => s.id === id)
+    const row = byId.get(id)
     return row ? { title: row.title, primary_region: row.primary_region } : pages.current.get(id)
-  }, [sources])
+  }, [byId])
 
-  const imports = useCollectionImport(LIBRARY_IMPORT)
+  // useCollectionImport returns a new object each render; pin it to its fields so the store below stays stable.
+  const { phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close } = useCollectionImport(LIBRARY_IMPORT)
+  const imports = useMemo<CollectionImport>(
+    () => ({ phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close }),
+    [phase, done, total, failedUploads, activateFailures, collection, growthSkipped, error, start, confirm, activate, close])
   const imported = imports.phase === 'ready' || imports.phase === 'failed'
   useEffect(() => { if (imported) window.dispatchEvent(new Event('sai:library')) }, [imported])
 
-  return { ...data, refresh, setProposals, setEssence, notePage, source, imports }
+  return useMemo(() => ({ ...data, refresh, setProposals, setEssence, notePage, source, imports }),
+    [data, refresh, setProposals, setEssence, notePage, source, imports])
 }
