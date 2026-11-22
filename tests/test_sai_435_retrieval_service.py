@@ -158,6 +158,18 @@ def test_a_health_read_timeout_while_its_own_child_runs_counts_as_starting(no_st
         httpd.server_close()
 
 
+def test_a_health_read_timeout_with_no_child_of_its_own_counts_as_taken(no_start) -> None:
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Slow)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        service = RetrievalService(_engine(f"http://127.0.0.1:{httpd.server_address[1]}/v1"))
+        assert service.child is None
+        assert service.ensure() is None, "a slow program that is not ours is left alone"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
 def test_installing_the_servers_python_clears_a_stale_not_installed(no_start, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", str(tmp_path / "missing" / "python.exe"))
     engine = _local()
