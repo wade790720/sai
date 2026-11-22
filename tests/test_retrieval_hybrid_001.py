@@ -164,7 +164,7 @@ def test_quota_missing_key_timeout_and_a_stopped_server_are_named_and_a_hybrid_t
             401, json={"error": {"code": "invalid_api_key", "message": "Incorrect API key provided."}}),
          "missing_key"),
         (timed_out, "timeout"),
-        (refused, "unreachable"),
+        (refused, "host_unreachable"),
     ]
     for post, reason in cases:
         found = _hybrid(tmp_path, embedder=_http_embedder(post)).retrieve(request_text="running shoes", workspace_id=WS)

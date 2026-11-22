@@ -96,12 +96,99 @@ def test_ensure_starts_the_server_on_loopback_a_second_runtime_attaches_and_stop
         assert _wait_for(engine, "ours") == "ours", "the configured models answer on the configured port"
         assert first.ensure() is None
         assert second.ensure() is None and second.child is None, "a second runtime attaches instead of starting another"
+        first.child.kill()
+        first.child.wait(timeout=5)
+        assert retrieval_service.probe(engine) == "free"
+        assert first.ensure() == "unreachable", "a server that served and exited is started again at once"
+        assert _wait_for(engine, "ours") == "ours"
         first.stop()
         assert first.child.poll() is not None and retrieval_service.probe(engine) == "free"
-        assert first.ensure() == "unreachable", "a server that served and stopped is started again at once"
-        assert _wait_for(engine, "ours") == "ours"
+        assert first.ensure() is None and first.child.poll() is not None, "after stop() nothing starts it again"
     finally:
         first.stop()
+
+
+def test_a_boot_started_server_that_crashes_in_its_first_minute_is_started_again_at_once(stub, tmp_path) -> None:
+    core = _core(tmp_path, MockEmbedding())
+    _grant(core)
+    retriever = core.assembler.hybrid_retriever
+    engine = _local()
+    retriever.service = service = RetrievalService(engine)
+    try:
+        before = set(threading.enumerate())
+        retrieval_service.on_boot(retriever)
+        boot = next(t for t in set(threading.enumerate()) - before if t.name == "retrieval-server")
+        boot.join(timeout=20)
+        assert not boot.is_alive() and retrieval_service.probe(engine) == "ours", "the boot thread waits until it answers"
+        crashed = service.child
+        crashed.kill()
+        crashed.wait(timeout=5)
+        assert service.ensure() == "unreachable" and service.child is not crashed, "no one-minute wait after a crash"
+        assert _wait_for(engine, "ours") == "ours"
+    finally:
+        service.stop()
+
+
+def test_stop_during_the_first_build_wait_starts_no_new_server(no_start, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", sys.executable)
+    service = RetrievalService(_local())
+    service.stop()
+    started = time.monotonic()
+    service.ready(timeout=10)
+    assert service.child is None and time.monotonic() - started < 5, "the wait ends at stop() and starts nothing"
+
+
+class _Slow(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
+        time.sleep(5)
+
+    def log_message(self, *_args) -> None:
+        return
+
+
+def test_a_health_read_timeout_while_its_own_child_runs_counts_as_starting(no_start) -> None:
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Slow)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        service = RetrievalService(_engine(f"http://127.0.0.1:{httpd.server_address[1]}/v1"))
+        service.child = type("Alive", (), {"poll": lambda self: None})()
+        assert service.ensure() == "unreachable", "its own server is busy loading, not another program"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_installing_the_servers_python_clears_a_stale_not_installed(no_start, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", str(tmp_path / "missing" / "python.exe"))
+    engine = _local()
+    turn = _hybrid(tmp_path, embedder=engine)
+    turn.service = RetrievalService(engine)
+    assert turn.retrieve(request_text="running shoes", workspace_id=WS).trace["reason"] == "not_installed"
+    monkeypatch.setenv("SAI_RETRIEVAL_PYTHON", sys.executable)
+    assert turn.fallback_notice() is None, "the next status read no longer says not installed"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the POSIX watch compares getppid(); Windows waits on the PID itself")
+def test_a_parent_pid_that_is_not_the_direct_parent_is_logged_before_the_server_exits() -> None:
+    done = subprocess.run([sys.executable, "-c", "import os; from sai.retrieval_server import _exit_with; _exit_with(os.getpid())"],
+                          cwd=ROOT, capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0 and "is not this server's parent" in done.stdout
+
+
+def test_the_server_log_is_rotated_once_it_passes_its_size_cap(stub, monkeypatch) -> None:
+    from sai.paths import get_data_dir
+
+    monkeypatch.setattr(retrieval_service, "LOG_BYTES", 100)
+    logs = get_data_dir() / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    (logs / "retrieval_server.log").write_bytes(b"x" * 200)
+    service = RetrievalService(_local())
+    try:
+        service.ensure()
+        assert (logs / "retrieval_server.log.1").read_bytes() == b"x" * 200, "the old log is kept once"
+        assert (logs / "retrieval_server.log").stat().st_size < 100, "the new start writes a fresh log"
+    finally:
+        service.stop()
 
 
 def test_when_the_runtime_that_started_it_exits_the_other_runtime_starts_it_on_its_next_turn(stub, tmp_path) -> None:

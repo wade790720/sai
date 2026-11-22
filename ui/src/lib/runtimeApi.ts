@@ -351,7 +351,7 @@ export interface LibraryRetrieval {
   scope: { passages: number; chars: number }
   index: { rows: number; pending: number }
   grant: RetrievalGrant | null
-  /** quota_exhausted, missing_key, timeout or unreachable while hybrid retrieval is down. Null on a working hybrid grant. */
+  /** quota_exhausted, missing_key, timeout, unreachable, host_unreachable or not_installed while hybrid retrieval is down. Null on a working hybrid grant. */
   fallback?: string | null
   /** Why turns stay lexical although a grant was given (expired, spent, or the service changed); null otherwise. */
   problem: string | null
