@@ -189,13 +189,15 @@ def test_integrity_finalization_write_failure_not_complete(tmp_path: Path):
 
 def test_execution_ok_but_history_incomplete_coexist(tmp_path: Path):
     run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    finished = pub.run_summary(run_id)["final_status"]
+    assert finished in ("ok", "degraded")
     all_seqs = {e.sequence for e in pub.get_events_for_run(run_id)}
     middle = sorted(all_seqs)[len(all_seqs) // 2]
     _rewrite_events_keeping_sequences(events_dir, run_id, all_seqs - {middle})
 
     reloaded = _reload(events_dir, integrity_dir)
     summary = reloaded.run_summary(run_id)
-    assert summary["final_status"] != "unknown" or True
+    assert summary["final_status"] == finished
     assert summary["history_integrity"]["status"] == "INCOMPLETE"
 
 
