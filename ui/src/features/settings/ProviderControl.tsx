@@ -11,7 +11,7 @@ import {
   type RouteCheck,
   type RouteState,
 } from '../../lib/runtimeApi'
-import { useSettingsCopy } from './settingsCopy'
+import { isNotSavedText, notSavedReason, useSettingsCopy } from './settingsCopy'
 import { ModelPicker, describeModel } from './ModelPicker'
 import { TONE_BADGE, checkReport, humanStatus, providerStatus, reasonWord, routeSentence } from './statusLanguage'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
@@ -32,6 +32,8 @@ function asKeyPayload(id: string, value: string): Partial<Record<KeyId, string>>
 }
 
 function softError(err: unknown): string {
+  const notSaved = notSavedReason(err)
+  if (notSaved) return notSaved
   const msg = err instanceof Error ? err.message : String(err)
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
     return connectionErrorMessage()
@@ -320,7 +322,7 @@ function EngineDrawer({
           {card.login && <SubscriptionLogin card={card} onView={onView} />}
 
           {msg && <p role="status" className="sai-engines__ok">{msg}</p>}
-          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
+          {err && <p role="alert" className="sai-engines__bad">{copy(err)}{!isNotSavedText(err) && <> {copy('請先檢查執行環境的程序與連線，再試一次。')}</>}</p>}
           {check && (
             <p role="status" className={check.ok ? 'sai-engines__ok' : 'sai-engines__bad'}>
               {checkReport(check, copy)}
@@ -497,7 +499,7 @@ function AddEngineDrawer({
             <p className="sai-engines__muted">{copy("已知服務商的 endpoint 已內建，無需填寫。")}</p>
           )}
           <p className="sai-settings__consequence">{copy('金鑰只透過原有的安全流程送到執行環境。新增模型可能呼叫供應商，並產生費用。')}</p>
-          {err && <p role="alert" className="sai-engines__bad">{copy(err)} {copy('請先檢查執行環境的程序與連線，再試一次。')}</p>}
+          {err && <p role="alert" className="sai-engines__bad">{copy(err)}{!isNotSavedText(err) && <> {copy('請先檢查執行環境的程序與連線，再試一次。')}</>}</p>}
           <div className="sai-drawer__actions">
             <Button variant="primary" disabled={busy} onClick={() => void submit()}>
               {busy ? copy('新增中…') : copy('新增')}

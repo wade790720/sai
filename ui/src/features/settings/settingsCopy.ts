@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { RuntimeHttpError } from '../../lib/runtimeApi'
 
 const EN: Record<string, string> = {
   "程序執行中": "Process running",
@@ -143,7 +144,24 @@ const EN: Record<string, string> = {
   "上移": "Move up",
   "下移": "Move down",
   "順序沒有存成功，請再試一次。": "The order was not saved. Try again.",
+  "設定沒有存檔：設定檔讀不懂，原檔也沒辦法另存一份，所以 Sai 沒有覆蓋它。": "The setting was not saved. Sai could not read the settings file or keep a copy of it, so it did not replace the file.",
+  "設定沒有存檔：設定檔寫不進磁碟。": "The setting was not saved. The settings file could not be written to disk.",
   "編輯": "Edit"
+}
+
+const NOT_SAVED: Record<string, string> = {
+  unreadable_file_not_kept: '設定沒有存檔：設定檔讀不懂，原檔也沒辦法另存一份，所以 Sai 沒有覆蓋它。',
+  write_failed: '設定沒有存檔：設定檔寫不進磁碟。',
+}
+
+/** SAI-497: why the runtime refused a settings save (`settings_not_saved`), as a copy() key; null for any other failure. */
+export function notSavedReason(err: unknown): string | null {
+  if (!(err instanceof RuntimeHttpError) || err.code !== 'settings_not_saved') return null
+  return NOT_SAVED[err.reason ?? ''] ?? NOT_SAVED.write_failed
+}
+
+export function isNotSavedText(text: string): boolean {
+  return Object.values(NOT_SAVED).includes(text)
 }
 
 export function useSettingsCopy() {

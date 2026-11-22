@@ -5,6 +5,7 @@ import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
 import { useToast } from '../../../components/Toast'
+import { notSavedReason, useSettingsCopy } from '../../settings/settingsCopy'
 
 /**
  * The outbound switches. Web search sets the Workspace permission (LIVING-004C):
@@ -14,6 +15,7 @@ import { useToast } from '../../../components/Toast'
 export function OutboundSwitches() {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()
+  const copy = useSettingsCopy()
   const [search, setSearch] = useState<SearchStatus | null>(null)
   const [youtube, setYoutube] = useState<boolean | null>(null)
   const [reflex, setReflex] = useState<ReflexSettings | null>(null)
@@ -42,8 +44,9 @@ export function OutboundSwitches() {
     setBusy(which)
     try {
       await change()
-    } catch {
-      toast(t('outbound.saveFailed'), 'error')
+    } catch (e) {
+      const notSaved = notSavedReason(e)
+      toast(notSaved ? copy(notSaved) : t('outbound.saveFailed'), 'error')
     } finally {
       setBusy(null)
     }

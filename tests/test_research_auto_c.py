@@ -183,6 +183,147 @@ def test_a_route_change_revokes_the_receipt(tmp_path: Path) -> None:
     assert core.search_status()["standing_consent"] is None
 
 
+def test_a_revoke_the_disk_refuses_still_turns_the_receipt_off(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}), router=Scripted(plan=_plan(Q1)))
+    _grant(core)
+    settings = core.router.settings
+    settings.path = tmp_path / "providers.json"
+    settings.update_reflex(jev_shadow=False)  # one good save: the file holds the grant
+    writes = []
+
+    def refuse() -> None:
+        writes.append(1)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(settings, "_write", refuse)
+    core.search_config = {**core.search_config, "egress_host": "api.other.example"}
+    assert core.search_status()["standing_consent"] is None  # the read still answers
+    assert core.search_status()["standing_consent"] is None and writes == [1]  # no retry on every read
+    with pytest.raises(OSError):
+        settings.update_reflex(jev_shadow=True)  # a later refused save must not bring the receipt back
+    assert settings.standing_consent(core.workspace_id) is None
+    assert ProviderSettingsStore(settings.path).standing_consent(core.workspace_id) is None  # nor a restart
+
+
+def test_turning_web_search_off_holds_in_memory_when_the_save_is_refused(tmp_path: Path, monkeypatch) -> None:
+    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}), router=Scripted(plan=_plan(Q1)))
+    _grant(core)
+    settings = core.router.settings
+    settings.path = tmp_path / "providers.json"
+    settings.update_reflex(jev_shadow=False)  # one good save: the file holds the grant
+
+    def refuse() -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(settings, "_write", refuse)
+    with pytest.raises(OSError):
+        settings.update_research_search(workspace_id=core.workspace_id, allowed=False)
+    assert settings.research_search_allowed(core.workspace_id) is False
+    assert settings.standing_consent(core.workspace_id) is None
+    with pytest.raises(OSError):
+        settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
+    assert settings.research_search_allowed(core.workspace_id) is False  # a refused grant rolls back
+
+
+def _granted_store(tmp_path: Path) -> ProviderSettingsStore:
+    store = ProviderSettingsStore(tmp_path / "providers.json")
+    store.update_research_search(workspace_id="ws", allowed=True)
+    store.set_standing_consent(workspace_id="ws", receipt={"granted_at": "2026-11-22T00:00:00+00:00"})
+    return store
+
+
+def _refuse(monkeypatch, store: ProviderSettingsStore) -> None:
+    def refuse() -> None:
+        raise PermissionError("providers.json is locked")
+
+    monkeypatch.setattr(store, "_write", refuse)
+
+
+@pytest.mark.parametrize("revoke", ["search_off", "consent"])
+def test_a_refused_revoke_still_holds_after_a_restart(tmp_path: Path, monkeypatch, revoke: str) -> None:
+    store = _granted_store(tmp_path)
+    _refuse(monkeypatch, store)
+    with pytest.raises(OSError):
+        if revoke == "search_off":
+            store.update_research_search(workspace_id="ws", allowed=False)
+        else:
+            store.set_standing_consent(workspace_id="ws", receipt=None)
+    assert json.loads((tmp_path / "providers.json").read_text(encoding="utf-8"))["research_search"]["workspaces"]["ws"] is True
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    assert again.research_search_allowed("ws") is False
+    assert again.standing_consent("ws") is None
+
+
+def test_the_next_good_save_writes_the_revoke_and_drops_the_marker(tmp_path: Path, monkeypatch) -> None:
+    store = _granted_store(tmp_path)
+    _refuse(monkeypatch, store)
+    with pytest.raises(OSError):
+        store.update_research_search(workspace_id="ws", allowed=False)
+    marker = tmp_path / "providers.revoked.json"
+    assert marker.is_file()
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    again.update_reflex(jev_shadow=True)
+    body = json.loads((tmp_path / "providers.json").read_text(encoding="utf-8"))["research_search"]
+    assert body["workspaces"]["ws"] is False and body["standing"]["ws"]["revoked_at"]
+    assert not marker.exists()
+    assert ProviderSettingsStore(tmp_path / "providers.json").research_search_allowed("ws") is False
+
+
+def test_a_marker_for_a_revoke_the_file_already_holds_is_harmless(tmp_path: Path) -> None:
+    store = _granted_store(tmp_path)
+    store.update_research_search(workspace_id="ws", allowed=False)
+    before = json.loads((tmp_path / "providers.json").read_text(encoding="utf-8"))
+    (tmp_path / "providers.revoked.json").write_text(json.dumps({"ws": "2026-11-22T01:00:00+00:00"}), encoding="utf-8")
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    assert again.research_search_allowed("ws") is False
+    assert again.standing_consent("ws") is None
+    again.update_reflex(jev_shadow=True)
+    after = json.loads((tmp_path / "providers.json").read_text(encoding="utf-8"))
+    assert after["research_search"] == before["research_search"]  # the first revoked_at stays
+
+
+def test_an_unreadable_marker_is_kept_aside_and_does_not_stop_startup(tmp_path: Path) -> None:
+    _granted_store(tmp_path)
+    (tmp_path / "providers.revoked.json").write_text("{not json", encoding="utf-8")
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    assert again.research_search_allowed("ws") is False  # fail closed: every Workspace is revoked
+    assert again.standing_consent("ws") is None
+    assert list(tmp_path.glob("providers.revoked.json.*.unreadable"))
+    restart = ProviderSettingsStore(tmp_path / "providers.json")  # no save in between
+    assert restart.research_search_allowed("ws") is False
+
+
+def test_a_truncated_marker_fails_closed_after_restart(tmp_path: Path) -> None:
+    _granted_store(tmp_path)
+    (tmp_path / "providers.revoked.json").write_text("", encoding="utf-8")  # a crash mid-write
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    assert again.research_search_allowed("ws") is False
+    assert again.standing_consent("ws") is None
+    again.update_reflex(jev_shadow=True)  # the next good save writes the revocation
+    third = ProviderSettingsStore(tmp_path / "providers.json")
+    assert third.research_search_allowed("ws") is False and third.standing_consent("ws") is None
+
+
+def test_a_marker_read_that_raises_once_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _granted_store(tmp_path)
+    (tmp_path / "providers.revoked.json").write_text(json.dumps({"ws": "2026-11-22T01:00:00+00:00"}), encoding="utf-8")
+    real, calls = Path.read_text, []
+
+    def flaky(self: Path, *a: object, **k: object) -> str:
+        if self.name == "providers.revoked.json" and not calls:
+            calls.append(1)
+            raise PermissionError("held by a scanner")
+        return real(self, *a, **k)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "read_text", flaky)
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    monkeypatch.undo()
+    assert again.research_search_allowed("ws") is False
+    assert again.standing_consent("ws") is None
+    restart = ProviderSettingsStore(tmp_path / "providers.json")  # the copy aside must not be the only record
+    assert restart.research_search_allowed("ws") is False
+
+
 # ------------------------------------------------------------------ granting
 
 

@@ -7,7 +7,10 @@ import { runtimeDataSkips } from '../../../lib/runtimeApi'
 const DISMISSED = 'sai.dataSkips.dismissedKept'
 
 function readDismissed(): string[] {
-  try { return JSON.parse(localStorage.getItem(DISMISSED) ?? '[]') as string[] } catch { return [] }
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(DISMISSED) ?? '[]')
+    return Array.isArray(value) ? value.filter((p): p is string => typeof p === 'string') : []
+  } catch { return [] }
 }
 
 /** Stores of "your data" with rows Sai could not read, and copies kept aside from an earlier start until the Owner dismisses them.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { runtimeProviderChain, type ControlCenter, type ProviderCard } from '../../lib/runtimeApi'
-import { useSettingsCopy } from './settingsCopy'
+import { notSavedReason, useSettingsCopy } from './settingsCopy'
 import { TONE_BADGE, providerStatus } from './statusLanguage'
 
 const BILLING: Record<string, string> = {
@@ -56,9 +56,9 @@ export function ChainOrder({ view, onView, onEdit }: {
     setError(null)
     try {
       onView(await saveChain(next))
-    } catch {
+    } catch (e) {
       setRows(previous)
-      setError(copy('順序沒有存成功，請再試一次。'))
+      setError(copy(notSavedReason(e) ?? '順序沒有存成功，請再試一次。'))
     }
   }
 

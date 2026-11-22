@@ -266,6 +266,14 @@ describe('the editor', () => {
     await vi.waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]).toMatch(/\/v1\/providers\/codex_subscription\/settings \{"model":""\}/)
   })
+  it('a refused save says why, without the connection hint', async () => {
+    const drawer = await mount(keyCard())
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500,
+      json: async () => ({ ok: false, error: 'settings_not_saved', reason: 'write_failed' }) })))
+    await act(async () => { button(drawer, '儲存').click() })
+    await vi.waitFor(() => expect(drawer.querySelector('[role="alert"]')?.textContent).toMatch(/^設定沒有存檔/))
+    expect(drawer.querySelector('[role="alert"]')?.textContent).not.toContain('請先檢查執行環境')
+  })
 })
 
 describe('one status rule for the list and the editor', () => {
