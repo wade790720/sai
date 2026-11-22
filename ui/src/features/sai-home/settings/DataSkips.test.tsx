@@ -65,6 +65,13 @@ describe('DataSkips: rows of your data Sai could not read', () => {
     expect(document.querySelector('[data-testid="data-skips"]')).toBeNull()
   })
 
+  it.each(['5', '{"a": 1}', '"/sai/data/settings/providers.json.1.unreadable"'])('reads a dismissed value that is not a list (%s) as nothing dismissed', async (stored) => {
+    localStorage.setItem('sai.dataSkips.dismissedKept', stored)
+    await mount({}, 'zh-TW', 200, { provider_settings: '/sai/data/settings/providers.json.1.unreadable' })
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(1))
+    localStorage.clear()
+  })
+
   it('says row for one and rows for more in English', async () => {
     await mount({ conversations: 1, letters: 2 }, 'en')
     await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="data-skips"] li')).toHaveLength(2))

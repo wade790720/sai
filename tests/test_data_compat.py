@@ -242,6 +242,25 @@ def test_a_save_that_cannot_keep_the_unreadable_file_answers_with_a_reason(monke
     assert path.read_bytes() == broken
 
 
+def test_a_refused_save_leaves_the_settings_as_they_were(monkeypatch, tmp_path: Path) -> None:
+    from sai.models.provider_settings import ProviderSettingsStore, UnreadableNotKept
+
+    path = tmp_path / "providers.json"
+    path.write_bytes(b'{"providers": {')
+    monkeypatch.setattr("sai.models.provider_settings.keep_unreadable", lambda _path: None)
+    store = ProviderSettingsStore(path)
+    with pytest.raises(UnreadableNotKept):
+        store.update("qwen", model="qwen-plus-latest", enabled=True)
+    with pytest.raises(UnreadableNotKept):
+        store.update_read_now(youtube_model_transcript=True)
+    with pytest.raises(UnreadableNotKept):
+        store.update_research_search(workspace_id=WS, allowed=True)
+    assert (store.get("qwen"), store.get_read_now(), store.research_search_allowed(WS)) == ({}, {}, False)
+    monkeypatch.setattr("sai.models.provider_settings.keep_unreadable", lambda _path: tmp_path / "kept")
+    store.update_read_now(youtube_model_transcript=False)
+    assert ProviderSettingsStore(path).get_read_now() == {"youtube_model_transcript": False}
+
+
 def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> None:
     path = srv._build_core(True).router.settings.path
     path.parent.mkdir(parents=True, exist_ok=True)

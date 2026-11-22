@@ -11,7 +11,7 @@ import {
   type RouteCheck,
   type RouteState,
 } from '../../lib/runtimeApi'
-import { useSettingsCopy } from './settingsCopy'
+import { notSavedReason, useSettingsCopy } from './settingsCopy'
 import { ModelPicker, describeModel } from './ModelPicker'
 import { TONE_BADGE, checkReport, humanStatus, providerStatus, reasonWord, routeSentence } from './statusLanguage'
 import { connectionErrorMessage } from '../../lib/runtimeConnection'
@@ -32,6 +32,8 @@ function asKeyPayload(id: string, value: string): Partial<Record<KeyId, string>>
 }
 
 function softError(err: unknown): string {
+  const notSaved = notSavedReason(err)
+  if (notSaved) return notSaved
   const msg = err instanceof Error ? err.message : String(err)
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
     return connectionErrorMessage()

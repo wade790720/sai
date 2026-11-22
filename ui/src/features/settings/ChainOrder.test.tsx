@@ -127,4 +127,18 @@ describe('model chain order', () => {
     await vi.waitFor(() => expect(host.textContent).toContain('順序沒有存成功'))
     expect(order(host)).toEqual(['anthropic', 'qwen', 'local_openai_compatible'])
   })
+
+  it('says why the runtime refused the save', async () => {
+    const { host } = await mount()
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500,
+      json: async () => ({ ok: false, error: 'settings_not_saved', reason: 'unreadable_file_not_kept' }) })))
+    const rows = host.querySelectorAll('li')
+    await act(async () => {
+      rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
+      rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
+    })
+    await vi.waitFor(() => expect(host.querySelector('[role="alert"]')?.textContent)
+      .toBe('設定沒有存檔：設定檔讀不懂，原檔也沒辦法另存一份，所以 Sai 沒有覆蓋它。'))
+    expect(order(host)).toEqual(['anthropic', 'qwen', 'local_openai_compatible'])
+  })
 })

@@ -98,11 +98,13 @@ export type TurnState = {
 export class RuntimeHttpError extends Error {
   status: number
   code: string | null
+  reason: string | null
 
-  constructor(status: number, code: string | null) {
+  constructor(status: number, code: string | null, reason: string | null = null) {
     super(`runtime HTTP ${status}`)
     this.status = status
     this.code = code
+    this.reason = reason
   }
 }
 
@@ -119,12 +121,15 @@ export function failureKey(err: unknown): 'errors.unreachable' | 'errors.forbidd
 
 async function httpError(res: Response): Promise<RuntimeHttpError> {
   let code: string | null = null
+  let reason: string | null = null
   try {
-    code = ((await res.json()) as { error?: string }).error ?? null
+    const body = (await res.json()) as { error?: string; reason?: string }
+    code = body.error ?? null
+    reason = body.reason ?? null
   } catch {
     /* not JSON */
   }
-  return new RuntimeHttpError(res.status, code)
+  return new RuntimeHttpError(res.status, code, reason)
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit, base = getRuntimeApiBase()): Promise<T> {

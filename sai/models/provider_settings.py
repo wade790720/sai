@@ -12,6 +12,7 @@ the page is overriding is shown beside it, not hidden.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -59,7 +60,7 @@ class ProviderSettingsStore:
         # Which Workspace wrote the file last; a file from before stamping is the local one.
         self.file_workspace_id = DEFAULT_WORKSPACE_ID
         # One writer at a time: read paths (e.g. revoking a stale receipt) also persist.
-        self._persist_lock = threading.Lock()
+        self._persist_lock = threading.RLock()
         self._data: dict[str, dict[str, Any]] = {}
         # RUNTIME-SETTINGS-003: Read-Now preferences share this file (not
         # secrets, same persistence contract); providers never see them.
@@ -95,6 +96,13 @@ class ProviderSettingsStore:
                 self._data = {}  # a corrupt preference file must not stop Sai
                 self.skipped_files = 1
                 self.kept_aside = keep_unreadable(path)
+        # SAI-497: what the file says now; a save that fails puts memory back to it.
+        self._saved = self._state()
+
+    _STATE = ("_data", "_read_now", "_research_search", "_reflex", "_chain", "_first_run")
+
+    def _state(self) -> dict[str, Any]:
+        return {name: copy.deepcopy(getattr(self, name)) for name in self._STATE}
 
     def get(self, provider: str) -> dict[str, Any]:
         return dict(self._data.get(provider) or {})
@@ -102,6 +110,17 @@ class ProviderSettingsStore:
     def _persist(self) -> None:
         if self.path is None:
             return
+        with self._persist_lock:
+            try:
+                self._write()
+            except BaseException:
+                for name, value in copy.deepcopy(self._saved).items():
+                    setattr(self, name, value)
+                raise
+            self._saved = self._state()
+
+    def _write(self) -> None:
+        assert self.path is not None
         with self._persist_lock:
             if self.skipped_files and self.kept_aside is None:
                 self.kept_aside = keep_unreadable(self.path)
