@@ -71,7 +71,7 @@
     "aboutYou": "Read your own note (As you know yourself)",
     "aboutYouHeadings": "Read your own note (As you know yourself): {{headings}}",
     "maybe": "Maybe related",
-    "portrait": "Used “As Sai knows you”"
+    "portrait": "Used \"As Sai knows you\""
   },
   "retrievalFallback": {
     "quota_exhausted": "This turn searched the Archive by words only, not by meaning. The embedding or ranking quota is used up. Check this service in Settings, or ask again after the quota returns.",

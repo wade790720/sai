@@ -126,7 +126,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     const highlightHits: Hit[] = highlights
       .filter((ex) => ex.quote.toLocaleLowerCase().includes(q) || ex.note.toLocaleLowerCase().includes(q))
       .slice(0, 6)
-      .map((ex): Hit => ({ key: `highlight:${ex.id}`, label: `“${ex.quote}”`, kind: 'highlight', path: highlightHref(ex.id) }))
+      .map((ex): Hit => ({ key: `highlight:${ex.id}`, label: `"${ex.quote}"`, kind: 'highlight', path: highlightHref(ex.id) }))
     return [
       ...pages.filter(matches),
       ...(docs?.hits.filter(matches).slice(0, 8) ?? []),

@@ -129,7 +129,7 @@ export function AttachmentTray({ api }: { api: AttachmentsApi }) {
   const { t } = useTranslation('home')
   return (
     <div className="sai-att">
-      {/* One polite line, rewritten per change — never a stream of announcements. */}
+      {/* One polite line, rewritten per change, never a stream of announcements. */}
       <span className="sai-att__sr" aria-live="polite">{api.announcement}</span>
       <DeliveryBanner api={api} />
       {api.chips.length > 0 && (

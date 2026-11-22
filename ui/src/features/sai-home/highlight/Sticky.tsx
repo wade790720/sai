@@ -210,7 +210,7 @@ export function StickyEditor({ pending, anchor, live, source, refused, onSaved, 
           {links.map((l) => (
             <div key={l.excerpt_id} className="v-grounded">
               <span className="v-kind">{l.created_at ? t('links.groundedOn', { date: new Date(l.created_at).toLocaleDateString(i18n.language) }) : t('links.grounded')}</span>
-              <p>“{l.quote}”</p>
+              <p>"{l.quote}"</p>
               {l.note && <span className="v-src">{t('links.youWrote', { note: l.note })}</span>}
               <IconButton label={t('links.remove')} title={t('links.remove')} className="x" onClick={() => setDropped((d) => [...d, l.excerpt_id])}>×</IconButton>
             </div>
@@ -386,7 +386,7 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
             return (
               <div key={l.excerpt_id} className="v-grounded small">
                 <span className="v-kind">{t('links.linked')}</span>
-                <Link variant="plain" className="v-link" onClick={() => inspect(l.excerpt_id)}>“{quote ?? t('links.unknown')}”</Link>
+                <Link variant="plain" className="v-link" onClick={() => inspect(l.excerpt_id)}>"{quote ?? t('links.unknown')}"</Link>
                 <IconButton label={t('links.remove')} title={t('links.remove')} className="x" disabled={busy} onClick={() => void run(() => patch(ex, { remove_link: l.excerpt_id }))}>×</IconButton>
               </div>
             )

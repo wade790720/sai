@@ -120,9 +120,9 @@ export function AssistantMessage({
   return (
     <div className="sai-msg sai-msg--sai">
       {/* RUNTIME-CHAT-002: what happened to the link, stated by the runtime
-          itself — so "could not read it" never depends on the model saying so. */}
+          itself, so "could not read it" never depends on the model saying so. */}
       {!minimal && reads.length > 0 && <ReadReceipt reads={reads} />}
-      {/* RUNTIME-CHAT-003B/C/D: uploaded ≠ read — the runtime says which. */}
+      {/* RUNTIME-CHAT-003B/C/D: uploaded ≠ read. The runtime says which. */}
       {fileReads.length > 0 && <AttachmentReadReceipt reads={fileReads} />}
       {message.metadata?.research ? <ResearchCard run={message.metadata.research as ResearchSummary} /> : null}
       <MarkdownMessage
@@ -135,7 +135,7 @@ export function AssistantMessage({
       />
 
       {/* REALUSE-CORR-001 A: the model ran out of output budget mid-answer.
-          One quiet line — the reader needs to know the answer stopped rather
+          One quiet line. The reader needs to know the answer stopped rather
           than finished, not be interrupted by a card about it. */}
       {Boolean(message.metadata?.truncated) && (
         <p className="sai-msg__truncated">{t('response.truncated')}</p>
@@ -149,7 +149,7 @@ export function AssistantMessage({
         <GrowthReceipt receipt={message.metadata.growth_receipt as Receipt} />
       ) : null}
 
-      {/* WORLD-001E.2: response-first cognition — a quiet, non-blocking
+      {/* WORLD-001E.2: response-first cognition, a quiet, non-blocking
           state only, never a progress percentage, never anything that
           could read as "the answer itself failed". Renders nothing once
           SUCCEEDED (the growth_receipt above, or the Personal World page

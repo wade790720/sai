@@ -114,7 +114,7 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
       <h3>{t('concept.highlights')}</h3>
       {!loaded ? <p className="why">{t('concept.highlightsLoading')}</p>
         : mine.length ? <ul className="v84r-chl">{mine.map((h) => <li key={h.id}>
-            <RowButton className="v84r-chlrow" onClick={() => inspect(h.id)}><span>“{cut(h.quote)}”</span><small>{h.created_at.slice(0, 10)}</small></RowButton>
+            <RowButton className="v84r-chlrow" onClick={() => inspect(h.id)}><span>"{cut(h.quote)}"</span><small>{h.created_at.slice(0, 10)}</small></RowButton>
           </li>)}</ul>
         : <p className="why" data-testid="v84-concept-no-highlights">{t('concept.noHighlights')}</p>}
     </section>

@@ -180,7 +180,7 @@ describe('claims', () => {
     expect(quote?.textContent).not.toContain('abcdef12')
   })
 
-  it('lists a claim’s own quote counted as 反例 on the counter side with its reason, so the sides match the counts', async () => {
+  it("lists a claim's own quote counted as 反例 on the counter side with its reason, so the sides match the counts", async () => {
     const own = ev({ id: 'e9', side: 'support', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'negation',
       ref: { source_id: 'c', segment_id: null, quote: '成本沒有降低', independence_key: 'c', source_rev: null, origin: 'essence' } })
     stub([], { claims: [claim({ support: [ev({}), own], counter_count: 1, quote_only_count: 1 }),

@@ -133,7 +133,7 @@ describe('merge on the concept page', () => {
 })
 
 describe('highlights on the concept page', () => {
-  it('lists the concept’s highlights, and a row opens it', async () => {
+  it("lists the concept's highlights, and a row opens it", async () => {
     highlights = [
       { id: 'h1', quote: '先定價再談折扣', created_at: '2026-11-01T00:00:00Z', filing: { concept_ref: 'concept.a', status: null, origin: null } },
       { id: 'h2', quote: '別的', created_at: '2026-11-01T00:00:00Z', filing: { concept_ref: 'b', status: null, origin: null } },

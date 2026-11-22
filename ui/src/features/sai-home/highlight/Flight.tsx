@@ -50,7 +50,7 @@ export function Flight({ f, onDone }: { f: FlightState; onDone: () => void }) {
 
   return (
     <div aria-hidden>
-      <div ref={card} className="sn-fly-card" style={{ left: f.from.left, top: f.from.top, width: Math.min(f.from.width, 360) }}>“{trunc(f.quote, 140)}”</div>
+      <div ref={card} className="sn-fly-card" style={{ left: f.from.left, top: f.from.top, width: Math.min(f.from.width, 360) }}>"{trunc(f.quote, 140)}"</div>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} ref={(el) => { if (el) ghosts.current[i] = el }} className={`sn-fly-ghost g${i}`} style={{ left: cx, top: cy }} />
       ))}

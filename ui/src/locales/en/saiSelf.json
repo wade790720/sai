@@ -48,13 +48,13 @@
     "rule": "Each sentence must name the line it is based on. Sai does not keep a sentence that does not."
   },
   "item": {
-    "actions": "Actions for “{{title}}”",
+    "actions": "Actions for \"{{title}}\"",
     "badge": {
       "said": "You said",
       "confirmed": "You confirmed",
       "inferred": "Inferred from a source"
     },
-    "sourceThread": "Source: conversation “{{title}}”",
+    "sourceThread": "Source: conversation \"{{title}}\"",
     "sourceRuns_one": "Source: {{count}} conversation",
     "sourceRuns_other": "Source: {{count}} conversations",
     "sourceManual": "Source: you wrote it",
@@ -213,7 +213,7 @@
   "portrait": {
     "label": "The article Sai writes",
     "reads": "Sai reads your personal context and what you said yourself (not Sai's replies), and writes this article.",
-    "readsWithPage": "Sai reads your personal context, what you said yourself (not Sai's replies) and “As you know yourself”, and writes this article.",
+    "readsWithPage": "Sai reads your personal context, what you said yourself (not Sai's replies) and \"As you know yourself\", and writes this article.",
     "route": "Model: {{route}}.",
     "routeExternal": "Model: {{route}} (external service).",
     "routeNone": "No model is available now.",
@@ -225,8 +225,8 @@
     "failed": "This update did not work.",
     "lastFailed": "The last update failed ({{date}}). The previous version stays.",
     "allDropped": "The last update ({{date}}) had no sentence with a source. The previous version stays.",
-    "empty": "Sai does not know you yet. Write about yourself in “As you know yourself” or add your first personal context, and Sai starts this article.",
-    "toNote": "Write in “As you know yourself”",
+    "empty": "Sai does not know you yet. Write about yourself in \"As you know yourself\" or add your first personal context, and Sai starts this article.",
+    "toNote": "Write in \"As you know yourself\"",
     "loadFailed": "This article could not be read. Try again later.",
     "untitled": "As Sai knows you",
     "updated": "Last updated {{date}}",
@@ -260,7 +260,7 @@
     "cite": {
       "pc": "Personal context: ",
       "msg": "You said on {{date}} ({{title}}): ",
-      "page": "You wrote in “As you know yourself”: "
+      "page": "You wrote in \"As you know yourself\": "
     },
     "basisTitle": "Based on",
     "otherBasis": "Other things Sai knows",

@@ -123,10 +123,10 @@ export function UsedLine({ message }: { message: StreamMessage }) {
                         else openSource(ex ?? { thread_id: c.thread_id!, message_id: c.message_id!, excerpt_id: c.excerpt_id })
                       }}
                     >
-                      “{quote}”
+                      "{quote}"
                     </Link>
                   ) : (
-                    `“${quote}”`
+                    `"${quote}"`
                   )}
                 </li>
                 )
