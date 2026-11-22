@@ -9,7 +9,8 @@ The lexical retriever stays as it is and is the fallback: with no embedding
 provider, no Library grant, a provider the privacy setting does not allow, an
 explicit selection, or a provider failure, `retrieve` returns exactly what the
 lexical retriever returns and sends nothing. A failure is quota_exhausted,
-missing_key, timeout, unreachable (no server at the base_url, or it is starting),
+missing_key, timeout, unreachable (Sai's own server on this computer does not answer,
+or it is starting), host_unreachable (a server on another host does not answer),
 not_installed (Sai's own server cannot run on this computer), or provider_error.
 
 Provider-neutral like the lexical retriever: the embedding provider and the
@@ -60,7 +61,8 @@ log = logging.getLogger(__name__)
 
 
 #: Reasons a person can act on. Other lexical reasons stay off the chat turn and the library status.
-VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable", "not_installed"})
+VISIBLE_FALLBACK = frozenset({"quota_exhausted", "missing_key", "timeout", "unreachable", "host_unreachable",
+                              "not_installed"})
 
 _ERROR_REASON = {
     "QUOTA_EXHAUSTED": "quota_exhausted",
@@ -167,8 +169,11 @@ class HybridRetriever:
 
     def fallback_notice(self) -> Optional[str]:
         """Why turns are on words until hybrid retrieval works again, or None."""
-        if self.service is not None and self.service.missing():
-            return "not_installed"
+        if self.service is not None:
+            if self.service.missing():
+                return "not_installed"
+            if self._fallback_reason == "not_installed":
+                self._fallback_reason = None  # its Python was installed since that turn
         return self._fallback_reason
 
     def status(self, workspace_id: str = DEFAULT_WORKSPACE_ID) -> dict[str, Any]:
@@ -215,6 +220,8 @@ class HybridRetriever:
             if self.service is not None and reason in ("unreachable", "provider_error"):
                 # Nothing answers (its starter exited, or it crashed) or it is still loading: start it if needed.
                 reason = self.service.ensure() or reason
+            elif reason == "unreachable":
+                reason = "host_unreachable"  # a server on another host: no local start or restart of Sai helps
             self._fallback_reason = reason if reason in VISIBLE_FALLBACK else None
             return lexical(reason)
         if isinstance(scored, str):

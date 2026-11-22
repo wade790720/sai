@@ -116,6 +116,7 @@ describe('用語意找資料', () => {
     ['missing_key', '沒有可用的金鑰', '重新啟動 Sai'],
     ['timeout', '超過 10 秒沒有回應', '稍後再問一次'],
     ['unreachable', '檢索服務沒有回應', '重新啟動 Sai'],
+    ['host_unreachable', '另一台主機上的檢索服務沒有回應', '稍後再問一次'],
   ])('while the grant stays on, %s says the search used words, why, and what to do', async (reason, why, action) => {
     const el = await draw([{ ...offer, grant, fallback: reason, index: { rows: 673, pending: 0 } }], [])
     const line = q(el, 'fallback')

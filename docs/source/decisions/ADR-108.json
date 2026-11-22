@@ -49,6 +49,11 @@
       "on": "2026-11-22",
       "by": "SAI-435",
       "change": "point 3: the server is in the repository (sai/retrieval_server.py) and the runtime starts it on a desktop when the engine's host is loopback and a retrieval grant needs it, with the probe, attach and spawn-only-on-refusal rule of ADR-111 for the runtime itself; the server exits with the runtime; the weights download into the Hugging Face cache on the first start and never go in git. A server that does not answer is the fallback reason unreachable, and one that cannot run here is not_installed, shown on the chat turn and the library status like quota_exhausted, missing_key and timeout. Point 5: on a loopback host the consent says the text stays on this computer. Consequences: the stopped-server notice is done; download progress and shipping the server's Python are not. Checked against ADR-087, ADR-104, ADR-110 and ADR-111; replaces nothing else. Owner direction 2026-11-14 (path A): every desktop user gets a local embed and rerank service that Sai starts by itself on 127.0.0.1, with no cloud key and no Owner server."
+    },
+    {
+      "on": "2026-11-22",
+      "by": "SAI-499",
+      "change": "point 3: the fallback reason for a server that does not answer is split by who runs it. A local server (loopback base_url) that does not answer is unreachable, as SAI-435 said. A hosted base_url that does not answer is host_unreachable: no 2.4 GB download and no restart of Sai applies to it, and the desktop starts nothing for it. The runtime also starts the local server again at once when it served and then died, and stop() ends any start in progress. Checked against ADR-087 (the lexical fallback rule is unchanged, only the reason name differs), ADR-104, ADR-110 and ADR-111 (the probe, attach and spawn-only-on-refusal rule is unchanged); replaces nothing."
     }
   ]
 }

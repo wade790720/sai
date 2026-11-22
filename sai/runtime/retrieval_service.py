@@ -35,6 +35,8 @@ DEFAULT_PYTHON = Path(__file__).resolve().parents[2] / ".venv-retrieval" / (
 RESPAWN_SECONDS = 60.0
 #: How long the first index build waits for the server: the first start downloads about 2.4 GB.
 READY_SECONDS = 1800.0
+#: At a start, a server log larger than this is moved to retrieval_server.log.1 (one old log is kept).
+LOG_BYTES = 5_000_000
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +57,8 @@ def server_command(engine: OpenAICompatibleEmbedding, python: Path) -> list[str]
 
 
 def probe(engine: OpenAICompatibleEmbedding) -> str:
-    """free (connection refused), starting (the same models are loading), ours (they answer), or taken."""
+    """free (connection refused), starting (the same models are loading), ours (they answer), slow (no
+    answer within 3 s), or taken."""
     url = httpx.URL(engine.base_url).copy_with(path="/health", query=None)
     try:
         resp = httpx.get(url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False)  # loopback never goes through a proxy; a refused port costs ~2 s on Windows
@@ -63,6 +66,8 @@ def probe(engine: OpenAICompatibleEmbedding) -> str:
         models, state = body.get("models"), body.get("state")
     except (httpx.ConnectError, httpx.ConnectTimeout):
         return "free"
+    except httpx.TimeoutException:
+        return "slow"
     except (httpx.HTTPError, ValueError, AttributeError):
         return "taken"
     if models != {"embed": engine.embedding_model, "rerank": engine.rerank_model}:
@@ -77,20 +82,26 @@ class RetrievalService:
         self.engine = engine
         self.child: Optional[subprocess.Popen] = None
         self._spawned_at: Optional[float] = None
+        self._stopped = False  # set by stop(): a first-build wait still running must not start a new child
         self._lock = threading.Lock()  # two failing turns must not start two servers
 
     def ensure(self) -> Optional[str]:
-        """Start the server when nothing answers at its port. None when it serves, or when something
-        else answers there; unreachable while it starts; not_installed when no Python can run it."""
+        """Start the server when nothing answers at its port. None when it serves, when something
+        else answers there, or after stop(); unreachable while it starts; not_installed when no Python can run it."""
         with self._lock:
+            if self._stopped:
+                return None
             state = probe(self.engine)
+            alive = self.child is not None and self.child.poll() is None
+            if state == "slow":
+                state = "starting" if alive else "taken"  # its own child answers slowly while it loads
             if state == "ours":
                 self._spawned_at = None  # it served: losing it later is no crash loop, so start it again at once
                 return None
             if state == "taken":
                 log.info("retrieval server: something else answers at %s; using it, starting nothing", self.engine.base_url)
                 return None
-            if state == "starting" or (self.child is not None and self.child.poll() is None):
+            if state == "starting" or alive:
                 return "unreachable"
             python = python_path()
             if python is None:
@@ -116,8 +127,14 @@ class RetrievalService:
     def _spawn(self, python: Path) -> Optional[subprocess.Popen]:
         logs = get_data_dir() / "logs"
         logs.mkdir(parents=True, exist_ok=True)
+        path = logs / "retrieval_server.log"
         try:
-            with open(logs / "retrieval_server.log", "ab") as out:
+            if path.stat().st_size > LOG_BYTES:
+                os.replace(path, logs / "retrieval_server.log.1")
+        except OSError:
+            pass  # no log yet, or another process still holds it open: keep appending
+        try:
+            with open(path, "ab") as out:
                 child = subprocess.Popen(
                     [*server_command(self.engine, python), "--parent-pid", str(os.getpid())], stdin=subprocess.DEVNULL,
                     stdout=out, stderr=subprocess.STDOUT,
@@ -129,7 +146,9 @@ class RetrievalService:
         return child
 
     def stop(self) -> None:
-        child = self.child
+        with self._lock:
+            self._stopped = True
+            child = self.child
         if child is None or child.poll() is not None:
             return
         child.terminate()  # the server keeps nothing; on Windows the venv launcher's job takes its child along
@@ -150,5 +169,6 @@ def on_boot(retriever: Any) -> Optional[RetrievalService]:
     """The runtime's service, started in the background only when this SAI_ROOT holds a usable retrieval grant."""
     service = getattr(retriever, "service", None)
     if service is not None and retriever.permit(0) is None:
-        threading.Thread(target=service.ensure, name="retrieval-server", daemon=True).start()
+        # ready, not ensure: once it answers, a crash in its first minute is started again at once.
+        threading.Thread(target=service.ready, name="retrieval-server", daemon=True).start()
     return service
