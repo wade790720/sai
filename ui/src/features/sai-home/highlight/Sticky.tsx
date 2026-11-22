@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   runtimeCreateHighlight,
@@ -14,8 +14,8 @@ import { Link } from '../../../components/Link'
 import { Textarea } from '../../../components/Textarea'
 import { useToast } from '../../../components/Toast'
 import { ConceptPicker } from './ConceptPicker'
-import { useHighlights } from './HighlightStore'
-import { excerptSource, fmtTime, textFragmentUrl, youtubeWatchUrl } from '../video/model'
+import { useHighlightActions, useHighlights } from './HighlightStore'
+import { excerptSource, textFragmentUrl, youtubeWatchUrl } from '../video/model'
 import { filedAs, saveErrorKey } from './model'
 
 const INTENTS: ExcerptIntent[] = ['INSIGHT', 'DISAGREE', 'QUESTION', 'APPLY']
@@ -283,35 +283,46 @@ export function StickyView({ ex, rect, live, onClose }: { ex: Excerpt; rect: DOM
         dismiss()
       }}
     >
-      <SavedHighlight ex={ex} canOpen={offScreen} onClose={dismiss} />
+      <SavedHighlight ex={ex} open={offScreen && <OpenSourceLink ex={ex} onClose={dismiss} />} onClose={dismiss} />
     </div>
   )
 }
 
+/** The open-source link for a highlight whose source still exists: its page or video outside, or the thread in Sai. */
+export function OpenSourceLink({ ex, onClose }: { ex: Excerpt; onClose: () => void }) {
+  const { t } = useTranslation('saiHighlight')
+  const { openSource } = useHighlightActions()
+  const src = excerptSource(ex)
+  if (ex.source_state === 'SOURCE_DELETED' || !src) return null
+  const external = src.kind === 'web' ? textFragmentUrl(src.url, src.exact) : src.kind === 'video' ? youtubeWatchUrl(src.videoId, src.t) : null
+  return external
+    ? <Link href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</Link>
+    : <Link onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</Link>
+}
+
 /**
  * The parts of a saved highlight. The floating note and the Knowledge side panel
- * draw the same parts, so both read the same; the panel adds the source and,
- * for a web highlight, the words around the quote.
+ * draw the same parts, so both read the same. `quote` replaces the plain quote,
+ * `children` go after the note and `open` sits beside the delete button.
  */
-export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Excerpt; panel?: boolean; canOpen: boolean; onClose: () => void }) {
+export function SavedHighlight({ ex, quote = ex.quote, open, onClose, children }: {
+  ex: Excerpt
+  quote?: ReactNode
+  open?: ReactNode
+  onClose: () => void
+  children?: ReactNode
+}) {
   const { t, i18n } = useTranslation('saiHighlight')
-  const { items, patch, remove, inspect, openSource } = useHighlights()
+  const { items, patch, remove, inspect } = useHighlights()
   const [note, setNote] = useState(ex.note)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
-  const deleted = ex.source_state === 'SOURCE_DELETED'
-  const src = excerptSource(ex)
-  const web = ex.anchor.kind === 'web' ? ex.anchor : null
   const links = ex.links.filter((l) => l.status !== 'REJECTED')
   const run = async (fn: () => Promise<boolean>) => {
     setBusy(true)
     await fn()
     setBusy(false)
   }
-  const external = src?.kind === 'web' ? textFragmentUrl(src.url, src.exact) : src?.kind === 'video' ? youtubeWatchUrl(src.videoId, src.t) : null
-  const open = canOpen && !deleted && src && (external
-    ? <Link href={external} target="_blank" rel="noopener noreferrer">{t('inspector.openSource')} ↗</Link>
-    : <Link onClick={() => { onClose(); openSource(ex) }}>{t('inspector.openSource')}</Link>)
 
   return (
     <>
@@ -321,11 +332,7 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
         <em>{new Date(ex.created_at).toLocaleDateString(i18n.language)}</em>
         <IconButton label={t('inspector.close')} className="s-x s-close" onClick={onClose}>×</IconButton>
       </div>
-      <blockquote>
-        {panel && web?.prefix && <span className="s-ctx">…{web.prefix} </span>}
-        {ex.quote}
-        {panel && web?.suffix && <span className="s-ctx"> {web.suffix}…</span>}
-      </blockquote>
+      <blockquote>{quote}</blockquote>
       <div className="s-kind">
         <span className={`chip i-${ex.intent.toLowerCase()}`}>{t(`intent.${ex.intent}`)}</span>
         <span className="s-maps">{t('editor.becomes', { maps: t(`maps.${ex.intent}`) })}</span>
@@ -341,18 +348,7 @@ export function SavedHighlight({ ex, panel = false, canOpen, onClose }: { ex: Ex
         </div>
       )}
 
-      {panel && (
-        <div className="s-sec">
-          <span>{t('inspector.source')}</span>
-          <p>
-            {deleted ? t('inspector.sourceDeleted')
-              : src?.kind === 'video' ? t('inspector.inVideo', { time: fmtTime(src.t) })
-                : src?.kind === 'web' ? t('inspector.onSite', { domain: src.domain || src.url })
-                  : t(ex.quote_origin === 'SAI_REPLY' ? 'inspector.fromSai' : 'inspector.fromYou')}
-          </p>
-          {web?.title && <p className="s-title">{web.title}</p>}
-        </div>
-      )}
+      {children}
 
       <div className="s-file">
         <span>{t('filing.label')}</span>
