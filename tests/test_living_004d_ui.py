@@ -1,4 +1,4 @@
-"""LIVING-004D — static UI checks: bilingual copy for every new code, the
+"""LIVING-004D, static UI checks: bilingual copy for every new code, the
 evidence view's accessibility contract, and a preview that can never save."""
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def test_preview_never_writes_through_governance_routes_and_keeps_wording_out_of
 
 def test_blocked_queries_are_not_reported_as_no_search(tmp_path) -> None:
     """Found in the 004D smoke: a consented run whose every query was blocked said 'Sai
-    does not search the web' — stale since 004C and not what happened."""
+    does not search the web', stale since 004C and not what happened."""
     from tests.test_living_004c_search import FakeBrave, Scripted, _core, _go, _plan, _run
 
     # An address is still a hard refusal. A USER_ORIGIN whose only fault is

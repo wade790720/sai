@@ -1,9 +1,9 @@
-"""WORLD-001D — Personal World UX & Governance (backend).
+"""WORLD-001D: Personal World UX & Governance (backend).
 
 Human-only governance: confirm/reject/rename/attach/detach. Every action
 preserves id, preserves audit history, and never mutates Knowledge
 authority/verification (KNOWLEDGE-TRUST-001). No model-triggered governance
-anywhere in this file — every action here is a direct, explicit human call.
+anywhere in this file. Every action here is a direct, explicit human call.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def test_confirm_inferred_self_preserves_id_and_provenance() -> None:
     assert confirmed.provenance == item.provenance
     assert confirmed.origin == item.origin == PersonalContextOrigin.INFERRED.value
 
-    # idempotent — confirming twice is a no-op, not an error
+    # idempotent, confirming twice is a no-op, not an error
     again = store.confirm(item.id)
     assert again.lifecycle == "CONFIRMED"
 
@@ -136,7 +136,7 @@ def test_rename_collision_refused_not_silently_merged() -> None:
 
 
 def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
-    """WORLD-001E — REQUIRED rename/alias regression.
+    """WORLD-001E, REQUIRED rename/alias regression.
 
     A later signal arriving under a domain's pre-rename label must reinforce
     the renamed candidate, not silently form a second, duplicate one.
@@ -219,7 +219,7 @@ def test_manual_detach_hides_active_but_preserves_audit() -> None:
 
 def test_reattach_after_detach_revives_placement() -> None:
     """Not in the ticket's numbered list but directly implied by 'add target
-    Domain, optionally detach old Domain' — re-attaching a previously
+    Domain, optionally detach old Domain', re-attaching a previously
     detached pair must work, and automatic formation must never silently
     revive it on the human's behalf."""
     domains = DomainCandidateStore(persist=False)
@@ -293,7 +293,7 @@ def test_cross_workspace_governance_isolation() -> None:
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain_a = domains.form_or_reinforce(workspace_id="workspace.a", label="Design", observation=obs)
 
-    # confirming by id alone does not check workspace at the store level —
+    # confirming by id alone does not check workspace at the store level,
     # verify the GRAPH (the actual read surface) never leaks it cross-workspace,
     # which is the real isolation guarantee a server handler must preserve.
     domains.confirm(domain_a.id)

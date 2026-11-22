@@ -1,4 +1,4 @@
-"""LIVING-004B — Bounded Research Run: planning + user-directed acquisition.
+"""LIVING-004B, Bounded Research Run: planning + user-directed acquisition.
 
 No search, no network: a scripted router answers the research stages
 (plan / ledger / answer) and a fake fetcher serves the user's links through

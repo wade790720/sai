@@ -1,4 +1,4 @@
-"""AUDIT-CORR-001-B — the two remaining Reliability Freeze blockers.
+"""AUDIT-CORR-001-B: the two remaining Reliability Freeze blockers.
 
 F04: a failed durable write must never be visible as current canonical state,
      in ANY of the canonical stores (Personal Context was still ghosting).
@@ -28,7 +28,7 @@ from sai.runtime.proposal import AdjustmentProposal, ProposalStore
 from sai.runtime.review import SelfReviewRecord, SelfReviewStore
 
 # =====================================================================
-# F04 — persistence truth across every canonical store
+# F04, persistence truth across every canonical store
 # =====================================================================
 
 
@@ -191,7 +191,7 @@ def test_f04_failed_persist_leaves_no_ghost_in_any_canonical_store(
     """Contract: a write that failed to persist is not current state.
 
     Personal Context was still mutating RAM before the durable append, and
-    even documented keeping the record visible "for this session" — which is
+    even documented keeping the record visible "for this session", which is
     precisely the two-truths defect: readable now, gone after restart.
     """
     directory = tmp_path / store_name
@@ -221,7 +221,7 @@ def test_f04_successful_persist_is_still_visible_and_survives_reload(tmp_path: P
 
 
 # =====================================================================
-# F09 — local_only with nothing eligible
+# F09, local_only with nothing eligible
 # =====================================================================
 
 
@@ -274,7 +274,7 @@ def test_f09_local_only_with_no_eligible_provider_returns_normalized_failure() -
 
 def test_f09_local_only_never_calls_cloud_and_mock_is_opt_in() -> None:
     """local_only never reaches cloud. MODEL-CHAIN-002: mock is not an automatic
-    answer when local is down — pin provider=mock (or prefer_mock) to use it."""
+    answer when local is down, pin provider=mock (or prefer_mock) to use it."""
     router = ModelRouter()
     called = _spy_on_every_provider(router)
     response = router.generate_request(

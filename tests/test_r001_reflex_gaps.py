@@ -1,4 +1,4 @@
-"""R-001 — the three runtime gaps the offline Reflex benchmark found.
+"""R-001: the three runtime gaps the offline Reflex benchmark found.
 
 1. PermissionLayer.check read only the level, never the action text, so it
    could not BLOCK `rm -rf /` (EXECUTE → ask) or a checkout (RG-036, critical).

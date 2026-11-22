@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-002.1 — Calm Provider UX contracts.
+"""RUNTIME-SETTINGS-002.1: Calm Provider UX contracts.
 
 UI-only refinement. Backend RUNTIME-SETTINGS-002 tests must still pass.
 These assertions pin the calm surface: no env names / native codes on the

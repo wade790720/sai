@@ -1,4 +1,4 @@
-"""SAI-V4-PRODUCTION-M5 (ADR-067): capture surface — pairing, capture token,
+"""SAI-V4-PRODUCTION-M5 (ADR-067): capture surface: pairing, capture token,
 video/web Excerpt anchors. Transcript capture was removed; old transcript files stay on disk unread."""
 
 from __future__ import annotations

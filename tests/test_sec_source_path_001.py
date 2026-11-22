@@ -1,8 +1,8 @@
-"""SEC-SOURCE-PATH-001 — no local filesystem path leaves the runtime as a URL.
+"""SEC-SOURCE-PATH-001: no local filesystem path leaves the runtime as a URL.
 
 Internal provenance keeps the exact path (Source.uri, stored messages); what
 goes out over HTTP carries a safe name, an opaque ref, the authority, real
-PDF pages — and `url` only for a genuine http(s) link.
+PDF pages, and `url` only for a genuine http(s) link.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def _ingest(core, tmp_path: Path) -> Path:
 
 
 def _serve_isolated(tmp_path: Path):
-    """A real loopback server whose Knowledge AND attachments live in tmp —
+    """A real loopback server whose Knowledge AND attachments live in tmp,
     the shared _serve() points Knowledge at the real workspace directory."""
     import threading
     from http.server import ThreadingHTTPServer

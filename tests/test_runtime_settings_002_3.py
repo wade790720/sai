@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-002.3 — Runtime process vs connection clarity.
+"""RUNTIME-SETTINGS-002.3: Runtime process vs connection clarity.
 
 No paid calls. Pins human labels and that provider health stays separate
 from browser→runtime connection semantics.
@@ -44,7 +44,7 @@ def test_settings_shows_split_runtime_block():
 
 def test_restart_does_not_fake_connected():
     ctrl = _read(SETTINGS / "RuntimeControl.tsx")
-    # Restart marks reconnecting, then probes — never sets CONNECTED directly.
+    # Restart marks reconnecting, then probes, never sets CONNECTED directly.
     assert "beginReconnect()" in ctrl
     assert 'setHealth(data.ok ? \'up\'' not in ctrl
     assert "checkConnection" in ctrl

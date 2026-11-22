@@ -230,7 +230,7 @@ class ModelRouter:
         `providers.<name>.model_chain` in config/models.yaml, keyed by Capability
         value. A capability with no chain of its own uses that provider's GENERAL
         chain (primary still first). GENERAL missing too is `[model]`. A capability
-        that HAS a chain, even one model. Is never overridden by GENERAL
+        that HAS a chain, even one model, is never overridden by GENERAL
         (MODEL-CHAIN-002 / GRANT-CHAIN N3). The provider's current model
         (Settings > environment > config) leads the GENERAL chain (and a GENERAL
         fallback); a model chosen in Settings or the environment also moves to

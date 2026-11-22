@@ -1,4 +1,4 @@
-"""REALUSE-CORR-003 — lexical selection has to work in Chinese.
+"""REALUSE-CORR-003: lexical selection has to work in Chinese.
 
 Found while rehearsing the first real Knowledge import. Importing a Chinese
 note succeeded, activating it succeeded, and then asking Sai about it
@@ -13,7 +13,7 @@ Chinese is written without spaces, so a whole sentence becomes ONE token:
     overlap  none                ->  score 0
 
 The only Chinese query that could ever match was a verbatim run of four or
-more characters from the document — which requires already knowing what is in
+more characters from the document, which requires already knowing what is in
 there, and that is exactly the problem Knowledge exists to solve.
 
 Three selectors carried their own copy of the same tokenizer, so Knowledge,
@@ -175,7 +175,7 @@ def test_g_tokenizer_behaviour() -> None:
     assert fold_script("投資") in tokenize("我的投資原則")
     assert fold_script("原則") in tokenize("我的投資原則")
     assert tokenize("我的投資原則") == tokenize("我的投资原则")
-    # Latin is untouched — whole words, lowercased.
+    # Latin is untouched, whole words, lowercased.
     assert tokenize("Cash Flow first") == {"cash", "flow", "first"}
     # Mixed scripts keep both halves usable.
     mixed = tokenize("投資 ROI 分析")

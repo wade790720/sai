@@ -1,9 +1,9 @@
-"""RUNTIME-CHAT-001.2 — citation scope is the assistant message / current turn.
+"""RUNTIME-CHAT-001.2: citation scope is the assistant message / current turn.
 
 Root cause found in the audit: earlier answers went back into the prompt with
 their display markers ("ASSISTANT: …[1]"), the model copied "[1]", and the
 finalizer accepted a bare [n] by binding it to whatever THIS turn's source n
-was — a stale marker silently became a citation of a different source (or
+was. A stale marker silently became a citation of a different source (or
 stayed as literal text when the turn had none). Now only this turn's [S#] ids
 can cite; bare [n] from the model is removed; history is shown without
 markers and with a note that those sources are not available now.
@@ -89,7 +89,7 @@ def test_1_8_12_follow_up_without_source_has_no_valid_citation(tmp_path, monkeyp
 
 
 def test_stale_marker_never_binds_to_a_different_current_source(tmp_path, monkeypatch):
-    # the real hazard: turn 2 HAS a source 1 — a copied [1] used to cite it
+    # the real hazard: turn 2 HAS a source 1, a copied [1] used to cite it
     t = Turns(tmp_path, monkeypatch)
     a = up(t.core.attachments, b"Alpha notes: the launch is in March.", "alpha.txt")
     b = up(t.core.attachments, b"Beta notes: the budget is small.", "beta.txt")

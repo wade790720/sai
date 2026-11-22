@@ -1,7 +1,7 @@
-"""Track A — Correctness Foundation regression tests.
+"""Track A: Correctness Foundation regression tests.
 
 One file, one test (or two) per item A1–A10 and B1–B2. Isolated temp stores,
-FakeRouter — no real data touched, no paid call (tests/conftest.py sandbox).
+FakeRouter, no real data touched, no paid call (tests/conftest.py sandbox).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
 from tests.test_runtime_durability_001 import core_at, counts, http
-from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # noqa: F401 — fixtures
+from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # noqa: F401. Fixtures
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
@@ -379,7 +379,7 @@ def test_a8_assistant_persist_failure_raises_and_annotates_integrity(tmp_path: P
     core.conversations.append_message = core.conversations.__class__.append_message.__get__(core.conversations)  # type: ignore[method-assign]
     resp, thread = core.chat(SaiRequest(input=TURN_TEXT), client_turn_id="ctid_0002-bbbb")
     assert resp.metadata["turn"]["replayed"] is False
-    assert counts(core, thread["id"]) == (1, 1)  # one user message, one answer — resumed, not re-appended
+    assert counts(core, thread["id"]) == (1, 1)  # one user message, one answer, resumed, not re-appended
 
 
 def test_a8_integrity_annotation_keeps_counts_and_survives_reload(tmp_path: Path) -> None:
@@ -423,7 +423,7 @@ def test_a9_learning_persistence_failure_marks_outcome_pending(tmp_path: Path, m
     assert result["outcome"]["metadata"]["learning_pending"] is True
     stored = core.get_outcome(response.run_id)
     assert stored["id"] == result["outcome"]["id"] and stored["metadata"]["learning_pending"] is True
-    assert core.outcomes.count() == 1  # same id, a new row — not a second outcome
+    assert core.outcomes.count() == 1  # same id, a new row, not a second outcome
 
 
 def test_a9_pending_flag_write_failure_still_returns_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -733,7 +733,7 @@ def test_b1_launder_common_word_content_is_not_verbatim_and_title_is_derived() -
 
 def test_b1_launder_quotation_limitation_is_visible_in_quote_span() -> None:
     # case 3: substring matching cannot tell "my boss says he hates designers" from the person's own
-    # view. The short content fails the length rule; the long one IS admitted DECLARED — and the
+    # view. The short content fails the length rule; the long one IS admitted DECLARED, and the
     # exact span is recorded so a reviewer (the Owner's decision, not this code's) can see the quote.
     text = "我老闆說他討厭設計師，但我不同意"
     _o, short = _route_items([_stmt("討厭設計師", "討厭設計師")], text)

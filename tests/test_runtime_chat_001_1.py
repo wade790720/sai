@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-001.1 — Citation alignment & natural zh-TW prose style."""
+"""RUNTIME-CHAT-001.1: Citation alignment & natural zh-TW prose style."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def test_zh_tw_style_discourages_habitual_em_dash() -> None:
 
 
 def test_no_global_em_dash_rewriting_of_quotes() -> None:
-    """Style is prompt-only — never rewrite user/source quotations in post-process."""
+    """Style is prompt-only, never rewrite user/source quotations in post-process."""
     quoted = (
         "來源說：「這不是失敗——而是神經系統在如實回報。」"
         "我的整理：這不是失敗，而是如實回報。[S1]"

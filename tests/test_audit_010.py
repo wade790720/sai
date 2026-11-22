@@ -1,4 +1,4 @@
-"""AUDIT-010 — an unknown provider name must not be answered by mock, and
+"""AUDIT-010: an unknown provider name must not be answered by mock, and
 growth locks stay on a fixed stripe table.
 
 Item 3 (delete /v1/runtime/shutdown) is not in these tests: the route is what

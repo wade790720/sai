@@ -1,4 +1,4 @@
-"""OQ-034.3 — Segment Evidence Boundary.
+"""OQ-034.3: Segment Evidence Boundary.
 
 An alias hit may discover a Source; it does not make every segment of that
 Source support the question, the answer, or new Knowledge. A segment that is
@@ -33,7 +33,7 @@ SEGMENTS = [
     "The guest Wi-Fi password rotates weekly.",  # unrelated
 ]
 ALIAS_ONLY = "蒼鷺調查的重點是什麼"  # zh: shares no word with the English text
-# Own words of segment 0 only — none of the Source title's words, so the
+# Own words of segment 0 only, none of the Source title's words, so the
 # Source-title hit (a separate, older path, see OQ-034) stays out of the probe.
 WITH_OWN_MATCH = "蒼鷺調查 colonies north ridge"
 LEXICAL = "colonies north ridge"

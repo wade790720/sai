@@ -3196,7 +3196,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     metadata={k: v for k, v in (data.get("metadata") or {}).items() if k not in _CONFIRMATION_KEYS},
                 )
             except PersistenceError as exc:
-                # Durable write actually failed. Must not report 200/201 as
+                # Durable write actually failed, must not report 200/201 as
                 # if it succeeded (FOUNDATION-CORR-001 §11).
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return

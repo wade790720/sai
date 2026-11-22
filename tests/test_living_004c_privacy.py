@@ -1,4 +1,4 @@
-"""LIVING-004C — final privacy gate before any live Brave call.
+"""LIVING-004C: final privacy gate before any live Brave call.
 
 A recording provider sits INSIDE the real ModelRouter, so assertions are on the
 exact ModelRequest a provider would put on the wire; a sentinel httpx transport
@@ -231,7 +231,7 @@ def test_user_origin_must_actually_be_the_persons_words() -> None:
 
 
 def test_translated_private_term_is_refused_by_the_grounding_check(tmp_path: Path, monkeypatch) -> None:
-    # the private store holds only 高雄馬拉松; the planner "translates" it — lexical checks cannot see that
+    # the private store holds only 高雄馬拉松; the planner "translates" it. Lexical checks cannot see that
     queries = [{"query": "Kaohsiung marathon", "origin": "NORMALIZED"},
                {"query": "Japanese encephalitis transmission", "origin": "NORMALIZED"}]
     core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["REJECT", "ALLOW"])

@@ -1,4 +1,4 @@
-"""K-003A — Knowledge source intake & staging pipeline tests."""
+"""K-003A: Knowledge source intake & staging pipeline tests."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""LIVING-004C — Tavily as the search provider (ADR-055), MOCK transport only.
+"""LIVING-004C: Tavily as the search provider (ADR-055), MOCK transport only.
 
 TavilySearchAdapter reuses every 004C control: Query Gateway, privacy gate,
 per-run consent, SafeFetcher-only citations, transient results. Budget is in

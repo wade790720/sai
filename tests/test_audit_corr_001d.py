@@ -1,4 +1,4 @@
-"""AUDIT-CORR-001-D — the three blockers from the final reliability gate.
+"""AUDIT-CORR-001-D: the three blockers from the final reliability gate.
 
 F01 (frontend half): a late response must not be applied after the user
      starts a new conversation. threadId alone cannot express this, because
@@ -9,7 +9,7 @@ F15: a REPEAT activation publishes two live files with two independent
      replaces, so a failure between them leaves old bundle + new segments.
 
 Everything here runs against temp directories, an isolated workspace root and
-fake providers — nothing may touch real Sai user data or call a paid provider.
+fake providers, nothing may touch real Sai user data or call a paid provider.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from sai.models.schema import CONFIGURATION_ERRORS, ModelRequest, ModelResponse
 from sai.paths import get_sai_root
 
 # =====================================================================
-# F09 — privacy-allowed but unavailable
+# F09, privacy-allowed but unavailable
 # =====================================================================
 
 CLOUD = {"anthropic", "openai", "kimi", "groq", "qwen", "cloud_openai_compatible"}
@@ -155,7 +155,7 @@ def test_f09_allowlist_naming_an_unknown_provider_still_fails_cleanly() -> None:
 
 
 # =====================================================================
-# F15 — repeat activation must be all-or-nothing
+# F15. Repeat activation must be all-or-nothing
 # =====================================================================
 
 SCOPE = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id="workspace.activation")
@@ -231,7 +231,7 @@ def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path:
 
     Counterexample: publication was two independent replace() calls. With the
     segments replaced and the bundle replace failing, live Knowledge became
-    old bundle metadata + NEW segments — a state that was never activated.
+    old bundle metadata + NEW segments. A state that was never activated.
     """
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -299,7 +299,7 @@ def test_f15_successful_repeat_activation_replaces_both(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# F01 — frontend conversation ownership
+# F01, frontend conversation ownership
 # =====================================================================
 
 _UI = get_sai_root() / "ui"
@@ -376,7 +376,7 @@ console.log('ok');
 
 def test_f01_ui_conversation_ownership_guard(tmp_path: Path) -> None:
     """Contract: a response may only update the visible conversation when it
-    still owns it — same request, same conversation generation, same thread.
+    still owns it, same request, same conversation generation, same thread.
 
     Counterexample: the guard compared requestSeq and threadId only. Sending
     the first message from a blank conversation captures threadId = null; the
@@ -421,7 +421,7 @@ def test_f01_ui_send_handler_uses_the_ownership_guard() -> None:
     # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
     source = (home / "useConversation.ts").read_text(encoding="utf-8")
 
-    # dispositionFor is still the predicate — it is now reached through the
+    # dispositionFor is still the predicate. It is now reached through the
     # lifecycle object rather than called inline.
     lifecycle = (_UI / "src" / "features" / "home" / "conversationOwnership.ts").read_text(
         encoding="utf-8")
@@ -433,7 +433,7 @@ def test_f01_ui_send_handler_uses_the_ownership_guard() -> None:
     assert "ConversationLifecycle" in source, "SaiHome must use the shared ownership object"
 
     # No hand-rolled ownership state alongside it, and no effect-based
-    # mirroring — effect timing is what made the original guard unreliable.
+    # mirroring. Effect timing is what made the original guard unreliable.
     for legacy in ("requestSeqRef", "conversationEpochRef", "activeThreadRef"):
         assert legacy not in source, f"{legacy} duplicates state the lifecycle owns"
     assert "activeThreadRef.current = threadId" not in source

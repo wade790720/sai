@@ -1,4 +1,4 @@
-"""LIVING-004D — claim-level cross-source evidence assessment (fixtures A–I).
+"""LIVING-004D: claim-level cross-source evidence assessment (fixtures A–I).
 
 The ledger keeps four operations apart: a quote exists in an acquired source
 (check_support) · the model says how it relates (MODEL_DERIVED) · sources are

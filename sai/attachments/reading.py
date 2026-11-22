@@ -323,8 +323,8 @@ def repoint_page_citations(
     Deterministic and conservative: only when the claim's figures (numbers of
     2+ characters) are NOT in the cited page's shown text, and ARE in exactly
     one other shown page of the same file, is the marker moved to that page.
-    Anything ambiguous, no figures, several candidate pages, figures nowhere.
-    Is left as the model wrote it. Runs on the raw answer, before
+    Anything ambiguous, no figures, several candidate pages, figures nowhere,
+    is left as the model wrote it. Runs on the raw answer, before
     finalize_citations, on both [S#] and bare [n] markers."""
     from sai.cognition.grounding import figures
 

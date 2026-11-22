@@ -1,11 +1,11 @@
-"""WORLD-001A — Personal World Data Model & Semantic Boundaries.
+"""WORLD-001A: Personal World Data Model & Semantic Boundaries.
 
 SELF != KNOWLEDGE != DOMAIN_SIGNAL != TRANSIENT. Being stored does not make a
 Self item externally verified; a Domain Signal is not a Domain; a Sai
 inference about the user must stay marked as one and never silently become
 user fact.
 
-Isolated temp stores, FakeRouter (reused from test_living_003 — it just
+Isolated temp stores, FakeRouter (reused from test_living_003. It just
 echoes whatever JSON payload it is given back as the model's text, so the
 same class works for a self_items/domain_signals payload as well as a
 concepts/relations one). No real data touched, no paid call.
@@ -13,7 +13,7 @@ concepts/relations one). No real data touched, no paid call.
 Items 16 (LIVING-003 regressions), 17 (KNOWLEDGE-TRUST-001 regressions) and
 18 (docs validation) from WORLD-001A's test scope are verified by running the
 existing suites (`pytest -q`, unaffected by this file) and
-`scripts/validate_docs.py`, not duplicated here as redundant tests — see the
+`scripts/validate_docs.py`, not duplicated here as redundant tests, see the
 WORLD-001A report, Section E.
 """
 
@@ -117,8 +117,8 @@ def test_explicit_project_becomes_self_item() -> None:
 
 def test_knowledge_path_is_a_separate_pipeline_world_router_never_touches(tmp_path: Path) -> None:
     """PersonalWorldRouter never imports growth_engine/capabilities, and a
-    real GrowthService pass — the "reusable factual principle -> Knowledge"
-    path — works completely unaffected by anything in this file existing."""
+    real GrowthService pass, the "reusable factual principle -> Knowledge"
+    path, works completely unaffected by anything in this file existing."""
     import ast
 
     tree = ast.parse(Path("sai/runtime/world_router.py").read_text(encoding="utf-8"))
@@ -370,7 +370,7 @@ def test_no_sensitive_inference_recorded() -> None:
 
 
 def test_explicit_sensitive_statement_from_user_is_allowed_with_strong_provenance() -> None:
-    """The privacy guard applies only to ASSISTANT_INFERENCE — an explicit
+    """The privacy guard applies only to ASSISTANT_INFERENCE. An explicit
     user statement about themselves is preserved with EXPLICIT_USER_STATEMENT
     provenance, per the ticket's own carve-out."""
     payload = {

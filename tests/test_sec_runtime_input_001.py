@@ -1,4 +1,4 @@
-"""SEC-RUNTIME-INPUT-001 — bounded HTTP request input, against a real loopback
+"""SEC-RUNTIME-INPUT-001: bounded HTTP request input, against a real loopback
 server. Raw sockets, because the cases that matter (a lying Content-Length,
 a body that never finishes) are exactly what a well-behaved client library
 refuses to send."""
@@ -145,7 +145,7 @@ def test_8_9_chat_input_contract(server) -> None:
     assert len(core.list_threads(include_empty=True)) == before  # refused: nothing stored
 
 
-# 11 + 12. origin and simple-content-type protection run first — before any size or body work
+# 11 + 12. origin and simple-content-type protection run first, before any size or body work
 def test_11_12_origin_and_simple_types_still_refused_first(server) -> None:
     _, _, port = server
     status, payload, elapsed = send(port, post("/v1/chat", length=10_000_000_000, origin="https://evil.example"))

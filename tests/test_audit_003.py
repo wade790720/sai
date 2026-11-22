@@ -1,4 +1,4 @@
-"""AUDIT-003 — a failed write must not become a delete.
+"""AUDIT-003: a failed write must not become a delete.
 
 Two regressions from the 2026-10-30 audit (findings 4 and 5). Each test
 fails on the pre-fix code for the reason the ticket names. Temp directories

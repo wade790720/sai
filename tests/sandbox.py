@@ -5,14 +5,14 @@ Three layers, installed for the whole pytest session by tests/conftest.py:
 1. Per-test data root. Every test runs with SAI_ROOT = a fresh temp root
    (config/ copied in, read-only fixtures copied in, empty data/). Every
    store that derives its path from get_sai_root()/get_data_dir() therefore
-   lands in the test's own tmp dir — no fixture has to override each store.
+   lands in the test's own tmp dir, no fixture has to override each store.
 
 2. Write boundary. The low-level file operations (open for writing, os.open
    with write flags, replace/rename/remove/mkdir/rmdir, pathlib's accessor,
    sqlite3.connect) refuse any target that canonically resolves inside a
-   PROTECTED root: the real data/ directory, .env / .env.local and config/.
+   PROTECTED root: the real data/ directory .env / .env.local and config/.
    Canonical = realpath (symlinks, junctions, "..", relative paths resolved)
-   + normcase, then os.path.commonpath — never a string prefix. The error is
+   + normcase, then os.path.commonpath, never a string prefix. The error is
    a BaseException, so a store's `except Exception` cannot swallow it, and
    every violation is also recorded and fails the test at teardown.
 
@@ -67,7 +67,7 @@ def inside(target: str, root: str) -> bool:
 
 
 def real_roots() -> list[str]:
-    """The person's real data, discovered — not only one hardcoded folder."""
+    """The person's real data, discovered, not only one hardcoded folder."""
     import sai.paths as paths
 
     roots = {REPO, paths.DEFAULT_SAI_ROOT}

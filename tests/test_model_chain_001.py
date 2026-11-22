@@ -1,4 +1,4 @@
-"""MODEL-CHAIN-001 — a capability-ordered model chain inside one provider.
+"""MODEL-CHAIN-001: a capability-ordered model chain inside one provider.
 
 Synthetic providers only: no network, no keys, no paid calls. Numbers in the
 test names are the spec's §8 tests.

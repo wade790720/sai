@@ -1,4 +1,4 @@
-"""RUNTIME-ANSWER-THEN-RELATE-001 — the Librarian (spec §5, §6), through SaiCore.
+"""RUNTIME-ANSWER-THEN-RELATE-001: the Librarian (spec §5, §6), through SaiCore.
 
 A fake provider inside a real ModelRouter; no network, no paid call.
 """

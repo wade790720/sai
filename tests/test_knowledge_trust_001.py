@@ -1,12 +1,12 @@
-"""KNOWLEDGE-TRUST-001 — Epistemic Weighting & Source Authority.
+"""KNOWLEDGE-TRUST-001: Epistemic Weighting & Source Authority.
 
 被儲存 != 正確. 被檢索到 != 高可信. 被確認 != 外部證實. 有 citation != 來源可靠.
 多個 transcript variants != 多個獨立證據. 模型推論 != Evidence.
 
-Retrieval relevance (knowledge_retriever.py, candidate_recall.py — untouched
+Retrieval relevance (knowledge_retriever.py, candidate_recall.py, untouched
 by this ticket) answers "should Sai see this item?". This suite is about the
 separate question this ticket adds: "how strongly may Sai rely on / phrase
-this item?" — derived read-only from existing metadata, never a new scalar
+this item?", derived read-only from existing metadata, never a new scalar
 trust score.
 
 Isolated fakes, same style as test_runtime_chat_001.py. No real data touched.
@@ -90,7 +90,7 @@ def test_workspace_note_labelled_stored_not_established_fact() -> None:
 
 
 # =====================================================================
-# 2. CONFIRMED personal principle — user-adopted, not externally verified
+# 2. CONFIRMED personal principle, user-adopted, not externally verified
 # =====================================================================
 
 
@@ -106,7 +106,7 @@ def test_confirmed_candidate_is_user_adopted_not_verified() -> None:
 
 
 # =====================================================================
-# 3. MODEL_DERIVED YouTube transcript — authority survives end-to-end
+# 3. MODEL_DERIVED YouTube transcript. Authority survives end-to-end
 # =====================================================================
 
 
@@ -134,7 +134,7 @@ def test_model_derived_authority_survives_retrieval_to_citation() -> None:
 
 
 # =====================================================================
-# 4. USER_SUPPLIED transcript/note — not upgraded to factual authority
+# 4. USER_SUPPLIED transcript/note, not upgraded to factual authority
 # =====================================================================
 
 
@@ -148,7 +148,7 @@ def test_user_supplied_stays_unverified() -> None:
 
 
 # =====================================================================
-# 5. PLATFORM_VERIFIED — stronger language only because metadata says so
+# 5. PLATFORM_VERIFIED. Stronger language only because metadata says so
 # =====================================================================
 
 
@@ -164,7 +164,7 @@ def test_platform_verified_only_when_metadata_says_so() -> None:
 
 
 # =====================================================================
-# 6. ASSISTANT_INFERENCE Candidate — recallable, never evidence, never [S#]
+# 6. ASSISTANT_INFERENCE Candidate, recallable, never evidence, never [S#]
 # =====================================================================
 
 
@@ -208,7 +208,7 @@ def test_conflicting_items_both_kept_not_silently_resolved() -> None:
             "source.yt2": {"transcript_authority": "MODEL_DERIVED"},
         },
     )
-    # Relevance-based retrieval keeps BOTH — authority does not pick a winner.
+    # Relevance-based retrieval keeps BOTH. Authority does not pick a winner.
     assert len(catalog) == 2
     assert "disagree" in EPISTEMIC_CONTRACT.lower()
     assert "silently picking one side" in EPISTEMIC_CONTRACT
@@ -258,7 +258,7 @@ def test_support_count_does_not_inflate_independence_count() -> None:
 
 
 # =====================================================================
-# 10-11. authority UNKNOWN / no metadata at all — safe defaults
+# 10-11. authority UNKNOWN / no metadata at all, safe defaults
 # =====================================================================
 
 
@@ -297,7 +297,7 @@ def test_rejected_candidate_excluded_from_recall(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# 13. retrieval wiring regression — metadata flows without breaking selection
+# 13. retrieval wiring regression, metadata flows without breaking selection
 # =====================================================================
 
 
@@ -344,12 +344,12 @@ def test_epistemic_wiring_does_not_drop_relevant_workspace_items() -> None:
     assert entry["title"] == "幸運的習慣"
     assert entry["authority"] == "USER_SUPPLIED"
     # source_kind=OTHER (a plain workspace note) outranks the generic
-    # USER_SUPPLIED label — still an accurate, not-upgraded description.
+    # USER_SUPPLIED label, still an accurate, not-upgraded description.
     assert entry["source_label"] == "你儲存的筆記"
 
 
 # =====================================================================
-# 14. RUNTIME-CHAT-001 citation regression — no [SOURCE | ...] leakage
+# 14. RUNTIME-CHAT-001 citation regression, no [SOURCE | ...] leakage
 # =====================================================================
 
 

@@ -1,4 +1,4 @@
-"""LIVING-004B.1 — hard research deadline, bilingual copy, trust boundaries.
+"""LIVING-004B.1: hard research deadline, bilingual copy, trust boundaries.
 
 B1  one monotonic deadline covers plan, fetch, repair, ledger AND synthesis;
     nothing starts after it; a call that outlives it is abandoned (not killed)
@@ -167,7 +167,7 @@ def test_slow_model_call_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatc
         assert _terminal_events(core, resp.run_id) == ["research.timed_out"]
     finally:
         router.gate.set()
-    time.sleep(0.3)  # the late plan result arrives — and changes nothing
+    time.sleep(0.3)  # the late plan result arrives, and changes nothing
     [after] = _runs(core)
     assert after["state"] == "TIMED_OUT" and router.stages() == ["plan"] and after["plan"] == run["plan"]
 

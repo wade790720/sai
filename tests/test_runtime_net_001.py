@@ -1,4 +1,4 @@
-"""RUNTIME-NET-001 — loopback transport: HTTP/1.1 keep-alive + EOF lifecycle.
+"""RUNTIME-NET-001, loopback transport: HTTP/1.1 keep-alive + EOF lifecycle.
 
 Evidence (scripts/diag_runtime_net_001.py on this Windows host):
   - HTTP/1.0 / Connection: close servers (Python + Node): ~20–75% WinError 10054
@@ -45,7 +45,7 @@ def test_status_line_is_http11(server) -> None:
 
 
 def test_body_reject_before_read_closes(server) -> None:
-    """Declared oversize is refused before any body byte is read — must close.
+    """Declared oversize is refused before any body byte is read, must close.
 
     Keep-alive with unread body bytes would smuggle the next request.
     """
@@ -133,7 +133,7 @@ def test_client_connection_close_honored(server) -> None:
 
 
 def test_graceful_client_close_after_response(server) -> None:
-    """Client reads the response then closes — server must not busy-loop."""
+    """Client reads the response then closes. Server must not busy-loop."""
     httpd, _, port, _ = server
     before = threading.active_count()
     for _ in range(30):
@@ -173,7 +173,7 @@ def test_abrupt_client_reset_does_not_busy_loop(server) -> None:
 
 
 def test_half_close_after_request_terminates(server) -> None:
-    """Client SHUT_WR after a full request — server answers, then EOF ends the loop."""
+    """Client SHUT_WR after a full request. Server answers, then EOF ends the loop."""
     _, _, port, _ = server
     before = threading.active_count()
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
@@ -223,7 +223,7 @@ def test_idle_timeout_closes_keep_alive(server, monkeypatch) -> None:
 
 
 def test_eof_before_any_request_releases_worker(server) -> None:
-    """Connect then FIN with no bytes — must not pin a thread forever."""
+    """Connect then FIN with no bytes, must not pin a thread forever."""
     _, _, port, _ = server
     before = threading.active_count()
     for _ in range(25):
@@ -388,7 +388,7 @@ def test_unread_body_refusal_does_not_smuggle(server, name, outer_factory) -> No
 
 
 def test_post_unknown_route_reads_body_then_no_second_request(server) -> None:
-    """Unknown POST paths call _read_json first — body is consumed, not smuggled.
+    """Unknown POST paths call _read_json first. Body is consumed, not smuggled.
 
     The pipelined bytes become the JSON body (invalid → 400). Keep-alive is
     allowed only because those bytes were fully read as this request's body.

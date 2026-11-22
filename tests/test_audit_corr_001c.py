@@ -1,4 +1,4 @@
-"""AUDIT-CORR-001-C — F01, the new_thread() seam.
+"""AUDIT-CORR-001-C: F01, the new_thread() seam.
 
 AUDIT-CORR-001 fixed thread ownership for `open_thread()` and its regression
 test (test_audit_corr_001.py::test_f01_late_completion_cannot_contaminate_
@@ -6,8 +6,8 @@ another_thread) covers that seam. It does not cover the OTHER way a user
 leaves a conversation: pressing "+", which is `SaiCore.new_thread()` and
 `POST /v1/conversations`.
 
-That seam stayed broken. new_thread() called `self.session.clear()` — mutating
-whichever session object was bound at the time, i.e. the PREVIOUS thread's —
+That seam stayed broken. new_thread() called `self.session.clear()`, mutating
+whichever session object was bound at the time, i.e. the PREVIOUS thread's,
 and then set active_thread_id to the new thread without registering a session
 for it. The next _sync_session_to_thread(N) early-returned (active_thread_id
 was already N), so self.session still pointed at thread A's session. A request
@@ -17,7 +17,7 @@ conversation's first prompt was assembled from it.
 Both seams must stay covered. These tests are written to FAIL against the
 pre-fix code.
 
-Temp directories, isolated SAI_ROOT and a fake provider only — nothing here
+Temp directories, isolated SAI_ROOT and a fake provider only, nothing here
 may touch real Sai user data or call a paid provider.
 """
 
@@ -75,8 +75,8 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
     def recording(request, **kwargs):
         prompts.append(request.prompt or "")
         response = original(request, **kwargs)
-        # Fire AFTER the provider returns but BEFORE _finalize appends —
-        # that is exactly where the user's "+" press lands.
+        # Fire AFTER the provider returns but BEFORE _finalize appends.
+        # That is exactly where the user's "+" press lands.
         fn = hook.pop("fn", None)
         hook["fn"] = None
         if fn is not None:
@@ -104,7 +104,7 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
         )
         assert core.session is session_n, "the new thread's own session must be the bound one"
 
-        # A's session must survive intact — new_thread may not destroy it.
+        # A's session must survive intact. New_thread may not destroy it.
         session_a = core._sessions.get(thread_a["id"])
         assert session_a is not None and session_a is not session_n
         a_text = " ".join(t.text for t in session_a.recent(limit=50))
@@ -250,7 +250,7 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
     tmp_path: Path,
 ) -> None:
     """The defect is reachable through POST /v1/conversations, so it is
-    verified there too — a helper-only test would not have caught it."""
+    verified there too. A helper-only test would not have caught it."""
     project_root = get_sai_root()
     root = tmp_path / "sai_root"
     root.mkdir()

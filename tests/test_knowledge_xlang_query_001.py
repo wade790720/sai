@@ -1,4 +1,4 @@
-"""KNOWLEDGE-XLANG-QUERY-001 (ADR-071) — search-time query rewrite.
+"""KNOWLEDGE-XLANG-QUERY-001 (ADR-071): search-time query rewrite.
 
 A zh question cannot match an English Source lexically. When the first
 retrieval is empty and the question's script differs from the corpus script,
@@ -39,7 +39,7 @@ XL_SOURCES = {
 }
 QUESTION = "快思慢想這本書在講什麼"
 PERSONAL_QUESTION = "我想知道快思慢想這本書在講什麼"
-SENTINEL = "Zqxsentinel"  # a rewrite term that matches nothing — easy to look for
+SENTINEL = "Zqxsentinel"  # a rewrite term that matches nothing, easy to look for
 REPLY = f"Thinking, Fast and Slow\nKahneman\n{SENTINEL}"
 
 

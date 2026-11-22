@@ -1,4 +1,4 @@
-"""WORLD-001B — Dynamic Domain Formation.
+"""WORLD-001B: Dynamic Domain Formation.
 
 DOMAIN CANDIDATE != GALAXY. FORMED != CONFIRMED. A one-off inferred topic
 mention must not become a durable candidate; a REJECTED candidate must not
@@ -8,7 +8,7 @@ anywhere.
 Isolated temp/in-memory stores. Items 21-23 (LIVING-003 / KNOWLEDGE-TRUST-001
 / WORLD-001A regressions) are proven by the full `pytest -q` run, not
 duplicated here. Item 24 (docs validation) is `scripts/validate_docs.py`,
-run separately — see the WORLD-001B report.
+run separately, see the WORLD-001B report.
 """
 
 from __future__ import annotations
@@ -273,7 +273,7 @@ def test_self_plus_conversation_support_is_eligible() -> None:
 def test_transient_signal_produces_no_domain_candidate() -> None:
     """WORLD-001A's own looks_transient() already stops a debug turn from
     ever reaching PersonalWorldRouter's model call, so no DomainSignal is
-    even recorded — this test proves the (redundant, correct) downstream
+    even recorded, this test proves the (redundant, correct) downstream
     behaviour: an empty domain_signals_written outcome forms nothing."""
     _context, _signals, domains, formation = _service()
     outcome = WorldRouterOutcome(ran=False, no_change_reason="transient turn")
@@ -295,12 +295,12 @@ def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
     domains.reject(candidate.id, reason="not relevant")
 
-    # Same old signal, re-evaluated again — must not resurrect it.
+    # Same old signal, re-evaluated again, must not resurrect it.
     replay = formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_2"))
     assert replay.formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == []
 
-    # Even brand-new distinct evidence for the same exact label is blocked —
+    # Even brand-new distinct evidence for the same exact label is blocked,
     # no safe re-propose seam exists in v0.1 (ticket's own instruction).
     third = formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_3"))
     assert third.formed == []
@@ -366,7 +366,7 @@ def test_formation_rerun_is_idempotent() -> None:
     formation.evaluate_turn(turn2)
     candidate_after_first_pass = domains.list_active(workspace_id=WORKSPACE)[0]
 
-    # Re-run the exact same evaluation again — no new observations exist.
+    # Re-run the exact same evaluation again, no new observations exist.
     formation.evaluate_turn(turn1)
     formation.evaluate_turn(turn2)
     active = domains.list_active(workspace_id=WORKSPACE)
@@ -398,7 +398,7 @@ def test_source_growth_failure_leaves_domain_formation_untouched() -> None:
 def test_domain_formation_failure_does_not_fail_chat() -> None:
     """DomainFormationService.evaluate_turn's own try/except (same discipline
     as GrowthService.run() / PersonalWorldRouter.route()) is what makes this
-    safe — SaiCore.chat() does not wrap the call a second time, matching how
+    safe, SaiCore.chat() does not wrap the call a second time, matching how
     neither of those two callers are double-wrapped either. A broken
     domain_candidates store proves the REAL evaluate_turn contains the
     failure rather than merely asserting a test double that bypasses it."""

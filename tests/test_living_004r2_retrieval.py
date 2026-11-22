@@ -76,7 +76,7 @@ def test_a3_meaningful_terms_still_match(tmp_path: Path, query: str, expected: s
 
 
 def test_a4_zh_query_finds_english_source_through_a_human_alias(tmp_path: Path) -> None:
-    """Old: [] — the alias store was not read by retrieval."""
+    """Old: []. The alias store was not read by retrieval."""
     r = _retriever(tmp_path, aliases=_aliases(("source.heron", "蒼鷺調查")))
     # The Concept matched before (its own alias 蒼鷺田野調查); the Source is new.
     assert _keys(r, "蒼鷺調查的重點是什麼") == {"source.heron", "concept.heron_field_research"}
@@ -149,7 +149,7 @@ def test_a12_default_retriever_reads_aliases_of_the_default_knowledge_root() -> 
 
 
 def test_a12b_in_memory_or_custom_root_knowledge_reads_no_alias_file(tmp_path: Path) -> None:
-    """F1: the alias store follows the knowledge store's persist/root — an in-memory
+    """F1: the alias store follows the knowledge store's persist/root, an in-memory
     store (SaiCore's default persist_knowledge=False) or another root never reads
     the SAI_ROOT alias file."""
     _sandbox_alias()
@@ -254,7 +254,7 @@ def test_a16_a_query_of_only_function_tokens_matches_nothing(tmp_path: Path, que
 
 
 def test_a17_alias_scope_is_wider_than_title_scope_for_headed_segments(tmp_path: Path) -> None:
-    """Characterization of current behaviour, OQ-034 item (3) — a Chief decision, not a contract.
+    """Characterization of current behaviour, OQ-034 item (3), a Chief decision, not a contract.
     A headed segment is scored against its heading, so a Source-title term does not reach it;
     an alias hit does, and when the alias is the only shared term the scores tie. Authority is
     still unchanged (a13), so this is relevance breadth, not stronger evidence."""

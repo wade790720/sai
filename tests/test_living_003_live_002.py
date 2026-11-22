@@ -1,13 +1,13 @@
-"""LIVING-003-LIVE-002 — Confirmed Knowledge -> live Universe projection.
+"""LIVING-003-LIVE-002: Confirmed Knowledge -> live Universe projection.
 
 Candidate --confirm--> same object, now CONFIRMED. Never a second object.
 
-    lifecycle_of()     PROVISIONAL vs CONFIRMED — display grouping only,
+    lifecycle_of()     PROVISIONAL vs CONFIRMED, display grouping only,
                         `status` stays the one source of truth.
     project_knowledge_nodes()  now excludes REJECTED too (rule 7).
     A stored galaxy_id loads and is not region membership.
 
-Storage and CognitivePlane are unchanged — this is the projection boundary,
+Storage and CognitivePlane are unchanged. This is the projection boundary,
 same as LIVING-003-LIVE-001.
 """
 
@@ -112,7 +112,7 @@ def test_confirm_preserves_the_same_node_id(tmp_path: Path) -> None:
 
 
 def test_confirmed_node_survives_reprojection(tmp_path: Path) -> None:
-    """Real smoke shape: confirm, then read the universe again — same id,
+    """Real smoke shape: confirm, then read the universe again, same id,
     same title, no duplicate, on every subsequent read (a page refresh)."""
     svc = _grown_pair(tmp_path)
     before = next(n for n in svc.list_knowledge_nodes() if n["title"] == "價值閉環")
@@ -127,7 +127,7 @@ def test_confirmed_node_survives_reprojection(tmp_path: Path) -> None:
 
 
 def test_confirmed_node_survives_a_persisted_store_reload(tmp_path: Path) -> None:
-    """Not just the same in-memory object — a fresh store load from the same
+    """Not just the same in-memory object, a fresh store load from the same
     JSONL directory (what an actual runtime restart does) sees it too.
     `service()` points its stores at `tmp_path / "cand"` / `"grow"`, so a
     second call against the same `tmp_path` is exactly that: a reload."""
@@ -234,7 +234,7 @@ def test_inspector_keeps_provenance_status_and_growth_history(tmp_path: Path) ->
     assert after["lifecycle"] == LIFECYCLE_CONFIRMED
     assert after["metadata"]["approved_by"] == "user"
     assert "approved_at" in after["metadata"]
-    # History carried forward — confirming does not erase what came before.
+    # History carried forward, confirming does not erase what came before.
     assert len(after["growth_history"]) == 1
 
 
@@ -284,7 +284,7 @@ def test_lifecycle_of_status_mapping(status: str, expected: str) -> None:
 
 
 def test_project_knowledge_nodes_excludes_rejected_directly() -> None:
-    """The projection function itself, no service involved — REJECTED never
+    """The projection function itself, no service involved. REJECTED never
     becomes a node regardless of caller (rule 7)."""
     rows = [
         {"id": "cand_a", "kind": "CONCEPT", "status": "CANDIDATE", "title": "A", "payload": {}},
@@ -300,7 +300,7 @@ def test_project_knowledge_nodes_excludes_rejected_directly() -> None:
 
 
 def test_no_cognitive_plane_capability_changes() -> None:
-    """This ticket touches projection only — CognitivePlane's verb set is
+    """This ticket touches projection only. CognitivePlane's verb set is
     exactly what LIVING-001 shipped."""
     from sai.cognition.capabilities import CAPABILITIES
 

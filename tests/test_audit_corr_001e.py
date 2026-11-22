@@ -1,4 +1,4 @@
-"""AUDIT-CORR-001-E — F01 frontend send-loop / reasoning-state lifecycle.
+"""AUDIT-CORR-001-E: F01 frontend send-loop / reasoning-state lifecycle.
 
 AUDIT-CORR-001-D added a conversation generation so an abandoned response
 could not be written into a new blank conversation. It then broke the ordinary
@@ -14,7 +14,7 @@ The D tests could not catch this: they exercised dispositionFor() in isolation
 and grepped SaiHome.tsx for structure. Neither runs a request lifecycle.
 
 So the lifecycle itself is now a class that SaiHome holds and routes every
-ownership decision through, and these tests drive THAT class — the same code
+ownership decision through, and these tests drive THAT class. The same code
 the component runs, not a transcription of it. The one thing still asserted
 structurally is that SaiHome really delegates to it.
 
@@ -309,7 +309,7 @@ def _run_harness(tmp_path: Path) -> subprocess.CompletedProcess:
 def test_f01_conversation_lifecycle(tmp_path: Path) -> None:
     """The whole request lifecycle: send, reply, send again, abandon, delete.
 
-    Drives ConversationLifecycle — the object SaiHome itself holds — rather
+    Drives ConversationLifecycle. The object SaiHome itself holds, rather
     than re-implementing the rules, so this cannot pass while the component
     is broken in the way AUDIT-CORR-001-D was.
     """
@@ -335,10 +335,10 @@ def test_f01_sai_home_delegates_the_lifecycle_to_the_tested_object() -> None:
         assert legacy not in source, f"{legacy} duplicates state the lifecycle owns"
 
     # Every path that abandons the visible conversation clears the spinner in
-    # the same handler — this is the defect removeThread had.
+    # the same handler. This is the defect removeThread had.
     for handler in ("startNewThread", "openThread", "removeThread"):
         start = source.index(f"const {handler}")
-        # Up to the next top-level declaration — the dependency arrays are
+        # Up to the next top-level declaration. The dependency arrays are
         # formatted differently per handler, so brace matching is not safe.
         nxt = source.find("\n  const ", start + 1)
         body = source[start: nxt if nxt != -1 else len(source)]

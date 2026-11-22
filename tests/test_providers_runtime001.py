@@ -1,4 +1,4 @@
-"""RUNTIME-001 — provider adapters + router (mocked; no real API keys required)."""
+"""RUNTIME-001: provider adapters + router (mocked; no real API keys required)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""LIVING-001 — Personal Universe and safe cognitive growth.
+"""LIVING-001: Personal Universe and safe cognitive growth.
 
 The question behind every test here is the same one: can Sai grow its own
 knowledge without being able to grow into the machine that runs it.
@@ -58,7 +58,7 @@ def plane(tmp_path: Path) -> CognitivePlane:
 
 
 # =====================================================================
-# 1. Personal Universe — creation and default resolution
+# 1. Personal Universe, creation and default resolution
 # =====================================================================
 
 
@@ -79,7 +79,7 @@ def test_b_universe_id_is_derived_from_workspace_not_stored() -> None:
     on disk gains a correct universe on read, with no migration."""
     assert universe_id_for_workspace(DEFAULT_WORKSPACE_ID) == DEFAULT_UNIVERSE_ID
     assert universe_id_for_workspace("workspace.skool") == "universe.skool"
-    # Same input, same answer — twice, and for a bare id without the prefix.
+    # Same input, same answer, twice, and for a bare id without the prefix.
     assert universe_id_for_workspace("skool") == "universe.skool"
     with pytest.raises(UniverseError):
         universe_id_for_workspace("")
@@ -175,7 +175,7 @@ def test_j_remote_providers_must_identify_the_item() -> None:
 
 def test_k_two_different_providers_normalize_into_one_contract() -> None:
     """The whole point of the envelope. Two adapters, written here as the
-    three lines they really are, produce the same type — and nothing
+    three lines they really are, produce the same type, and nothing
     provider-shaped reaches Knowledge.
     """
     notion_page = {
@@ -430,7 +430,7 @@ def test_y_status_transitions_are_governed(tmp_path: Path) -> None:
 
 
 def test_z_history_is_append_only(tmp_path: Path) -> None:
-    """A status change must add a line, never edit one — the audit trail is
+    """A status change must add a line, never edit one. The audit trail is
     the only reason to trust the status."""
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
     plane = CognitivePlane(
@@ -559,7 +559,7 @@ def test_ag_recording_nothing_is_still_an_answer(plane: CognitivePlane) -> None:
 
 def test_ah_nothing_new_is_written_to_existing_stores(tmp_path: Path) -> None:
     """The cognitive plane must not have touched Memory, Knowledge bundles or
-    Personal Context — the stores real user data already lives in."""
+    Personal Context. The stores real user data already lives in."""
     plane = CognitivePlane(
         UniverseRef.default(),
         candidates=KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "cognition"),

@@ -1,4 +1,4 @@
-"""LIB-IDEAL-005 — Library cross-language / synonym search (no embeddings)."""
+"""LIB-IDEAL-005: Library cross-language / synonym search (no embeddings)."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def test_chinese_query_rewrite_hits_english_body(tmp_path: Path, monkeypatch: py
         body="Members turn the pile every 3 days and aim for a core temperature of 55 to 65 C.",
     )
     rewriter = _FixedRewriter({"熱堆肥": ["compost", "pile", "turn"]})
-    # Pure Chinese — no English title words — so direct substring cannot hit.
+    # Pure Chinese, no English title words, so direct substring cannot hit.
     found = search_sources(library, q="熱堆肥多久翻一次堆？", rewriter=rewriter)
     assert found.rewritten is True
     assert found.fallback == "query_rewrite"

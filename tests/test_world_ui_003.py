@@ -1,4 +1,4 @@
-"""WORLD-UI-003 — the one backend change behind Home's runtime circuit.
+"""WORLD-UI-003: the one backend change behind Home's runtime circuit.
 
 GET /v1/cognition/jobs?run_id=… returns the (at most one) cognition job
 for a turn, so a replay or a reload can pair a message's run_id with its

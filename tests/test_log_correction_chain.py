@@ -1,4 +1,4 @@
-"""DOCS-STATE-SYNC-001-VALIDATOR-FIX — supersession must clear only proven, declared fixes.
+"""DOCS-STATE-SYNC-001-VALIDATOR-FIX: supersession must clear only proven, declared fixes.
 
 Fixtures are in-memory copies of the tracked log rows; nothing is written.
 """

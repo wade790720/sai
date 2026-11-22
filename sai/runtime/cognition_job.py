@@ -66,7 +66,7 @@ PHASE_WORLD = "world"
 PHASE_DOMAIN_FORMATION = "domain_formation"
 PHASE_ORDER = (PHASE_GROWTH, PHASE_WORLD, PHASE_DOMAIN_FORMATION)
 
-#: Bounded retry. Matches this codebase's general "no infinite retry"
+#: Bounded retry, matches this codebase's general "no infinite retry"
 #: discipline (e.g. ModelRouter's own cooldown/fallback chain).
 MAX_ATTEMPTS = 3
 

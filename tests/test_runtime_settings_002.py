@@ -1,7 +1,7 @@
-"""RUNTIME-SETTINGS-002 — Provider Control Center & Router Health.
+"""RUNTIME-SETTINGS-002: Provider Control Center & Router Health.
 
 No network, no paid calls: every provider talks to an httpx.MockTransport.
-The mandatory regression is the real case from 2026-09-18 — one DashScope key,
+The mandatory regression is the real case from 2026-09-18, one DashScope key,
 `qwen-plus` answering 403 AllocationQuota.FreeTierOnly, `qwen-plus-latest`
 answering 200.
 """

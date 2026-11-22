@@ -1,4 +1,4 @@
-"""SEC-HTTP-CONNECTION-CLOSE-001 — a response that declares `Connection: close`
+"""SEC-HTTP-CONNECTION-CLOSE-001, a response that declares `Connection: close`
 ends the connection: no later pipelined request is parsed or dispatched.
 
 Root cause (before the fix): the stdlib `send_error` (501 unsupported method,

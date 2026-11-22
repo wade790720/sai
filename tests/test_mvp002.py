@@ -1,4 +1,4 @@
-"""MVP-002 — Persistent Personal Context.
+"""MVP-002: Persistent Personal Context.
 
 Restart is simulated the same way MVP-001's tests do: drop the object
 graph, construct a fresh store pointed at the same tmp_path directory.
@@ -72,7 +72,7 @@ def test_supersede_preserves_history(tmp_path: Path):
 
     assert updated.id != original.id
     assert updated.supersedes == original.id
-    # old row is archived, not deleted — still retrievable, still on disk
+    # old row is archived, not deleted, still retrievable, still on disk
     assert store.get(original.id).status == "archived"
     assert store.get(updated.id).status == "active"
 
@@ -172,7 +172,7 @@ def test_unrelated_item_not_always_selected():
 # 12. LANGUAGE / explicit high-priority CONSTRAINT behavior.
 #
 # CORRECTED by FOUNDATION-CORR-001 §4: a plain CONSTRAINT is no longer a
-# blanket always-include (that was bug — see test_foundation_corr001.py for
+# blanket always-include (that was bug, see test_foundation_corr001.py for
 # the full regression). LANGUAGE keeps its guaranteed reserved slot; a
 # CONSTRAINT only survives a zero-overlap query if explicitly marked
 # metadata["global_priority"]=True.
@@ -206,7 +206,7 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
         development_mode=True,
         personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path),
     )
-    # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4) — a plain
+    # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4), a plain
     # CONSTRAINT with no relevance signal and no global_priority flag would
     # correctly NOT be selected, which isn't what this test is checking.
     lang = core.personal_context.create(category="LANGUAGE", title="c", content="x")
@@ -226,7 +226,7 @@ def test_runtime_event_records_ids_not_content(tmp_path: Path):
     store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
     pc = PersonalContextStore(persist=False)
-    # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4) — needed
+    # LANGUAGE always gets its reserved slot (FOUNDATION-CORR-001 §4), needed
     # here so this trace-plumbing test doesn't depend on lexical/global-priority
     # constraint behavior, which is exercised separately.
     pc.create(category="LANGUAGE", title="secret-ish title", content="very private constraint body")
@@ -373,5 +373,5 @@ def test_legacy_row_with_confidence_field_still_loads(tmp_path: Path):
     assert "confidence" not in item.to_safe_dict()
 
 
-# 20. existing MVP-001 / RUNTIME tests remain passing — verified by the full-suite
+# 20. existing MVP-001 / RUNTIME tests remain passing, verified by the full-suite
 # run in the completion report; not re-imported here to avoid coupling.

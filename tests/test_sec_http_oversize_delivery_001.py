@@ -1,8 +1,8 @@
-"""SEC-HTTP-OVERSIZE-DELIVERY-001 — bounded lingering close behind
+"""SEC-HTTP-OVERSIZE-DELIVERY-001: bounded lingering close behind
 `SaiRuntimeHandler.LINGER_ON_REFUSAL` (env SAI_HTTP_LINGERING_CLOSE=1).
 
 Defect: a 413/501 reply is lost over Windows loopback when request bytes are
-still unread at close() — the kernel answers with RST and the client never
+still unread at close(). The kernel answers with RST and the client never
 reads the response. Remedy (flag on): after the closing response,
 read-and-discard from the raw socket until the peer EOFs, `_LINGER_MAX_BYTES`
 or `_LINGER_DEADLINE_S`; only then the stdlib's shutdown(SHUT_WR)+close().

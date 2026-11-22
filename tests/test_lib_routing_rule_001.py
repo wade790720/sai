@@ -1,4 +1,4 @@
-"""LIB-ROUTING-RULE-001 — library uses resolve via routing_rules.library (qwen first).
+"""LIB-ROUTING-RULE-001: library uses resolve via routing_rules.library (qwen first).
 
 Synthetic providers only: no network, no keys, no paid calls.
 Callers: pytest only. No production importer. No data-file schema.

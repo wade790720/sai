@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-002.4 — observed usage rows, and settings files that still hold a quota baseline."""
+"""RUNTIME-SETTINGS-002.4: observed usage rows, and settings files that still hold a quota baseline."""
 
 from __future__ import annotations
 

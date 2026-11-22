@@ -1,4 +1,4 @@
-"""WORLD-001E.2 — Response-First Post-Turn Cognition Pipeline.
+"""WORLD-001E.2: Response-First Post-Turn Cognition Pipeline.
 
 The visible chat answer must return before Knowledge Growth + Personal
 World extraction + Domain formation/placement finish. Those three phases
@@ -6,12 +6,12 @@ become a durable CognitionJob (sai.runtime.cognition_job.py) processed by
 CognitionWorker (sai.runtime.cognition_worker.py) instead of running inline
 inside chat().
 
-Isolated, temp stores, FakeRouter — no real data touched, no paid call. A
+Isolated, temp stores, FakeRouter, no real data touched, no paid call. A
 real lesson from this ticket's own development: SaiCore's domain_candidates/
 domain_placements/cognition_jobs constructor params did not exist before
-this ticket (a real gap — every test relying on isolation for those had no
+this ticket (a real gap. Every test relying on isolation for those had no
 choice but persist=False). Every fixture below passes explicit persist_dir
-overrides for EVERY store touched — SaiCore's own default falls back to the
+overrides for EVERY store touched, SaiCore's own default falls back to the
 REAL project's data/ directories regardless of the persist_* flag's value.
 """
 
@@ -56,7 +56,7 @@ pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 WORKSPACE = "workspace.local-default"
 
 #: looks_transient() (world_router.py) skips anything under 6 chars as a
-#: greeting/ack — every test turn below must be long enough to actually
+#: greeting/ack. Every test turn below must be long enough to actually
 #: reach the router, or world.route() legitimately no-ops and the test
 #: would be asserting nothing.
 TURN_TEXT = "我正在測試這個回應優先的認知管線"

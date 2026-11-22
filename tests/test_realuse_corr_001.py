@@ -1,4 +1,4 @@
-"""REALUSE-CORR-001 — response integrity, Sai identity, source honesty.
+"""REALUSE-CORR-001: response integrity, Sai identity, source honesty.
 
 Three defects found by actually using Sai, not by auditing it:
 
@@ -10,7 +10,7 @@ A. A long structured answer stopped mid-item and was presented as if it had
 B. Sai referred to itself in the third person ("這違反 Sai 的基本承諾"),
    which reads as some other model talking *about* Sai.
 
-C. Sai produced precise-looking citations — episode numbers, interview dates —
+C. Sai produced precise-looking citations, episode numbers, interview dates,
    for sources it had never retrieved, because nothing in the prompt tied
    precision to provenance.
 
@@ -123,7 +123,7 @@ def test_a3_unknown_or_missing_finish_reason_is_not_treated_as_truncated() -> No
 def test_a4_default_output_budget_is_large_enough_for_a_structured_answer() -> None:
     """Contract: the default budget must fit the answers people actually ask for.
 
-    512 tokens cannot hold a five-section answer — the real report was an
+    512 tokens cannot hold a five-section answer. The real report was an
     answer that stopped inside item one.
     """
     assert DEFAULT_MAX_OUTPUT_TOKENS >= 2048, (
@@ -234,7 +234,7 @@ def test_b2_the_underlying_model_is_not_the_identity() -> None:
 
 
 def test_b3_direct_conversation_uses_the_first_person() -> None:
-    """Counterexample: "這違反 Sai 的基本承諾" — Sai talking about Sai."""
+    """Counterexample: "這違反 Sai 的基本承諾", Sai talking about Sai."""
     system = _assembled_system()
     assert "first person" in system.lower()
     assert "我" in system, "the first-person rule should be unambiguous in Chinese too"
@@ -255,7 +255,7 @@ def test_b4_architecture_discussion_may_still_say_sai() -> None:
 def test_c1_without_retrieved_sources_precision_is_forbidden() -> None:
     """Contract: precision requires provenance.
 
-    Counterexample: "The Cardone Zone #789", "CNBC 2024.02" — produced with
+    Counterexample: "The Cardone Zone #789", "CNBC 2024.02", produced with
     no retrieval of any kind behind them.
     """
     system = _assembled_system().lower()
@@ -301,7 +301,7 @@ def test_c5_the_prompt_knows_whether_sources_were_actually_retrieved(tmp_path: P
 
 
 # =====================================================================
-# D. RESPONSE RENDERING — literal <br> in model output
+# D. RESPONSE RENDERING, literal <br> in model output
 # =====================================================================
 
 _BREAK_HARNESS = r"""

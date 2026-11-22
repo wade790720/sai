@@ -1,4 +1,4 @@
-"""ADR-121 — formal evidence: Jev may make a research ledger row stricter, never add a SUPPORTS.
+"""ADR-121, formal evidence: Jev may make a research ledger row stricter, never add a SUPPORTS.
 
 Off by default. On, Jev decides only while the approved go-live conditions hold in the shadow log;
 otherwise, and on any failure, the current path decides and the round records why. Every test uses a

@@ -80,7 +80,7 @@ def test_route_health_new_route_during_save_never_raises(tmp_path, monkeypatch):
     def run(fn):
         try:
             fn()
-        except BaseException as exc:  # noqa: BLE001 — the test is that nothing escapes
+        except BaseException as exc:  # noqa: BLE001. The test is that nothing escapes
             errors.append(exc)
 
     saver = threading.Thread(target=run, args=(lambda: health.record_success("p", "seed", 2.0),), name="saver")

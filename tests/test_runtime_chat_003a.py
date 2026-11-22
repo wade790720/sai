@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003A — controlled attachment intake. Uploaded != read."""
+"""RUNTIME-CHAT-003A: controlled attachment intake. Uploaded != read."""
 
 from __future__ import annotations
 
@@ -336,7 +336,7 @@ def test_37_42_chat_with_attachments(server, monkeypatch) -> None:
         assert body["error"] == want and status >= 400
     assert len(prompts) == calls
     # 38 + 41: a real handle is associated. Since RUNTIME-CHAT-003B its text is
-    # read — fenced as untrusted ATTACHED FILES material, never as an instruction.
+    # read, fenced as untrusted ATTACHED FILES material, never as an instruction.
     before = len(core.growth.list_candidates())
     att = upload(base, b"SECRET-CONTENT-XYZ quarterly numbers", "q3.txt")[1]["attachment"]
     status, body = http("POST", f"{base}/v1/chat", json.dumps({"input": "幫我看這份檔案",

@@ -1,4 +1,4 @@
-"""SEC-HTTP-OVERSIZE-DELIVERY-001 — acceptance evidence for default ON.
+"""SEC-HTTP-OVERSIZE-DELIVERY-001: acceptance evidence for default ON.
 
 Owner condition (2026-10-19): 40-run TCP delivery per oversize shape,
 request-smuggling, slow-client, resource-bound and connection-close

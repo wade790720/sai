@@ -1,4 +1,4 @@
-"""SAI-CORE-INTEGRITY-FINAL-001 — W1 closure under Owner-approved OQ-030 / OQ-031.
+"""SAI-CORE-INTEGRITY-FINAL-001: W1 closure under Owner-approved OQ-030 / OQ-031.
 
 Three Workspaces (local-default, workspace.a, workspace.b) share one set of
 persisted stores in a synthetic root. Mock provider only; loopback HTTP on an
@@ -248,7 +248,7 @@ def test_status_counts_are_this_workspace_only(world, http):
 
 def test_degraded_flag_still_reports_store_health(world, http):
     a = world["cores"][A]
-    a.memory._load_stats["skipped_lines"] = 2  # noqa: SLF001 — simulate a damaged shared line
+    a.memory._load_stats["skipped_lines"] = 2  # noqa: SLF001. Simulate a damaged shared line
     assert a.safe_status()["memory_store"]["degraded"] is True
     _, body = http(a, "GET", "/v1/system")
     assert next(s for s in body["stores"] if s["id"] == "memory")["state"] == "DEGRADED"

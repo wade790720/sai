@@ -1,4 +1,4 @@
-"""TEST-ISOLATION-001 — automated tests cannot touch the person's real data.
+"""TEST-ISOLATION-001: automated tests cannot touch the person's real data.
 
 Every test here runs inside the suite sandbox (tests/conftest.py,
 tests/sandbox.py). Cases that MUST be refused use SANDBOX.expect(), which
@@ -29,7 +29,7 @@ def in_sandbox(path: Path) -> bool:
 
 def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
     """A core with EVERY persistence flag on and no store overridden: a chat
-    turn, a Knowledge ingest + activation and an upload all write — and the
+    turn, a Knowledge ingest + activation and an upload all write, and the
     files appear under this test's sandbox root (the guard, enforcing, would
     have failed the test on any write into real data)."""
     from sai.attachments import AttachmentService
@@ -257,7 +257,7 @@ def test_violation_is_not_swallowable_by_except_exception() -> None:
         try:
             ConversationStore(persist=True, persist_dir=REAL_DATA / "conversations").create_thread(
                 workspace_id="w", title="x")
-        except Exception:  # noqa: BLE001 — what a store's error handling would do
+        except Exception:  # noqa: BLE001. What a store's error handling would do
             pytest.fail("the refusal must not be an ordinary Exception")
 
 

@@ -6,7 +6,7 @@ and (b) cause a rejection when it names a different type than the bytes are
 ("report.pdf" that is really a PNG) or a type Sai never accepts.
 
 Allowed v0.1: txt, md, pdf, png, jpeg, webp. Everything else, SVG, HTML,
-archives, executables, Office formats, other images. Is refused. Nothing
+archives, executables, Office formats, other images, is refused. Nothing
 here executes, renders or decodes more than it has to.
 """
 

@@ -1,4 +1,4 @@
-"""MVP-005 — Self Review -> evidence-based Adjustment Proposal.
+"""MVP-005: Self Review -> evidence-based Adjustment Proposal.
 
 Restart is simulated the same way MVP-001..004 do: drop the object graph,
 construct fresh stores pointed at the same directories.
@@ -155,7 +155,7 @@ def test_mixed_trust_only_trustworthy_runs_contribute(tmp_path: Path):
 
     reloaded = _reload_core(dirs)
     result = reloaded.run_self_review(source_run_ids=[r1, r2])
-    assert result["review"]["source_run_ids"] == [r1]  # r2 excluded — its history is untrustworthy
+    assert result["review"]["source_run_ids"] == [r1]  # r2 excluded. Its history is untrustworthy
     assert result["proposal"] is None  # a lone non-explicit REJECTED case is not enough evidence
 
 
@@ -215,7 +215,7 @@ def test_proposal_generation_never_mutates_config_source_context_or_knowledge(tm
     assert [s.id for s in core.knowledge.list_sources()] == before_knowledge  # 11.
 
 
-# 12. APPROVED records status only — no execution side effects.
+# 12. APPROVED records status only, no execution side effects.
 def test_approved_records_status_only(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     r1, r2 = _two_repeated_rejections(core)

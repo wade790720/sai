@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003B — document extraction and attachment source snapshots.
+"""RUNTIME-CHAT-003B: document extraction and attachment source snapshots.
 
 Uploaded != read. Extracted != verified. Cited != true.
 """

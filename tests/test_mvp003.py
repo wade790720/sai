@@ -1,4 +1,4 @@
-"""MVP-003 — Workspace Knowledge -> Runtime Retrieval with Provenance.
+"""MVP-003: Workspace Knowledge -> Runtime Retrieval with Provenance.
 
 Restart is simulated the same way MVP-001/002 do: drop the object graph,
 construct a fresh WorkspaceKnowledgeStore pointed at the same directory.
@@ -46,7 +46,7 @@ def _ingest_and_promote(tmp_path: Path, source=FIXTURE_TXT, run_id="mvp003-run",
 
 
 # 1/2. existing .txt/.md ingestion still works (also covered by
-# tests/knowledge/test_knowledge_ingestion.py — re-asserted here as the MVP-003 baseline).
+# tests/knowledge/test_knowledge_ingestion.py, re-asserted here as the MVP-003 baseline).
 def test_txt_ingestion_still_works(tmp_path: Path):
     run = run_ingestion(
         IngestionRequest(source_path=str(FIXTURE_TXT), requested_destination_scope=DEST, run_id="chk-txt"),
@@ -80,7 +80,7 @@ def test_staging_not_automatically_retrievable(tmp_path: Path):
         IngestionRequest(source_path=str(FIXTURE_TXT), requested_destination_scope=DEST, run_id="staged-only"),
         staging_root=tmp_path / "staging",
     )
-    # never promoted — workspace store must see nothing
+    # never promoted. Workspace store must see nothing
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path / "workspace")
     assert store.list_sources() == []
     retriever = KnowledgeRetriever(store)
@@ -158,7 +158,7 @@ def test_retrieval_obeys_bounds(tmp_path: Path):
     assert len(items) <= 1
     items2 = retriever.retrieve(request_text=text, char_budget=20)
     total = sum(len(i.title) + len(i.excerpt) for i in items2)
-    # FOUNDATION-CORR-001 §8: hard budget — truncation applies even to the
+    # FOUNDATION-CORR-001 §8: hard budget. Truncation applies even to the
     # first item now, so total payload never exceeds the configured budget.
     assert total <= 20
 
@@ -259,7 +259,7 @@ def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
     required = {"object_id", "source_id", "type", "title"}
     assert required <= set(basis[0].keys())
     # RUNTIME-CHAT-001: cite_id/display_id/excerpt are presentation overlays
-    # on the same basis — never a second provenance store.
+    # on the same basis, never a second provenance store.
     assert "cite_id" in basis[0]
     assert basis[0]["cite_id"].startswith("S")
 
@@ -284,7 +284,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.15)
-    # unique per test run — server.py's import handler uses the real shared staging
+    # unique per test run, server.py's import handler uses the real shared staging
     # dir (data/knowledge/staging/), by design, so a fixed or test-name-derived id
     # (tmp_path.name is deterministic, not random) would collide with a leftover
     # directory from a previous pytest invocation instead of exercising fresh behavior.
@@ -293,7 +293,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
     run_id = f"http-run-{uuid4().hex[:12]}"
     try:
         # RUNTIME-CHAT-003A: an HTTP client can no longer name a local file
-        # for Sai to read — the import endpoint refuses a source_path outright.
+        # for Sai to read. The import endpoint refuses a source_path outright.
         import urllib.error
 
         import_req = urllib.request.Request(
@@ -308,7 +308,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         assert json.loads(refused.value.read().decode())["error"] == "local_path_import_not_allowed"
 
         # Staging stays a trusted local operation (what the CLI does); the
-        # rest of the lifecycle — activate, search — is still HTTP.
+        # rest of the lifecycle, activate, search, is still HTTP.
         imported = run_ingestion(
             IngestionRequest(
                 source_path=str(FIXTURE_TXT),
@@ -347,7 +347,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
     finally:
         httpd.shutdown()
         # this test unavoidably writes into the real shared staging dir (server.py's
-        # import handler has no override seam, by design) — clean up after ourselves.
+        # import handler has no override seam, by design), clean up after ourselves.
         import shutil
 
         shutil.rmtree(get_sai_root() / "data" / "knowledge" / "staging" / run_id, ignore_errors=True)
@@ -380,8 +380,8 @@ def test_restart_restores_workspace_knowledge(tmp_path: Path):
 def test_personal_context_and_knowledge_coexist(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path, source=FIXTURE_MD, run_id="combo-run")
     pc = PersonalContextStore(persist=True, persist_dir=tmp_path / "context")
-    # LANGUAGE is always-relevant regardless of query wording (sai.runtime.personal_context) —
-    # a GOAL/PROJECT item would depend on lexical overlap with whatever word the test happens
+    # LANGUAGE is always-relevant regardless of query wording (sai.runtime.personal_context).
+    # A GOAL/PROJECT item would depend on lexical overlap with whatever word the test happens
     # to pick from the markdown fixture, which is not what this test is trying to prove.
     pc.create(category="LANGUAGE", title="Language preference", content="Prefer Traditional Chinese.")
 
@@ -396,7 +396,7 @@ def test_personal_context_and_knowledge_coexist(tmp_path: Path):
     resp = core.handle(SaiRequest(input=f"regarding {word}, what should I do next?"))
     assert resp.run.personal_context_used  # GOAL is always likely selected... but assert independently below
     assert resp.run.knowledge_used
-    # independent trace fields — neither overwrote the other
+    # independent trace fields, neither overwrote the other
     assert resp.run.personal_context_used != resp.run.knowledge_used
 
 
@@ -416,5 +416,5 @@ def test_memory_store_remains_untouched(tmp_path: Path):
     assert memory.count() == 0  # knowledge retrieval never spilled into MemoryRecord
 
 
-# 22/23. existing MVP-001/002 tests + full suite — verified via the full-suite run
+# 22/23. existing MVP-001/002 tests + full suite, verified via the full-suite run
 # in the completion report; not re-imported here to avoid coupling.

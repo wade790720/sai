@@ -1,4 +1,4 @@
-"""SAI-MVP-A-WAVE1-MERGE-CLOSEOUT-001 — F-B1 legacy gate.
+"""SAI-MVP-A-WAVE1-MERGE-CLOSEOUT-001: F-B1 legacy gate.
 
 Rows confirmed before F-B1 carry no confirmed_claim. Before F-B1 an edit copied
 confirmed_by/confirmed_at onto the new row, so an inherited confirmation can

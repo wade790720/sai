@@ -1,4 +1,4 @@
-"""LIVING-003-LIVE-003B — Source Activation Idempotency Guard.
+"""LIVING-003-LIVE-003B: Source Activation Idempotency Guard.
 
 `GrowthService.from_activated_source` previously had no structural guard
 against re-processing the same `run_id`: only the model-mediated
@@ -10,7 +10,7 @@ This file is the dedicated suite for the fix itself: a durable per-run_id
 guard (`GrowthEventStore.for_run`) checked under a per-run_id
 `threading.Lock` before any model call, in `GrowthService.from_activated_source`.
 
-Isolated, temp stores, FakeRouter — no real data touched, no paid call.
+Isolated, temp stores, FakeRouter, no real data touched, no paid call.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def test_idempotency_survives_service_reconstruction(tmp_path: Path) -> None:
     svc1 = service(tmp_path, payload)
     first = _activate(svc1, run_id="run-1")
 
-    # A brand-new GrowthService against the SAME tmp_path — service() always
+    # A brand-new GrowthService against the SAME tmp_path, service() always
     # points at tmp_path/"cand" and tmp_path/"grow", so this naturally
     # reloads from the same persisted stores, the way a fresh process would.
     svc2 = service(
@@ -134,7 +134,7 @@ def test_same_run_id_idempotent_regardless_of_what_the_model_would_say_next(tmp_
     svc = service(tmp_path, payload)
     first = _activate(svc, run_id="run-1")
 
-    # Swap in a router that would propose something entirely different — the
+    # Swap in a router that would propose something entirely different. The
     # guard must never let it be asked.
     svc.router = FakeRouter(proposal(concepts=[concept("一個完全不同的概念")]))
     second = _activate(svc, run_id="run-1")
@@ -186,7 +186,7 @@ def test_retry_after_failure_runs_again_and_succeeds(tmp_path: Path) -> None:
 
 def test_short_circuit_never_touches_authority_or_origin_params(tmp_path: Path) -> None:
     """The second call's authority/source_origin are for a model call that
-    never happens — the durable candidate keeps exactly what the first,
+    never happens. The durable candidate keeps exactly what the first,
     real call wrote."""
     payload = proposal(concepts=[concept("法規縫隙創業", origin="SOURCE_GROUNDED")])
     svc = service(tmp_path, payload)

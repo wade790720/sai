@@ -1,4 +1,4 @@
-"""RUNTIME-DURABILITY-001 — one intentional send = one durable logical turn.
+"""RUNTIME-DURABILITY-001: one intentional send = one durable logical turn.
 
 Deterministic, in-process failure injection at every durable boundary
 (USER append -> answer -> ASSISTANT append -> cognition enqueue), restarts as
@@ -6,7 +6,7 @@ a fresh SaiCore over the same stores, and real threads for concurrency. HTTP
 wiring is driven through the real request handler over an in-memory socket:
 no TCP, so RUNTIME-NET-001 (loopback resets on this machine) cannot make a
 correctness result pass or fail. Every case counts messages, answer-model
-calls, jobs and downstream effects — not only status codes.
+calls, jobs and downstream effects, not only status codes.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ KEY = "ctid_0001-aaaa"
 
 
 def core_at(tmp_path: Path, **kwargs: Any):
-    """A core whose transcript and job queue persist under tmp_path — calling
+    """A core whose transcript and job queue persist under tmp_path, calling
     it twice is a process restart over the same durable state."""
     core, growth_router, world_router = build_core(tmp_path, **kwargs)
     core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conversations")

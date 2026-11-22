@@ -139,7 +139,7 @@ def test_stop_during_the_first_build_wait_starts_no_new_server(no_start, tmp_pat
 
 
 class _Slow(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_GET(self) -> None:  # noqa: N802. BaseHTTPRequestHandler API
         time.sleep(5)
 
     def log_message(self, *_args) -> None:
@@ -225,7 +225,7 @@ def test_when_the_runtime_that_started_it_exits_the_other_runtime_starts_it_on_i
 class _Health(BaseHTTPRequestHandler):
     status, body = 503, {}
 
-    def do_GET(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_GET(self) -> None:  # noqa: N802. BaseHTTPRequestHandler API
         raw = json.dumps(self.body).encode()
         self.send_response(self.status)
         self.send_header("Content-Length", str(len(raw)))

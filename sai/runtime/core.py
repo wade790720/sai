@@ -250,7 +250,7 @@ class SaiCore:
                 persist=persist_knowledge,
             )
         )
-        # Domain Formation (WORLD-001B). Turns Domain Signals into
+        # Domain Formation (WORLD-001B), turns Domain Signals into
         # conservative, PROVISIONAL DomainCandidates. Shares self.world's own
         # enabled flag: one kill switch for the whole Personal World pipeline
         # (world.enabled in config/sai.yaml), not a second one to keep in
@@ -340,7 +340,7 @@ class SaiCore:
             if cognition_jobs is not None
             else CognitionJobStore(persist=persist_cognition_jobs)
         )
-        # The worker itself. Owns the background thread that actually
+        # The worker itself, owns the background thread that actually
         # processes cognition_jobs. Constructing it does nothing (no thread,
         # no I/O); only the live server's own startup code ever calls
         # .start(), matching cognition_jobs' own construction-vs-activation

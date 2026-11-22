@@ -1,4 +1,4 @@
-"""LIVING-003 — Live Knowledge Growth.
+"""LIVING-003: Live Knowledge Growth.
 
 The question behind all of it: can Sai learn something from a real exchange,
 show it, recall it, and still be unable to (a) touch the system, (b) confirm

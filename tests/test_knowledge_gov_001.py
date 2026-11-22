@@ -1,4 +1,4 @@
-"""KNOWLEDGE-GOV-001 — Edit Before Confirm.
+"""KNOWLEDGE-GOV-001: Edit Before Confirm.
 
 A person may reword an undecided Knowledge Candidate and then, separately,
 confirm it. The edit is a governed human action on the existing candidate

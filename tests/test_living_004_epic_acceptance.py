@@ -1,4 +1,4 @@
-"""LIVING-004 Epic v0.1 — end-to-end integration acceptance (Research & Verification).
+"""LIVING-004 Epic v0.1: end-to-end integration acceptance (Research & Verification).
 
 One scratch Workspace walks the whole user journey through SaiCore with MOCK
 models, a MOCK Tavily-shaped search adapter and synthetic pages: trigger ->
@@ -7,7 +7,7 @@ SafeFetcher acquisition -> current-run [S#] -> claim assessment -> no automatic
 Knowledge -> explicit CLAIM Candidate -> material edit -> separate human
 confirmation -> truthful runtime events. The negative gates follow. Each gate
 is the product contract, not an implementation detail. What this proves is
-model-derived evidence assessment over checked quotations — never external
+model-derived evidence assessment over checked quotations, never external
 factual verification. TEST-ISOLATION-001/002: no network, no key, no paid call.
 """
 
@@ -106,14 +106,14 @@ def _types(core, run_id: str) -> list[str]:
 def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     core, tavily, cands = _world(tmp_path, permit=False)
 
-    # G1 — only an explicit instruction or the one-shot UI mode starts a run
+    # G1, only an explicit instruction or the one-shot UI mode starts a run
     _chat(core, f"Culex 蚊會攜帶西尼羅病毒嗎？ {UNI}", "k-epic-plain1")
     assert _runs(core) == []
     r_ui, _ = _chat(core, f"Culex 蚊會攜帶西尼羅病毒嗎？ {UNI}", "k-epic-ui0001", research_mode=True)
     [ui_run] = _runs(core)
     assert ui_run["trigger_origin"] == "UI_ONE_SHOT"
 
-    # G2 — search needs the Workspace permission AND this run's consent
+    # G2. Search needs the Workspace permission AND this run's consent
     r_noperm, _ = _chat(core, QUESTION, "k-epic-noperm", _search_consent=GRANT)
     run = core.research.store.get(r_noperm.metadata["research"]["research_run_id"])
     assert run["trigger_origin"] == "EXPLICIT_INSTRUCTION"
@@ -123,7 +123,7 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     assert core.research.store.get(r_nocons.metadata["research"]["research_run_id"])["search"]["calls"] == 0
     assert tavily.queries == []
 
-    # G3 — the Query Gateway blocks private / forged queries before egress
+    # G3. The Query Gateway blocks private / forged queries before egress
     resp, _ = _chat(core, QUESTION, "k-epic-search", _search_consent=GRANT)
     rid = resp.metadata["research"]["research_run_id"]
     run = core.research.store.get(rid)
@@ -132,19 +132,19 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     blob = json.dumps(run, ensure_ascii=False)
     assert "owner@example.com" not in blob and "Kaohsiung" not in blob  # refused queries are never stored
 
-    # G4 — transient leads; SafeFetcher acquires independently; unfetched leads leave no trace
+    # G4, transient leads; SafeFetcher acquires independently; unfetched leads leave no trace
     modes = {s["url"]: (s["acquisition_mode"], s["state"]) for s in run["sources"] if s.get("url")}
     assert modes[LEAD] == ("SEARCH_DISCOVERY", "ACQUIRED_CURRENT_RUN")
     assert DEAD not in blob and run["search"]["unfetched_leads"] == 1
     assert run["search"]["consent"]["provider"] == "tavily" and run["usage"]["search_calls"] == 1
 
-    # G5 — only acquired current-run sources get [S#]
+    # G5, only acquired current-run sources get [S#]
     cites = {c: run["sources"][i] for c, i in run["citations"].items()}
     assert sorted(cites) == ["S1", "S2", "S3", "S4"]
     assert all(s["state"] == "ACQUIRED_CURRENT_RUN" for s in cites.values())
     assert {c["cite_id"] for c in resp.metadata["citations"]} <= set(cites)
 
-    # G6 — checked quotes vs support vs challenge vs independence vs uncertainty; never "verified"
+    # G6, checked quotes vs support vs challenge vs independence vs uncertainty; never "verified"
     main, detail = run["claims"]
     assert main["status"] == "CONTESTED" and main["independent_sources"] == 2
     assert [e["cite_id"] for e in main["supporting"]] == ["S1", "S4"]
@@ -155,13 +155,13 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
                for c in run["claims"])
     assert "VERIFIED" not in json.dumps(run["claims"]) and "PLATFORM_VERIFIED" not in blob  # injection inert
 
-    # G7 — completing research creates no Knowledge, no job, no World change
+    # G7, completing research creates no Knowledge, no job, no World change
     assert cands.list(limit=100) == []
     assert all(core.cognition_jobs.get_for_run(r.run_id, workspace_id=WS) is None
                for r in (r_ui, r_noperm, r_nocons, resp))
     assert resp.metadata["turn"]["post_turn_status"] == "not_applicable"
 
-    # G8 — an explicit user action writes a claim-store candidate with research evidence
+    # G8. An explicit user action writes a claim-store candidate with research evidence
     from sai.knowledge.claims import ClaimStore
 
     out = core.research_claim_propose(rid, 0)
@@ -180,18 +180,18 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     store = ClaimStore.for_library(core.library)
     assert len(store.read(status={"candidate", "confirmed"})[0]) == 1
 
-    # G9 — a material edit while reviewing stays a candidate (does not adopt)
+    # G9. A material edit while reviewing stays a candidate (does not adopt)
     edited = store.act(claim["id"], "edit", claim["version"],
                        text="Culex mosquitoes are my city's main WNV vector.")
     assert edited.status == "candidate" and "city" in edited.text
 
-    # G10 — confirm is a separate Owner act; research claims are not recalled as candidates
+    # G10. Confirm is a separate Owner act; research claims are not recalled as candidates
     done = store.act(claim["id"], "confirm", edited.version)
     assert done.status == "confirmed"
     assert not hasattr(CandidateKind, "CLAIM")
     assert "CLAIM" not in {k.value for k in RECALLABLE_KINDS}
 
-    # G11 — events tell the truth: search only where a request was sent, one terminal each
+    # G11, events tell the truth: search only where a request was sent, one terminal each
     t = _types(core, resp.run_id)
     for x in ("research.started", "research.search.completed", "research.source.acquire.completed",
               "research.evidence.started", "research.synthesis.started", "research.completed"):

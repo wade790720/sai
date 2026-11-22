@@ -1,4 +1,4 @@
-"""CORE-APPEND-INTEGRITY-001 — a torn last line must not swallow the next record.
+"""CORE-APPEND-INTEGRITY-001: a torn last line must not swallow the next record.
 
 A crash mid-append leaves a last line with no b"\\n". A plain open("a") append
 then joins the next record onto it, and the per-line reader drops the merged

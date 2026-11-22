@@ -1,4 +1,4 @@
-"""WORLD-001E.1 — Safe Personal World Reset & Recovery.
+"""WORLD-001E.1: Safe Personal World Reset & Recovery.
 
 Unlike every other WORLD-001 test file in this repo, the stores here are
 constructed with persist=True and a pytest tmp_path, not persist=False.
@@ -159,7 +159,7 @@ def test_domain_placements_cleared(service, stores):
 
 def test_debug_formation_state_reflects_reset(service, stores):
     """No separate persisted 'formation state' exists beyond the four
-    stores above — GET /v1/world/debug is computed live from them. Proving
+    stores above. GET /v1/world/debug is computed live from them. Proving
     preview() reports zero/legacy-only after reset is the correct
     equivalent check here."""
     _seed_world_data(stores)
@@ -195,7 +195,7 @@ def test_knowledge_candidates_preserved(service, stores):
 
 def test_confirmed_knowledge_preserved_structurally():
     """reset()/restore() never hold a write-capable reference to
-    WorkspaceKnowledgeStore — only list_sources() (read-only) is ever
+    WorkspaceKnowledgeStore, only list_sources() (read-only) is ever
     called, and only from preview()'s display-only _preserved_counts()."""
     import inspect
 
@@ -224,7 +224,7 @@ def test_growth_events_preserved(service, stores):
 
 
 def test_activated_sources_and_provenance_untouched(service, stores):
-    """No source was ever activated in this isolated fixture — the
+    """No source was ever activated in this isolated fixture. The
     strongest available proof here is that WorkspaceKnowledgeStore's file
     is never created/written by a reset at all."""
     _seed_world_data(stores)
@@ -236,7 +236,7 @@ def test_activated_sources_and_provenance_untouched(service, stores):
 
 def test_service_never_references_chat_or_provider_stores():
     """Structural guarantee: chat history (ConversationStore) and provider
-    settings/config are never imported into world_reset.py at all — there
+    settings/config are never imported into world_reset.py at all. There
     is no code path in this module capable of touching them."""
     import inspect
 

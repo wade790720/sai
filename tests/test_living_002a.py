@@ -1,4 +1,4 @@
-"""LIVING-002A — Notion Source Connector.
+"""LIVING-002A: Notion Source Connector.
 
 Every request in here is served by an httpx MockTransport. No network, no
 real token, no writes to real user data.
@@ -175,7 +175,7 @@ def test_a_missing_token_is_actionable_not_a_crash(fake: FakeNotion) -> None:
 
 
 def test_b_credentials_are_behind_a_seam(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Local env today, per-user OAuth later — without touching the client."""
+    """Local env today, per-user OAuth later, without touching the client."""
     creds = EnvNotionCredentials("NOTION_TOKEN_TEST_ONLY")
     monkeypatch.delenv("NOTION_TOKEN_TEST_ONLY", raising=False)
     assert creds.token() is None
@@ -202,7 +202,7 @@ def test_c_the_token_never_leaves_the_authorization_header(
         if file.is_file():
             assert FAKE_TOKEN not in file.read_text(encoding="utf-8", errors="ignore"), file
 
-    # It was, of course, sent — in the header and nowhere else.
+    # It was, of course, sent, in the header and nowhere else.
     assert any(r.headers.get("Authorization") == f"Bearer {FAKE_TOKEN}" for r in fake.requests)
 
 
@@ -236,7 +236,7 @@ def test_d_accepted_page_references(value: str) -> None:
 
 
 def test_d2_the_live_url_from_the_smoke_test_parses_exactly() -> None:
-    """The real URL that failed, with its real id — not a fixture.
+    """The real URL that failed, with its real id, not a fixture.
 
     Asserted against the literal 32-hex string rather than a round trip,
     because the earlier bug produced an id that was well-formed, plausible,
@@ -725,7 +725,7 @@ def test_ag_the_same_page_keeps_one_external_identity(
     assert first.envelope.external_ref() == second.envelope.external_ref()
     assert second.reimport_of == first.run.run_id
     assert second.unchanged, "identical content must be recognisable as unchanged"
-    # Unchanged means nothing was staged — not a second copy of the same page,
+    # Unchanged means nothing was staged, not a second copy of the same page,
     # and not a crash about colliding run ids.
     assert second.run is None
     assert second.summary()["status"] == "UNCHANGED"
@@ -766,7 +766,7 @@ def test_ai_the_fetched_text_is_inspectable_on_disk(
 
 
 # =====================================================================
-# 9. Data source awareness (architecture only — import deferred)
+# 9. Data source awareness (architecture only, import deferred)
 # =====================================================================
 
 

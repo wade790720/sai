@@ -1,4 +1,4 @@
-"""RUNTIME-001V — model lifecycle, secrets precedence, degraded fallback."""
+"""RUNTIME-001V: model lifecycle, secrets precedence, degraded fallback."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003C — vision extraction and provider capability routing.
+"""RUNTIME-CHAT-003C: vision extraction and provider capability routing.
 
 Original image: USER_SUPPLIED. OCR: MODEL_DERIVED transcription. Visual
 description: MODEL_DERIVED interpretation, never evidence. Every test runs on
@@ -329,7 +329,7 @@ def test_isolation_guard_rejects_the_real_workspace(tmp_path: Path) -> None:
 
 def test_7_wire_format_of_the_real_adapter(tmp_path: Path) -> None:
     """The OpenAI-compatible adapter puts a sanitized image into content parts
-    (data URI) — checked offline with an injected transport."""
+    (data URI), checked offline with an injected transport."""
     import base64
 
     import httpx

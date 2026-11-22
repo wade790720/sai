@@ -9,7 +9,7 @@ import os
 import pytest
 
 from sai.runtime.core import SaiCore
-from tests.test_self_portrait import WS, item, say, stores  # noqa: F401 — the fixture
+from tests.test_self_portrait import WS, item, say, stores  # noqa: F401. The fixture
 
 
 @pytest.mark.real_provider

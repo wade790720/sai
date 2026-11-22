@@ -1,4 +1,4 @@
-"""UI-I18N-001 — localization foundation contracts (filesystem + pure helpers)."""
+"""UI-I18N-001: localization foundation contracts (filesystem + pure helpers)."""
 
 from __future__ import annotations
 

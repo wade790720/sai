@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-GROQ-001 — the "Llama 4" slot is the Groq provider, and
+"""RUNTIME-SETTINGS-GROQ-001: the "Llama 4" slot is the Groq provider, and
 the model picker lists what a provider serves now, not a stale config list."""
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import pytest
 from sai.models import model_catalog
 from sai.models.model_catalog import ModelCatalog, fetch_models
 from sai.models.provider_settings import ProviderSettingsStore
-from tests.test_provider_keys import isolated_env  # noqa: F401 — fixture
+from tests.test_provider_keys import isolated_env  # noqa: F401. Fixture
 
 GROQ_LIVE = ["allam-2-7b", "canopylabs/orpheus-v1-english", "meta-llama/llama-prompt-guard-2-22m",
              "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b",

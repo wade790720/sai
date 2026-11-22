@@ -1,4 +1,4 @@
-"""TEST-ISOLATION-002 — Vite autostart and spawned runtimes fail closed.
+"""TEST-ISOLATION-002: Vite autostart and spawned runtimes fail closed.
 
 2026-09-25: a second vite started for an isolated UI smoke ran the
 sai-auto-start plugin, whose SAI_ROOT was hard-coded to the repository, and a

@@ -558,7 +558,7 @@ class CognitivePlane:
 
         This is a proposal and stays one. It is written with status CANDIDATE
         like everything else, and only `candidates.approve_candidate`, which
-        this class does not expose. Can move it. No percentage of maturity is
+        this class does not expose, can move it. No percentage of maturity is
         computed, because there is no measurement here that would support one.
         """
         prov = self._provenance(provenance)

@@ -1,4 +1,4 @@
-"""FOUNDATION-CORR-001 — regression tests for Work's independently reproduced
+"""FOUNDATION-CORR-001: regression tests for Work's independently reproduced
 foundation contract failures across MVP-001/002/003.
 
 Each test is named after the exact counterexample in the task spec.
@@ -182,8 +182,8 @@ def test_same_source_id_across_scopes_does_not_contaminate(tmp_path: Path):
     segs_b = store.get_segments(sources_b[0].id, scope_id=scope_b.id)
     assert segs_a and segs_b
     ids_a = {s.id for s in segs_a}
-    # Retrieval for scope A must only ever see scope A's own segment objects —
-    # a same-id lookup in scope B must not silently merge in scope A's rows.
+    # Retrieval for scope A must only ever see scope A's own segment objects.
+    # A same-id lookup in scope B must not silently merge in scope A's rows.
     assert store.get_segments(sources_a[0].id, scope_id="workspace.nonexistent") == []
     assert ids_a == {s.id for s in segs_a}  # sanity: still internally consistent
 
@@ -211,7 +211,7 @@ def test_same_object_id_across_bundles_is_unambiguous(tmp_path: Path):
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
     bundles = store.list_bundles(scope_id=DEFAULT_WORKSPACE_ID)
     assert len(bundles) == 2
-    # both bundles restart segment numbering — segment.0001 exists in both
+    # both bundles restart segment numbering, segment.0001 exists in both
     ids_per_bundle = [
         {s.id for s in store.get_segments(b.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)} for b in bundles
     ]
@@ -284,7 +284,7 @@ def test_runtime_provenance_is_scope_safe(tmp_path: Path):
 # 11. PersonalContext durable write failure surfaces failure.
 def test_personal_context_write_failure_surfaces(tmp_path: Path):
     d = tmp_path / "ctx"
-    store = PersonalContextStore(persist=True, persist_dir=d)  # succeeds — dir created
+    store = PersonalContextStore(persist=True, persist_dir=d)  # succeeds, dir created
     _block_directory(d)
     with pytest.raises(PersistenceError):
         store.create(category="GOAL", title="x", content="y")
@@ -302,7 +302,7 @@ def test_memory_record_write_failure_surfaces(tmp_path: Path):
 # 13. runtime event persistence failure becomes observable (does not crash the run).
 def test_runtime_event_persistence_failure_is_observable(tmp_path: Path):
     d = tmp_path / "events"
-    store = RuntimeEventStore(persist=True, persist_dir=d)  # succeeds — dir created
+    store = RuntimeEventStore(persist=True, persist_dir=d)  # succeeds, dir created
     _block_directory(d)
     pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
     core = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True)
@@ -313,8 +313,8 @@ def test_runtime_event_persistence_failure_is_observable(tmp_path: Path):
     stats = store.stats()
     assert stats["write_errors"] > 0
     assert stats["history_persistence_degraded"] is True
-    # and it must not silently claim "persistent": true implies it actually worked —
-    # persistent only ever meant "durability was requested"
+    # and it must not silently claim "persistent": true implies it actually worked.
+    # Persistent only ever meant "durability was requested"
     assert stats["persistent"] is True
 
 
@@ -374,7 +374,7 @@ def test_chinese_knowledge_seeking_query_retrieves_active_knowledge(tmp_path: Pa
     retriever = KnowledgeRetriever(store)
 
     # No lexical overlap at all between this Chinese query and the English
-    # fixture text — only the generic "knowledge-seeking" bridge can surface
+    # fixture text, only the generic "knowledge-seeking" bridge can surface
     # anything here.
     items = retriever.retrieve(request_text="根據我目前的專案知識，我現在最應該先做什麼？")
     assert items
@@ -449,5 +449,5 @@ def test_run_summary_survives_restart_with_scoped_refs(tmp_path: Path):
     assert summary["final_status"] in {"ok", "degraded"}
 
 
-# 19. existing MVP-001/002/003 tests still pass — verified by the full-suite
+# 19. existing MVP-001/002/003 tests still pass, verified by the full-suite
 # run in the completion report; not re-imported here to avoid coupling.

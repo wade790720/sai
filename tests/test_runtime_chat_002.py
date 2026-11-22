@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-002 — URL awareness & Read-Now. No test touches the network:
+"""RUNTIME-CHAT-002: URL awareness & Read-Now. No test touches the network:
 pages come from httpcore.MockBackend or a fake fetcher, DNS from a patched
 getaddrinfo."""
 
@@ -158,7 +158,7 @@ def test_d_one_private_answer_among_public_fails_the_host(monkeypatch) -> None:
 
 def test_d_guarded_backend_checks_at_connect_time(monkeypatch) -> None:
     """The address is checked inside connect_tcp, and the socket would go to
-    that checked address — no window for a second DNS answer."""
+    that checked address, no window for a second DNS answer."""
     monkeypatch.setattr(socket, "getaddrinfo", _dns("169.254.169.254"))
     connected: list[str] = []
     monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", lambda self, host, port, **kw: connected.append(host))
@@ -509,7 +509,7 @@ def test_v_read_now_storage_is_gitignored() -> None:
     from sai.paths import get_sai_root
 
     # Where the cache lives relative to a Sai root (tests run in a sandboxed
-    # root, TEST-ISOLATION-001) — checked against the real repository's .gitignore.
+    # root, TEST-ISOLATION-001), checked against the real repository's .gitignore.
     repo = Path(__file__).resolve().parent.parent
     root = connector_cache_dir("read_now").relative_to(get_sai_root())
     for rel in ("sources.jsonl", "text/abc.md"):

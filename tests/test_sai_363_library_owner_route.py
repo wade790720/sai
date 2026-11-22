@@ -1,4 +1,4 @@
-"""SAI-363 — library uses follow Owner Settings order; GPT subscription can lead.
+"""SAI-363: library uses follow Owner Settings order; GPT subscription can lead.
 
 整編 / 整理 / 萃取 all go through active_answer_route(task_type=\"library\").
 routing_rules.library omits codex_subscription, and _owner_sorted only reorders

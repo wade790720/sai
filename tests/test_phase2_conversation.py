@@ -1,4 +1,4 @@
-"""PHASE2-FOUNDATION-001 — persistent conversation + cognitive surfaces.
+"""PHASE2-FOUNDATION-001: persistent conversation + cognitive surfaces.
 
 Restart is simulated the way every prior phase does it: drop the object
 graph, construct fresh stores pointed at the same directories.
@@ -239,7 +239,7 @@ def test_archive_thread_hides_from_active_list(tmp_path: Path):
 
     assert [t["id"] for t in core.list_threads(status="ACTIVE")] == []
     assert [t["id"] for t in core.list_threads(status="ARCHIVED")] == [thread["id"]]
-    # Still retrievable directly — archiving is not deletion.
+    # Still retrievable directly, archiving is not deletion.
     assert core.get_thread(thread["id"])["message_count"] == 2
 
 
@@ -295,7 +295,7 @@ def test_rename_thread_normalises_and_rejects_empty(tmp_path: Path) -> None:
 def test_empty_threads_never_appear_in_history(tmp_path: Path) -> None:
     """A thread with no messages is not a conversation the user had.
 
-    Anything that calls create_thread — the API, a retry, a stress test —
+    Anything that calls create_thread, the API, a retry, a stress test,
     must not be able to fill the history with identical "New conversation"
     rows. Only a first message makes a thread real.
     """

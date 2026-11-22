@@ -1,4 +1,4 @@
-"""LIVING-004D — the runtime events the Research circuit is drawn from.
+"""LIVING-004D: the runtime events the Research circuit is drawn from.
 
 A stage exists only if an event proves it ran: evidence assessment and
 synthesis get their own start events; a search provider appears only when a

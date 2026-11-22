@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-001 — Source Citation Presentation.
+"""RUNTIME-CHAT-001: Source Citation Presentation.
 
 Provenance stays structured. Citations are presentation.
 """
@@ -150,7 +150,7 @@ def test_candidate_block_is_not_s_catalog() -> None:
             )
         ]
     )
-    # Item lines keep kind/status labels — they are not [S#] source citations.
+    # Item lines keep kind/status labels. They are not [S#] source citations.
     item_lines = [ln for ln in block.splitlines() if ln.startswith("[CONCEPT")]
     assert item_lines
     assert all("[S" not in ln for ln in item_lines)

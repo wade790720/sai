@@ -1,4 +1,4 @@
-"""INTAKE-COLLECTION-001 steps 3-6 — collection import, triage, independence, figures."""
+"""INTAKE-COLLECTION-001 steps 3-6: collection import, triage, independence, figures."""
 
 from __future__ import annotations
 

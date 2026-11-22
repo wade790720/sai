@@ -20,7 +20,7 @@ from sai.runtime.self_portrait import (
     Section,
     Sentence,
 )
-from tests.test_self_portrait import WS, item, say, stores  # noqa: F401 — the fixture
+from tests.test_self_portrait import WS, item, say, stores  # noqa: F401. The fixture
 
 QUESTION = "請推薦一部電影"  # no word in common with anything below
 

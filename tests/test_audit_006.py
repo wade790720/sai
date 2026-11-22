@@ -1,4 +1,4 @@
-"""AUDIT-006 — Throttling.RateQuota is a rate limit, and Retry-After is capped.
+"""AUDIT-006: Throttling.RateQuota is a rate limit, and Retry-After is capped.
 
 Both tests fail on the pre-fix code for the reason the ticket names. No network
 and no provider keys: the router talks to an httpx mock, and the cooldown test

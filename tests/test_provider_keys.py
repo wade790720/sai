@@ -1,4 +1,4 @@
-"""RUNTIME-KEYS-001 — local provider key Settings seam."""
+"""RUNTIME-KEYS-001: local provider key Settings seam."""
 
 from __future__ import annotations
 

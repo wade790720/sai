@@ -493,7 +493,7 @@ def test_deleting_a_chat_hides_its_sentences_at_once_and_rewrites_later(stores):
     assert len(sentences(core)) == 2
     core.delete_thread(thread.id)
     assert [s["text"] for s in sentences(core)] == ["關於沉澱的一句。"]
-    from sai.runtime.context import ContextAssembler  # noqa: F401 — the same check feeds the chat digest
+    from sai.runtime.context import ContextAssembler  # noqa: F401. The same check feeds the chat digest
     from sai.runtime.self_portrait import context_block
 
     block, _ = context_block(core, WS, latest(core))

@@ -1,13 +1,13 @@
-"""WORLD-001C — Knowledge Placement & Personal World Graph Projection.
+"""WORLD-001C: Knowledge Placement & Personal World Graph Projection.
 
 PLACEMENT != TRUTH. Many-to-many. Unassigned is valid. A DomainCandidate is
-never silently equated with a static Galaxy — KnowledgeCandidate.galaxy_id
+never silently equated with a static Galaxy, KnowledgeCandidate.galaxy_id
 (sai/cognition/projection.py) was audited and deliberately NOT reused: it is
 single-valued and scoped to the static/governed galaxy set only.
 
 Isolated in-memory stores. Items 17-23 (3D/KnowledgeCanvas projection) are
 covered separately by ui/scripts/check-knowledge-merge.mjs (extended for
-WORLD-001C), not here — see the WORLD-001C report. Items 27-30 (regression)
+WORLD-001C), not here, see the WORLD-001C report. Items 27-30 (regression)
 are proven by the full `pytest -q` run. Item 31 is `scripts/validate_docs.py`.
 """
 
@@ -256,7 +256,7 @@ def test_rejected_knowledge_hidden_from_active_graph() -> None:
 
 
 def test_placement_audit_history_preserved_after_rejection() -> None:
-    """The placement ROW itself is untouched by a domain rejection — only
+    """The placement ROW itself is untouched by a domain rejection, only
     the graph PROJECTION excludes it (domain_placement.py's own design)."""
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
@@ -417,7 +417,7 @@ def test_placement_failure_does_not_fail_chat() -> None:
 def test_no_extra_model_call_for_placement() -> None:
     """DomainFormationService.evaluate_turn/evaluate_source_growth make zero
     model calls of their own (placement is derived from shared run_id /
-    independence_key, never a new prompt) — proven by never touching a
+    independence_key, never a new prompt), proven by never touching a
     router at all; the class has no router attribute."""
     assert not hasattr(DomainFormationService, "router")
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()

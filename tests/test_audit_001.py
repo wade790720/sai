@@ -1,4 +1,4 @@
-"""AUDIT-001 — turn isolation on the live core.
+"""AUDIT-001: turn isolation on the live core.
 
 Three regressions from the 2026-10-30 audit (findings 1, 2, 11). Each test
 fails on the pre-fix code for the reason the ticket names. No real model
@@ -55,7 +55,7 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
                 SaiRequest(input="讀一下 https://example.com/alpha-page"),
                 thread_id=thread_a["id"],
             )
-        except BaseException as exc:  # noqa: BLE001 — surface the worker failure
+        except BaseException as exc:  # noqa: BLE001. Surface the worker failure
             errors.append(exc)
 
     def switch_to_other_thread() -> None:

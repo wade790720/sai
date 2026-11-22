@@ -280,7 +280,7 @@ class KnowledgeCandidateStore:
         """TRACK-A A1: the whole check-then-write runs under `_write`, so two
         threads cannot interleave lines, and a NEW run-derived candidate that
         repeats (owner, run_id, kind, title) of one already stored, a growth
-        retry after a partial pass. Returns that row instead of a duplicate.
+        retry after a partial pass, returns that row instead of a duplicate.
         A re-append of an existing id (status, revision) is never deduplicated."""
         with self._write:
             if candidate.run_id:

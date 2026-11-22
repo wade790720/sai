@@ -1,4 +1,4 @@
-"""PROVIDERS-FREE-TIER-001 — multi-key rotation and the NVIDIA / Cerebras free-tier slots.
+"""PROVIDERS-FREE-TIER-001: multi-key rotation and the NVIDIA / Cerebras free-tier slots.
 
 Fake HTTP transport only: no network, no real keys, no paid calls.
 """

@@ -1,4 +1,4 @@
-"""CORE-WORKSPACE-READ-ISOLATION-001 — one runtime reads only its own Workspace.
+"""CORE-WORKSPACE-READ-ISOLATION-001: one runtime reads only its own Workspace.
 
 Three Workspaces share every store (one data/ dir, per-row workspace_id):
 workspace.a, workspace.b and the legacy workspace.local-default. Each test

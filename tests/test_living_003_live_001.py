@@ -1,4 +1,4 @@
-"""LIVING-003-LIVE-001 — Reinforcement Projection Semantics.
+"""LIVING-003-LIVE-001: Reinforcement Projection Semantics.
 
 Knowledge object ≠ Growth event ≠ Reinforcement record.
 
@@ -25,7 +25,7 @@ from tests.test_living_003 import conversation, engine_for, proposal, concept, s
 
 
 def _grow_value_loop(tmp_path: Path):
-    """2 concepts + 1 reinforcement — the live-smoke shape."""
+    """2 concepts + 1 reinforcement, the live-smoke shape."""
     engine, _ = engine_for(
         tmp_path,
         proposal(
@@ -157,7 +157,7 @@ def test_challenge_does_not_create_extra_knowledge_node(tmp_path: Path) -> None:
 
 
 def test_recent_growth_delta_unchanged(tmp_path: Path) -> None:
-    """GrowthDelta calculations are not part of this ticket — keep them."""
+    """GrowthDelta calculations are not part of this ticket, keep them."""
     outcome = _grow_value_loop(tmp_path)
     d = outcome.delta
     assert d.concepts_added == 2

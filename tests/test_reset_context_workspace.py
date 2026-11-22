@@ -2,7 +2,7 @@
 
 Found in the clean-slate preparation: the real data held `workspace.mvp-e2e`
 test records because the route trusted a `workspace_id` in the request body.
-The trusted Workspace is the runtime's own (`core.workspace_id`) — the same
+The trusted Workspace is the runtime's own (`core.workspace_id`), the same
 contract the WORLD-001E.1 reset routes already enforce. Tests that need another
 Workspace build their own core with it (the existing TEST-ISOLATION seam).
 """

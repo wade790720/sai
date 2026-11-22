@@ -277,7 +277,7 @@ class RuntimeEventPublisher:
         return [self.run_summary(rid) for rid in self.store.list_run_ids(limit)]
 
     def history_integrity(self, run_id: str) -> dict[str, Any]:
-        """COMPLETE | INCOMPLETE | UNKNOWN. Works identically live or
+        """COMPLETE | INCOMPLETE | UNKNOWN, works identically live or
         post-restart (FOUNDATION-CORR-002 §1/§5)."""
         events = self.get_events_for_run(run_id)
         write_errors = self.store.write_errors_for_run(run_id)

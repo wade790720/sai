@@ -1,4 +1,4 @@
-"""ADR-074 — Jev shadow placement and plain-language Domain names.
+"""ADR-074: Jev shadow placement and plain-language Domain names.
 
 Shadow placement is logged beside formation's placements and never writes one.
 Name suggestions save nothing; only the person's PATCH {display_name} does, and

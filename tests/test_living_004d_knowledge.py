@@ -1,4 +1,4 @@
-"""LIVING-004D — human-governed Knowledge handoff: the proposal preview.
+"""LIVING-004D, human-governed Knowledge handoff: the proposal preview.
 
 The preview shows what a proposal would be (wording, checked quotes, both sides
 of the evidence, limitations, provenance after an edit) and writes nothing;

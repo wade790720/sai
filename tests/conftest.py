@@ -74,7 +74,7 @@ _QUICK_RELPATHS = frozenset(
 
 
 class _LocalProbeSink(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_GET(self):  # noqa: N802. BaseHTTPRequestHandler API
         self.send_response(503)
         self.end_headers()
 
@@ -125,7 +125,7 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
 
     Its own MonkeyPatch, not the test's: a test calling monkeypatch.undo()
     (003B/003C helpers do) must not be able to put SAI_ROOT back on the real
-    root mid-test — seen during TEST-ISOLATION-001, caught by assert_isolated."""
+    root mid-test, seen during TEST-ISOLATION-001, caught by assert_isolated."""
     monkeypatch = pytest.MonkeyPatch()
     root = make_test_root(tmp_path, SANDBOX.protected)
     monkeypatch.setenv("SAI_ROOT", str(root))
@@ -138,7 +138,7 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
         # No real credential in a normal test, whatever the shell or an earlier
         # dotenv load put in os.environ; the sandbox root has no .env to reload.
         # credential_env can include SAI_LOCAL_BASE_URL when it appears in
-        # .env* — strip first, then point probes at the session sink below.
+        # .env*, strip first, then point probes at the session sink below.
         for name in SANDBOX.credential_env:
             monkeypatch.delenv(name, raising=False)
         # A proxy on loopback (a local Clash or company proxy, a cloud agent proxy)
@@ -149,7 +149,7 @@ def _sai_sandbox(tmp_path, request, _local_probe_sink):
 
         secrets.reset_dotenv_cache_for_tests()
         # Fast-fail local provider probes (TEST-SPEED-001). Only for non-
-        # real_provider tests — a live probe must still hit the real local URL.
+        # real_provider tests. A live probe must still hit the real local URL.
         # After credential strip so a .env SAI_LOCAL_BASE_URL is not deleted.
         monkeypatch.setenv("SAI_LOCAL_BASE_URL", _local_probe_sink)
         # The shipped retrieval engine is Sai's own server on 127.0.0.1:8091, where the Owner may

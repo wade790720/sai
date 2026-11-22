@@ -1,4 +1,4 @@
-"""MVP-004 — Outcome Capture -> Case Learning -> Pattern/Procedure Candidates.
+"""MVP-004: Outcome Capture -> Case Learning -> Pattern/Procedure Candidates.
 
 Restart is simulated the same way MVP-001/002/003 and FOUNDATION-CORR-002 do:
 drop the object graph, construct fresh stores pointed at the same directories.
@@ -388,7 +388,7 @@ def test_restart_restores_outcome_case_and_pattern(tmp_path: Path):
     assert any(i.id == pattern.id for i in items)
 
 
-# Acceptance A — single Outcome creates one CASE, no Pattern yet.
+# Acceptance A, single Outcome creates one CASE, no Pattern yet.
 def test_acceptance_scenario_a_single_case(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="please do a full redesign"))
@@ -400,7 +400,7 @@ def test_acceptance_scenario_a_single_case(tmp_path: Path):
     assert result["pattern_id"] is None
 
 
-# Acceptance B — repeated similar CASEs produce a Pattern Candidate; an unrelated
+# Acceptance B, repeated similar CASEs produce a Pattern Candidate; an unrelated
 # ACCEPTED case does not join that group (different outcome direction).
 def test_acceptance_scenario_b_repeated_cases_produce_pattern(tmp_path: Path):
     core, _ = _build_core(tmp_path)
@@ -421,7 +421,7 @@ def test_acceptance_scenario_b_repeated_cases_produce_pattern(tmp_path: Path):
     assert len(pattern.metadata["evidence_case_ids"]) == 2
 
 
-# Acceptance C — future request retrieves the Pattern as Learned Experience.
+# Acceptance C, future request retrieves the Pattern as Learned Experience.
 def test_acceptance_scenario_c_future_use_reflects_pattern(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _outcome_run(
@@ -446,7 +446,7 @@ def test_acceptance_scenario_c_future_use_reflects_pattern(tmp_path: Path):
     assert any(ref["kind"] == "PATTERN" for ref in summary["memory_used"])
 
 
-# Trust gate acceptance — untrusted history never produces automatic learning.
+# Trust gate acceptance, untrusted history never produces automatic learning.
 def test_trust_gate_acceptance_untrusted_history_never_learns(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="hello"))

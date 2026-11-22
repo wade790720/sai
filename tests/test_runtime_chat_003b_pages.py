@@ -1,11 +1,11 @@
-"""RUNTIME-CHAT-003B final closure — page attribution.
+"""RUNTIME-CHAT-003B final closure: page attribution.
 
 Invariant: page-specific provenance requires page-specific support. File-level
 support cannot manufacture a page locator.
 
 All pages of a PDF share one file-level ref (file:<sha16>); the page ordinal
 lives on the basis row / material. The Growth extractor names either a page's
-material (M2) — then only that page is searched — or the file ref — then a page
+material (M2), then only that page is searched, or the file ref, then a page
 is recorded only when the quote occurs on exactly one page. The page that
 validation established is persisted as provenance.locator ("page:N"); nothing
 else can put a page there. Isolated stores; the answer and extractor models are

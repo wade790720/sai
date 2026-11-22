@@ -1,4 +1,4 @@
-"""RUNTIME-003 — Sai Runtime Event Stream."""
+"""RUNTIME-003: Sai Runtime Event Stream."""
 
 from __future__ import annotations
 

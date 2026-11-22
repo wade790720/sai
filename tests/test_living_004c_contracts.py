@@ -1,4 +1,4 @@
-"""LIVING-004C — governed search contracts (consent, Query Gateway, budget, audit).
+"""LIVING-004C: governed search contracts (consent, Query Gateway, budget, audit).
 
 Unit level, synthetic only: MockSearchAdapter and httpx.MockTransport stand in
 for Brave. No network, no key, no paid call. TEST-ISOLATION-001/002.

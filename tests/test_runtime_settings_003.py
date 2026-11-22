@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-003 — YouTube auto-transcript as a Settings toggle.
+"""RUNTIME-SETTINGS-003: YouTube auto-transcript as a Settings toggle.
 
 read_now.youtube_model_transcript defaults ON. Settings (data/settings/
 providers.json, the RUNTIME-SETTINGS-002 preference file) > config/sai.yaml >

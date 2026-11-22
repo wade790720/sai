@@ -1,4 +1,4 @@
-"""LIVING-004R — Multilingual Recall Correctness & Evidence Trace.
+"""LIVING-004R: Multilingual Recall Correctness & Evidence Trace.
 
 Candidate Recall (sai/runtime/candidate_recall.py) must:
 1. match a Concept through its aliases (a Chinese question, an English concept);
@@ -7,7 +7,7 @@ Candidate Recall (sai/runtime/candidate_recall.py) must:
    outweigh one more matching term;
 4. say a concept is challenged only from real linked CHALLENGES evidence, and
    say how well each challenge is supported;
-5. show an edited candidate's current wording only — revised_from is lineage;
+5. show an edited candidate's current wording only. Revised_from is lineage;
 6. label a conversation-derived SOURCE_GROUNDED item with no checked quote
    「來源尚未核驗」 / "Source not yet verified" at read time, without touching it.
 

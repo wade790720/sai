@@ -1,4 +1,4 @@
-"""LIVING-002A-LIVE-002 — table fidelity, explicit child pages, UTF-8.
+"""LIVING-002A-LIVE-002: table fidelity, explicit child pages, UTF-8.
 
 Found by importing a real page (「濃縮EMBA學習記錄」). Two gaps that only a
 real document exposes: its tables came through as `[unsupported block: table]`,
@@ -118,7 +118,7 @@ def register_table(
 
 
 def child_page(page_id: str, title: str) -> dict[str, Any]:
-    """A Notion child_page block — its own id IS the page it points at."""
+    """A Notion child_page block, its own id IS the page it points at."""
     return {
         "object": "block",
         "id": page_id,
@@ -322,7 +322,7 @@ def test_l_a_table_reaches_the_materialized_file(
 
 
 # =====================================================================
-# B. CHILD PAGES — default stays safe
+# B. CHILD PAGES. Default stays safe
 # =====================================================================
 
 

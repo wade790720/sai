@@ -1,12 +1,12 @@
-"""RUNTIME-CHAT-003E — multimodal Knowledge admission, authority and retention.
+"""RUNTIME-CHAT-003E: multimodal Knowledge admission, authority and retention.
 
 Attachment material travels the existing path only: turn -> knowledge_basis
 -> Growth -> KNOWLEDGE-TRUST-002 support check -> Candidate (-> Confirmed) ->
 recall / Personal World placement. What this suite pins down:
 
   * a grounded Candidate records WHAT it rests on (source_authority,
-    representation, source_snapshot) — USER_SUPPLIED file text, MODEL_DERIVED
-    image transcription — and nothing upgrades that: not confirmation, not
+    representation, source_snapshot), USER_SUPPLIED file text, MODEL_DERIVED
+    image transcription, and nothing upgrades that: not confirmation, not
     recall, not World placement, not a restart;
   * a model's visual description never grounds anything and never becomes
     Evidence, however exactly it is quoted back;

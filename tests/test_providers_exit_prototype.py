@@ -1,4 +1,4 @@
-"""V1-1-CLOSEOUT-001 — anthropic, openai and qwen leave the prototype.
+"""V1-1-CLOSEOUT-001: anthropic, openai and qwen leave the prototype.
 
 The three adapters already share ``http_error_response``. This file proves the
 shared classification drives the same model-chain move when the HTTP is mocked:

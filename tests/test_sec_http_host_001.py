@@ -1,4 +1,4 @@
-"""SEC-HTTP-HOST-001 — the runtime answers only to a loopback Host.
+"""SEC-HTTP-HOST-001: the runtime answers only to a loopback Host.
 
 A DNS-rebinding page resolves its own name to 127.0.0.1, so its requests
 reach this server with `Host: attacker.example` and, for a plain GET, no

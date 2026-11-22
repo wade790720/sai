@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003F Phase A — the governed multimodal pipeline, end to end.
+"""RUNTIME-CHAT-003F Phase A: the governed multimodal pipeline, end to end.
 
 attachment/image -> acquisition -> extraction/vision -> grounded chat -> durable
 cognition job -> Growth -> Candidate -> Confirmed/Rejected -> recall -> Personal
@@ -43,7 +43,7 @@ VISION = {"image_kind": "photo", "visible_text": "PERMIT HX-204",
 
 class Pipeline:
     """A core wired like the live runtime (async cognition, persisted stores),
-    with every store under tmp_path — calling it again is a process restart."""
+    with every store under tmp_path, calling it again is a process restart."""
 
     def __init__(self, tmp_path: Path, monkeypatch, vision: Optional[FakeVision] = None) -> None:
         self.tmp = tmp_path

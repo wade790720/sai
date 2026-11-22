@@ -1,4 +1,4 @@
-"""LIVING-002C — YouTube source + NotebookLM bridge.
+"""LIVING-002C: YouTube source + NotebookLM bridge.
 
 The questions: does a real long-form interview reach Sai with its words
 intact and its provenance honest, does a curated notebook keep its curation,
@@ -139,7 +139,7 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
     ],
 )
 def test_a_every_url_shape_resolves_to_one_video(value: str) -> None:
-    """One video, one identity — otherwise each link shape opens its own
+    """One video, one identity, otherwise each link shape opens its own
     source lineage for the same interview."""
     assert parse_video_ref(value) == VIDEO_ID
 
@@ -675,7 +675,7 @@ def test_am_no_consumer_notebooklm_api_is_used(tmp_path: Path) -> None:
     """Structural: the bridge reads files. No client, no token, no endpoint,
     no browser.
 
-    Asserted against the module's IMPORTS via the AST, not against its text —
+    Asserted against the module's IMPORTS via the AST, not against its text,
     the docstring explains at length why none of this is used, and a naive
     scan matches the explanation instead of the code.
     """
@@ -719,7 +719,7 @@ def test_ao_re_importing_a_notebook_does_not_duplicate_lineage(tmp_path: Path) -
     assert first.collection.members[0].external_id == second.collection.members[0].external_id
     assert second.collection.members[0].state == MemberState.UNCHANGED
     assert second.staged_runs == []
-    # One notebook is one collection, updated — not a second shelf.
+    # One notebook is one collection, updated, not a second shelf.
     assert second.collection.id == first.collection.id
     store = SourceCollectionStore(persist=True, persist_dir=tmp_path / "coll")
     assert len(store.list()) == 1
@@ -793,7 +793,7 @@ def test_google_drive_lives_in_its_own_connector() -> None:
 
 
 # =====================================================================
-# 8. LIVING-002C-LIVE-001 — acquisition method is not source authority
+# 8. LIVING-002C-LIVE-001. Acquisition method is not source authority
 # =====================================================================
 
 
@@ -805,7 +805,7 @@ def test_at_supplying_a_file_is_not_the_platform_verifying_it(
     The first version derived `official` from the acquisition method, so
     handing Sai a text file came out as `official: true`. A user-supplied
     transcript may have come from YouTube's panel, a paid service, someone
-    typing it out, or a file edited afterwards — Sai cannot tell.
+    typing it out, or a file edited afterwards. Sai cannot tell.
     """
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "t.txt", EN))
 
@@ -888,7 +888,7 @@ def test_ay_a_file_provider_cannot_declare_itself_verified(tmp_path: Path) -> No
     with pytest.raises(TranscriptError, match="cannot be PLATFORM_VERIFIED"):
         FileTranscriptProvider(path, authority=TranscriptAuthority.PLATFORM_VERIFIED)
 
-    # Narrowing to UNKNOWN is allowed — a file of genuinely unknown origin.
+    # Narrowing to UNKNOWN is allowed, a file of genuinely unknown origin.
     unknown = FileTranscriptProvider(path, authority=TranscriptAuthority.UNKNOWN).fetch(VIDEO_ID)
     assert unknown.authority is TranscriptAuthority.UNKNOWN
     assert unknown.platform_verified is False
@@ -899,7 +899,7 @@ def test_az_authority_survives_all_the_way_into_staging(
 ) -> None:
     """TranscriptResult → SourceEnvelope → materialized source → STAGING.
 
-    The distinction is worthless if it dies at a boundary — downstream
+    The distinction is worthless if it dies at a boundary. Downstream
     Evidence has to be able to tell "the user supplied this" from "the
     platform verified this".
     """
@@ -948,7 +948,7 @@ def test_bb_every_method_has_an_explicit_authority() -> None:
 
 
 # =====================================================================
-# 9. LIVING-002C-LIVE-002 — transcript content fidelity
+# 9. LIVING-002C-LIVE-002, transcript content fidelity
 # =====================================================================
 
 from sai.connectors.youtube.transcript import (  # noqa: E402
@@ -1075,7 +1075,7 @@ def test_bl_an_untimed_transcript_gets_paragraphs(
 
 def test_bm_sparse_punctuation_is_reported(adapter: YouTubeAdapter, tmp_path: Path) -> None:
     """Regions are only split where the source really ends a sentence, so
-    sparse punctuation makes them coarse — and says so."""
+    sparse punctuation makes them coarse, and says so."""
     body = ("沒有標點的一長串話語" * 200) + "。" + ("另一長串話語" * 200) + "。"
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "zh.txt", body))
     assert any("sparse sentence punctuation" in w for w in result.transcript.warnings)
@@ -1118,7 +1118,7 @@ def test_bp_an_unknown_title_still_produces_a_heading(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# 10. LIVING-002C-LIVE-003 — Gemini as a MODEL_DERIVED transcript provider
+# 10. LIVING-002C-LIVE-003, Gemini as a MODEL_DERIVED transcript provider
 # =====================================================================
 
 from sai.connectors.youtube import (  # noqa: E402
@@ -1307,7 +1307,7 @@ def test_cb_the_transcript_budget_is_not_the_chat_budget() -> None:
 
 
 def test_cc_the_prompt_asks_for_a_transcript_not_a_summary() -> None:
-    """The failure mode is not refusal — it is a fluent, helpful summary
+    """The failure mode is not refusal. It is a fluent, helpful summary
     returned in place of the words, which looks like success."""
     lowered = TRANSCRIPTION_PROMPT.lower()
     for rule in ("do not summarize", "do not translate", "do not add", "do not rewrite"):
@@ -1456,7 +1456,7 @@ def test_cn_every_method_still_has_an_explicit_non_verified_default() -> None:
 
 
 # =====================================================================
-# 11. LIVING-002C-LIVE-004 — transcript variants coexist
+# 11. LIVING-002C-LIVE-004, transcript variants coexist
 # =====================================================================
 
 from sai.connectors.cache import ConnectorCache, variant_key  # noqa: E402
@@ -1514,7 +1514,7 @@ def test_cp_the_variant_names_what_makes_a_transcript_distinct(tmp_path: Path) -
 
 def test_cq_two_models_are_two_variants(tmp_path: Path) -> None:
     """Which model wrote it down is part of what makes the artifact what it
-    is — a transcript that turns out wrong has to be attributable."""
+    is. A transcript that turns out wrong has to be attributable."""
     adapter = variant_adapter(tmp_path)
 
     a = adapter.import_video(
@@ -1630,7 +1630,7 @@ def test_cw_the_cache_can_list_what_it_holds(tmp_path: Path) -> None:
 
 
 def test_cx_no_ranking_or_automatic_selection_was_added(tmp_path: Path) -> None:
-    """Variants coexist. Nothing chooses between them — that was explicitly
+    """Variants coexist. Nothing chooses between them. That was explicitly
     out of scope, and a silent choice is exactly what caused the bug."""
     import inspect
 
@@ -1718,8 +1718,8 @@ def test_de_two_variants_with_identical_text_still_stage_separately(
     tmp_path: Path,
 ) -> None:
     """Two models can agree word for word, and a person's file can match what
-    a model produced. They are still different artifacts, and K-003's run id —
-    a timestamp plus the content hash — would collide on them."""
+    a model produced. They are still different artifacts, and K-003's run id.
+    A timestamp plus the content hash, would collide on them."""
     adapter = variant_adapter(tmp_path)
     same = "完全相同的一段文字。"
 

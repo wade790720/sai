@@ -1,4 +1,4 @@
-"""RUNTIME-002 — Sai Core conversation / task loop."""
+"""RUNTIME-002: Sai Core conversation / task loop."""
 
 from __future__ import annotations
 

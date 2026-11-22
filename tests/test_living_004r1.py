@@ -1,8 +1,8 @@
-"""LIVING-004R.1 — Workspace Knowledge Retrieval Parity.
+"""LIVING-004R.1: Workspace Knowledge Retrieval Parity.
 
 sai.runtime.knowledge_retriever (activated Workspace Knowledge, the [S#]
 catalog) is a separate path from Candidate Recall. It must:
-- score without English stopwords (scoring only — text, quotes, ids untouched);
+- score without English stopwords (scoring only, text, quotes, ids untouched);
 - let one real term pass (a technical name in the title, or a one-term
   question) but not one common word buried in unrelated text;
 - match a Concept through its existing, governed `aliases` field;

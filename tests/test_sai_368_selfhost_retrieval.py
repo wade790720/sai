@@ -51,7 +51,7 @@ class _OwnServer(BaseHTTPRequestHandler):
     # Close-per-request resets loopback connections on Windows (ADR-052).
     protocol_version = "HTTP/1.1"
 
-    def do_POST(self) -> None:  # noqa: N802 — BaseHTTPRequestHandler API
+    def do_POST(self) -> None:  # noqa: N802. BaseHTTPRequestHandler API
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.seen.append({"path": self.path, "auth": self.headers.get("Authorization"), **body})
         if self.path == "/v1/embeddings":

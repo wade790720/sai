@@ -1,8 +1,8 @@
-"""LIVING-004B.1 — final security acceptance.
+"""LIVING-004B.1: final security acceptance.
 
 1. Read-Now fail-closed: with read_now.enabled=false (and under prefer_mock /
-   --mock) Research never fetches a user-supplied URL — proven with a sentinel
-   in place of the transport — never cites one, and says why in the person's
+   --mock) Research never fetches a user-supplied URL, proven with a sentinel
+   in place of the transport, never cites one, and says why in the person's
    language. When enabled, ADR-049 per-route image egress consent still holds.
 2. Late-result isolation: a model or fetch call that outlives the deadline is
    released afterwards; nothing it returns may change the run, its events, its
@@ -227,7 +227,7 @@ def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
     def run() -> None:
         try:
             box["out"] = _chat(core, text, key)
-        except BaseException as exc:  # noqa: BLE001 — re-raised on the test thread
+        except BaseException as exc:  # noqa: BLE001. Re-raised on the test thread
             box["error"] = exc
         finally:
             finished.set()

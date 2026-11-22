@@ -710,7 +710,7 @@ def select_relevant_context(
         and INFERRED ones a human confirmed via confirm() (ADR-063). Any other
         INFERRED item needs the caller's explicit include_inferred=True.
       - LANGUAGE: one reserved slot, guaranteed ahead of everything else if
-        any eligible LANGUAGE item exists. Cannot be evicted by CONSTRAINTs.
+        any eligible LANGUAGE item exists, cannot be evicted by CONSTRAINTs.
       - CONSTRAINT: no blanket baseline. Gets a category priority weight
         (tie-breaker) like PROJECT/GOAL/etc, PLUS an unconditional include
         only if explicitly marked metadata["global_priority"]=True. An

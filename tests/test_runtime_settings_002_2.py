@@ -1,4 +1,4 @@
-"""RUNTIME-SETTINGS-002.2 — Provider UX polish contracts.
+"""RUNTIME-SETTINGS-002.2: Provider UX polish contracts.
 
 No paid calls. Pins Qwen console URL, toggle wiring, select CSS, and
 enable/disable persistence through the existing settings endpoint.
@@ -75,7 +75,7 @@ def test_settings_store_enable_disable_roundtrip(tmp_path: Path):
 
 
 def test_control_view_enabled_follows_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    """Toggle persistence is the RUNTIME-SETTINGS-002 store — not a second path."""
+    """Toggle persistence is the RUNTIME-SETTINGS-002 store, not a second path."""
     from tests.test_runtime_settings_002 import _router
 
     store = ProviderSettingsStore(tmp_path / "providers.json")

@@ -1,9 +1,9 @@
-"""AUDIT-CORR-001 — permanent regression tests for the P1 contract violations.
+"""AUDIT-CORR-001: permanent regression tests for the P1 contract violations.
 
 Each test names the contract it protects. They were written to FAIL against
 the pre-fix code: every one reproduces the audit's counterexample first.
 
-Everything here runs against temp directories and fake transports — no test
+Everything here runs against temp directories and fake transports, no test
 in this file may touch real Sai user data or call a paid provider.
 """
 
@@ -113,7 +113,7 @@ def _build_core(
 
 
 # =====================================================================
-# F01 — a request may only mutate the session of the thread it started in
+# F01. A request may only mutate the session of the thread it started in
 # =====================================================================
 
 
@@ -145,7 +145,7 @@ def test_f01_late_completion_cannot_contaminate_another_thread(tmp_path: Path) -
     finally:
         core.router.generate_request = original_generate  # type: ignore[method-assign]
 
-    # Inspect the session exactly as it now stands — this is the context a
+    # Inspect the session exactly as it now stands. This is the context a
     # next message in B would be sent with. Re-opening B here would rebuild
     # the session from B's transcript and hide the contamination.
     assert core.active_thread_id == thread_b["id"], "the user is now in B"
@@ -161,7 +161,7 @@ def test_f01_late_completion_cannot_contaminate_another_thread(tmp_path: Path) -
 
 
 # =====================================================================
-# F02 — Pattern evidence must be independent
+# F02. Pattern evidence must be independent
 # =====================================================================
 
 
@@ -206,7 +206,7 @@ def test_f02_two_distinct_runs_still_produce_a_pattern_candidate(tmp_path: Path)
 
 
 # =====================================================================
-# F03 — cross-store references must be ownership-checked
+# F03. Cross-store references must be ownership-checked
 # =====================================================================
 
 
@@ -259,7 +259,7 @@ def test_f03_workspace_b_cannot_mutate_a_foreign_memory_record(tmp_path: Path) -
 
 
 # =====================================================================
-# F04 — a failed durable write must not leave a usable in-memory record
+# F04. A failed durable write must not leave a usable in-memory record
 # =====================================================================
 
 
@@ -267,7 +267,7 @@ def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) 
     """Contract: never expose a write as current when persistence failed.
 
     Counterexample: RAM was mutated first, the disk append raised, and the
-    record stayed readable until restart — then vanished. Two truths.
+    record stayed readable until restart, then vanished. Two truths.
     """
     dirs = _dirs(tmp_path)
     store = MemoryStore(persist=True, persist_dir=dirs["memory"])
@@ -297,7 +297,7 @@ def test_f04_failed_persist_leaves_no_ghost_record(tmp_path: Path, monkeypatch) 
 
 
 # =====================================================================
-# F05 — a corrupt tail must not erase valid earlier rows
+# F05. A corrupt tail must not erase valid earlier rows
 # =====================================================================
 
 
@@ -320,7 +320,7 @@ def test_f05_truncated_utf8_tail_preserves_earlier_rows(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# F07 — knowledge storage paths must stay inside the workspace root
+# F07. Knowledge storage paths must stay inside the workspace root
 # =====================================================================
 
 
@@ -383,7 +383,7 @@ def test_f07_legitimate_scope_id_still_promotes(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# F08 — segment identity must include the owning bundle
+# F08. Segment identity must include the owning bundle
 # =====================================================================
 
 
@@ -441,7 +441,7 @@ def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path)
 
 
 # =====================================================================
-# F09 — privacy is a hard constraint, including on every fallback
+# F09. Privacy is a hard constraint, including on every fallback
 # =====================================================================
 
 
@@ -484,7 +484,7 @@ def test_f09_balanced_routing_still_allows_cloud() -> None:
 
 
 # =====================================================================
-# F12 — normalized ModelRequest semantics must survive adapter translation
+# F12, normalized ModelRequest semantics must survive adapter translation
 # =====================================================================
 
 
@@ -543,7 +543,7 @@ def test_f12_openai_compatible_adapter_forwards_system_and_max_tokens() -> None:
 
 
 # =====================================================================
-# F13 — durable must mean persistence actually happened
+# F13. Durable must mean persistence actually happened
 # =====================================================================
 
 
@@ -579,7 +579,7 @@ def test_f13_persistent_run_remains_trusted(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# F15 — knowledge activation is all-or-nothing
+# F15. Knowledge activation is all-or-nothing
 # =====================================================================
 
 
@@ -644,7 +644,7 @@ def test_f15_successful_activation_still_works(tmp_path: Path) -> None:
 
 
 # =====================================================================
-# F11 — local HTTP mutation boundary
+# F11, local HTTP mutation boundary
 # =====================================================================
 
 

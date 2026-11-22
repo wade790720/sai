@@ -1,4 +1,4 @@
-"""SELF-DOCUMENT-001 — "Sai 怎麼看我", the editable Self document.
+"""SELF-DOCUMENT-001: "Sai 怎麼看我", the editable Self document.
 
 Spec: SAI_SELF_DOCUMENT_SPEC_zh-TW.md §2–§11. Mock or stub providers only;
 no real data, no network. W1: two Workspaces share one synthetic SAI_ROOT.

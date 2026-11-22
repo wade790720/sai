@@ -1,15 +1,15 @@
-"""LIVING-004R.2 — human-supplied Source aliases (owner-approved contract).
+"""LIVING-004R.2: human-supplied Source aliases (owner-approved contract).
 
 Contract clauses under test:
-C1 optional          — a workspace with no aliases loads and retrieves as before.
-C2 HUMAN_SUPPLIED    — any other supplier (model, auto, translation, import) is refused.
-C3 workspace-scoped  — an alias in workspace A is invisible in workspace B.
-C4 auditable         — add/remove are appended; removal is a tombstone, history stays.
-C5 non-evidence      — Source id, content hashes and authority/trust are byte-identical
+C1 optional, a workspace with no aliases loads and retrieves as before.
+C2 HUMAN_SUPPLIED, any other supplier (model, auto, translation, import) is refused.
+C3 workspace-scoped. An alias in workspace A is invisible in workspace B.
+C4 auditable. Add/remove are appended; removal is a tombstone, history stays.
+C5 non-evidence, Source id, content hashes and authority/trust are byte-identical
                        before vs after adding aliases; an alias may change which items
                        retrieval returns (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001), never what a
                        returned item or its citation says.
-C6 no auto path      — loading existing Sources writes zero alias rows; no other
+C6 no auto path, loading existing Sources writes zero alias rows; no other
                        module in `sai` writes the alias store (no translation/backfill);
                        the Knowledge Retriever only reads it.
 
@@ -91,7 +91,7 @@ def test_aliases_change_no_identity_hash_authority_or_citation(tmp_path: Path) -
                for e in before["queries"][q]["catalog"]}
         for e in after["queries"][q]["catalog"]:
             entry = {k: v for k, v in e.items() if k not in positional}
-            if e["object_id"] in old:  # same item, same citation — alias or not
+            if e["object_id"] in old:  # same item, same citation, alias or not
                 assert entry == old[e["object_id"]], q
             elif e["source_type"] == "SOURCE":  # newly reached through an alias: original text only
                 assert e["snippet"] == texts[e["object_id"]], q

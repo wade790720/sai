@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003D — backend seams for the attachment composer.
+"""RUNTIME-CHAT-003D: backend seams for the attachment composer.
 
 Image-egress consent is enforced by the runtime (not a decorative checkbox),
 the pre-send receipt discloses both flows (image pixels -> vision route;

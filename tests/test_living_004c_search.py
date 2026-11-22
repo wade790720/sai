@@ -1,4 +1,4 @@
-"""LIVING-004C Phase B — governed search inside ResearchRun (MOCK provider only).
+"""LIVING-004C Phase B: governed search inside ResearchRun (MOCK provider only).
 
 The owner-approved rules (ADR-054), end to end through SaiCore: separate
 per-run consent, Workspace permission, the Query Gateway on exact outbound

@@ -1,9 +1,9 @@
-"""MVP-001 — Persistent Runtime History & Minimal Memory Foundation.
+"""MVP-001: Persistent Runtime History & Minimal Memory Foundation.
 
 Restart is simulated the same way test_jsonl_persist_optional (RUNTIME-003)
 already does: construct a fresh store/publisher/core pointed at the same
 tmp_path. That is a faithful "process restart" test for a JSONL-backed
-store — the object graph is dropped and rebuilt purely from disk.
+store. The object graph is dropped and rebuilt purely from disk.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def test_run_summary_after_reload(tmp_path: Path):
     assert summary["event_count"] > 0
     assert summary["started_at"] is not None
     assert summary["completed_at"] is not None
-    # mock/dev-fallback runs are genuinely degraded — must not be reported "ok"
+    # mock/dev-fallback runs are genuinely degraded, must not be reported "ok"
     assert summary["final_status"] == "degraded"
     assert summary["degraded"] is True
     assert summary["request_id"] == resp.run.request_id
@@ -220,7 +220,7 @@ def test_conversation_session_not_auto_persisted_as_memory(tmp_path: Path):
     assert memory_store.count() == 0  # but nothing auto-flowed into MemoryRecord
 
 
-# 16. existing RUNTIME-002/003 tests remain passing — see full-suite run in the
+# 16. existing RUNTIME-002/003 tests remain passing, see full-suite run in the
 # completion report; this file does not re-import them to avoid coupling.
 
 

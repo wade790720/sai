@@ -1,4 +1,4 @@
-"""AUDIT-009 — library text in the prompt cannot open a second user turn.
+"""AUDIT-009: library text in the prompt cannot open a second user turn.
 
 A knowledge snippet is pasted into the prompt with its newlines kept. An
 imported note that contains a blank line and then ``USER: ...`` becomes a

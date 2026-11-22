@@ -1,4 +1,4 @@
-"""RUNTIME-CHAT-003D — composer attachments: static UI contracts.
+"""RUNTIME-CHAT-003D, composer attachments: static UI contracts.
 
 Behaviour of the pure state machine (limits, per-chip retry, send gating,
 failure classification) is proven by ui/scripts/check-attachments.mjs, run

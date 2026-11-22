@@ -59,7 +59,7 @@ def _reasons(outcome) -> list[str]:
 
 @pytest.mark.parametrize("ref", ["concept.invented_by_model", "cand_doesnotexist"])
 def test_b1_unknown_use_existing_is_rejected_with_a_reason(tmp_path: Path, ref: str) -> None:
-    """Old: silently skipped — not created, not rejected (a false 'reused')."""
+    """Old: silently skipped, not created, not rejected (a false 'reused')."""
     outcome = _engine(tmp_path, _reuse("Loss Aversion", ref), _store(tmp_path)).grow(conversation())
     assert outcome.delta.concepts_added == 0
     assert _reasons(outcome) == ["use_existing_not_found"]
