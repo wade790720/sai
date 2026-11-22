@@ -33,7 +33,7 @@ The baselines live in `e2e/__screenshots__/linux/` and are rendered on sai-wsl a
 The machine state the screens need on sai-wsl, installed once as root:
 
 - `faketime` (`sudo apt install faketime`): the runtimes' clock and the page clock start at the fixtures' as-of time, 2026-11-01 09:00 in Asia/Taipei.
-- `fonts-noto-color-emoji`, for emoji. Text is drawn in the product fonts that ship in `public/fonts` (Inter, Noto Sans TC, JetBrains Mono; SIL OFL, rebuilt with `scripts/build-fonts.py`), so no network and no system text font is involved.
+- `fonts-noto-color-emoji`, for emoji. Text is drawn in the product fonts that ship in `public/fonts` (Inter, Noto Sans TC, JetBrains Mono; SIL OFL, rebuilt with `scripts/build-fonts.py`), so no network is involved. The system fonts draw only emoji and the few symbols and characters the shipped fonts lack (for example ⋮, and 読 in the fixtures, which Noto Sans TC does not have).
 
 `playwright.config.ts` stops with the install command when `faketime` is missing or `fc-match` picks another emoji font, so a rebuilt runner fails loudly instead of failing every image. Reduced motion is on, so the star map and the orb hold still. Chromium draws grayscale text (`--disable-lcd-text`). The spinner is masked. Each shot waits until 最近造訪 shows the page it is on in history (`#v84recent` loses `data-sync-pending="true"`).
 
