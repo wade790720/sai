@@ -7,18 +7,30 @@
 import { act as reactAct } from 'react'
 import { createRoot as reactCreateRoot, type Root } from 'react-dom/client'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { afterEach, beforeEach, describe, expect, it as vitestIt, vi } from 'vitest'
 import '../../i18n'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 // A test that timed out keeps running. Its late act() calls would overlap the next test's, so every act() and root
 // goes through here: once a test ends, its act() throws, and afterEach waits for its open act() and unmounts its roots.
+// Each test body runs with its own generation in async context, so a body parked in any await (a raw timer included)
+// still carries its own generation when it wakes in a later test, and its next act() or load() throws.
 let ended = false
+let gen = 0
+const owner = new AsyncLocalStorage<number>()
+const stale = () => ended || owner.getStore() !== gen
+type Body = (...args: unknown[]) => void | Promise<void>
+const it = Object.assign(
+  (name: string, fn: Body, timeout?: number) => vitestIt(name, () => owner.run(gen, fn), timeout),
+  { each: (cases: unknown[]) => (name: string, fn: Body, timeout?: number) =>
+    vitestIt.each(cases)(name, (...args: unknown[]) => owner.run(gen, () => fn(...args)), timeout) },
+) as unknown as typeof vitestIt
 const open = new Set<Promise<unknown>>()
 const roots = new Set<Root>()
 const act = (<T,>(callback: () => T | Promise<T>): Promise<T> => {
-  if (ended) throw new Error('act() after the test ended')
+  if (stale()) throw new Error('act() after the test ended')
   const done = Promise.resolve(reactAct(callback as () => Promise<T>))
   open.add(done)
   void done.finally(() => open.delete(done)).catch(() => undefined)
@@ -31,12 +43,10 @@ function createRoot(host: HTMLElement): Root {
   roots.add(root)
   return root
 }
-// A body parked outside act(), as in a cold import, wakes after the next test reset `ended`; the generation catches it.
-let gen = 0
 async function load<T>(importer: () => Promise<T>): Promise<T> {
-  const g = gen
+  if (stale()) throw new Error('load() after the test ended')
   const m = await importer()
-  if (ended || g !== gen) throw new Error('import finished after the test ended')
+  if (stale()) throw new Error('import finished after the test ended')
   return m
 }
 beforeEach(() => { ended = false; gen++ })
@@ -873,4 +883,23 @@ describe('concepts live on the star map', () => {
     expect(location.search).toBe('')
     await done()
   }, 30_000)
+})
+
+describe('a test body that outlives its test', () => {
+  let release = (): void => undefined
+  let late: Promise<unknown>[] = []
+  it('parks in an await that is not act() or load()', () => {
+    const parked = new Promise<void>((r) => { release = r })
+    late = [
+      (async () => { await parked; return load(() => import('./SaiWorkspace')) })(),
+      (async () => { await parked; return act(async () => undefined) })(),
+    ]
+    for (const p of late) p.catch(() => undefined)
+  })
+
+  it('wakes in the next test, where its load() and act() throw', async () => {
+    release()
+    await expect(late[0]).rejects.toThrow('load() after the test ended')
+    await expect(late[1]).rejects.toThrow('act() after the test ended')
+  })
 })

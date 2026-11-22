@@ -60,8 +60,13 @@ async function start(page: Page, url: string, theme: string) {
   await page.goto(url)
   // The screen servers start cold: the first load waits for vite to transform every module.
   await expect(crumbs(page).getByRole('button')).toHaveText(['Sai', '今天'], { timeout: 120_000 })
+  await mapRead(page)
   await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', theme)
 }
+
+// Data that lands restarts the map, and a restart redraws it and empties 最近造訪 and the ←/→ history. On a busy runner
+// it lands after the next steps have moved on, so wait until the workspace has read it (data-map leaves 'loading').
+const mapRead = (page: Page) => expect(page.locator('.v84-workspace')).toHaveAttribute('data-map', /^(current|held)$/, { timeout: 60_000 })
 
 /** Opens 所有畫面 and the entry whose route starts with `route`. */
 async function viaIndex(page: Page, route: string) {
@@ -121,6 +126,8 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       await shot(page, `tour-${volume}-${theme}.png`)
       await page.keyboard.press('Escape')
       await expect(tour).toHaveCount(0)
+      // Closing the tour reads the map data again.
+      await mapRead(page)
 
       // With no data there is no 區域, 概念 or conversation: those routes fall back to 星圖 and 對話, shot above.
       if (volume === 'empty') return
