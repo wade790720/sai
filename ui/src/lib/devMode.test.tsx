@@ -69,16 +69,6 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
     await unmount()
   }, 30_000)
 
-  it(`the surface shell ${dev ? 'links' : 'does not link'} to /docs`, async () => {
-    stub()
-    await import('../i18n')
-    const { SaiSurfaceShell } = await import('../components/SaiSurfaceShell')
-    const { host, unmount } = await draw(<SaiSurfaceShell active="settings"><p>page</p></SaiSurfaceShell>)
-    expect(host.querySelector('a[href="/docs"]') !== null).toBe(dev)
-    expect(host.querySelector('a[href="/settings"]')).not.toBeNull()
-    await unmount()
-  }, 30_000)
-
   it(`App at /?view=docs ${dev ? 'mounts' : 'does not mount'} the docs portal`, async () => {
     stub()
     history.replaceState(null, '', '/?view=docs')

@@ -96,7 +96,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
       <div className="sn-set-first" role="dialog" aria-modal="true" aria-labelledby="sn-set-first-title">
         <div className="sn-set-first__top">
           <b>{t('first.title')}</b>
-          <LanguageSwitcher shared className="sn-set-lang" />
+          <LanguageSwitcher className="sn-set-lang" />
         </div>
         <div className="sn-set-steps" role="img" aria-label={t('first.steps', { n: step + 1, total: steps.length })}>
           {steps.map((id, i) => <i key={id} className={i <= step ? 'is-on' : ''} />)}

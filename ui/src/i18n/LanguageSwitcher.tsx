@@ -9,8 +9,7 @@ const CHOICES: { locale: AppLocale; label: string }[] = [
   { locale: 'en', label: 'app.langEn' },
 ]
 
-/** `shared` draws the two choices with the shared Button (the chosen one is pressed); without it, the look from before the shared controls. */
-export function LanguageSwitcher({ className = '', shared = false }: { className?: string; shared?: boolean }) {
+export function LanguageSwitcher({ className = '' }: { className?: string }) {
   const { i18n, t } = useTranslation('common')
   const current = (SUPPORTED_LOCALES.includes(i18n.language as AppLocale)
     ? i18n.language
@@ -19,23 +18,9 @@ export function LanguageSwitcher({ className = '', shared = false }: { className
       : 'en') as AppLocale
 
   return (
-    <div
-      className={`${shared ? 'sai-lang-shared' : 'sai-lang'} ${className}`.trim()}
-      role="group"
-      aria-label={t('app.language')}
-    >
-      {CHOICES.map(({ locale, label }) => shared ? (
+    <div className={`sai-lang-shared ${className}`.trim()} role="group" aria-label={t('app.language')}>
+      {CHOICES.map(({ locale, label }) => (
         <Button key={locale} variant="text" aria-pressed={current === locale} onClick={() => void setAppLocale(locale)}>{t(label)}</Button>
-      ) : (
-        <button
-          key={locale}
-          type="button"
-          className={current === locale ? 'is-active' : ''}
-          aria-pressed={current === locale}
-          onClick={() => void setAppLocale(locale)}
-        >
-          {t(label)}
-        </button>
       ))}
     </div>
   )

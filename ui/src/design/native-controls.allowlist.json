@@ -13,10 +13,7 @@
 
 
     { "file": "features/sai-home/onboarding/FirstRunSocial.tsx", "count": 1, "reason": "exception: the hidden <input type=file> behind 選擇 Instagram 匯出檔 (hidden, opened by the shared Button); no shared control picks files" },
-    { "file": "i18n/LanguageSwitcher.tsx", "count": 1, "reason": "not converted yet: the old look of the language switch, used by first run and the docs page (設定頁 uses the shared look)" },
 
-    { "file": "features/runtime/RuntimeCircuit.tsx", "count": 4, "reason": "not converted yet: the runtime circuit panel" },
-    { "file": "features/settings/RuntimeControl.tsx", "count": 2, "reason": "not converted: no file imports it (dead code, in followups)" },
     { "file": "features/v84/DataVolumeSwitch.tsx", "count": 1, "reason": "not converted yet: the developer-mode test data switch (空/少/多)" },
 
     { "file": "features/dev-docs/RoadmapMapView.tsx", "count": 6, "reason": "not converted yet: dev-docs (protected path)" },

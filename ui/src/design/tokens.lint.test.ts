@@ -9,7 +9,6 @@ const LEFT: Record<string, number> = {
   'features/dev-docs/roadmap-map.css': 8,
   'features/docs/docs.css': 20,
   'features/docs/sai-flow.css': 14,
-  'features/runtime/runtimeCircuit.css': 9,
 }
 
 const NEW_UI = [
