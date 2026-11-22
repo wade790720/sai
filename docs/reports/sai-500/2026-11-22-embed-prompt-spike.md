@@ -52,7 +52,7 @@
 
 正式 harness 在自架引擎上重跑（`eval_claims_links_retrieval.py run`，6 張圖，然後 `score`）：判定仍是 No-Go。主要 3 張圖的中位數：0.45 找回率 0.491、相關比例 0.35、不相關題帶進筆記 3 題；0.55 找回率 0.354、相關比例 0.466、不相關 0 題。
 
-門檻掃描（主要 3 張圖的中位數，指令 `python docs/reports/sai-500/sai384_sweep.py . <out.md>`，完整表格：[`sai384-floors.md`](sai384-floors.md)）：
+門檻掃描（主要 3 張圖的中位數，指令 `python docs/reports/sai-500/sai384_sweep.py . <out.md>`；掃描的「通過」欄不含 harness `score_arm` 的整合性（integrity）檢查與「找回率高於基準」，只檢查找回率、相關比例、區域數、不相關題與違規。基準找回率是 0，0.45／0.55 的整合性是 1.0，所以 0.50 的「yes」很可能成立，但沒有直接驗證，完整表格：[`sai384-floors.md`](sai384-floors.md)）：
 
 | 問題的嵌入 | 相關問題最高餘弦 | 不相關最高 | 通過全部條件的門檻 |
 |---|---|---|---|
@@ -73,7 +73,7 @@ SAI-392 本身的三個門檻（連結正確率、找回率、區域數）是結
 
 ### 3.2 重排門檻
 
-同樣的 1,406 組（新概念、既有概念），也就是雲端 `qwen3-rerank` 在 rerank 與 mechanism_rerank 兩種做法裡排過的配對，改用自架重排重新評分：
+同樣的 1,406 組（新概念、既有概念），也就是已退役的雲端嵌入模型（`text-embedding-v4`）挑出的候選池，雲端 `qwen3-rerank` 在 rerank 與 mechanism_rerank 兩種做法裡排過的配對，改用自架重排重新評分。注意兩點：這個候選池不是自架引擎會產生的池（自架向量在 k=5 只到 17/25，雲端是 19/25），且每個概念的上限 `kept < neighbours` 沒有套用；0.1 是用這 37 組預期連結選的，屬樣本內（事後）選擇。第一次在自架引擎上跑完整 harness 時，要重新確認：
 
 | 門檻 | 雲端留下的配對 | 自架留下的配對 | 雲端留下的預期連結配對（共 37） | 自架留下的預期連結配對 |
 |---|---|---|---|---|
@@ -95,3 +95,10 @@ SAI-392 本身的三個門檻（連結正確率、找回率、區域數）是結
 
 1. 啟動伺服器（服務用的 Python，權重已在快取）：`HF_HUB_OFFLINE=1 <retrieval python> -I sai/retrieval_server.py --port 18871 --embed-model Qwen/Qwen3-Embedding-0.6B --rerank-model Qwen/Qwen3-Reranker-0.6B`
 2. 設 `SAI_RETRIEVAL_BASE_URL=http://127.0.0.1:18871/v1`，在 repo 根目錄執行上面三個指令。每個都在暫存的 `SAI_ROOT` 裡建檔案庫與索引，不寫 `data/`。
+
+
+## 修正輪 r1
+
+- 三支量測腳本（`prompt_arms.py`、`sai384_sweep.py`、`sai392_links.py`）進 repo。`docs/reports/` 被 `.gitignore` 擋住，用 `git add -f` 加入。腳本不含絕對路徑，第一個參數 `.` 就是 repo 根目錄，上面的指令照原樣可用。
+- 3.2 節補上：1,406 組來自已退役雲端嵌入模型的候選池，0.1 是在同一批預期連結上選的（樣本內）。`RERANK_MIN` 的程式註解同步。
+- `prompt-arms.md` 的指令改成實際跑的四個做法。SAI-384 掃描不含 harness 的整合性檢查，已在報告與腳本註明。

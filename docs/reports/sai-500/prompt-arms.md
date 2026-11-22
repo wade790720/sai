@@ -37,7 +37,7 @@ RELEVANCE_MIN = 0.5. Arm = query prompt / passage prompt.
 - 圖書館：synthetic（98 份來源）
 - 對話上限：8 個段落、5 個來源、1500 字
 - 檢索引擎：Qwen/Qwen3-Embedding-0.6B
-- 指令：`python docs/reports/sai-500/prompt_arms.py . <out-dir> none/none query/none query/query`（2026-11-22，main 45cebc3b，RTX 3060 Ti，伺服器在 127.0.0.1:18871）
+- 指令：`python docs/reports/sai-500/prompt_arms.py . <out-dir> none/none query/none query/query none/none`（2026-11-22；實際跑四個，最後一個 none/none 是重複的健全檢查，沿用同一個索引，結果相同；，main 45cebc3b，RTX 3060 Ti，伺服器在 127.0.0.1:18871）
 
 recall@k = 第一份支持文件在提示的知識區塊前 k 個段落內的題數。MRR = 1/排名的平均（沒進提示算 0）。全部支持 = 每一份支持文件都進了提示。引文 = 至少一段金標引文完整出現在提示裡（字數上限會影響它）。
 
