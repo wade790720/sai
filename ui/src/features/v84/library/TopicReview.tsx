@@ -3,7 +3,7 @@
  * Keyed by region id (SAI-383): a rename keeps both. A claim is in a region when one of its evidence sources is.
  * Reading this page never calls a model. The semantic support check runs only when the Owner sends it.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
@@ -34,13 +34,16 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
     return () => { live = false }
   }, [regionId, language, stamp])
 
+  const cur = versions ? versions[sel - 1] ?? versions[versions.length - 1] : undefined
+  const prev = cur && versions ? versions[cur.n - 2] : undefined
+  const before = prev?.text
+  const after = cur?.text
+  const changed = useMemo(() => (before !== undefined && after !== undefined ? diff(before, after) : ''), [before, after])
   const body = () => {
     if (!regionId) return <p className="lnone">{t('library.ver.none')}</p>
     if (versions === undefined) return <p className="lnone" role="status">{t('library.ver.loading')}</p>
     if (versions === null) return <p className="lerr" role="alert">{t('library.ver.failed')}</p>
-    if (!versions.length) return <p className="lnone">{t('library.ver.none')}</p>
-    const cur = versions[sel - 1] ?? versions[versions.length - 1]
-    const prev = versions[cur.n - 2]
+    if (!versions.length || !cur) return <p className="lnone">{t('library.ver.none')}</p>
     return <>
       <div className="opts opts--before" role="group" aria-label={t('library.ver.heading')}>{versions.map((v) => (
         <Button key={v.id} variant="text" aria-pressed={v.n === cur.n} data-testid="v85-version" onClick={() => setSel(v.n)}>
@@ -48,7 +51,7 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
         </Button>))}
       </div>
       {prev
-        ? <p className="ess" data-testid="v85-version-diff" dangerouslySetInnerHTML={{ __html: diff(prev.text, cur.text) }} />
+        ? <p className="ess" data-testid="v85-version-diff" dangerouslySetInnerHTML={{ __html: changed }} />
         : <p className="ess">{cur.text}</p>}
       <p className="why">{prev ? <><b>{t('library.versionRange', { from: prev.n, to: cur.n })}</b>{t('library.ver.whyChanged')}</> : <b>{t('library.ver.first')}</b>}{t(`library.ver.why.${cur.why}`, { defaultValue: cur.why })}</p>
     </>
@@ -451,62 +454,41 @@ function Contradictions({ regionId, claims, title, onDone, onStale }: {
   )
 }
 
-export function TopicClaims({ regionId, title, stamp }: { regionId: string | null; title: (id: string) => string; stamp?: string }) {
-  const { t } = useTranslation('saiShell')
+type ClaimRows = { claims: TopicClaim[]; integrity: ClaimIntegrity }
+
+/** Loads a claim list, newest request wins. `fetch` must be stable; null loads nothing. */
+function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, stamp?: string) {
   const [all, setAll] = useState(false)
-  const [data, setData] = useState<{ claims: TopicClaim[]; integrity: ClaimIntegrity } | null | undefined>(undefined)
+  const [data, setData] = useState<ClaimRows | null | undefined>(undefined)
   const latest = useRef(0)
   const load = useCallback(() => {
-    if (!regionId) return
+    if (!fetch) return
     const mine = ++latest.current
-    runtimeRegionClaims(regionId, all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
-  }, [regionId, all])
+    fetch(all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
+  }, [fetch, all])
   useEffect(() => { load() }, [load, stamp])
-  const replace = (next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) })
-
-  const head = <h3>{t('library.claim.heading')}</h3>
-  if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone">{t('library.claim.noneYet')}</p></section>
-  if (data === undefined) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
-  if (data === null) return <section className="sec" data-n="lclaims" data-testid="v85-claims">{head}<p className="lerr" role="alert">{t('library.claim.failed')}</p><div className="opts"><Button onClick={load}>{t('library.retry')}</Button></div></section>
-  const lost = data.integrity.skipped_lines + data.integrity.invalid_ops
-  return (<>
-    <Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} />
-    <section className="sec" data-n="lclaims" data-testid="v85-claims">
-      {head}
-      <p className="why">{t('library.claim.supportNote')}</p>
-      {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
-      {data.claims.length
-        ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
-        : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
-      <div className="opts">
-        <Button variant="text" data-testid="v85-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
-          {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
-        </Button>
-      </div>
-      {data.claims.length > 0 && <SupportCheck regionId={regionId} onChecked={load} />}
-    </section>
-  </>)
+  const replace = useCallback((next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) }), [])
+  return { all, setAll, data, load, replace }
 }
 
-/** File-library claim list so every claim, research saves included, can be confirmed or rejected (SAI-320). */
-export function LibraryClaims({ title, stamp }: { title: (id: string) => string; stamp?: string }) {
+function ClaimList({ list, n, testId, heading, note, allTestId, title, children }: {
+  list: ReturnType<typeof useClaimList>
+  n: string
+  testId: string
+  heading: string
+  note: string
+  allTestId: string
+  title: (id: string) => string
+  /** Shown under the list once claims have loaded. */
+  children?: ReactNode
+}) {
   const { t } = useTranslation('saiShell')
-  const [all, setAll] = useState(false)
-  const [data, setData] = useState<{ claims: TopicClaim[]; integrity: ClaimIntegrity } | null | undefined>(undefined)
-  const latest = useRef(0)
-  const load = useCallback(() => {
-    const mine = ++latest.current
-    runtimeLibraryClaims(all).then((d) => { if (mine === latest.current) setData(d) }, () => { if (mine === latest.current) setData(null) })
-  }, [all])
-  useEffect(() => { load() }, [load, stamp])
-  const replace = (next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) })
-  const head = <h3>{t('library.claim.libraryHeading')}</h3>
-  if (data === undefined) {
-    return <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
-  }
+  const { all, setAll, data, load, replace } = list
+  const head = <h3>{heading}</h3>
+  if (data === undefined) return <section className="sec" data-n={n} data-testid={testId}>{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
   if (data === null) {
     return (
-      <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">
+      <section className="sec" data-n={n} data-testid={testId}>
         {head}
         <p className="lerr" role="alert">{t('library.claim.failed')}</p>
         <div className="opts"><Button onClick={load}>{t('library.retry')}</Button></div>
@@ -516,18 +498,40 @@ export function LibraryClaims({ title, stamp }: { title: (id: string) => string;
   const integrity = data.integrity ?? { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 }
   const lost = integrity.skipped_lines + integrity.invalid_ops
   return (
-    <section className="sec" data-n="llibclaims" data-testid="v85-library-claims">
+    <section className="sec" data-n={n} data-testid={testId}>
       {head}
-      <p className="why">{t('library.claim.libraryNote')}</p>
+      <p className="why">{note}</p>
       {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
       {data.claims.length
         ? data.claims.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={replace} onStale={load} />)
         : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
-        <Button variant="text" data-testid="v85-library-claims-all" aria-pressed={all} onClick={() => setAll(!all)}>
+        <Button variant="text" data-testid={allTestId} aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
         </Button>
       </div>
+      {children}
     </section>
   )
+}
+
+export function TopicClaims({ regionId, title, stamp }: { regionId: string | null; title: (id: string) => string; stamp?: string }) {
+  const { t } = useTranslation('saiShell')
+  const fetch = useMemo(() => (regionId ? (all: boolean) => runtimeRegionClaims(regionId, all) : null), [regionId])
+  const list = useClaimList(fetch, stamp)
+  const { data, load, replace } = list
+  if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims"><h3>{t('library.claim.heading')}</h3><p className="lnone">{t('library.claim.noneYet')}</p></section>
+  return (<>
+    {data && <Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} />}
+    <ClaimList list={list} n="lclaims" testId="v85-claims" heading={t('library.claim.heading')} note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
+      {data && data.claims.length > 0 && <SupportCheck regionId={regionId} onChecked={load} />}
+    </ClaimList>
+  </>)
+}
+
+/** File-library claim list so every claim, research saves included, can be confirmed or rejected (SAI-320). */
+export function LibraryClaims({ title, stamp }: { title: (id: string) => string; stamp?: string }) {
+  const { t } = useTranslation('saiShell')
+  const list = useClaimList(runtimeLibraryClaims, stamp)
+  return <ClaimList list={list} n="llibclaims" testId="v85-library-claims" heading={t('library.claim.libraryHeading')} note={t('library.claim.libraryNote')} allTestId="v85-library-claims-all" title={title} />
 }

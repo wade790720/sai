@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -31,7 +31,7 @@ import {
   quoteLocator, reasonKey, searchQuery, sourcesWithoutSuggestion,
   type LibraryCitedBy, type LibraryJob, type LibraryPage, type LibraryProposal, type LibrarySource, type LibraryTree, type RegionRef,
 } from '../../sai-home/knowledge/library/model'
-import { useLibraryImport } from './LibraryImport'
+import { ImportButton, ImportReport, ImportZone } from './LibraryImport'
 import { OriginalBody } from './OriginalMarkdown'
 import {
   ESSENCE_TAG, EVIDENCE, UNPLACED_KEY, byFolder, essenceCallCeiling, essenceState, findPlace, inPlace, monthDay, needs, placeOf, recent,
@@ -270,23 +270,7 @@ const regionsOf = (tree: LibraryTree) => tree.regions.map((g) => g.region)
 function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | null }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib, atlas } = ctx
-  const [query, setQuery] = useState('')
-  const [q, setQ] = useState('')
-  const [hits, setHits] = useState<{ sources: LibrarySource[]; search: LibrarySearchMeta | null } | 'failed' | null>(null)
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const root = useRef<HTMLDivElement>(null)
-  const imp = useLibraryImport(lib.imports)
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setQ(searchQuery(query)), 200)
-    return () => window.clearTimeout(id)
-  }, [query])
-  useEffect(() => {
-    if (!q) { setHits(null); return }
-    let live = true
-    runtimeLibrarySources({ q }).then((body) => { if (live) setHits(body) }, () => { if (live) setHits('failed') })
-    return () => { live = false }
-  }, [q])
 
   const ready = lib.tree !== null && lib.sources !== null
   useLayoutEffect(() => {
@@ -305,22 +289,12 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
   }, t)
   const unplaced = inPlace(sources, null, new Set(tree.regions.map((g) => g.region.id)))
-  const fold = (key: string, name: string) => {
-    const open = !closed.has(key)
-    return {
-      open,
-      arrow: <IconButton data-testid="v85-region-toggle" aria-expanded={open} label={t('library.src.regionToggle', { name })}
-        onClick={() => setClosed((prev) => { const next = new Set(prev); if (open) next.add(key); else next.delete(key); return next })}>
-        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-      </IconButton>,
-    }
-  }
 
   return (
-    <div ref={root} data-testid="v85-lib-home" className={imp.dragging ? 'ldrop' : undefined} {...imp.dropProps}>
+    <ImportZone ref={root} data-testid="v85-lib-home" imp={lib.imports}>
       <Header />
-      {sources.length > 0 && <div className="limport-bar">{imp.button}<span className="lnone">{t('library.import.dropHint')}</span></div>}
-      {imp.report}
+      {sources.length > 0 && <div className="limport-bar"><ImportButton /><span className="lnone">{t('library.import.dropHint')}</span></div>}
+      <ImportReport />
       <div className="libstats" data-testid="v85-lib-stats">
         <span><b>{all.sources}</b> {t('library.home.stat.sources', { count: all.sources })}</span>
         <span><b>{all.regions}</b> {t('library.home.stat.regions', { count: all.regions })}</span>
@@ -328,25 +302,8 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
         <span><b>{all.cited.toLocaleString(i18n.language)}</b> {t('library.home.stat.cited', { count: all.cited })}</span>
       </div>
       {sources.length === 0
-        ? <Card data-testid="v85-lib-empty"><EmptyState title={t('library.home.emptyTitle')} action={imp.button}>{t('library.home.empty')}</EmptyState></Card>
-        : <>
-          <div className="libsearch" data-n="libsearch">
-            <Input id="libq" variant="search" icon={<Search size={16} aria-hidden="true" />} data-testid="v85-lib-search" placeholder={t('library.home.searchPlaceholder')} aria-label={t('library.search')} autoComplete="off" value={query}
-              onChange={(e) => setQuery(e.target.value)} />
-          </div>
-          {q && hits !== null && (
-            <div className="lres" data-testid="v85-lib-results">
-              {hits === 'failed'
-                ? <p className="lnone" role="alert">{t('library.home.searchFailed')}</p>
-                : <>
-                  <p className="meta" data-testid="v85-lib-search-meta" data-fallback={hits.search?.fallback ?? ''}>{searchLine(hits.sources.length, hits.search, t)}</p>
-                  {hits.sources.length
-                    ? <SourceRows list={hits.sources.slice(0, 8)} />
-                    : <p className="lnone">{t('library.home.noHits')}</p>}
-                </>}
-            </div>
-          )}
-        </>}
+        ? <Card data-testid="v85-lib-empty"><EmptyState title={t('library.home.emptyTitle')} action={<ImportButton />}>{t('library.home.empty')}</EmptyState></Card>
+        : <LibrarySearch />}
       <h3 className="sh">{t('library.home.needHeading')}</h3>
       <div className="libneed" data-n="libneed" data-testid="v85-lib-need">
         {need.length
@@ -360,48 +317,99 @@ function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: string | nul
       {tree.regions.map((g) => {
         const key = routeKey(g.region.id)
         const list = inPlace(sources, g.region)
-        const { open, arrow } = fold(key, g.region.name)
         return (
-          <section key={g.region.id} className="ldom" data-dom={key} data-testid="v85-lib-region" data-region-id={g.region.id}>
-            <div className="ldh">
-              {arrow}
-              <Link variant="plain" data-testid="v85-region-name" data-go={`shelf:${key}`}><b>{g.region.name}</b></Link><span className="n">{t('library.count.sources', { count: g.count })}</span>
+          <RegionBlock key={g.region.id} dom={key} name={g.region.name} count={g.count} testId="v85-lib-region" regionId={g.region.id}
+            actions={<>
               <EssenceTag essence={lib.essences.get(g.region.id)} />
               {atlas.has(g.region.id) && <Link data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</Link>}
-            </div>
-            {open && <div className="ldb" data-testid="v85-region-rows">
-              {list.length
-                ? <SourceRows list={list.slice(0, ROWS_PER_BLOCK)} />
-                : <p className="lnone">{t('library.region.noSources')}</p>}
-              {list.length > ROWS_PER_BLOCK && <Link data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</Link>}
-            </div>}
-          </section>
+            </>}>
+            {list.length
+              ? <SourceRows list={list.slice(0, ROWS_PER_BLOCK)} />
+              : <p className="lnone">{t('library.region.noSources')}</p>}
+            {list.length > ROWS_PER_BLOCK && <Link data-go={`shelf:${key}`}>{t('library.home.allSources', { count: list.length })}</Link>}
+          </RegionBlock>
         )
       })}
-      {unplaced.length > 0 && (() => { const { open, arrow } = fold(UNPLACED_KEY, t('library.unplaced')); return (
-        <section className="ldom" data-dom={UNPLACED_KEY} data-testid="v85-lib-unplaced">
-          <div className="ldh">
-            {arrow}
-            <Link variant="plain" data-testid="v85-region-name" data-go={`shelf:${UNPLACED_KEY}`}><b>{t('library.unplaced')}</b></Link><span className="n">{t('library.count.sources', { count: unplaced.length })}</span>
-            {lib.proposals.length === 0 && <Link data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link>}
-          </div>
-          {open && <div className="ldb" data-testid="v85-region-rows">
-            <p className="why">{t('library.home.unplacedNote')}</p>
-            {byFolder(unplaced).map(({ folder, sources: rows }) => (
-              <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
-                <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
-                <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
-              </div>
-            ))}
-            {unplaced.length > ROWS_PER_BLOCK && <Link data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</Link>}
-          </div>}
-        </section>
-      ) })()}
+      {unplaced.length > 0 && (
+        <RegionBlock dom={UNPLACED_KEY} name={t('library.unplaced')} count={unplaced.length} testId="v85-lib-unplaced"
+          actions={lib.proposals.length === 0 && <Link data-testid="v85-lib-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link>}>
+          <p className="why">{t('library.home.unplacedNote')}</p>
+          {byFolder(unplaced).map(({ folder, sources: rows }) => (
+            <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
+              <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
+              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
+            </div>
+          ))}
+          {unplaced.length > ROWS_PER_BLOCK && <Link data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</Link>}
+        </RegionBlock>
+      )}
       {sources.length > 0 && <>
         <h3 className="sh">{t('library.home.recent')}</h3>
         <SourceRows list={recent(sources)} />
       </>}
+    </ImportZone>
+  )
+}
+
+/** The search box and its results. Owns the query so typing redraws only this, not the whole home. */
+function LibrarySearch() {
+  const { t } = useTranslation('saiShell')
+  const [query, setQuery] = useState('')
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<{ sources: LibrarySource[]; search: LibrarySearchMeta | null } | 'failed' | null>(null)
+  useEffect(() => {
+    const id = window.setTimeout(() => setQ(searchQuery(query)), 200)
+    return () => window.clearTimeout(id)
+  }, [query])
+  useEffect(() => {
+    if (!q) { setHits(null); return }
+    let live = true
+    runtimeLibrarySources({ q }).then((body) => { if (live) setHits(body) }, () => { if (live) setHits('failed') })
+    return () => { live = false }
+  }, [q])
+  return <>
+    <div className="libsearch" data-n="libsearch">
+      <Input id="libq" variant="search" icon={<Search size={16} aria-hidden="true" />} data-testid="v85-lib-search" placeholder={t('library.home.searchPlaceholder')} aria-label={t('library.search')} autoComplete="off" value={query}
+        onChange={(e) => setQuery(e.target.value)} />
     </div>
+    {q && hits !== null && (
+      <div className="lres" data-testid="v85-lib-results">
+        {hits === 'failed'
+          ? <p className="lnone" role="alert">{t('library.home.searchFailed')}</p>
+          : <>
+            <p className="meta" data-testid="v85-lib-search-meta" data-fallback={hits.search?.fallback ?? ''}>{searchLine(hits.sources.length, hits.search, t)}</p>
+            {hits.sources.length
+              ? <SourceRows list={hits.sources.slice(0, 8)} />
+              : <p className="lnone">{t('library.home.noHits')}</p>}
+          </>}
+      </div>
+    )}
+  </>
+}
+
+/** One region, or the unplaced block, on the home: a header with a fold arrow, its rows below while open. */
+function RegionBlock({ dom, name, count, testId, regionId, actions, children }: {
+  dom: string
+  name: string
+  count: number
+  testId: string
+  regionId?: string
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  const { t } = useTranslation('saiShell')
+  const [open, setOpen] = useState(true)
+  return (
+    <section className="ldom" data-dom={dom} data-testid={testId} data-region-id={regionId}>
+      <div className="ldh">
+        <IconButton data-testid="v85-region-toggle" aria-expanded={open} label={t('library.src.regionToggle', { name })} onClick={() => setOpen(!open)}>
+          {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+        </IconButton>
+        <Link variant="plain" data-testid="v85-region-name" data-go={`shelf:${dom}`}><b>{name}</b></Link><span className="n">{t('library.count.sources', { count })}</span>
+        {actions}
+      </div>
+      {open && <div className="ldb" data-testid="v85-region-rows">{children}</div>}
+    </section>
   )
 }
 
@@ -636,34 +644,9 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   const [page, setPage] = useState<LibraryPage | null>(null)
   const [failed, setFailed] = useState(false)
   const [summary, setSummary] = useState<string | null>(null)
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const [renameError, setRenameError] = useState(false)
-  const [aliasing, setAliasing] = useState(false)
-  const [alias, setAlias] = useState('')
-  const [aliasError, setAliasError] = useState(false)
   const [originalFailed, setOriginalFailed] = useState(false)
-  const [consentOpen, setConsentOpen] = useState(false)
-  const [growBusy, setGrowBusy] = useState(false)
-  const [growNote, setGrowNote] = useState<{ kind: 'done' | 'none' | 'failed' | 'activated'; reason?: string } | null>(null)
-  const [refineOpen, setRefineOpen] = useState(false)
-  const [refinePreview, setRefinePreview] = useState<RefinePreview | null>(null)
-  const [refineResult, setRefineResult] = useState<RefinedDocument | null>(null)
-  const [refineBusy, setRefineBusy] = useState(false)
-  const [refineError, setRefineError] = useState<string | null>(null)
-  const [refineAgree, setRefineAgree] = useState(false)
-  const [refineOverride, setRefineOverride] = useState(false)
-  const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
-  const [deleteBusy, setDeleteBusy] = useState(false)
-  const [deleteFailed, setDeleteFailed] = useState(false)
   const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
-  const deleteCancel = useRef<HTMLButtonElement>(null)
-  const deleteOpen = useRef<HTMLButtonElement>(null)
-  const deleteWasOpen = useRef(false)
-  const { notePage } = lib
-  useEffect(() => {
-    if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
-    else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
-  }, [deleteImpact])
+  const { notePage, refresh } = lib
 
   useEffect(() => {
     if (!id) return
@@ -676,25 +659,12 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
     }, () => { if (live) { setPage(null); setFailed(true) } })
     runtimeEssenceSaved({ source_ids: [id], language: i18n.language })
       .then((found) => { if (live) setSummary(found?.summary || null) }, () => undefined)
-    runtimeLibraryRefineGet(id).then((body) => {
-      if (!live) return
-      setRefinePreview(body.preview)
-      setRefineResult(body.result)
-    }, () => undefined)
     return () => { live = false }
   }, [id, revision, i18n.language, notePage])
 
-  const reload = useCallback(() => { setRevision((n) => n + 1); lib.refresh() }, [lib])
-  const refinedFlag: RefinedFlag = refineResult ? { id: refineResult.id, stale: Boolean(refineResult.stale), as_is: refineResult.mode === 'as_is' } : null
-  const openRefine = () => {
-    setRefineOpen(true); setRefineAgree(false); setRefineError(null); setRefineOverride(false)
-    if (id && refinePreview?.mode === 'skipped' && !(refinedFlag && !refinedFlag.stale)) {
-      void runtimeLibraryRefine(id, refinePreview).then(() => {
-        window.dispatchEvent(new Event('sai:library'))
-        reload()
-      }, () => undefined)
-    }
-  }
+  const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
+  const refine = useRefine(id, revision, reload, refresh)
+  const act = useActivate(page, reload)
 
   if (!id) return <p className="lnone" role="alert">{t('library.src.notFound')}</p>
   if (deleted) {
@@ -710,7 +680,6 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
   if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
 
   const place = placeOf(lib.tree, page)
-  const run = stagedRunId(page.id)
   const revisions = [...(page.revisions ?? [])].reverse()
   const current = page.revisions?.find((r) => r.current)?.revision ?? 1
   const where = page.original.location === 'WEB' ? t('library.src.whereWeb') : page.original.location === 'CONVERSATION' ? t('library.src.whereChat') : t('library.localFile')
@@ -739,74 +708,11 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
       setOriginalFailed(true)
     }
   }
-  const askDelete = async () => {
-    setDeleteFailed(false); setDeleteBusy(true)
-    try {
-      const impact = await runtimeLibraryDelete(page.id)
-      if (impact.already_deleted) { setDeleted(impact); lib.refresh() } else setDeleteImpact(impact)
-    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
-  }
-  const confirmDelete = async () => {
-    setDeleteFailed(false); setDeleteBusy(true)
-    try {
-      const result = await runtimeLibraryDelete(page.id, true)
-      setDeleted({ ...result, title: page.title }); setDeleteImpact(null); lib.refresh()
-    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
-  }
-  const rename = async () => {
-    if (renaming === null || !renaming.trim()) return
-    if (renaming.trim() === page.title) { setRenaming(null); return }
-    setRenameError(false)
-    try { await runtimeLibraryRename(page.id, renaming); setRenaming(null); reload() } catch { setRenameError(true) }
-  }
-  const addAlias = async () => {
-    const value = alias.trim()
-    if (!value) return
-    setAliasError(false)
-    try {
-      await runtimeLibraryAlias(page.id, value)
-      setPage({ ...page, aliases: [...(page.aliases ?? []), value] })
-      setAlias(''); setAliasing(false)
-    } catch { setAliasError(true) }
-  }
-  const activate = async (grantId?: string) => {
-    if (!run) return
-    setConsentOpen(false); setGrowBusy(true); setGrowNote(null)
-    try {
-      const result = await runtimeActivateStaged(run, grantId)
-      const g = result.growth
-      if (!grantId && !page.active) setGrowNote({ kind: 'activated' })
-      else if (g?.ran) setGrowNote({ kind: 'done' })
-      else setGrowNote({ kind: 'none', reason: g?.already_grown ? 'already_grown' : g?.no_change_reason ?? 'unknown' })
-      reload()
-    } catch {
-      setGrowNote({ kind: 'failed' })
-    } finally { setGrowBusy(false) }
-  }
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
       <div className="over">{t('library.paneLibrary')}</div>
-      {renaming !== null
-        ? (
-          <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
-            <h1 className="ttl"><Input className="lrn" data-testid="v85-rename-input" aria-label={t('library.renameLabel')} value={renaming} maxLength={80} autoFocus
-              onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} /></h1>
-            <div className="opts opts--under-title">
-              <Button variant="primary" type="submit" data-testid="v85-rename-save" disabled={!renaming.trim()}>{t('library.renameSave')}</Button>
-              <Button variant="text" onClick={() => setRenaming(null)}>{t('library.cancel')}</Button>
-            </div>
-          </form>
-        )
-        : (
-          <h1 className="ttl">
-            {page.title}
-            <Tooltip label={t('library.rename')}>
-              <IconButton data-testid="v85-rename" label={t('library.rename')} onClick={() => setRenaming(page.title)}><Pencil size={16} aria-hidden="true" /></IconButton>
-            </Tooltip>
-          </h1>
-        )}
-      {renameError && <p className="lerr" role="alert">{t('library.renameFailed')}</p>}
+      <RenameTitle page={page} onRenamed={reload} />
       {page.original_title && page.original_title !== page.title && <div className="meta">{t('library.originalTitle', { title: page.original_title })}</div>}
       <div className="meta">
         {kindLabel(t, page.source_kind)} · {where}{day && ` · ${t('library.src.importedOn', { day })}`} · {t('library.versionN', { n: current })} · {t('library.src.citedTimes', { count: page.citation_count })} · {page.active ? t('library.active') : t('library.staged')}
@@ -828,117 +734,17 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
         <Button variant="primary" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
           title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</Button>
         <Button data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>
-        <Button data-testid="v85-refine-open" disabled={refineBusy}
-          onClick={openRefine}>{t('library.src.refine')}</Button>
-        {refineResult && !refineResult.stale && (
-          <Button data-testid="v85-open-refined" data-go={`refined:${refineResult.id}`}>{t('library.src.openRefined')}</Button>
+        <Button data-testid="v85-refine-open" disabled={refine.busy}
+          onClick={refine.open}>{t('library.src.refine')}</Button>
+        {refine.result && !refine.result.stale && (
+          <Button data-testid="v85-open-refined" data-go={`refined:${refine.result.id}`}>{t('library.src.openRefined')}</Button>
         )}
-        <KeepAsIs sourceId={page.id} refined={refinedFlag} onDone={reload} />
-        <Button variant="text" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
-          onClick={() => void askDelete()}>{t('library.src.delete')}</Button>
+        <KeepAsIs sourceId={page.id} refined={refine.flag} onDone={reload} />
+        <DeleteSource page={page} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
       </div>
-      <Dialog open={deleteImpact !== null} onClose={() => setDeleteImpact(null)} closeLabel={t('library.cancel')}
-        title={t('library.src.deleteTitle', { title: deleteImpact?.title ?? page.title })}
-        footer={<>
-          <Button variant="text" ref={deleteCancel} data-testid="v85-delete-cancel" onClick={() => setDeleteImpact(null)}>{t('library.cancel')}</Button>
-          <Button variant="danger" data-testid="v85-delete-send" disabled={deleteBusy} onClick={() => void confirmDelete()}>{t('library.src.deleteConfirm')}</Button>
-        </>}>
-        {deleteImpact && <div data-testid="v85-delete-confirm">
-          <ul>
-            <li>{(deleteImpact.ids?.length ?? 1) > 1 ? t('library.src.deleteWholeMany', { count: deleteImpact.ids?.length }) : t('library.src.deleteWhole')}</li>
-            <li data-testid="v85-delete-refined">{t('library.src.deleteRefined', { count: deleteImpact.refined ?? 0 })}</li>
-            <li data-testid="v85-delete-claims">{t('library.src.deleteClaims', { count: deleteImpact.claims ?? 0 })}</li>
-            <li data-testid="v85-delete-concepts">{t('library.src.deleteConcepts', { count: deleteImpact.concepts ?? 0 })}</li>
-          </ul>
-          <p>{t('library.src.deleteKeep')}</p>
-        </div>}
-      </Dialog>
-      {deleteFailed && <p className="lerr" role="alert">{t('library.src.deleteFailed')}</p>}
       {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
-      {refineOpen && refinePreview && refinePreview.mode === 'skipped' && !refineOverride && (
-        <section className="lconsent" data-testid="v85-refine-skip">
-          <h4>{t('library.src.refineSkipTitle')}</h4>
-          <p>{t('library.src.refineSkipWhy', {
-            headings: refinePreview.rule?.headings ?? 0,
-            tables: refinePreview.rule?.tables ?? 0,
-            chars: refinePreview.rule?.chars ?? 0,
-          })}</p>
-          <h4>{t('library.src.outline')}</h4>
-          <ol className="lrev" data-testid="v85-refine-outline">
-            {(refinePreview.outline ?? []).map((o) => <li key={o.segment_id} data-segment-id={o.segment_id}><span>{o.text}</span></li>)}
-          </ol>
-          <p>{t('library.src.refineOverrideNote')}</p>
-          {!(refinedFlag && !refinedFlag.stale) && <p>{t('library.src.keepAsIsNote')}</p>}
-          <div className="opts">
-            <Button data-testid="v85-refine-override"
-              disabled={!refinePreview.provider || !refinePreview.windows}
-              onClick={() => { setRefineOverride(true); setRefineAgree(false); setRefineError(null) }}>{t('library.src.refineOverride')}</Button>
-            <KeepAsIs sourceId={page.id} refined={refinedFlag} onDone={() => { setRefineOpen(false); reload() }} />
-            <Button variant="text" onClick={() => setRefineOpen(false)}>{t('library.cancel')}</Button>
-          </div>
-        </section>
-      )}
-      {refineOpen && refinePreview && (refinePreview.mode !== 'skipped' || refineOverride) && (
-        <div className="lconsent" data-testid="v85-refine-consent">
-          <p>{t('library.src.refineConsent', {
-            title: refinePreview.title || page.title,
-            provider: refinePreview.provider || '—',
-            chain: (refinePreview.chain || []).join(t('library.listSep')) || (refinePreview.model || '—'),
-            calls: refineOverride ? refinePreview.override_calls ?? refinePreview.windows : refinePreview.calls,
-          })}</p>
-          <label className="tg">
-            <Checkbox checked={refineAgree} onChange={setRefineAgree} data-testid="v85-refine-agree" />
-            {t('library.src.refineAgree')}
-          </label>
-          {refineError && <p className="lerr" role="alert">{t(`library.src.refineError.${refineError}`, { defaultValue: t('library.src.refineFailed') })}</p>}
-          <div className="opts">
-            <Button variant="primary" data-testid="v85-refine-send"
-              disabled={!refineAgree || refineBusy || !(refineOverride ? refinePreview.provider && refinePreview.windows : refinePreview.ok)}
-              onClick={() => {
-                if (!id || !refinePreview) return
-                setRefineBusy(true); setRefineError(null)
-                void runtimeLibraryRefine(id, refinePreview, refineOverride).then((doc) => {
-                  setRefineBusy(false)
-                  if (doc.mode === 'skipped') {
-                    setRefinePreview({ ...refinePreview, mode: 'skipped', calls: 0, override_calls: refinePreview.windows, rule: doc.rule, outline: doc.outline })
-                    setRefineOverride(false)
-                    return
-                  }
-                  setRefineResult(doc); setRefineOpen(false); lib.refresh()
-                }, (err) => {
-                  const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'
-                  setRefineError(code); setRefineBusy(false)
-                })
-              }}>{t('library.src.refineSend')}</Button>
-            <Button variant="text" onClick={() => setRefineOpen(false)} disabled={refineBusy}>{t('library.cancel')}</Button>
-          </div>
-        </div>
-      )}
-      {refineResult?.stale && (
-        <div className="lstale" data-testid="v85-refined-stale">
-          <p role="status">{t('library.src.refineStale')}</p>
-          <div className="opts">
-            <Button data-testid="v85-refined-again" disabled={refineBusy} onClick={openRefine}>{t('library.src.reRefine')}</Button>
-            <RemoveRefined id={refineResult.id} onRemoved={(now) => { setRefineResult(now); lib.refresh() }} />
-          </div>
-        </div>
-      )}
-      {refineResult?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
-      {run && !page.active && (
-        <section className="sec" data-testid="v85-activate">
-          <h3>{page.active ? t('library.src.grow') : t('library.src.activate')}</h3>
-          {!page.active && <p className="lnone">{t('library.src.stagedNote')}</p>}
-          {consentOpen
-            ? <ActivateConsent runIds={[run]} busy={growBusy} growOnly={page.active}
-              onConfirm={(grantId) => { if (page.active && !grantId) setConsentOpen(false); else void activate(grantId) }} onCancel={() => setConsentOpen(false)} />
-            : <div className="opts"><Button data-testid="v85-activate-open" disabled={growBusy} onClick={() => { setGrowNote(null); setConsentOpen(true) }}>
-              {page.active ? t('library.src.growFrom') : t('library.src.activateThis')}</Button></div>}
-          {growNote?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
-          {growNote?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
-          {growNote?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: growNote.reason })}</p>}
-          {growNote?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
-        </section>
-      )}
+      <RefinePanel refine={refine} page={page} onKept={reload} />
+      {!page.active && <ActivateSection page={page} act={act} />}
       {summary && (
         <section className="sec" data-n="lsum">
           <h3>{t('library.summary')}</h3>
@@ -962,21 +768,7 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           </div>
           : <p className="lnone">{t('library.src.noConcepts')}</p>}
       </section>
-      {run && page.active && (
-        <section className="sec" data-testid="v85-activate">
-          <h3>{page.active ? t('library.src.grow') : t('library.src.activate')}</h3>
-          {!page.active && <p className="lnone">{t('library.src.stagedNote')}</p>}
-          {consentOpen
-            ? <ActivateConsent runIds={[run]} busy={growBusy} growOnly={page.active}
-              onConfirm={(grantId) => { if (page.active && !grantId) setConsentOpen(false); else void activate(grantId) }} onCancel={() => setConsentOpen(false)} />
-            : <div className="opts"><Button data-testid="v85-activate-open" disabled={growBusy} onClick={() => { setGrowNote(null); setConsentOpen(true) }}>
-              {page.active ? t('library.src.growFrom') : t('library.src.activateThis')}</Button></div>}
-          {growNote?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
-          {growNote?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
-          {growNote?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: growNote.reason })}</p>}
-          {growNote?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
-        </section>
-      )}
+      {page.active && <ActivateSection page={page} act={act} />}
       <section className="sec" data-n="lrev">
         <h3>{t('library.src.versions')}</h3>
         {revisions.length > 1
@@ -1000,25 +792,293 @@ function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: 
           ? <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
           : <p className="lnone">{t('library.citedEmpty')}</p>}
       </section>
-      <section className="sec" data-n="lalias">
-        <h3>{t('library.aliases')}</h3>
-        <div className="lchips">
-          {(page.aliases ?? []).map((a) => <Badge key={a}>{a}</Badge>)}
-          {aliasing
-            ? <form onSubmit={(e) => { e.preventDefault(); void addAlias() }}>
-              <Input data-testid="v85-alias-input" aria-label={t('library.aliases')} placeholder={t('library.src.aliasPlaceholder')} value={alias} autoFocus
-                onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAliasing(false) } }} />
-            </form>
-            : <Button variant="text" data-testid="v85-alias-add" onClick={() => setAliasing(true)}>{t('library.src.addAlias')}</Button>}
-        </div>
-        {aliasError && <p className="lerr" role="alert">{t('library.aliasFailed')}</p>}
-        <p className="why">{t('library.src.aliasHint')}</p>
-      </section>
+      <AliasEditor page={page} onAdded={(value) => setPage({ ...page, aliases: [...(page.aliases ?? []), value] })} />
       <section className="sec">
         <h3>{t('library.src.siblings')}</h3>
         {siblings.length ? <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div> : <p className="lnone">{t('library.src.noSiblings')}</p>}
       </section>
     </div>
+  )
+}
+
+function RenameTitle({ page, onRenamed }: { page: LibraryPage; onRenamed: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameError, setRenameError] = useState(false)
+  const rename = async () => {
+    if (renaming === null || !renaming.trim()) return
+    if (renaming.trim() === page.title) { setRenaming(null); return }
+    setRenameError(false)
+    try { await runtimeLibraryRename(page.id, renaming); setRenaming(null); onRenamed() } catch { setRenameError(true) }
+  }
+  return <>
+    {renaming !== null
+      ? (
+        <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
+          <h1 className="ttl"><Input className="lrn" data-testid="v85-rename-input" aria-label={t('library.renameLabel')} value={renaming} maxLength={80} autoFocus
+            onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} /></h1>
+          <div className="opts opts--under-title">
+            <Button variant="primary" type="submit" data-testid="v85-rename-save" disabled={!renaming.trim()}>{t('library.renameSave')}</Button>
+            <Button variant="text" onClick={() => setRenaming(null)}>{t('library.cancel')}</Button>
+          </div>
+        </form>
+      )
+      : (
+        <h1 className="ttl">
+          {page.title}
+          <Tooltip label={t('library.rename')}>
+            <IconButton data-testid="v85-rename" label={t('library.rename')} onClick={() => setRenaming(page.title)}><Pencil size={16} aria-hidden="true" /></IconButton>
+          </Tooltip>
+        </h1>
+      )}
+    {renameError && <p className="lerr" role="alert">{t('library.renameFailed')}</p>}
+  </>
+}
+
+function AliasEditor({ page, onAdded }: { page: LibraryPage; onAdded: (alias: string) => void }) {
+  const { t } = useTranslation('saiShell')
+  const [aliasing, setAliasing] = useState(false)
+  const [alias, setAlias] = useState('')
+  const [aliasError, setAliasError] = useState(false)
+  const addAlias = async () => {
+    const value = alias.trim()
+    if (!value) return
+    setAliasError(false)
+    try {
+      await runtimeLibraryAlias(page.id, value)
+      onAdded(value)
+      setAlias(''); setAliasing(false)
+    } catch { setAliasError(true) }
+  }
+  return (
+    <section className="sec" data-n="lalias">
+      <h3>{t('library.aliases')}</h3>
+      <div className="lchips">
+        {(page.aliases ?? []).map((a) => <Badge key={a}>{a}</Badge>)}
+        {aliasing
+          ? <form onSubmit={(e) => { e.preventDefault(); void addAlias() }}>
+            <Input data-testid="v85-alias-input" aria-label={t('library.aliases')} placeholder={t('library.src.aliasPlaceholder')} value={alias} autoFocus
+              onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAliasing(false) } }} />
+          </form>
+          : <Button variant="text" data-testid="v85-alias-add" onClick={() => setAliasing(true)}>{t('library.src.addAlias')}</Button>}
+      </div>
+      {aliasError && <p className="lerr" role="alert">{t('library.aliasFailed')}</p>}
+      <p className="why">{t('library.src.aliasHint')}</p>
+    </section>
+  )
+}
+
+/** The delete button, its impact dialog and its error. Focus goes to 取消 when the dialog opens and back after. */
+function DeleteSource({ page, onDeleted }: { page: LibraryPage; onDeleted: (impact: LibraryDeleteImpact) => void }) {
+  const { t } = useTranslation('saiShell')
+  const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
+  const deleteCancel = useRef<HTMLButtonElement>(null)
+  const deleteOpen = useRef<HTMLButtonElement>(null)
+  const deleteWasOpen = useRef(false)
+  useEffect(() => {
+    if (deleteImpact) { deleteWasOpen.current = true; deleteCancel.current?.focus() }
+    else if (deleteWasOpen.current) { deleteWasOpen.current = false; deleteOpen.current?.focus() }
+  }, [deleteImpact])
+  const askDelete = async () => {
+    setDeleteFailed(false); setDeleteBusy(true)
+    try {
+      const impact = await runtimeLibraryDelete(page.id)
+      if (impact.already_deleted) onDeleted(impact); else setDeleteImpact(impact)
+    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+  }
+  const confirmDelete = async () => {
+    setDeleteFailed(false); setDeleteBusy(true)
+    try {
+      const result = await runtimeLibraryDelete(page.id, true)
+      setDeleteImpact(null); onDeleted({ ...result, title: page.title })
+    } catch { setDeleteFailed(true) } finally { setDeleteBusy(false) }
+  }
+  return <>
+    <Button variant="text" ref={deleteOpen} data-testid="v85-delete-open" disabled={deleteBusy || deleteImpact !== null}
+      onClick={() => void askDelete()}>{t('library.src.delete')}</Button>
+    <Dialog open={deleteImpact !== null} onClose={() => setDeleteImpact(null)} closeLabel={t('library.cancel')}
+      title={t('library.src.deleteTitle', { title: deleteImpact?.title ?? page.title })}
+      footer={<>
+        <Button variant="text" ref={deleteCancel} data-testid="v85-delete-cancel" onClick={() => setDeleteImpact(null)}>{t('library.cancel')}</Button>
+        <Button variant="danger" data-testid="v85-delete-send" disabled={deleteBusy} onClick={() => void confirmDelete()}>{t('library.src.deleteConfirm')}</Button>
+      </>}>
+      {deleteImpact && <div data-testid="v85-delete-confirm">
+        <ul>
+          <li>{(deleteImpact.ids?.length ?? 1) > 1 ? t('library.src.deleteWholeMany', { count: deleteImpact.ids?.length }) : t('library.src.deleteWhole')}</li>
+          <li data-testid="v85-delete-refined">{t('library.src.deleteRefined', { count: deleteImpact.refined ?? 0 })}</li>
+          <li data-testid="v85-delete-claims">{t('library.src.deleteClaims', { count: deleteImpact.claims ?? 0 })}</li>
+          <li data-testid="v85-delete-concepts">{t('library.src.deleteConcepts', { count: deleteImpact.concepts ?? 0 })}</li>
+        </ul>
+        <p>{t('library.src.deleteKeep')}</p>
+      </div>}
+    </Dialog>
+    {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}</span>}
+  </>
+}
+
+/** 提煉 for one source: the saved preview and result, and the consent flow. */
+function useRefine(id: string | null, revision: number, reload: () => void, refresh: () => void) {
+  const [open, setOpen] = useState(false)
+  const [preview, setPreview] = useState<RefinePreview | null>(null)
+  const [result, setResult] = useState<RefinedDocument | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [agree, setAgree] = useState(false)
+  const [override, setOverride] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    let live = true
+    runtimeLibraryRefineGet(id).then((body) => {
+      if (!live) return
+      setPreview(body.preview)
+      setResult(body.result)
+    }, () => undefined)
+    return () => { live = false }
+  }, [id, revision])
+
+  const flag: RefinedFlag = result ? { id: result.id, stale: Boolean(result.stale), as_is: result.mode === 'as_is' } : null
+  const openPanel = () => {
+    setOpen(true); setAgree(false); setError(null); setOverride(false)
+    if (id && preview?.mode === 'skipped' && !(flag && !flag.stale)) {
+      void runtimeLibraryRefine(id, preview).then(() => {
+        window.dispatchEvent(new Event('sai:library'))
+        reload()
+      }, () => undefined)
+    }
+  }
+  const send = () => {
+    if (!id || !preview) return
+    setBusy(true); setError(null)
+    void runtimeLibraryRefine(id, preview, override).then((doc) => {
+      setBusy(false)
+      if (doc.mode === 'skipped') {
+        setPreview({ ...preview, mode: 'skipped', calls: 0, override_calls: preview.windows, rule: doc.rule, outline: doc.outline })
+        setOverride(false)
+        return
+      }
+      setResult(doc); setOpen(false); refresh()
+    }, (err) => {
+      const code = err instanceof RuntimeHttpError ? String(err.code || 'failed') : 'failed'
+      setError(code); setBusy(false)
+    })
+  }
+  return {
+    isOpen: open, close: () => setOpen(false), open: openPanel, preview, result, flag, busy, error, agree, setAgree, override,
+    startOverride: () => { setOverride(true); setAgree(false); setError(null) },
+    send,
+    removed: (now: RefinedDocument | null) => { setResult(now); refresh() },
+  }
+}
+
+function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRefine>; page: LibraryPage; onKept: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const { preview, result, flag, override } = refine
+  return <>
+    {refine.isOpen && preview && preview.mode === 'skipped' && !override && (
+      <section className="lconsent" data-testid="v85-refine-skip">
+        <h4>{t('library.src.refineSkipTitle')}</h4>
+        <p>{t('library.src.refineSkipWhy', {
+          headings: preview.rule?.headings ?? 0,
+          tables: preview.rule?.tables ?? 0,
+          chars: preview.rule?.chars ?? 0,
+        })}</p>
+        <h4>{t('library.src.outline')}</h4>
+        <ol className="lrev" data-testid="v85-refine-outline">
+          {(preview.outline ?? []).map((o) => <li key={o.segment_id} data-segment-id={o.segment_id}><span>{o.text}</span></li>)}
+        </ol>
+        <p>{t('library.src.refineOverrideNote')}</p>
+        {!(flag && !flag.stale) && <p>{t('library.src.keepAsIsNote')}</p>}
+        <div className="opts">
+          <Button data-testid="v85-refine-override"
+            disabled={!preview.provider || !preview.windows}
+            onClick={refine.startOverride}>{t('library.src.refineOverride')}</Button>
+          <KeepAsIs sourceId={page.id} refined={flag} onDone={() => { refine.close(); onKept() }} />
+          <Button variant="text" onClick={refine.close}>{t('library.cancel')}</Button>
+        </div>
+      </section>
+    )}
+    {refine.isOpen && preview && (preview.mode !== 'skipped' || override) && (
+      <div className="lconsent" data-testid="v85-refine-consent">
+        <p>{t('library.src.refineConsent', {
+          title: preview.title || page.title,
+          provider: preview.provider || '—',
+          chain: (preview.chain || []).join(t('library.listSep')) || (preview.model || '—'),
+          calls: override ? preview.override_calls ?? preview.windows : preview.calls,
+        })}</p>
+        <label className="tg">
+          <Checkbox checked={refine.agree} onChange={refine.setAgree} data-testid="v85-refine-agree" />
+          {t('library.src.refineAgree')}
+        </label>
+        {refine.error && <p className="lerr" role="alert">{t(`library.src.refineError.${refine.error}`, { defaultValue: t('library.src.refineFailed') })}</p>}
+        <div className="opts">
+          <Button variant="primary" data-testid="v85-refine-send"
+            disabled={!refine.agree || refine.busy || !(override ? preview.provider && preview.windows : preview.ok)}
+            onClick={refine.send}>{t('library.src.refineSend')}</Button>
+          <Button variant="text" onClick={refine.close} disabled={refine.busy}>{t('library.cancel')}</Button>
+        </div>
+      </div>
+    )}
+    {result?.stale && (
+      <div className="lstale" data-testid="v85-refined-stale">
+        <p role="status">{t('library.src.refineStale')}</p>
+        <div className="opts">
+          <Button data-testid="v85-refined-again" disabled={refine.busy} onClick={refine.open}>{t('library.src.reRefine')}</Button>
+          <RemoveRefined id={result.id} onRemoved={refine.removed} />
+        </div>
+      </div>
+    )}
+    {result?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
+  </>
+}
+
+type GrowNote = { kind: 'done' | 'none' | 'failed' | 'activated'; reason?: string }
+
+/** Activate a staged source, or grow from an active one. Lives in SourceScreen so the note survives the section moving once the page turns active. */
+function useActivate(page: LibraryPage | null, reload: () => void) {
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<GrowNote | null>(null)
+  const run = page ? stagedRunId(page.id) : null
+  const activate = async (grantId?: string) => {
+    if (!run || !page) return
+    setConsentOpen(false); setBusy(true); setNote(null)
+    try {
+      const result = await runtimeActivateStaged(run, grantId)
+      const g = result.growth
+      if (!grantId && !page.active) setNote({ kind: 'activated' })
+      else if (g?.ran) setNote({ kind: 'done' })
+      else setNote({ kind: 'none', reason: g?.already_grown ? 'already_grown' : g?.no_change_reason ?? 'unknown' })
+      reload()
+    } catch {
+      setNote({ kind: 'failed' })
+    } finally { setBusy(false) }
+  }
+  return { run, consentOpen, setConsentOpen, busy, note, setNote, activate }
+}
+
+/** 啟用 on a staged source, 長出 on an active one. SourceScreen draws it above the original while staged, below it once active. */
+function ActivateSection({ page, act }: { page: LibraryPage; act: ReturnType<typeof useActivate> }) {
+  const { t } = useTranslation('saiShell')
+  const { run, note } = act
+  if (!run) return null
+  const grow = page.active
+  return (
+    <section className="sec" data-testid="v85-activate">
+      <h3>{grow ? t('library.src.grow') : t('library.src.activate')}</h3>
+      {!grow && <p className="lnone">{t('library.src.stagedNote')}</p>}
+      {act.consentOpen
+        ? <ActivateConsent runIds={[run]} busy={act.busy} growOnly={grow}
+          onConfirm={(grantId) => { if (grow && !grantId) act.setConsentOpen(false); else void act.activate(grantId) }} onCancel={() => act.setConsentOpen(false)} />
+        : <div className="opts"><Button data-testid="v85-activate-open" disabled={act.busy} onClick={() => { act.setNote(null); act.setConsentOpen(true) }}>
+          {grow ? t('library.src.growFrom') : t('library.src.activateThis')}</Button></div>}
+      {note?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}
+      {note?.kind === 'done' && <p className="why" role="status">{t('growthConsent.grown')}</p>}
+      {note?.kind === 'none' && <p className="why" role="status">{t('growthConsent.notGrown', { reason: note.reason })}</p>}
+      {note?.kind === 'failed' && <p className="lerr" role="alert">{t('growthConsent.growFailed')}</p>}
+    </section>
   )
 }
 
@@ -1173,6 +1233,7 @@ function IntakeScreen({ ctx }: { ctx: LibraryContext }) {
   const activate = async (grantId?: string) => {
     setBusy(true)
     let failed = 0
+    // One at a time: each activation reloads the knowledge store and may spend the same growth grant.
     for (const run of runs) {
       try { await runtimeActivateStaged(run, grantId) } catch { failed += 1 }
     }
@@ -1396,34 +1457,49 @@ function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
         </details>
       )}
       {(proposals.length > 0 || decided.length > 0) && <h3 className="sh">{t('library.rp.heading', { count: proposals.length })}</h3>}
-      {proposals.map((p) => <Proposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
-      {decided.map(({ p, v }) => <Proposal key={p.id} p={p} done={v} />)}
+      {proposals.map((p) => <PendingProposal key={p.id} p={p} blocked={blocked[p.id]} onDecide={(v) => void decide(p, v)} />)}
+      {decided.map(({ p, v }) => <DecidedProposal key={p.id} p={p} done={v} />)}
       {proposals.length > 1 && <div className="opts opts--after"><Button data-testid="v85-reorg-accept-all" disabled={busy} onClick={() => void acceptAll()}>{t('library.reorgAcceptAll')}</Button></div>}
     </div>
   )
 }
 
-function Proposal({ p, blocked, done, onDecide }: { p: LibraryProposal; blocked?: string; done?: 'accept' | 'reject'; onDecide?: (v: 'accept' | 'reject') => void }) {
+function ProposalBody({ p, blocked }: { p: LibraryProposal; blocked?: string }) {
   const { t } = useTranslation('saiShell')
   const changes = proposalChanges(p)
   return (
-    <div className={`prop${done ? ' done' : ''}`} data-testid="v85-proposal" data-proposal-id={p.id}>
-      <div className="pt">
-        <b>{changes.title ? t('library.rp.renamed', { from: p.from.title, to: p.to.title }) : p.from.title}</b>
-        <p className="pmv" data-testid="v85-proposal-target">
-          {changes.region
-            ? <><span>{p.from.region_name ?? t('library.rp.unplaced')}</span><i>→</i><span className="to">{p.to.new_region ? t('library.rp.newRegion', { name: p.to.new_region }) : p.to.region_name}</span></>
-            : !p.to.region_id && <span>{t('library.rp.noFit')}</span>}
-        </p>
-        {p.reason && <small>{t('library.reorgReason', { reason: p.reason })}</small>}
-        {blocked && <p className="lerr" data-testid="v85-proposal-blocked" data-reason={blocked}>{t(blocked === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked}`)}</p>}
+    <div className="pt">
+      <b>{changes.title ? t('library.rp.renamed', { from: p.from.title, to: p.to.title }) : p.from.title}</b>
+      <p className="pmv" data-testid="v85-proposal-target">
+        {changes.region
+          ? <><span>{p.from.region_name ?? t('library.rp.unplaced')}</span><i>→</i><span className="to">{p.to.new_region ? t('library.rp.newRegion', { name: p.to.new_region }) : p.to.region_name}</span></>
+          : !p.to.region_id && <span>{t('library.rp.noFit')}</span>}
+      </p>
+      {p.reason && <small>{t('library.reorgReason', { reason: p.reason })}</small>}
+      {blocked && <p className="lerr" data-testid="v85-proposal-blocked" data-reason={blocked}>{t(blocked === 'stale' ? 'library.reorgStale' : `library.noCode.${blocked}`)}</p>}
+    </div>
+  )
+}
+
+function PendingProposal({ p, blocked, onDecide }: { p: LibraryProposal; blocked?: string; onDecide: (v: 'accept' | 'reject') => void }) {
+  const { t } = useTranslation('saiShell')
+  return (
+    <div className="prop" data-testid="v85-proposal" data-proposal-id={p.id}>
+      <ProposalBody p={p} blocked={blocked} />
+      <div className="opts">
+        <Button variant="primary" data-testid="v85-proposal-accept" disabled={Boolean(blocked)} onClick={() => onDecide('accept')}>{t('library.reorgAccept')}</Button>
+        <Button variant="text" data-testid="v85-proposal-skip" onClick={() => onDecide('reject')}>{t('library.reorgSkip')}</Button>
       </div>
-      {done
-        ? <Badge dot tone={done === 'accept' ? 'accent' : 'neutral'}>{done === 'accept' ? t('library.rp.accepted') : t('library.rp.skipped')}</Badge>
-        : <div className="opts">
-          <Button variant="primary" data-testid="v85-proposal-accept" disabled={Boolean(blocked)} onClick={() => onDecide?.('accept')}>{t('library.reorgAccept')}</Button>
-          <Button variant="text" data-testid="v85-proposal-skip" onClick={() => onDecide?.('reject')}>{t('library.reorgSkip')}</Button>
-        </div>}
+    </div>
+  )
+}
+
+function DecidedProposal({ p, done }: { p: LibraryProposal; done: 'accept' | 'reject' }) {
+  const { t } = useTranslation('saiShell')
+  return (
+    <div className="prop done" data-testid="v85-proposal" data-proposal-id={p.id}>
+      <ProposalBody p={p} />
+      <Badge dot tone={done === 'accept' ? 'accent' : 'neutral'}>{done === 'accept' ? t('library.rp.accepted') : t('library.rp.skipped')}</Badge>
     </div>
   )
 }
