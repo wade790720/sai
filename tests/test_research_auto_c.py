@@ -286,9 +286,42 @@ def test_an_unreadable_marker_is_kept_aside_and_does_not_stop_startup(tmp_path: 
     _granted_store(tmp_path)
     (tmp_path / "providers.revoked.json").write_text("{not json", encoding="utf-8")
     again = ProviderSettingsStore(tmp_path / "providers.json")
-    assert again.research_search_allowed("ws") is True  # nothing to parse: the file decides
-    assert not (tmp_path / "providers.revoked.json").exists()
+    assert again.research_search_allowed("ws") is False  # fail closed: every Workspace is revoked
+    assert again.standing_consent("ws") is None
     assert list(tmp_path.glob("providers.revoked.json.*.unreadable"))
+    restart = ProviderSettingsStore(tmp_path / "providers.json")  # no save in between
+    assert restart.research_search_allowed("ws") is False
+
+
+def test_a_truncated_marker_fails_closed_after_restart(tmp_path: Path) -> None:
+    _granted_store(tmp_path)
+    (tmp_path / "providers.revoked.json").write_text("", encoding="utf-8")  # a crash mid-write
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    assert again.research_search_allowed("ws") is False
+    assert again.standing_consent("ws") is None
+    again.update_reflex(jev_shadow=True)  # the next good save writes the revocation
+    third = ProviderSettingsStore(tmp_path / "providers.json")
+    assert third.research_search_allowed("ws") is False and third.standing_consent("ws") is None
+
+
+def test_a_marker_read_that_raises_once_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _granted_store(tmp_path)
+    (tmp_path / "providers.revoked.json").write_text(json.dumps({"ws": "2026-11-22T01:00:00+00:00"}), encoding="utf-8")
+    real, calls = Path.read_text, []
+
+    def flaky(self: Path, *a: object, **k: object) -> str:
+        if self.name == "providers.revoked.json" and not calls:
+            calls.append(1)
+            raise PermissionError("held by a scanner")
+        return real(self, *a, **k)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "read_text", flaky)
+    again = ProviderSettingsStore(tmp_path / "providers.json")
+    monkeypatch.undo()
+    assert again.research_search_allowed("ws") is False
+    assert again.standing_consent("ws") is None
+    restart = ProviderSettingsStore(tmp_path / "providers.json")  # the copy aside must not be the only record
+    assert restart.research_search_allowed("ws") is False
 
 
 # ------------------------------------------------------------------ granting

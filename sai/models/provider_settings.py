@@ -129,13 +129,15 @@ class ProviderSettingsStore:
             return {str(ws): str(stamp or _now_iso()) for ws, stamp in raw.items()}
         except (OSError, ValueError):
             aside = keep_unreadable(marker)
-            _log.error("unreadable %s: its revocations are lost; kept aside as %s", marker.name, aside)
-            if aside is not None:
-                try:
-                    marker.unlink()
-                except OSError:
-                    pass
-            return {}
+            _log.error("unreadable %s: revoking every Workspace in the settings; kept aside as %s", marker.name, aside)
+            # Fail closed: which Workspace was revoked is unknown, so every one the file names is revoked.
+            rs = self._research_search
+            revoked = {str(ws): _now_iso() for ws in {*(rs.get("workspaces") or {}), *(rs.get("standing") or {})}}
+            try:  # keep it on disk until a good save: a restart before then must still revoke
+                marker.write_text(json.dumps(revoked, indent=2), encoding="utf-8")
+            except OSError:
+                pass  # the unreadable marker stays and revokes again at the next start
+            return revoked
 
     def get(self, provider: str) -> dict[str, Any]:
         return dict(self._data.get(provider) or {})
