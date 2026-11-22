@@ -70,9 +70,12 @@ DEFAULT_MODEL = "qwen3.8-max"
 LINK_NEIGHBOURS = 5
 LINK_SHOWN_MAX = 16
 #: Rerank arms: the embedding pool each new concept sends to the reranker, and the floor.
-#: The floor is production's RELEVANCE_MIN (hybrid_retriever.py), not tuned here.
+#: Qwen3-Reranker-0.6B scores concept pairs near 0 or near 1, a scale unlike the retired cloud
+#: reranker's: on the pairs SAI-403 reranked, 0.1 keeps 15 of 37 expected-link pairs among 38
+#: kept, 0.5 keeps 8 among 21 (docs/reports/sai-500/). Production's RELEVANCE_MIN is for
+#: question-to-passage and does not carry over.
 RERANK_POOL = 10
-RERANK_MIN = 0.5
+RERANK_MIN = 0.1
 #: approach -> how its link pass runs; None is the production baseline.
 #: mechanism: the mechanism prompt; rerank: the rerank floor; drop_growth_cross: growth's
 #: cross-region relations leave the store; verify: a second, strict call checks each

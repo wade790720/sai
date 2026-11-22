@@ -42,7 +42,11 @@ GRAPH_DIR = ROOT / "docs" / "reports" / "2026-11-12-sai-403"
 PRIMARY = ("candidate-r1", "candidate-r2", "candidate-r3")
 SECONDARY = ("baseline-r1", "baseline-r2", "baseline-r3")
 
-#: Seed floors on cosine. Pre-registered, not measured (no earlier cosine data for this model).
+#: Seed floors on cosine, pre-registered on the retired cloud model. On Qwen3-Embedding-0.6B with the
+#: questions embedded as they are (no query prompt), related questions' top cosine is 0.589 to 0.746 and
+#: unrelated ones' at most 0.531, so 0.55 still sits in the gap and no floor passes every threshold.
+#: With the model's query prompt on the questions the gap is 0.457 to 0.554 and 0.50 passes
+#: (docs/reports/sai-500/, fitted on these same 22 questions).
 FLOORS = {"semantic_walk": 0.45, "semantic_walk_strict": 0.55}
 ARMS = ("chat_recall", *FLOORS)
 SEEDS = ref.SEEDS            # 4, the production recall budget
