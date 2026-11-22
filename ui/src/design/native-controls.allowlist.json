@@ -51,8 +51,8 @@
     { "file": "features/dev-docs/roadmap-map.css", "count": 1, "reason": "protected path: dev-docs" }
   ],
   "notCounted": [
-    { "file": "features/v84/library/LibraryScreens.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
-    { "file": "features/v84/library/LibraryScreens.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
+    { "file": "features/v84/library/RegionScreen.tsx", "marker": "className={`lsent", "reason": "exception: each sentence of an essence is a div role=button; it holds a block quote, which a <button> cannot hold" },
+    { "file": "features/v84/library/ReorgScreen.tsx", "marker": "<details", "reason": "exception: <details>/<summary> (再整理一次, 送出了什麼, 不再詢問的來源); the browser's own disclosure, no shared control" },
     { "file": "features/v84/library/TopicReview.tsx", "marker": "<progress", "reason": "exception: <progress> of the support check; no shared control" },
     { "file": "features/home/ResearchPanel.tsx", "marker": "<details", "reason": "exception: <details>/<summary> of the research card; the browser's own disclosure" },
     { "file": "features/sai-home/self/MarkdownEditor.tsx", "marker": "TaskItem.configure", "reason": "exception: Tiptap draws the to-do checkbox in a note; it is not in our JSX" },
