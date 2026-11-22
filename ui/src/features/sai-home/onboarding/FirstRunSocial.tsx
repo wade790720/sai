@@ -1,26 +1,24 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
-import { useCollectionImport } from '../collection/useCollectionImport'
+import type { CollectionImport } from '../collection/useCollectionImport'
 
 const KNOWN = ['archive_invalid', 'not_instagram_export', 'instagram_json_invalid', 'archive_too_large', 'file_too_large']
 
-/** 連結社群: one Instagram export zip becomes Personal Context candidates. Nothing is activated and no model is called. */
-export function FirstRunSocial({ onNext, imported, onImported, onBusy }: { onNext: () => void; imported: number | null; onImported: (candidates: number) => void; onBusy: (busy: boolean) => void }) {
+/**
+ * 連結社群: one Instagram export zip becomes Personal Context candidates. Nothing is activated and no model is called.
+ * `imp` lives in FirstRun, so the import stays done when the person goes back to this step.
+ * `imported`: candidates from the confirmed import, null until then.
+ */
+export function FirstRunSocial({ onNext, imp, imported, busy }: { onNext: () => void; imp: CollectionImport; imported: number | null; busy: boolean }) {
   const { t } = useTranslation('saiSetup')
-  const imp = useCollectionImport()
   const input = useRef<HTMLInputElement>(null)
   const summary = imp.collection?.summary
   const months = summary?.readable ?? 0
-  const confirmed = imp.collection?.status === 'CONFIRMED' || imported !== null
-  const busy = imp.phase === 'uploading' || imp.phase === 'inventory' || imp.phase === 'confirming'
+  const confirmed = imported !== null
   const code = imp.failedUploads[0]?.code ?? imp.error
   const canConfirm = imp.phase === 'ready' && months > 0 && !confirmed && !imp.failedUploads.length
   const failed = Boolean(code) || (imp.phase === 'ready' && months === 0 && !confirmed)
-  const candidates = summary?.personal.length ?? 0
-  const justConfirmed = imp.collection?.status === 'CONFIRMED'
-  useEffect(() => { if (justConfirmed) onImported(candidates) }, [justConfirmed, candidates, onImported])
-  useEffect(() => { onBusy(busy); return () => onBusy(false) }, [busy, onBusy])
 
   return (
     <form onSubmit={(e) => e.preventDefault()}>
@@ -39,7 +37,7 @@ export function FirstRunSocial({ onNext, imported, onImported, onBusy }: { onNex
         </p>
       )}
       {canConfirm && !failed && <p role="status">{t('first.social.found', { count: months })}</p>}
-      {confirmed && <p role="status" data-testid="first-social-done">{t('first.social.done', { count: imported ?? candidates })}</p>}
+      {confirmed && <p role="status" data-testid="first-social-done">{t('first.social.done', { count: imported })}</p>}
       <div className="sn-set-actions">
         <Button disabled={imp.phase === 'confirming'} onClick={onNext}>{confirmed ? t('first.next') : t('first.skip')}</Button>
         {canConfirm

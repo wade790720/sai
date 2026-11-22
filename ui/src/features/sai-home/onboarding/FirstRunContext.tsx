@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
@@ -35,15 +35,15 @@ type Props = {
   setDraft: Dispatch<SetStateAction<ContextDraft>>
   saved: Record<string, SavedContext>
   setSaved: Dispatch<SetStateAction<Record<string, SavedContext>>>
-  onBusy: (busy: boolean) => void
+  /** Held by FirstRun, which keeps 上一步 off while a save runs. */
+  busy: boolean
+  setBusy: (busy: boolean) => void
 }
 
 /** 個人脈絡: each question becomes one declared Personal Context line through the same API as every other write. Coming back and continuing again edits or deletes what was written, never adds it twice. */
-export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, onBusy }: Props) {
+export function FirstRunContext({ onNext, draft, setDraft, saved, setSaved, busy, setBusy }: Props) {
   const { t } = useTranslation('saiSetup')
-  const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(0)
-  useEffect(() => { onBusy(busy); return () => onBusy(false) }, [busy, onBusy])
 
   const sentence = (key: ChoiceKey) => {
     const { ids, other } = draft.picks[key]

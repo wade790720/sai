@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import {
-  RuntimeHttpError, runtimeAnswerPortraitProposal, runtimeEditPortraitSection, runtimePortrait, runtimeRefreshPortrait,
-  type Portrait, type PortraitSection, type PortraitSentence, type PortraitState,
+  RuntimeHttpError, runtimeAnswerPortraitProposal, runtimeEditPortraitSection,
+  type PortraitSection, type PortraitSentence, type PortraitState,
 } from '../../../lib/runtimeApi'
 import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
@@ -13,74 +13,22 @@ import { Textarea } from '../../../components/Textarea'
 import { useHighlights } from '../highlight/HighlightStore'
 import { useToast } from '../../../components/Toast'
 import { ITEM_BADGE, localDate } from './model'
-
-const POLL_MS = 1500
+import type { PortraitHandle } from './usePortrait'
 
 /**
  * 「Sai 認識的你」 as an article Sai writes (ADR-120). Each sentence opens its sources; each section can be
  * rewritten by the person and then stays theirs. `basis(section)` draws the section's 依據 (its claims).
  */
-export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, onChange, onPortrait }: {
+export function PortraitArticle({ portrait: { state, failed, load, refresh, setState }, basis, onOpenNote, onOpenSettings, onStart }: {
+  portrait: PortraitHandle
   basis: (section: PortraitSection) => ReactNode
   onOpenNote?: () => void
   /** The shell's own way to Settings; without one, ?view=settings. */
   onOpenSettings?: () => void
   onStart?: () => void
-  /** The article changed (a write ended): the claims under it may have changed too. */
-  onChange?: () => void
-  onPortrait?: (portrait: Portrait | null) => void
 }) {
-  const { t, i18n } = useTranslation('saiSelf')
-  const toast = useToast()
+  const { t } = useTranslation('saiSelf')
   const [, setParams] = useSearchParams()
-  const [state, setState] = useState<PortraitState | null>(null)
-  const [failed, setFailed] = useState(false)
-  const opened = useRef(false)
-  const wasRunning = useRef(false)
-
-  const load = useCallback(async () => {
-    try {
-      const next = await runtimePortrait()
-      setState(next)
-      setFailed(false)
-      if (wasRunning.current && !next.running) onChange?.()
-      wasRunning.current = next.running
-      return next
-    } catch {
-      setFailed(true)
-      return null
-    }
-  }, [onChange])
-
-  const refresh = useCallback(async (trigger: 'open' | 'button') => {
-    try {
-      const res = await runtimeRefreshPortrait(trigger, i18n.language)
-      if (!res.started && trigger === 'button') toast(t(`portrait.reason.${res.reason ?? 'unchanged'}`))
-    } catch (e) {
-      const code = e instanceof RuntimeHttpError ? e.code : null
-      if (trigger === 'button') toast(t(code === 'portrait_off' ? 'portrait.off' : code === 'no_model_available' ? 'portrait.noModel' : code === 'portrait_running' ? 'portrait.running' : 'portrait.failed'), 'error')
-    }
-    wasRunning.current = true
-    await load()
-  }, [i18n.language, load, t, toast])
-
-  useEffect(() => {
-    void load().then((s) => {
-      if (s && !s.portrait && s.enabled && s.route && s.has_material && !s.running && !opened.current) {
-        opened.current = true
-        void refresh('open')
-      }
-    })
-  }, [load, refresh])
-
-  const portraitNow = state?.portrait ?? null
-  useEffect(() => { onPortrait?.(portraitNow) }, [portraitNow, onPortrait])
-
-  useEffect(() => {
-    if (!state?.running) return
-    const id = window.setInterval(() => void load(), POLL_MS)
-    return () => window.clearInterval(id)
-  }, [state?.running, load])
 
   if (failed && !state) return <p className="sn-g-empty" role="alert">{t('portrait.loadFailed')}</p>
   if (!state) return null
