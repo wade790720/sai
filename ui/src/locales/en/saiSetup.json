@@ -283,6 +283,8 @@
     "stores": {
       "conversations": "Conversations",
       "personal_context": "Personal Context",
+      "about_you": "As you know yourself",
+      "portrait": "As Sai knows you",
       "highlights": "Highlights",
       "memory": "Memory",
       "outcomes": "Outcomes",

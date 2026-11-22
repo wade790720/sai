@@ -35,6 +35,13 @@ STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]]
         lambda c: _loaded(c.conversations)),
     "personal_context": (lambda c: {"personal_context.jsonl": c.personal_context.file_path()},
                          lambda c: _loaded(c.personal_context)),
+    "about_you": (lambda c: {"about_you.jsonl": c.about_you.file_path(),
+                             "about_you_settings.jsonl": c.about_you.settings_path()},
+                  lambda c: _loaded(c.about_you)),
+    # One runtime serves one Workspace, so only its own two portrait files are counted.
+    "portrait": (lambda c: {"portrait.jsonl": c.portrait.store.tenant_files(c.workspace_id)["portrait"],
+                            "portrait+runs.jsonl": c.portrait.store.tenant_files(c.workspace_id)["portrait_runs"]},
+                 lambda c: c.portrait.store.skipped_lines(c.workspace_id)),
     "highlights": (lambda c: {"highlights.jsonl": c.excerpts.file_path()}, lambda c: _loaded(c.excerpts)),
     "memory": (lambda c: {"memory.jsonl": c.memory._file()}, lambda c: _loaded(c.memory)),
     "outcomes": (lambda c: {"outcomes.jsonl": c.outcomes._file()}, lambda c: _loaded(c.outcomes)),

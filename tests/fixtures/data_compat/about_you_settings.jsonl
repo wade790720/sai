@@ -1,0 +1,2 @@
+{"schema_version": 1, "tenant_id": "workspace.local-default", "key": "reading_enabled", "value": false, "created_at": "2026-11-22T03:16:39+00:00"}
+{"schema_version": 1, "tenant_id": "workspace.fixture-second", "key": "reading_enabled", "value": false, "created_at": "2026-11-22T03:16:40+00:00"}

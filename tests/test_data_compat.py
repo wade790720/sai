@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import pytest
 
@@ -22,12 +22,16 @@ from sai.changes import SOURCE_IMPORTED, ChangeLogStore, record_change
 from sai.jsonl_store import read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.runtime import data_compat, letter
+from sai.runtime.about_you import READING_ENABLED, AboutYouRepository
 from sai.runtime.capture import CaptureStore
 from sai.runtime.letter import LetterStore
 from sai.runtime import server as srv
 from tests.test_reset_context_workspace import _serve
 
 FIXTURES = Path(__file__).parent / "fixtures" / "data_compat"
+LOCALES = Path(__file__).parent.parent / "ui" / "src" / "locales"
+#: Fixture name -> the fields its store keeps; the writer's other fields are checked in _fresh.
+KEEPS_ONLY = {"about_you_settings.jsonl": ("tenant_id", "key", "value")}
 WS, SECOND = "workspace.local-default", "workspace.fixture-second"
 
 
@@ -38,6 +42,7 @@ def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any
     by_id = lambda r: r.get("id")  # noqa: E731
     settings = copy.copy(c.router.settings)
     settings.path = Path(tempfile.mkdtemp()) / "providers.json"
+    settings.workspace_id = settings.file_workspace_id  # the Workspace the store read from the file
     settings._persist()
     if settings.chain_saved():  # the stored chain is a plain dict: save what get_chain() reads back from it
         settings.update_chain(**settings.get_chain())
@@ -46,6 +51,11 @@ def _kept(core) -> dict[str, tuple[list[dict[str, Any]], Callable[[dict[str, Any
         "conversations-messages.jsonl": (safe(c.conversations._messages.values()), by_id),
         # the write path is scrub_secrets(asdict(item)): to_safe_dict adds a read-time label
         "personal_context.jsonl": ([scrub_secrets(asdict(i)) for i in c.personal_context._current.values()], by_id),
+        "about_you.jsonl": ([asdict(v) for v in c.about_you._latest.values()], lambda r: r.get("tenant_id")),
+        "about_you_settings.jsonl": ([{"tenant_id": ws, "key": k, "value": v} for (ws, k), v in c.about_you._settings.items()],
+                                     lambda r: (r.get("tenant_id"), r.get("key"))),
+        "portrait.jsonl": ([c.portrait.store.latest(c.workspace_id).row()], lambda r: r.get("tenant_id")),
+        "portrait+runs.jsonl": ([r.row() for r in c.portrait.store.runs(c.workspace_id)], lambda r: (r.get("at"), r.get("version_id"))),
         "highlights.jsonl": ([e.to_dict() for e in c.excerpts._current.values()], by_id),
         "memory.jsonl": (safe(c.memory._by_id.values()), by_id),
         "outcomes.jsonl": (safe(c.outcomes._by_id.values()), by_id),
@@ -75,7 +85,10 @@ def _fresh(core) -> dict[str, dict[str, Any]]:
                               withdrawn=True)
     capture = CaptureStore(persist_dir=Path(tempfile.mkdtemp()))
     capture.complete(ws, capture.new_code(ws)["code"], "chrome-extension://" + "a" * 32)
+    about_you = AboutYouRepository(persist_dir=Path(tempfile.mkdtemp()))
+    about_you.set_setting(ws, READING_ENABLED, False)
     return {"changes.jsonl": change, "letters.jsonl": rows[-1], "shelves.jsonl": shelf,
+            "about_you_settings.jsonl": read_jsonl_safe(about_you.settings_path())[0][0],
             # one top-level key per Workspace, each holding one pairing
             "extension_pairing.json": next(iter(capture._read(capture._dir / "pairing.json").values()))}
 
@@ -88,15 +101,18 @@ def _on_disk(core) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
-def round_trip_mismatches(core) -> list[str]:
+def round_trip_mismatches(core, only: Optional[set[str]] = None) -> list[str]:
     """Every key of every row on disk comes back with the same value from what the store kept.
 
     A store keeps the latest row per id, so only that row is compared. Values go through
-    json.dumps(default=str), as the write paths do; nothing else is normalized.
+    json.dumps(default=str), as the write paths do; nothing else is normalized. `only` limits the check
+    to those fixture names, and to rows a store keeps (no fresh write).
     """
-    disk, kept, fresh = _on_disk(core), _kept(core), _fresh(core)
+    disk, kept, fresh = _on_disk(core), _kept(core), _fresh(core) if only is None else {}
     problems = []
     for name, rows in disk.items():
+        if only is not None and name not in only:
+            continue
         if name in fresh:
             written = fresh[name]
             for row in rows:
@@ -106,8 +122,10 @@ def round_trip_mismatches(core) -> list[str]:
                                      for k in row[key] if k not in written]
                     elif key not in written:
                         problems.append(f"{name}: {key} is not written any more")
-            continue
+            if name not in kept:
+                continue
         stored, ident = kept[name]
+        fields = KEEPS_ONLY.get(name)
         stored_by = {ident(r): json.loads(json.dumps(r, default=str)) for r in stored}
         for want in {ident(r): r for r in rows}.values():
             got = stored_by.get(ident(want))
@@ -115,7 +133,7 @@ def round_trip_mismatches(core) -> list[str]:
                 problems.append(f"{name}: row {ident(want)} did not load")
                 continue
             problems += [f"{name}: {ident(want)}.{k} came back as {got.get(k, '<missing>')!r}"
-                         for k, v in want.items() if k not in got or got[k] != v]
+                         for k, v in want.items() if (fields is None or k in fields) and (k not in got or got[k] != v)]
     return problems
 
 
@@ -162,6 +180,24 @@ def test_each_workspace_reads_only_its_own_rows() -> None:
         assert LetterStore().rows(ws) == [r for r in letters if r["tenant_id"] == ws]
 
 
+def test_the_second_workspace_reads_its_own_rows_back(monkeypatch) -> None:
+    # A store with one file per Workspace (second-<name>) never shows a reader that falls back to the default id
+    # on the default Workspace's file alone.
+    _core_with_fixtures()
+    monkeypatch.setenv("SAI_WORKSPACE_ID", SECOND)
+    first = srv._build_core(True)
+    own = {n for files, _count in data_compat.STORES.values() for n in files(first)
+           if (FIXTURES / f"second-{n}").is_file()}
+    for files, _count in data_compat.STORES.values():
+        for name, path in files(first).items():
+            if name in own:
+                shutil.copyfile(FIXTURES / f"second-{name}", path)
+    core = srv._build_core(True)
+    assert own == {"portrait.jsonl", "portrait+runs.jsonl"}
+    assert data_compat.skipped(core) == {}
+    assert round_trip_mismatches(core, own) == []
+
+
 def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:
     core, first = _core_with_fixtures()
     with first.conversations._messages_file().open("a", encoding="utf-8") as f:
@@ -175,6 +211,28 @@ def test_a_broken_message_line_shows_on_settings(monkeypatch) -> None:
     finally:
         httpd.shutdown()
     assert body == {"ok": True, "skipped": {"conversations": 1}, "kept": {}}
+
+
+@pytest.mark.parametrize("name, key, line", [
+    ("about_you.jsonl", "about_you", "not json"),
+    ("about_you.jsonl", "about_you", '{"tenant_id": "workspace.local-default", "markdown": 5}'),
+    ("about_you_settings.jsonl", "about_you", '{"tenant_id": "workspace.local-default", "key": "reading_enabled", "value": "no"}'),
+    ("portrait.jsonl", "portrait", "not json"),
+    ("portrait.jsonl", "portrait", '{"id": "por_x"}'),
+    ("portrait+runs.jsonl", "portrait", '{"tenant_id": "workspace.local-default"}'),
+])
+def test_a_row_the_note_or_portrait_cannot_use_shows_on_settings(name: str, key: str, line: str) -> None:
+    _core, first = _core_with_fixtures()
+    paths = {n: p for files, _count in data_compat.STORES.values() for n, p in files(first).items()}
+    with paths[name].open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+    assert data_compat.skipped(srv._build_core(True)) == {key: 1}
+
+
+@pytest.mark.parametrize("locale", ["zh-TW", "en"])
+def test_every_store_has_a_settings_label(locale: str) -> None:
+    labels = json.loads((LOCALES / locale / "saiSetup.json").read_text("utf-8"))["dataSkips"]["stores"]
+    assert sorted(data_compat.STORES) == sorted(labels)
 
 
 def test_unreadable_settings_file_counts_as_one() -> None:

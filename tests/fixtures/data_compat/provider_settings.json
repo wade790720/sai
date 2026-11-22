@@ -1,9 +1,16 @@
 {
-  "workspace_id": "workspace.local-default",
+  "workspace_id": "workspace.fixture-second",
   "providers": {},
   "chain": {
     "version": 1,
     "order": [],
     "fallback": {}
+  },
+  "first_run": {
+    "workspace.fixture-second": {
+      "version": 1,
+      "tenant_id": "workspace.fixture-second",
+      "done_at": "2026-11-22T03:16:42+00:00"
+    }
   }
 }
