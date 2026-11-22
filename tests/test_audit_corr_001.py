@@ -292,15 +292,13 @@ def test_f07_scope_id_cannot_escape_the_workspace_root(tmp_path: Path, hostile_i
     staging = tmp_path / "staging"
 
     run_id = "escape-run"
-    try:
-        run_ingestion(
-            IngestionRequest(
-                source_path=str(FIXTURE_TXT), requested_destination_scope=scope, run_id=run_id
-            ),
-            staging_root=staging,
-        )
-    except Exception:
-        return
+    # Staging takes any id; containment is checked where the id becomes a path.
+    run_ingestion(
+        IngestionRequest(
+            source_path=str(FIXTURE_TXT), requested_destination_scope=scope, run_id=run_id
+        ),
+        staging_root=staging,
+    )
 
     with pytest.raises((WorkspaceKnowledgeError, ValueError)):
         safe_scope_dir(workspace_root, hostile_id)

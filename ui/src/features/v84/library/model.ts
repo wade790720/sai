@@ -224,13 +224,11 @@ export function needs(input: {
   const out: Need[] = []
   if (input.staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: input.staged }), go: 'doc:intake' })
   if (input.proposals > 0) out.push({ tone: 'attn', text: t('library.need.proposals', { count: input.proposals }), go: 'doc:reorg' })
-  const once = new Map<string, (typeof input.essences)[number]>()
-  for (const row of input.essences) if (!once.has(row.place.name)) once.set(row.place.name, row)
-  for (const { place, essence } of once.values()) {
+  for (const { place, essence } of input.essences) {
     const n = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED').length
     if (n > 0) out.push({ tone: 'red', text: t('library.need.conflicts', { name: place.name, count: n }), go: `shelf:${place.key}` })
   }
-  for (const { place, essence } of once.values()) {
+  for (const { place, essence } of input.essences) {
     if (essenceState(essence) === 'stale') out.push({ tone: 'pen', text: t('library.need.stale', { name: place.name }), go: `shelf:${place.key}` })
   }
   return out

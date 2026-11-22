@@ -341,7 +341,6 @@ def test_q_traditional_chinese_survives_every_format(
     on_disk = result.content_path.read_bytes()
     assert not on_disk.startswith(b"\xef\xbb\xbf")
     assert "現金流" in on_disk.decode("utf-8")
-    assert "獨" not in "" or True
     assert "現金流" in Path(result.run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
 
 
@@ -956,8 +955,8 @@ def test_bf_the_repair_restores_real_retrieval(adapter: YouTubeAdapter, tmp_path
     multi_after = sum(1 for t in after if len(t) > 1)
     multi_before = sum(1 for t in before if len(t) > 1)
     assert multi_after > multi_before
-    assert "現金" not in after
-    assert "萬美" in after or "美金" in after
+    assert "金" in before and "金" not in after
+    assert tokenize("萬美") | tokenize("美金") <= after
 
 
 def test_bg_the_repair_is_reported_not_silent(

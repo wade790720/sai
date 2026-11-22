@@ -201,14 +201,22 @@ def build_routing_prompt(
     existing_self_titles: Optional[list[str]] = None,
     existing_domain_labels: Optional[list[str]] = None,
 ) -> str:
-    parts = [f"USER: {user_text}\n\nSAI: {assistant_text}"]
-    if existing_self_titles:
-        shown = existing_self_titles[:MAX_EXISTING_SELF_SHOWN]
-        parts.append("EXISTING SELF ITEMS (do not duplicate):\n" + "\n".join(f"- {t}" for t in shown))
-    if existing_domain_labels:
-        shown = existing_domain_labels[:MAX_EXISTING_DOMAINS_SHOWN]
-        parts.append("EXISTING DOMAINS (reuse an exact label below if it already fits):\n" + "\n".join(f"- {l}" for l in shown))
-    return "\n\n".join(parts)[:MAX_INPUT_CHARS]
+    # The turn takes the budget first. Hints get only whole lines: the model is told to
+    # reuse a label verbatim, so a label cut mid-word would come back as a new domain.
+    prompt = f"USER: {user_text}\n\nSAI: {assistant_text}"[:MAX_INPUT_CHARS]
+    hints = (
+        ("EXISTING SELF ITEMS (do not duplicate):", (existing_self_titles or [])[:MAX_EXISTING_SELF_SHOWN]),
+        ("EXISTING DOMAINS (reuse an exact label below if it already fits):", (existing_domain_labels or [])[:MAX_EXISTING_DOMAINS_SHOWN]),
+    )
+    for header, items in hints:
+        block = "\n\n" + header
+        for item in items:
+            if len(prompt) + len(block) + len(item) + 3 > MAX_INPUT_CHARS:
+                break
+            block += f"\n- {item}"
+        if block != "\n\n" + header:
+            prompt += block
+    return prompt
 
 
 def parse_routing_response(raw: str) -> dict[str, Any]:

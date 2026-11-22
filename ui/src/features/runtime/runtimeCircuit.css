@@ -114,7 +114,7 @@
   z-index: 2;
   justify-content: center;
   gap: var(--sai-space-14);
-  margin: -var(--sai-space-14) 0 0;
+  margin: calc(-1 * var(--sai-space-14)) 0 0;
   padding-left: 0;
 }
 
@@ -129,7 +129,7 @@
   display: block;
   width: 100% !important;
   height: 390px !important;
-  margin-top: -var(--sai-space-52);
+  margin-top: calc(-1 * var(--sai-space-52));
   cursor: grab;
   touch-action: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--sai-black) 14%, var(--sai-black) 84%, transparent 100%),

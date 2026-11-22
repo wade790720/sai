@@ -13,6 +13,8 @@ SPELLINGS = [
     "export SAI_TEST_KEY = synthetic-old-value",
     "   SAI_TEST_KEY=synthetic-old-value",
     "\tSAI_TEST_KEY =synthetic-old-value",
+    "'SAI_TEST_KEY'=synthetic-old-value",
+    "export 'SAI_TEST_KEY' = synthetic-old-value",
 ]
 KEEP = ["# SAI_TEST_KEY=commented-out", "SAI_TEST_KEY_OLD=synthetic-keep", "OTHER=1"]
 

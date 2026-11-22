@@ -118,4 +118,9 @@ describe('design tokens (UIUX-FIX-TOKENS-001)', () => {
       .filter((r) => r.now > r.allowed)
     expect(over, 'use var(--sai-space-N) or var(--sai-radius-N) from design/tokens.css').toEqual([])
   })
+
+  it('negates a token with calc, since -var(...) drops the whole declaration', () => {
+    const bad = files.flatMap((f) => [...f.text.matchAll(/[^;{}]*(?<![\w-])-var\(/g)].map((m) => `${f.rel}: ${m[0].trim()}`))
+    expect(bad, 'write calc(-1 * var(--sai-space-N))').toEqual([])
+  })
 })

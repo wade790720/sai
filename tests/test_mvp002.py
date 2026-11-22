@@ -91,14 +91,9 @@ def test_inferred_origin_accepted_but_never_auto_created(tmp_path: Path):
     )
     assert item.origin == "INFERRED"
 
-    core = SaiCore(prefer_mock=True, development_mode=True)
+    core = SaiCore(prefer_mock=True, development_mode=True, personal_context=store)
     core.handle(SaiRequest(input="hello"))
-    assert core.personal_context.count if hasattr(core.personal_context, "count") else True
-    assert all(
-        i.origin != "INFERRED" or i.id == item.id
-        for i in core.personal_context.list_active()
-    )
-    assert len(core.personal_context.list_active()) == 0
+    assert [i.id for i in core.personal_context.list_active()] == [item.id]
 
 
 def test_malformed_line_skipped_safely(tmp_path: Path):
@@ -295,7 +290,7 @@ def test_conversation_session_remains_separate(tmp_path: Path):
     )
     core.handle(SaiRequest(input="hello"))
     assert core.session.turn_count() > 0
-    assert core.personal_context.count if False else len(core.personal_context.list_active()) == 0
+    assert core.personal_context.list_active() == []
 
 
 def test_memory_store_remains_separate(tmp_path: Path):

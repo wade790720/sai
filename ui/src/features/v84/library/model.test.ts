@@ -130,10 +130,10 @@ describe('essence state and 需要你', () => {
     expect(needs({ staged: 0, proposals: 0, essences: [] }, t)).toEqual([])
   })
 
-  it('lists a name shared by two regions once, on the first region', () => {
-    const essence = { ...base, stale: true }
-    const list = needs({ staged: 0, proposals: 0, essences: [{ place: { key: 'dom_a', name: '同名' }, essence }, { place: { key: 'dom_b', name: '同名' }, essence }] }, t)
-    expect(list).toEqual([{ tone: 'pen', text: '「同名」的精華過時了', go: 'shelf:dom_a' }])
+  it('lists each region on its own, even when two share a name', () => {
+    const conflicted = { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED' as const, basis: '', sides: [] }] }
+    const list = needs({ staged: 0, proposals: 0, essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
+    expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b' }])
   })
 })
 
