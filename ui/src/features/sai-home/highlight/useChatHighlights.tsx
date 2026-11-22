@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import type { StreamMessage } from '../../home/types'
 import type { ChatAnchor, Excerpt } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
-import { IconButton } from '../../../components/IconButton'
 import { followElement, followRange, locateQuote, quoteHash, quoteText, rangeFor, textOffset } from './anchor'
 import { MARK, paint, paintMarks, type HlName } from './paint'
 import { useHighlights } from './HighlightStore'
 import { StickyEditor, StickyPeek, type LiveAnchor, type PendingHighlight } from './Sticky'
+import type { PinHandlers } from '../chat/HighlightPins'
 import './highlight.css'
 
 /** SPEC excerpt.fields: a quote is the short passage only. */
@@ -26,6 +26,8 @@ function bodyIn(wrap: Element | null | undefined): HTMLElement | null {
 const wrapOf = (root: HTMLElement | null, messageId: string) => root?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
 
 type Selected = PendingHighlight & { range: Range }
+export type ChatExcerpt = Excerpt & { anchor: ChatAnchor }
+
 
 const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
 const rangeAnchor = (get: () => Range | undefined, i = -1) => followRange(get, '.sai-prose, .sai-msg__body', i)
@@ -64,7 +66,7 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
   const closeTimer = useRef<number | undefined>(undefined)
   const flashTimers = useRef<number[]>([])
   const outlineTimer = useRef<number | undefined>(undefined)
-  const mine = useMemo(() => items.filter((e): e is Excerpt & { anchor: ChatAnchor } => Boolean(threadId) && e.anchor?.kind === 'chat' && e.anchor.thread_id === threadId), [items, threadId])
+  const mine = useMemo(() => items.filter((e): e is ChatExcerpt => Boolean(threadId) && e.anchor?.kind === 'chat' && e.anchor.thread_id === threadId), [items, threadId])
 
   useLayoutEffect(() => {
     const map = new Map<string, Range>()
@@ -134,15 +136,21 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     }
     return null
   }
-  const keepPeek = () => window.clearTimeout(closeTimer.current)
-  const dropPeek = () => {
-    window.clearTimeout(closeTimer.current)
-    closeTimer.current = window.setTimeout(() => setPeek(null), 260)
-  }
-  const showPeek = (id: string, rect: DOMRect, live: LiveAnchor) => {
-    keepPeek()
-    if (peek?.id !== id) setPeek({ id, rect, live })
-  }
+  // Refs and setters only, so these stay the same across renders and memoized pins keep them.
+  const { keepPeek, dropPeek, showPeek } = useMemo(() => {
+    const keepPeek = () => window.clearTimeout(closeTimer.current)
+    return {
+      keepPeek,
+      dropPeek: () => {
+        keepPeek()
+        closeTimer.current = window.setTimeout(() => setPeek(null), 260)
+      },
+      showPeek: (id: string, rect: DOMRect, live: LiveAnchor) => {
+        keepPeek()
+        setPeek((p) => (p?.id === id ? p : { id, rect, live }))
+      },
+    }
+  }, [])
   const fromLayer = (e: React.SyntheticEvent) => Boolean((e.target as Element).closest?.('.sn-hl-btn, .sn-hl-sticky, .sn-hl-pins'))
 
   const handlers = {
@@ -182,31 +190,19 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
     window.getSelection()?.removeAllRanges()
   }
 
-  const pins = (messageId: string) => {
-    const list = mine.filter((e) => e.anchor.message_id === messageId)
-    if (!list.length) return null
-    return (
-      <div className="sn-hl-pins">
-        {list.map((ex) => (
-          <IconButton
-            key={ex.id}
-            className={`pin i-${ex.intent.toLowerCase()}`}
-            label={t('pin.label', { quote: ex.quote.slice(0, 60) })}
-            onMouseEnter={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect(), elementAnchor(ev.currentTarget))}
-            onMouseLeave={dropPeek}
-            onFocus={(ev) => showPeek(ex.id, ev.currentTarget.getBoundingClientRect(), elementAnchor(ev.currentTarget))}
-            onBlur={dropPeek}
-            onClick={(ev) => {
-              setPeek(null)
-              view({ id: ex.id, rect: ev.currentTarget.getBoundingClientRect(), live: elementAnchor(ev.currentTarget) })
-            }}
-          >
-            <span className="pin-mark" aria-hidden />
-          </IconButton>
-        ))}
-      </div>
-    )
-  }
+  const pinsOf = useMemo(() => {
+    const map = new Map<string, ChatExcerpt[]>()
+    for (const ex of mine) map.set(ex.anchor.message_id, [...(map.get(ex.anchor.message_id) ?? []), ex])
+    return map
+  }, [mine])
+  const pinHandlers = useMemo<PinHandlers>(() => ({
+    enter: (id, el) => showPeek(id, el.getBoundingClientRect(), elementAnchor(el)),
+    leave: dropPeek,
+    open: (id, el) => {
+      setPeek(null)
+      view({ id, rect: el.getBoundingClientRect(), live: elementAnchor(el) })
+    },
+  }), [showPeek, dropPeek, view])
 
   const peekEx = peek && !editing && !viewing ? items.find((e) => e.id === peek.id) : undefined
   const tooLong = (pending?.quote.length ?? 0) > QUOTE_MAX
@@ -245,5 +241,5 @@ export function useChatHighlights(rootRef: RefObject<HTMLDivElement | null>, thr
       )}
     </>
   )
-  return { handlers, pins, layer: host ? createPortal(inner, host) : inner }
+  return { handlers, pinsOf, pinHandlers, layer: host ? createPortal(inner, host) : inner }
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, use, useEffect, useRef, useState } from 'react'
 import { FlaskConical, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../components/Badge'
@@ -33,9 +33,10 @@ export type ResearchUi = {
 
 const ResearchContext = createContext<ResearchUi | null>(null)
 export const ResearchProvider = ResearchContext.Provider
-export const useResearch = () => useContext(ResearchContext)
+export const useResearch = () => use(ResearchContext)
 
 const TERMINAL = new Set(['COMPLETED', 'PARTIAL', 'CANCELLED', 'TIMED_OUT', 'FAILED'])
+const HANDLED = new Set(['FRESH_FETCH', 'CACHE_REINCLUSION', 'SEARCH_DISCOVERY'])
 
 /**
  * While research is armed, the composer shows it: the pressed 研究模式 mark. Pressing it turns research off.
@@ -119,7 +120,7 @@ export function ResearchLive() {
   }, [key])
 
   if (!key || !run || run.client_turn_id !== key || TERMINAL.has(run.state)) return null
-  const handled = run.sources.filter((s) => ['FRESH_FETCH', 'CACHE_REINCLUSION', 'SEARCH_DISCOVERY'].includes(s.acquisition_mode ?? '')).length
+  const handled = run.sources.filter((s) => HANDLED.has(s.acquisition_mode ?? '')).length
   const total = run.planned_sources ?? 0
   return (
     <div className="sai-research__live" role="status">

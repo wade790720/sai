@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge, type BadgeTone } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
@@ -9,7 +9,10 @@ import { UserMessage } from '../../home/UserMessage'
 import { AttachmentsProvider } from '../../home/attachments/useAttachments'
 import { PHASES } from '../../home/phases'
 import type { Conversation } from '../../home/useConversation'
-import { useChatHighlights } from '../highlight/useChatHighlights'
+import type { Reveal } from '../../home/reveal'
+import type { StreamMessage } from '../../home/types'
+import { useChatHighlights, type ChatExcerpt } from '../highlight/useChatHighlights'
+import { HighlightPins, type PinHandlers } from './HighlightPins'
 import { useMessageIds } from '../highlight/useMessageIds'
 import { useToast } from '../../../components/Toast'
 import { ThreadList } from './ThreadList'
@@ -18,7 +21,61 @@ import { canAskFollowUp } from './answerMix'
 import { UsedLine } from './UsedLine'
 import './chat.css'
 
-const noop = () => undefined
+function stickToBottom(el: HTMLElement | null) {
+  if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
+}
+
+// Memoized: typing in the composer or a highlight change elsewhere does not re-render and re-parse old messages.
+const MessageRow = memo(function MessageRow({ m, sid, pins, pinHandlers, onAsk }: {
+  m: StreamMessage
+  sid: string | null
+  pins: readonly ChatExcerpt[] | undefined
+  pinHandlers: PinHandlers
+  onAsk?: (q: string) => void
+}) {
+  const pinsEl = pins && <HighlightPins list={pins} on={pinHandlers} />
+  return m.role === 'USER' ? (
+    <div className="sn-hl-msg is-user" data-message-id={sid ?? undefined}>
+      <UserMessage message={m} />
+      {pinsEl}
+    </div>
+  ) : (
+    <div className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
+      <AssistantMessage message={m} />
+      {pinsEl}
+      <AnswerShape message={m} onAsk={onAsk} />
+      <UsedLine message={m} />
+    </div>
+  )
+})
+
+const unsubscribed = () => () => undefined
+
+/**
+ * Wraps every answer, so an answer that stops being the last keeps its subtree instead of remounting.
+ * Only the `live` one (the last) subscribes to the reveal ticks, about 30 a second.
+ */
+function RevealingTurn({ m, sid, live, reveal, scrollRef, children }: {
+  m: StreamMessage
+  sid: string | null
+  live: boolean
+  reveal: Reveal
+  scrollRef: RefObject<HTMLDivElement | null>
+  children: ReactNode
+}) {
+  const shown = useSyncExternalStore(live ? reveal.subscribe : unsubscribed, () => (live ? reveal.shown(m.id) : null))
+  const chars = useMemo(() => (live ? [...m.content] : []), [live, m.content])
+  useLayoutEffect(() => stickToBottom(scrollRef.current), [shown, scrollRef])
+  if (shown === null) return children
+  return (
+    <div className="sn-chat-turn sn-hl-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
+      <div aria-hidden>
+        <AssistantMessage message={{ ...m, content: chars.slice(0, shown).join('') }} />
+      </div>
+      <p className="sr-only">{m.content}</p>
+    </div>
+  )
+}
 
 export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; onComposerFocusChange: (focused: boolean) => void }) {
   const { t } = useTranslation('saiChat')
@@ -28,9 +85,10 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   const idOf = useMessageIds(conv.threadId, messages, reasoning)
   const hl = useChatHighlights(scrollRef, conv.threadId, messages, conv.threadTitle)
   const last = messages[messages.length - 1]
-  const { reveal } = conv
-  const revealShown = useSyncExternalStore(reveal.subscribe, () => (last ? reveal.shown(last.id) : null))
-  const revealOn = revealShown !== null
+  const { reveal, revealing: revealOn, submit } = conv
+  const ask = useCallback((q: string) => void submit(q), [submit])
+  const canAsk = canAskFollowUp(conv)
+  const composerAttachments = useMemo(() => ({ ...attachments, delivery: null }), [attachments])
 
   useEffect(() => {
     if (!revealOn) return
@@ -44,9 +102,8 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   }, [error, toast])
 
   useLayoutEffect(() => {
-    const el = scrollRef.current
-    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = el.scrollHeight
-  }, [messages, reasoning, attachments.delivery, scrollRef, revealShown])
+    stickToBottom(scrollRef.current)
+  }, [messages, reasoning, attachments.delivery, scrollRef])
 
   const drop = {
     onDragOver: (e: React.DragEvent) => {
@@ -77,33 +134,20 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
           </header>
           <div className="sn-chat-stream">
             {messages.length === 0 && !reasoning && !attachments.delivery && <EmptyState title={t('main.empty')} />}
-            {messages.map((m, i) => {
+            {messages.map((m) => {
               const sid = idOf(m)
-              return m.role === 'USER' ? (
-                <div key={m.id} className="sn-hl-msg is-user" data-message-id={sid ?? undefined}>
-                  <UserMessage message={m} />
-                  {sid && hl.pins(sid)}
-                </div>
-              ) : m === last && revealOn ? (
-                <div key={m.id} className="sn-chat-turn sn-hl-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
-                  <div aria-hidden>
-                    <AssistantMessage message={{ ...m, content: [...m.content].slice(0, revealShown).join('') }} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
-                  </div>
-                  <p className="sr-only">{m.content}</p>
-                </div>
-              ) : (
-                <div key={m.id} className="sn-chat-turn sn-hl-msg" data-message-id={sid ?? undefined}>
-                  <AssistantMessage message={m} mode="full" onWhyOpenChange={noop} onTraceReplay={noop} minimal />
-                  {sid && hl.pins(sid)}
-                  <AnswerShape message={m} onAsk={i === messages.length - 1 && canAskFollowUp(conv) ? (q) => void conv.submit(q) : undefined} />
-                  <UsedLine message={m} />
-                </div>
+              const row = (
+                <MessageRow key={m.id} m={m} sid={sid} pins={sid ? hl.pinsOf.get(sid) : undefined} pinHandlers={hl.pinHandlers}
+                  onAsk={m === last && canAsk ? ask : undefined} />
+              )
+              return m.role === 'USER' ? row : (
+                <RevealingTurn key={m.id} m={m} sid={sid} live={m === last} reveal={reveal} scrollRef={scrollRef}>{row}</RevealingTurn>
               )
             })}
             {reasoning && <PhaseLine phase={phase} />}
             <UnsentMessage conv={conv} />
           </div>
-          <AttachmentsProvider value={{ ...attachments, delivery: null }}>
+          <AttachmentsProvider value={composerAttachments}>
             <div className="sn-chat-composer">
               <ChatComposer
                 value={conv.input}

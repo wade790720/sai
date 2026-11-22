@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
@@ -54,7 +54,7 @@ const STATIC: Components = {
   },
 }
 
-export function MarkdownMessage({
+export const MarkdownMessage = memo(function MarkdownMessage({
   content,
   citations,
 }: {
@@ -94,7 +94,7 @@ export function MarkdownMessage({
       ) : null}
     </div>
   )
-}
+})
 
 function SourcesSummary({ citations }: { citations: Citation[] }) {
   const { t } = useTranslation('home')
