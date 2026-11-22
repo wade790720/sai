@@ -178,7 +178,7 @@ def main(only: list[str]) -> int:
                 continue
             if not path.is_file() or not path.stat().st_size:
                 # The second Workspace writes no shelf rows (shelves are Library data, _second adds none).
-                if not name.startswith("second-"):
+                if name != "second-shelves.jsonl":
                     missing.append(f"{key}: {path}")
                 continue
             print(f"{name}: {_copy(path, OUT / name)} rows")
