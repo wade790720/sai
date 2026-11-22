@@ -36,3 +36,21 @@ it('keeps the whole card inside the window when the pin sits at the right edge',
   await act(async () => { root.unmount() })
   host.remove()
 })
+
+it('keeps the whole card inside a 320 px window', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+  vi.stubGlobal('innerWidth', 320)
+  vi.stubGlobal('innerHeight', 640)
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(<StickyPeek ex={ex} rect={new DOMRect(150, 400, 20, 20)} onOpen={() => undefined} onEnter={() => undefined} onLeave={() => undefined} />)
+  })
+  const left = parseFloat(host.querySelector<HTMLElement>('.sn-hl-sticky')!.style.left)
+  expect(left).toBeGreaterThanOrEqual(12)
+  await act(async () => { root.unmount() })
+  host.remove()
+})

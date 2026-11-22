@@ -29,7 +29,7 @@
 @keyframes sn-hl-up { from { opacity: 0; margin-top: var(--sai-space-6); } }
 
 /* ── Sticky note (editor and read-only peek) ── */
-.sn-hl-sticky { position: fixed; z-index: 88; width: 360px; box-sizing: border-box; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-14); background: var(--sai-note-surface); border: 1px solid rgb(var(--sai-amber-rgb) / 0.38); box-shadow: var(--sai-note-shadow); color: var(--sai-text); animation: sn-hl-in 240ms var(--sai-ease) both; user-select: text; }
+.sn-hl-sticky { position: fixed; z-index: 88; width: 360px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-14); background: var(--sai-note-surface); border: 1px solid rgb(var(--sai-amber-rgb) / 0.38); box-shadow: var(--sai-note-shadow); color: var(--sai-text); animation: sn-hl-in 240ms var(--sai-ease) both; user-select: text; }
 /* is-view, not view: the workspace has its own .v84r .view (a full-page layer, inset 0). */
 .sn-hl-sticky.is-view { width: 320px; }
 @keyframes sn-hl-in { from { opacity: 0; margin-top: var(--sai-space-8); } }

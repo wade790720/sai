@@ -44,8 +44,9 @@ function usePlacement(rect: DOMRect, width: number, anchor?: LiveAnchor, onGone?
     const fit = () => {
       const h = ref.current?.offsetHeight ?? 300
       // The CSS sets the real width; the argument is only the first guess.
-      const w = ref.current?.offsetWidth || width
       const vw = window.innerWidth, vh = window.innerHeight, gap = 14
+      // The CSS caps the width at the window minus 12 px a side; the clamp keeps left at 12 or more.
+      const w = Math.min(ref.current?.offsetWidth || width, vw - 24)
       const cx = Math.min(Math.max(12, at.left + at.width / 2 - w / 2), vw - w - 12)
       const keep = (top: number) => Math.min(Math.max(12, top), vh - h - 12)
       if (at.top - gap - h >= 12) setStyle({ left: cx, top: keep(at.top - gap - h) })
