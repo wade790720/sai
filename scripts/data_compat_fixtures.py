@@ -177,7 +177,9 @@ def main(only: list[str]) -> int:
             if only and name not in only:
                 continue
             if not path.is_file() or not path.stat().st_size:
-                missing.append(f"{key}: {path}")
+                # The second Workspace writes no shelf rows (shelves are Library data, _second adds none).
+                if not name.startswith("second-"):
+                    missing.append(f"{key}: {path}")
                 continue
             print(f"{name}: {_copy(path, OUT / name)} rows")
     for line in missing:
