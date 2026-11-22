@@ -601,8 +601,9 @@ function Frame() {
 
   return <HighlightProvider openThread={openFromHighlight}><AttachmentsProvider value={conv.attachments}><ResearchProvider value={conv.research}>
     {data
-      // data-map: the map runs on the latest data, holds older data under a screen it must not remount, or restarts soon.
-      ? <div ref={rootRef} className="v84r v84-workspace" data-map={staleRef.current === null ? 'current' : held ? 'held' : 'restarting'} />
+      // data-map: the Library or a reload of the map data is still being read (either can restart the map), the map runs
+      // on the latest data, holds older data under a screen it must not remount, or restarts soon.
+      ? <div ref={rootRef} className="v84r v84-workspace" data-map={(!lib.tree && !lib.failed) || data.seq !== reloadData ? 'loading' : staleRef.current === null ? 'current' : held ? 'held' : 'restarting'} />
       : <div className="v84r v84-workspace v84r-loading" data-theme={storedTheme()}><span className="orbx m"><i className="core" /></span><p role="status">{T('workspace.loading')}</p></div>}
     {host && panel && createPortal(
       <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
