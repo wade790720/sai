@@ -1,6 +1,6 @@
 _2026-10-26 註：這張表的回答欄是空白的；實際批准結果記在 docs/source/DECISIONS.json 與 CURRENT_STATE.json，以那裡為準。_
 
-# V4 正式版 — Owner 批准表（一頁）
+# V4 正式版：Owner 批准表（一頁）
 
 > 詳細理由見 [`production-plan.md`](production-plan.md) §3。每項請回答 **同意／修改／不同意**。
 > 沒批准的項目不會進入實作。A、B、C、E 批准後，才改 SPEC 與 ADR。
@@ -43,7 +43,7 @@ _2026-10-26 註：這張表的回答欄是空白的；實際批准結果記在 d
 - 2026-10-24：**G2 同意。** M5 照「擴充元件（影片字幕側欄＋網頁畫線）＋ Sai 內影片頁」做。PDF／Word 另列後續步驟。N1–N5 仍待回覆。
 - 2026-10-24：Owner 對 Skill 的方向：**像 Claude skills，可接入他人寫好的 Skill、與 Claude 生態互通；自己長出來的 Skill 就像 skill-creator。** → 提案 N3′（Skill＝相容 Claude 的 SKILL.md 套件：安裝的＋長出來的；匯入／匯出 Claude 格式；分段載入；第一階段不執行腳本；不做線上市集）。N1、N2、N3′、N4、N5 與「不執行腳本」底線待 Owner 逐項確認。
 
-**最小可開工組合：** D＋J＋M 同意 → 可以開始 M1。A＋B（＋B2）同意 → 可以開始 M2。
+**最小可開工組合。**D＋J＋M 同意 → 可以開始 M1。A＋B（＋B2）同意 → 可以開始 M2。
 - 2026-10-24：**N1、N2、N3′、N4、N5 全部同意，第一階段不執行腳本，開始 M6b。**
 - 2026-10-24：Owner 已備份 data；8787 真 runtime 改跑本分支程式（SAI_ROOT＝主 checkout）。
 - 2026-10-24：Owner 提議新手沙盒（類似 Stripe test mode）→ 提案 **O**：獨立的「沙盒 Workspace」（ADR-062 邊界）、明標「沙盒」、內含示範資料與引導教學、一鍵重置、與真資料完全分開（不違反 ADR-058）。**待 Owner 確認。**

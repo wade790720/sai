@@ -6,7 +6,7 @@ Both parts reuse what exists. Neither changes `CognitionJob`, the global Trust o
 
 ---
 
-## WS-B — LIBRARY-JOBS-001: durable Library jobs
+## WS-B, LIBRARY-JOBS-001: durable Library jobs
 
 ### Problem
 
@@ -14,9 +14,9 @@ Today the organize call and the essence call are synchronous HTTP requests. If t
 
 ### Reuse
 
-- **Pattern:** `sai/runtime/cognition_job.py` and `cognition_worker.py`. That means an append-only JSONL store where the latest row per id wins, and a phase is checkpointed on the job before the next phase starts. A recovery pass on start resumes from the last checkpoint.
-- **Code:** none shared. `CognitionJob` keeps its contract. The new store is a sibling with the same discipline: `sai/runtime/library_job.py`, file `<workspace>/knowledge/library/jobs.jsonl`.
-- **Consent:** the ADR-081 consent shape `{purpose, provider, scope}`.
+- **Pattern.** `sai/runtime/cognition_job.py` and `cognition_worker.py`. That means an append-only JSONL store where the latest row per id wins, and a phase is checkpointed on the job before the next phase starts. A recovery pass on start resumes from the last checkpoint.
+- **Code.** None shared. `CognitionJob` keeps its contract. The new store is a sibling with the same discipline: `sai/runtime/library_job.py`, file `<workspace>/knowledge/library/jobs.jsonl`.
+- **Consent.** The ADR-081 consent shape `{purpose, provider, scope}`.
 
 ### Job record
 
@@ -44,7 +44,7 @@ A job may run after the Owner leaves the screen, so per-request consent is not e
 - Budget: `max_calls` (default 1) and `max_tokens`. A job that would exceed them waits as WAITING_APPROVAL.
 - The grant is a file row the Owner wrote through a route. Imported text and model output can never create or widen one.
 
-**Decision needed:** approve a stored, expiring grant. Without it, jobs can still checkpoint and recover, but every provider call must be confirmed live.
+**Decision needed.** Approve a stored, expiring grant. Without it, jobs can still checkpoint and recover, but every provider call must be confirmed live.
 
 ### Rules
 
@@ -70,7 +70,7 @@ Asynchronous import (a separate Owner decision), a queue across processes, SQLit
 
 ---
 
-## WS-D — evidence labels on derived summaries
+## WS-D: evidence labels on derived summaries
 
 ### Problem
 

@@ -97,11 +97,11 @@ flowchart TB
 
 - **一個應用程式**。Owner 用的 Windows Tauri 殼啟動或接上本機 Python runtime；打包 Python sidecar、讓第二個人安裝仍是後續工作。RUST-TRUSTED-KERNEL-SPIKE-001 的結論是不遷 Rust：現在的痛點在測試與審查量，不在語言。
 - **一個 Workspace 一個 SQLite 檔**（ADR-059、ADR-062）。隔離、查詢、備份、搬家都變成檔案操作。這是安裝版與 SaaS 共用的資料路徑，所以要在單機就切好。
-- **Reflex 從旁路變正式層的條件**：影子比對達到門檻，而且隨時能回退到規則。不達標就一直是旁路。
+- **Reflex 從旁路變正式層的條件。**影子比對達到門檻，而且隨時能回退到規則。不達標就一直是旁路。
 - **工具迴圈前有權限、後有收據**。Sai 真的動手之前，PermissionLayer 先問；做完留一條收據。這是「錯了能改」延伸到行動上。
 - **SaaS 不換 Kernel**。只加身分、租戶、同步。SaaS 假設清單（`e2e/SAAS_ASSUMPTIONS_INVENTORY`）列的就是現在哪些地方假設了「只有一個人、只在本機」。
 
-**不在最終圖裡的東西**：Rust 核心、Universe 系統、Companion 角色美術。球就是角色。
+**不在最終圖裡的東西。**Rust 核心、Universe 系統、Companion 角色美術。球就是角色。
 
 ## 這一頁怎麼維護
 

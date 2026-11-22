@@ -6,7 +6,7 @@ _The mechanics (categories, origin and confirmation, what enters the prompt, the
 
 ## Understanding goes beyond broad labels
 
-“Values quality” or “thinks independently” can describe many people. More useful understanding identifies the situations, considerations and choices that distinguish a person.
+"Values quality" or "thinks independently" can describe many people. More useful understanding identifies the situations, considerations and choices that distinguish a person.
 
 For example, someone may experiment quickly with new ideas but carefully polish work that represents their professional credibility. A testable hypothesis is that quality thresholds depend on importance, risk and stage of validation, rather than a blanket perfectionist label.
 
@@ -45,21 +45,21 @@ Validation feeds back continuously to the Evidence and Inference layers, keeping
 | --- | --- | --- |
 | Personal statement | A preference, goal or experience the person explicitly expressed | Preserve meaning and context without extending it arbitrarily |
 | Interaction observation | Conversation, action, choice and outcome | Preserve source and date; retelling the same event is not independent evidence |
-| Personal hypothesis | Sai’s provisional interpretation of observations | Include support, counterexamples, alternatives and unknowns |
+| Personal hypothesis | Sai's provisional interpretation of observations | Include support, counterexamples, alternatives and unknowns |
 | Explicit confirmation | The person accepts a particular description | Record what was accepted, when and under which conditions; it does not confirm every inference |
 
-Repetition does not turn a hypothesis into a confirmed fact. Explaining past behaviour, predicting future choices and establishing causation are also distinct; they should not collapse into a single “understands you” score.
+Repetition does not turn a hypothesis into a confirmed fact. Explaining past behaviour, predicting future choices and establishing causation are also distinct; they should not collapse into a single "understands you" score.
 
 ## Every personal hypothesis needs an evidence chain
 
 For the hypothesis that quality thresholds vary with stage and risk, preserve:
 
-- **Context:** an experimental idea versus work representing professional credibility.
-- **Supporting evidence:** actual choices, stated reasons and subsequent outcomes from different events.
-- **Counterexamples:** has speed also been prioritized in a high-risk situation?
-- **Alternatives:** could deadlines, resources or another person’s requirements explain the difference?
-- **Testable prediction:** what is expected in the next comparable choice, and what would disconfirm it?
-- **Confirmation and unknowns:** which parts the person accepted and which contexts remain poorly observed.
+- **Context.** An experimental idea versus work representing professional credibility.
+- **Supporting evidence.** Actual choices, stated reasons and subsequent outcomes from different events.
+- **Counterexamples.** Has speed also been prioritized in a high-risk situation?
+- **Alternatives.** Could deadlines, resources or another person's requirements explain the difference?
+- **Testable prediction.** What is expected in the next comparable choice, and what would disconfirm it?
+- **Confirmation and unknowns.** Which parts the person accepted and which contexts remain poorly observed.
 
 This is an example, not a default profile. The purpose is to make an interpretation open to questions, tests and revision.
 

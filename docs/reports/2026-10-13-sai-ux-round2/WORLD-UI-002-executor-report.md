@@ -45,7 +45,7 @@ QA blocked external fonts/extension resources, so captures use installed fallbac
 Before: evidence/002-before/ and002-before-dense/. After:002-after/; final copy/focus/default/reduced screenshots:002-final/. Actual interaction videos and5s review clips are retained. JSON records include actual8792 requests/responses, fixture IDs, status/provenance and projection snapshots; screenshots are original browser output.
 
 Runtime uses a guarded scratch SAI_ROOT, workspace.sai-ux-round2-mock and MOCK provider only on8792; Growth/World automation/Read-Now/search are off. No personal data copied, provider key loaded, paid call, reset, Galaxy promotion, Source Trust/Knowledge contract change, merge, commit or push. Original Notion Parent Task is retained. Continue only to SAI-UX-005 under current authorization; independent product/architecture acceptance remains pending.
-# Final scoped visual follow-up — 2026-10-13
+# Final scoped visual follow-up: 2026-10-13
 
 After the original WORLD-UI-002 gate/report, an internal Impeccable finish review found two craft issues: the selected record used an eyebrow above its title, and its action icons used Unicode glyphs. The record type now appears as a localized factual row inside details; actions use Lucide chevrons/arrows. Accessible labels and original focus/governance behavior remain intact. The new locale leaf is included in both languages.
 

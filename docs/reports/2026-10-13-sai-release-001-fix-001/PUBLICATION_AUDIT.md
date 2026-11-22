@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-13-sai-release-001-fix-001\`
 
-# SAI-RELEASE-001 — UI publication verified
+# SAI-RELEASE-001: UI publication verified
 
 Normal fast-forward main integration and push succeeded. Actual published UI commit: `d4d4d191081672d8bd3cc468db6f8cdfbebdbbad`. Previousmain:`52f45eaafa20f6d20be1023e279a02242436477c`. Complete commits/change list: `publication-audit.json`; all eight prior UI/release commits are ancestors, no deletions, no backend/config/Knowledge authority edits. One approved presentation layout test is included from the previously published006 commit.
 

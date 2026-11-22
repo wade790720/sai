@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-13-sai-ux007-008\`
 
-# SAI-UX-008 — Executor Report
+# SAI-UX-008: Executor Report
 
 2026-10-13 · **Review** · independent full review **90/100**, subsequent bounded fix verdict **ship**. All three requested finish items were scored resolved. This is Settings UI/UX; no Owner Product PASS / Chief Architect FINAL PASS / Done. **STOP at SAI-UX-008.** No SAI-UX-004 or functional-engineering phase was started.
 
@@ -10,7 +10,7 @@
 
 Before, Settings had a second cyan sidebar identity, boxed General controls, small targets, unknown permission coerced to false, hardcoded Chinese engine/runtime UI and drawers without complete focus containment. Backend/key storage and Runtime process-versus-connection logic already existed and were retained.
 
-**A — selected `/settings`:** three compact categories above a task heading; common General controls first; engine rows and separate Runtime truths; advanced diagnostics disclosed on demand. This matches the existing Home rail without a second permanent sidebar. **B — `/settings?layout=sidebar`:** same brand, local category column on desktop, stacked navigation on mobile. It is a working layout comparison, not a saved preference; category links retain the original URLs and return to default A. B gives frequent settings users a persistent column but consumes unnecessary mobile/reading width. Both four-context layouts are captured. No additional setting was invented.
+**A, selected for `/settings`.** Three compact categories above a task heading; common General controls first; engine rows and separate Runtime truths; advanced diagnostics disclosed on demand. This matches the existing Home rail without a second permanent sidebar. **B, `/settings?layout=sidebar`.** Same brand, local category column on desktop, stacked navigation on mobile. It is a working layout comparison, not a saved preference; category links retain the original URLs and return to default A. B gives frequent settings users a persistent column but consumes unnecessary mobile/reading width. Both four-context layouts are captured. No additional setting was invented.
 
 ## Delivered behavior and truth
 
@@ -60,7 +60,7 @@ Browser task families cover General discovery/toggles/reload, permission-only se
 
 Real Runtime testing used only new scratch root `ui/node_modules/.cache/premium-runtime-008`, Vite **5188**, Runtime **8798**, workspace `workspace.premium-ui-mock`, `SAI_REQUIRE_ISOLATED_ROOT=1`, environment keys removed, **MOCK-only model config**, growth/world/intake/read-now/search execution disabled. Original guarded UI Start/Restart genuinely operated that process. Direct HTTP confirmed transcript/search permission storage and survival through a genuine restart; scratch preferences were restored afterward. This did not run transcription/search or call a model.
 
-**Native browser limitation:** the existing backend CORS accepts 5173, not the separate 5188 test UI. The native isolated UI therefore correctly shows running + unconnected/reconnecting. Direct HTTP persistence and MOCK browser state/interaction tests are separate evidence; no CORS bypass, fake Connected, backend rule change or end-to-end real-provider claim. Owner **:8787** and personal data were never used by these test harnesses.
+**Native browser limitation.** The existing backend CORS accepts 5173, not the separate 5188 test UI. The native isolated UI therefore correctly shows running + unconnected/reconnecting. Direct HTTP persistence and MOCK browser state/interaction tests are separate evidence; no CORS bypass, fake Connected, backend rule change or end-to-end real-provider claim. Owner **:8787** and personal data were never used by these test harnesses.
 
 ## Failures, repairs and safeguards
 

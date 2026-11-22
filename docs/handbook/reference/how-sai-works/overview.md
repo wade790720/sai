@@ -8,7 +8,7 @@ Sai 的能力分成七層。前六層是能力，第七層是介面。分層來�
 
 | 層 | 做什麼 | 本手冊的頁面 |
 |----|--------|--------------|
-| 入口與感知 intake | 對話、附件、Read-Now、連接器 | — |
+| 入口與感知 intake | 對話、附件、Read-Now、連接器 | 尚無專頁 |
 | 對話與推理 reasoning | 分類問題、組裝情境、選模型 | [認知迴圈](cognitive-loop.md)、[Model Router](model-router.md) |
 | 知識與治理 knowledge | 匯入、檢索、成長、引用 | [Knowledge](knowledge.md) |
 | 自我與記憶 self | Personal Context、自我文件、每日 | [Personal Context](personal-context.md) |

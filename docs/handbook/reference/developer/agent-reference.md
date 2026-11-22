@@ -16,30 +16,30 @@ Since that ticket `SPEC.yaml`, `CURRENT_STATE.json` and `DECISIONS.json` are ind
 | `docs/source/OPEN_QUESTIONS.json` | Explicitly **OPEN** design questions (do not invent answers) |
 | `data/dev/executions.jsonl` | Local mirror of execution records (gitignored; `devlog.py` still appends here). Correction checks use `tests/fixtures/log_corrections_executions.jsonl` when the mirror is absent |
 | `docs/source/archive/scenes/` | The retired scene graph (retired with ADR-008 by DOCS-ARCHIVE-001). It stays because the Architecture Atlas page cites `sai.yaml` from it. A retired SPEC section, STATE entry or ADR has no folder: `python scripts/ctx.py retire ...` deletes its file and leaves one line in its index (ADR-100); the content is in git history |
-| `ui/src/generated/docs.bundle.json` | Generated, not tracked by git; `npm test`, `npm run dev` and `npm run build` regenerate it — **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
+| `ui/src/generated/docs.bundle.json` | Generated, not tracked by git; `npm test`, `npm run dev` and `npm run build` regenerate it. **DO NOT EDIT MANUALLY** (`scenes` is always empty since the scene graph was retired) |
 
 ## Kernel / Workspace (ADR-021 / SPEC v0.3)
 
 The boundary. Workspace ownership is decided by the server at runtime since ADR-062; Workspace registry, Knowledge Pack install and multi-tenant are not implemented:
 
-- **Sai Kernel** — reusable cognitive contracts/schemas (user-independent).
-- **Sai Workspace** — one person's evolving cognitive environment (architectural data boundary; **not** a cloud account).
-- **Knowledge Pack** — portable curated domain knowledge installable into a Workspace.
-- **Template** — non-personal reusable configuration (never credentials / Self Model / private memory by default).
+- **Sai Kernel** is the reusable cognitive contracts and schemas (user-independent).
+- **Sai Workspace** is one person's evolving cognitive environment (architectural data boundary; **not** a cloud account).
+- **Knowledge Pack** is portable curated domain knowledge that installs into a Workspace.
+- **Template** is non-personal reusable configuration (never credentials, Self Model or private memory by default).
 
 Hard rule: **PERSONAL DATA MUST NEVER BECOME KERNEL LOGIC.**
 
 Current repository ≈ Kernel + one **implicit** Workspace whose ownership the runtime enforces (ADR-062). Do not assume a Workspace registry, multi-tenant SaaS, or a Knowledge Pack runtime exists.
 
-**KnowledgeBundle.scope (K-002.3 / ADR-022):** every canonical Knowledge bundle must declare `{kind, id}` with `kind ∈ {workspace, knowledge_pack, staging}`. Kernel/Template cannot own Knowledge content. Default example namespace: `workspace.local-default`. Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
+**KnowledgeBundle.scope (K-002.3 / ADR-022).** Every canonical Knowledge bundle must declare `{kind, id}` with `kind ∈ {workspace, knowledge_pack, staging}`. Kernel/Template cannot own Knowledge content. Default example namespace: `workspace.local-default`. Object IDs are unique within a Scope/Bundle. Cross-scope refs remain OPEN.
 
 Discovery in one Workspace ≠ universal Kernel knowledge.
 
-**Knowledge Intake (K-003A):** all ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
+**Knowledge Intake (K-003A).** All ingestion MUST begin in STAGING (`data/knowledge/staging/<run_id>/`). `requested_destination_scope` is workspace|knowledge_pack only; runtime creates `staging.<run_id>`. No AI extraction / no Workspace commit in K-003A. Entry: `sai.knowledge.ingestion.run_ingestion` / `scripts/ingest_knowledge.py`.
 
-**Model providers (RUNTIME-001):** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Groq (`GROQ_API_KEY`; was the "Llama 4" slot), and Qwen via `ModelRouter` adapters. Keys from env/`.env`/`.env.local` only — never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED — `sai.runtime.SaiCore`, CLI + local HTTP seam on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001–003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED — see `docs/source/CURRENT_STATE.json`.
+**Model providers (RUNTIME-001).** Anthropic (`ANTHROPIC_API_KEY`), OpenAI (`OPENAI_API_KEY`), Kimi, Groq (`GROQ_API_KEY`; was the "Llama 4" slot), and Qwen via `ModelRouter` adapters. Keys from env/`.env`/`.env.local` only, never YAML, LOG, UI, or Knowledge. Smoke: `python scripts/check_models.py --live`. Conversation loop is RUNTIME-002 (VERIFIED: `sai.runtime.SaiCore`, CLI and a local HTTP endpoint on `:8787`). RUNTIME-003 (Runtime Event Stream), MVP-001 to MVP-003, and FOUNDATION-CORR-001 (persistent history/memory, Personal Context, Workspace Knowledge retrieval) are also VERIFIED. See `docs/source/CURRENT_STATE.json`.
 
-Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B — do not invent an unscoped global Knowledge Universe.
+Knowledge Ingestion overall (K-003) remains PARTIAL until K-003B. Do not invent an unscoped global Knowledge Universe.
 
 ## Tests never touch real data (TEST-ISOLATION-001)
 
@@ -53,7 +53,7 @@ When a ticket, an acceptance run or a benchmark needs a real provider, use Qwen 
 
 ## Semantic navigation
 
-- Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a parallel world — extend the V4 shell or the docs portal.
+- Sai's architecture is presented over the **same** canonical data at `/` (V4 shell) and the dev-only docs portal `/?view=docs` (handbook, ROADMAP map, state). The legacy `/map` (Hierarchical Semantic Zoom) and the 3D Knowledge Lens at `/knowledge` were removed by LEGACY-ROUTES-001 (2026-10-30; ADR-080 retired the lens on 2026-10-26). Do not build a second set of screens. Extend the V4 shell or the docs portal.
 - The scene graph (`docs/source/archive/scenes/*.yaml`) was retired with its validator by DOCS-ARCHIVE-001 (2026-11-01). No code reads it; the Architecture Atlas page cites `sai.yaml` as evidence for its Legacy note.
 
 ## Evidence standard

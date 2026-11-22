@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-13-sai-ux006\`
 
-# SAI-UX-006 — Design adherence
+# SAI-UX-006: Design adherence
 
 Initial documenter inspection: 2026-10-13 08:08 Asia/Taipei; final correction rechecked at 08:13. Scope: the corrected `/knowledge` sphere-network presentation, compared with the actual incumbent Home world. This is source-based adherence documentation, not a new visual-system specification or an acceptance verdict.
 

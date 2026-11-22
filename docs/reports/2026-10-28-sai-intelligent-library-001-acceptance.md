@@ -4,7 +4,7 @@ Executor: Claude Code (claude-opus-5-5). Branch `claude/sai-intelligent-library-
 
 **All verification in this report is executor-reported.** It is not independent acceptance. Product acceptance stays with the Owner.
 
-## Revision 2 — Chief Architect conditional approval (2026-10-28)
+## Revision 2: Chief Architect conditional approval (2026-10-28)
 
 | Condition | Answer |
 |---|---|
@@ -24,7 +24,7 @@ Found while doing this: before the guard, `generate_request(provider=X, allow_fa
 
 ## H. Verdict
 
-**PARTIAL — BLOCKED.**
+**PARTIAL and BLOCKED.**
 
 WS-C is done, and so are the parts of WS-A, WS-E, WS-F and WS-G that it touches. WS-B (durable Library jobs) and WS-D (evidence status labels) are not built. Both need new architecture that SPEC does not have yet; see section G.
 
@@ -115,13 +115,13 @@ Contract test list, as covered:
 
 ## E. Governance verification
 
-- **Identity and provenance:** originals untouched (hash checked); source records unchanged; the display name lives in owner shelf rows; same-bytes copies share one independence key and stay visible.
-- **Permission and consent:** no model call without `consent: true` from the Owner's check box. Only titles, the first 300 characters and shelf names are sent. Owner-placed sources never enter the catalogue.
-- **Owner precedence:** Sai never accepts. An Owner move after a proposal makes it stale (409), and nothing is applied. A rejected target is not proposed again.
-- **Self protection:** organize writes no Self, Personal Context or Knowledge candidate.
-- **Prompt injection:** the catalogue is JSON data; model output can only fill `domain`, `topic`, `title` and `reason`, each length-checked; status and actor are set by code.
-- **Cancellation and recovery:** not applicable to the single synchronous call; WS-B not built.
-- **External transmission during this run:** none. Tests use a fake router; the browser demo used the sandbox (egress blocked, keys dropped).
+- **Identity and provenance.** Originals untouched (hash checked); source records unchanged; the display name lives in owner shelf rows; same-bytes copies share one independence key and stay visible.
+- **Permission and consent.** No model call without `consent: true` from the Owner's check box. Only titles, the first 300 characters and shelf names are sent. Owner-placed sources never enter the catalogue.
+- **Owner precedence.** Sai never accepts. An Owner move after a proposal makes it stale (409), and nothing is applied. A rejected target is not proposed again.
+- **Self protection.** Organize writes no Self, Personal Context or Knowledge candidate.
+- **Prompt injection.** The catalogue is JSON data; model output can only fill `domain`, `topic`, `title` and `reason`, each length-checked; status and actor are set by code.
+- **Cancellation and recovery.** Not applicable to the single synchronous call; WS-B not built.
+- **External transmission during this run.** None. Tests use a fake router; the browser demo used the sandbox (egress blocked, keys dropped).
 
 ## F. Product verification
 
@@ -137,9 +137,9 @@ Found and not fixed (outside this ticket):
 
 Owner decisions needed:
 
-1. **ADR-081:** accepted by the Chief Architect on 2026-10-28 with the binding condition; the condition is built (Revision 2). Owner product acceptance is still open.
+1. **ADR-081.** Accepted by the Chief Architect on 2026-10-28 with the binding condition; the condition is built (Revision 2). Owner product acceptance is still open.
 2. **WS-B, durable Library jobs.** Needs a new job store with states, checkpoints, retries, cancellation and restart recovery, plus a per-job provider authorization (provider, model, budget, expiry, revocation). This is new architecture (SPEC section and ADR). It also decides whether import becomes asynchronous. Recommended: a scoped ticket LIBRARY-JOBS-001 with a short design first.
 3. **WS-D, evidence status labels** (SUPPORTED, INFERRED, CONFLICTED, INSUFFICIENT) on essence and synthesis output. Touches the trust model (KNOWLEDGE-TRUST-002, B2). Recommended: a ticket after V1-5-ACCEPTANCE-001 measures the quote ratio, as the plan already says.
-4. **Real-model check of organize quality:** run 「整理圖書館」 on a scratch copy with a real provider, then judge the proposals. Needs provider, model and budget authorization.
+4. **Real-model check of organize quality.** Run 「整理圖書館」 on a scratch copy with a real provider, then judge the proposals. Needs provider, model and budget authorization.
 
 Pending acceptance carried over, unchanged: V1-5-ACCEPTANCE-001 (票 9) and everything it lists.

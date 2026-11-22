@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-13-sai-ux007-008\`
 
-# Owner follow-up — Docs / Settings consistency
+# Owner follow-up: Docs / Settings consistency
 
 Settings now follows the existing Docs visual reference: 1160px outer frame, 40px desktop gutters, shared top spacing and heading positions. Both use text tabs with 44px targets, 8px radii, identical typography and cognition selection. Shared layout variables live in `surface-shell.css`; mobile uses 20px gutters and the same tab row. Docs source disclosure remains keyboard-accessible and uses the existing Lucide overflow icon on narrow screens to prevent English labels adding a second row.
 

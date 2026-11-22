@@ -12,12 +12,12 @@ v0.1 的 Universe Router、Decision Orchestrator 與 Interrupt Manager 不在 ru
 
 `SaiCore.handle`（`sai/runtime/core.py`；HTTP 入口 `SaiCore.chat` 會呼叫它）照這個順序做：
 
-1. **分類**：`classify_question` 用規則表分類，不呼叫模型（ADR-076）。
-2. **組裝**：`ContextAssembler.assemble` 依類型組裝提示。
-3. **選模型**：`ModelRouter.generate_request` 依能力與隱私選路線（ADR-077）。
-4. **再關聯**：Librarian 在回答後判斷哪些筆記與你有關（ADR-076）。
-5. **結果**：你給的回饋記成 Outcome（ADR-031）。
-6. **學習**：可信的 Outcome 產生 CASE。重複的 CASE 產生 PATTERN 候選。
+1. **分類。**`classify_question` 用規則表分類，不呼叫模型（ADR-076）。
+2. **組裝。**`ContextAssembler.assemble` 依類型組裝提示。
+3. **選模型。**`ModelRouter.generate_request` 依能力與隱私選路線（ADR-077）。
+4. **再關聯。**Librarian 在回答後判斷哪些筆記與你有關（ADR-076）。
+5. **結果。**你給的回饋記成 Outcome（ADR-031）。
+6. **學習。**可信的 Outcome 產生 CASE。重複的 CASE 產生 PATTERN 候選。
 
 圖：實際的六步，和 SPEC 九步的對應。decide 與 intervene 不在路徑上，因為 Sai 不自己執行提案（ADR-032）。
 

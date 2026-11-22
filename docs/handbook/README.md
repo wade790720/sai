@@ -19,13 +19,13 @@
 | **WHAT** | [glossary.md](glossary.md) | 穩定術語與不得混淆的概念 |
 | **WHEN** | `usage-scenarios.md` 的「觸發條件／前提」 | 何時喚回、探索、提煉、遷移、驗證或更新；**不另造重複文件** |
 
-**建議閱讀順序：** `core-charter` → `what-is-sai` → `who-sai-serves` → `usage-scenarios` → `trust-and-boundaries` → `how-sai-works`；遇到詞義歧義再查 `glossary`。
+**建議閱讀順序。**`core-charter` → `what-is-sai` → `who-sai-serves` → `usage-scenarios` → `trust-and-boundaries` → `how-sai-works`；遇到詞義歧義再查 `glossary`。
 
 ## 2. Handbook 的邊界
 
 本目錄只保留與 Sai 的**知識價值、核心行為、可信度與主權**有直接關係的內容。
 
-下列能力可能重要、甚至對使用體驗不可或缺，但**不在 Handbook 展開其實作細節**：
+下列能力可能很重要，甚至決定使用體驗，但**不在 Handbook 展開其實作細節**：
 
 - 文件的典雅排版、自動美化、動效、版型與閱讀美學：交由文件／UI 設計規範。
 - 星圖、地形圖的大小、距離、亮度、線條粗細、計分公式：交由視覺化／指標規格。**連結可被理解與追溯**仍屬 S05 核心行為。
@@ -33,7 +33,7 @@
 - Embedding、資料庫、索引、模型路由、API、資料表、排程與部署：交由技術架構及有效 SPEC／ADR。
 - 市場行銷、競品比較、短期路線圖、工單與目前完成百分比：交由策略、Atlas、Repo 與交付文件。
 
-**判斷原則：** 若一個建議只是讓核心行為更好用、更好看、更容易接入，應歸入實作或設計規格；若沒有它，Sai 將無法履行一項核心使用者結果，才檢查是否需要修正本 Handbook。
+**判斷原則。**若一個建議只是讓核心行為更好用、更好看、更容易接入，應歸入實作或設計規格；若沒有它，Sai 將無法履行一項核心使用者結果，才檢查是否需要修正本 Handbook。
 
 ## 3. 三種權威不可混用
 
@@ -77,7 +77,7 @@ Handbook 有需要時，Owner 裁決後可以用新的 ADR 取代舊的 ADR。�
 
 ## 6. 這個目錄裡還有什麼
 
-- **核心層**：這個目錄第一層的八頁。產品方向以這八頁為準，只由 Owner 修改。
-- **參考頁**：[`reference/`](reference/developer/getting-started.md)。運作說明、架構、開發者指引、測試指引。參考頁說明現況，不凌駕核心層與 SPEC。
-- **名詞**：[glossary.md](glossary.md) 是名詞的唯一依據；`tests/test_terminology.py` 讀它的停用名詞清單。
-- **被取代的舊頁**：[`docs/legacy/`](../legacy/README.md)。只供 Owner 對照，不是依據。
+- **核心層。**這個目錄第一層的八頁。產品方向以這八頁為準，只由 Owner 修改。
+- **參考頁。**[`reference/`](reference/developer/getting-started.md)。運作說明、架構、開發者指引、測試指引。參考頁說明現況，不凌駕核心層與 SPEC。
+- **名詞。**[glossary.md](glossary.md) 是名詞的唯一依據；`tests/test_terminology.py` 讀它的停用名詞清單。
+- **被取代的舊頁。**[`docs/legacy/`](../legacy/README.md)。只供 Owner 對照，不是依據。

@@ -30,10 +30,10 @@
 
 ## 二、四張待做票
 
-1. **LIB-ACTIVATE-GROWTH-GRANT-001（P1）**：啟用來源的成長拿授權、走鏈。陷阱：現有授權只涵蓋 `library_reorg` 用途，而且綁在已在目錄裡的來源；啟用時來源還不在目錄裡。所以要動的是**授權的取得流程**：同意畫面要寫清楚用途、來源範圍、服務、鏈與預算。這可能要改 UI。沒有授權就跳過成長並記原因，不落 mock、不走一般路由。timeout 照 ADR-087 停下，下一輪重試同一批。驗收要重跑正式基準，讓成長真的跑起來。
+1. **LIB-ACTIVATE-GROWTH-GRANT-001（P1）。**啟用來源的成長拿授權、走鏈。陷阱：現有授權只涵蓋 `library_reorg` 用途，而且綁在已在目錄裡的來源；啟用時來源還不在目錄裡。所以要動的是**授權的取得流程**：同意畫面要寫清楚用途、來源範圍、服務、鏈與預算。這可能要改 UI。沒有授權就跳過成長並記原因，不落 mock、不走一般路由。timeout 照 ADR-087 停下，下一輪重試同一批。驗收要重跑正式基準，讓成長真的跑起來。
 2. **LIB-GROWTH-DOMAIN-CANDIDATES-001（P1，接在上一張後面）**：成長只建「候選」（concept 標題的 domain 訊號），正式的 8 個 domain 只由整理決定。過渡期：對成長先前建出的 domain，整理可以提議合併或改名，騰出位置。陷阱：Owner 確認過的 domain 與 Owner 的架位不能自動動；兩字門檻會把「健康」併「健康醫療」擋成需要架位，這是已接受的代價。驗收用 qwen3.6-plus 那種成長 68/98 的情況，未分類降到個位數。
-3. **MODEL-CHAIN-002**：沒有自己鏈的能力（例如 VISUAL_DESIGN）改用同服務的 GENERAL 鏈，鏈用完就回錯，不落 mock（LIB-IDEAL-001 的 Q38 就是落進 mock）。另含：有自己鏈的能力，即使只有一個模型，也不被 GENERAL 蓋掉。陷阱：這是 SPEC `model_chain` 的改寫，要開新 ADR；`routing.py` 有 AUDIT-010 與 PROVIDERS-HEALTH-001 的改動，先讀過再動。
-4. **LIB-IDEAL-004-CONTRAST-001（P2）**：中文「X，不是 Y」的主張，模型把正確的 X 判成 CONTRADICTED（樣本 P66、P67）。二選一：本機已辨識出對比子句時，把模型的 CONTRADICTED 降成不確定的 NEUTRAL 並記 `set_by`；或在提示詞補一句對比子句的讀法。不改「只降不升」，不讓任何路徑產生新的 ENTAILED。
+3. **MODEL-CHAIN-002。**沒有自己鏈的能力（例如 VISUAL_DESIGN）改用同服務的 GENERAL 鏈，鏈用完就回錯，不落 mock（LIB-IDEAL-001 的 Q38 就是落進 mock）。另含：有自己鏈的能力，即使只有一個模型，也不被 GENERAL 蓋掉。陷阱：這是 SPEC `model_chain` 的改寫，要開新 ADR；`routing.py` 有 AUDIT-010 與 PROVIDERS-HEALTH-001 的改動，先讀過再動。
+4. **LIB-IDEAL-004-CONTRAST-001（P2）。**中文「X，不是 Y」的主張，模型把正確的 X 判成 CONTRADICTED（樣本 P66、P67）。二選一：本機已辨識出對比子句時，把模型的 CONTRADICTED 降成不確定的 NEUTRAL 並記 `set_by`；或在提示詞補一句對比子句的讀法。不改「只降不升」，不讓任何路徑產生新的 ENTAILED。
 
 FOLLOWUP 票（LIB-IDEAL-003／004、AUDIT-004、LIB-GRANT-CHAIN-001 各一張）都是 P3，每一項都已寫明情境與預期，Notion 上查得到。
 

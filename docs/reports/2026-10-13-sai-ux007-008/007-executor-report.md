@@ -1,6 +1,6 @@
 > 完整證據封存於 `C:\Users\Wade_TPE\Desktop\sai 資料集\reports-evidence-archive\2026-10-13-sai-ux007-008\`
 
-# SAI-UX-007 — Executor Report
+# SAI-UX-007: Executor Report
 
 2026-10-13 · **Review** · independent internal finish disposition **ship, 88.10/100**. Owner Product PASS / Chief Architect FINAL PASS / Done have not been declared. Sequentially completed 007's internal gate before beginning 008. This is a UI reading experience, with no new Knowledge or backend capability.
 
@@ -14,9 +14,9 @@ Before, nine technical tabs competed equally; Handbook kept its entire chapter l
 
 ## Two implemented directions and choice
 
-**A — Journey, selected default `/docs`:** one clear What-is-Sai start; Understand Sai → How it works → Current progress, plus Sources & appendix. This is four reading areas, with the technical appendix secondary. Handbook exposes the chapter index, section outline and complete Markdown independently on demand.
+**A (Journey), the selected default `/docs`.** One clear What-is-Sai start; Understand Sai → How it works → Current progress, plus Sources & appendix. This is four reading areas, with the technical appendix secondary. Handbook exposes the chapter index, section outline and complete Markdown independently on demand.
 
-**B — Reference `/docs?layout=reference`:** same brand and working links, with a persistent source-reference column on desktop and stacked appendix on mobile. It helps a returning engineer but puts technical inventory ahead of a first-time reader's question. A has less cognitive load and is reversible without source migration. Both actual layouts are captured in `007-gate/*-{landing,reference}.png`.
+**B (Reference), `/docs?layout=reference`.** Same brand and working links, with a persistent source-reference column on desktop and stacked appendix on mobile. It helps a returning engineer but puts technical inventory ahead of a first-time reader's question. A has less cognitive load and is reversible without source migration. Both actual layouts are captured in `007-gate/*-{landing,reference}.png`.
 
 ## Delivered experience
 

@@ -58,9 +58,9 @@ The gallery retains original Home baselines, selected A/B comparisons, new Idle/
 Evidence: evidence/003-browser-evidence-summary.json, 003-source-checks.json, 003-root-checks.json, 003-behavior-checks.json, 003-static-checks.json, 003-contrast-results.json, preservation-result.json and ux003-fixtures/, ux003-live/, ux003-mock/, ux003-error-fixture/, ux003-offline-fixture/, ux003-map-regression/.
 
 Featured verified VP8 recordings at 1440×1000, 25fps:
-- evidence/003-live-interaction.webm — 20.76s, actual synthetic Groq send.
-- evidence/003-hud-review-interaction.webm — 6.96s, saved actual run disclosure/model detail/optional 3D/replay, zero new model calls.
-- evidence/002-live-interaction.webm — retained prior two-turn acceptance evidence.
+- evidence/003-live-interaction.webm: 20.76s, actual synthetic Groq send.
+- evidence/003-hud-review-interaction.webm: 6.96s, saved actual run disclosure/model detail/optional 3D/replay, zero new model calls.
+- evidence/002-live-interaction.webm: retained prior two-turn acceptance evidence.
 
 ## Repairs and risks
 
@@ -78,6 +78,6 @@ Owner :8787 requests0. No personal-data reset/deletion, commit, push, external i
 
 The completion gate updates CURRENT_STATE, appends SAI-UX-003 via scripts/devlog.py, validates canonical docs and rebuilds their bundle, followed by the final production build and Notion readback. The gate evidence file records those results. SAI-UX-001/002/003 may enter Review only. Stop here for Chief Architect independent review and Owner visual/product acceptance. WORLD-UI-002, SAI-UX-005 and SAI-UX-004 were not executed.
 
-## Final handoff gate — 2026-10-13
+## Final handoff gate: 2026-10-13
 
 CURRENT_STATE updated, SAI-UX-003 devlog appended, canonical validation PASS and docs bundle regenerated. Post-canonical TypeScript/Vite build PASS (1.84s Vite build). Final preservation checks PASS; all three full Notion reports read back with Review and original Parent Task. The standalone review gallery passed 44 desktop/mobile filter, before/after media, report-link and video checks with no page error. Four local AdGuard injection attempts were blocked by the test's loopback allowlist; no security settings were changed. Earlier Python report-server resets/stalls and lazy-image harness failures are retained. The active gallery uses the scoped Node HTTP server :8793. The in-app browser's generated data error page was blocked by URL policy and was not bypassed; verified HTTP/local artifacts and Edge proofs are provided. See evidence/003-completion-gate.json and review-gallery-browser-result.json. Total provider attempts remain3/5. STOP at003 Review.

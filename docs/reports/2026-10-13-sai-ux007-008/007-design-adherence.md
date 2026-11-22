@@ -44,7 +44,7 @@ Read the actual final `evidence/007-gate/qa-results.json`: 178 checks, zero fail
 
 This documenter independently inspected source and baseline equality; did not launch a browser, inspect every screenshot, rerun the detector/build/lint/i18n, inject Mermaid failures, access Owner data, invoke real providers or connect to Runtime. The reviewer separately records inspection of twenty final captures at 1440×1000 and 390×844, all explicitly MOCK. No physical handset, full assistive-technology audit, user research or live Runtime verification is established for 007. Mermaid's loading/error/source-fallback branches exist in source; the supplied gate proves successful rendering rather than an injected error. The shared shell must be rechecked after 008 because Settings uses it too.
 
-**Documented outcome:** source adherence supports the independent bounded 007 ship gate and progression to 008. The work remains in Review until the separate required owner/architect and delivery steps are satisfied. The parent engineering workflow owns canonical CURRENT_STATE/log updates and validation; this independent documentation pass writes only this report.
+**Documented outcome.** Source adherence supports the independent bounded 007 ship gate and progression to 008. The work remains in Review until the separate required owner/architect and delivery steps are satisfied. The parent engineering workflow owns canonical CURRENT_STATE/log updates and validation; this independent documentation pass writes only this report.
 
 ## Source fingerprint for the 008 recheck
 

@@ -90,7 +90,7 @@ This audit does **not** verify UI rendering, keyboard/touch/focus behavior, narr
 
 The defects were sent to root as soon as identified. Root owns implementation repairs, re-verification, canonical state/log updates, and the authorized stop after SAI-UX-005. This report establishes an internal source-review result only.
 
-## Repair recheck — appended 2026-10-13
+## Repair recheck: appended 2026-10-13
 
 **P1 RESOLVED; P2 RESOLVED within the listed source-review scope.** The original 105-assertion baseline and failing reproductions above are retained as historical observations. This recheck does not broaden the audit or grant Chief Architect/Owner acceptance or FINAL PASS.
 

@@ -2,7 +2,7 @@
 
 disposition: fix
 
-# Cross-route frame regression — fresh finish review
+# Cross-route frame regression: fresh finish review
 
 Scope: the user's reported rail/sidebar compression when navigating Home → Knowledge → Docs → Settings → Home, and the shared frame cascade affected by its repair. This is a fresh evidence review, not a new whole-page score, Owner acceptance, or FINAL PASS. No UI edits, recaptures, or second detector were performed by this reviewer.
 
@@ -40,7 +40,7 @@ Disposition **fix** for one remaining shared-header cascade defect. The reported
 
 disposition: ship
 
-# Bounded verdict — shared-header language cascade
+# Bounded verdict: shared-header language cascade
 
 This verdict addresses only the remaining language-control finding in `route-frame-finish-review.md`. That original report is preserved. No new defect hunt, detector, browser run, UI edit, or whole-page scoring was performed. Ship means the reviewed frame correction is resolved; it does not confer Owner acceptance, FINAL PASS, or certification of all SAI-UX-007/008 behavior.
 

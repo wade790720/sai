@@ -1,4 +1,4 @@
-# Domain placement and plain names with Jev — design note
+# Domain placement and plain names with Jev: design note
 
 Date: 2026-10-24. Task: DOMAIN-REFLEX-001. Author: Claude Code. Status: Owner approved 2026-10-24 (both data boundaries as written; API only).
 Builds on: R-001 (`docs/reports/2026-10-24-r001-reflex-results.md`) and Reflex shadow mode (`sai/runtime/reflex.py`).
@@ -43,9 +43,9 @@ R-001 tested at most 5 options per question. This design avoids one large `choic
 
 Per Concept, compare two sets of Domain ids: Jev (`p_yes ≥ 0.90`) and baseline.
 
-- **Pair agreement:** over all (Concept, Domain) pairs asked, the share where both say placed or both say not placed.
-- **Jev-only and baseline-only counts:** pairs one side placed and the other did not.
-- **Coverage:** the share of pairs with `p_yes ≥ 0.90` or `p_yes ≤ 0.10` (a confident answer either way).
+- **Pair agreement.** Over all (Concept, Domain) pairs asked, the share where both say placed or both say not placed.
+- **Jev-only and baseline-only counts.** Pairs one side placed and the other did not.
+- **Coverage.** The share of pairs with `p_yes ≥ 0.90` or `p_yes ≤ 0.10` (a confident answer either way).
 - **Latency by Domain count**, to check point 4.1.
 
 The baseline is weak (same-run linking and token overlap), so agreement is not accuracy. Before any switch from shadow to real placement, the Owner labels a sample (about 50 pairs, mostly the disagreements) and that sample decides. A small script reads `reflex/shadow.jsonl` and prints these numbers; the UI does not show them in this task.
