@@ -5,7 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../../i18n'
-import { ActivateConsent } from './ActivateConsent'
+import { ActivateConsent, GrowConsent } from './ActivateConsent'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -144,10 +144,10 @@ describe('ActivateConsent budget', () => {
     }
   })
 
-  it('growOnly has no plain path: grow needs the tick', async () => {
+  it('GrowConsent has no plain path: grow needs the tick', async () => {
     await i18n.changeLanguage('zh-TW')
     stubRuntime([])
-    await act(async () => { host().render(<ActivateConsent runIds={[RUN]} busy={false} growOnly onConfirm={() => undefined} onCancel={() => undefined} />) })
+    await act(async () => { host().render(<GrowConsent runIds={[RUN]} busy={false} onConfirm={() => undefined} onCancel={() => undefined} />) })
     await vi.waitFor(() => expect(q('activate-consent-disclosure')).toBeTruthy())
     expect((q('activate-consent-go') as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { q('activate-consent-agree')!.click() })
@@ -157,7 +157,7 @@ describe('ActivateConsent budget', () => {
   it('says so when the staging run is gone', async () => {
     await i18n.changeLanguage('zh-TW')
     stubRuntime([], { previewStatus: 404 })
-    await act(async () => { host().render(<ActivateConsent runIds={[RUN]} busy={false} growOnly onConfirm={() => undefined} onCancel={() => undefined} />) })
+    await act(async () => { host().render(<GrowConsent runIds={[RUN]} busy={false} onConfirm={() => undefined} onCancel={() => undefined} />) })
     await vi.waitFor(() => expect(q('activate-consent-gone')).toBeTruthy())
     expect((q('activate-consent-go') as HTMLButtonElement).disabled).toBe(true)
   })

@@ -14,7 +14,7 @@ import {
   runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
   type LibraryDeleteImpact, type RefinePreview, type RefinedDocument,
 } from '../../../lib/runtimeApi'
-import { ActivateConsent } from '../../sai-home/collection/ActivateConsent'
+import { ActivateConsent, GrowConsent } from '../../sai-home/collection/ActivateConsent'
 import { grownLabel, type LibraryCitedBy, type LibraryPage } from '../../sai-home/knowledge/library/model'
 import { OriginalBody } from './OriginalMarkdown'
 import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeKey, stagedRunId } from './model'
@@ -479,8 +479,10 @@ function ActivateSection({ page, act }: { page: LibraryPage; act: ReturnType<typ
       <h3>{grow ? t('library.src.grow') : t('library.src.activate')}</h3>
       {!grow && <p className="lnone">{t('library.src.stagedNote')}</p>}
       {act.consentOpen
-        ? <ActivateConsent runIds={[run]} busy={act.busy} growOnly={grow}
-          onConfirm={(grantId) => { if (grow && !grantId) act.setConsentOpen(false); else void act.activate(grantId) }} onCancel={() => act.setConsentOpen(false)} />
+        ? grow
+          ? <GrowConsent runIds={[run]} busy={act.busy}
+            onConfirm={(grantId) => { if (grantId) void act.activate(grantId); else act.setConsentOpen(false) }} onCancel={() => act.setConsentOpen(false)} />
+          : <ActivateConsent runIds={[run]} busy={act.busy} onConfirm={(grantId) => void act.activate(grantId)} onCancel={() => act.setConsentOpen(false)} />
         : <div className="opts"><Button data-testid="v85-activate-open" disabled={act.busy} onClick={() => { act.setNote(null); act.setConsentOpen(true) }}>
           {grow ? t('library.src.growFrom') : t('library.src.activateThis')}</Button></div>}
       {note?.kind === 'activated' && <p className="why" role="status">{t('library.src.activatedNoGrow')}</p>}

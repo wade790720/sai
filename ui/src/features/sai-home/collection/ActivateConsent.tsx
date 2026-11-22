@@ -17,16 +17,35 @@ import { Input } from '../../../components/Input'
  *
  * The card states the numbers the grant will get: sources, calls, N × about 30k tokens = M (the default cap;
  * the Owner may lower it, never raise it here), money (免費額度 when no price is stated), provider and chain, 24 hours.
- * `growOnly` is the later-consent entry on a source page: the source is already active, so the only
- * action is to grow (no "activate without growth"), and a source whose staging run is gone says so.
  */
-export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onCancel }: {
+export function ActivateConsent(props: ConsentProps) {
+  const { t } = useTranslation('saiShell')
+  return <Consent {...props} needsGrant={false} unavailable={t('growthConsent.unavailable')}
+    goLabel={(granting) => granting ? t('growthConsent.goGrow') : t('growthConsent.goPlain')} />
+}
+
+/**
+ * The later-consent entry on a source page: the source is already active, so the only action is to grow
+ * (no "activate without growth"), and a source whose staging run is gone says so.
+ */
+export function GrowConsent(props: ConsentProps) {
+  const { t } = useTranslation('saiShell')
+  return <Consent {...props} needsGrant unavailable={t('growthConsent.unavailableLater')} goLabel={() => t('growthConsent.goGrowOnly')} />
+}
+
+type ConsentProps = {
   runIds: string[]
   busy: boolean
-  growOnly?: boolean
   /** `grantId` is set only when the Owner agreed and the grant was made. */
   onConfirm: (grantId?: string) => void
   onCancel: () => void
+}
+
+function Consent({ runIds, busy, needsGrant, unavailable, goLabel, onConfirm, onCancel }: ConsentProps & {
+  /** The go button stays off until a grant can be made. */
+  needsGrant: boolean
+  unavailable: string
+  goLabel: (granting: boolean) => string
 }) {
   const { t, i18n } = useTranslation('saiShell')
   const [preview, setPreview] = useState<ActivateGrowthPreview | 'unavailable' | 'staging_gone' | null>(null)
@@ -94,7 +113,7 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
         </label>
       )}
       {preview === 'staging_gone' && <p data-testid="activate-consent-gone">{t('growthConsent.stagingGone')}</p>}
-      {preview !== null && preview !== 'staging_gone' && !offer && <p>{growOnly ? t('growthConsent.unavailableLater') : t('growthConsent.unavailable')}</p>}
+      {preview !== null && preview !== 'staging_gone' && !offer && <p>{unavailable}</p>}
       <label>
         <Checkbox data-testid="activate-consent-agree" checked={agree} disabled={!offer || working}
           onChange={(on) => { setAgree(on); setFailed(false) }} />
@@ -102,8 +121,8 @@ export function ActivateConsent({ runIds, busy, growOnly = false, onConfirm, onC
       </label>
       {failed && <p role="alert">{t('growthConsent.failed')}</p>}
       <span className="sn-growth-consent__actions">
-        <Button variant="primary" data-testid="activate-consent-go" disabled={busy || working || preview === null || (growOnly && !(agree && offer))} onClick={() => void confirm()}>
-          {growOnly ? t('growthConsent.goGrowOnly') : agree && offer ? t('growthConsent.goGrow') : t('growthConsent.goPlain')}
+        <Button variant="primary" data-testid="activate-consent-go" disabled={busy || working || preview === null || (needsGrant && !(agree && offer))} onClick={() => void confirm()}>
+          {goLabel(Boolean(agree && offer))}
         </Button>
         <Button variant="text" disabled={working} onClick={onCancel}>{t('growthConsent.cancel')}</Button>
       </span>
