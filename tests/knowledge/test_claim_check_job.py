@@ -93,7 +93,7 @@ def test_a_finished_check_is_kept_and_read_back_after_a_reload(tmp_path):
     assert claim_check.last(store, region_id) is None
     body = {"region_id": region_id, "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))}
     out = claim_check.run(store, router, ROUTE, body)
-    again = ClaimStore.for_library(library)  # a new store reads the file again, as a restart does
+    again = ClaimStore.for_library(library)
     kept = claim_check.last(again, region_id)
     assert kept == out["check"] and kept["v"] == claim_check.RESULT_VERSION
     assert (kept["asked"], kept["results"][0]["outcome"]) == (1, "supports")
@@ -277,19 +277,19 @@ def test_last_reads_one_row_through_the_index_and_still_finds_an_old_row(tmp_pat
     _library, store, region_id = _region_with_claim(tmp_path)
     path, row = _log(store, region_id)
     seen = _scans(monkeypatch)
-    assert claim_check.last(store, region_id)["at"] == "old"  # written before the index existed
+    assert claim_check.last(store, region_id)["at"] == "old"
     assert seen == [(0, path.stat().st_size)] and path.with_name(claim_check.INDEX_NAME).exists()
     seen.clear()
     assert claim_check.last(store, "dom_never") is None
     assert claim_check.last(store, region_id, "contradictions") is None
     assert claim_check.last(store, "dom_other")["at"] == "299"
-    assert seen == []  # nothing appended: no read of the log beyond the one row
+    assert seen == []
     size = path.stat().st_size
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps({**row, "at": "new"}) + "\n" + json.dumps({**row, "at": "torn"}))
     assert claim_check.last(store, region_id)["at"] == "new"
-    assert seen[0][0] == size  # only what was appended since
-    assert claim_check.last(store, region_id)["at"] == "new"  # the torn tail is not indexed yet
+    assert seen[0][0] == size
+    assert claim_check.last(store, region_id)["at"] == "new"
     with path.open("a", encoding="utf-8") as f:
         f.write("\n")
     assert claim_check.last(store, region_id)["at"] == "torn"
@@ -305,7 +305,7 @@ def test_a_broken_index_is_rebuilt(tmp_path, damage):
     if damage == "garbage":
         index.write_text("{not json", encoding="utf-8")
     elif damage == "bad_offset":
-        idx["rows"] = {k: 3 for k in idx["rows"]}  # inside the first row: parses as no row
+        idx["rows"] = {k: 3 for k in idx["rows"]}
         index.write_text(json.dumps(idx), encoding="utf-8")
     elif damage == "longer_than_log":
         idx["size"] += 10 ** 6
@@ -338,7 +338,7 @@ def test_a_cancelled_job_keeps_the_batches_asked_and_skips_the_rest(tmp_path, mo
     assert view["calls"] == 2
     job = claim_check.start(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)})
     assert asking.wait(10)
-    assert claim_check.cancel(store, job["id"])["state"] == "running"  # the call in flight finishes
+    assert claim_check.cancel(store, job["id"])["state"] == "running"
     gate.set()
     seen = _wait(store, job["id"])
     assert (seen["state"], seen["error"], seen["done"], seen["total"]) == ("cancelled", None, 1, 2)
@@ -346,8 +346,8 @@ def test_a_cancelled_job_keeps_the_batches_asked_and_skips_the_rest(tmp_path, mo
     kept = claim_check.last(store, region_id)
     assert kept == seen["check"] and kept["cancelled"] is True
     assert (kept["calls"], kept["planned_calls"], kept["asked"], kept["labelled"]) == (1, 2, 1, 1)
-    assert claim_check.preview(store, router, ROUTE, region_id)["evidence"] == 1  # not asked: still to check
-    assert claim_check.cancel(store, job["id"])["state"] == "cancelled"  # a finished job stays as it was
+    assert claim_check.preview(store, router, ROUTE, region_id)["evidence"] == 1
+    assert claim_check.cancel(store, job["id"])["state"] == "cancelled"
     assert claim_check.cancel(store, "nope") is None
     assert claim_check.cancel(ClaimStore.for_library(_region_with_claim(tmp_path / "b")[0]), job["id"]) is None
 
@@ -399,12 +399,12 @@ def test_http_check_job_routes(tmp_path, monkeypatch):
             time.sleep(0.05)
         assert status == 200 and (body["job"]["state"], body["job"]["done"]) == ("done", 1)
         assert body["job"]["check"]["results"][0]["outcome"] == "opposite"
-        assert _get(f"{base}/v1/claims/contradiction-check/jobs/{job_id}")[0] == 404  # another kind
+        assert _get(f"{base}/v1/claims/contradiction-check/jobs/{job_id}")[0] == 404
         assert _get(f"{base}/v1/claims/support-check/jobs/nope")[0] == 404
         assert _post(f"{base}/v1/claims/support-check/jobs/nope/cancel", {})[0] == 404
-        assert _post(f"{base}/v1/claims/contradiction-check/jobs/{job_id}/cancel", {})[0] == 404  # another kind
+        assert _post(f"{base}/v1/claims/contradiction-check/jobs/{job_id}/cancel", {})[0] == 404
         status, body = _post(f"{base}/v1/claims/support-check/jobs/{job_id}/cancel", {})
-        assert status == 200 and body["job"]["state"] == "done"  # already finished: left as it is
+        assert status == 200 and body["job"]["state"] == "done"
         status, body = _get(f"{base}/v1/claims/support-check?region_id={region_id}")
         assert body["last"]["results"][0]["outcome"] == "opposite"
         assert body["preview"]["error"] == "nothing_to_check"

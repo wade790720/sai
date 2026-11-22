@@ -1,26 +1,8 @@
 """AUDIT-CORR-001-E: F01 frontend send-loop / reasoning-state lifecycle.
 
-AUDIT-CORR-001-D added a conversation generation so an abandoned response
-could not be written into a new blank conversation. It then broke the ordinary
-send loop, deterministically and with no race involved:
-
-    blank conversation        -> owned.threadId = null
-    backend creates thread A  -> screen adopts A
-    finally compares owned.threadId (null) with current (A)
-                              -> "thread-changed" -> setReasoning(false) skipped
-                              -> composer disabled forever after the first reply
-
-The D tests could not catch this: they exercised dispositionFor() in isolation
-and grepped SaiHome.tsx for structure. Neither runs a request lifecycle.
-
-So the lifecycle itself is now a class that SaiHome holds and routes every
-ownership decision through, and these tests drive THAT class. The same code
-the component runs, not a transcription of it. The one thing still asserted
-structurally is that SaiHome really delegates to it.
-
-Nothing here touches real Sai user data or calls a provider: it is pure
-TypeScript executed under node, transpiled with the TypeScript already pinned
-in ui/node_modules.
+These tests drive ConversationLifecycle, the class SaiHome routes every
+ownership decision through, because AUDIT-CORR-001-D's isolated and grep-only
+tests missed a send loop that left the composer disabled after the first reply.
 """
 
 from __future__ import annotations
@@ -38,10 +20,6 @@ _LIFECYCLE_TS = _UI / "src" / "features" / "home" / "conversationOwnership.ts"
 # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
 _USE_CONVERSATION = _UI / "src" / "features" / "home" / "useConversation.ts"
 
-# The harness drives ConversationLifecycle through the exact call sequence
-# SaiHome makes, and models only the React state the component would set
-# (reasoning / threadId / messages / title). Every ownership decision is the
-# production object's.
 _HARNESS = r"""
 const fs = require('fs');
 const path = require('path');
@@ -307,22 +285,13 @@ def _run_harness(tmp_path: Path) -> subprocess.CompletedProcess:
 
 
 def test_f01_conversation_lifecycle(tmp_path: Path) -> None:
-    """The whole request lifecycle: send, reply, send again, abandon, delete.
-
-    Drives ConversationLifecycle. The object SaiHome itself holds, rather
-    than re-implementing the rules, so this cannot pass while the component
-    is broken in the way AUDIT-CORR-001-D was.
-    """
+    """The whole request lifecycle: send, reply, send again, abandon, delete."""
     result = _run_harness(tmp_path)
     assert result.returncode == 0, f"\n{result.stdout}\n{result.stderr}"
 
 
 def test_f01_sai_home_delegates_the_lifecycle_to_the_tested_object() -> None:
-    """A tested helper is worthless if the component keeps its own copy.
-
-    Only structural check that remains, and it exists purely to stop the
-    component drifting away from the object these tests drive.
-    """
+    """A tested helper is worthless if the component keeps its own copy."""
     source = _USE_CONVERSATION.read_text(encoding="utf-8")
 
     assert "new ConversationLifecycle()" in source, "SaiHome must hold the lifecycle object"
@@ -330,16 +299,11 @@ def test_f01_sai_home_delegates_the_lifecycle_to_the_tested_object() -> None:
                  "lifecycle.settle(", "lifecycle.switchTo("):
         assert call in source, f"SaiHome must route ownership through {call}"
 
-    # The loose refs the lifecycle replaced must not come back alongside it.
     for legacy in ("requestSeqRef", "conversationEpochRef", "activeThreadRef"):
         assert legacy not in source, f"{legacy} duplicates state the lifecycle owns"
 
-    # Every path that abandons the visible conversation clears the spinner in
-    # the same handler. This is the defect removeThread had.
     for handler in ("startNewThread", "openThread", "removeThread"):
         start = source.index(f"const {handler}")
-        # Up to the next top-level declaration. The dependency arrays are
-        # formatted differently per handler, so brace matching is not safe.
         nxt = source.find("\n  const ", start + 1)
         body = source[start: nxt if nxt != -1 else len(source)]
         assert "lifecycle.switchTo(" in body, f"{handler} must invalidate ownership"

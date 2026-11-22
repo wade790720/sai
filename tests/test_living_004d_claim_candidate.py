@@ -1,6 +1,6 @@
-"""Research Save → claim store (SAI-320 / ADR-124).
+"""Research Save writes to the claim store (SAI-320 / ADR-124).
 
-Was CandidateKind.CLAIM (ADR-057). Explicit Save still only; now ClaimStore.
+Explicit Save only. Claims live in ClaimStore, not CandidateKind.CLAIM (ADR-057).
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def test_propose_saves_one_claim_with_research_evidence(tmp_path: Path) -> None:
     assert claim["quote_only_count"] >= 1
     assert any(e["ref"]["origin"] == "research" for e in claim["support"])
     assert any(e["ref"]["research"]["research_run_id"] == rid for e in claim["support"])
-    assert len(_all(cands)) == 0  # no CandidateKind.CLAIM rows
+    assert len(_all(cands)) == 0
     assert json.dumps(core.research.store.get(rid), sort_keys=True) == before
 
 
@@ -68,7 +68,6 @@ def test_reworded_proposal_is_original_claim_only(tmp_path: Path) -> None:
     claim = out["claim"]
     assert claim["text"] == mine and claim["status"] == "candidate"
     assert out["candidate"]["title"] == mine
-    # Evidence for other words does not count as support for the new wording.
     assert claim["support_count"] == 0
     other = core.research_claim_propose(rid, 0)["candidate"]["id"]
     assert other != claim["id"]
@@ -237,7 +236,7 @@ def test_concurrent_proposals_write_one_claim(tmp_path: Path) -> None:
     def go() -> None:
         try:
             ids.append(core.research_claim_propose(rid, 0)["candidate"]["id"])
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             errors.append(exc)
 
     threads = [threading.Thread(target=go) for _ in range(8)]

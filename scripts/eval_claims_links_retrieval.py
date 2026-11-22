@@ -13,8 +13,6 @@ generation model is called. `run` calls only the `retrieval:` embedding model
 from the corpus and tests/fixtures/cross_region/retrieval.yaml. No answer is
 written: this measures what reaches an answer, not the answer.
 
-Arms: chat_recall (production candidate recall, lexical, no claims),
-semantic_walk (seed floor 0.45) and semantic_walk_strict (seed floor 0.55).
 The design and thresholds: docs/reports/2026-11-13-sai-384-claims-links-retrieval.md.
 """
 
@@ -33,9 +31,9 @@ from typing import Any, Optional
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import yaml  # noqa: E402
+import yaml
 
-from scripts import eval_cross_region_links as ref  # noqa: E402
+from scripts import eval_cross_region_links as ref
 
 FIXTURE = ROOT / "tests" / "fixtures" / "cross_region" / "retrieval.yaml"
 GRAPH_DIR = ROOT / "docs" / "reports" / "2026-11-12-sai-403"
@@ -49,9 +47,9 @@ SECONDARY = ("baseline-r1", "baseline-r2", "baseline-r3")
 #: (docs/reports/sai-500/, fitted on these same 22 questions).
 FLOORS = {"semantic_walk": 0.45, "semantic_walk_strict": 0.55}
 ARMS = ("chat_recall", *FLOORS)
-SEEDS = ref.SEEDS            # 4, the production recall budget
-WALK_STEPS = ref.WALK_STEPS  # 2
-NOTES_MAX = ref.NOTES_MAX    # 12 concepts and links
+SEEDS = ref.SEEDS
+WALK_STEPS = ref.WALK_STEPS
+NOTES_MAX = ref.NOTES_MAX
 CLAIMS_MAX = 6
 MIN_RUNS = 3
 
@@ -60,8 +58,6 @@ THRESHOLDS = {"recall": 0.50, "integrity": 1.0, "relevance": 0.50, "mean_regions
 
 OFF_STATUSES = {"rejected", "retired", "archived"}
 
-
-# -- fixture ----------------------------------------------------------------
 
 def load_fixture(path: Path = FIXTURE) -> dict[str, Any]:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -77,7 +73,6 @@ def source_hash(text: str) -> str:
 
 
 class FixtureLibrary:
-    """Just what derive_source_check reads: a source, whether it is visible, the lineage."""
 
     def __init__(self, hashes: dict[str, str], withdrawn: set[str]) -> None:
         self.hashes, self.withdrawn = hashes, withdrawn
@@ -123,8 +118,6 @@ def build_world(corpus: dict[str, Any], fixture: dict[str, Any]) -> dict[str, An
     return {"claims": claims, "region": region, "kind": kind, "library": library}
 
 
-# -- status gate (pure) ------------------------------------------------------
-
 def _check(world: dict[str, Any], source_id: str, source_rev: Optional[str]) -> dict[str, Any]:
     from sai.knowledge.claims import derive_source_check
 
@@ -141,7 +134,7 @@ def evidence_row(world: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
 
 
 def gate_claim(claim: dict[str, Any], world: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[str]]:
-    """(note, None) or (None, reason). Rules 1-4 and 6 of the design."""
+    """Rules 1-4 and 6 of the design."""
     if claim["status"] in OFF_STATUSES:
         return None, claim["status"]
     visible = [e for e in claim["evidence"] if world["library"]._visible(e["source_id"])]
@@ -169,10 +162,9 @@ def gate_concept(c: dict[str, Any], world: dict[str, Any]) -> tuple[Optional[dic
     note = {"kind": "concept", "ref": c["id"], "role": "clue", "stance": "unconfirmed", "status": c.get("status"),
             "text": ref.concept_note(c)["text"], "regions": [c.get("region")], "evidence": [], "counters": []}
     if not c.get("passage") or world["kind"].get(sid) == "refined":
-        return note, None  # no located passage, or Sai's own refined text (rule 6): a clue, never evidence
+        return note, None  # a clue, never evidence (rule 6 for Sai's own refined text)
     if not world["library"]._visible(sid):
         return None, "withdrawn_source"
-    # A concept row records no source revision, so its check can only be unknown.
     note["role"] = "evidence"
     note["evidence"] = [{"source_id": sid, "passage": c["passage"], "quote": c.get("quote") or "",
                          "origin": "library", "independence_key": sid,
@@ -213,15 +205,12 @@ def gate_violations(notes: list[dict[str, Any]], world: dict[str, Any]) -> list[
     return out
 
 
-# -- the two retrieval paths --------------------------------------------------
-
 def unique_concepts(graph: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {c["id"]: c for c in graph["concepts"].values()}
 
 
 def semantic_walk(scores: dict[str, float], graph: dict[str, Any], world: dict[str, Any],
                   floor: float) -> dict[str, Any]:
-    """scores: cosine per concept id and per claim id (keys starting clm-)."""
     seeds = [(k, s) for k, s in sorted(scores.items(), key=lambda kv: -kv[1]) if s >= floor][:SEEDS]
     concepts = unique_concepts(graph)
     concept_seeds = [k for k, _s in seeds if k in concepts]
@@ -252,7 +241,6 @@ def semantic_walk(scores: dict[str, float], graph: dict[str, Any], world: dict[s
 
 
 def recall_store(graph: dict[str, Any]) -> tuple[Any, Any, dict[str, str]]:
-    """The graph written into an in-memory candidate store, the way growth writes it."""
     from sai.cognition.candidates import KnowledgeCandidateStore
     from sai.cognition.capabilities import CognitivePlane
     from sai.cognition.growth import GrowthEventStore
@@ -262,7 +250,7 @@ def recall_store(graph: dict[str, Any]) -> tuple[Any, Any, dict[str, str]]:
     owner = UniverseRef.for_workspace("workspace.sai384")
     plane = CognitivePlane(owner, candidates=store, growth=GrowthEventStore(persist=False), run_id="run_0000000384ab")
     prov = {"origin": "ASSISTANT_INFERENCE", "run_id": "run_0000000384ab"}
-    back: dict[str, str] = {}   # store id -> graph id
+    back: dict[str, str] = {}
     to_store: dict[str, str] = {}
     for c in unique_concepts(graph).values():
         made = plane.propose_concept(canonical_name=c["name"], description=c["description"] or None, provenance=prov)
@@ -277,7 +265,7 @@ def recall_store(graph: dict[str, Any]) -> tuple[Any, Any, dict[str, str]]:
         try:
             made = plane.propose_relation(source_ref=s, target_ref=t, relation_type=r["type"],
                                           notes=r["notes"] or None, provenance=prov)
-        except Exception:  # noqa: BLE001. A row the store refuses is simply not recallable
+        except Exception:
             continue
         back[made.id] = r["id"]
     return store, owner, back
@@ -299,8 +287,6 @@ def chat_recall(question: str, graph: dict[str, Any], world: dict[str, Any], sto
             notes.append(note) if note else excluded.append({"ref": gid, "reason": why})
     return {"seeds": [], "notes": notes, "excluded": excluded}
 
-
-# -- scoring (pure) ------------------------------------------------------------
 
 def score_question(result: dict[str, Any], relevant: list[str], corpus: dict[str, Any]) -> dict[str, Any]:
     ev_notes = [n for n in result["notes"] if n["role"] == "evidence"]
@@ -377,8 +363,6 @@ def decide(arms: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return {"go": True, "arm": best}
 
 
-# -- runs --------------------------------------------------------------------
-
 def load_graph(name: str) -> dict[str, Any]:
     return json.loads((GRAPH_DIR / f"{name}.json").read_text(encoding="utf-8"))["graph"]
 
@@ -447,10 +431,8 @@ def print_summary(summary: dict[str, Any]) -> None:
         print(f"  decision {part['decision']}")
 
 
-# -- main --------------------------------------------------------------------
-
 def configured_embedder() -> Any:
-    os.environ["SAI_ROOT"] = str(ref.scratch_root())  # router logs go here, never to data/
+    os.environ["SAI_ROOT"] = str(ref.scratch_root())
     from sai.models import embedding
     from sai.models.routing import ModelRouter
 
@@ -485,7 +467,6 @@ def main(argv: Optional[list[str]] = None) -> int:
             r = run(args.graph, out, corpus, fixture, embedder)
             row = {"graph": args.graph, "ok": True, "usage": r["usage"]}
     except EmbeddingError as exc:
-        # A used-up quota stops here: the Owner allows Qwen's free quota only.
         row = {"ok": False, "error": str(exc)}
     out.mkdir(parents=True, exist_ok=True)
     with (out / "calls.jsonl").open("a", encoding="utf-8") as fh:

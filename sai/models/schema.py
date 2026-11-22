@@ -1,6 +1,6 @@
 """Provider-neutral model schemas (RUNTIME-001).
 
-Provider SDK payloads must NOT leak into Sai Core, adapters translate.
+Provider SDK payloads must not leak into Sai Core; adapters translate them.
 """
 
 from __future__ import annotations
@@ -29,21 +29,16 @@ class ProviderErrorCode(str, Enum):
     PROVIDER_ERROR = "PROVIDER_ERROR"
     MALFORMED = "MALFORMED"
     UNKNOWN = "UNKNOWN"
-    # RUNTIME-SETTINGS-002: an account out of allocation or money is neither a
-    # bad key nor a flaky network. Collapsing them into AUTH_FAILED /
-    # PROVIDER_ERROR sent people to rotate a key that was fine.
+    # RUNTIME-SETTINGS-002: an account out of quota or money is neither a bad key
+    # nor a network fault. Reporting it as AUTH_FAILED sent people to rotate a good key.
     QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
     BILLING_REQUIRED = "BILLING_REQUIRED"
     INVALID_REQUEST = "INVALID_REQUEST"
-    # RUNTIME-CHAT-003C: images were sent to a route that cannot see them. Never
-    # a network call, refused before it (a text model may otherwise accept the
-    # request and silently answer without the image; seen live on qwen-plus).
+    # RUNTIME-CHAT-003C: refused before any network call, because a text model
+    # may accept images and answer without them (seen on qwen-plus).
     VISION_UNSUPPORTED = "VISION_UNSUPPORTED"
 
 
-# The ticket's canonical category names for the codes that predate it. One
-# vocabulary on the wire (events already carry the old names); the UI shows
-# the category.
 ERROR_CATEGORY = {
     "INVALID_MODEL": "MODEL_UNAVAILABLE",
     "NETWORK": "NETWORK_ERROR",
@@ -57,7 +52,6 @@ def error_category(code: Optional[str]) -> Optional[str]:
     return ERROR_CATEGORY.get(code or "", code) if code else None
 
 
-# Failures that may safely try another provider without marking degraded
 TRANSIENT_ERRORS = {
     ProviderErrorCode.TIMEOUT,
     ProviderErrorCode.NETWORK,
@@ -66,7 +60,6 @@ TRANSIENT_ERRORS = {
     ProviderErrorCode.INVALID_REQUEST,
 }
 
-# Configuration / availability faults. Fallback may preserve availability but MUST set degraded
 CONFIGURATION_ERRORS = {
     ProviderErrorCode.NOT_CONFIGURED,
     ProviderErrorCode.AUTH_FAILED,
@@ -75,41 +68,31 @@ CONFIGURATION_ERRORS = {
     ProviderErrorCode.BILLING_REQUIRED,
 }
 
-# Backward-compatible alias used by older imports/tests
 FALLBACKABLE_ERRORS = TRANSIENT_ERRORS | CONFIGURATION_ERRORS
 
-# Never fallback
 NO_FALLBACK_ERRORS = {
     ProviderErrorCode.MALFORMED,
 }
 
 
-# REALUSE-CORR-001: the output budget was a bare `or 512` inside SaiCore, and
-# the UI never sends one, so 512 tokens was the real ceiling on every answer.
-# A five-section reply stopped inside item one. Normalized here so one number
-# governs every provider instead of a magic value per call site. Conservative
-# on purpose: comfortably inside the output limit of every model Sai routes to.
+# REALUSE-CORR-001: one output budget for every provider. A bare 512 in SaiCore
+# cut a five-section answer off inside item one. 4096 fits every model Sai routes to.
 DEFAULT_MAX_OUTPUT_TOKENS = 4096
 
-# Provider-reported reasons that mean "the model was cut off", normalized
-# across the OpenAI (`length`) and Anthropic (`max_tokens`) vocabularies.
+# Cut-off reasons: OpenAI reports `length`, Anthropic reports `max_tokens`.
 TRUNCATION_FINISH_REASONS = frozenset({"length", "max_tokens", "MAX_TOKENS"})
 
 
 def is_truncated_finish(finish_reason: Optional[str]) -> bool:
-    """True when the provider stopped because it ran out of output budget.
-
-    An unknown or absent reason is NOT truncation: a provider that omits the
-    field must not make every answer look broken.
-    """
+    """True when the provider stopped because it ran out of output budget."""
     return bool(finish_reason) and str(finish_reason) in TRUNCATION_FINISH_REASONS
 
 
 @dataclass(frozen=True)
 class ImageInput:
     """A sanitized, bounded image for a vision-capable route (RUNTIME-CHAT-003C).
-    Bytes only travel inside the provider call, never into metadata, events,
-    logs or responses (repr hides them)."""
+    The bytes go only into the provider call, never into metadata, events,
+    logs or responses. repr hides them."""
 
     mime: str
     data: bytes = field(repr=False)
@@ -139,23 +122,19 @@ class ModelResponse:
     provider: str
     model: str
     mock: bool = False
-    status: str = "ok"  # ok | error | not_configured
+    status: str = "ok"
     error: Optional[str] = None
     error_code: Optional[str] = None
     latency_ms: Optional[float] = None
     usage: Optional[dict[str, Any]] = None
-    # REALUSE-CORR-001: every adapter used to read only the message content, so
-    # an answer cut off by the output budget was indistinguishable from one
-    # that finished. The raw reason is kept as well as the normalized flag,
-    # because the vocabularies differ per provider and the raw value is what a
-    # future reader will need when a new provider behaves differently.
+    # REALUSE-CORR-001: a cut-off answer used to look finished. The raw reason
+    # stays beside the flag because each provider names it differently.
     finish_reason: Optional[str] = None
     truncated: bool = False
     metadata: Optional[dict[str, Any]] = None
 
     def to_safe_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        # Defense in depth, scrub accidental secret leakage
         from sai.models.secrets import scrub_secrets
 
         return scrub_secrets(data)
@@ -163,8 +142,6 @@ class ModelResponse:
 
 @dataclass
 class ProviderStatus:
-    """Safe provider status for CLI / future Settings UI."""
-
     provider: str
     enabled: bool
     configured: bool

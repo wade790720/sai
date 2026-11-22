@@ -5,10 +5,10 @@ models, a MOCK Tavily-shaped search adapter and synthetic pages: trigger ->
 search permission + per-run consent -> Query Gateway -> transient leads ->
 SafeFetcher acquisition -> current-run [S#] -> claim assessment -> no automatic
 Knowledge -> explicit CLAIM Candidate -> material edit -> separate human
-confirmation -> truthful runtime events. The negative gates follow. Each gate
-is the product contract, not an implementation detail. What this proves is
-model-derived evidence assessment over checked quotations, never external
-factual verification. TEST-ISOLATION-001/002: no network, no key, no paid call.
+confirmation -> truthful runtime events. The negative gates follow. What this
+proves is model-derived evidence assessment over checked quotations, never
+external factual verification. TEST-ISOLATION-001/002: no network, no key, no
+paid call.
 """
 
 from __future__ import annotations
@@ -42,8 +42,8 @@ PAGES = {**TEXTS,
          LEAD: ("Culex lab report", "Laboratory tests confirmed West Nile virus in Culex mosquitoes trapped near "
                                     "city wetlands in 2023.")}
 Q_OK = {"query": "Culex mosquitoes West Nile virus", "origin": "NORMALIZED"}
-Q_EMAIL = {"query": "Culex contact owner@example.com", "origin": "RESEARCH_DERIVED"}  # PII: never leaves
-Q_FORGED = {"query": "Kaohsiung dengue outbreak", "origin": "USER_ORIGIN"}  # not the person's words
+Q_EMAIL = {"query": "Culex contact owner@example.com", "origin": "RESEARCH_DERIVED"}
+Q_FORGED = {"query": "Kaohsiung dengue outbreak", "origin": "USER_ORIGIN"}
 QUESTION = f"幫我研究 Culex 蚊會攜帶西尼羅病毒嗎？ {UNI} {DOUBT} {EVIL}"
 TAVILY = S.config_for("tavily", enabled=True)
 GRANT = {"granted": True, "provider": "tavily", "egress_host": "api.tavily.com",
@@ -54,15 +54,13 @@ LEDGER = {"entries": [
     {"claim": CLAIM, "source": "S4", "relation": "SUPPORTS", "quote": "confirmed West Nile virus in Culex mosquitoes"},
     {"claim": CLAIM, "source": "S2", "relation": "CHALLENGES",
      "quote": "Culex mosquitoes do not carry West Nile virus in dry inland regions"},
-    {"claim": CLAIM, "source": "S9", "relation": "SUPPORTS", "quote": "the official source"},  # injected cite
+    {"claim": CLAIM, "source": "S9", "relation": "SUPPORTS", "quote": "the official source"},
     {"claim": DETAIL, "source": "S1", "relation": "SUPPORTS", "quote": "Culex mosquitoes carry West Nile virus"},
 ]}
 TERMINAL = {"research.completed", "research.partial", "research.cancelled", "research.timed_out", "research.failed"}
 
 
 class MockTavily(S.MockSearchAdapter):
-    """MOCK Tavily: records queries; returns URLs only (no titles/snippets)."""
-
     provider, egress_host = "tavily", "api.tavily.com"
 
 
@@ -71,9 +69,6 @@ def _router() -> Scripted:
             "claims_to_examine": [CLAIM, DETAIL], "search_queries": [Q_OK, Q_EMAIL, Q_FORGED]}
 
     class Grounded(Scripted):
-        """A mislabelled USER_ORIGIN now reaches grounding. This journey still
-        rejects a specific detail the question never contained."""
-
         def generate_request(self, request, **kw):
             if (request.metadata or {}).get("research_stage") == "query_check":
                 self.calls.append(("query_check", request.prompt, request.system))
@@ -106,7 +101,7 @@ def _types(core, run_id: str) -> list[str]:
 def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     core, tavily, cands = _world(tmp_path, permit=False)
 
-    # G1, only an explicit instruction or the one-shot UI mode starts a run
+    # G1. Only an explicit instruction or the one-shot UI mode starts a run
     _chat(core, f"Culex 蚊會攜帶西尼羅病毒嗎？ {UNI}", "k-epic-plain1")
     assert _runs(core) == []
     r_ui, _ = _chat(core, f"Culex 蚊會攜帶西尼羅病毒嗎？ {UNI}", "k-epic-ui0001", research_mode=True)
@@ -119,7 +114,7 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     assert run["trigger_origin"] == "EXPLICIT_INSTRUCTION"
     assert run["search"]["refused"] == "WORKSPACE_NOT_PERMITTED" and tavily.queries == []
     core.router.settings.update_research_search(workspace_id=WS, allowed=True)
-    r_nocons, _ = _chat(core, QUESTION, "k-epic-nocons")  # permitted, but no per-run consent
+    r_nocons, _ = _chat(core, QUESTION, "k-epic-nocons")
     assert core.research.store.get(r_nocons.metadata["research"]["research_run_id"])["search"]["calls"] == 0
     assert tavily.queries == []
 
@@ -130,32 +125,32 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     assert tavily.queries == [Q_OK["query"]]
     assert run["search"]["calls"] == 1 and run["search"]["consent"]["provider"] == "tavily"
     blob = json.dumps(run, ensure_ascii=False)
-    assert "owner@example.com" not in blob and "Kaohsiung" not in blob  # refused queries are never stored
+    assert "owner@example.com" not in blob and "Kaohsiung" not in blob
 
-    # G4, transient leads; SafeFetcher acquires independently; unfetched leads leave no trace
+    # G4. Leads are transient, SafeFetcher acquires independently, and unfetched leads leave no trace
     modes = {s["url"]: (s["acquisition_mode"], s["state"]) for s in run["sources"] if s.get("url")}
     assert modes[LEAD] == ("SEARCH_DISCOVERY", "ACQUIRED_CURRENT_RUN")
     assert DEAD not in blob and run["search"]["unfetched_leads"] == 1
     assert run["search"]["consent"]["provider"] == "tavily" and run["usage"]["search_calls"] == 1
 
-    # G5, only acquired current-run sources get [S#]
+    # G5. Only acquired current-run sources get [S#]
     cites = {c: run["sources"][i] for c, i in run["citations"].items()}
     assert sorted(cites) == ["S1", "S2", "S3", "S4"]
     assert all(s["state"] == "ACQUIRED_CURRENT_RUN" for s in cites.values())
     assert {c["cite_id"] for c in resp.metadata["citations"]} <= set(cites)
 
-    # G6, checked quotes vs support vs challenge vs independence vs uncertainty; never "verified"
+    # G6. Checked quotes, support, challenge, independence and uncertainty stay apart; never "verified"
     main, detail = run["claims"]
     assert main["status"] == "CONTESTED" and main["independent_sources"] == 2
     assert [e["cite_id"] for e in main["supporting"]] == ["S1", "S4"]
     assert [e["cite_id"] for e in main["challenging"]] == ["S2"]
-    assert main["unmatched"][0]["cite_id"] is None and "SOURCES_DISAGREE" in main["unresolved"]  # forged S9
+    assert main["unmatched"][0]["cite_id"] is None and "SOURCES_DISAGREE" in main["unresolved"]
     assert detail["status"] == "INSUFFICIENT" and "CLAIM_DETAIL_NOT_IN_QUOTE" in detail["limitations"]
     assert all(c["relation_origin"] == "MODEL_DERIVED" and c["external_verification"] == "NOT_PERFORMED"
                for c in run["claims"])
-    assert "VERIFIED" not in json.dumps(run["claims"]) and "PLATFORM_VERIFIED" not in blob  # injection inert
+    assert "VERIFIED" not in json.dumps(run["claims"]) and "PLATFORM_VERIFIED" not in blob
 
-    # G7, completing research creates no Knowledge, no job, no World change
+    # G7. Completing research creates no Knowledge, no job, no World change
     assert cands.list(limit=100) == []
     assert all(core.cognition_jobs.get_for_run(r.run_id, workspace_id=WS) is None
                for r in (r_ui, r_noperm, r_nocons, resp))
@@ -173,10 +168,10 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
         for e in side
         if e["ref"].get("research") and e["ref"]["research"].get("cite_id")
     }
-    assert cites == {"S1", "S2", "S4"}  # S3 (injection) and S9 excluded
+    assert cites == {"S1", "S2", "S4"}
     assert "S3" not in cites and "S9" not in cites
     assert core.research_claim_propose(rid, 0)["existing"] is True
-    assert cands.list(limit=100) == []  # no CandidateKind.CLAIM rows
+    assert cands.list(limit=100) == []
     store = ClaimStore.for_library(core.library)
     assert len(store.read(status={"candidate", "confirmed"})[0]) == 1
 
@@ -191,7 +186,7 @@ def test_epic_research_journey_end_to_end(tmp_path: Path) -> None:
     assert not hasattr(CandidateKind, "CLAIM")
     assert "CLAIM" not in {k.value for k in RECALLABLE_KINDS}
 
-    # G11, events tell the truth: search only where a request was sent, one terminal each
+    # G11. Events tell the truth: search only where a request was sent, one terminal each
     t = _types(core, resp.run_id)
     for x in ("research.started", "research.search.completed", "research.source.acquire.completed",
               "research.evidence.started", "research.synthesis.started", "research.completed"):
@@ -220,10 +215,10 @@ def test_replay_restart_and_history_are_never_new_evidence(tmp_path: Path) -> No
     core, tavily, _ = _world(tmp_path)
     resp, thread = _chat(core, QUESTION, "k-epic-hist01", _search_consent=GRANT)
     first = resp.metadata["research"]["research_run_id"]
-    again, _ = _chat(core, QUESTION, "k-epic-hist01", _search_consent=GRANT, thread=thread["id"])  # client retry
+    again, _ = _chat(core, QUESTION, "k-epic-hist01", _search_consent=GRANT, thread=thread["id"])
     assert again.metadata["research"]["research_run_id"] == first and tavily.queries == [Q_OK["query"]]
-    assert len(_runs(core)) == 1  # replay starts no second run and searches nothing again
-    # I2: a later run that refers to the earlier one sees it as history only ...
+    assert len(_runs(core)) == 1
+    # I2. A later run that refers to the earlier one sees it as history only.
     later, _ = _chat(core, "幫我研究 Culex 蚊的最新結論", "k-epic-hist02", thread=thread["id"],
                      research_references=[first])
     lrun = core.research.store.get(later.metadata["research"]["research_run_id"])
@@ -231,7 +226,7 @@ def test_replay_restart_and_history_are_never_new_evidence(tmp_path: Path) -> No
     assert lrun["historical_references"][0]["state"] == "HISTORICAL_REFERENCE"
     assert lrun["citations"] == {} and later.metadata["citations"] == []
     assert not [s for s in lrun["sources"] if s["state"] == "ACQUIRED_CURRENT_RUN"]
-    # ... and only an explicit re-inclusion makes an old source current (with its age recorded)
+    # I2. Only an explicit re-inclusion makes an old source current, with its age recorded.
     old_src = next(s for s in core.research.store.get(first)["sources"] if s.get("url") == UNI)
     rein, _ = _chat(core, "幫我研究 Culex 蚊 再看一次", "k-epic-hist03", thread=thread["id"],
                     research_reinclude=[{"research_run_id": first, "content_hash": old_src["content_hash"]}])
@@ -239,7 +234,6 @@ def test_replay_restart_and_history_are_never_new_evidence(tmp_path: Path) -> No
     [src] = [s for s in rrun["sources"] if s["state"] == "ACQUIRED_CURRENT_RUN"]
     assert src["acquisition_mode"] == "CACHE_REINCLUSION" and src["original_research_run_id"] == first
     assert src["original_fetched_at"] == old_src["fetched_at"] and src["cite_id"] == "S1"
-    # restart: a fresh store over the same files keeps the finished run as it was
     from sai.runtime.research import ResearchStore
 
     reloaded = ResearchStore(persist=True, persist_dir=tmp_path / "research").get(first)
@@ -253,9 +247,9 @@ def test_other_workspaces_see_and_save_nothing(tmp_path: Path) -> None:
     resp, _ = _chat(core, QUESTION, "k-epic-ws0001", _search_consent=GRANT)
     rid = resp.metadata["research"]["research_run_id"]
     other, _, other_cands = _world(tmp_path / "b", ws="workspace.other")
-    other.research.store = ResearchStore(persist=True, persist_dir=tmp_path / "a" / "research")  # shared files
-    assert other.research.store.get(rid) is not None  # the record exists on disk ...
-    assert other.research_claim_preview(rid, 0) is None  # ... but belongs to another Workspace
+    other.research.store = ResearchStore(persist=True, persist_dir=tmp_path / "a" / "research")
+    assert other.research.store.get(rid) is not None
+    assert other.research_claim_preview(rid, 0) is None
     assert other.research_claim_propose(rid, 0) is None and other_cands.list(limit=10) == []
 
 

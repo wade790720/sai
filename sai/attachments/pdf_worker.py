@@ -30,12 +30,12 @@ def main(path, max_pages, max_chars):
     try:
         reader = PdfReader(path, strict=False)
         if reader.is_encrypted:
-            # Only the empty user password, what every viewer tries for a
-            # PDF with owner-only restrictions. Nothing is guessed.
+            # A PDF with only owner restrictions has an empty user password,
+            # which every viewer tries. No other password is tried.
             try:
                 if not reader.decrypt(""):
                     return {"ok": False, "code": "PDF_ENCRYPTED"}
-            except Exception:  # noqa: BLE001
+            except Exception:
                 return {"ok": False, "code": "PDF_ENCRYPTED"}
         count = len(reader.pages)
     except (PdfReadError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
@@ -49,7 +49,7 @@ def main(path, max_pages, max_chars):
             break
         try:
             text = reader.pages[i].extract_text() or ""
-        except Exception:  # noqa: BLE001. One bad page does not sink the document
+        except Exception:
             text = ""
             failed.append(i + 1)
         if used + len(text) > max_chars:
@@ -64,6 +64,6 @@ if __name__ == "__main__":
         result = main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
     except MemoryError:
         result = {"ok": False, "code": "PDF_TOO_COMPLEX"}
-    except Exception:  # noqa: BLE001
+    except Exception:
         result = {"ok": False, "code": "PDF_INVALID"}
     _emit(result)

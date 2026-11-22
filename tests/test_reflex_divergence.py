@@ -50,7 +50,7 @@ def test_counts_disagreements_errors_and_promotions(tmp_path):
 def test_old_model_route_rows_still_load_and_are_skipped(tmp_path):
     """ADR-122 removed the chat-routing shadow; logs written before it keep those rows."""
     old = [rec("model_route", "CODING", "GENERAL", day=1 + i % 7) | {"version": 2} for i in range(50)]
-    old.append({k: v for k, v in rec("model_route", "GENERAL", "GENERAL").items()})  # pre-version row
+    old.append({k: v for k, v in rec("model_route", "GENERAL", "GENERAL").items()})
     evidence = [rec("evidence", "SUPPORTS", "SUPPORTS", day=1 + i % 7) for i in range(40)]
     out = ra.report(write(tmp_path, old + evidence))
     assert out["rows"] == 91 and out["read_stats"]["skipped_lines"] == 1

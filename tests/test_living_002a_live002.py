@@ -27,14 +27,7 @@ from sai.connectors.notion.normalize import (
 from test_living_002a import FAKE_TOKEN, PAGE_ID, FakeNotion, block, notion_page, rt
 
 
-# =====================================================================
-# helpers
-# =====================================================================
-
-
 def pid(label: str) -> str:
-    """A realistic Notion page id. `parse_page_ref` requires 32 hex, and a
-    fixture using CHILD_1 would test the parser instead of the traversal."""
     digest = f"{abs(hash(label)) :032x}"[-32:]
     return f"{digest[0:8]}-{digest[8:12]}-{digest[12:16]}-{digest[16:20]}-{digest[20:32]}"
 
@@ -141,7 +134,6 @@ def adapter(fake: FakeNotion, tmp_path: Path) -> NotionAdapter:
 
 
 class MultiPageNotion(FakeNotion):
-    """Serves several pages, so a tree can actually be walked."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -181,11 +173,6 @@ def tree_adapter(fake: MultiPageNotion, tmp_path: Path, **kwargs: Any) -> Notion
     return NotionAdapter(
         fake.client(), cache_dir=tmp_path / "cache", staging_root=tmp_path / "staging", **kwargs
     )
-
-
-# =====================================================================
-# A. TABLES
-# =====================================================================
 
 
 def test_a_the_exact_table_from_the_live_page() -> None:
@@ -321,11 +308,6 @@ def test_l_a_table_reaches_the_materialized_file(
     assert result.fetched.unsupported_types == []
 
 
-# =====================================================================
-# B. CHILD PAGES. Default stays safe
-# =====================================================================
-
-
 def test_m_default_import_does_not_fetch_child_pages(tmp_path: Path) -> None:
     fake = MultiPageNotion()
     fake.add_page(PAGE_ID, "Parent", [child_page(CHILD_1, "EMBA_0617am-1")])
@@ -336,7 +318,6 @@ def test_m_default_import_does_not_fetch_child_pages(tmp_path: Path) -> None:
     assert len(report.results) == 1
     assert CHILD_1 not in fake.fetched_page_ids
     assert "HIDDEN" not in report.results[0].content_path.read_text(encoding="utf-8")
-    # Still visible as a reference, and discoverable by the caller.
     assert report.results[0].fetched.child_page_ids == [CHILD_1]
     assert "[child page] EMBA_0617am-1" in report.results[0].content_path.read_text(
         encoding="utf-8"
@@ -358,8 +339,6 @@ def test_n_the_flag_imports_children_as_their_own_sources(tmp_path: Path) -> Non
     assert len(report.results) == 3
     assert report.ok
 
-    # Each page is its OWN source, not one flattened blob. Flattening would
-    # make every retrieved excerpt cite the parent.
     external_ids = {r.envelope.external_id for r in report.results}
     assert external_ids == {PAGE_ID, CHILD_1, CHILD_2}
     assert len({r.envelope.envelope_id for r in report.results}) == 3
@@ -395,11 +374,6 @@ def test_p_lineage_metadata_did_not_widen_source_envelope() -> None:
 
     assert not any("notion" in f.lower() for f in SourceEnvelope.model_fields)
     assert not any("parent" in f.lower() for f in SourceEnvelope.model_fields)
-
-
-# =====================================================================
-# C. RECURSION SAFETY
-# =====================================================================
 
 
 def test_q_child_depth_is_capped_and_reported(tmp_path: Path) -> None:
@@ -478,11 +452,6 @@ def test_u_traversal_cannot_escape_the_selected_subtree(tmp_path: Path) -> None:
     assert {r.envelope.external_id for r in report.results} == {PAGE_ID, MINE}
 
 
-# =====================================================================
-# F. FAILURE ISOLATION
-# =====================================================================
-
-
 def test_v_one_failed_child_does_not_discard_its_siblings(tmp_path: Path) -> None:
     fake = MultiPageNotion()
     fake.add_page(
@@ -525,11 +494,6 @@ def test_x_the_summary_names_every_outcome_bucket(tmp_path: Path) -> None:
         assert key in summary, key
 
 
-# =====================================================================
-# E. RE-IMPORT
-# =====================================================================
-
-
 def test_y_a_child_keeps_its_identity_across_repeated_parent_imports(
     tmp_path: Path,
 ) -> None:
@@ -567,11 +531,6 @@ def test_z_a_child_imported_alone_matches_the_one_from_the_tree(tmp_path: Path) 
     assert direct.unchanged
 
 
-# =====================================================================
-# G. UTF-8
-# =====================================================================
-
-
 CJK = "濃縮EMBA學習記錄：戰略設計｜世界級標準　—　獨一無二的心錨"
 
 
@@ -591,7 +550,6 @@ def test_aa_materialized_files_are_utf8_without_a_bom(
     assert not raw.startswith(b"\xef\xbb\xbf"), "no BOM — PowerShell's default is not our contract"
     assert raw.decode("utf-8") == result.content_path.read_text(encoding="utf-8")
     assert CJK.encode("utf-8") in raw
-    # The classic mojibake signature: UTF-8 bytes read back as cp950/latin-1.
     assert "æ¿ƒ" not in raw.decode("utf-8")
 
 
@@ -615,7 +573,6 @@ def test_ab_the_round_trip_is_exact(adapter: NotionAdapter, fake: FakeNotion) ->
     assert CJK in on_disk
     assert "| 戰略設計 | 世界級標準 |" in on_disk
 
-    # And it survives the whole staging pipeline, not just the cache file.
     staged = Path(result.run.artifact_dir) / "normalized.txt"
     assert CJK.split("：")[0] in staged.read_text(encoding="utf-8")
 
@@ -632,14 +589,9 @@ def test_ac_child_page_files_are_utf8_too(tmp_path: Path) -> None:
     for result in report.results:
         raw = result.content_path.read_bytes()
         assert not raw.startswith(b"\xef\xbb\xbf")
-        raw.decode("utf-8")  # raises if it is not valid UTF-8
+        raw.decode("utf-8")
     child = {r.envelope.external_id: r for r in report.results}[CHILD_1]
     assert "獨一無二的心錨" in child.content_path.read_text(encoding="utf-8")
-
-
-# =====================================================================
-# H. STILL NO KNOWLEDGE GROWTH
-# =====================================================================
 
 
 def test_ad_a_tree_import_creates_no_knowledge_candidates(tmp_path: Path) -> None:

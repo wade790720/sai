@@ -1,5 +1,3 @@
-// SAI-UX-003: actual projector/presentation + actual hook under controlled async
-// reads. No runtime, personal data, credentials, network, or new test dependency.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -89,9 +87,6 @@ for (const locale of [en, zh]) {
 }
 check(!JSON.stringify(complete).includes('private-ref'), 'trace never contains private object references')
 
-// Minimal deterministic hook host, exercising the production hook implementation.
-// State/refs/callback dependencies and unmount cleanups behave like React; reads
-// resolve only when a test permits them, so stale ordering is reproducible.
 function hookHost() {
   const slots = []
   let cursor = 0
@@ -246,8 +241,6 @@ function circuitHarness() {
   h.unmount()
 }
 {
-  // Production shared poller: one timer for two subscribers, failures visible,
-  // recovery clears read failure, terminal fetch stops polling.
   const timers = new Map()
   let serial = 0, calls = 0, offline = true
   const hostA = hookHost(), hostB = hookHost()

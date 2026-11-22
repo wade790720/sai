@@ -1,10 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * Developer mode has one switch (DEV_MODE). `npm run start:prd` (`--mode prd`) and a production build turn it off;
- * then the docs entry and the editor setting are gone. fetch is stubbed; no model is called.
- * The docs portal and the workspace are stand-ins (MOCK): only whether App mounts the portal is checked.
- */
+/** @vitest-environment happy-dom */
 import { act, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
@@ -24,7 +18,6 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** `prd` is how `npm run start:prd` runs vite; DEV false is a production build. */
 const MODES = [
   ['start:prd', () => { vi.stubEnv('MODE', 'prd') }, false],
   ['a production build', () => { vi.stubEnv('DEV', false) }, false],
@@ -58,7 +51,6 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
     await import('../i18n')
     const { SettingsView } = await import('../features/sai-home/settings/SettingsView')
     const { host, unmount } = await draw(<SettingsView onReplayFirstRun={() => undefined} />)
-    // The editor setting is a lazy chunk: a busy machine can take longer than the draw to load it.
     if (dev) await vi.waitFor(() => expect(host.querySelector('#sn-set-dev')).not.toBeNull(), { timeout: 20_000 })
     else expect(host.querySelector('#sn-set-dev')).toBeNull()
     await unmount()

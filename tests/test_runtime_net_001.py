@@ -123,7 +123,6 @@ def test_client_connection_close_honored(server) -> None:
         data = read_one_response(s, timeout=5)
         assert data.startswith(b"HTTP/1.1 200"), data[:80]
         assert b"Connection: close" in data.split(b"\r\n\r\n", 1)[0]
-        # Peer should finish the connection; a second request must not get a 200.
         try:
             s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
             more = read_one_response(s, timeout=2)
@@ -141,7 +140,6 @@ def test_graceful_client_close_after_response(server) -> None:
             s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
             data = read_one_response(s, timeout=5)
             assert data.startswith(b"HTTP/1.1 200")
-            # graceful FIN from client (context exit)
     deadline = time.monotonic() + 3.0
     while time.monotonic() < deadline and threading.active_count() > before + 2:
         time.sleep(0.05)
@@ -181,7 +179,6 @@ def test_half_close_after_request_terminates(server) -> None:
         data = read_one_response(s, timeout=5)
         assert data.startswith(b"HTTP/1.1 200")
         s.shutdown(socket.SHUT_WR)
-        # Any further read should end (server closes after empty next request line).
         s.settimeout(2.0)
         try:
             while s.recv(4096):
@@ -203,13 +200,12 @@ def test_idle_timeout_closes_keep_alive(server, monkeypatch) -> None:
         s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         data = read_one_response(s, timeout=5)
         assert data.startswith(b"HTTP/1.1 200")
-        time.sleep(0.9)  # exceed idle timeout waiting for next request
+        time.sleep(0.9)
         s.settimeout(1.0)
         try:
             leftover = s.recv(64)
         except OSError:
             leftover = b""
-        # Connection should be done; a new request on this socket must not work.
         try:
             s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
             more = read_one_response(s, timeout=1)
@@ -277,8 +273,6 @@ def test_in_memory_socket_handler_returns(monkeypatch, tmp_path: Path) -> None:
     out = sock.out.getvalue()
     assert out.startswith(b"HTTP/1.1 200"), out[:80]
 
-
-# -- Request smuggling / desync (keep-alive with unread body) -----------------
 
 MARKER = "NET001_SMUGGLE_MARKER"
 

@@ -1,4 +1,3 @@
-/* 關於你: the page heading, then the person's own note (the tabs are the shared Tabs). --ce comes from SelfModelView's palette. */
 .sn-about-head { padding: var(--sai-space-16) 0 0; }
 .sn-about-head { display: block; }
 .sn-about-head h1 { margin: 0 0 var(--sai-space-12); }

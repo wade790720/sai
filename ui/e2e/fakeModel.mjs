@@ -1,7 +1,3 @@
-// MOCK model: an OpenAI-compatible server on loopback that the isolated runtime uses as its
-// "local" provider (SAI_LOCAL_BASE_URL). No real model is called. It answers three kinds of request:
-// 提煉 (refine, JSON with one key point quoted from the first segment), 整理 (reorg, one proposal that
-// moves the first catalogue source to another region), and anything else (a plain MOCK reply).
 import http from 'node:http'
 
 export const MOCK_REPLY = 'MOCK 回答：這是測試用的模擬模型。'

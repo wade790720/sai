@@ -91,7 +91,7 @@ def test_reload_reader_never_sees_a_cleared_dict(tmp_path: Path, monkeypatch: py
         for _ in range(30):
             try:
                 seen.append(tuple(sorted(source.title for source in store.list_sources(scope_id=scope))))
-            except Exception as exc:  # noqa: BLE001. The test is that iteration must not raise
+            except Exception as exc:
                 errors.append(exc)
                 break
     finally:

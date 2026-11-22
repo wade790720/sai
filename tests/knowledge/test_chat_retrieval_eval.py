@@ -16,14 +16,13 @@ from sai.runtime.context import ContextAssembler
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
 
-#: One or more from each group, and the lexical misses that are near the edge (Q09, Q11 not first, Q26 at pool rank 15).
 BATCH = ["Q01", "Q03", "Q04", "Q05", "Q08", "Q09", "Q11", "Q13", "Q14", "Q22", "Q26"]
 
 
 def test_lexical_chat_retrieval_keeps_its_hits(tmp_path: Path) -> None:
     corpus, questions = load()
     source_of = build_library(tmp_path, corpus)
-    assert len(source_of) == 98  # 100 documents, the two scans unreadable
+    assert len(source_of) == 98
     lexical = KnowledgeRetriever(WorkspaceKnowledgeStore(persist_dir=tmp_path / "workspace"))
     batch = [q for q in questions if q["id"] in BATCH]
     rows = measure(ContextAssembler(knowledge_retriever=lexical, workspace_id=WS), lexical, batch,
@@ -34,5 +33,5 @@ def test_lexical_chat_retrieval_keeps_its_hits(tmp_path: Path) -> None:
     assert got["recall@1"] >= 8, rows
     assert got["recall@5"] >= 10, rows
     assert got["recall@8"] >= 10, rows
-    assert got["mrr"] >= 0.80, rows  # 0.803 today: Q09 at 2, Q11 at 3; either one lower fails
+    assert got["mrr"] >= 0.80, rows
     assert got["quote"] >= 10, rows

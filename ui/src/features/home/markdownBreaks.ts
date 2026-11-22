@@ -1,27 +1,11 @@
 /**
- * Turn a literal `<br>` in model output into a real line break.
- *
- * REALUSE-CORR-001 D, found in real use: an answer containing a comparison
- * table showed `<br>` as visible text in the middle of the prose.
- *
- * A GFM table cell cannot contain a newline, so `<br>` is the conventional way
- * to break a line inside one, and models use it constantly. Raw HTML is
- * disabled in MarkdownMessage (no rehype-raw) and stays disabled, so remark
- * parsed the tag into an `html` node and react-markdown printed its value
- * verbatim.
- *
- * This is deliberately not a door into rehype-raw:
- *
- *   - an `html` node is converted ONLY when it is nothing but a break tag;
- *     any other markup remains an inert html node rendered as plain text
- *   - the only node type produced is `break`
- *   - `code` and `inlineCode` are mdast leaves carrying `value` rather than
- *     `children`, so a `<br>` someone is genuinely asking about survives
- *     untouched inside backticks or a fence
- *
- * It also has to happen on the tree rather than on the source string:
- * rewriting `<br>` to "\n" before parsing would terminate the table row and
- * destroy the table.
+ * REALUSE-CORR-001 D: a GFM table cell cannot hold a newline, so models break
+ * lines inside one with `<br>`. Raw HTML stays disabled in MarkdownMessage, so
+ * remark kept the tag as an `html` node and react-markdown printed it as text.
+ * Only an `html` node that is nothing but a break tag becomes a `break`, never
+ * a door into rehype-raw. `code` and `inlineCode` carry `value`, not
+ * `children`, so a `<br>` inside backticks survives. This runs on the tree
+ * because rewriting `<br>` in the source would end the table row.
  */
 
 const LITERAL_BR = /<br\s*\/?>/gi

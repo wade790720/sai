@@ -11,13 +11,13 @@ Notes") so that a person can find it again. Owner-approved contract:
 So aliases live in their own append-only JSONL, outside the Source record
 and the bundle/segment files (no field is added to `Source`; its
 `extra="forbid"` stays). Removal appends a row with `removed_at` set; the
-first row is kept, so history is the file itself. Latest row per alias_id
-is current, the same replay rule as every other append-only Sai store.
+first row is kept, so history is the file itself. The latest row per
+alias_id is current.
 
 sai.runtime.knowledge_retriever reads active aliases for relevance scoring
 only (SAI-MVP-A-KNOWLEDGE-CLOSEOUT-001): the question must contain every
-content token of the alias, in any order (not a phrase match). Citations,
-excerpts and trust never read this store.
+content token of the alias, in any order. Citations, excerpts and trust
+never read this store.
 `find_sources()` is a human lookup only.
 """
 
@@ -83,13 +83,10 @@ _JOINERS = frozenset({"\u200c", "\u200d"})
 
 
 def _ws(workspace_id: Any) -> str:
-    """The one workspace-id rule for every public method (write and read)."""
     return _text(workspace_id, "workspace_id", MAX_ID_CHARS)
 
 
 def _joiners_ok(text: str) -> bool:
-    """A joiner only between two visible non-joiner characters, and at least one
-    letter/number/symbol, so "Heron"+ZWJ or a joiner-only alias cannot pass."""
     for i, c in enumerate(text):
         if c in _JOINERS:
             if i == 0 or i == len(text) - 1:
@@ -117,8 +114,6 @@ def _text(value: Any, name: str, limit: int, *, alias_text: bool = False) -> str
 
 
 def _require_human(supplied_by: Any) -> None:
-    # Exact match: no case folding, no enum coercion, "human_supplied" or a
-    # model origin label is a different supplier and is refused.
     if supplied_by != HUMAN_SUPPLIED:
         raise SourceAliasError(f"supplied_by must be {HUMAN_SUPPLIED!r}, got {supplied_by!r}")
 
@@ -136,9 +131,9 @@ def _row_to_alias(row: dict[str, Any]) -> Optional[SourceAlias]:
             removed_at=str(row["removed_at"]) if row.get("removed_at") else None,
             removed_by=str(row["removed_by"]) if row.get("removed_by") else None,
         )
-        _require_human(alias.supplied_by)  # a hand-edited non-human row never loads
+        _require_human(alias.supplied_by)
         return alias
-    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
+    except Exception:
         return None
 
 
@@ -175,8 +170,6 @@ class SourceAliasStore:
                 alias = _row_to_alias(row)
                 if alias is None or (alias.active and self._live.get(_live_key(alias), alias.alias_id)
                                      != alias.alias_id):
-                    # Unparseable, non-human, or a second ACTIVE row for a live key
-                    # (older file, hand edit): the first live row wins.
                     skipped += 1
                     continue
                 self._index_locked(alias)
@@ -190,9 +183,9 @@ class SourceAliasStore:
     def _append_locked(self, alias: SourceAlias) -> SourceAlias:
         if self._persist:
             try:
-                self._dir.mkdir(parents=True, exist_ok=True)  # only on the first human write
+                self._dir.mkdir(parents=True, exist_ok=True)
                 append_jsonl_line(self.file_path(), json.dumps(asdict(alias), ensure_ascii=False))
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(subsystem="source_alias_store", operation="append",
                                        path_category="knowledge_source_aliases", cause=exc) from exc
         self._index_locked(alias)
@@ -218,7 +211,7 @@ class SourceAliasStore:
         text = _text(alias, "alias", MAX_ALIAS_CHARS, alias_text=True)
         who = _text(actor, "actor", MAX_ID_CHARS)
         key = match_key(text)
-        with self._lock:  # check and append under one lock: no duplicate under concurrency
+        with self._lock:
             holder = self._live.get((ws, key))
             if holder is not None:
                 raise SourceAliasError(f"alias is already active in this workspace ({holder})")

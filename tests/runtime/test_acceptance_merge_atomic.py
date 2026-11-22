@@ -6,12 +6,12 @@ checks the next drop id. When a later id is unknown or repeated, the route answe
 aliases, source refs or citation count. Lookups of the drop then resolve to a keep
 that lacks the drop's provenance.
 
-Fixed on fix/knowledge-merge-atomic: every id is checked before the first write.
+The fix checks every id before the first write.
 """
 
 from __future__ import annotations
 
-from tests.runtime.test_v15_http_e2e import _call, world  # noqa: F401 (fixture)
+from tests.runtime.test_v15_http_e2e import _call, world
 
 
 def _new(base: str, name: str) -> str:
@@ -52,9 +52,9 @@ def test_a_refused_merge_writes_nothing(world):
     keep, good = _new(base, "戊概念"), _new(base, "己概念")
     before = _untouched(core, [keep, good])
     cases = [
-        ([good, "candidate.nope"], 404),  # unknown id
-        ([good, good], 400),  # duplicate id
-        ([good, keep], 400),  # keep listed in drops
+        ([good, "candidate.nope"], 404),
+        ([good, good], 400),
+        ([good, keep], 400),
     ]
     for drop, expected in cases:
         status, out = _call(f"{base}/v1/knowledge/merge", {"keep": keep, "drop": drop})

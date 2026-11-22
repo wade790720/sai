@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The note is Markdown outside the editor: what is saved comes back unchanged, and Tiptap stays in one file.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -15,7 +13,6 @@ import { MarkdownEditor, markdownRoundTrip } from './MarkdownEditor'
 
 const SRC = join(__dirname, '..', '..', '..')
 
-/** Every block the editor makes, with Chinese text. tests/test_about_you_330.py stores the same string. */
 const ALL_BLOCKS = [
   '# 個性', '', '## 最喜歡的電影', '', '### 小標', '', '- 花樣年華', '- 千與千尋', '',
   '1. 第一', '2. 第二', '', '- [ ] 待辦', '- [x] 完成', '', '> 引用一句話', '', '---', '',
@@ -50,8 +47,6 @@ describe('MarkdownEditor', () => {
     expect(markdownRoundTrip(md)).toBe(md)
   })
 
-  // A paragraph the person typed that starts with a block marker comes back escaped. Without the escape
-  // the second pass would read a heading or a list, and the backslash would be gone.
   it.each([
     ['#', '\\# 不是標題'],
     ['##', '\\## 也不是'],

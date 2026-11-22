@@ -172,5 +172,5 @@ def safe_collect(core: Any, question: str, basis: list[dict[str, Any]]) -> list[
     """collect, or nothing when the shelves cannot be read. Never raises."""
     try:
         return collect(core, question, basis or [])
-    except Exception:  # noqa: BLE001. A hint must not fail the turn
+    except Exception:
         return []

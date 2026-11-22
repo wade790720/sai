@@ -8,13 +8,7 @@ import { remarkLiteralBreaks } from './markdownBreaks'
 import { injectCitationLinks } from './citationText'
 import type { Citation } from '../../lib/runtimeApi'
 
-/**
- * Assistant prose with claim-level citations (RUNTIME-CHAT-001).
- *
- * Presentation only, ConversationMessage.content keeps the stored text
- * (already cleaned of [SOURCE | …] by the runtime). Citation markers [n]
- * become quiet interactive marks that resolve against metadata.citations.
- */
+/* RUNTIME-CHAT-001: presentation only; ConversationMessage.content keeps the stored text. */
 
 const SAFE_LINK = /^(https?:|mailto:)/i
 const CITE_HREF = /^#sai-cite-(\d+)$/
@@ -93,11 +87,8 @@ export function MarkdownMessage({
   )
 }
 
-/** Secondary end-of-answer list, does not replace claim-level marks. */
 function SourcesSummary({ citations }: { citations: Citation[] }) {
   const { t } = useTranslation('home')
-  // Only show sources that were actually cited in the answer (catalog is
-  // already filtered to used citations by the runtime).
   if (citations.length === 0) return null
   return (
     <aside className="sai-cite-summary" aria-label={t('citation.sourcesLabel')}>

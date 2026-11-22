@@ -65,9 +65,7 @@ class ProviderSettingsStore:
     def __init__(self, path: Optional[Path] = None, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
         self.path = path
         self.workspace_id = workspace_id
-        # Which Workspace wrote the file last; a file from before stamping is the local one.
         self.file_workspace_id = DEFAULT_WORKSPACE_ID
-        # One writer at a time: read paths (e.g. revoking a stale receipt) also persist.
         self._persist_lock = threading.RLock()
         self._data: dict[str, dict[str, Any]] = {}
         # RUNTIME-SETTINGS-003: Read-Now preferences share this file (not
@@ -77,11 +75,8 @@ class ProviderSettingsStore:
         self._research_search: dict[str, Any] = {}
         # ADR-073: Reflex shadow switch (off unless set; the key stays in the environment).
         self._reflex: dict[str, Any] = {}
-        # {version, order, fallback}; empty = no Owner order, the built-in one applies.
         self._chain: dict[str, Any] = {}
-        # {tenant_id: {version, tenant_id, done_at}}: which Workspaces finished the first-run flow.
         self._first_run: dict[str, Any] = {}
-        # 1 when the file exists but did not load, so Settings can say so.
         self.skipped_files = 0
         # SAI-485: the copy of that unreadable file, made before any save replaces it.
         self.kept_aside: Optional[Path] = None
@@ -101,7 +96,7 @@ class ProviderSettingsStore:
                 if old and "groq" not in self._data and "enabled" in old:
                     self._data["groq"] = {"enabled": old["enabled"]}
             except (OSError, ValueError, AttributeError, TypeError):
-                self._data = {}  # a corrupt preference file must not stop Sai
+                self._data = {}
                 self.skipped_files = 1
                 self.kept_aside = keep_unreadable(path)
         # SAI-497: a revocation a refused save could not write; applied after the file, so it fails closed.
@@ -130,13 +125,12 @@ class ProviderSettingsStore:
         except (OSError, ValueError):
             aside = keep_unreadable(marker)
             _log.error("unreadable %s: revoking every Workspace in the settings; kept aside as %s", marker.name, aside)
-            # Fail closed: which Workspace was revoked is unknown, so every one the file names is revoked.
             rs = self._research_search
             revoked = {str(ws): _now_iso() for ws in {*(rs.get("workspaces") or {}), *(rs.get("standing") or {})}}
-            try:  # keep it on disk until a good save: a restart before then must still revoke
+            try:
                 marker.write_text(json.dumps(revoked, indent=2), encoding="utf-8")
             except OSError:
-                pass  # the unreadable marker stays and revokes again at the next start
+                pass
             return revoked
 
     def get(self, provider: str) -> dict[str, Any]:
@@ -155,7 +149,7 @@ class ProviderSettingsStore:
                     self._write_revoked_marker()
                 raise
             self._saved = self._state()
-            if self._unsaved_revokes:  # the file now holds them
+            if self._unsaved_revokes:
                 self._unsaved_revokes = {}
                 try:
                     revoked_marker(self.path).unlink(missing_ok=True)
@@ -208,7 +202,6 @@ class ProviderSettingsStore:
         with self._persist_lock:
             entry = self._data.setdefault(provider, {})
             if model == "":
-                # "" drops the stored choice: the route falls back to env / config (Codex: its own default).
                 entry.pop("model", None)
             elif model is not None:
                 if not MODEL_ID.match(model):
@@ -248,7 +241,7 @@ class ProviderSettingsStore:
     def mark_first_run_done(self, tenant_id: str) -> None:
         with self._persist_lock:
             if self.first_run_done(tenant_id):
-                return  # idempotent: the first completion time stays
+                return
             self._first_run[tenant_id] = {"version": 1, "tenant_id": tenant_id,
                                           "done_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
             self._persist()
@@ -317,7 +310,7 @@ class ProviderSettingsStore:
         """Grant with a receipt, or revoke with None (the old receipt keeps its revoked_at)."""
         with self._persist_lock:
             if receipt is None and workspace_id not in (self._research_search.get("standing") or {}):
-                return  # nothing to revoke; keep the file unchanged
+                return
             if receipt is not None:
                 self._research_search.setdefault("standing", {})[str(workspace_id)] = {**receipt, "revoked_at": None}
             else:

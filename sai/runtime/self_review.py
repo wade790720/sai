@@ -1,21 +1,9 @@
-"""Self Review -> evidence-based Adjustment Proposal (MVP-005).
+"""Self Review to Adjustment Proposal (MVP-005).
 
-  Run -> Outcome -> run_history_is_trustworthy() -> Learned Experience
-       -> Self Review -> AdjustmentProposal
-
-Core safety principle: Proposal != Execution.
-
-  Sai may say:    "I think this should change."   (AdjustmentProposal, PROPOSED)
-  Sai may NEVER say: "I changed it.", nothing here mutates
-                                                       source, config, the
-                                                       ModelRouter, Personal
-                                                       Context, or Knowledge.
-
-Evidence selection is deterministic (no LLM judging another LLM's output):
-four small, explainable review classes over run_summary()/OutcomeRecord/
-MemoryRecord fields already produced by MVP-001..004. A natural-language
-phrasing pass (e.g. via Qwen) is an optional later cosmetic step on top of
-this deterministic evidence. MVP-005 must work with zero model calls.
+Proposal is not execution: nothing here mutates source, config, the
+ModelRouter, Personal Context, or Knowledge. Evidence selection is
+deterministic, with no LLM judging another LLM's output, because MVP-005
+must work with zero model calls.
 """
 
 from __future__ import annotations
@@ -51,10 +39,8 @@ _REVIEW_TARGET_SCOPE = {
 
 _ALLOWED_PROPOSAL_TRANSITIONS = frozenset({"APPROVED", "REJECTED"})
 
-# PROPOSAL-ZH-TW-001 (same approach as A12 / learning.SUMMARY_KEYS): the
-# structured data behind each English sentence, stored on new proposals so the
-# UI can say it in the person's language. GET /v1/proposals passes these keys
-# through and no other metadata. Old proposals are not backfilled.
+# PROPOSAL-ZH-TW-001: the data behind each English sentence, stored so the UI
+# can say it in the person's language. Old proposals are not backfilled.
 PROPOSAL_TEXT_KEYS = (
     "review_class", "outcome_count", "outcome_type", "capability", "direction", "failed_provider", "suggested_target",
 )
@@ -66,10 +52,8 @@ def _text_fields(review_type: str, evidence: dict[str, Any]) -> dict[str, Any]:
         "outcome_count": int(evidence.get("count") or 0),
         "outcome_type": evidence.get("outcome_type"),
         "capability": evidence.get("capability"),
-        # the outcome direction the evidence points at (as for a PATTERN)
         "direction": "positive" if review_type == REVIEW_WORKFLOW_PATTERN else "negative",
         "failed_provider": evidence.get("failed_provider"),
-        # the provider the change suggests; only a ROUTING_ISSUE names one
         "suggested_target": evidence.get("successful_provider"),
     }
 
@@ -84,8 +68,7 @@ def _truncate(text: str, limit: int) -> str:
 
 
 def _behavioral_confidence(count: int) -> float:
-    """MVP-005 §9, conservative, explainable, never near-certain for
-    behavioral/user-preference inference."""
+    """MVP-005 §9: behavioral inference stays conservative, never near-certain."""
     if count <= 1:
         return 0.60
     if count == 2:
@@ -96,12 +79,7 @@ def _behavioral_confidence(count: int) -> float:
 
 
 def _objective_fault_confidence(count: int) -> float:
-    """Directly-observed runtime faults may score a little higher than pure
-    behavioral inference, but still bounded well short of certainty."""
     return min(0.85, 0.60 + 0.05 * count)
-
-
-# --- deterministic review-class detectors -------------------------------------
 
 
 def _detect_repeated_failure(
@@ -232,9 +210,6 @@ def _detect_workflow_pattern(
     return REVIEW_WORKFLOW_PATTERN, evidence, _behavioral_confidence(len(best_group))
 
 
-# --- deterministic text templating (no LLM required) --------------------------
-
-
 def _observation_text(review_type: str, evidence: dict[str, Any]) -> str:
     capability = evidence.get("capability") or "general"
     count = evidence.get("count", 0)
@@ -302,9 +277,6 @@ def _impact_text(evidence: dict[str, Any]) -> str:
     return f"Future {capability} tasks in this workspace."
 
 
-# --- proposal deduplication (MVP-005 §17) --------------------------------------
-
-
 def _proposal_signature(review_type: str, evidence: dict[str, Any], workspace_id: str) -> list[Any]:
     return [workspace_id, review_type, evidence.get("capability")]
 
@@ -330,8 +302,6 @@ def _create_or_update_proposal(
             rid for rid in (evidence.get("run_ids") or []) if rid not in target.source_run_ids
         ]
         old_outcomes = list(target.evidence.get("outcome_ids") or [])
-        # The count and the English sentence are recomputed together, so the
-        # zh-TW sentence (built from outcome_count) and the English one agree.
         merged = {
             **evidence,
             "run_ids": merged_run_ids,
@@ -369,9 +339,6 @@ def _create_or_update_proposal(
     return proposals.append(proposal)
 
 
-# --- main entry: Run/Outcome evidence -> SelfReview -> (AdjustmentProposal) ---
-
-
 def generate_self_review(
     *,
     run_ids: list[str],
@@ -381,11 +348,10 @@ def generate_self_review(
     reviews: SelfReviewStore,
     proposals: ProposalStore,
 ) -> tuple[SelfReviewRecord, Optional[AdjustmentProposal]]:
-    """Trust-gated, deterministic. Persists the SelfReviewRecord unconditionally
-    (even a SKIPPED/INSUFFICIENT_EVIDENCE outcome is itself a real record of
-    what was reviewed and why) and only ever creates a PROPOSED proposal when
-    a deterministic review class actually matched (MVP-005 §4/§7/§8)."""
-    run_ids = list(dict.fromkeys(run_ids))  # de-dupe, preserve order
+    """Always persist a SelfReviewRecord, SKIPPED or INSUFFICIENT_EVIDENCE
+    included, and create or update a PROPOSED proposal only when a review
+    class matched (MVP-005 §4/§7/§8)."""
+    run_ids = list(dict.fromkeys(run_ids))
     trustworthy_ids = [rid for rid in run_ids if events.run_history_is_trustworthy(rid)]
     untrustworthy_ids = [rid for rid in run_ids if rid not in trustworthy_ids]
 
@@ -465,13 +431,9 @@ def generate_self_review(
     return review, proposal
 
 
-# --- approve / reject seam (MVP-005 §14/§15/§21) -------------------------------
-
-
 def approve_or_reject_proposal(proposals: ProposalStore, proposal_id: str, status: str) -> AdjustmentProposal:
-    """The only allowed status transition. APPLIED is deliberately never a
-    valid target here, approval records human intent, it does not execute
-    anything; a future executor system would need its own seam."""
+    """Move a proposal to APPROVED or REJECTED. Approval records human intent
+    and executes nothing, so APPLIED is never a valid target (MVP-005 §14/§15/§21)."""
     status = str(status).upper()
     if status not in _ALLOWED_PROPOSAL_TRANSITIONS:
         raise ValueError(

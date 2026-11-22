@@ -1,27 +1,14 @@
-"""Personal Universe: the top-level cognitive container (LIVING-001 §1/§2).
+"""Personal Universe, the top-level cognitive container (LIVING-001 §1/§2).
 
-A Personal Universe is the container a workspace's knowledge lives in.
-A region is a Domain candidate. Membership is a Domain placement. This
-container does not keep a second region list.
+A region is a Domain candidate and membership is a Domain placement, so this
+container keeps no region list of its own.
 
-OWNERSHIP
----------
-Sai is not multi-tenant and this task does not make it so. But the identity
-triple has to exist now, because retrofitting ownership onto stored objects
-later is the destructive rewrite this module is here to avoid.
-
-    owner_id      who the knowledge belongs to      local-user
-    workspace_id  which workspace produced it       workspace.local-default
-    universe_id   which universe it lives in        universe.personal-default
-
-`workspace_id` is NOT re-invented here. It is the same DEFAULT_WORKSPACE_ID
-that PersonalContext, Memory and Proposals already stamp, so one workspace
-means one thing everywhere.
-
-`universe_id` is DERIVED from the workspace rather than stored alongside it
-(`universe_id_for_workspace`). Every object already on disk therefore has a
-correct universe the moment it is read, with no migration, no backfill and
-no default-to-someone-else's-universe hazard.
+Sai is single-tenant, but every stored object carries owner_id, workspace_id
+and universe_id now, because adding ownership to stored objects later would
+mean rewriting them. `workspace_id` is the DEFAULT_WORKSPACE_ID that
+PersonalContext, Memory and Proposals already stamp. `universe_id` is derived
+from the workspace, so an object already on disk gets its universe on read
+with no migration.
 """
 
 from __future__ import annotations
@@ -46,15 +33,10 @@ class UniverseError(ValueError):
 
 
 def universe_id_for_workspace(workspace_id: str) -> str:
-    """Deterministic workspace → universe mapping.
+    """Map a workspace id to its universe id.
 
-    Derivation rather than storage is what keeps LIVING-001 non-destructive:
-    a MemoryRecord written months ago resolves to the right universe on read,
-    so no existing row has to be rewritten to gain one.
-
-    The default workspace keeps the readable `universe.personal-default`
-    rather than `universe.local-default`, because that is the name the
-    product uses for it.
+    The default workspace maps to `universe.personal-default`, the name the
+    product uses, not `universe.local-default`.
     """
     raw = str(workspace_id or "").strip()
     if not raw:
@@ -69,11 +51,9 @@ def universe_id_for_workspace(workspace_id: str) -> str:
 
 
 class UniverseRef(BaseModel):
-    """The ownership triple, carried as ONE object.
+    """The owner, workspace and universe ids as one value.
 
-    Passing three loose strings is how a call site ends up validating two of
-    them and forgetting the third. Every cognitive write takes this instead,
-    and `matches()` is the only comparison anything should use.
+    Every cognitive write takes this, and refs are compared with `matches()`.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -110,10 +90,10 @@ class UniverseRef(BaseModel):
         )
 
     def consistent(self) -> bool:
-        """Does universe_id agree with the workspace it claims to come from?
+        """True when universe_id is the one derived from workspace_id.
 
-        A ref that fails this was assembled by hand from mismatched parts.
-        The shape a cross-workspace write attempt actually takes.
+        A ref that fails was built by hand from mismatched parts, which is
+        what a cross-workspace write looks like.
         """
         try:
             return self.universe_id == universe_id_for_workspace(self.workspace_id)
@@ -124,9 +104,8 @@ class UniverseRef(BaseModel):
 class PersonalUniverse(BaseModel):
     """A workspace's knowledge universe.
 
-    Resolved, not stored: `PersonalUniverse.resolve(ref)` returns the same
-    universe for the same workspace every time, so nothing has to be created
-    before knowledge can be written.
+    Nothing stores it: `resolve(ref)` derives it from the ref, so no universe
+    has to be created before knowledge is written.
     """
 
     model_config = ConfigDict(extra="forbid")

@@ -1,5 +1,3 @@
-"""World State schema: formal interface between Perception and Router."""
-
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -51,7 +49,6 @@ class WorldState(BaseModel):
 
 
 def infer_interruptibility(active_app: str, universe: str) -> Interruptibility:
-    """Heuristic interruptibility for v0.1."""
     app = (active_app or "").lower()
     if universe == "lol" or "league" in app:
         return Interruptibility.DEEP_FOCUS

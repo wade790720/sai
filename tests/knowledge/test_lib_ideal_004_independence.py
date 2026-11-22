@@ -37,7 +37,7 @@ def test_two_versions_of_one_document_are_one_source(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
-    assert v1["independence_key"] == v2["independence_key"] == _sid(v1)  # the document root
+    assert v1["independence_key"] == v2["independence_key"] == _sid(v1)
     assert _key(library, v1) == _key(library, v2) == library.document_root(_sid(v2))
 
 
@@ -72,7 +72,7 @@ def test_a_revision_of_an_old_folder_keyed_row_takes_the_root(tmp_path: Path):
     """An old state file is not rewritten; the next version still gets the document root."""
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
-    for path in (tmp_path / "c" / "state").glob("*.json"):  # make the fixture look like an old import
+    for path in (tmp_path / "c" / "state").glob("*.json"):
         state = json.loads(path.read_text(encoding="utf-8"))
         for item in state["items"]:
             item["independence_key"] = "collection:old:d"
@@ -106,7 +106,6 @@ def _formation():
 
 
 def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
-    # Source growth only records candidates; a conversation turn naming the label counts its sources.
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
@@ -121,8 +120,6 @@ def test_domain_formation_needs_two_documents_not_two_versions(tmp_path: Path):
     assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed
     assert len(domains.list_active(workspace_id=WS)) == 1
 
-
-# -- rows stored before LIB-IDEAL-004 (read at read time, never rewritten) ----------------------
 
 OLD = "collection:col_old:Course"
 A1, A2, B1 = "source.ingest.a1", "source.ingest.a2", "source.ingest.b1"
@@ -145,8 +142,8 @@ def test_domain_formation_old_signal_folder_key_plus_new_version_counts_once():
 
 def test_a_folder_key_shared_by_two_documents_stays_its_own_source():
     resolver = KeyResolver([_src(A1, independence_key=OLD), _src(B1, independence_key=OLD)])
-    assert resolver.keys([OLD, A1]) == [OLD, A1]  # unresolved: one source, never merged with A or B
-    assert resolver.key(OLD, source_id=B1) == B1  # the row's own source resolves it
+    assert resolver.keys([OLD, A1]) == [OLD, A1]
+    assert resolver.key(OLD, source_id=B1) == B1
 
 
 def test_candidate_evidence_count_reads_an_old_folder_ref_as_its_document():
@@ -210,26 +207,26 @@ def test_domain_groups_are_served_resolved_and_stored_raw():
     G1 = "source.ingest.g1"
     sources = [_src(A1, independence_key=OLD), _src(A2, independence_key=A1, lineage=A1), _src(G1)]
     formation, domains, outcome = _formation()
-    formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old-a")  # no resolver: as before the change
+    formation.evaluate_source_growth(outcome, source_ref=OLD, run_id="old-a")
     formation.evaluate_source_growth(outcome, source_ref=G1, run_id="old-g")
-    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed  # stores raw OLD + G1
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed
     formation.key_resolver = lambda: KeyResolver(sources)
     formation.evaluate_source_growth(outcome, source_ref=source_independence_key(sources[1].metadata, A2), run_id="new")
-    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed  # reinforces with resolved A1
+    assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "季報"}])).formed
     [domain] = domains.list_active(workspace_id=WS)
-    assert len(domain.independence_groups) == 3  # the stored row is not rewritten
+    assert len(domain.independence_groups) == 3
     assert domain.to_safe_dict(KeyResolver(sources))["independence_groups"] == [A1, G1]
-    assert len(domain.to_safe_dict()["independence_groups"]) == 3  # persistence writes the raw row
+    assert len(domain.to_safe_dict()["independence_groups"]) == 3
 
 
 def test_resolver_edges():
     assert KeyResolver().keys([OLD, OLD, "", None]) == [OLD]
-    assert KeyResolver([], find=lambda sid: None).key(OLD, source_id=A1) == OLD  # a deleted source
+    assert KeyResolver([], find=lambda sid: None).key(OLD, source_id=A1) == OLD
     bad = KeyResolver([_src(A1, independence_key=OLD), SimpleNamespace(id="", metadata={}),
                        SimpleNamespace(id="x", metadata=None)])
     assert bad.key(OLD) == A1
     assert KeyResolver([_src(f"source.ingest.n{i}", independence_key=OLD) for i in range(50)]).key(OLD) == OLD
-    assert KeyResolver([_src(A2, lineage=A1)]).key(A2) == A1  # a known source id is its document
+    assert KeyResolver([_src(A2, lineage=A1)]).key(A2) == A1
     assert KeyResolver().key("youtube:abc") == "youtube:abc"
 
 

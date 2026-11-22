@@ -52,9 +52,6 @@ def _lines(store: ClaimStore) -> list[str]:
     return store.file.read_text(encoding="utf-8").splitlines() if store.file.exists() else []
 
 
-# -- regions, derived when read (SAI-383) -------------------------------------------------------------------
-
-
 def test_a_claim_is_in_the_primary_regions_of_its_evidence_sources(tmp_path):
     store = _store(tmp_path)
     one = store.propose("導入後成本降低", [_ref("s1", "成本降低")], [OK])
@@ -62,8 +59,8 @@ def test_a_claim_is_in_the_primary_regions_of_its_evidence_sources(tmp_path):
     both = store.propose("導入後成本降低", [_ref("s2", "成本降低")], [OK])
     assert both.id == one.id and both.region_ids == ["dom_a", "dom_b"]
     assert [c.id for c in store.list(region_id="dom_a")] == [one.id] == [c.id for c in store.list(region_id="dom_b")]
-    assert len(store.list(scope="library")) == 1  # listed in both regions, one claim
-    assert all(not json.loads(line)["claim_topics"] for line in _lines(store))  # no classification is written
+    assert len(store.list(scope="library")) == 1
+    assert all(not json.loads(line)["claim_topics"] for line in _lines(store))
 
 
 def test_a_source_without_a_region_puts_the_claim_in_unplaced(tmp_path):
@@ -107,9 +104,6 @@ def test_old_topic_links_still_load_and_are_ignored(tmp_path):
     assert store.get(claim.id)[0].region_ids == ["dom_a"]
 
 
-# -- states ----------------------------------------------------------------------------------------------------
-
-
 def _candidate(store: ClaimStore, text: str = "成本降低 30%") -> claims_mod.Claim:
     return store.propose(text, [_ref("s1", text)], [OK])
 
@@ -120,7 +114,7 @@ def test_every_allowed_transition(tmp_path):
     c = store.act(c.id, "confirm", c.version)
     assert (c.status, c.version) == ("confirmed", 2)
     same = store.act(c.id, "confirm", c.version)
-    assert same.version == 2 and len(_lines(store)) == 2  # confirmed and not disputed: nothing written
+    assert same.version == 2 and len(_lines(store)) == 2
     c = store.act(c.id, "retire", c.version)
     assert c.status == "retired"
     c = store.act(c.id, "restore", c.version)
@@ -186,7 +180,7 @@ def test_correcting_a_rejected_claim_with_the_same_text_brings_it_back_and_evide
     c = _candidate(store, "會降低成本")
     c = store.act(c.id, "reject", c.version)
     c = store.act(c.id, "correct", c.version, text="會降低成本")
-    assert c.status == "confirmed" and c.quote_only_count == 1  # the old evidence still counts: same wording
+    assert c.status == "confirmed" and c.quote_only_count == 1
     again = store.propose("會降低成本", [_ref("s2", "會降低成本")], [OK])
     assert again is not None and again.id == c.id and again.quote_only_count == 2
 
@@ -208,7 +202,7 @@ def test_a_stale_version_is_refused_and_a_resend_of_the_same_action_writes_nothi
     with pytest.raises(ClaimError) as exc:
         store.act(c.id, "reject", 1)
     assert exc.value.code == "stale_version" and _lines(store) == before
-    assert store.act(c.id, "confirm", 1).version == 2 and _lines(store) == before  # same op id: replayed
+    assert store.act(c.id, "confirm", 1).version == 2 and _lines(store) == before
 
 
 def test_correct_cannot_create_a_twin_of_another_live_claim(tmp_path):
@@ -221,9 +215,6 @@ def test_correct_cannot_create_a_twin_of_another_live_claim(tmp_path):
     assert exc.value.code == "duplicate_of" and exc.value.extra["duplicate_of"] == a.id and _lines(store) == before
 
 
-# -- evidence, labels and counts -----------------------------------------------------------------------------------
-
-
 def test_quote_only_until_a_model_says_entailed(tmp_path):
     store = _store(tmp_path)
     c = _candidate(store)
@@ -234,7 +225,7 @@ def test_quote_only_until_a_model_says_entailed(tmp_path):
 
 def test_a_firm_local_contradiction_beats_a_model_entailed_and_counts_as_counter(tmp_path):
     store = _store(tmp_path)
-    c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%")], [OK])  # the quote flips the direction
+    c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%")], [OK])
     assert c.support[0].support_label == "CONTRADICTED" and c.counter_count == 1 and c.support_count == 0
     c = store.set_support(c.support[0].id, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
     assert c.support[0].support_label == "CONTRADICTED" and c.support_count == 0 and c.counter_count == 1
@@ -281,7 +272,7 @@ def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_p
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/4")
         pattern = support._NOT_NEGATION.pattern
-        old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))  # before A-not-A
+        old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))
         c = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])
         assert c.counter_count == 1 and c.support[0].support_label == "CONTRADICTED"
     before = store.file.read_text(encoding="utf-8")
@@ -294,7 +285,6 @@ A_NOT_A = "Sai 能不能提升協助的價值"
 
 
 def _old_negation(mp):
-    """The negation rule before A-not-A questions: 能不能 still reads as a negation, so the guard_key differs."""
     pattern = support._NOT_NEGATION.pattern
     mp.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))
 
@@ -305,7 +295,7 @@ def test_a_wording_stored_under_an_older_negation_rule_still_matches_its_claim(t
         _old_negation(old)
         a = store.propose(A_NOT_A, [_ref("s1", "q1", context="q1")], [OK])
         old_key = claim_keys(A_NOT_A)[2]
-    assert claim_keys(A_NOT_A)[2] != old_key  # the rule change does move the stored key
+    assert claim_keys(A_NOT_A)[2] != old_key
     before = store.file.read_text(encoding="utf-8")
     assert store.live_match_id(A_NOT_A) == a.id
     assert store.file.read_text(encoding="utf-8") == before
@@ -374,7 +364,7 @@ def test_a_material_correction_resets_the_counts_and_keeps_the_old_evidence(tmp_
     c = store.act(c.id, "correct", c.version, text="成本降低 20%")
     assert (c.support_count, c.quote_only_count, c.mismatch_count, c.counter_count) == (0, 0, 0, 0)
     assert len(c.support) == 1 and len(c.counter) == 1 and not c.support[0].current
-    again = store.propose("成本降低 20%", [_ref("s1", "成本降低 30%")], [OK])  # same quote, new wording: new evidence
+    again = store.propose("成本降低 20%", [_ref("s1", "成本降低 30%")], [OK])
     assert again.id == c.id and len(again.support) == 2 and again.support[-1].current
 
 
@@ -387,16 +377,13 @@ def test_disputed_is_derived_from_op_order_and_survives_archive(tmp_path):
     c = store.act(c.id, "confirm", c.version)
     assert c.review == "none" and store.get(c.id)[1][-1].event == "reviewed"
     c = store.set_support(c.counter[0].id, "CONTRADICTED", "prov/model", support.SUPPORT_VERSION)
-    assert c.review == "none"  # the same counter, checked again
+    assert c.review == "none"
     c = store.add_evidence(c.id, "counter", _ref("s3", "成本沒有降低", "other", origin="contradiction"), OK)
     assert c.review == "disputed"
     c = store.act(c.id, "archive", c.version)
     c = store.act(c.id, "restore", c.version)
     assert c.review == "disputed"
     assert [x.id for x in store.list(scope="library", review="disputed")] == [c.id]
-
-
-# -- equivalence ----------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("a, b", [
@@ -418,7 +405,7 @@ def test_a_guard_that_raises_keys_the_claim_by_its_exact_text(tmp_path, monkeypa
         def finditer(self, text):
             raise ValueError("boom")
 
-    monkeypatch.setattr(support, "_TIME_WORDS", Broken())  # only the guard reads it; local checks still run
+    monkeypatch.setattr(support, "_TIME_WORDS", Broken())
     text_key, guard, key = claim_keys("成本降低 30%")
     assert guard.ok is False and key.startswith("raw:")
     assert claim_keys("成本降低 30%")[2] == key
@@ -428,9 +415,6 @@ def test_a_guard_that_raises_keys_the_claim_by_its_exact_text(tmp_path, monkeypa
     assert _candidate(store).id == c.id and len(_lines(store)) == 1
     store.act(c.id, "reject", 1)
     assert store.propose("成本降低 30%", [_ref("s2", "x")], [OK]) is None
-
-
-# -- write integrity ------------------------------------------------------------------------------------------------
 
 
 def test_a_torn_last_line_is_skipped_and_the_next_write_is_clean(tmp_path):
@@ -459,7 +443,7 @@ def test_a_write_that_landed_but_raised_is_not_written_twice(tmp_path, monkeypat
     monkeypatch.setattr(claims_mod, "append_jsonl_line", real)
     again = store.act(c.id, "confirm", 1)
     assert again.version == 2 and len(_lines(store)) == 2
-    nxt = store.act(c.id, "reject", 2)  # the next version is read from the file, not from a cache
+    nxt = store.act(c.id, "reject", 2)
     assert nxt.version == 3 and store.verify()["ok"]
     monkeypatch.setattr(claims_mod, "append_jsonl_line", landed_then_raised)
     with pytest.raises(OSError):
@@ -508,9 +492,6 @@ def test_claims_check_reports_each_file_state(tmp_path, monkeypatch, capsys):
     assert report["claims"] == 1 and c.id
 
 
-# -- Personal Context read as claims -----------------------------------------------------------------------------
-
-
 def _pc(tmp_path):
     from sai.runtime.personal_context import PersonalContextStore
 
@@ -543,7 +524,7 @@ def test_personal_context_corrections_keep_the_root_id_and_count_versions(tmp_pa
     c = personal_context_act(store, WS, c.id, "correct", 2, "想學法文")
     assert c.id == root.id and c.version == 3 and c.text == "想學法文" and c.status == "confirmed"
     assert [i.title for i in store.list_all(workspace_id=WS) if i.status == "active"] == ["想學法文"]
-    assert [x.id for x in personal_context_claims(store, WS)] == [root.id]  # superseded items are history
+    assert [x.id for x in personal_context_claims(store, WS)] == [root.id]
     with pytest.raises(ClaimError) as exc:
         personal_context_act(store, WS, root.id, "confirm", 1)
     assert exc.value.code == "stale_version"
@@ -583,10 +564,7 @@ def test_a_rejected_personal_context_item_can_be_corrected_once_and_not_archived
     assert len(heads) == 1 and heads[0].lifecycle == "CONFIRMED" and heads[0].status == "active"
     claim = personal_context_get(store, WS, root.id)
     assert claim.status == "confirmed" and claim.version == 2
-    assert store.get(root.id).lifecycle == "REJECTED"  # the old row is not rewritten
-
-
-# -- fix round: counter quote check, set_support recheck, links -------------------------------------------------
+    assert store.get(root.id).lifecycle == "REJECTED"
 
 
 def test_counter_quote_check_locates_the_quote_and_skips_the_figure_match(tmp_path):
@@ -611,7 +589,7 @@ def test_set_support_reruns_local_checks_from_an_older_support_version(tmp_path,
     store = _store(tmp_path)
     with monkeypatch.context() as patch:
         patch.setattr(support, "SUPPORT_VERSION", "support/0")
-        patch.setattr(support, "local_checks", lambda *_a, **_k: [])  # the old version found nothing
+        patch.setattr(support, "local_checks", lambda *_a, **_k: [])
         c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%", context="導入後成本增加 30%。")], [OK])
     ev = c.support[0].id
     c = store.set_support(ev, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
@@ -625,9 +603,6 @@ def test_get_returns_the_versions_and_integrity_of_the_same_read(tmp_path):
     c = _candidate(store)
     claim, versions, integrity = store.get(c.id)
     assert claim.id == c.id and len(versions) == 1 and integrity == {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
-
-
-# -- fix round: the §5 table for Personal Context ----------------------------------------------------------------
 
 
 def _pc_item(store, status: str):

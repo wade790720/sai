@@ -1,9 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * Region names on the star map keep one screen size at every zoom, so with many regions they collide.
- * No two shown names may overlap; a hidden name stays whole and its region still opens on click.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { YouClaim } from '../../sai-home/self/claims'
@@ -102,7 +97,6 @@ function overlaps() {
   const shown = all.filter((x) => x.shown)
   const names = shown.flatMap((a, i) =>
     shown.slice(i + 1).filter((c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b).map((c) => `${a.name} × ${c.name}`))
-  // Another region's circle can paint over a name, so a shown name stays off every other circle too.
   // The selected region always shows its name; the others yield to it.
   const covered = shown.filter((a) => !a.g.matches('.foc')).flatMap((a) =>
     all.filter((c) => c.g !== a.g && Math.hypot(c.body.x - Math.max(a.l, Math.min(c.body.x, a.r)), c.body.y - Math.max(a.t, Math.min(c.body.y, a.b))) < c.body.r)
@@ -158,7 +152,6 @@ describe('星圖區域名稱', () => {
   })
 
   it('sorts the names again when a region is renamed', async () => {
-    // With 15 regions a shown name, renamed very long, must not create overlaps after re-declutter.
     await start(15)
     const long = '很長的區域名稱'.repeat(6)
     const all = regions()

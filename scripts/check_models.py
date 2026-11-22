@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Developer smoke check for Sai model providers (RUNTIME-001 / RUNTIME-001V).
 
-Never prints API keys. Providers are checkable independently.
-
 Usage:
   python scripts/check_models.py
   python scripts/check_models.py --provider anthropic --live
@@ -177,7 +175,6 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("\n(No credentials are printed.)")
 
-    # Exit nonzero only when --live and a configured provider failed smoke
     if args.live:
         for name, info in report["providers"].items():
             if info.get("configured") and not info.get("smoke_ok"):

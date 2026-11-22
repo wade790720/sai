@@ -1,4 +1,3 @@
-// Runtime address rules (pure, no chrome.*). Default: a loopback Sai over http. A hosted Sai is https only.
 import { t } from './i18n.js';
 export const DEFAULT_RUNTIME = 'http://127.0.0.1:8787';
 const LOOPBACK = new Set(['127.0.0.1', 'localhost']);

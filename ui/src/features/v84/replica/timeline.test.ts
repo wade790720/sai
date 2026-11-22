@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The sidebar timeline shows the change log, and the demo timeline is gone.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ChangeRow } from '../../../lib/runtimeApi'

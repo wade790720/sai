@@ -24,7 +24,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai import docs_source as ds  # noqa: E402
+from sai import docs_source as ds
 
 SOURCE = ROOT / "docs" / "source"
 NOTE = "DOCS-CONTEXT-BUDGET-001 (ADR-093)"

@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 UI = REPO / "ui"
 HOME = UI / "src" / "features" / "home"
 ATT = HOME / "attachments"
-# RESEARCH-UI-V4-001: sticky chat composer moved; attachment paste/gating live there.
+# RESEARCH-UI-V4-001: attachment paste and send gating live in the sticky chat composer.
 CHAT_COMPOSER = UI / "src" / "features" / "sai-home" / "chat" / "ChatComposer.tsx"
 
 
@@ -60,15 +60,12 @@ def test_dynamic_keys_cover_every_code():
     model = _src(ATT / "model.ts")
     for family in ("text", "pdf", "image"):
         assert family in a["kind"]
-    # frontend admission codes
     for code in re.findall(r"reject\('([a-z_]+)'\)", model) + ["too_large_text", "too_large_pdf", "too_large_image"]:
         assert code in a["error"], code
-    # every backend attachment error code
     backend = set()
     for py in (REPO / "sai" / "attachments").glob("*.py"):
         backend |= set(re.findall(r'AttachmentError\(\d+, "([a-z_]+)"', _src(py)))
     assert backend and backend <= set(a["error"]), sorted(backend - set(a["error"]))
-    # every read failure reason, incl. the two 003D consent codes
     assert {"VISION_CONSENT_REQUIRED", "VISION_ROUTE_CHANGED"} <= set(REASONS)
     assert set(REASONS) <= set(a["reason"]), sorted(set(REASONS) - set(a["reason"]))
 
@@ -82,8 +79,7 @@ def test_files_never_become_base64_or_persisted_bytes():
     code = "\n".join(_src(f) for f in ATT.glob("*.ts*")) + _src(CHAT_COMPOSER)
     for banned in ("readAsDataURL", "btoa(", "FileReader", "data:image"):
         assert banned not in code, banned
-    # the only thing kept in localStorage is the per-route approval
-    # M7: the key may be wrapped by modeKey() so sandbox and real consent never mix.
+    # M7: modeKey() may wrap the key, so sandbox and real consent never mix.
     assert re.findall(r"localStorage\.setItem\((?:modeKey\()?(\w+)", code) == ["CONSENT_KEY"]
 
 
@@ -97,7 +93,6 @@ def test_thumbnails_come_only_from_the_server_preview():
 def test_paste_takes_files_only():
     comp = _src(CHAT_COMPOSER)
     body = comp[comp.index("const onPaste"):comp.index("const dropHandlers")]
-    # text paste falls through: preventDefault only after the no-files return
     assert body.index("if (!att || disabled || !files.length) return") < body.index("e.preventDefault()")
 
 
@@ -106,7 +101,6 @@ def test_send_gating_and_double_submit_guard():
     assert "!att?.busy" in comp and "att?.ids.length" in comp
     home = _src(HOME / "useConversation.ts")  # V4-M1: logic moved into the hook
     assert "inFlight.current) return" in home and "inFlight.current = false" in home
-    # ambiguous failures reconcile; they never call runtimeChat again by themselves
     catch = home[home.index("} catch (err) {"):home.index("inFlight.current = false")]
     assert "runtimeChat" not in catch and "reconcileRef.current()" in catch
 
@@ -116,7 +110,7 @@ def test_remove_deletes_only_unsent_uploads():
     body = hook[hook.index("const remove = useCallback"):hook.index("const reattach")]
     assert "chip.receipt?.state === 'UPLOADED'" in body
     assert "if (fresh.state === 'UPLOADED') await runtimeDeleteAttachment" in body
-    assert "err instanceof RuntimeHttpError) break" in body  # HTTP answer = settled; only drops retry
+    assert "err instanceof RuntimeHttpError) break" in body
 
 
 def test_unknown_citation_markers_are_plain_text_and_links_are_http_only():
@@ -124,7 +118,6 @@ def test_unknown_citation_markers_are_plain_text_and_links_are_http_only():
     assert "citation ? <CitationMark" in md
     cite = _src(HOME / "CitationMark.tsx")
     assert "/^(https?:)/i.test(url)" in cite
-    # dialog a11y: focus in, Esc returns focus to the mark, Tab contained
     assert "panelRef.current?.focus()" in cite and "close(true)" in cite and "e.key !== 'Tab'" in cite
 
 
@@ -143,7 +136,7 @@ def test_state_machine_checks_pass():
 
 
 def test_reattach_hides_only_when_the_runtime_says_gone():
-    # a dropped connection is not expiry: the action stays (found in the 003D browser smoke)
+    # 003D browser smoke: a dropped connection is not expiry, so the reattach action stays.
     assert "=== 'gone') setGone" in _src(ATT / "MessageAttachments.tsx")
     hook = _src(ATT / "useAttachments.tsx")
     body = hook[hook.index("const reattach = useCallback"):hook.index("const markSent")]

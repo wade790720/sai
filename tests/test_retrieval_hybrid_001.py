@@ -29,13 +29,11 @@ SOURCES = {
     "source.shoes": ("Shoe rotation", "Replace running shoes every 600 to 800 km."),
     "source.nap": ("午睡長度", "午睡最好不要超過 20 分鐘。"),
 }
-#: MOCK meaning: words that share a number mean the same thing.
 MEANING = {"compost": 0, "composting": 0, "堆肥": 0, "pile": 0, "shoes": 1, "跑鞋": 1, "nap": 2, "午睡": 2}
 ZH_COMPOST = "熱堆肥多久翻一次？"
 
 
 class MockEmbedding(EmbeddingProvider):
-    """MOCK. One dimension per meaning in MEANING; records every text it is given."""
 
     name, embedding_model, rerank_model, dim, host = "mock", "mock-embed", "mock-rerank", 4, "local"
 
@@ -77,8 +75,6 @@ def _sources(items) -> list[str]:
     return [i.source_id for i in items]
 
 
-# ------------------------------------------------------------------ retrieval
-
 def test_a_question_in_another_language_finds_the_source_by_meaning(tmp_path: Path) -> None:
     hybrid = _hybrid(tmp_path)
     assert hybrid.lexical.retrieve(request_text=ZH_COMPOST, workspace_id=WS) == []
@@ -103,7 +99,6 @@ def test_without_permission_the_answer_is_the_lexical_one_and_nothing_is_sent(tm
     embedder = MockEmbedding()
     hybrid = _hybrid(tmp_path, embedder=embedder, permit=lambda tokens: reason)
     touched = []
-    # No grant is the usual state: such a turn must not open the index or hash the library.
     monkeypatch.setattr(hybrid, "index", lambda workspace_id: touched.append("index"))
     monkeypatch.setattr(hybrid, "_items", lambda candidates: touched.append("hash"))
     for question in (ZH_COMPOST, "running shoes"):
@@ -215,7 +210,7 @@ def test_after_a_provider_error_the_next_turns_do_not_wait_on_it(tmp_path: Path,
     assert _sources(found) == ["source.shoes"] and found.trace == {"mode": "lexical", "reason": "provider_resting"}
     assert len(embedder.sent) == tried
     embedder.fail = False
-    monkeypatch.setattr(hybrid, "_resting_until", 0.0)  # the rest is over
+    monkeypatch.setattr(hybrid, "_resting_until", 0.0)
     assert hybrid.retrieve(request_text="running shoes", workspace_id=WS).trace["mode"] == "hybrid"
 
 
@@ -236,17 +231,16 @@ def test_every_charge_is_made_before_the_text_goes_out(tmp_path: Path) -> None:
 
     _hybrid(tmp_path, embedder=embedder, permit=permit).retrieve(request_text=ZH_COMPOST, workspace_id=WS)
     passages = sum(len(t) for t in embedder.sent[:3])
-    # a check that charges nothing, the index build, the question, then the question with the passages to rank
     assert charged == [(0, 0), (passages, 0), (len(ZH_COMPOST), 3), (len(ZH_COMPOST) + passages, 4)]
 
 
 def test_the_trace_says_how_much_of_the_library_is_not_indexed_yet(tmp_path: Path, monkeypatch) -> None:
     from sai.runtime import hybrid_retriever
 
-    monkeypatch.setattr(hybrid_retriever, "TURN_SYNC_ROWS", 1)  # a turn embeds only so many new passages
+    monkeypatch.setattr(hybrid_retriever, "TURN_SYNC_ROWS", 1)
     hybrid = _hybrid(tmp_path)
     assert hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS).trace["pending"] == 2
-    with hybrid._build_lock:  # a build is running: the turn does not sync, and says what is missing
+    with hybrid._build_lock:
         assert hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS).trace["pending"] == 2
     monkeypatch.setattr(hybrid_retriever, "TURN_SYNC_ROWS", 20)
     assert hybrid.retrieve(request_text=ZH_COMPOST, workspace_id=WS).trace["pending"] == 0
@@ -260,8 +254,6 @@ def test_the_index_is_built_once_and_follows_the_library(tmp_path: Path) -> None
     assert hybrid.build(WS)["embedded"] == 0
     assert len(embedder.sent) == 3
 
-
-# ------------------------------------------------------------------ grant and runtime
 
 def _core(tmp_path: Path, embedder: MockEmbedding) -> SaiCore:
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
@@ -280,13 +272,12 @@ def _grant(core: SaiCore, **options) -> dict:
 
 def _retrieval_of(core: SaiCore, question: str) -> tuple[dict, list[str]]:
     response = core.handle(SaiRequest(input=question))
-    assert response.text  # the turn answers (the MOCK chat provider marks it degraded)
+    assert response.text
     summary = core.run_summary(response.run_id)
     return summary["retrieval"], summary["knowledge_sources_used"]
 
 
 def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_path: Path, monkeypatch) -> None:
-    # An engine the config does not have: SaiCore finds no embedding provider.
     monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", "nowhere")
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store, workspace_id=WS)
@@ -300,7 +291,6 @@ def test_with_no_embedding_provider_a_turn_is_lexical_and_makes_no_index(tmp_pat
 
 
 def test_a_domain_report_reads_the_library_by_words_and_sends_no_text(tmp_path: Path) -> None:
-    # A report's consent names its own providers, not the retrieval host.
     embedder = MockEmbedding()
     core = _core(tmp_path, embedder)
     _grant(core)
@@ -409,7 +399,7 @@ def test_using_a_grant_adds_no_row_and_does_not_read_the_grant_file_again(tmp_pa
     reads = []
     real = library_jobs.read_jsonl_safe
     monkeypatch.setattr(library_jobs, "read_jsonl_safe", lambda path: reads.append(path) or real(path))
-    assert jobs.retrieval_permit(0) is None  # a check: it is not a use
+    assert jobs.retrieval_permit(0) is None
     for _ in range(50):
         assert jobs.retrieval_permit(10) is None
     assert jobs.grants_file.read_text(encoding="utf-8").count("\n") == rows
@@ -428,7 +418,6 @@ def test_the_use_of_a_grant_survives_a_restart(tmp_path: Path) -> None:
 
 
 def test_a_grant_row_written_before_the_use_file_keeps_its_use(tmp_path: Path) -> None:
-    # Version 1 rows carried used_calls and used_tokens_est themselves, one row per call.
     core = _core(tmp_path, MockEmbedding())
     jobs = core.library_jobs
     grant = _grant(core, max_tokens=100)
@@ -469,7 +458,7 @@ def test_the_preview_says_why_a_given_consent_no_longer_works(tmp_path: Path, mo
     preview = jobs.retrieval_preview()
     assert preview["grant"] is None and preview["problem"] == "grant_expired"
     jobs.revoke(grant["id"])
-    assert jobs.retrieval_preview()["problem"] is None  # a revoke is the person's own choice, not a problem
+    assert jobs.retrieval_preview()["problem"] is None
 
 
 @pytest.mark.parametrize("options", [{}, {"ttl_hours": 10_000}])
@@ -521,8 +510,6 @@ def test_the_grant_is_made_and_revoked_through_the_owner_routes(tmp_path: Path, 
         httpd.shutdown()
         httpd.server_close()
 
-
-# ------------------------------------------------------------------ provider adapter
 
 class _Client:
     def __init__(self, replies: dict, seen: list) -> None:
@@ -584,10 +571,10 @@ def test_the_configured_engine_is_sais_own_server_at_its_base_url(monkeypatch) -
 
 
 @pytest.mark.parametrize("router", [
-    _Router({k: v for k, v in RETRIEVAL.items() if k != "base_url"}),  # no server: a chat provider is never used
-    _Router({}),  # not configured
-    _Router({**RETRIEVAL, "rerank_path": "https://elsewhere.test/reranks"}),  # the reranker on another host
-    _Router({**RETRIEVAL, "rerank_path": "http://example.test/reranks"}),  # or without TLS
+    _Router({k: v for k, v in RETRIEVAL.items() if k != "base_url"}),
+    _Router({}),
+    _Router({**RETRIEVAL, "rerank_path": "https://elsewhere.test/reranks"}),
+    _Router({**RETRIEVAL, "rerank_path": "http://example.test/reranks"}),
 ])
 def test_no_provider_without_a_server_or_with_a_reranker_somewhere_else(router, monkeypatch) -> None:
     monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL", raising=False)

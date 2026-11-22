@@ -59,7 +59,6 @@ def _build_core(dirs: dict, *, workspace_id: str = DEFAULT_WORKSPACE_ID) -> SaiC
     )
 
 
-# 1/2/3. thread + messages persist, in order.
 def test_thread_and_messages_persist_in_order(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -75,7 +74,6 @@ def test_thread_and_messages_persist_in_order(tmp_path: Path):
     assert detail["messages"][2]["content"] == "second"
 
 
-# 4. assistant message links a run_id that resolves to provenance.
 def test_assistant_message_links_run_id(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -90,7 +88,6 @@ def test_assistant_message_links_run_id(tmp_path: Path):
     assert summary["history_integrity"]["status"] == "COMPLETE"
 
 
-# 5. workspace isolation.
 def test_workspace_isolation(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core_a = _build_core(dirs, workspace_id="workspace.A")
@@ -104,7 +101,6 @@ def test_workspace_isolation(tmp_path: Path):
         core_b.chat(SaiRequest(input="sneak in"), thread_id=thread_a["id"])
 
 
-# 6/7. reopening rebuilds a bounded session; visible transcript may exceed it.
 def test_reopen_rebuilds_bounded_session(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -113,20 +109,18 @@ def test_reopen_rebuilds_bounded_session(tmp_path: Path):
         core.chat(SaiRequest(input=f"turn {i}"), thread_id=thread["id"])
 
     visible = core.get_thread(thread["id"])["message_count"]
-    assert visible == 18  # 9 exchanges
+    assert visible == 18
 
     reloaded = _build_core(dirs)
     assert reloaded.session.turn_count() == 0
     reloaded.open_thread(thread["id"])
 
-    # Visible history is long; active model context stays bounded.
     assert reloaded.get_thread(thread["id"])["message_count"] == visible
     assert reloaded.session.turn_count() <= reloaded.session.max_turns
     assert reloaded.session.turn_count() > 0
     assert visible > reloaded.session.turn_count()
 
 
-# 8. a new conversation does not delete long-term memory.
 def test_new_conversation_keeps_long_term_memory(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -146,7 +140,6 @@ def test_new_conversation_keeps_long_term_memory(tmp_path: Path):
     assert len(core.personal_context.list_active(workspace_id=core.workspace_id)) == before_context
 
 
-# 9/10. restart preserves transcript and provenance reachability.
 def test_restart_preserves_transcript_and_provenance(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -160,11 +153,9 @@ def test_restart_preserves_transcript_and_provenance(tmp_path: Path):
     assert len(run_ids) == 2
     for run_id in run_ids:
         assert reloaded.run_summary(run_id)["run_id"] == run_id
-    # The session itself is deliberately not restored.
     assert reloaded.session.turn_count() == 0
 
 
-# 11. incomplete run history stays visible as a warning signal.
 def test_incomplete_history_surfaces_in_provenance(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -172,7 +163,6 @@ def test_incomplete_history_surfaces_in_provenance(tmp_path: Path):
     detail = core.get_thread(thread["id"])
     run_id = [m["run_id"] for m in detail["messages"] if m["run_id"]][0]
 
-    # Drop one event line so the run's history is genuinely incomplete.
     jsonl = next(dirs["events"].glob("*.jsonl"))
     lines = jsonl.read_text(encoding="utf-8").splitlines()
     kept = [ln for ln in lines if not (json.loads(ln)["run_id"] == run_id and json.loads(ln)["sequence"] == 2)]
@@ -184,7 +174,6 @@ def test_incomplete_history_surfaces_in_provenance(tmp_path: Path):
     assert summary["provenance_complete"] is False
 
 
-# 12. no chain-of-thought or raw prompt scaffolding is stored in the transcript.
 def test_transcript_stores_only_visible_turns(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core = _build_core(dirs)
@@ -194,14 +183,12 @@ def test_transcript_stores_only_visible_turns(tmp_path: Path):
     _, thread = core.chat(SaiRequest(input="what should I do"))
 
     raw = (dirs["conversations"] / "messages.jsonl").read_text(encoding="utf-8")
-    # The assembled prompt (which embeds declared context) must never land here.
     assert "Declared Workspace context" not in raw
     assert "Recent conversation (bounded" not in raw
     stored_user = [m for m in core.get_thread(thread["id"])["messages"] if m["role"] == "USER"][0]
     assert stored_user["content"] == "what should I do"
 
 
-# 13/14. home state seam is workspace safe and counts only.
 def test_cognitive_home_state_is_workspace_safe(tmp_path: Path):
     dirs = _dirs(tmp_path)
     core_a = _build_core(dirs, workspace_id="workspace.A")
@@ -221,7 +208,7 @@ def test_cognitive_home_state_is_workspace_safe(tmp_path: Path):
     assert home_b["active_thread_id"] is None
 
     blob = json.dumps(home_a)
-    assert "hello" not in blob  # counts and refs only, never content
+    assert "hello" not in blob
 
 
 def test_thread_title_is_deterministic():
@@ -239,7 +226,6 @@ def test_archive_thread_hides_from_active_list(tmp_path: Path):
 
     assert [t["id"] for t in core.list_threads(status="ACTIVE")] == []
     assert [t["id"] for t in core.list_threads(status="ARCHIVED")] == [thread["id"]]
-    # Still retrievable directly, archiving is not deletion.
     assert core.get_thread(thread["id"])["message_count"] == 2
 
 
@@ -257,8 +243,6 @@ def test_delete_thread_is_unreachable_and_clears_session(tmp_path: Path) -> None
     assert doomed["id"] not in listed
     assert thread["id"] in listed
 
-    # Every read path reports it as simply gone, and the model is no longer
-    # carrying the deleted conversation in its bounded context.
     assert core.get_thread(doomed["id"]) is None
     assert core.open_thread(doomed["id"]) is None
     assert core.list_thread_messages(doomed["id"]) is None
@@ -268,7 +252,6 @@ def test_delete_thread_is_unreachable_and_clears_session(tmp_path: Path) -> None
     with pytest.raises(KeyError):
         core.delete_thread(doomed["id"])
 
-    # And it survives a restart as deleted, rather than resurrecting.
     restarted = _build_core(dirs)
     assert restarted.get_thread(doomed["id"]) is None
     assert [t["id"] for t in restarted.list_threads()] == [thread["id"]]
@@ -287,7 +270,6 @@ def test_rename_thread_normalises_and_rejects_empty(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         core.update_thread(thread["id"], title="   ")
 
-    # Renaming must not disturb the transcript or its ordering.
     messages = core.list_thread_messages(thread["id"]) or []
     assert [m["role"] for m in messages] == ["USER", "ASSISTANT"]
 
@@ -305,7 +287,6 @@ def test_empty_threads_never_appear_in_history(tmp_path: Path) -> None:
         core.conversations.create_thread(workspace_id=core.workspace_id)
     assert core.list_threads() == []
 
-    # Diagnostics can still see them; the UI path cannot.
     assert len(core.list_threads(include_empty=True)) == 5
 
     _, thread = core.chat(SaiRequest(input="now it is a real conversation"))
@@ -313,7 +294,6 @@ def test_empty_threads_never_appear_in_history(tmp_path: Path) -> None:
     assert [t["id"] for t in listed] == [thread["id"]]
     assert listed[0]["message_count"] == 2
 
-    # Filtering must not shrink a requested page below what is available.
     for i in range(4):
         core.chat(SaiRequest(input=f"another conversation {i}"))
     for _ in range(10):

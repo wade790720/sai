@@ -1,13 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { setFirstRun, skipFirstRun } from './firstRun'
 
-// Every dropdown is a themed list, not the OS-drawn <select> popup, and its
-// open list is inside the viewport and on top of everything over its whole area.
-// A list with the shared look is drawn inside the workspace and follows its theme (light or dark);
-// a list with the look from before the shared controls is drawn on <body> and is always dark.
-// `npm run test:e2e` starts the isolated runtime and its test data (playwright.config.ts).
-// E2E_SHOTS, when set, is a folder for a screenshot of each open list.
-
 const SHOTS = process.env.E2E_SHOTS
 
 test.beforeEach(async ({ page }) => {
@@ -17,24 +10,20 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-/** The open list next to `trigger`: its aria-controls, else the one listbox or menu on the page. */
 async function listOf(page: Page, trigger: Locator): Promise<Locator> {
   const id = await trigger.getAttribute('aria-controls')
   return id ? page.locator(`[id="${id}"]`) : page.locator('[role="listbox"], [role="menu"]').first()
 }
 
-/** Open the list and check it: themed, inside the viewport, topmost at its top, middle and bottom. */
 async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promise<Locator> {
-  // The control holds no native <select> any more.
   expect(await trigger.evaluate((el) => el.tagName)).not.toBe('SELECT')
   expect(await trigger.evaluate((el) => (el.closest('.sai-picker, .sn-hl-pick') ?? el.parentElement!).querySelectorAll('select').length)).toBe(0)
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   const list = await listOf(page, trigger)
   await expect(list).toBeVisible()
-  await page.waitForTimeout(250) // the open animation
+  await page.waitForTimeout(250)
   const report = await list.evaluate((el) => {
-    // Themed: the first opaque background around the list has the theme's lightness.
     let bg = 'rgba(0, 0, 0, 0)'
     for (let n: Element | null = el; n && /rgba\(.*, 0\)|transparent/.test(bg); n = n.parentElement) bg = getComputedStyle(n).backgroundColor
     const [r, g, b] = (bg.match(/[\d.]+/g) ?? ['255', '255', '255']).map(Number)
@@ -42,7 +31,6 @@ async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promis
     const box = el.getBoundingClientRect()
     const top = Math.max(box.top, pop.top), bottom = Math.min(box.bottom, pop.bottom)
     const left = Math.max(box.left, 0) + 12, right = Math.min(box.right, innerWidth) - 12
-    // The top, middle and bottom rows, plus every 16px between, each at the left, centre and right.
     const ys = [top + 6, (top + bottom) / 2, bottom - 6]
     for (let y = top + 22; y < bottom - 6; y += 16) ys.push(y)
     const points = ys.flatMap((y) => [left, (left + right) / 2, right].map((x) => ({ x, y })))
@@ -72,7 +60,6 @@ async function openAndCheck(page: Page, trigger: Locator, shot?: string): Promis
 
 const closed = async (trigger: Locator) => expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
-/** ArrowDown (ArrowUp on the last row) + Enter picks the next row. Returns that row's text. */
 async function pickNext(page: Page, trigger: Locator, list: Locator): Promise<string> {
   const rows = list.getByRole('option')
   const texts = await rows.allInnerTexts()
@@ -85,7 +72,6 @@ async function pickNext(page: Page, trigger: Locator, list: Locator): Promise<st
   return next.split('\n')[0].trim()
 }
 
-/** Escape closes without a change; so does a press outside. */
 async function escapeAndOutside(page: Page, trigger: Locator, outside: { x: number; y: number }) {
   const before = await trigger.innerText()
   await trigger.click()
@@ -100,7 +86,6 @@ async function escapeAndOutside(page: Page, trigger: Locator, outside: { x: numb
   expect(await trigger.innerText()).toBe(before)
 }
 
-/** The whole check for a themed Select. */
 async function exercise(page: Page, trigger: Locator, shot: string, outside = { x: 6, y: 6 }, expectShown = true) {
   const list = await openAndCheck(page, trigger, shot)
   const picked = await pickNext(page, trigger, list)
@@ -109,7 +94,6 @@ async function exercise(page: Page, trigger: Locator, shot: string, outside = { 
   return picked
 }
 
-/** The workspace opens its settings panel from ?view=settings. */
 const openView = (page: Page, view: 'settings') => page.goto(`/?view=${view}`)
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850 }]) {
@@ -130,7 +114,6 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
     test('First run: the provider', async ({ page }) => {
       await setFirstRun(page, true)
       await page.goto('/')
-      // The provider list is the last of the four steps: tour, 連結社群, 個人脈絡, key.
       await page.getByRole('button', { name: 'Next', exact: true }).click({ timeout: 15_000 })
       await page.getByRole('button', { name: 'Skip', exact: true }).click()
       await page.getByRole('button', { name: 'Skip', exact: true }).click()
@@ -143,11 +126,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1300, height: 850
       await page.goto('/')
       await page.keyboard.press('Control+k')
       const search = page.getByRole('combobox', { name: /search/i }).last()
-      // A word the test data has, so the list holds rows.
       await search.fill('ledger')
       const results = page.locator('#sai-search-results')
       await expect(results.getByRole('option').first()).toBeVisible()
-      // Polled: the dialog may still be opening.
       await expect.poll(() => results.evaluate((el) => { const r = el.getBoundingClientRect(); return r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)) })).toBe(true)
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/quick-search-${viewport.width}x${viewport.height}.png` })
       await page.keyboard.press('Escape')

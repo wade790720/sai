@@ -7,9 +7,9 @@ Precedence (RUNTIME-001V):
 
 Never log, serialize, or return raw key values.
 
-Local Settings seam (RUNTIME-KEYS-001): the local runtime MAY upsert
-allowlisted keys into `.env.local` when the human submits them via localhost UI.
-Never write keys into YAML, LOG, Knowledge, Templates, or git-tracked files.
+RUNTIME-KEYS-001: the local runtime may write allowlisted keys into
+`.env.local` when a person submits them in the localhost UI. Keys never go
+into YAML, LOG, Knowledge, Templates or git-tracked files.
 """
 
 from __future__ import annotations
@@ -35,7 +35,6 @@ _SECRET_PATTERNS = [
     re.compile(r"1//[A-Za-z0-9_\-]{8,}"),
 ]
 
-#: One search that finds whether any pattern above matches, so text with no secret skips the seven substitutions.
 _ANY_SECRET = re.compile("|".join(p.pattern for p in _SECRET_PATTERNS))
 
 _REDACT_ENV_NAMES = (
@@ -67,7 +66,7 @@ def _project_root() -> Path:
         from sai.paths import get_sai_root
 
         return get_sai_root()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return Path.cwd()
 
 
@@ -91,18 +90,15 @@ def load_dotenv_once(*, force: bool = False) -> None:
         values = dotenv_values(path) or {}
         for key, value in values.items():
             if key and value is not None:
-                # Later file (.env.local) overwrites earlier (.env) in the merge map
                 merged[str(key)] = str(value)
 
     for key, value in merged.items():
-        # Process environment always wins
         if key in os.environ and os.environ.get(key, "") != "":
             continue
         os.environ[key] = value
 
 
 def reset_dotenv_cache_for_tests() -> None:
-    """Test helper, allow reload after env mutation."""
     global _ENV_LOADED
     _ENV_LOADED = False
 
@@ -115,7 +111,6 @@ def get_api_key(env_name: str) -> Optional[str]:
     return value or None
 
 
-#: PROVIDERS-FREE-TIER-001: extra keys of one provider are NAME_2 … NAME_9.
 MAX_EXTRA_KEYS = 9
 
 
@@ -138,8 +133,6 @@ def upsert_env_local(env_name: str, value: str) -> Path:
 
     Does not print or return the secret value. Creates the file if missing.
     """
-    # The runtime serves key-save requests on separate threads. Serialize the
-    # complete read/modify/replace transaction, including the process env update.
     with _ENV_WRITE_LOCK:
         return _upsert_env_local(env_name, value)
 
@@ -166,7 +159,6 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
     if path.is_file():
         lines = path.read_text(encoding="utf-8").splitlines()
 
-    # Every spelling python-dotenv reads as this key; otherwise a revoked key comes back on the next load.
     key_line = re.compile(rf"\s*(?:export\s+)?{env_name}\s*=")
     replaced = False
     new_lines: list[str] = []
@@ -182,10 +174,9 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
             new_lines.append("")
         new_lines.append(f"{env_name}={value}")
 
-    # TRACK-A A7: same directory, then os.replace, a crash mid-write never
-    # leaves a truncated .env.local behind.
-    # mkstemp gives each attempt its own file, created with restrictive mode
-    # before any secret is written. Close it before replace (Windows).
+    # TRACK-A A7: a temp file in the same directory, then os.replace, so a crash
+    # never leaves a truncated .env.local. mkstemp creates it owner-only before
+    # the secret is written. Windows cannot replace a file that is still open.
     fd, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=root)
     tmp = Path(name)
     try:
@@ -194,7 +185,6 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
-    # Process env wins for subsequent get_api_key in this process
     if value is None:
         os.environ.pop(env_name, None)
     else:
@@ -248,6 +238,4 @@ def _scrub(obj: Any, keys: list[str]) -> Any:
 
 def scrub_secrets(obj: Any) -> Any:
     """Recursively scrub strings that look like secrets."""
-    # One environment read per payload: a large response has millions of strings,
-    # and reading ~150 env names for each one was most of its serialization time.
     return _scrub(obj, _live_keys())

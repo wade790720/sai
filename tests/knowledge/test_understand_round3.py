@@ -38,7 +38,7 @@ def test_a_cut_off_part_is_asked_again_on_rerun(tmp_path):
     second = understand.extract(library, router, sid)
     assert [c for c in router.calls if "PART 1 OF" in c] and second["windows_failed"] == []
     rows = [json.loads(line) for line in understand.store_file(library).read_text(encoding="utf-8").splitlines()]
-    assert any(r.get("bad") for r in rows if r["type"] == "answer")  # kept for the record, never reused
+    assert any(r.get("bad") for r in rows if r["type"] == "answer")
 
 
 class WrongShape(Router):
@@ -99,9 +99,9 @@ def test_a_concept_merge_never_hides_a_number_that_disagrees(tmp_path):
     texts = [c["text"] for c in result["claims"]]
     assert "Old Moss is fed every 12 hours at 1:2:2." in texts
     assert "Old Moss is fed every 24 hours since the move." in texts
-    assert len([c for c in result["concepts"] if c["name"] == "Old Moss"]) == 2  # 12 h and 24 h stay apart
+    assert len([c for c in result["concepts"] if c["name"] == "Old Moss"]) == 2
     pairs = next(p for p in router.calls if p.startswith("PAIRS"))
-    assert "every 12 hours" in pairs and "every 24 hours" in pairs  # both reach the pairs step
+    assert "every 12 hours" in pairs and "every 24 hours" in pairs
 
 
 def test_consolidate_never_merges_concepts_with_different_numbers():
@@ -190,5 +190,4 @@ def test_a_second_run_on_the_same_source_is_refused_while_one_runs(tmp_path):
     worker.join(10)
     assert refused["error"] == "already_running" and second.calls == []
     assert out["first"]["ok"]
-    # Once the first run ends, the source can run again.
     assert understand.extract(library, Router(), sid)["ok"]

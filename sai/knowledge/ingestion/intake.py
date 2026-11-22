@@ -77,7 +77,6 @@ def load_source(path: Path, source_type: IngestionSourceType) -> LoadedSource:
     if source_type == IngestionSourceType.HTML:
         from sai.connectors.web.extract import extract_page
 
-        # A local file is the whole document: no web-page size cap.
         page = extract_page(load_source_text(path), document=True, max_chars=sys.maxsize)
         if not page.text.strip():
             raise IngestionIntakeError(f"source is empty: {path}", code="source_empty")
@@ -88,7 +87,6 @@ def load_source(path: Path, source_type: IngestionSourceType) -> LoadedSource:
 
 
 def _load_pdf(path: Path) -> LoadedSource:
-    # The attachment reader: same isolated pypdf worker, same scan detection.
     from sai.attachments.extract import READY, REASONS, extract_pdf
 
     _check_file(path)
@@ -117,7 +115,7 @@ def _join_pages(text: str, bounds: Optional[list[list[int]]]) -> tuple[str, Opti
     A blank, figure-only or scanned page in the middle left four newlines that
     normalization collapses, which moved every later offset. Skipping it keeps each
     other page's [start, end) exact; a skipped page gets an empty range and holds no
-    segment. NUL is removed here too, as normalize_text would.
+    segment.
     """
     if not bounds:
         return text, bounds

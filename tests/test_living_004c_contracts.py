@@ -36,9 +36,6 @@ def _session(tmp_path: Path, consent="default", **kw) -> SearchSession:
                          denied_terms=private_terms(PRIVATE, QUESTION), **kw)
 
 
-# ------------------------------------------------------------------ consent (D5)
-
-
 @pytest.mark.parametrize("raw", [None, {}, {**GRANT, "granted": False}, {**GRANT, "granted": "yes"},
                                  {**GRANT, "provider": "anthropic"}, {**GRANT, "egress_host": "evil.example"},
                                  {**GRANT, "max_searches": 6}, {**GRANT, "max_searches": 0},
@@ -65,14 +62,12 @@ def test_no_consent_wrong_route_or_no_preflight_means_zero_adapter_calls(tmp_pat
     assert adapter.queries == other.queries == managed.queries == []
 
 
-# ------------------------------------------------------------------ gateway (D6: Controlled Semantic Expansion)
-
 DENIED = private_terms(PRIVATE, QUESTION)
 
 
 @pytest.mark.parametrize("query,origin", [
     ("JEV Culex", "USER_ORIGIN"),
-    ("Japanese encephalitis transmission", "NORMALIZED"),          # a translation the person did not type
+    ("Japanese encephalitis transmission", "NORMALIZED"),
     ("Japanese encephalitis vaccine efficacy 2025", "RESEARCH_DERIVED"),
     ("日本腦炎 傳播途徑", "USER_ORIGIN"),
 ])
@@ -90,10 +85,10 @@ def test_semantic_expansion_is_allowed(query: str, origin: str) -> None:
     ("JEV +886912345678", "USER_ORIGIN", "PERSONAL_DATA"),
     ("JEV C:\\Users\\someone\\notes", "USER_ORIGIN", "PERSONAL_DATA"),
     ("JEV https://example.com/a", "USER_ORIGIN", "PERSONAL_DATA"),
-    ("JEV Kaohsiung marathon", "RESEARCH_DERIVED", "PRIVATE_TERM"),   # Personal Context
-    ("Heronfield clinic JEV", "NORMALIZED", "PRIVATE_TERM"),          # Memory
-    ("日本腦炎 台大醫院", "USER_ORIGIN", "PRIVATE_TERM"),               # private record
-    ("Nightjar JEV", "RESEARCH_DERIVED", "PRIVATE_TERM"),            # unrelated Workspace Knowledge
+    ("JEV Kaohsiung marathon", "RESEARCH_DERIVED", "PRIVATE_TERM"),
+    ("Heronfield clinic JEV", "NORMALIZED", "PRIVATE_TERM"),
+    ("日本腦炎 台大醫院", "USER_ORIGIN", "PRIVATE_TERM"),
+    ("Nightjar JEV", "RESEARCH_DERIVED", "PRIVATE_TERM"),
 ])
 def test_gateway_rejects_the_exact_outbound_text(query: str, origin, reason: str) -> None:
     assert check_query(query, origin, denied_terms=DENIED) == (None, reason)
@@ -112,14 +107,11 @@ def test_refused_query_never_reaches_the_adapter_or_the_budget_and_is_not_kept(t
     assert row["status"] == "REFUSED" and row["query"] is None and "Kaohsiung" not in json.dumps(row)
 
 
-# ------------------------------------------------------------------ run + monthly budget (D3)
-
-
 def test_run_limit_is_a_total_across_retries_and_providers(tmp_path: Path) -> None:
     session = _session(tmp_path)
     a, b = MockSearchAdapter(fail="unavailable"), MockSearchAdapter()
     for _ in range(3):
-        session.search(a, "JEV")  # failed attempts still count
+        session.search(a, "JEV")
     for _ in range(2):
         session.search(b, "Culex")
     assert session.search(b, "JEV") == ([], "RUN_SEARCH_LIMIT")
@@ -161,7 +153,7 @@ def test_billing_outcomes_are_conservative_and_settle_once(tmp_path: Path) -> No
     budget.settle(unbilled, "NOT_BILLED")
     budget.settle(unknown, "UNKNOWN")
     budget.settle(billed, "BILLED")
-    budget.settle(unknown, "NOT_BILLED")  # a late result cannot rewrite a settled outcome
+    budget.settle(unknown, "NOT_BILLED")
     assert budget.spent() == pytest.approx(0.02)
 
 
@@ -170,9 +162,6 @@ def test_monthly_ceiling_refuses_before_sending(tmp_path: Path) -> None:
     budget = SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.004, cost_per_search=0.005)
     assert _session(tmp_path, budget=budget).search(adapter, "JEV") == ([], "MONTHLY_BUDGET")
     assert adapter.queries == []
-
-
-# ------------------------------------------------------------------ leads, audit, provider errors
 
 
 def test_leads_are_transient_and_the_audit_keeps_no_result_content(tmp_path: Path) -> None:
@@ -193,8 +182,6 @@ def test_provider_error_is_truthful(tmp_path: Path) -> None:
     [row] = session.audit
     assert row["status"] == "ERROR" and row["error_code"] == "unavailable" and row["billing_outcome"] == "NOT_BILLED"
 
-
-# ------------------------------------------------------------------ Brave adapter (MockTransport, no network)
 
 BRAVE_BODY = {"web": {"results": [
     {"url": "https://alpha.example/jev", "title": "TITLE-SENTINEL", "description": "SNIPPET-SENTINEL",
@@ -228,7 +215,7 @@ def test_brave_adapter_errors_and_missing_key(monkeypatch) -> None:
     transport = httpx.MockTransport(lambda r: calls.append(r) or httpx.Response(429, json={}))
     monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "k")
     resp = BraveSearchAdapter(transport=transport).search("JEV")
-    assert (resp.status, resp.error_code, resp.billed) == ("ERROR", "HTTP_429", None) and len(calls) == 1  # no retry
+    assert (resp.status, resp.error_code, resp.billed) == ("ERROR", "HTTP_429", None) and len(calls) == 1
     monkeypatch.delenv("BRAVE_SEARCH_API_KEY")
     adapter = BraveSearchAdapter(transport=transport)
     assert not adapter.configured() and adapter.search("JEV").error_code == "NOT_CONFIGURED" and len(calls) == 1
@@ -246,7 +233,6 @@ def test_search_is_off_unless_configured() -> None:
     import os
 
     assert S.DEFAULTS["enabled"] is False
-    # The test writes its own config: what config/sai.yaml ships is the Owner's choice, not a contract.
     cfg = Path(os.environ["SAI_ROOT"]) / "config" / "sai.yaml"
     cfg.write_text("{}\n", encoding="utf-8")
     assert S.search_config()["enabled"] is False

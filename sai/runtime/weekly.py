@@ -39,7 +39,7 @@ SCHEMA_VERSION = 1
 MAX_EVIDENCE = 40
 MAX_SUMMARY_CHARS = 600
 _CITE = re.compile(r"\[(E\d+)\]")
-_LOCK = threading.Lock()  # one summary write at a time: two POSTs must not both pay
+_LOCK = threading.Lock()
 _DIGITS = re.compile(r"\d+")
 _RECALL_WORDS = {"USED": "用上了", "NOT_USED": "沒用上", "NOT_NEEDED": "不需要"}
 
@@ -89,7 +89,6 @@ class WeeklyStore:
 
 
 def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, Any], list[dict[str, str]]]:
-    """The week's numbers and its evidence list. Evidence ids are stable: a change id, or `kind:date`."""
     sunday = monday + timedelta(days=6)
     first, last = monday.isoformat(), sunday.isoformat()
     ws = core.workspace_id
@@ -97,20 +96,17 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
         log = ChangeLogStore().query(since=first, until=last, tenant_id=ws, offset_minutes=offset_minutes)
     except (ValueError, OverflowError):
         raise DailyError("invalid_date") from None
-    in_week = lambda d: first <= str(d) <= last  # noqa: E731. Local dates compare as ISO text
+    in_week = lambda d: first <= str(d) <= last
     reviews = [r for r in core.daily.list_reviews(ws) if in_week(r.date)]
     plans = {p.date: p for p in core.daily.list_plans(ws)}
     confirmed = [plans[d] for d in sorted(plans) if in_week(d) and plans[d].status == "CONFIRMED"]
     recalls = [r for r in core.daily.list_recalls(ws) if in_week(r.get("date"))]
     observed = daily_mod.observations(reviews, {d: p for d, p in plans.items() if in_week(d)})
 
-    # A rejection can come after the week; its subject's earlier rows must stay nameless too.
     later = ChangeLogStore().query(since=first, tenant_id=ws, offset_minutes=offset_minutes)["changes"]
     rejected = {c.get("subject_id") for c in later if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
     evidence: list[dict[str, str]] = []
     for row in log["changes"]:
-        # A personal-context summary carries a title the person may have deleted or never confirmed.
-        # A rejected name is not something the person wants Sai to talk about.
         if row["kind"] == PERSONAL_CONTEXT_CHANGED:
             text = "改過個人脈絡"
         elif row.get("subject_id") in rejected:
@@ -177,8 +173,6 @@ def weekly_view(core: Any, week: Optional[str], offset_minutes: int = 0, *, stor
     if saved is not None:
         summary = {"sentences": saved["sentences"], "at": saved.get("at"), "route": saved.get("route"),
                    "stale": saved.get("digest") != _digest(evidence)}
-    # A heavy week has thousands of change rows: send what the person can see (observations, the newest
-    # rows) and what the stored summary cites, not every row. The numbers still count all of them.
     cited = {c for s in (summary or {"sentences": []})["sentences"] for c in s["cites"]}
     shown = {e["id"] for e in evidence[-MAX_EVIDENCE:]} | cited
     return {"week": {"start": monday.isoformat(), "end": (monday + timedelta(days=6)).isoformat()},
@@ -222,13 +216,13 @@ def _write_summary(core: Any, week: Optional[str], offset_minutes: int, store: W
                 ModelRequest(prompt=_prompt(keyed), system=SYSTEM, capability=Capability.GENERAL.value,
                              temperature=0.2, max_tokens=700, metadata={"sai_run_id": run_id, "task": "weekly_review"}),
                 provider="mock" if core.prefer_mock else None, allow_fallback=core.allow_fallback)
-    except Exception:  # noqa: BLE001. A failed summary leaves the numbers; it never escapes into the route
+    except Exception:
         _log.exception("weekly summary failed: %s", monday)
         raise DailyError("model_failed", 502)
     if resp.status != "ok":
         _log.warning("weekly summary model status %s: %s", resp.status, resp.error_code)
         raise DailyError("model_failed", 502)
-    if resp.mock:  # the mock echoes its prompt, so its sentences would pass the cite check
+    if resp.mock:
         raise DailyError("no_model_available", 503)
     by_key = {k: e["id"] for k, e in keyed}
     texts = {e["id"]: e["text"] for _, e in keyed}

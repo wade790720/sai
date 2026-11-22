@@ -42,7 +42,6 @@ def test_an_organise_cut_off_by_a_restart_while_its_request_was_out_is_reported_
 def test_an_import_with_nothing_to_shelve_reminds_of_nothing(tmp_path: Path) -> None:
     httpd, core, base = _serve(tmp_path)
     try:
-        # First run's import: an Instagram export, whose posts all go to Personal Context.
         _s, body = http("POST", f"{base}/v1/collections", json.dumps({"name": "ig"}).encode(), JSON)
         cid = body["collection"]["id"]
         status, _b = http("POST", f"{base}/v1/attachments", make_zip(only=("posts_1.json",)), {
@@ -51,7 +50,7 @@ def test_an_import_with_nothing_to_shelve_reminds_of_nothing(tmp_path: Path) -> 
         assert status == 201
         status, _b = http("POST", f"{base}/v1/collections/{cid}/release", b"{}", JSON)
         assert status == 200
-        status, _b = http("POST", f"{base}/v1/collections/{cid}/release", b"{}", JSON)  # again: nothing left
+        status, _b = http("POST", f"{base}/v1/collections/{cid}/release", b"{}", JSON)
         assert status == 200
         assert _ended(core) == []
 
@@ -60,6 +59,6 @@ def test_an_import_with_nothing_to_shelve_reminds_of_nothing(tmp_path: Path) -> 
         core.collections.add_file(cid, ws, "d/a.html", _feed(_html("a", "a note")))
         status, _b = http("POST", f"{base}/v1/collections/{cid}/release", b"{}", JSON)
         assert status == 200
-        assert _ended(core) == [("import", "done")]  # an import that shelved a file still reminds
+        assert _ended(core) == [("import", "done")]
     finally:
         httpd.shutdown()

@@ -1,5 +1,3 @@
-// Citation marker text prep (RUNTIME-CHAT-001 / 001.1 / 001.2).
-//   npm run check:citations
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -14,8 +12,7 @@ fs.writeFileSync(path.join(out, 'citationText.js'), ts.transpileModule(fs.readFi
 }).outputText)
 const { injectCitationLinks: inject, codeSpans } = createRequire(import.meta.url)(path.join(out, 'citationText.js'))
 
-// PR #5: count column-scanned characters, independent of machine timing.
-// The original prefix rescanned from qstart for every marker (quadratic).
+// PR #5: the prefix once rescanned from qstart for every marker (quadratic). Count scanned characters, not time.
 const instrumented = fs.readFileSync(src, 'utf8').replace(
   'for (const ch of s)', 'globalThis.__columnWork += s.length; for (const ch of s)',
 )
@@ -35,11 +32,9 @@ assert.ok(columnWork.every((count) => count > 0), `missing prefix instrumentatio
 assert.ok(columnWork[2] <= 5 * columnWork[0], `prefix work: ${columnWork}`)
 delete globalThis.__columnWork
 
-// Shared with the runtime (tests/test_runtime_chat_001_2.py): the same code regions.
 const fixture = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../tests/fixtures/code_spans.json'), 'utf8'))
 for (const c of fixture.cases) {
   assert.deepEqual(codeSpans(c.text).map(([s, e]) => c.text.slice(s, e)), c.code, c.name)
-  // every code region reaches the renderer byte for byte
   const done = inject(c.text)
   let at = 0
   for (const code of c.code) {
@@ -49,24 +44,19 @@ for (const c of fixture.cases) {
   }
 }
 
-// Removing a leak never creates code (shared with the runtime's finalize_citations).
 for (const c of fixture.after_cleanup) {
   const shown = inject(c.text)
   assert.deepEqual(codeSpans(shown).map(([s, e]) => shown.slice(s, e)), c.code, c.name)
   for (const leak of c.absent ?? []) assert.ok(!shown.includes(leak), `${c.name}: ${leak}`)
 }
 
-// RC2 D1: list + quote + indent once looped forever on these (both layers).
+// RC2 D1: list + quote + indent once looped forever on these.
 for (const text of ['- >     code', '- >	x', '1. >	quote', '* >	- a', '- >		deep']) {
   codeSpans(text)
   inject(text)
 }
 
-// Linear time, judged by growth (tests/timing.py on the runtime side): 8x the input must cost far under the
-// ~64x a quadratic scan costs. Wall clock (performance.now): process.cpuUsage moves in ~16 ms steps on Windows and
-// read 0 for short batches. Each batch runs at least ~100 ms (the large input 1/8 as many calls); small and large
-// batches interleave, so a load spike hits both, and the best batch of each counts. At least 3 rounds; up to 7
-// while the ratio is still over the limit. Counting work instead does not fit: most of it is inside regex matchAll.
+// Wall clock: process.cpuUsage moves in ~16 ms steps on Windows and reads 0 for short batches.
 const LINEAR_8X = 24
 function growth(fn, small, large) {
   let calls = 1
@@ -113,7 +103,7 @@ for (const [name, text] of Object.entries(pathological(200_000))) {
   assert.ok(g.ratio < LINEAR_8X, `${name}: ${g.small.toFixed(1)} -> ${g.large.toFixed(1)} ms (x${g.ratio.toFixed(1)})`)
 }
 
-// RC1: push(...x) threw RangeError at ~125k inline spans. 1 MB, 250k spans: no throw, linear.
+// RC1: push(...x) threw RangeError at ~125k inline spans.
 {
   const big = '`a` '.repeat(250_000)
   assert.equal(codeSpans(big).length, 250_000)
@@ -124,24 +114,19 @@ for (const [name, text] of Object.entries(pathological(200_000))) {
 
 const J = '\u2060'
 const NB = '\u00a0'
-// a mark after a space is glued by a no-break space + word joiner; [1][3] stay together
 assert.equal(inject('事實 [1]。'), `事實${NB}${J}[1](#sai-cite-1)。`)
 assert.equal(inject('事實[1][3]'), `事實${J}[1](#sai-cite-1)${J}[3](#sai-cite-3)`)
-// an existing markdown link is not a marker
 assert.equal(inject('見 [1](https://a.example)'), '見 [1](https://a.example)')
-// leaked internal syntax is stripped
 assert.equal(inject('答案 [SOURCE | 標題] 結束'), '答案 結束')
-// 001.2: code keeps its brackets (the runtime leaves them; the UI must not turn them into links)
+// 001.2: the runtime leaves brackets in code, so the UI must not turn them into links.
 const fence = '```python\narr[1] = x[2]\n```'
 assert.equal(inject(`前 [1]\n${fence}\n後`), `前${NB}${J}[1](#sai-cite-1)\n${fence}\n後`)
 assert.equal(inject('用 `a[1]` 取值 [2]'), `用 \`a[1]\` 取值${NB}${J}[2](#sai-cite-2)`)
 assert.equal(inject('`[SOURCE | x]`'), '`[SOURCE | x]`')
-// D3: a reference definition stays as written; a mark followed by ':' mid-line is still a mark
 assert.equal(inject('見 [文][1]\n\n[1]: https://a.example'), '見 [文][1]\n\n[1]: https://a.example')
 assert.equal(inject('   [1]: https://a.example'), '   [1]: https://a.example')
 assert.equal(inject('事實[1][3]\n\n[1]: https://a.example'), `事實${J}[1](#sai-cite-1)${J}[3](#sai-cite-3)\n\n[1]: https://a.example`)
 assert.equal(inject('如下 [1]: 說明'), `如下${NB}${J}[1](#sai-cite-1): 說明`)
-// D4: whitespace runs are kept (nested lists, indented code); only a leak's own spaces go
 assert.equal(inject('- a [1]\n    - b'), `- a${NB}${J}[1](#sai-cite-1)\n    - b`)
 assert.equal(inject('- a\n    - b [SOURCE | t]  c'), '- a\n    - b  c')
 assert.equal(inject('前\n\n    arr[1]  =  2\n'), '前\n\n    arr[1]  =  2\n')

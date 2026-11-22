@@ -27,7 +27,6 @@ def _rows(**query):
 
 
 def _region(library, label: str) -> str:
-    """Give the library region stores and one region; a move is then one Owner placement."""
     if library.domains is None:
         library.domains, library.placements = DomainCandidateStore(persist=False), DomainPlacementStore(persist=False)
     return library.domains.form_or_reinforce(workspace_id=WS, label=label, observation=DomainObservation(
@@ -50,7 +49,7 @@ def test_each_change_point_writes_one_row(tmp_path):
     claims = ClaimStore.for_library(library)
     claim = claims.propose("評估很重要", [EvidenceRef(source_id=source_id, quote="評估", independence_key=source_id,
                                                     origin="essence")], [{"label": "SUPPORTED"}])
-    assert _rows(kind=changes.CLAIM_CHANGED) == []  # Sai's proposal is not the Owner's change
+    assert _rows(kind=changes.CLAIM_CHANGED) == []
     claims.act(claim.id, "confirm", 1)
     row = _rows(kind=changes.CLAIM_CHANGED)[0]
     assert row["summary"] == f"Claim confirmed: {claim.id}" and "評估" not in row["summary"]
@@ -90,10 +89,10 @@ def test_query_filters_by_time_and_kind_and_counts(tmp_path):
                      ("2026-11-05T23:00:00+00:00", "source_imported")]:
         store.append({"id": at, "at": at, "kind": kind, "tenant_id": "t", "version": 1})
     out = store.query(tenant_id="t", since="2026-11-02", until="2026-11-05")
-    assert [r["at"][:10] for r in out["changes"]] == ["2026-11-03", "2026-11-05"]  # a bare until date covers that day
+    assert [r["at"][:10] for r in out["changes"]] == ["2026-11-03", "2026-11-05"]
     assert out["counts"] == {"source_imported": 2}
     assert [r["kind"] for r in store.query(tenant_id="t", kind="concept_created,nothing")["changes"]] == ["concept_created"]
-    assert store.query(tenant_id="t")["changes"][0]["at"].startswith("2026-11-01")  # oldest first
+    assert store.query(tenant_id="t")["changes"][0]["at"].startswith("2026-11-01")
     with pytest.raises(ValueError):
         store.query(tenant_id="t", since="yesterday")
 
@@ -118,7 +117,7 @@ def test_a_query_without_a_workspace_is_refused(tmp_path, tenant):
     with pytest.raises(ValueError, match="tenant_id"):
         store.query(tenant_id=tenant)
     with pytest.raises(TypeError):
-        store.query()  # no default: a caller cannot forget the Workspace
+        store.query()
 
 
 def test_a_broken_line_does_not_hide_the_rest(tmp_path):
@@ -202,7 +201,6 @@ def test_a_bare_date_follows_the_local_day_offset(tmp_path):
     store = ChangeLogStore(tmp_path / "c.jsonl")
     for at in ("2026-11-02T17:00:00+00:00", "2026-11-02T15:59:00+00:00"):
         store.append({"id": at, "at": at, "kind": "source_imported"})
-    # UTC+8: local 11-03 starts at 11-02 16:00 UTC.
     assert [r["id"][11:16] for r in store.query(tenant_id=WS, since="2026-11-03", offset_minutes=480)["changes"]] == ["17:00"]
     assert [r["id"][11:16] for r in store.query(tenant_id=WS, until="2026-11-02", offset_minutes=480)["changes"]] == ["15:59"]
     assert len(store.query(tenant_id=WS, since="2026-11-03")["changes"]) == 0
@@ -230,7 +228,7 @@ def test_decisions_are_logged_apart_from_proposals_and_never_twice(tmp_path):
     store.set_status(accepted.id, "CONFIRMED")
     store.set_status(refused.id, "REJECTED")
     with pytest.raises(CandidateError):
-        store.set_status(accepted.id, "CONFIRMED")  # a resent confirm changes nothing
+        store.set_status(accepted.id, "CONFIRMED")
     domains = DomainCandidateStore(persist=True, persist_dir=tmp_path / "dom")
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="r1")
     domain = domains.form_or_reinforce(workspace_id=WS, label="烘焙", observation=obs)
@@ -248,7 +246,7 @@ def test_decisions_are_logged_apart_from_proposals_and_never_twice(tmp_path):
     assert line(changes.CONCEPT_REJECTED) == [(refused.id, "Rejected concept: Zebra")]
     assert line(changes.DOMAIN_ACCEPTED) == [(domain.id, "Accepted domain: 烘焙")]
     assert line(changes.DOMAIN_REJECTED) == [(other.id, "Rejected domain: 園藝")]
-    assert len(_rows(kind="concept_created,domain_created")) == 4  # proposals stay
+    assert len(_rows(kind="concept_created,domain_created")) == 4
     both = ChangeLogStore().query(tenant_id=WS, kind="concept_accepted,concept_rejected")
     assert both["counts"] == {"concept_accepted": 1, "concept_rejected": 1}
 

@@ -46,8 +46,6 @@ CULEX = {"entries": [{"claim": "Culex spreads JEV.", "source": "S1", "relation":
 
 
 class Gated(Scripted):
-    """A research stage that blocks until the test releases it."""
-
     def __init__(self, stage: str, **kw: Any) -> None:
         super().__init__(**kw)
         self.stage, self.gate, self.entered = stage, threading.Event(), threading.Event()
@@ -60,8 +58,6 @@ class Gated(Scripted):
 
 
 class Hooked(Scripted):
-    """Runs `hook(stage)` when a stage's call starts (e.g. to move the clock)."""
-
     def __init__(self, hook, **kw: Any) -> None:
         super().__init__(**kw)
         self.hook = hook
@@ -79,9 +75,6 @@ def _clock(monkeypatch) -> list[float]:
 
 def _terminal_events(core: SaiCore, run_id: str) -> list[str]:
     return [e.event_type for e in core.events.get_events_for_run(run_id) if e.event_type in TERMINAL_EVENTS]
-
-
-# ------------------------------------------------------------------ B1 deadline
 
 
 def test_deadline_expired_before_planning_starts_nothing(tmp_path: Path, monkeypatch) -> None:
@@ -107,10 +100,10 @@ def test_deadline_during_acquisition_skips_ledger_and_synthesis(tmp_path: Path, 
     core = _core(tmp_path, router=router, fetcher=fetcher)
     resp, _ = _chat(core, "幫我研究 JEV https://alpha.example/jev https://gamma.example/doubt", "k-dl-acq-01")
     [run] = _runs(core)
-    assert router.stages() == ["plan"]  # no ledger, and no synthesis after the deadline
+    assert router.stages() == ["plan"]
     assert len(fetcher.calls) == 1 and run["state"] == "TIMED_OUT" and run["stop_reason"] == "TIME_BUDGET"
     assert run["usage"]["model_calls"] == 1 == len(router.calls)
-    assert "Summary" not in resp.text  # the scripted synthesis never ran
+    assert "Summary" not in resp.text
 
 
 def test_deadline_right_before_synthesis_gives_a_partial_summary(tmp_path: Path, monkeypatch) -> None:
@@ -118,16 +111,16 @@ def test_deadline_right_before_synthesis_gives_a_partial_summary(tmp_path: Path,
 
     def hook(stage: str) -> None:
         if stage == "ledger":
-            clock[0] += 500  # the ledger call returns after the deadline
+            clock[0] += 500
 
     router = Hooked(hook, ledger=CULEX)
     core = _core(tmp_path, router=router)
     resp, _ = _chat(core, "幫我研究 JEV https://alpha.example/jev", "k-dl-syn-01")
     [run] = _runs(core)
-    assert router.stages() == ["plan", "ledger"]  # checked, validated evidence kept; no synthesis
+    assert router.stages() == ["plan", "ledger"]
     assert run["state"] == "TIMED_OUT" and run["claims"][0]["status"] == "TEXTUALLY_SUPPORTED_SINGLE_SOURCE"
-    assert "Culex spreads JEV." in resp.text and "[1]" in resp.text  # deterministic; [S1] shown as [1]
-    assert "不完整" in resp.text  # explicitly incomplete, never a finished research answer
+    assert "Culex spreads JEV." in resp.text and "[1]" in resp.text
+    assert "不完整" in resp.text
     assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
     assert run["usage"]["model_calls"] == 2
 
@@ -155,7 +148,7 @@ def test_slow_model_call_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatc
     try:
         t0 = time.monotonic()
         resp, _ = _chat(core, "幫我研究 JEV https://alpha.example/jev", "k-dl-slow-m")
-        assert time.monotonic() - t0 < 5  # the turn did not wait for the provider
+        assert time.monotonic() - t0 < 5
         [run] = _runs(core)
         assert run["state"] == "TIMED_OUT" and run["stop_reason"] == "TIME_BUDGET"
         assert fetcher.calls == [] and run["usage"]["model_calls"] == 1
@@ -167,7 +160,7 @@ def test_slow_model_call_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatc
         assert _terminal_events(core, resp.run_id) == ["research.timed_out"]
     finally:
         router.gate.set()
-    time.sleep(0.3)  # the late plan result arrives, and changes nothing
+    time.sleep(0.3)
     [after] = _runs(core)
     assert after["state"] == "TIMED_OUT" and router.stages() == ["plan"] and after["plan"] == run["plan"]
 
@@ -199,9 +192,8 @@ def test_terminal_state_is_single_durable_and_survives_restart_and_replay(tmp_pa
     assert _terminal_events(core, resp.run_id) == ["research.timed_out"]
     rows = [json.loads(x) for x in (tmp_path / "research" / "runs.jsonl").read_text("utf-8").splitlines()]
     terminal_rows = [r["state"] for r in rows if r["state"] in R.TERMINAL]
-    assert set(terminal_rows) == {"TIMED_OUT"}  # one logical outcome, never rewritten
+    assert set(terminal_rows) == {"TIMED_OUT"}
     calls = len(router.calls)
-    # restart: same persisted store, a new core
     core2 = _core(tmp_path, router=router, fetcher=fetcher)
     assert core2.research.store.get(resp.metadata["research"]["research_run_id"])["state"] == "TIMED_OUT"
     again, _ = _chat(core, "幫我研究 JEV https://alpha.example/jev", "k-dl-once-1", thread=thread["id"])
@@ -216,9 +208,6 @@ def test_successful_run_records_no_deadline_event(tmp_path: Path) -> None:
     assert run["state"] == "COMPLETED" and run["deadline"]["abandoned"] == []
     assert run["deadline"]["max_seconds"] == R.BUDGET["max_seconds"]
     assert _terminal_events(core, resp.run_id) == ["research.completed"]
-
-
-# ------------------------------------------------------------------ B2 bilingual
 
 
 def _locale(loc: str) -> dict:
@@ -247,7 +236,7 @@ def test_research_copy_has_the_same_keys_in_both_languages() -> None:
         return [x for v in d.values() for x in (values(v) if isinstance(v, dict) else [v])]
 
     raw = [v for v in values(zh) if re.search(r"[A-Z]{3,}_[A-Z]", v)]
-    assert raw == []  # no internal code shown to a person as copy
+    assert raw == []
 
 
 def test_chinese_answer_footer_has_no_raw_english_codes(tmp_path: Path) -> None:
@@ -280,8 +269,6 @@ def test_localized_early_answers(tmp_path: Path, monkeypatch) -> None:
     assert re.search(r"[一-鿿]", zh.text) and not re.search(r"[A-Z]{3,}_", zh.text)
     assert not re.search(r"[一-鿿]", en.text) and "time limit" in en.text
 
-
-# ------------------------------------------------------------------ B4 trust / citation / isolation
 
 WS = "workspace.local-default"
 CONV_RUN = "run_0123456789ab"
@@ -317,7 +304,7 @@ def test_recalled_candidates_keep_their_own_trust_class(tmp_path: Path) -> None:
                                  provenance={"origin": "USER_STATEMENT", "run_id": CONV_RUN})
     svc.confirm(conf.id)
     resp, _ = _chat(core, "幫我研究 heron virus", "k-trust-0001")
-    conf_resp, _ = _chat(core, "幫我研究 egret fever", "k-trust-0002")  # recall shows at most 4 per turn
+    conf_resp, _ = _chat(core, "幫我研究 egret fever", "k-trust-0002")
     run = next(r for r in _runs(core) if r["client_turn_id"] == "k-trust-0001")
     conf_run = next(r for r in _runs(core) if r["client_turn_id"] == "k-trust-0002")
     rows = {**_candidate_rows(run), **_candidate_rows(conf_run)}
@@ -329,12 +316,10 @@ def test_recalled_candidates_keep_their_own_trust_class(tmp_path: Path) -> None:
     assert rows["Heron virus inference"]["trust"] == "MODEL_INFERENCE"
     assert rows["Egret fever confirmed"]["trust"] == "USER_STATEMENT"
     assert rows["Egret fever confirmed"]["candidate_status"] == "CONFIRMED"
-    # 「來源尚未核驗」 only where grounding_status says UNVERIFIED
     assert [t for t, r in rows.items() if r["trust"] == "UNVERIFIED_LEGACY"] == ["Heron virus legacy"]
     for r in rows.values():
         assert r.get("cite_id") is None and r["state"] != "ACQUIRED_CURRENT_RUN"
         assert r.get("verification_state") != "PLATFORM_VERIFIED" and r.get("authority") != "PLATFORM_VERIFIED"
-    # Candidates never become this run's [S#]: nothing was acquired, so no citation survives
     assert resp.metadata["citations"] == []
     assert conf_resp.metadata["citations"] == []
     summary = {s["title"]: s for s in conf_resp.metadata["research"]["sources"] if s.get("title")}
@@ -366,10 +351,10 @@ def test_ledger_keeps_quote_relation_independence_and_verification_apart(tmp_pat
     _chat(core, "幫我研究 JEV https://alpha.example/jev https://delta.example/jev", "k-layers-01")
     [run] = _runs(core)
     for row in run["ledger"]:
-        assert row["quote_found"] is True                      # 1. quote exists in acquired text
-        assert row["relation_origin"] == "MODEL_DERIVED"       # 2. support is the model's reading
-        assert row["group"].startswith("web:")                 # 3. independence is a publisher group
-        assert row["external_verification"] == "NOT_PERFORMED"  # 4. truth was never checked
+        assert row["quote_found"] is True
+        assert row["relation_origin"] == "MODEL_DERIVED"
+        assert row["group"].startswith("web:")
+        assert row["external_verification"] == "NOT_PERFORMED"
         assert row["authority"] == "UNKNOWN" and row["verification_state"] == "UNKNOWN"
     [claim] = run["claims"]
     assert claim["status"] == "TEXTUALLY_SUPPORTED_MULTI_GROUP" and claim["external_verification"] == "NOT_PERFORMED"
@@ -438,8 +423,8 @@ def test_detail_endpoint_redacts_and_checks_workspace(tmp_path: Path, monkeypatc
 
 
 def test_research_respects_the_link_reading_switch(tmp_path: Path) -> None:
-    """Found while preparing 004B.1: research read links even with read_now.enabled off
-    (also the prefer_mock default). It now follows the same switch as Read-Now."""
+    """Research reads links only when read_now.enabled is on, the same switch as
+    Read-Now. The switch is also off under the prefer_mock default."""
     fetcher = FakeFetcher(TEXTS)
     core = SaiCore(router=Scripted(), prefer_mock=False, development_mode=False, growth_enabled=False,
                    research_store=ResearchStore(persist=False),
@@ -451,11 +436,11 @@ def test_research_respects_the_link_reading_switch(tmp_path: Path) -> None:
 
 
 def test_ui_consumes_the_switch_at_send_and_places_the_banner_above_the_input() -> None:
-    # V4-M1: SaiHome's conversation logic moved unchanged into useConversation.ts.
+    # V4-M1: SaiHome's conversation logic lives in useConversation.ts.
     home = (UI / "features" / "home" / "useConversation.ts").read_text("utf-8")
     submit = home[home.index("const submit = useCallback"):]
     send_at = submit.index("lastSend.current = sent")
-    assert "setResearchArmed(false)" in submit[send_at:send_at + 400]  # OFF as soon as it is sent
-    assert "prev?.research && prev.text === text" in submit  # a resend of the same text stays that research turn
+    assert "setResearchArmed(false)" in submit[send_at:send_at + 400]
+    assert "prev?.research && prev.text === text" in submit
     css = (UI / "features" / "home" / "home.css").read_text("utf-8")
-    assert ".sai-composer:has(> .sai-research__live)" in css  # found in the 004B.1 browser smoke
+    assert ".sai-composer:has(> .sai-research__live)" in css

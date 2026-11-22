@@ -17,7 +17,6 @@ from sai.models.call_log import call_scope
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime.citations import HUMAN_SOURCE_TYPES
 
-#: The first line of every Librarian prompt; a test provider can tell the request apart by it.
 LIBRARIAN_PROMPT_HEAD = "LIBRARIAN TASK (RUNTIME-ANSWER-THEN-RELATE-001)"
 ANSWER_CHARS = 400
 EXCERPT_CHARS = 300
@@ -110,10 +109,9 @@ def judge(
                        metadata={"purpose": "librarian"})
     try:
         with call_scope(stage="librarian"):
-            # The answer is already written; the Librarian may only delay it by deadline_s.
             bound = {"deadline_s": deadline_s} if deadline_s is not None else {}
             resp = router.generate_request(req, provider=provider, allow_fallback=allow_fallback, **bound)
-    except Exception:  # noqa: BLE001. No usable model: skip, never an error for the turn
+    except Exception:
         return skipped("no_model", len(rows))
     if resp.status != "ok":
         return skipped("timeout" if resp.error_code == "TIMEOUT" else "no_model", len(rows))
@@ -138,7 +136,7 @@ def answer_then_relate_from_config() -> bool:
         from sai.paths import load_sai_config
 
         section = (load_sai_config() or {}).get("runtime")
-    except Exception:  # noqa: BLE001. An unreadable config never breaks a turn
+    except Exception:
         return True
     return not isinstance(section, dict) or bool(section.get("answer_then_relate", True))
 

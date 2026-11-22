@@ -1,9 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The shared notice and hint: closing a notice (button, Esc, swipe), the paused timer, where focus goes back,
- * the hint's first delay and warm-up, and both reduced-motion switches.
- */
+/** @vitest-environment happy-dom */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, StrictMode, useEffect, useState, type ReactNode } from 'react'
@@ -32,7 +27,6 @@ afterEach(() => {
   act(() => root?.unmount())
   root = null
   document.body.innerHTML = ''
-  // Let every hint go cold again, so one test's warm-up does not reach the next.
   vi.advanceTimersByTime(TOOLTIP_WARM_MS + 1)
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -44,7 +38,6 @@ const escape = (el: Element = document.activeElement ?? document.body) =>
   act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
 const notices = () => [...document.querySelectorAll('.sai-toast')].map((n) => n.querySelector('.sai-toast__body')!.textContent)
 
-/** A button that shows a notice, the way every screen does it. */
 function Trigger({ id, message, tone }: { id: string; message: string; tone?: ToastTone }) {
   const toast = useToast()
   return <button id={id} onClick={() => toast(message, tone)}>{id}</button>
@@ -54,7 +47,6 @@ function page(extra?: ReactNode) {
   draw(<ToastProvider><main><Trigger id="save" message="Saved" /><Trigger id="fail" message="Failed" tone="error" />{extra}</main></ToastProvider>)
 }
 
-/** Clicks a trigger after giving it focus, as a keyboard press does. */
 function press(id: string) {
   const b = q(`#${id}`)!
   act(() => { b.focus(); b.click() })
@@ -146,7 +138,7 @@ describe('Toast through the provider', () => {
 
     press('save')
     act(() => q('.sai-toast__close')!.focus())
-    act(() => q('.sai-toast__close')!.click()) // Enter on a button is a click
+    act(() => q('.sai-toast__close')!.click())
     wait(TOAST_EXIT_MS)
     expect(document.activeElement?.id).toBe('save')
   })
@@ -190,7 +182,6 @@ describe('Toast through the provider', () => {
     press('save')
     expect(q('.sai-toast-stack')!.getAttribute('data-edge')).toBe(TOAST_EDGE)
     const card = q('.sai-toast')!
-    // The edge the stack sits on: up for the top, down for the bottom.
     const out = TOAST_EDGE === 'top' ? -1 : 1
     const pointer = (type: string, y: number) => act(() => { card.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientY: y })) })
     pointer('pointerdown', 100)

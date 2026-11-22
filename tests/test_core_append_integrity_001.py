@@ -34,7 +34,7 @@ from sai.runtime.stream import RuntimeEventStore
 
 REPO = Path(__file__).resolve().parents[1]
 A = b'{"id": "a", "v": 1}\n'
-TORN = b'{"id": "b", "v": "\xe4\xb8'  # truncated multibyte UTF-8, no newline
+TORN = b'{"id": "b", "v": "\xe4\xb8'
 
 
 def _ids(path: Path) -> list[str]:
@@ -42,7 +42,6 @@ def _ids(path: Path) -> list[str]:
     return [r["id"] for r in rows]
 
 
-# -- the seam ---------------------------------------------------------------------
 
 
 def test_torn_tail_then_append_keeps_both_neighbours(tmp_path: Path) -> None:
@@ -50,7 +49,7 @@ def test_torn_tail_then_append_keeps_both_neighbours(tmp_path: Path) -> None:
     f.write_bytes(A + b'{"id": "b", "v": 2')
     assert append_jsonl_line(f, json.dumps({"id": "c"})) is True
     raw = f.read_bytes()
-    assert raw.startswith(A)  # A's bytes unchanged
+    assert raw.startswith(A)
     assert raw == A + b'{"id": "b", "v": 2' + b"\n" + b'{"id": "c"}\n'
     rows, stats = read_jsonl_safe(f)
     assert [r["id"] for r in rows] == ["a", "c"]
@@ -74,7 +73,7 @@ def test_torn_malformed_utf8_tail_then_append(tmp_path: Path) -> None:
 
 def test_clean_file_gets_no_repair_and_crlf_legacy_is_readable(tmp_path: Path) -> None:
     f = tmp_path / "x.jsonl"
-    assert append_jsonl_line(f, '{"id": "a"}') is False  # new file
+    assert append_jsonl_line(f, '{"id": "a"}') is False
     assert append_jsonl_line(f, b'{"id": "b"}\n') is False
     assert f.read_bytes() == b'{"id": "a"}\n{"id": "b"}\n'
     legacy = tmp_path / "legacy.jsonl"
@@ -104,10 +103,9 @@ def test_seam_concurrent_appends_are_whole_lines(tmp_path: Path) -> None:
         t.join()
     rows, stats = read_jsonl_safe(f)
     assert len(rows) == 400 and len({r["id"] for r in rows}) == 400
-    assert stats["skipped_lines"] == 1  # only the original torn line
+    assert stats["skipped_lines"] == 1
 
 
-# -- failure injection --------------------------------------------------------------
 
 
 def _memory_record(title: str) -> MemoryRecord:
@@ -132,7 +130,7 @@ class _FailingFile:
 
     def write(self, data: bytes) -> int:
         if self._fail_at == "write":
-            self._real.write(data[: len(data) // 2])  # a partial write, then the error (disk full)
+            self._real.write(data[: len(data) // 2])
             raise OSError("disk full")
         if self._fail_at == "short":
             return self._real.write(data[: len(data) // 2])  # the OS took only part of it
@@ -157,16 +155,15 @@ def test_failed_append_is_honest_and_not_published(tmp_path: Path, monkeypatch, 
     with pytest.raises(PersistenceError):
         store.append(doomed)
     monkeypatch.undo()
-    assert store.get(doomed.id) is None  # not visible in RAM
+    assert store.get(doomed.id) is None
 
-    later = store.append(_memory_record("later"))  # a later append still recovers
+    later = store.append(_memory_record("later"))
     reloaded = MemoryStore(persist=True, persist_dir=tmp_path)
     titles = [r.title for r in reloaded.list_recent(100)]
     assert sorted(titles) == ["kept", "later"]
     assert reloaded.get(later.id) is not None
 
 
-# -- real stores ----------------------------------------------------------------------
 
 
 def test_memory_store_concurrent_appends(tmp_path: Path) -> None:
@@ -207,7 +204,6 @@ def test_conversation_store_concurrent_appends(tmp_path: Path) -> None:
     assert len({m.content for m in msgs}) == 200
 
 
-# Each case: name -> (build, write(store, tag), tags visible after reload)
 def _memory(d: Path):
     return (lambda: MemoryStore(persist=True, persist_dir=d),
             lambda s, tag: s.append(_memory_record(tag)),
@@ -313,10 +309,10 @@ def test_store_recovers_after_torn_tail_and_restart(name: str, tmp_path: Path) -
     before = {p: p.read_bytes() for p in files}
     for p in files:
         with p.open("ab") as fh:
-            fh.write(TORN)  # crash mid-append on every file of the store
+            fh.write(TORN)
     write(store, "second")
     for p, raw in before.items():
-        assert p.read_bytes().startswith(raw + TORN)  # history byte-identical
+        assert p.read_bytes().startswith(raw + TORN)
     reloaded = build()
     assert {"first", "second"} <= visible(reloaded)
     assert visible(reloaded) == visible(store)
@@ -328,7 +324,6 @@ def test_restart_sees_exactly_the_persisted_records(tmp_path: Path) -> None:
     assert [r.id for r in MemoryStore(persist=True, persist_dir=tmp_path).list_recent(100)][::-1] == ids
 
 
-# -- coverage guard -------------------------------------------------------------------
 
 MIGRATED = [
     "sai/attachments/store.py", "sai/cognition/candidates.py", "sai/cognition/collection.py",
@@ -338,7 +333,7 @@ MIGRATED = [
     "sai/runtime/memory.py", "sai/runtime/personal_context.py", "sai/runtime/proposal.py",
     "sai/runtime/read_now.py", "sai/runtime/research.py", "sai/runtime/review.py",
     "sai/runtime/search.py", "sai/runtime/world_reset.py",
-    "sai/runtime/outcome.py", "sai/runtime/stream.py",  # Lead, after W1 (shared-file serialization)
+    "sai/runtime/outcome.py", "sai/runtime/stream.py",
 ]
 
 

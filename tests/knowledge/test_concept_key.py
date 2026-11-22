@@ -82,7 +82,6 @@ def test_symbols_that_carry_meaning_stay_in_the_key():
     assert not same_concept("C#", "C")
     assert not same_concept("F#", "F")
     assert not same_concept("C++", "C#")
-    # the old equivalences still hold
     assert same_concept("Ｃ＋＋", "c++")
     assert same_concept("c#", "Ｃ＃")
     assert same_concept("「定價」", "定价")

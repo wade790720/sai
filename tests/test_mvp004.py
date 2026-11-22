@@ -1,4 +1,4 @@
-"""MVP-004: Outcome Capture -> Case Learning -> Pattern/Procedure Candidates.
+"""MVP-004: Outcome Capture feeds Case Learning, which yields Pattern and Procedure Candidates.
 
 Restart is simulated the same way MVP-001/002/003 and FOUNDATION-CORR-002 do:
 drop the object graph, construct fresh stores pointed at the same directories.
@@ -86,7 +86,6 @@ def _outcome_run(core: SaiCore, text: str, outcome_type: str, feedback: str, *, 
     return resp.run_id, result
 
 
-# 1/4/5/6/7. trusted outcome -> CASE created, persists, references run/outcome, no hidden prompt.
 def test_trusted_outcome_creates_case_and_persists(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="please redesign the whole ui at once"))
@@ -105,24 +104,23 @@ def test_trusted_outcome_creates_case_and_persists(tmp_path: Path):
 
     reloaded = _reload_core(dirs)
     outcome = reloaded.get_outcome(run_id)
-    assert outcome is not None  # 4. Outcome persists
+    assert outcome is not None
     assert outcome["outcome_type"] == "REJECTED"
     assert outcome["feedback"] == "The result changed too much at once."
 
     case = reloaded.memory.get(case_id)
-    assert case is not None  # 5. CASE persists
+    assert case is not None
     assert case.kind == "CASE"
     assert case.status == "OBSERVED"
 
-    assert case.metadata["run_id"] == run_id  # 6. references run/outcome
+    assert case.metadata["run_id"] == run_id
     assert case.metadata["outcome_id"] == outcome["id"]
     assert run_id in case.source_run_ids
 
     blob = json.dumps({"content": case.content, "metadata": case.metadata})
-    assert "please redesign the whole ui at once" not in blob  # 7. no raw prompt / hidden CoT
+    assert "please redesign the whole ui at once" not in blob
 
 
-# 2. incomplete history -> outcome stored, learning skipped.
 def test_incomplete_history_skips_learning_but_stores_outcome(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="hello"))
@@ -137,17 +135,16 @@ def test_incomplete_history_skips_learning_but_stores_outcome(tmp_path: Path):
     assert result["reason"] == "INCOMPLETE_RUNTIME_HISTORY"
     assert result["case_id"] is None
     assert result["pattern_id"] is None
-    assert reloaded.get_outcome(run_id) is not None  # still stored
+    assert reloaded.get_outcome(run_id) is not None
     cases = [c for c in reloaded.memory.list_by_kind("CASE") if run_id in c.source_run_ids]
     assert cases == []
 
 
-# 3. unknown history (no manifest, no detectable gap) -> outcome stored, learning skipped.
 def test_unknown_history_skips_learning_but_stores_outcome(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="hello"))
     run_id = resp.run_id
-    shutil.rmtree(dirs["integrity"])  # simulate: predates finalization, pure sequence stays contiguous
+    shutil.rmtree(dirs["integrity"])
 
     reloaded = _reload_core(dirs)
     assert reloaded.events.history_integrity(run_id)["status"] == "UNKNOWN"
@@ -160,7 +157,6 @@ def test_unknown_history_skips_learning_but_stores_outcome(tmp_path: Path):
     assert cases == []
 
 
-# 9. one CASE alone does not produce a Pattern.
 def test_one_case_alone_does_not_produce_pattern(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _, result = _outcome_run(
@@ -170,7 +166,6 @@ def test_one_case_alone_does_not_produce_pattern(tmp_path: Path):
     assert core.memory.list_by_kind("PATTERN") == []
 
 
-# 8/10/11/12. repeated similar CASEs -> Pattern Candidate, evidence, bounded confidence, never auto-CONFIRMED.
 def test_repeated_similar_cases_produce_pattern_candidate(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _, r1 = _outcome_run(
@@ -193,14 +188,13 @@ def test_repeated_similar_cases_produce_pattern_candidate(tmp_path: Path):
     patterns = core.memory.list_by_kind("PATTERN")
     assert len(patterns) == 1
     pattern = patterns[0]
-    assert pattern.status == "CANDIDATE"  # 12. never auto-CONFIRMED
+    assert pattern.status == "CANDIDATE"
     evidence = pattern.metadata["evidence_case_ids"]
-    assert set(evidence) == {r1["case_id"], r2["case_id"]}  # 10. evidence_case_ids present
-    assert 0.0 < pattern.metadata["confidence"] <= 0.8  # 11. bounded, explainable confidence
-    assert pattern.metadata["confidence"] == 0.55  # 2 cases -> documented MVP threshold value
+    assert set(evidence) == {r1["case_id"], r2["case_id"]}
+    assert 0.0 < pattern.metadata["confidence"] <= 0.8
+    assert pattern.metadata["confidence"] == 0.55
 
 
-# 13. workspace isolation for learning.
 def test_pattern_and_learning_respect_workspace_isolation(tmp_path: Path):
     core_a, dirs = _build_core(tmp_path, workspace_id="workspace.A")
     _outcome_run(core_a, "redo whole ui", "REJECTED", "UI redesign rejected", capability="VISUAL_DESIGN")
@@ -210,7 +204,7 @@ def test_pattern_and_learning_respect_workspace_isolation(tmp_path: Path):
     core_b = _reload_core(dirs, workspace_id="workspace.B")
     assert core_b.memory.list_by_kind("CASE", workspace_id="workspace.B") == []
     assert core_b.memory.list_by_kind("PATTERN", workspace_id="workspace.B") == []
-    assert core_b.memory.count() == 3  # loaded (2 CASE + 1 PATTERN) but all scoped to workspace.A
+    assert core_b.memory.count() == 3
 
     items = learning.retrieve_learned_experience(
         request_text="ui redesign", workspace_id="workspace.B", memory=core_b.memory
@@ -218,13 +212,12 @@ def test_pattern_and_learning_respect_workspace_isolation(tmp_path: Path):
     assert items == []
 
 
-# 14. Procedure Candidate only via explicit/minimal safe seam.
 def test_procedure_candidate_requires_explicit_seam(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _, r1 = _outcome_run(
         core, "ship the change", "ACCEPTED", "Incremental refinement accepted.", capability="VISUAL_DESIGN"
     )
-    assert core.memory.list_by_kind("PROCEDURE") == []  # never automatic
+    assert core.memory.list_by_kind("PROCEDURE") == []
 
     item = core.create_procedure_candidate(
         title="Reference -> Confirm -> Local test -> Expand",
@@ -241,7 +234,6 @@ def test_procedure_candidate_requires_explicit_seam(tmp_path: Path):
         core.create_procedure_candidate(title="x", content="y", evidence_case_ids=[])
 
 
-# 15. learned memory retrieval is bounded (count + char budget).
 def test_retrieve_learned_experience_is_bounded(tmp_path: Path):
     memory = MemoryStore(persist=False)
     for i in range(10):
@@ -262,7 +254,6 @@ def test_retrieve_learned_experience_is_bounded(tmp_path: Path):
     assert total_chars <= learning.DEFAULT_CHAR_BUDGET
 
 
-# 16/17/18. ContextAssembler keeps Learned Experience separate; RuntimeEvent + run_summary carry refs only.
 def test_context_assembler_and_runtime_trace_expose_memory_refs_only(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _outcome_run(
@@ -281,7 +272,7 @@ def test_context_assembler_and_runtime_trace_expose_memory_refs_only(tmp_path: P
     )
 
     assembled = core.assembler.assemble(SaiRequest(input="how should I change the ui next"), core.session)
-    assert assembled.memory_used  # 16/17: bounded refs only
+    assert assembled.memory_used
     for ref in assembled.memory_used:
         assert set(ref.keys()) == {"id", "kind", "status"}
     assert "Learned Experience" in assembled.prompt
@@ -294,13 +285,12 @@ def test_context_assembler_and_runtime_trace_expose_memory_refs_only(tmp_path: P
     for ref in memory_used:
         assert set(ref.keys()) == {"id", "kind", "status"}
     blob = json.dumps(assembled_event)
-    assert "too much at once" not in blob  # 17. no full memory body in RuntimeEvent
+    assert "too much at once" not in blob
 
-    summary = core.run_summary(resp.run_id)  # 18. run_summary exposes memory_used
+    summary = core.run_summary(resp.run_id)
     assert summary["memory_used"] == memory_used
 
 
-# 19. rejected pattern is never retrieved.
 def test_rejected_pattern_not_retrieved(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _outcome_run(
@@ -327,7 +317,6 @@ def test_rejected_pattern_not_retrieved(tmp_path: Path):
     assert all(i.id != pattern_id for i in items)
 
 
-# 20. confirmed/candidate confirm-or-reject seam semantics.
 def test_confirm_and_reject_seam_semantics(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _outcome_run(
@@ -349,15 +338,14 @@ def test_confirm_and_reject_seam_semantics(tmp_path: Path):
     confirmed = core.confirm_memory(pattern_id, "confirmed")
     assert confirmed["status"] == "CONFIRMED"
 
-    with pytest.raises(ValueError):  # CASE can never be confirmed/rejected
+    with pytest.raises(ValueError):
         core.confirm_memory(r2["case_id"], "CONFIRMED")
-    with pytest.raises(ValueError):  # only CONFIRMED/REJECTED are valid targets
+    with pytest.raises(ValueError):
         core.confirm_memory(pattern_id, "MAYBE")
     with pytest.raises(KeyError):
         core.confirm_memory("mem_doesnotexist", "CONFIRMED")
 
 
-# 21. restart restores Outcome + CASE + PATTERN, retrievable by a future request.
 def test_restart_restores_outcome_case_and_pattern(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     _, r1 = _outcome_run(
@@ -388,7 +376,6 @@ def test_restart_restores_outcome_case_and_pattern(tmp_path: Path):
     assert any(i.id == pattern.id for i in items)
 
 
-# Acceptance A, single Outcome creates one CASE, no Pattern yet.
 def test_acceptance_scenario_a_single_case(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="please do a full redesign"))
@@ -400,8 +387,6 @@ def test_acceptance_scenario_a_single_case(tmp_path: Path):
     assert result["pattern_id"] is None
 
 
-# Acceptance B, repeated similar CASEs produce a Pattern Candidate; an unrelated
-# ACCEPTED case does not join that group (different outcome direction).
 def test_acceptance_scenario_b_repeated_cases_produce_pattern(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _outcome_run(
@@ -414,14 +399,13 @@ def test_acceptance_scenario_b_repeated_cases_produce_pattern(tmp_path: Path):
         core, "incremental ui tweak", "ACCEPTED", "Incremental refinement accepted.", capability="VISUAL_DESIGN"
     )
     assert r2["pattern_id"] is not None
-    assert r3["pattern_id"] is None  # ACCEPTED does not join the REJECTED group
+    assert r3["pattern_id"] is None
 
     pattern = core.memory.get(r2["pattern_id"])
     assert pattern.status == "CANDIDATE"
     assert len(pattern.metadata["evidence_case_ids"]) == 2
 
 
-# Acceptance C, future request retrieves the Pattern as Learned Experience.
 def test_acceptance_scenario_c_future_use_reflects_pattern(tmp_path: Path):
     core, _ = _build_core(tmp_path)
     _outcome_run(
@@ -446,7 +430,6 @@ def test_acceptance_scenario_c_future_use_reflects_pattern(tmp_path: Path):
     assert any(ref["kind"] == "PATTERN" for ref in summary["memory_used"])
 
 
-# Trust gate acceptance, untrusted history never produces automatic learning.
 def test_trust_gate_acceptance_untrusted_history_never_learns(tmp_path: Path):
     core, dirs = _build_core(tmp_path)
     resp = core.handle(SaiRequest(input="hello"))

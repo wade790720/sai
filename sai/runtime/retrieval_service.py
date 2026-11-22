@@ -82,8 +82,8 @@ class RetrievalService:
         self.engine = engine
         self.child: Optional[subprocess.Popen] = None
         self._spawned_at: Optional[float] = None
-        self._stopped = False  # set by stop(): a first-build wait still running must not start a new child
-        self._lock = threading.Lock()  # two failing turns must not start two servers
+        self._stopped = False
+        self._lock = threading.Lock()
 
     def ensure(self) -> Optional[str]:
         """Start the server when nothing answers at its port. None when it serves, when something
@@ -94,9 +94,9 @@ class RetrievalService:
             state = probe(self.engine)
             alive = self.child is not None and self.child.poll() is None
             if state == "slow":
-                state = "starting" if alive else "taken"  # its own child answers slowly while it loads
+                state = "starting" if alive else "taken"
             if state == "ours":
-                self._spawned_at = None  # it served: losing it later is no crash loop, so start it again at once
+                self._spawned_at = None
                 return None
             if state == "taken":
                 log.info("retrieval server: something else answers at %s; using it, starting nothing", self.engine.base_url)
@@ -169,6 +169,5 @@ def on_boot(retriever: Any) -> Optional[RetrievalService]:
     """The runtime's service, started in the background only when this SAI_ROOT holds a usable retrieval grant."""
     service = getattr(retriever, "service", None)
     if service is not None and retriever.permit(0) is None:
-        # ready, not ensure: once it answers, a crash in its first minute is started again at once.
         threading.Thread(target=service.ready, name="retrieval-server", daemon=True).start()
     return service

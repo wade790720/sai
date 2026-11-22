@@ -15,8 +15,8 @@ from sai.models.call_log import call_scope
 from sai.models.schema import Capability
 from sai.runtime.lexical_bridge import _SPACELESS_SCRIPT, _WORD_RE, scoring_tokens
 
-MAX_TERMS = 8  # C6
-MAX_TERM_CHARS = 40  # C6
+MAX_TERMS = 8
+MAX_TERM_CHARS = 40
 
 REWRITE_SYSTEM = (
     "You help a lexical search engine. The user's question and the documents use different "
@@ -61,7 +61,6 @@ def bound_terms(text: str) -> list[str]:
     """C6: at most MAX_TERMS terms of at most MAX_TERM_CHARS; each term is kept
     as its words only, and a term with no scoring token is dropped."""
     out: list[str] = []
-    # Not on ASCII commas: an English title may hold one ("Thinking, Fast and Slow").
     for raw in re.split(r"[\n;，、；]+", text or ""):
         term = " ".join(_WORD_RE.findall(raw))
         if not term or len(term) > MAX_TERM_CHARS or not scoring_tokens(term) or term in out:
@@ -93,7 +92,6 @@ class QueryRewriter:
                 question, system=REWRITE_SYSTEM, capability=Capability.FAST.value,
                 privacy_requirement=self.privacy_requirement, max_tokens=120, temperature=0,
             )
-        # The mock provider echoes; its text is not a rewrite.
         if resp.status != "ok" or resp.mock:
             return []
         return bound_terms(resp.text)

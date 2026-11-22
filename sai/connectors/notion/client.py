@@ -1,23 +1,8 @@
-"""Notion HTTP client: read-only, narrow, and structurally unable to write.
+"""Notion HTTP client, read-only through the `_READ_ENDPOINTS` allow-list.
 
-Follows the same shape as the model provider adapters in sai/models/providers:
-httpx with an injectable transport, no SDK, and nothing provider-shaped
-escaping into Knowledge Core.
-
-READ-ONLY IS ENFORCED BY THE ENDPOINT ALLOW-LIST, NOT BY DISCIPLINE
--------------------------------------------------------------------
-`_request` refuses any method/path pair that is not in `_READ_ENDPOINTS`.
-There is no create/update/delete/archive method on this class, so the usual
-guarantee ("we just did not call it") holds, but a future edit that adds one
-would still have to get past the allow-list, and a test asserts it cannot.
-
-API VERSION
------------
-`Notion-Version: 2026-03-11`. In this generation a Database CONTAINS one or
-more Data Sources, and the rows live on the data source rather than on the
-database. Code written against 2022-era examples reads `database.properties`
-as the schema; that assumption is wrong here and is not made anywhere in this
-module.
+Since Notion-Version 2025-09-03 a database contains one or more data sources,
+and the property schema and row queries live on the data source, not on the
+database.
 """
 
 from __future__ import annotations
@@ -39,9 +24,8 @@ DEFAULT_MAX_RETRIES = 3
 MAX_RETRY_SLEEP_SECONDS = 30.0
 DEFAULT_PAGE_SIZE = 100
 
-# Every endpoint this connector is allowed to touch. Notion models two reads
-# as POST (search, and querying a data source), which is why the method is
-# part of the pattern rather than a blanket "GET only" rule.
+# Notion serves two reads as POST (search and data source query), so each
+# entry pairs a method with a path.
 _READ_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("GET", re.compile(r"^/users/me$")),
     ("GET", re.compile(r"^/pages/[A-Za-z0-9-]+$")),
@@ -54,7 +38,7 @@ _READ_ENDPOINTS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 
 class NotionError(RuntimeError):
-    """Base error. `hint` is what the person can actually do about it."""
+    """Base error. `hint` tells the person what to do about it."""
 
     code = "notion_error"
 
@@ -81,13 +65,7 @@ class NotionUnauthorized(NotionError):
 
 
 class NotionForbidden(NotionError):
-    """403: the integration exists but may not see this object.
-
-    Deliberately distinct from NotionNotFound. Collapsing permission failure
-    into absence produces "your Notion looks empty", which is a lie that
-    costs trust at exactly the moment the person is deciding whether to
-    believe anything Sai says about their data.
-    """
+    """403: the integration exists but may not see this object."""
 
     code = "forbidden"
 
@@ -115,12 +93,6 @@ class NotionWriteForbidden(NotionError):
 
 
 class NotionCredentials(Protocol):
-    """The seam a future per-user OAuth provider replaces.
-
-    The client never reads an environment variable itself, so swapping this
-    out does not touch the client, the adapter, or SourceEnvelope.
-    """
-
     def token(self) -> Optional[str]:
         ...
 
@@ -130,12 +102,6 @@ class NotionCredentials(Protocol):
 
 
 class EnvNotionCredentials:
-    """Local single-user mode: an integration token from the environment.
-
-    Resolved through the same `get_api_key` path the model providers use, so
-    `.env.local` works and the value never reaches YAML, logs or git.
-    """
-
     def __init__(self, env_name: str = NOTION_TOKEN_ENV) -> None:
         self.env_name = env_name
 
@@ -147,9 +113,6 @@ class EnvNotionCredentials:
 
 
 class StaticNotionCredentials:
-    """For tests and for a future credential provider that already holds the
-    token. Never constructed from user input at runtime."""
-
     def __init__(self, value: Optional[str], *, label: str = "provided credential") -> None:
         self._value = value
         self._label = label
@@ -181,8 +144,6 @@ class NotionClient:
         self._sleep = sleep
         self.api_version = api_version
 
-    # -- auth ---------------------------------------------------------------
-
     def configured(self) -> bool:
         return self._credentials.token() is not None
 
@@ -205,8 +166,6 @@ class NotionClient:
             "Notion-Version": self.api_version,
             "Content-Type": "application/json",
         }
-
-    # -- transport ----------------------------------------------------------
 
     @staticmethod
     def _assert_read_only(method: str, path: str) -> None:
@@ -281,8 +240,6 @@ class NotionClient:
 
             raise _error_for(status, response, method, path)
 
-    # -- pagination ---------------------------------------------------------
-
     def _paginate(
         self,
         method: str,
@@ -293,12 +250,6 @@ class NotionClient:
         page_size: int = DEFAULT_PAGE_SIZE,
         max_items: Optional[int] = None,
     ) -> Iterator[dict[str, Any]]:
-        """Follow has_more / next_cursor to the end, or to an explicit cap.
-
-        Stopping at the first 100 results is the classic Notion bug: it does
-        not fail, it silently imports the first part of a page and calls it
-        the page.
-        """
         cursor: Optional[str] = None
         yielded = 0
         seen_cursors: set[str] = set()
@@ -339,7 +290,6 @@ class NotionClient:
                 return
             next_cursor = payload.get("next_cursor")
             if not next_cursor or not isinstance(next_cursor, str):
-                # has_more with no usable cursor would loop forever.
                 return
             if next_cursor in seen_cursors:
                 raise NotionResponseError(
@@ -349,11 +299,8 @@ class NotionClient:
             seen_cursors.add(next_cursor)
             cursor = next_cursor
 
-    # -- reads --------------------------------------------------------------
-
     def whoami(self) -> dict[str, Any]:
-        """The integration's own identity. Used for `external_scope`, and as
-        the cheapest way to tell "bad token" from "page not shared"."""
+        """The integration's own bot user."""
         return self._request("GET", "/users/me")
 
     def retrieve_page(self, page_id: str) -> dict[str, Any]:
@@ -375,11 +322,8 @@ class NotionClient:
         yield from self._paginate("POST", "/search", json_body=body, max_items=max_items)
 
     def retrieve_database(self, database_id: str) -> dict[str, Any]:
-        """A Database in this API generation is a CONTAINER of data sources.
-
-        Callers wanting the row schema must go on to the data source; see
-        `data_sources_of`.
-        """
+        """A database holds data sources; the row schema is on each data
+        source, see `data_sources_of`."""
         return self._request("GET", f"/databases/{database_id}")
 
     def retrieve_data_source(self, data_source_id: str) -> dict[str, Any]:
@@ -387,19 +331,9 @@ class NotionClient:
 
     @staticmethod
     def data_sources_of(database: dict[str, Any]) -> list[dict[str, Any]]:
-        """The data sources a database contains.
-
-        Returns [] rather than raising when the key is absent: a caller that
-        asks this question needs to be able to say "this database exposes
-        none to us", which is different from a crash.
-        """
+        """The data sources a database contains, or [] when the key is absent."""
         raw = database.get("data_sources")
         return [d for d in raw if isinstance(d, dict)] if isinstance(raw, list) else []
-
-
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
 
 
 def _backoff(attempt: int) -> float:
@@ -419,7 +353,7 @@ def _retry_after(response: httpx.Response, attempt: int) -> float:
 def _parse_json(response: httpx.Response, method: str, path: str) -> dict[str, Any]:
     try:
         payload = response.json()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise NotionResponseError(
             f"Notion returned a non-JSON body for {method} {path}",
             hint="an upstream proxy may have replaced the response",
@@ -441,7 +375,7 @@ def _error_for(
         body = response.json()
         if isinstance(body, dict):
             detail = str(body.get("message") or body.get("code") or "")
-    except Exception:  # noqa: BLE001. An unreadable error body is not the error
+    except Exception:
         detail = ""
     suffix = f": {detail}" if detail else ""
 

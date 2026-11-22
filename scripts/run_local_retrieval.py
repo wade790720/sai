@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def engine():
-    os.environ["SAI_ROOT"] = tempfile.mkdtemp(prefix="sai-retrieval-")  # the router's logs, never data/
+    os.environ["SAI_ROOT"] = tempfile.mkdtemp(prefix="sai-retrieval-")
     import yaml
 
     from sai.models import embedding

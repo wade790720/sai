@@ -95,7 +95,6 @@ def test_inventory_stages_readable_and_reports_the_rest(tmp_path: Path):
     assert folders["Books"]["topics"][:3] == ["Books", "定價精華", "故事精華"]
     assert folders["Course"]["readable"] == 2
 
-    # Staged, never active.
     for item in items.values():
         if item["status"] == "STAGED":
             manifest = json.loads((tmp_path / "staging" / item["run_id"] / "manifest.json").read_text(encoding="utf-8"))
@@ -116,7 +115,7 @@ def test_figures_are_attached_to_their_html_source(tmp_path: Path):
 
 
 def test_one_document_is_one_independence_key(tmp_path: Path):
-    """LIB-IDEAL-004: two handouts in one folder are two sources (no longer one folder, one key)."""
+    """LIB-IDEAL-004: two handouts in one folder are two sources."""
     svc, cid = build(tmp_path)
     items = by_path(svc.inventory(cid, WS))
     intro, voice = items["Course/01 intro.pdf"], items["Course/02 voice.pdf"]
@@ -183,7 +182,6 @@ def _concept(name: str) -> KnowledgeCandidate:
 
 
 def test_domain_formation_counts_one_document_once():
-    # Source growth only records candidates; a conversation turn naming the label counts its sources.
     from sai.cognition.candidates import KnowledgeCandidateStore
 
     signals, domains = DomainSignalStore(persist=False), DomainCandidateStore(persist=False)
@@ -191,16 +189,13 @@ def test_domain_formation_counts_one_document_once():
                                        domain_signals=signals, domain_candidates=domains,
                                        knowledge_candidates=KnowledgeCandidateStore(persist=False), enabled=True)
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_concept("AI 影片")])
-    for n in range(19):  # nineteen re-imports of one handout
+    for n in range(19):
         formation.evaluate_source_growth(outcome, source_ref="source.ingest.col_x-0001", run_id=f"r{n}")
     assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "AI 影片"}])).formed == []
     assert domains.list_active(workspace_id=WS) == []
     formation.evaluate_source_growth(outcome, source_ref="source.ingest.col_x-0002", run_id="r99")
     assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "AI 影片"}])).formed
     assert len(domains.list_active(workspace_id=WS)) == 1
-
-
-# -- HTTP ------------------------------------------------------------------------------------
 
 
 @pytest.fixture()
@@ -240,7 +235,6 @@ def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
         status, body = put(base, cid, path, data)
         assert status == 201, body
     assert put(base, cid, "../escape.md", b"x")[1]["error"] == "invalid_path"
-    # The old local-path import stays closed.
     assert post(base, "/v1/knowledge/import", {"source_path": "C:/x.md"})[0] == 403
 
     status, body = post(base, f"/v1/collections/{cid}/inventory", {})
@@ -252,7 +246,7 @@ def test_http_flow_inventory_then_activate_per_folder(server, monkeypatch):
     assert status == 200 and len(body["activated"]) == 2 and body["failed"] == []
     assert len(set(seen)) == 2 and all(ref.startswith(f"source.ingest.{cid}-") for ref in seen)
     status, body = post(base, f"/v1/collections/{cid}/activate", {})
-    assert status == 200 and len(body["activated"]) == 2  # the two Books pages; the personal files stay out
+    assert status == 200 and len(body["activated"]) == 2
     assert body["collection"]["summary"]["activated"] == 4
     status, body = http("GET", f"{base}/v1/collections/{cid}")
     assert status == 200 and body["collection"]["status"] == "CONFIRMED"
@@ -283,7 +277,6 @@ def test_release_shelves_knowledge_and_holds_personal(server):
     assert items["執行計畫.html"]["route"] == "personal" and not items["執行計畫.html"].get("activated")
     assert body["collection"]["status"] == "INVENTORIED"
     assert body["collection"]["summary"]["problems"] == [{"path": "掃描.pdf", "reason": "pdf_no_text_layer"}]
-    # The manual activate still waits for a confirmed split.
     assert post(base, f"/v1/collections/{cid}/activate", {})[1]["error"] == "triage_not_confirmed"
 
     status, listed = http("GET", f"{base}/v1/library/sources")

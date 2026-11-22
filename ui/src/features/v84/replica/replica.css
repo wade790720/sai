@@ -1,9 +1,7 @@
-/* Sai v8.4 prototype (sai-v8.4.html), scoped under .v84r. Generated from the prototype; colors live in design/tokens.css. */
 .v84r{--font:"Inter","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:dark}
 .v84r[data-theme=light]{color-scheme:light}
 .v84r *{box-sizing:border-box}
 .v84r,.v84r{margin:0;height:100%;background:var(--outer);color:var(--t1);font:400 var(--sai-fs-13)/1.55 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
-/* The shared controls (ui/src/components) bring their own font, colour and focus ring; this reset and the ring below leave them alone. */
 .v84r button:where(:not(.d-btn,.d-toggle,.d-tab,.d-link,.sai-row,[role=menuitem],[role=menuitemcheckbox])){font:inherit;color:inherit}
 .v84r svg.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .v84r #app{position:fixed;inset:8px;display:grid;grid-template-columns:244px 1fr;grid-template-rows:44px 1fr;border-radius:var(--sai-radius-12);overflow:hidden;background:var(--bg)}
@@ -62,7 +60,7 @@
 .v84r .wrap{padding:var(--sai-space-52) var(--sai-space-56) var(--sai-space-200);display:flex;justify-content:center}
 .v84r article{position:relative;width:100%;max-width:660px}
 .v84r .margin{position:relative;border-left:1px solid var(--line);min-height:100%;background:var(--bg)}
-/* SAI-371: .margin is the context/tip rail only (aligned .note tips). Help stays in #help. With no tips, drop the rail edge so empty space does not read as a broken panel. */
+/* SAI-371: with no tips the rail drops its edge, so empty space does not read as a broken panel. */
 .v84r .margin:not(:has(.note)){border-left-color:transparent}
 
 .v84r .note{position:absolute;left:20px;right:22px;font-size:var(--sai-fs-13);line-height:1.65;color:var(--t3);padding:var(--sai-space-8) var(--sai-space-10);border-radius:var(--sai-radius-8);transition:top .3s ease,background .3s,border-color .3s;border:1px solid transparent}
@@ -293,7 +291,6 @@
 .v84r .rv p{font-size:var(--sai-fs-16);font-weight:400}
 .v84r .foot{font-size:var(--sai-fs-13);line-height:1.85;margin-top:var(--sai-space-40)}
 .v84r #mini{width:300px;border-radius:var(--sai-radius-14)}
-/* 56px each side: the zoom buttons (16px in, 28px wide) sit beside the box, not over its send button, on a narrow stage. */
 .v84r .cbox{border-radius:var(--sai-radius-14);padding:var(--sai-space-9) var(--sai-space-9) var(--sai-space-9) var(--sai-space-12);width:min(620px,calc(100% - 112px))}
 .v84r #cin{font-size:var(--sai-fs-15)}
 .v84r #csend{width:32px;height:32px;border-radius:var(--sai-radius-9)}
@@ -327,7 +324,6 @@
 .v84r .dist .halo{fill:var(--accent);opacity:0;transition:opacity .3s}
 .v84r .dist.foc .halo{opacity:.08}
 .v84r .dist.foc .body{stroke-opacity:.9}
-/* Concept nodes sit inside .dist; only the region's own node lights the region. */
 .v84r #map.lv-district .dist.open:hover:not(:has(.sats:hover)) .halo{opacity:.2}
 .v84r #map.lv-district .dist.open:hover:not(:has(.sats:hover)) .body{stroke-opacity:1;stroke-width:2}
 .v84r .dist.forming .body{stroke:var(--attn);stroke-opacity:.7;stroke-dasharray:3 4;fill:none}
@@ -341,13 +337,10 @@
 .v84r #map.lv-district .intake{opacity:.25}
 .v84r .sats .top{opacity:0;pointer-events:none;transition:opacity .35s}
 .v84r #map.lv-district .dist.foc .sats .top,.v84r #map.lv-district .sats .top.far{opacity:1;pointer-events:auto}
-/* A cross-region link's ends show as dots on the whole map; their names wait for the region to open. */
 .v84r #map.lv-city .sats .top.lk{opacity:1}
 .v84r #map.lv-city .sats .top.lk .tlb,.v84r #map.lv-city .sats .top.lk .tline{display:none}
 .v84r .top.rf .td{stroke:var(--teal);stroke-opacity:.9}
 .v84r .top.stale .td{stroke-dasharray:2 2}
-/* 連結: a confirmed relation is a solid line; any other is a hypothesis, dashed and fainter. Cross-region links show
-   on the whole map; a link inside a region shows when that region is open. */
 .v84r .clink{opacity:0;pointer-events:none;transition:opacity .3s}
 .v84r #map.lv-city .clink.x,.v84r .clink.on,.v84r .clink.hl{opacity:1;pointer-events:auto;cursor:pointer}
 .v84r .clink .khit{fill:none;stroke:transparent;stroke-width:12px;vector-effect:non-scaling-stroke}
@@ -357,7 +350,6 @@
 .v84r .clink:hover .kl,.v84r .clink.hl .kl{stroke-opacity:1;stroke-width:2.4px}
 .v84r #map.tl .clink{display:none}
 .v84r #mapside .bl.hyp i{background:repeating-linear-gradient(90deg,var(--t2) 0 4px,transparent 4px 7px)!important;opacity:.7}
-/* A connector line runs into the region node; a click there belongs to the region, not to the node at the line's far end. */
 .v84r .tline{stroke:var(--accent);stroke-opacity:.25;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
 .v84r .top .hit{fill:transparent}
 .v84r .top .td{fill:var(--surface2);stroke:var(--accent);stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke}
@@ -733,7 +725,6 @@
 .v84r #v84indexOpen.on{background:var(--active);color:var(--t1)}
 @media(max-width:1120px){.v84r #ladder .v84label{display:none}.v84r #ladder .v84crumb{max-width:135px}.v84r #top{gap:var(--sai-space-5)}}
 @media(max-width:760px){.v84r #app{grid-template-columns:65px minmax(0,1fr)}.v84r #side{padding-left:var(--sai-space-6);padding-right:var(--sai-space-6)}.v84r #side .nav{justify-content:center}.v84r #side .nav span,.v84r #side .nav kbd,.v84r #side .since,.v84r #side #tl,.v84r #side #v84context,.v84r #side .presence>div{display:none}.v84r #side .presence{justify-content:center;padding:var(--sai-space-8) 0 var(--sai-space-16)}.v84r #side .navs{gap:var(--sai-space-7)}.v84r #ladder .v84crumb{max-width:112px}.v84r #ladder .v84crumb span{max-width:85px}.v84r .tools #bHelp{display:none}}
-/* bottom 108: 12px above the composer box (its top is 96px up), not 4px over it. */
 .v84r .v84r-tl{display:none;position:absolute;left:24px;bottom:108px;width:min(520px,calc(100% - 440px));min-width:min(360px,calc(100% - 48px));z-index:6;align-items:center;flex-wrap:wrap;gap:var(--sai-space-8) var(--sai-space-12);padding:var(--sai-space-8) var(--sai-space-12);border-radius:var(--sai-radius-12);background:var(--surface);border:1px solid var(--line2);box-shadow:var(--shadow)}
 .v84r #stage.lv-city .v84r-tl{display:flex}
 .v84r .v84r-tl input[type=range]{flex:1;min-width:8em;accent-color:var(--accent-2)}
@@ -742,20 +733,16 @@
 .v84r #map.tl .dist{pointer-events:none}
 .v84r #map.tl .sats,.v84r #map.tl .neb{display:none}
 
-/* A region's name and its count keep one screen size at every zoom, so their gap must too:
-   the y attributes are world units and shrink when the map zooms out. */
 .v84r .dist:not(.you) .dl{transform:translateY(calc(4px - 8px*var(--ik)))}
 .v84r .dist:not(.you) .dsub{transform:translateY(calc(11px*var(--ik) - 13px))}
 .v84r em{font-style:normal}
 .v84r .rec li .rf{margin-left:auto}
 .v84r .tpk,.v84r .tps,.v84r .tfl{stroke-linejoin:round}
 
-/* Motion: a region answers the pointer, the selected one breathes, the terrain rises level by level. */
 .v84r .dist .body{transform-box:fill-box;transform-origin:center;transition:stroke-opacity .2s,transform .28s cubic-bezier(.2,.8,.2,1)}
 .v84r .dist:hover:not(:has(.sats:hover)) .body{transform:scale(1.06)}
 .v84r .dist:active .body{transform:scale(.97);transition-duration:.08s}
 .v84r .dist .halo{transform-box:fill-box;transform-origin:center}
-/* Activity only tints the halo. At full strength it paints a solid ring around the region. */
 .v84r .dist .halo{opacity:calc(var(--act,0)*.14)}
 .v84r .dist.foc .halo{opacity:calc(.08 + var(--act,0)*.1);animation:v84r-halo 3.2s ease-in-out infinite}
 @keyframes v84r-halo{50%{transform:scale(1.14)}}
@@ -768,14 +755,11 @@
 .v84r .tin canvas{transform-origin:center}
 .v84r .tpeak .tglow{transition:opacity .25s}
 .v84r .tpeak:hover .tglow{opacity:.6}
-/* With many regions the second line of every peak collides; it shows for the peak under the pointer. */
 .v84r #terrain svg.dense .tpeak .tps{opacity:0;transition:opacity .2s}
 .v84r #terrain svg.dense .tpeak:hover .tps{opacity:1}
 
-/* 你 side: one dotted arc per time band, as in the prototype. */
 .v84r .yring{fill:none;stroke:var(--t3);stroke-opacity:.2;stroke-width:1;stroke-dasharray:2 6;vector-effect:non-scaling-stroke;pointer-events:none}
 .v84r .orbl.yl{fill:var(--t3)}
-/* The concept page's actions: the 區域 it is in, merge, and its highlights. */
 .v84r .v84r-crow{list-style:none;margin:0 0 var(--sai-space-12);padding:0}
 .v84r .v84r-crow li{display:flex;justify-content:space-between;align-items:center;gap:var(--sai-space-12);min-height:36px;padding:0 var(--sai-space-4);border-bottom:1px solid var(--line);font-size:var(--sai-fs-13)}
 .v84r .v84r-crow b{font-weight:500}

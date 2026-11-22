@@ -51,7 +51,7 @@ describe('depth and orbits', () => {
     expect(m.stock).toBe(7)
     expect(m.radius).toBeGreaterThan(16)
     expect(m.glow).toBeGreaterThan(0.25)
-    expect(m.orb).toBe(ORBIT_RADII[1]) // confirm weight 0.3 → mid ring until depth ≥ 0.4
+    expect(m.orb).toBe(ORBIT_RADII[1])
     const [far] = computeDomainMetrics([{ id: 'b', confirmedConcepts: 0, evidencedClaims: 0, uniqueSources: 0 }], [])
     expect(far.orb).toBe(ORBIT_RADII[2])
   })

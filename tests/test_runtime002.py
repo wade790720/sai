@@ -37,7 +37,7 @@ def test_context_assembler_bounded():
     for i in range(6):
         session.append("user", f"u{i}")
         session.append("assistant", f"a{i}")
-    assert session.turn_count() == 4  # bounded
+    assert session.turn_count() == 4
     asm = ContextAssembler(max_recent_turns=4)
     req = SaiRequest(input="now")
     assembled = asm.assemble(req, session)
@@ -148,11 +148,8 @@ def test_degraded_metadata_survives_router_fallback():
         api_key="sk-test-key-bbbbbbbb",
         transport=httpx.MockTransport(openai_ok),
     )
-    # Anthropic returns PROVIDER_ERROR (transient) → falls back to openai without config degraded
-    # Force config failure path: empty anthropic key
     router.providers["anthropic"] = AnthropicProvider(model="claude-sonnet-5", api_key="")
     core = SaiCore(router=router, prefer_mock=False, development_mode=False, allow_fallback=True)
-    # Explicit preferred anthropic (NOT_CONFIGURED) → openai succeeds with degraded metadata
     resp = core.handle(SaiRequest(input="hi", metadata={"provider": "anthropic"}))
     assert resp.status in {"ok", "degraded"}
     assert resp.provider == "openai"
@@ -172,7 +169,6 @@ def test_auth_failure_does_not_leak_credentials():
     assert "sk-ant-abcdefghijklmnop" not in blob
     status = json.dumps(core.safe_status())
     assert "sk-ant-" not in status or "[REDACTED]" in status
-    # safe_status must not include raw key fields
     assert "api_key" not in status.lower() or status.count("api_key") == 0
 
 
@@ -200,7 +196,6 @@ def test_multi_turn_retains_alpha_then_clear():
     assert core.session.turn_count() >= 4
     core.clear_session()
     assert core.session.turn_count() == 0
-    # Fresh assemble after clear must not contain prior Alpha turn
     assembled = ContextAssembler().assemble(
         SaiRequest(input="What project did I just mention?"),
         core.session,
@@ -229,7 +224,6 @@ def test_http_status_endpoint_no_secrets():
     class FakeServer:
         pass
 
-    # Exercise safe_status path used by GET /v1/status
     payload = scrub_secrets({"ok": True, **srv.get_core().safe_status()})
     assert "api_key" not in json.dumps(payload).lower()
     assert handler_cls is not None

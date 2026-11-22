@@ -53,9 +53,6 @@ VISION = {"image_kind": "chart", "visible_text": "SALES BY QUARTER",
           "uncertain": ""}
 
 
-# -- harness -------------------------------------------------------------------------------------
-
-
 def turn(core, text, recs, monkeypatch, answer="Answer. [S1]"):
     real = core.router.generate_request
 
@@ -79,7 +76,7 @@ def growth_for(tmp_path, core, *concepts, evidence=(), name="g") -> GrowthServic
                       growth=GrowthEventStore(persist=True, persist_dir=tmp_path / name / "grow"),
                       router=FakeRouter(proposal(concepts=list(concepts), evidence=list(evidence))), enabled=True)
     g.attachment_resolver = lambda b: core.attachments.material_for(b, core.workspace_id)
-    core.growth = g  # the core's snapshot protector reads core.growth.candidates
+    core.growth = g
     return g
 
 
@@ -99,9 +96,6 @@ def snapshot_files(tmp_path) -> list[Path]:
     return list((tmp_path / "att" / "snapshots").rglob("*.json"))
 
 
-# -- A. documents ---------------------------------------------------------------------------------
-
-
 def test_a_txt_claim_is_grounded_in_user_supplied_file_text(tmp_path, monkeypatch):
     core = isolated_core(tmp_path)
     rec = up(core.attachments, DOC, "heron.txt")
@@ -115,7 +109,6 @@ def test_a_txt_claim_is_grounded_in_user_supplied_file_text(tmp_path, monkeypatc
     assert s["representation"] == "file" and s["locator"] is None
     assert s["source_snapshot"]["attachment_id"] == rec.attachment_id
     assert s["source_snapshot"]["representation"] == "text" and s["source_snapshot"]["text_hash"]
-    # synthesis the file does not say stays Sai's inference, with nothing to rest on
     w = p["Survey Is Well Planned"]
     assert w["origin"] == "ASSISTANT_INFERENCE" and w["source_authority"] is None and w["source_snapshot"] is None
 
@@ -131,9 +124,6 @@ def test_a_pdf_page_claim_keeps_its_verified_page_and_snapshot(tmp_path, monkeyp
     p = prov_by_title(g)
     assert p["Dome Colour"]["locator"] == "page:2" and p["Dome Colour"]["source_authority"] == "USER_SUPPLIED"
     assert p["Wrong Page"]["origin"] == "ASSISTANT_INFERENCE" and p["Wrong Page"]["locator"] is None
-
-
-# -- B. OCR ---------------------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -167,17 +157,14 @@ def test_b_confirm_recall_and_restart_never_upgrade_ocr_authority(tmp_path, char
     grow(g, basis)
     cid = g.list_candidates()[0]["id"]
     before = dict(g.list_candidates()[0]["provenance"])
-    g.candidates.set_status(cid, CONFIRMED_STATUS)  # the person accepts it into their working model
+    g.candidates.set_status(cid, CONFIRMED_STATUS)
     restarted = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "g" / "cand")
     c = restarted.get(cid)
-    assert c.status == CONFIRMED_STATUS and c.provenance == before  # governance, not authority
+    assert c.status == CONFIRMED_STATUS and c.provenance == before
     items = retrieve_candidates(request_text="chart title sales quarter", owner=c.owner, store=restarted)
     line = format_candidates(items)
     assert "vision model's transcription" in line and "does not prove what the image shows" in line
-    assert "externally verified" in line  # the CONFIRMED note still says it is not
-
-
-# -- C. visual description -----------------------------------------------------------------------
+    assert "externally verified" in line
 
 
 def test_c_visual_description_never_grounds_or_becomes_evidence(tmp_path, chart, monkeypatch):
@@ -196,13 +183,10 @@ def test_c_visual_description_never_grounds_or_becomes_evidence(tmp_path, chart,
     assert p["Sales Are Growing"]["origin"] == "ASSISTANT_INFERENCE"
     assert p["Sales Are Growing"]["source_authority"] is None and p["Sales Are Growing"]["source_snapshot"] is None
     assert p["Upward Trend"]["origin"] == "ASSISTANT_INFERENCE"
-    assert not [c for c in g.list_candidates() if c["kind"] == "evidence"]  # no Evidence from a description
+    assert not [c for c in g.list_candidates() if c["kind"] == "evidence"]
     reasons = [d["reason"] for d in outcome.downgraded] + [r["reason"] for r in outcome.rejected]
     assert any("interpretation, not a source" in r for r in reasons)
     assert any("not evidence" in r for r in reasons)
-
-
-# -- D. reference-aware retention ------------------------------------------------------------------
 
 
 def expire_blob(core, rec):
@@ -218,26 +202,24 @@ def test_d_candidate_keeps_its_snapshot_after_the_raw_bytes_go(tmp_path, monkeyp
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
     grow(g, basis)
     expire_blob(core, rec)
-    assert not core.attachments.store.blob_path(rec.sha256).exists()  # raw PDF/text may go
-    assert len(snapshot_files(tmp_path)) == 1  # the normalized text stays
-    fresh = AttachmentService(root=tmp_path / "att")  # and resolves after a restart
+    assert not core.attachments.store.blob_path(rec.sha256).exists()
+    assert len(snapshot_files(tmp_path)) == 1
+    fresh = AttachmentService(root=tmp_path / "att")
     assert DOC_Q in (fresh.material_for(basis[0], WS) or "")
-    assert fresh.material_for(basis[0], "workspace.someone-else") is None  # protection is not access
+    assert fresh.material_for(basis[0], "workspace.someone-else") is None
 
 
 def test_d_unreferenced_snapshot_still_cleans_up(tmp_path, monkeypatch):
     core = isolated_core(tmp_path)
     rec = up(core.attachments, DOC, "heron.txt")
     turn(core, "survey?", [rec], monkeypatch)
-    growth_for(tmp_path, core)  # a Growth with no candidates at all
+    growth_for(tmp_path, core)
     expire_blob(core, rec)
     assert snapshot_files(tmp_path) == []
 
 
 @pytest.mark.parametrize("status", [CONFIRMED_STATUS, REJECTED_STATUS])
 def test_d_confirmed_and_rejected_candidates_both_keep_provenance(tmp_path, monkeypatch, status):
-    # REJECTED is a terminal audit record in this store (append-only, no purge):
-    # its provenance must stay auditable, so it protects like any other.
     core = isolated_core(tmp_path)
     rec = up(core.attachments, DOC, "heron.txt")
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
@@ -259,8 +241,8 @@ def test_d_unfinished_job_protects_then_releases(tmp_path, monkeypatch):
                         async_cognition=True, attachment_records=[rec])
     job = core.cognition_jobs.get(resp.metadata["cognition"]["job_id"])
     expire_blob(core, rec)
-    assert len(snapshot_files(tmp_path)) == 1  # PENDING job: kept
-    core.cognition_jobs.mark_succeeded(job.id)  # job done and it grounded nothing (no candidate)
+    assert len(snapshot_files(tmp_path)) == 1
+    core.cognition_jobs.mark_succeeded(job.id)
     core.attachments.lifecycle.run()
     assert snapshot_files(tmp_path) == []
 
@@ -284,7 +266,7 @@ def test_d_quota_eviction_respects_protected_snapshots(tmp_path, monkeypatch):
     rec = up(core.attachments, DOC, "heron.txt")
     g = growth_for(tmp_path, core, grounded("Survey Start", "M1", DOC_Q))
     grow(g, turn(core, "survey?", [rec], monkeypatch))
-    up(core.attachments, b"x" * (len(DOC) - 5), "big.txt")  # LRU evicts heron's blob
+    up(core.attachments, b"x" * (len(DOC) - 5), "big.txt")
     core.attachments.lifecycle.run()
     assert not core.attachments.store.blob_path(rec.sha256).exists()
     assert any(p.name.startswith(rec.sha256) for p in snapshot_files(tmp_path))
@@ -297,7 +279,7 @@ def test_d_protector_failure_deletes_nothing(tmp_path, monkeypatch):
     growth_for(tmp_path, core)
     monkeypatch.setattr(core.growth.candidates, "list", lambda **kw: (_ for _ in ()).throw(OSError("store down")))
     expire_blob(core, rec)
-    assert len(snapshot_files(tmp_path)) == 1  # could not check -> did not delete
+    assert len(snapshot_files(tmp_path)) == 1
 
 
 def test_d_tampered_description_fails_closed(tmp_path, chart, monkeypatch):
@@ -305,11 +287,11 @@ def test_d_tampered_description_fails_closed(tmp_path, chart, monkeypatch):
     basis = turn(core, "chart?", [rec], monkeypatch)
     path = snapshot_files(tmp_path)[0]
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["description"] = "A photo of a cat."  # hash left as it was
+    data["description"] = "A photo of a cat."
     path.write_text(json.dumps(data), encoding="utf-8")
     fresh = AttachmentService(root=tmp_path / "att")
     for b in basis:
-        assert fresh.material_for(b, WS) is None  # neither representation resolves from a changed file
+        assert fresh.material_for(b, WS) is None
 
 
 def test_d_deleting_the_conversation_does_not_release_knowledge_provenance(tmp_path, monkeypatch):
@@ -322,9 +304,6 @@ def test_d_deleting_the_conversation_does_not_release_knowledge_provenance(tmp_p
     core.delete_thread(thread["id"])
     expire_blob(core, rec)
     assert len(snapshot_files(tmp_path)) == 1
-
-
-# -- G + J. Personal World and retries, through the real job path ---------------------------------
 
 
 def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_path, monkeypatch):
@@ -349,7 +328,6 @@ def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_p
     survey = next(c for c in cands if c["title"] == "Survey Start")
     assert survey["provenance"]["source_authority"] == "USER_SUPPLIED"
     assert all(p.knowledge_ref != "" for p in placements)
-    # same client_turn_id retry, restart, and a re-run of the finished job: no new effects
     for _ in range(2):
         again, _ = core.chat(req, async_cognition=True, client_turn_id="ctid-003e-0001", attachment_records=[rec])
         assert again.metadata["turn"]["replayed"]
@@ -357,11 +335,7 @@ def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_p
     assert len(core.growth.list_candidates()) == len(cands)
     assert len(core.domain_placements.list_all(workspace_id=core.workspace_id)) == len(placements)
     assert len(growth_router.requests) == 1 and len(world_router.requests) == 1
-    # placement never copies or relabels authority: the candidate is the one record of it
     assert next(c for c in core.growth.list_candidates() if c["title"] == "Survey Start")["provenance"] == survey["provenance"]
-
-
-# -- N. what a durable record holds ---------------------------------------------------------------
 
 
 def test_n_provenance_holds_references_not_bytes_or_paths(tmp_path, chart, monkeypatch):
@@ -373,16 +347,14 @@ def test_n_provenance_holds_references_not_bytes_or_paths(tmp_path, chart, monke
     assert str(tmp_path) not in blob and ":\\\\" not in blob and "base64" not in blob and "\\\\x89PNG" not in blob
     snap = g.list_candidates()[0]["provenance"]["source_snapshot"]
     assert set(snap) == {"attachment_id", "snapshot_version", "text_hash", "representation"}
-    assert "vision-003c" in snap["snapshot_version"] and "fakevis:see-1" in snap["snapshot_version"]  # provider/model/prompt
+    assert "vision-003c" in snap["snapshot_version"] and "fakevis:see-1" in snap["snapshot_version"]
 
 
 def test_d_a_core_with_in_memory_candidates_never_cleans_durable_snapshots(tmp_path, monkeypatch):
-    # found in the live smoke: persistent attachments judged by a throwaway
-    # candidate store looked unreferenced and were deleted
     from sai.runtime.core import SaiCore
 
     monkeypatch.setenv("SAI_ROOT", str(tmp_path / "root"))
-    core = SaiCore(prefer_mock=True, persist_attachments=True)  # no persist_knowledge
+    core = SaiCore(prefer_mock=True, persist_attachments=True)
     rec = up(core.attachments, DOC, "heron.txt")
     core.attachments.extract(rec)
     core.attachments.remove(rec.attachment_id, WS)

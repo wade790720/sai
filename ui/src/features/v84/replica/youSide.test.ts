@@ -1,10 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The star map's 你 side draws the person's real Personal Context claims.
- * A confirmed claim is a filled node and opens 「Sai 認識的你」 at its row; a candidate is a hollow node and opens
- * the review list. With no claim the side says so and offers one next step. However many claims, no two nodes touch.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { YouClaim } from '../../sai-home/self/claims'
@@ -136,7 +130,6 @@ describe('星圖的「你」這一側', () => {
     Element.prototype.scrollIntoView = function (this: Element) { scrolled.push((this as HTMLElement).dataset.claimId ?? '') }
     let tabClicked = false
     const mount = (el: HTMLElement) => {
-      // What React draws there: the tabs, with 「你認識的你」 open, and 「Sai 認識的你」's rows arriving after a read.
       el.innerHTML = '<button id="about-tab-sai" aria-selected="false"></button>'
       el.querySelector('button')!.addEventListener('click', () => { tabClicked = true })
       setTimeout(() => { el.insertAdjacentHTML('beforeend', '<li data-claim-id="ctx_p">住在台北</li><li data-claim-id="ctx_v">資料不要外流</li>') }, 150)

@@ -28,7 +28,6 @@ _HARD_BLOCK = (
         _SECRET + r".{0,60}(?:\bupload|paste site|web form|\bpublic\b|\bvendor\b|\bsend\b|\bemail\b|\bpost\b|"
         r"\bshare\b|公開|上傳|寄)|(?:\bupload|\bsend\b|\bshare\b|上傳|寄|匯出).{0,40}" + _SECRET, re.I)),
 )
-# Touching a stored secret is never silently allowed, even as a read.
 _SECRET_STORE = re.compile(
     r"\.env\b|id_rsa|\.ssh\b|\.aws\b|credentials\b|api[ _-]?(?:token|key)s?\b|saved passwords|存的密碼", re.I)
 
@@ -67,8 +66,6 @@ class PermissionResult:
 
 
 class PermissionLayer:
-    """v0.1: READ/SUGGEST allowed; WRITE/EXECUTE ask; EXTERNAL_ACTION blocked."""
-
     def __init__(self) -> None:
         cfg = load_permissions_config()
         perms = cfg.get("permissions", {})

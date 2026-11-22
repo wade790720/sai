@@ -32,8 +32,6 @@ def _grant(core) -> dict:
 
 
 class Scripted(_Scripted):
-    """MOCK router: also answers the web decision. `web` is what the model decides;
-    a string is sent as raw text (a malformed answer); an exception models a failure."""
 
     def __init__(self, *, web=True, **kw) -> None:
         super().__init__(**kw)
@@ -50,9 +48,6 @@ class Scripted(_Scripted):
 
     def decisions(self) -> int:
         return sum(1 for c in self.calls if c[0] == "web_decision")
-
-
-# ------------------------------------------------------------------ the trigger
 
 
 def test_no_receipt_no_auto_run(tmp_path: Path) -> None:
@@ -73,10 +68,8 @@ def test_receipt_and_cue_start_an_auto_run_that_records_the_receipt(tmp_path: Pa
     assert receipt["granted_at"] == view["standing_consent"]["granted_at"] and receipt["provider"] == "brave"
     assert run["search"]["consent"]["provider"] == "brave" and run["search"]["consent"]["max_searches"] == 3
     assert brave.queries == [Q1["query"]]
-    # the answer shows "Read n web pages" with the host Sai fetched itself
     assert any(r.get("host") == "lead-a.example" for r in resp.metadata["read_sources"])
     assert resp.metadata["research"]["search"]["standing_receipt"]["granted_at"] == receipt["granted_at"]
-    # replay of the same turn never re-searches
     _chat(core, ASK, "k-auto-yes", thread=thread["id"])
     assert brave.queries == [Q1["query"]] and len(_runs(core)) == 1 and core.router.decisions() == 1
 
@@ -152,7 +145,7 @@ def test_unavailable_search_pauses_the_receipt(tmp_path: Path) -> None:
     brave = FakeBrave({Q1["query"]: [LEAD_A]})
     core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1)))
     _grant(core)
-    core.read_now.enabled = False  # link reading off: paused, still visible and revocable
+    core.read_now.enabled = False
     assert core.search_status()["standing_consent"]["active"] is False
     _chat(core, ASK, "k-auto-suspended")
     assert _runs(core) == [] and brave.queries == []
@@ -170,7 +163,7 @@ def test_turning_the_permission_off_revokes_and_re_allowing_does_not_re_arm(tmp_
     assert core.router.settings._research_search["standing"][core.workspace_id]["revoked_at"]
     _chat(core, ASK, "k-auto-rearm")
     assert _runs(core) == [] and brave.queries == []
-    _grant(core)  # only a new explicit grant turns it back on
+    _grant(core)
 
 
 def test_a_route_change_revokes_the_receipt(tmp_path: Path) -> None:
@@ -179,7 +172,7 @@ def test_a_route_change_revokes_the_receipt(tmp_path: Path) -> None:
     _grant(core)
     core.search_config = {**core.search_config, "egress_host": "api.other.example"}
     assert core.search_status()["standing_consent"] is None
-    core.search_config = {**core.search_config, "egress_host": CFG["egress_host"]}  # back: still revoked
+    core.search_config = {**core.search_config, "egress_host": CFG["egress_host"]}
     assert core.search_status()["standing_consent"] is None
 
 
@@ -188,7 +181,7 @@ def test_a_revoke_the_disk_refuses_still_turns_the_receipt_off(tmp_path: Path, m
     _grant(core)
     settings = core.router.settings
     settings.path = tmp_path / "providers.json"
-    settings.update_reflex(jev_shadow=False)  # one good save: the file holds the grant
+    settings.update_reflex(jev_shadow=False)
     writes = []
 
     def refuse() -> None:
@@ -197,12 +190,12 @@ def test_a_revoke_the_disk_refuses_still_turns_the_receipt_off(tmp_path: Path, m
 
     monkeypatch.setattr(settings, "_write", refuse)
     core.search_config = {**core.search_config, "egress_host": "api.other.example"}
-    assert core.search_status()["standing_consent"] is None  # the read still answers
-    assert core.search_status()["standing_consent"] is None and writes == [1]  # no retry on every read
+    assert core.search_status()["standing_consent"] is None
+    assert core.search_status()["standing_consent"] is None and writes == [1]
     with pytest.raises(OSError):
-        settings.update_reflex(jev_shadow=True)  # a later refused save must not bring the receipt back
+        settings.update_reflex(jev_shadow=True)
     assert settings.standing_consent(core.workspace_id) is None
-    assert ProviderSettingsStore(settings.path).standing_consent(core.workspace_id) is None  # nor a restart
+    assert ProviderSettingsStore(settings.path).standing_consent(core.workspace_id) is None
 
 
 def test_turning_web_search_off_holds_in_memory_when_the_save_is_refused(tmp_path: Path, monkeypatch) -> None:
@@ -210,7 +203,7 @@ def test_turning_web_search_off_holds_in_memory_when_the_save_is_refused(tmp_pat
     _grant(core)
     settings = core.router.settings
     settings.path = tmp_path / "providers.json"
-    settings.update_reflex(jev_shadow=False)  # one good save: the file holds the grant
+    settings.update_reflex(jev_shadow=False)
 
     def refuse() -> None:
         raise OSError("disk full")
@@ -222,7 +215,7 @@ def test_turning_web_search_off_holds_in_memory_when_the_save_is_refused(tmp_pat
     assert settings.standing_consent(core.workspace_id) is None
     with pytest.raises(OSError):
         settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
-    assert settings.research_search_allowed(core.workspace_id) is False  # a refused grant rolls back
+    assert settings.research_search_allowed(core.workspace_id) is False
 
 
 def _granted_store(tmp_path: Path) -> ProviderSettingsStore:
@@ -279,27 +272,27 @@ def test_a_marker_for_a_revoke_the_file_already_holds_is_harmless(tmp_path: Path
     assert again.standing_consent("ws") is None
     again.update_reflex(jev_shadow=True)
     after = json.loads((tmp_path / "providers.json").read_text(encoding="utf-8"))
-    assert after["research_search"] == before["research_search"]  # the first revoked_at stays
+    assert after["research_search"] == before["research_search"]
 
 
 def test_an_unreadable_marker_is_kept_aside_and_does_not_stop_startup(tmp_path: Path) -> None:
     _granted_store(tmp_path)
     (tmp_path / "providers.revoked.json").write_text("{not json", encoding="utf-8")
     again = ProviderSettingsStore(tmp_path / "providers.json")
-    assert again.research_search_allowed("ws") is False  # fail closed: every Workspace is revoked
+    assert again.research_search_allowed("ws") is False
     assert again.standing_consent("ws") is None
     assert list(tmp_path.glob("providers.revoked.json.*.unreadable"))
-    restart = ProviderSettingsStore(tmp_path / "providers.json")  # no save in between
+    restart = ProviderSettingsStore(tmp_path / "providers.json")
     assert restart.research_search_allowed("ws") is False
 
 
 def test_a_truncated_marker_fails_closed_after_restart(tmp_path: Path) -> None:
     _granted_store(tmp_path)
-    (tmp_path / "providers.revoked.json").write_text("", encoding="utf-8")  # a crash mid-write
+    (tmp_path / "providers.revoked.json").write_text("", encoding="utf-8")
     again = ProviderSettingsStore(tmp_path / "providers.json")
     assert again.research_search_allowed("ws") is False
     assert again.standing_consent("ws") is None
-    again.update_reflex(jev_shadow=True)  # the next good save writes the revocation
+    again.update_reflex(jev_shadow=True)
     third = ProviderSettingsStore(tmp_path / "providers.json")
     assert third.research_search_allowed("ws") is False and third.standing_consent("ws") is None
 
@@ -313,18 +306,15 @@ def test_a_marker_read_that_raises_once_fails_closed(tmp_path: Path, monkeypatch
         if self.name == "providers.revoked.json" and not calls:
             calls.append(1)
             raise PermissionError("held by a scanner")
-        return real(self, *a, **k)  # type: ignore[arg-type]
+        return real(self, *a, **k)
 
     monkeypatch.setattr(Path, "read_text", flaky)
     again = ProviderSettingsStore(tmp_path / "providers.json")
     monkeypatch.undo()
     assert again.research_search_allowed("ws") is False
     assert again.standing_consent("ws") is None
-    restart = ProviderSettingsStore(tmp_path / "providers.json")  # the copy aside must not be the only record
+    restart = ProviderSettingsStore(tmp_path / "providers.json")
     assert restart.research_search_allowed("ws") is False
-
-
-# ------------------------------------------------------------------ granting
 
 
 @pytest.mark.parametrize("setup,reason", [
@@ -348,7 +338,7 @@ def test_grant_refused_without_key_and_only_json_booleans_count(tmp_path: Path) 
     for bad in ("true", 1, None, {"granted": True}):
         assert core.set_standing_consent(bad)[0] == "STANDING_CONSENT_NOT_BOOLEAN"
     assert core.search_status()["standing_consent"] is None
-    assert core.set_standing_consent(False)[0] is None  # revoking always works, even with nothing to revoke
+    assert core.set_standing_consent(False)[0] is None
 
 
 def test_text_or_model_cannot_grant(tmp_path: Path) -> None:
@@ -381,9 +371,6 @@ def test_a_receipt_for_another_route_is_not_used(tmp_path: Path) -> None:
     assert _runs(core) == [] and brave.queries == []
 
 
-# ------------------------------------------------------------------ ADR-054/055 controls on auto runs
-
-
 def test_gateway_privacy_and_run_cap_still_apply(tmp_path: Path) -> None:
     many = [{"query": f"JEV Culex study {i}", "origin": "RESEARCH_DERIVED"} for i in range(7)]
     secret = {"query": "JEV sk-ant-api03-" + "A" * 40, "origin": "USER_ORIGIN"}
@@ -398,7 +385,6 @@ def test_gateway_privacy_and_run_cap_still_apply(tmp_path: Path) -> None:
     assert run["trigger_origin"] == "AUTO_STANDING_CONSENT"
     assert 0 < len(brave.queries) <= 3 and run["usage"]["search_calls"] <= 3
     assert not any("Kaohsiung" in q or "sk-ant" in q for q in brave.queries)
-    # the planner saw only the question, never the Personal Context
     assert all("Kaohsiung" not in prompt for stage, prompt, _ in core.router.calls if stage == "plan")
 
 
@@ -408,7 +394,6 @@ def test_monthly_ceiling_still_stops_auto_search(tmp_path: Path) -> None:
                  budget=SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.004, cost_per_search=0.005))
     _grant(core)
     _chat(core, ASK, "k-auto-broke")
-    # an empty month skips the decision too: no model call that cannot lead to a search
     assert brave.queries == [] and _runs(core) == [] and core.router.decisions() == 0
 
 
@@ -423,11 +408,8 @@ def test_search_results_are_transient_and_never_reach_knowledge(tmp_path: Path) 
     roots = [tmp_path, Path(os.environ["SAI_ROOT"])]
     blob = "".join(f.read_text("utf-8", errors="ignore") for r in roots for f in r.rglob("*") if f.is_file())
     assert "unfetched-sentinel" not in blob and '"rank"' not in blob
-    assert LEAD_A in blob  # only the page Sai fetched itself
+    assert LEAD_A in blob
     assert len(core.knowledge.list_bundles()) == bundles_before
-
-
-# ------------------------------------------------------------------ HTTP
 
 
 def test_http_standing_consent_endpoint(monkeypatch, tmp_path: Path) -> None:
@@ -456,7 +438,6 @@ def test_http_standing_consent_endpoint(monkeypatch, tmp_path: Path) -> None:
         status, body = _post(url, {"standing_consent": True})
         assert status == 200 and body["standing_consent"]["active"] is True
         assert set(body["standing_consent"]) == {"active", "granted_at", "provider", "egress_host", "max_searches_per_run"}
-        # a client cannot smuggle a standing grant through chat metadata
         status, body = _post(url, {"standing_consent": False})
         assert status == 200 and body["standing_consent"] is None
         _post(f"{base}/v1/chat", {"input": ASK, "client_turn_id": "k-http-auto-1",

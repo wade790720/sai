@@ -24,9 +24,6 @@ def in_sandbox(path: Path) -> bool:
     return inside(canonical(path), canonical(get_sai_root()))
 
 
-# -- 1-5: default stores of a fully persisting core land in the sandbox --------------------
-
-
 def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
     """A core with EVERY persistence flag on and no store overridden: a chat
     turn, a Knowledge ingest + activation and an upload all write, and the
@@ -46,12 +43,12 @@ def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
                    persist_reviews=True, persist_proposals=True, persist_conversations=True,
                    persist_personal_context=True, persist_knowledge=True, persist_world=True,
                    persist_cognition_jobs=True, persist_read_now=True, persist_attachments=True)
-    core.chat(SaiRequest(input="hello"))  # conversations, events, cognition job, growth
+    core.chat(SaiRequest(input="hello"))
     doc = get_sai_root() / "note.md"
     doc.write_text("# Note\n\nA sandboxed sentence about calm review.\n", encoding="utf-8")
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     run_ingestion(IngestionRequest(source_path=str(doc), run_id="iso-run", requested_destination_scope=scope))
-    promote_bundle("iso-run", destination_scope=scope)  # the default workspace root, i.e. the sandbox
+    promote_bundle("iso-run", destination_scope=scope)
     AttachmentService(persist=True).upload(lambda sink: sink(b"plain text") or 10, declared_length=10,
                                            filename="a.txt", workspace_id="w")
     written = {p.relative_to(data).parts[0] for p in data.rglob("*") if p.is_file()}
@@ -71,13 +68,10 @@ def test_1_shared_serve_is_isolated_and_asserts_it(tmp_path: Path) -> None:
         httpd.shutdown()
 
 
-# -- 6-10: misconfiguration is refused before the first write ------------------------------------
-
-
 def test_6_17_a_store_pointed_at_the_real_workspace_fails_before_writing() -> None:
     from sai.runtime.conversation import ConversationStore
 
-    with SANDBOX.expect("protected real data"):  # refused at construction: the store mkdirs its root
+    with SANDBOX.expect("protected real data"):
         ConversationStore(persist=True, persist_dir=REAL_DATA / "conversations").create_thread(
             workspace_id="w", title="must not land")
     with SANDBOX.expect("protected real data"):
@@ -87,7 +81,7 @@ def test_6_17_a_store_pointed_at_the_real_workspace_fails_before_writing() -> No
 def test_7_env_override_to_the_real_root_is_refused(monkeypatch) -> None:
     from sai.runtime.conversation import ConversationStore
 
-    monkeypatch.setenv("SAI_ROOT", str(REPO))  # someone points the suite at the real root
+    monkeypatch.setenv("SAI_ROOT", str(REPO))
     with SANDBOX.expect("protected real data"):
         ConversationStore(persist=True).create_thread(workspace_id="w", title="x")
     with SANDBOX.expect("overlaps protected"):
@@ -116,14 +110,14 @@ def test_9_sibling_prefix_is_not_containment(tmp_path: Path) -> None:
     assert inside(canonical(tmp_path / "data" / "x"), root)
     for sibling in ("database", "data-old", "data2"):
         assert not inside(canonical(tmp_path / sibling / "x"), root), sibling
-    (tmp_path / "database").mkdir()  # a sibling of a protected-like name is writable
+    (tmp_path / "database").mkdir()
     (tmp_path / "database" / "ok.txt").write_text("ok")
 
 
 def test_10_relative_paths_are_resolved_before_the_check(monkeypatch) -> None:
     monkeypatch.chdir(REPO)
     with SANDBOX.expect("protected real data"):
-        open("data/zz-relative.txt", "w")  # noqa: SIM115
+        open("data/zz-relative.txt", "w")
     with SANDBOX.expect("protected real data"):
         Path("tests/../data/zz-relative.txt").write_bytes(b"x")
     assert not (REAL_DATA / "zz-relative.txt").exists()
@@ -140,10 +134,7 @@ def test_11_normal_temp_writes_work(tmp_path: Path) -> None:
     sqlite3.connect(str(tmp_path / "db.sqlite")).close()
 
 
-# -- 12-14: each test has its own root; restart keeps only its own state ----------------------
-
-
-@pytest.mark.serial  # module _ROOTS hand-off; must share one xdist worker
+@pytest.mark.serial
 def test_12_14_first_test_writes_state() -> None:
     from sai.runtime.conversation import ConversationStore
 
@@ -156,8 +147,6 @@ def test_12_14_second_test_gets_a_fresh_root() -> None:
     from sai.runtime.conversation import ConversationStore
 
     if "first" not in _ROOTS:
-        # The hand-off is a module global, so it needs its partner to have run first in this
-        # process. Under xdist the pair can land on different workers; then there is nothing to compare.
         pytest.skip("partner test ran in another worker process")
     assert get_sai_root() != _ROOTS["first"]
     titles = [t.title for t in ConversationStore(persist=True).list_threads(workspace_id="w")]
@@ -168,11 +157,8 @@ def test_13_restart_inside_one_test_keeps_that_tests_state() -> None:
     from sai.runtime.conversation import ConversationStore
 
     ConversationStore(persist=True).create_thread(workspace_id="w", title="survives-restart")
-    again = ConversationStore(persist=True)  # a new process view of the same sandbox root
+    again = ConversationStore(persist=True)
     assert "survives-restart" in [t.title for t in again.list_threads(workspace_id="w")]
-
-
-# -- 15-16, 19: provider egress ----------------------------------------------------------------
 
 
 def test_15_credentials_present_still_cause_no_egress(monkeypatch) -> None:
@@ -180,7 +166,7 @@ def test_15_credentials_present_still_cause_no_egress(monkeypatch) -> None:
 
     from sai.models.routing import ModelRouter
 
-    assert not os.environ.get("DASHSCOPE_API_KEY")  # stripped for every normal test
+    assert not os.environ.get("DASHSCOPE_API_KEY")
     monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-looks-real-but-is-not")
     router = ModelRouter()
     assert router.providers["qwen"].configured()
@@ -191,8 +177,6 @@ def test_15_credentials_present_still_cause_no_egress(monkeypatch) -> None:
 
 
 def test_15_no_proxy_can_carry_egress_past_the_guard() -> None:
-    # A loopback proxy (local Clash, company proxy, cloud agent proxy) is a loopback
-    # connection the guard allows; the sandbox strips proxy settings so requests go direct.
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
         assert not os.environ.get(name), name
 
@@ -210,9 +194,8 @@ def test_15_loopback_stays_allowed() -> None:
 
 @pytest.mark.real_provider
 def test_16_real_provider_tests_need_an_explicit_opt_in() -> None:
-    # Reached only with SAI_TEST_REAL_PROVIDERS=1; a normal run reports it as skipped.
     assert os.environ.get("SAI_TEST_REAL_PROVIDERS") == "1"
-    assert in_sandbox(get_data_dir())  # still inside the sandbox root
+    assert in_sandbox(get_data_dir())
 
 
 def test_19_003c_isolated_core_uses_only_fake_vision(tmp_path: Path) -> None:
@@ -222,29 +205,26 @@ def test_19_003c_isolated_core_uses_only_fake_vision(tmp_path: Path) -> None:
     routes = core.router.vision_routes()
     assert [r["provider"] for r in routes] == ["fakevis"]
     assert isinstance(core.router.providers["fakevis"], FakeVision)
-    assert not core.router.providers["qwen"].configured()  # no real key in a normal test
-
-
-# -- 18, 20: 003B stores and read-only access --------------------------------------------------
+    assert not core.router.providers["qwen"].configured()
 
 
 def test_18_attachment_and_snapshot_stores_are_sandboxed() -> None:
     from sai.attachments import AttachmentService
 
-    svc = AttachmentService(persist=True)  # the production default location
+    svc = AttachmentService(persist=True)
     assert in_sandbox(svc.store.root)
     with SANDBOX.expect("protected real data"):
         AttachmentService(root=REAL_DATA / "attachments").store.open_temp()
 
 
 def test_20_read_only_access_to_real_data_cannot_mutate() -> None:
-    assert read_real(REPO / ".gitignore")  # reading is allowed
+    assert read_real(REPO / ".gitignore")
     with SANDBOX.expect("protected real data"):
         with open(REPO / ".env.local", "a"):
             pass
     with SANDBOX.expect("protected real data"):
         os.replace(REPO / "config" / "models.yaml", REPO / "config" / "models.yaml")
-    with SANDBOX.expect("protected real data"):  # TEST-ISOLATION-003
+    with SANDBOX.expect("protected real data"):
         with open(REPO / "ui" / "src" / "generated" / "docs.bundle.json", "a"):
             pass
 
@@ -257,7 +237,7 @@ def test_violation_is_not_swallowable_by_except_exception() -> None:
         try:
             ConversationStore(persist=True, persist_dir=REAL_DATA / "conversations").create_thread(
                 workspace_id="w", title="x")
-        except Exception:  # noqa: BLE001. What a store's error handling would do
+        except Exception:
             pytest.fail("the refusal must not be an ordinary Exception")
 
 

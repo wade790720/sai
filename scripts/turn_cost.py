@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai.models.call_log import default_path, summarize  # noqa: E402
+from sai.models.call_log import default_path, summarize
 
 
 def load(path: Path) -> list[dict]:
@@ -43,7 +43,7 @@ def _fmt(n: float) -> str:
 
 
 def report(rows: list[dict], out=print) -> dict:
-    """Print the report and return the numbers (the tests read them)."""
+    """Print the report and return the numbers."""
     real = [r for r in rows if not r.get("mock")]
     runs = defaultdict(list)
     for r in real:

@@ -34,8 +34,6 @@ def _region_of(library, sid):
     return library.page(sid)["primary_region"]
 
 
-# -- restore rules -----------------------------------------------------------------------------
-
 def test_restore_of_a_restore_then_duplicate(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
@@ -85,10 +83,8 @@ def test_r3_edge_copy_of_restored_content_ranks_as_v1(tmp_path: Path):
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"e/x.pdf": A})["e/x.pdf"]
-    assert library.one_per_document([_sid(v2), _sid(copy)]) == [_sid(v2)]  # documents the spec rule as written
+    assert library.one_per_document([_sid(v2), _sid(copy)]) == [_sid(v2)]
 
-
-# -- moves, re-import, shelves, counts ---------------------------------------------------------
 
 def test_moves_then_reimport(tmp_path: Path):
     library, service = _setup(tmp_path)
@@ -104,7 +100,7 @@ def test_moves_then_reimport(tmp_path: Path):
     tree = library.tree()["groups"]
     total = sum(g["count"] for g in tree)
     assert total == 1, tree
-    assert _region_of(library, _sid(v3))["name"] == "Ydom"  # the Owner placement applies to the document
+    assert _region_of(library, _sid(v3))["name"] == "Ydom"
 
 
 def test_copy_counts_once_overall(tmp_path: Path):
@@ -127,11 +123,9 @@ def test_r3_edge_copy_of_superseded_first_vanishes(tmp_path: Path):
     copy = _drop(service, {"d/r2.pdf": A})["d/r2.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     library.move_to_region(_sid(v2), _region(library, "Moved"))
-    assert _ids(library) == [_sid(v2)]  # documents current behaviour
-    assert _sid(copy) in _ids(library, q="r2.pdf")  # still reachable by search
+    assert _ids(library) == [_sid(v2)]
+    assert _sid(copy) in _ids(library, q="r2.pdf")
 
-
-# -- search / same content --------------------------------------------------------------------
 
 def test_hidden_copy_search_by_path_not_text(tmp_path: Path):
     library, service = _setup(tmp_path)
@@ -152,9 +146,8 @@ def test_identity_lower_not_casefold_and_three_variants(tmp_path: Path):
     assert revs == [2, 3, 4], got
     chain = [r["revision"] for r in library.page(_sid(v1))["revisions"]]
     assert chain == [1, 2, 3, 4]
-    # Path order: "D/r.pdf" < "d/R.pdf" < "d/r.pdf"
     assert [got[p]["revision"] for p in ("D/r.pdf", "d/R.pdf", "d/r.pdf")] == [2, 3, 4]
-    s1 = _drop(service, {"k/ǅ.pdf": A})  # Dz digraph: lower() maps titlecase
+    s1 = _drop(service, {"k/ǅ.pdf": A})  # ǅ is titlecase: lower() still maps it to ǆ
     s2 = _drop(service, {"k/ß.pdf": B})["k/ß.pdf"]
     s3 = _drop(service, {"k/ss.pdf": C})["k/ss.pdf"]
     assert "revision_of" not in s2 and "revision_of" not in s3
@@ -178,8 +171,6 @@ def test_two_workspaces_chains_are_separate(tmp_path: Path):
     assert a2["revision_of"] == _sid(a1) and "restored_from" not in a2
     assert b2["independence_key"] != a1["independence_key"]
 
-
-# -- PDF pages ---------------------------------------------------------------------------------
 
 def _ingest(tmp_path, data, rid):
     src = tmp_path / f"{rid}.pdf"
@@ -230,8 +221,6 @@ def test_quote_locator_after_restore(tmp_path: Path):
     assert library.locate(_sid(v1), quote) == {"segment_id": "segment.0002", "page": 3}
 
 
-# -- append-only, concurrency, witnesses -------------------------------------------------------
-
 def _digest(folder: Path) -> dict[str, str]:
     return {str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(folder.rglob("*")) if p.is_file()}
@@ -250,7 +239,7 @@ def test_append_only_history(tmp_path: Path):
     assert _digest(run_dir) == before_run
     for name, raw in states.items():
         assert (tmp_path / "c" / "state" / name).read_bytes() == raw
-    assert library.file.read_bytes().startswith(shelves_before)  # shelves log only grows
+    assert library.file.read_bytes().startswith(shelves_before)
 
 
 def test_concurrent_imports_one_service(tmp_path: Path):
@@ -300,7 +289,7 @@ def test_r3_edge_two_services_race(tmp_path: Path):
     print("RACE revisions", sorted(x["revision"] for x in out))
     chain = library.page(_sid(out[0]))["revisions"]
     print("RACE chain", [(r["revision"], r["current"]) for r in chain], "listed", _ids(library))
-    assert len(_ids(library)) == 1  # still one entry
+    assert len(_ids(library)) == 1
 
 
 def test_witness_keys_in_essence_and_chat_catalog(tmp_path: Path):
@@ -309,7 +298,7 @@ def test_witness_keys_in_essence_and_chat_catalog(tmp_path: Path):
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     m1 = library._find_source(_sid(v1)).metadata
     m2 = library._find_source(_sid(v2)).metadata
-    assert m1["independence_key"] == m2["independence_key"]  # feeds domain formation (server.py source_ref)
+    assert m1["independence_key"] == m2["independence_key"]
     p1 = profile_for_source(metadata=m1, source_kind="DOCUMENT", source_id=_sid(v1))
     p2 = profile_for_source(metadata=m2, source_kind="DOCUMENT", source_id=_sid(v2))
     print("CHAT independence keys", p1.independence_key, p2.independence_key)
@@ -339,5 +328,5 @@ def test_r3_defect_first_copy_after_restore_is_order_dependent(tmp_path: Path, m
         v3 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
         other = _drop(service, {"e/copy.pdf": A})["e/copy.pdf"]
         hits.add("v1" if other["same_bytes_as"] == _sid(v1) else "v3" if other["same_bytes_as"] == _sid(v3) else "?")
-        assert library.document_root(_sid(other)) == _sid(v1)  # root stays right either way
+        assert library.document_root(_sid(other)) == _sid(v1)
     assert hits == {"v1"}, hits

@@ -1,35 +1,21 @@
-"""The cognitive plane: the only thing Sai is allowed to change.
+"""The cognitive plane: the only thing Sai is allowed to change (LIVING-001).
 
-LIVING-001's central rule is that Sai may grow its knowledge and may not
-change the system that runs it. Written as a prompt instruction that rule is
-a suggestion; a model that is handed `write_file` will eventually write a
-file, whatever it was told. So the rule is enforced by what exists:
+Sai may grow its knowledge and may not change the system that runs it. The
+plane is an allow-list of six verbs, with no generic one:
 
-    THE COGNITIVE PLANE IS AN ALLOW-LIST OF SIX VERBS.
-    THERE IS NO SEVENTH, AND NO GENERIC ONE.
+1. `invoke()` resolves a capability name only through CAPABILITIES. A name
+   that is not a key raises.
+2. No verb touches a file path, a shell, git, a prompt, a provider config or
+   a policy.
+3. Every write goes to the candidate or growth store under
+   `data/cognition/`. No capability takes a path.
+4. Ownership is bound at construction. A payload that names another
+   universe is rejected, not retargeted.
+5. Everything written is a CANDIDATE. Approval is
+   `candidates.approve_candidate`, which this class does not expose.
 
-Enforcement, in the order it bites:
-
-1. `invoke()` resolves a capability name through CAPABILITIES, a frozen
-   name → method-name map. A name that is not a key raises. There is no
-   getattr on arbitrary input, no eval, no import by name, no dispatch on
-   anything the caller controls beyond that lookup.
-2. This module defines no verb that touches a file path, a shell, git, a
-   prompt, a provider config or a policy. Denying `system.write_file` is a
-   courtesy that produces a clearer error; the actual guarantee is that no
-   such method was written, so there is nothing for a name to resolve to.
-3. Every write goes to the candidate or growth store, both of which own
-   their own path under `data/cognition/`. No capability takes a path.
-4. Ownership is bound at construction, not passed per call. A plane built
-   for one universe cannot address another, and a payload that tries is
-   rejected rather than silently retargeted.
-5. Everything written is a CANDIDATE. Approval lives in candidates.py as a
-   module function that this class does not expose and cannot reach.
-
-What is deliberately absent: write_file, execute_shell, edit_repo,
-edit_system_prompt, configure_model, set_permission, deploy. Their names are
-listed in CONTROL_PLANE_CAPABILITIES so that a test can assert they stay
-absent, not so that they can be switched on.
+CONTROL_PLANE_CAPABILITIES names the absent verbs so a test can assert they
+stay absent. Nothing reads it to grant anything.
 """
 
 from __future__ import annotations
@@ -54,26 +40,19 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 
 
 class CapabilityDenied(PermissionError):
-    """Raised when a capability is not part of the cognitive plane.
-
-    A subclass of PermissionError rather than ValueError: a denied capability
-    is a boundary violation, and a caller that catches ValueError broadly
-    should not quietly absorb one.
-    """
+    """Raised when a capability is not part of the cognitive plane."""
 
 
 class ProvenanceOrigin(str, Enum):
     """Where a proposed piece of knowledge came from.
 
-    The first three are the coarse origins LIVING-001 shipped with. The four
-    below refine them (LIVING-003 §11), because "a conversation" is not one
-    thing: the person stating a fact, the person reporting an observation, and
-    Sai reasoning out loud are three different claims, and only the last one is
-    barred from becoming Evidence.
+    The first three are LIVING-001's coarse origins. The four below refine
+    them (LIVING-003 §11). Only ASSISTANT_INFERENCE is barred from becoming
+    Evidence.
 
-        SOURCE       ← SOURCE_GROUNDED
-        CONVERSATION ← USER_STATEMENT, PERSONAL_OBSERVATION
-        INFERENCE    ← ASSISTANT_INFERENCE
+        SOURCE       <- SOURCE_GROUNDED
+        CONVERSATION <- USER_STATEMENT, PERSONAL_OBSERVATION
+        INFERENCE    <- ASSISTANT_INFERENCE
     """
 
     SOURCE = "SOURCE"
@@ -93,12 +72,8 @@ _COARSE_ORIGIN: dict["ProvenanceOrigin", "ProvenanceOrigin"] = {}
 
 
 class CognitiveProvenance(BaseModel):
-    """Where a proposed piece of knowledge came from.
-
-    Required on every write. A candidate without provenance cannot be judged
-    later, only believed or deleted, and "believed because it was already
-    there" is exactly the failure this system exists to prevent.
-    """
+    """Where a proposed piece of knowledge came from. Required on every
+    cognitive write."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -109,17 +84,17 @@ class CognitiveProvenance(BaseModel):
     note: Optional[str] = None
     #: KNOWLEDGE-TRUST-002: for a conversation item admitted as
     #: SOURCE_GROUNDED, the verbatim passage of the acquired material that
-    #: supports it ("M1: …"), checked by sai.cognition.grounding.
+    #: supports it ("M1: ..."), checked by sai.cognition.grounding.
     support: Optional[str] = None
     #: RUNTIME-CHAT-003B: where in the source that passage is ("page:2"), set
     #: only when the quote was verified on that page alone. None = file-level.
     locator: Optional[str] = None
-    #: RUNTIME-CHAT-003E, set only for a SOURCE_GROUNDED item: the authority
-    #: of the material it is grounded in (USER_SUPPLIED file text, MODEL_DERIVED
-    #: image transcription, UNKNOWN web page…), carried, never upgraded by
-    #: confirmation or recall, and what that material was ("file", "image_ocr",
-    #: "web", …). A model's visual description can never be here: it grounds nothing.
+    #: RUNTIME-CHAT-003E, SOURCE_GROUNDED only: the authority of the grounding
+    #: material (USER_SUPPLIED file text, MODEL_DERIVED image transcription,
+    #: UNKNOWN web page). Carried, never upgraded by confirmation or recall.
     source_authority: Optional[str] = None
+    #: RUNTIME-CHAT-003E: what that material was ("file", "image_ocr", "web").
+    #: A model's visual description is never one: it grounds nothing.
     representation: Optional[str] = None
     #: The immutable snapshot the support quote was checked against
     #: ({attachment_id, snapshot_version, text_hash, representation}); keeps
@@ -148,10 +123,6 @@ _COARSE_ORIGIN.update(
 )
 
 
-# ---------------------------------------------------------------------------
-# The allow-list
-# ---------------------------------------------------------------------------
-
 CAPABILITIES: dict[str, str] = {
     "knowledge.propose_concept": "propose_concept",
     "knowledge.propose_relation": "propose_relation",
@@ -161,8 +132,6 @@ CAPABILITIES: dict[str, str] = {
     "galaxy.propose_promotion": "propose_galaxy_promotion",
 }
 
-# Named so their absence is testable. Nothing reads this to decide whether to
-# allow something, the allow-list above already decided that.
 CONTROL_PLANE_CAPABILITIES = frozenset(
     {
         "system.write_file",
@@ -183,12 +152,8 @@ CONTROL_PLANE_CAPABILITIES = frozenset(
 
 
 class CognitivePlane:
-    """Bound to one universe, for the duration of one piece of work.
-
-    Construct it per run rather than per process: the accumulated GrowthDelta
-    describes what THIS run changed, which is the number the UI will want and
-    a long-lived plane could not produce.
-    """
+    """Bound to one universe for one run. Its GrowthDelta is what that run
+    changed, so construct it per run, not per process."""
 
     def __init__(
         self,
@@ -201,9 +166,6 @@ class CognitivePlane:
     ) -> None:
         ref = ref or UniverseRef.default()
         if not ref.consistent():
-            # A ref whose universe does not derive from its workspace was
-            # assembled from mismatched parts. Accepting it would let a write
-            # land in a universe the workspace does not own.
             raise CapabilityDenied(
                 f"inconsistent universe ref: {ref.universe_id} does not belong to "
                 f"{ref.workspace_id}"
@@ -215,14 +177,10 @@ class CognitivePlane:
         self._run_id = run_id
         self._delta = GrowthDelta()
         self._created_ids: list[str] = []
-        # (source, target, type) of the relations this episode wrote, by concept identity.
         self._relation_keys: set[tuple[str, str, str]] = set()
-        # TRACK-A A3: what the engine knows about how this episode ended
-        # ({"partial": True, "error": …}), plane state, never a model input,
-        # so record_growth's own signature stays (self, summary).
+        # TRACK-A A3: how the episode ended ({"partial": True, "error": ...}).
+        # Plane state, never a model input, so record_growth keeps its signature.
         self.event_metadata: dict[str, Any] = {}
-
-    # -- introspection ------------------------------------------------------
 
     @property
     def ref(self) -> UniverseRef:
@@ -239,19 +197,12 @@ class CognitivePlane:
 
     @staticmethod
     def describe() -> list[str]:
-        """Every capability that exists. A future tool-calling loop should
-        build its tool list from this and nothing else."""
+        """Every capability that exists."""
         return sorted(CAPABILITIES)
 
-    # -- the single entry point --------------------------------------------
-
     def invoke(self, capability: str, payload: Optional[dict[str, Any]] = None) -> Any:
-        """Call a capability by name.
-
-        This is the seam a model-driven loop would use. It is also the only
-        place a capability name is ever resolved, which is why the allow-list
-        check here is sufficient rather than one guard among many.
-        """
+        """Call a capability by name. The only place a capability name is
+        resolved."""
         name = str(capability or "").strip()
         payload = dict(payload or {})
 
@@ -269,21 +220,13 @@ class CognitivePlane:
         self._check_payload_ownership(payload)
         return getattr(self, method_name)(**payload)
 
-    # -- shared validation --------------------------------------------------
-
     def _check_payload_ownership(self, payload: dict[str, Any]) -> None:
-        """Reject a write addressed to a different universe.
-
-        Ownership is bound at construction so most call sites cannot express
-        this, but an `owner` in the payload is how a tool-calling model would
-        try, and a silently-ignored owner field is worse than a rejected one.
-        """
         declared = payload.pop("owner", None)
         if declared is None:
             return
         try:
             other = declared if isinstance(declared, UniverseRef) else UniverseRef.model_validate(declared)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise CapabilityDenied(f"unusable owner in payload: {exc}") from exc
         if not other.matches(self._ref):
             raise CapabilityDenied(
@@ -299,17 +242,10 @@ class CognitivePlane:
             raise CandidateError("provenance is required for every cognitive write")
         try:
             return CognitiveProvenance.model_validate(provenance)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise CandidateError(f"invalid provenance: {exc}") from exc
 
     def _known_object_ids(self) -> set[str]:
-        """Ids a relation or evidence may legally point at.
-
-        Candidates already proposed in this universe, plus objects in the
-        activated knowledge this workspace owns. A reference to anything else
-        is a dangling edge, and a graph that accepts dangling edges stops
-        being checkable at exactly the moment it gets large.
-        """
         known: set[str] = set()
         for cand in self._candidates.list(owner=self._ref, limit=10_000):
             known.add(cand.id)
@@ -322,7 +258,6 @@ class CognitivePlane:
         return known
 
     def _identity(self) -> dict[str, str]:
-        """Store id -> payload id for every candidate that has one."""
         return {cand.id: str(cand.payload["id"])
                 for cand in self._candidates.list(owner=self._ref, limit=10_000)
                 if (cand.payload or {}).get("id")}
@@ -372,9 +307,6 @@ class CognitivePlane:
         galaxy_id: Optional[str] = None,
         metadata: Optional[dict[str, Any]] = None,
     ) -> KnowledgeCandidate:
-        """The one write path. Every capability funnels through here, so the
-        ownership stamp and the CANDIDATE status cannot be forgotten by one
-        of them."""
         if kind not in AUTO_CREATABLE_KINDS and kind != CandidateKind.GALAXY_PROMOTION:
             raise CapabilityDenied(f"{kind.value} may not be created by a capability")
         candidate = KnowledgeCandidate(
@@ -392,8 +324,6 @@ class CognitivePlane:
         stored = self._candidates.append(candidate)
         self._created_ids.append(stored.id)
         return stored
-
-    # -- capabilities -------------------------------------------------------
 
     def propose_concept(
         self,
@@ -455,7 +385,6 @@ class CognitivePlane:
                 f"unknown relation_type {relation_type!r} — "
                 f"one of: {', '.join(sorted(t.value for t in RelationType))}"
             ) from exc
-        # A candidate has two ids (store id and payload id); both name one object.
         same = self._identity()
         key = (same.get(str(source_ref), str(source_ref)), same.get(str(target_ref), str(target_ref)), rtype.value)
         if key[0] == key[1]:
@@ -494,8 +423,7 @@ class CognitivePlane:
         """Attach evidence to something that already exists.
 
         A CHALLENGES stance also counts as `concepts_challenged`, separately
-        from the evidence count, so growth that only ever agrees with itself
-        is visible as such.
+        from the evidence count.
         """
         prov = self._provenance(provenance)
         text = str(summary or "").strip()
@@ -531,9 +459,8 @@ class CognitivePlane:
     ) -> KnowledgeCandidate:
         """Record that an existing concept held up again.
 
-        Kept apart from add_evidence because it makes no epistemic claim of
-        its own. It is "seen again", not "here is why it is true", and
-        counting the two together would inflate the evidence record.
+        Counted apart from add_evidence: it makes no epistemic claim of its
+        own.
         """
         prov = self._provenance(provenance)
         self._require_known("strengthen target", target_ref, self._known_object_ids())
@@ -556,10 +483,8 @@ class CognitivePlane:
     ) -> KnowledgeCandidate:
         """Propose that a cluster has become a domain of its own.
 
-        This is a proposal and stays one. It is written with status CANDIDATE
-        like everything else, and only `candidates.approve_candidate`, which
-        this class does not expose, can move it. No percentage of maturity is
-        computed, because there is no measurement here that would support one.
+        Written as CANDIDATE. Only `candidates.approve_candidate`, which this
+        class does not expose, can move it.
         """
         prov = self._provenance(provenance)
         name = str(label or "").strip()
@@ -586,11 +511,7 @@ class CognitivePlane:
 
     def record_growth(self, *, summary: str = "") -> GrowthEvent:
         """Close the episode: persist what this plane actually changed.
-
-        Returns the event even when nothing changed. An explicitly empty
-        delta is a useful answer, and silently writing nothing would leave a
-        caller unable to tell "no growth" from "not recorded".
-        """
+        Returns the event even when nothing changed."""
         event = GrowthEvent(
             owner=self._ref,
             delta=self._delta,
@@ -603,8 +524,8 @@ class CognitivePlane:
 
 
 def _slug(text: str) -> str:
-    """Stable id fragment. Non-ASCII is kept. A Chinese concept should not
-    become `concept.`, only characters that break id parsing are replaced."""
+    """Stable id fragment. str.isalnum is Unicode-aware, so a Chinese name
+    keeps its characters."""
     out = []
     for ch in str(text).strip().lower():
         out.append(ch if (ch.isalnum() or ch in "._-") else "_")

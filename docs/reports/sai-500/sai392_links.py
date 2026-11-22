@@ -17,7 +17,7 @@ from pathlib import Path
 
 worktree, out = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(worktree))
-from scripts import eval_claims_links_retrieval as C  # noqa: E402
+from scripts import eval_claims_links_retrieval as C
 
 ref = C.ref
 corpus, engine = ref.load_corpus(), C.configured_embedder()
@@ -42,7 +42,7 @@ for g in ("candidate-r1", "candidate-r2", "candidate-r3"):
     concepts = [c for c in C.unique_concepts(graph).values() if c.get("source") in order]
     vec = dict(zip([c["id"] for c in concepts], engine.embed([ref.concept_text(c) for c in concepts]).vectors))
     pos = {s: i for i, s in enumerate(order)}
-    top = {}  # new concept id -> existing ids by cosine, best first
+    top = {}
     for c in concepts:
         old = [o for o in concepts if pos[o["source"]] < pos[c["source"]]]
         top[c["id"]] = [o["id"] for o in sorted(old, key=lambda o: -ref.cosine(vec[c["id"]], vec[o["id"]]))]

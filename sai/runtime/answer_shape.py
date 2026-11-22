@@ -1,10 +1,3 @@
-"""What one answer is made of: the source mix, and the follow-up questions.
-
-Both come from the turn itself. The mix is counted from the citations the
-answer kept, so it never calls a model. The follow-ups ride on the answer
-call as one trailer line and are cut off the text here (no second call).
-"""
-
 from __future__ import annotations
 
 import re
@@ -20,8 +13,6 @@ FOLLOW_UPS_PROMPT = (
     "Skip the line when the answer is an error, a refusal or a plain greeting."
 )
 
-# The marker as models write it: bare, bold, in a list or quote, any case, ASCII or full-width colon.
-# It must open a line or follow the end of a sentence, so `my_follow_ups:` inside prose never matches.
 _MARKER_RE = re.compile(
     r"(?:^[ \t]*(?:[-*+>•]+[ \t]+)*|(?<=[。！？.!?])[ \t]*)\**(?<![\w])follow_ups\**[ \t]*[:：]\**[ \t]*",
     re.IGNORECASE | re.MULTILINE,
@@ -47,7 +38,6 @@ def split_follow_ups(text: str) -> tuple[str, list[str]]:
     m = marks[-1]
     end = text.find("\n", m.end())
     end = len(text) if end == -1 else end
-    # Only a bare marker owns the bullet lines under it; any other line stays in the answer.
     while not text[m.end() : end].strip() and end < len(text):
         nxt = text.find("\n", end + 1)
         nxt = len(text) if nxt == -1 else nxt
@@ -100,7 +90,6 @@ def source_mix(citations: list[dict[str, Any]]) -> dict[str, Any]:
         counts = {"model": 1}
     total = sum(counts.values())
     order = ("library", "personal", "web", "model")
-    # Whole percents that add up to 100 (largest remainder), so the legend never reads 99 or 101.
     pct = {k: counts[k] * 100 // total for k in counts}
     for k in sorted(counts, key=lambda k: (-(counts[k] * 100 % total), order.index(k)))[: 100 - sum(pct.values())]:
         pct[k] += 1

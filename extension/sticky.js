@@ -1,4 +1,3 @@
-// Shared in-page UI: the sticky note (note + intent) and toasts. Classic script; safe to inject twice.
 (() => {
   if (window.__saiSticky) return;
   const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
@@ -82,7 +81,6 @@
 
   function close() { current?.remove(); current = null; }
 
-  // quote: text shown; anchor: sent as is; rect: viewport box of the selection; onSaved(intent).
   function open({ quote, anchor, rect, onSaved }) {
     ensure();
     close();
@@ -132,7 +130,6 @@
         toast(t('sticky_saved'));
         onSaved?.(intent);
       } else {
-        // Keep the card open so the note is not lost.
         err.textContent = res?.message || t('sticky_failed');
         if (['unpaired', 'repair', 'unverified'].includes(res?.code)) toast(res.message, 'error');
       }

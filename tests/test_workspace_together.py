@@ -27,7 +27,7 @@ def _core(tmp_path: Path) -> SaiCore:
 
 def _thread(core: SaiCore, at: str) -> str:
     thread = core.conversations.create_thread(workspace_id=WS, title="t")
-    thread.created_at = at  # the dataclass default is bound at import, so a clock patch cannot reach it
+    thread.created_at = at
     core.conversations.append_message(thread_id=thread.id, role="user", content="hi", workspace_id=WS)
     return thread.id
 

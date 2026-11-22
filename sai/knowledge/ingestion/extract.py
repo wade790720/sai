@@ -9,11 +9,7 @@ from sai.knowledge.ingestion.models import IngestionRun, SourceSegment
 
 @runtime_checkable
 class ExtractionProvider(Protocol):
-    """Provider-neutral extraction interface.
-
-    Implementations should plan to use Sai Model Router / provider adapters.
-    K-003A does not call this protocol.
-    """
+    """Provider-neutral extraction interface. K-003A does not call it."""
 
     def extract_from_segments(
         self,

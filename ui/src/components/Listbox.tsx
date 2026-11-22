@@ -4,8 +4,8 @@
  *
  * The open list goes to document.body with position: fixed. An ancestor with
  * a transform, opacity or z-index makes its own stacking context, and a list
- * inside it cannot rise above a sibling of that ancestor (the Home composer
- * covered the View strip's model list this way). From body it is always on top.
+ * inside it cannot rise above a sibling of that ancestor. From body it is
+ * always on top.
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
@@ -16,7 +16,6 @@ import { Input } from './Input'
 
 const GAP = 6
 const MARGIN = 8
-/** Below this much room on the preferred side, the list opens on the other side if that side has more. */
 const ROOM = 200
 
 /** Fixed position for a list under (or over) its trigger, kept inside the viewport. */
@@ -25,7 +24,6 @@ export function placePop(r: { top: number; bottom: number; left: number; right: 
   const above = r.top - GAP - MARGIN
   const up = prefer === 'up' ? !(above < ROOM && below > above) : below < ROOM && above > below
   const width = Math.min(vw - 2 * MARGIN, Math.max(r.width, minWidth))
-  // A list wider than its trigger grows toward the middle of the screen.
   const left = r.left + r.width / 2 > vw / 2 ? r.right - width : r.left
   return {
     position: 'fixed',
@@ -87,7 +85,6 @@ export function useClickOutside(open: boolean, inside: RefObject<HTMLElement | n
       document.removeEventListener('mousedown', onDown, true)
       stopShortcut()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs and close are stable for one open
   }, [open])
 }
 
@@ -102,7 +99,6 @@ export type SelectOption = {
   after?: ReactNode
 }
 
-/** A list longer than this gets the search field, when the caller names one. */
 const SEARCH_FROM = 8
 
 /** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
@@ -141,7 +137,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
   const id = useId()
   const style = usePopStyle(open, root, prefer)
   const close = () => {
-    // The search field is in the list; when the list goes, the focus goes back to the trigger.
     if (pop.current?.contains(document.activeElement)) button.current?.focus()
     setOpen(false)
     setQuery('')
@@ -171,7 +166,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
     close()
     if (o.value !== value) onChange(o.value)
   }
-  /** The next enabled row from `from` in direction `step`, or `from` itself. */
   const move = (from: number, step: number) => {
     for (let i = from + step; i >= 0 && i < shown.length; i += step) if (!shown[i].disabled) return i
     return from
@@ -198,9 +192,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
       ' ': () => shown[active] && pick(shown[active]),
     }
     if (!keys[e.key]) return
-    // In the search field, Space, Home and End edit the text.
     if ((e.target as HTMLElement).tagName === 'INPUT' && [' ', 'Home', 'End'].includes(e.key)) return
-    // Tab moves on as usual; the other keys belong to the list, not the page or panel around it.
     if (e.key !== 'Tab') {
       e.preventDefault()
       e.stopPropagation()
@@ -230,7 +222,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
       {shared && o.after}
     </div>
   )
-  // Rows that follow each other with the same group are one run; a run with a group is drawn as a named group.
   const runs: { group?: string; rows: [SelectOption, number][] }[] = []
   shown.forEach((o, i) => {
     const last = runs[runs.length - 1]
@@ -266,10 +257,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
         </svg>
       </button>
       {open && createPortal(
-        // The shared list is at least as wide as its trigger and grows to its longest row (.sai-listbox__pop);
-        // a trigger as narrow as its value would else wrap the longer rows.
-        // ponytail: the left edge is placed for the trigger's width, so a much wider list next to the right
-        // edge of the window can leave it; measure the list in placePop if a screen shows that.
         <div className={shared ? 'sai-pop sai-listbox__pop' : 'sai-picker__pop is-fixed sai-select__pop'} ref={pop} style={shared ? { ...style, width: undefined, minWidth: style.width } : style}>
           {searching && (
             <div className="sai-listbox__search">
@@ -292,7 +279,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
                   const items = run.rows.map(([o, i]) => <li key={o.value} role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row(o, i)}</li>)
                   if (run.group === undefined) return items
                   const head = `${id}-g-${run.rows[0][1]}`
-                  // The group's name is its label; the count is for the eye only.
                   return (
                     <li key={head} role="none">
                       <ul role="group" aria-labelledby={head} className="sai-listbox__group">

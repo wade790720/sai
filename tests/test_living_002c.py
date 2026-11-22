@@ -55,11 +55,6 @@ ZH = "我只投資能在十八個月內產生正現金流的標的。不預測�
 EN = "I only invest in assets that produce positive cash flow within eighteen months."
 
 
-# =====================================================================
-# fakes
-# =====================================================================
-
-
 def fake_youtube_client(
     *,
     title: Optional[str] = "How I Think About Cash Flow",
@@ -116,11 +111,6 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
     return path
 
 
-# =====================================================================
-# 1. URL parsing and identity
-# =====================================================================
-
-
 @pytest.mark.parametrize(
     "value",
     [
@@ -156,9 +146,9 @@ def test_a_every_url_shape_resolves_to_one_video(value: str) -> None:
         "https://www.youtube.com/watch?v=" + "x" * 15,
         "https://www.youtube.com/@somechannel",
         "https://www.youtube.com/playlist?list=PL123",
-        "not a video",  # a space is not in the id alphabet
+        "not a video",
         "not-a-video!",
-        "dQw4w9WgXc",  # 10 chars
+        "dQw4w9WgXc",
     ],
 )
 def test_b_bad_and_hostile_references_are_rejected(value: str) -> None:
@@ -169,18 +159,12 @@ def test_b_bad_and_hostile_references_are_rejected(value: str) -> None:
 def test_c_envelope_identity_is_stable(adapter: YouTubeAdapter, tmp_path: Path) -> None:
     path = write(tmp_path, "t.txt", EN)
     first = adapter.import_video(f"https://youtu.be/{VIDEO_ID}", transcript=path)
-    # A different URL shape for the same video must not fork the lineage.
     second = adapter.import_video(
         f"https://www.youtube.com/watch?v={VIDEO_ID}&t=99s", transcript=path
     )
     assert first.envelope.envelope_id == second.envelope.envelope_id
     assert first.envelope.external_ref() == f"youtube:{VIDEO_ID}"
     assert second.unchanged
-
-
-# =====================================================================
-# 2. The platform limitation, stated not hidden
-# =====================================================================
 
 
 def test_d_a_missing_transcript_explains_the_platform_limit(
@@ -202,7 +186,6 @@ def test_e_metadata_and_transcript_provenance_stay_separate(
     meta = result.envelope.metadata
     assert meta["youtube_metadata_source"] == "oembed"
     assert meta["transcript_method"] == "USER_PROVIDED"
-    # Official METADATA does not make the transcript verified.
     assert meta["transcript_authority"] == "USER_SUPPLIED"
     assert meta["transcript_platform_verified"] is False
 
@@ -256,11 +239,6 @@ def test_i_an_unknown_title_is_never_invented(tmp_path: Path) -> None:
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "t.txt", EN))
     assert result.envelope.metadata["youtube_title_known"] is False
     assert result.metadata.source == "offline"
-
-
-# =====================================================================
-# 3. Transcript parsing and fidelity
-# =====================================================================
 
 
 def test_j_srt_parses_with_timing_and_order(tmp_path: Path) -> None:
@@ -363,7 +341,7 @@ def test_q_traditional_chinese_survives_every_format(
     on_disk = result.content_path.read_bytes()
     assert not on_disk.startswith(b"\xef\xbb\xbf")
     assert "現金流" in on_disk.decode("utf-8")
-    assert "獨" not in "" or True  # sanity
+    assert "獨" not in "" or True
     assert "現金流" in Path(result.run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
 
 
@@ -441,11 +419,6 @@ def test_x_the_connector_does_not_summarize(adapter: YouTubeAdapter, tmp_path: P
         assert f"sentence {i}." in text
 
 
-# =====================================================================
-# 4. Envelope, staging, re-import
-# =====================================================================
-
-
 def test_y_youtube_reaches_staging_with_provenance(
     adapter: YouTubeAdapter, tmp_path: Path
 ) -> None:
@@ -507,11 +480,6 @@ def test_ac_two_videos_do_not_share_a_lineage(
     assert not b.unchanged
 
 
-# =====================================================================
-# 5. Collections
-# =====================================================================
-
-
 def test_ad_a_collection_is_organization_not_agreement() -> None:
     """Ten interviews saying the same wrong thing are still one wrong thing."""
     coll = SourceCollection(title="Marketing experts", owner=UniverseRef.default())
@@ -532,11 +500,6 @@ def test_ae_collections_are_owned_and_do_not_leak(tmp_path: Path) -> None:
 
     reloaded = SourceCollectionStore(persist=True, persist_dir=tmp_path / "c")
     assert reloaded.stats()["collections"] == 2
-
-
-# =====================================================================
-# 6. NotebookLM bridge
-# =====================================================================
 
 
 def bridge(tmp_path: Path) -> NotebookLMBridge:
@@ -598,8 +561,6 @@ def test_ah_synthesis_is_marked_on_the_envelope_metadata_too(tmp_path: Path) -> 
         envelope_meta = bundle["sources"][0]["metadata"]
         flags[bundle["sources"][0]["title"]] = envelope_meta
 
-    # The flag has to survive into the bundle, or the distinction dies at the
-    # boundary where it matters most.
     staged_titles = {t for t in flags}
     assert staged_titles
     for run in report.staged_runs:
@@ -675,7 +636,7 @@ def test_am_no_consumer_notebooklm_api_is_used(tmp_path: Path) -> None:
     """Structural: the bridge reads files. No client, no token, no endpoint,
     no browser.
 
-    Asserted against the module's IMPORTS via the AST, not against its text,
+    Asserted against the module's IMPORTS via the AST, not against its text:
     the docstring explains at length why none of this is used, and a naive
     scan matches the explanation instead of the code.
     """
@@ -719,15 +680,9 @@ def test_ao_re_importing_a_notebook_does_not_duplicate_lineage(tmp_path: Path) -
     assert first.collection.members[0].external_id == second.collection.members[0].external_id
     assert second.collection.members[0].state == MemberState.UNCHANGED
     assert second.staged_runs == []
-    # One notebook is one collection, updated, not a second shelf.
     assert second.collection.id == first.collection.id
     store = SourceCollectionStore(persist=True, persist_dir=tmp_path / "coll")
     assert len(store.list()) == 1
-
-
-# =====================================================================
-# 7. Boundaries that must still hold
-# =====================================================================
 
 
 def test_ap_nothing_here_touches_the_cognitive_plane(tmp_path: Path) -> None:
@@ -792,9 +747,7 @@ def test_google_drive_lives_in_its_own_connector() -> None:
     assert (root / "gdrive" / "adapter.py").is_file()
 
 
-# =====================================================================
-# 8. LIVING-002C-LIVE-001. Acquisition method is not source authority
-# =====================================================================
+# LIVING-002C-LIVE-001: acquisition method is not source authority
 
 
 def test_at_supplying_a_file_is_not_the_platform_verifying_it(
@@ -871,7 +824,6 @@ def test_ax_platform_verified_cannot_be_claimed_without_a_verifier() -> None:
             authority=TranscriptAuthority.PLATFORM_VERIFIED,
         )
 
-    # And only with an explicit verifier does it hold.
     granted = TranscriptResult(
         text="x",
         method=TranscriptMethod.USER_PROVIDED,
@@ -888,7 +840,6 @@ def test_ay_a_file_provider_cannot_declare_itself_verified(tmp_path: Path) -> No
     with pytest.raises(TranscriptError, match="cannot be PLATFORM_VERIFIED"):
         FileTranscriptProvider(path, authority=TranscriptAuthority.PLATFORM_VERIFIED)
 
-    # Narrowing to UNKNOWN is allowed, a file of genuinely unknown origin.
     unknown = FileTranscriptProvider(path, authority=TranscriptAuthority.UNKNOWN).fetch(VIDEO_ID)
     assert unknown.authority is TranscriptAuthority.UNKNOWN
     assert unknown.platform_verified is False
@@ -947,11 +898,9 @@ def test_bb_every_method_has_an_explicit_authority() -> None:
         assert TranscriptResult(text="x", method=method).platform_verified is False
 
 
-# =====================================================================
-# 9. LIVING-002C-LIVE-002, transcript content fidelity
-# =====================================================================
+# LIVING-002C-LIVE-002: transcript content fidelity
 
-from sai.connectors.youtube.transcript import (  # noqa: E402
+from sai.connectors.youtube.transcript import (
     IDEOGRAPHIC_SPACING_THRESHOLD,
     PARAGRAPH_TARGET_CHARS,
     collapse_ideographic_spacing,
@@ -987,7 +936,6 @@ def test_be_ordinary_typography_is_left_alone() -> None:
     assert repaired == normal
     assert removed == 0
 
-    # A document with one incidental space is below the threshold.
     incidental = "這是一段正常的中文文字，只有這裡 有一個空格，其他地方都沒有問題。" * 3
     assert ideographic_spacing_ratio(incidental) < IDEOGRAPHIC_SPACING_THRESHOLD
     assert collapse_ideographic_spacing(incidental)[0] == incidental
@@ -1008,7 +956,7 @@ def test_bf_the_repair_restores_real_retrieval(adapter: YouTubeAdapter, tmp_path
     multi_after = sum(1 for t in after if len(t) > 1)
     multi_before = sum(1 for t in before if len(t) > 1)
     assert multi_after > multi_before
-    assert "現金" not in after  # sanity: only tokens actually in the text
+    assert "現金" not in after
     assert "萬美" in after or "美金" in after
 
 
@@ -1025,11 +973,8 @@ def test_bg_the_repair_is_reported_not_silent(
 def test_bh_no_content_is_lost_by_the_repair(adapter: YouTubeAdapter, tmp_path: Path) -> None:
     body = (SPACED + "。") * 10
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "zh.txt", body))
-    strip = lambda t: "".join(t.split())  # noqa: E731
+    strip = lambda t: "".join(t.split())
     assert strip(body) in strip(result.transcript.text)
-
-
-# ---------------------------------------------------------------- splitting
 
 
 def test_bi_a_wall_of_speech_becomes_citable_regions() -> None:
@@ -1041,7 +986,6 @@ def test_bi_a_wall_of_speech_becomes_citable_regions() -> None:
 
     assert len(parts) > 1
     assert all(len(p) >= 1 for p in parts)
-    # No sentence was cut in half.
     for part in parts:
         assert part.endswith("。") or part == parts[-1]
     assert "".join(parts).replace(" ", "") == wall.replace(" ", "")
@@ -1069,7 +1013,6 @@ def test_bl_an_untimed_transcript_gets_paragraphs(
 
     paragraphs = [p for p in result.transcript.text.split("\n\n") if p.strip()]
     assert len(paragraphs) > 1
-    # And the pipeline turns them into segments a citation can point at.
     assert result.run.segment_count > 1
 
 
@@ -1093,9 +1036,6 @@ def test_bn_timed_transcripts_keep_their_timestamp_headings(
     assert result.transcript.has_timing
 
 
-# ------------------------------------------------------------------- title
-
-
 def test_bo_the_cached_file_identifies_itself(
     adapter: YouTubeAdapter, tmp_path: Path
 ) -> None:
@@ -1117,17 +1057,15 @@ def test_bp_an_unknown_title_still_produces_a_heading(tmp_path: Path) -> None:
     )
 
 
-# =====================================================================
-# 10. LIVING-002C-LIVE-003, Gemini as a MODEL_DERIVED transcript provider
-# =====================================================================
+# LIVING-002C-LIVE-003: Gemini as a MODEL_DERIVED transcript provider
 
-from sai.connectors.youtube import (  # noqa: E402
+from sai.connectors.youtube import (
     AUTHORITY_TRUST_ORDER,
     GeminiTranscriptError,
     GeminiTranscriptProvider,
     TRANSCRIPTION_PROMPT,
 )
-from sai.connectors.youtube.gemini import (  # noqa: E402
+from sai.connectors.youtube.gemini import (
     GEMINI_API_URL,
     TRANSCRIPT_MAX_OUTPUT_TOKENS,
 )
@@ -1153,9 +1091,6 @@ def gemini_provider(
     return GeminiTranscriptProvider(
         api_key=FAKE_GEMINI_KEY, transport=httpx.MockTransport(handler), **kwargs
     )
-
-
-# ---------------------------------------------------------------- provenance
 
 
 def test_bq_gemini_is_model_derived_not_platform_verified() -> None:
@@ -1201,9 +1136,6 @@ def test_bt_the_warnings_say_what_this_text_is() -> None:
     assert "checked by a person" in joined
 
 
-# ---------------------------------------------------------------- timestamps
-
-
 def test_bu_gemini_timestamps_never_become_citation_anchors() -> None:
     """Direct YouTube-URL processing is documented to drift by minutes. A
     confident citation pointing at the wrong place is worse than none."""
@@ -1215,7 +1147,6 @@ def test_bu_gemini_timestamps_never_become_citation_anchors() -> None:
     assert all(c.start is None for c in result.cues)
     assert "## [" not in result.text
     assert "00:12:30" not in result.text
-    # The words survive; only the positions are dropped.
     assert "第二句話" in result.text
     assert any("timestamps were not collected" in w for w in result.warnings)
 
@@ -1233,9 +1164,6 @@ def test_bw_a_file_transcript_keeps_its_own_timestamps(
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "t.srt", srt))
     assert result.transcript.timestamp_policy == "SOURCE"
     assert result.transcript.has_timing
-
-
-# -------------------------------------------------------------- completeness
 
 
 def test_bx_completeness_is_unknown_without_a_measurement() -> None:
@@ -1287,9 +1215,6 @@ def test_ca_a_truncated_transcript_stays_incomplete_after_the_adapter(tmp_path: 
     assert result.summary()["transcript_completeness"] == "INCOMPLETE"
 
 
-# ------------------------------------------------------------ output budget
-
-
 def test_cb_the_transcript_budget_is_not_the_chat_budget() -> None:
     """Sai answers with 4096 tokens. A one-hour interview is several times
     that, and reusing the chat number would truncate most real videos."""
@@ -1301,9 +1226,6 @@ def test_cb_the_transcript_budget_is_not_the_chat_budget() -> None:
     gemini_provider(capture=captured).fetch(VIDEO_ID)
     body = json.loads(captured[0].content)
     assert body["generation_config"]["max_output_tokens"] == TRANSCRIPT_MAX_OUTPUT_TOKENS
-
-
-# ------------------------------------------------------------- the request
 
 
 def test_cc_the_prompt_asks_for_a_transcript_not_a_summary() -> None:
@@ -1328,9 +1250,6 @@ def test_cd_the_request_is_shaped_as_documented() -> None:
     assert kinds == ["text", "video"]
     assert body["input"][1]["uri"] == canonical_url(VIDEO_ID)
     assert body["generation_config"]["temperature"] == 0.0
-
-
-# ------------------------------------------------------------------ secrets
 
 
 def test_ce_the_key_is_a_header_and_nothing_else(tmp_path: Path) -> None:
@@ -1386,9 +1305,6 @@ def test_ch_an_empty_response_is_refused_not_staged() -> None:
     assert "private or unlisted" in exc.value.hint
 
 
-# ------------------------------------------------------- staging integration
-
-
 def test_ci_a_model_derived_transcript_reaches_staging(tmp_path: Path) -> None:
     import yaml
 
@@ -1426,9 +1342,6 @@ def test_ck_spaced_ideographs_from_gemini_are_repaired_too() -> None:
     assert ideographic_spacing_ratio(result.text) == 0.0
 
 
-# -------------------------------------------------- nothing else changed
-
-
 def test_cl_the_manual_path_is_untouched(adapter: YouTubeAdapter, tmp_path: Path) -> None:
     """Gemini is never mandatory and never silently preferred."""
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "t.txt", EN))
@@ -1455,12 +1368,10 @@ def test_cn_every_method_still_has_an_explicit_non_verified_default() -> None:
         assert METHOD_DEFAULT_AUTHORITY[method] is not TranscriptAuthority.PLATFORM_VERIFIED
 
 
-# =====================================================================
-# 11. LIVING-002C-LIVE-004, transcript variants coexist
-# =====================================================================
+# LIVING-002C-LIVE-004: transcript variants coexist
 
-from sai.connectors.cache import ConnectorCache, variant_key  # noqa: E402
-from sai.connectors.youtube.adapter import transcript_variant  # noqa: E402
+from sai.connectors.cache import ConnectorCache, variant_key
+from sai.connectors.youtube.adapter import transcript_variant
 
 HUMAN = "這是人工打出來的逐字稿，一個字一個字敲的。"
 MODEL = "這是模型從聲音裡聽出來寫下來的版本。"
@@ -1508,7 +1419,6 @@ def test_cp_the_variant_names_what_makes_a_transcript_distinct(tmp_path: Path) -
     assert model.variant == "GEMINI_YOUTUBE.gemini-3.8-flash"
     assert subtitle.variant == "LOCAL_SUBTITLE"
     assert len({human.variant, model.variant, subtitle.variant}) == 3
-    # Three transcripts, three files, one video.
     assert len({r.content_path for r in (human, model, subtitle)}) == 3
 
 
@@ -1615,7 +1525,6 @@ def test_cv_staged_provenance_names_the_exact_artifact(tmp_path: Path) -> None:
         assert result.summary()["transcript_variant"] == expected_variant
         assert result.summary()["transcript_artifact"] == result.artifact
 
-    # Two runs, two different artifacts named.
     assert human.run.run_id != model.run.run_id
     assert human.artifact != model.artifact
 
@@ -1645,11 +1554,7 @@ def test_cx_no_ranking_or_automatic_selection_was_added(tmp_path: Path) -> None:
     model = adapter.import_video(
         VIDEO_ID, provider=gemini_provider(body={"output_text": MODEL})
     )
-    # Both staged. Neither was skipped in favour of the other.
     assert human.run is not None and model.run is not None
-
-
-# ------------------------------------------------ the cache itself
 
 
 def test_cy_variantless_callers_keep_the_flat_layout(tmp_path: Path) -> None:
@@ -1718,8 +1623,8 @@ def test_de_two_variants_with_identical_text_still_stage_separately(
     tmp_path: Path,
 ) -> None:
     """Two models can agree word for word, and a person's file can match what
-    a model produced. They are still different artifacts, and K-003's run id.
-    A timestamp plus the content hash, would collide on them."""
+    a model produced. They are still different artifacts, and K-003's run id,
+    a timestamp plus the content hash, would collide on them."""
     adapter = variant_adapter(tmp_path)
     same = "完全相同的一段文字。"
 

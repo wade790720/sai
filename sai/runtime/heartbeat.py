@@ -1,13 +1,7 @@
-"""Cognitive-loop heartbeat (3D board: "is the background loop alive?").
+"""Cognitive-loop heartbeat file, written by `sai run --loop` and read by the runtime server.
 
-`sai run --loop` is a separate OS process, so the runtime server cannot ask it
-anything and cannot see it in its own memory. The loop writes a small file each
-tick; the server reads the file and judges its age.
-
-Deliberately NOT done: checking whether the pid is alive. On Windows
-`os.kill(pid, 0)` is not a probe - it terminates the process. Age of the last
-tick is the only signal used, and it is enough: a loop that ticks every 2s and
-has been silent for 10s is not doing its job whether or not the pid exists.
+Liveness is the age of the last tick, never a pid probe. On Windows
+`os.kill(pid, 0)` terminates the process.
 """
 
 from __future__ import annotations
@@ -20,8 +14,6 @@ from typing import Any, Optional
 
 from sai.paths import get_data_dir
 
-# A tick is `poll_interval_seconds` apart. Three missed ticks is stale, with a
-# floor so a fast interval does not flap on one slow perception call.
 STALE_AFTER_TICKS = 3
 STALE_FLOOR_S = 10.0
 
@@ -50,14 +42,12 @@ def write_loop_heartbeat(
         tmp.write_text(
             json.dumps(
                 {
-                    "state": state,  # running | stopped
+                    "state": state,
                     "pid": os.getpid(),
                     "ticks": ticks,
                     "interval_s": interval_s,
                     "started_at": started_at,
                     "last_tick_at": _now().isoformat(timespec="seconds"),
-                    # Universe name only - never the active app or window
-                    # title, which can carry private content.
                     "active_universe": active_universe,
                 }
             ),

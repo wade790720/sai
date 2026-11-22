@@ -1,37 +1,19 @@
 """Post-turn cognition jobs (WORLD-001E.2).
 
-The visible chat answer must never wait for Knowledge Growth + Personal
-World extraction + Domain formation/placement to finish, those three
-phases (in that order, an existing semantic dependency: placement needs
-world's domain signals AND growth's newly-created Knowledge from the SAME
-turn) become one durable, resumable background job instead of running
-inline inside the request that produced the answer.
+The chat answer never waits for Knowledge Growth, Personal World extraction
+and Domain formation. The three phases run in that order (placement needs
+world's domain signals and growth's new Knowledge from the same turn) as one
+durable, resumable background job.
 
-Same append-only JSONL discipline as every other store in this codebase:
-edits/phase-completions append a new row for the same id, current state is
-"latest row per id" on reload. A crash between two writes leaves the LAST
-successfully-written row as truth, never a half-written one.
+The job is the idempotency boundary: each phase's completion is recorded on
+the job before the next phase starts, and a run or a retry skips any phase
+already SUCCEEDED, so a retry does not duplicate Growth, DomainSignal,
+DomainCandidate or DomainPlacement rows.
 
-JOB IS THE IDEMPOTENCY BOUNDARY, not (only) the stores it calls into.
-Each phase's own completion is recorded ON THE JOB before the next phase
-starts; processing (whether a fresh run or a retry/recovery) skips any
-phase already SUCCEEDED. This is what makes "retry does not duplicate
-Growth/DomainSignal/DomainCandidate/DomainPlacement" true without needing
-to retrofit run_id-keyed idempotency into every one of those stores
-individually. GrowthService.from_conversation() also gained its own
-run_id idempotency check (mirroring from_activated_source(), which already
-had one) as defense in depth for the narrow crash window between a phase's
-store write and the job record's own update, see ADR for the real gap
-this closed.
-
-WHAT IS DELIBERATELY NOT STORED HERE: this job record holds the turn's own
-user_text/assistant_text directly (one turn's worth of text, the same order
-of magnitude Growth/World already receive as call parameters) rather than
-re-deriving them from ConversationStore by (thread_id, run_id). The
-messages store does not stamp run_id on the USER half of a turn, only the
-ASSISTANT half, so a reliable pairing lookup would need fragile
-list-and-match-by-adjacency logic. This is a bounded, single-turn amount of
-text, not the whole conversation history, and not a secret.
+The job stores the turn's user_text and assistant_text instead of reading
+them back from ConversationStore: the messages store stamps run_id on the
+assistant half of a turn only, so pairing them back would mean matching by
+adjacency.
 """
 
 from __future__ import annotations
@@ -59,27 +41,17 @@ PHASE_PENDING = "PENDING"
 PHASE_RUNNING = "RUNNING"
 PHASE_SUCCEEDED = "SUCCEEDED"
 PHASE_FAILED = "FAILED"
-PHASE_SKIPPED = "SKIPPED"  # the relevant feature switch (growth.enabled / world.enabled) was off
+PHASE_SKIPPED = "SKIPPED"
 
 PHASE_GROWTH = "growth"
 PHASE_WORLD = "world"
 PHASE_DOMAIN_FORMATION = "domain_formation"
 PHASE_ORDER = (PHASE_GROWTH, PHASE_WORLD, PHASE_DOMAIN_FORMATION)
 
-#: Bounded retry, matches this codebase's general "no infinite retry"
-#: discipline (e.g. ModelRouter's own cooldown/fallback chain).
 MAX_ATTEMPTS = 3
 
 
 def _utcnow() -> str:
-    # microseconds, unlike every other store's timespec="seconds" convention
-    # in this codebase, deliberately: list_stale_running()'s whole job is a
-    # strict string comparison of updated_at against a worker's own startup
-    # boundary, and a fast crash-restart cycle (well within realistic
-    # production timing) can otherwise land two timestamps in the same
-    # whole second, making a genuinely stale RUNNING job indistinguishable
-    # from a fresh one and leaving it stuck forever. Self-contained: these
-    # timestamps are never compared against another store's.
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
@@ -108,16 +80,13 @@ class CognitionJob:
     model: Optional[str] = None
     error_class: Optional[str] = None
     error_message: Optional[str] = None
-    # JOB-RETRY-TIMEOUT-001: ISO UTC; PENDING but not scannable until this instant
-    # (timeout / 5xx / disconnect → next round after cooldown, no model hop).
-    # Callers: CognitionWorker.process_job, CognitionJobStore.list_pending / mark_failed.
-    # JSONL row example: {"not_before": "2026-10-31T13:00:15.000000+00:00", ...}
+    # JOB-RETRY-TIMEOUT-001: ISO UTC; the job stays PENDING but is not scanned until
+    # this instant, so a timeout, 5xx or disconnect waits for the next round after
+    # cooldown with no model hop.
     not_before: Optional[str] = None
     started_at: Optional[str] = None
     completed_at: Optional[str] = None
     elapsed_ms: dict[str, float] = field(default_factory=dict)
-    # Bounded, single-turn inputs the worker needs to actually run the job,
-    # see this module's own docstring for why these are stored directly.
     user_text: str = ""
     assistant_text: str = ""
     knowledge_basis: list[dict[str, Any]] = field(default_factory=list)
@@ -126,8 +95,8 @@ class CognitionJob:
         return scrub_secrets(asdict(self))
 
     def to_summary_dict(self) -> dict[str, Any]:
-        """The bounded, UI/API-facing view, no user_text/assistant_text
-        (that would leak full turn content into every job listing)."""
+        """The UI and API view, without user_text, assistant_text or
+        knowledge_basis, so job listings never carry full turn content."""
         data = self.to_safe_dict()
         data.pop("user_text", None)
         data.pop("assistant_text", None)
@@ -166,13 +135,12 @@ def _row_to_job(row: dict[str, Any]) -> Optional[CognitionJob]:
             assistant_text=str(row.get("assistant_text") or ""),
             knowledge_basis=list(row.get("knowledge_basis") or []),
         )
-    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
 class CognitionJobStore:
-    """Append-only JSONL, same contract as every other store in this
-    codebase. Current state is the latest row per id on reload."""
+    """Append-only JSONL. Current state is the latest row per id on reload."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
@@ -229,7 +197,7 @@ class CognitionJobStore:
             try:
                 line = json.dumps(job.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="cognition_job_store",
                     operation="append",
@@ -247,10 +215,8 @@ class CognitionJobStore:
             return self._current.get(job_id)
 
     def get_for_run(self, run_id: str, *, workspace_id: Optional[str] = None) -> Optional[CognitionJob]:
-        """The idempotent-enqueue lookup: same turn must never create two
-        effective jobs. Newest-created wins if more than one somehow exists
-        (should not happen under normal operation, since callers check this
-        first, a defensive tie-break, not a relied-upon merge)."""
+        """The idempotent-enqueue lookup: one turn never creates two effective
+        jobs. Newest-created wins if more than one exists."""
         with self._lock:
             candidates = [j for j in self._current.values() if j.run_id == run_id]
         if workspace_id:
@@ -302,7 +268,7 @@ class CognitionJobStore:
 
     def list_pending(self, *, workspace_id: Optional[str] = None, now: Optional[str] = None) -> list[CognitionJob]:
         """PENDING jobs ready to run. A not_before in the future waits for the next round
-        (JOB-RETRY-TIMEOUT-001). The worker scan skips them until cooldown ends."""
+        (JOB-RETRY-TIMEOUT-001)."""
         ready_at = now or _utcnow()
         with self._lock:
             jobs = [
@@ -311,7 +277,6 @@ class CognitionJobStore:
             ]
         if workspace_id:
             jobs = [j for j in jobs if j.workspace_id == workspace_id]
-        # FIFO per workspace: oldest created_at first.
         jobs.sort(key=lambda j: j.created_at)
         return jobs
 
@@ -334,24 +299,19 @@ class CognitionJobStore:
             return None
         job.status = JOB_RUNNING
         job.attempt_count += 1
-        job.not_before = None  # a real attempt clears the next-round gate
+        job.not_before = None
         if job.started_at is None:
             job.started_at = _utcnow()
         return self._save(job)
 
     def requeue_pending(self, job_id: str, *, reset_attempts: bool = False) -> Optional[CognitionJob]:
-        """RUNNING or FAILED -> PENDING, phase-level progress untouched so a
-        resumed job skips whatever already succeeded.
+        """RUNNING or FAILED to PENDING, with phase progress untouched so a
+        resumed job skips what already succeeded.
 
-        reset_attempts=False (automatic crash recovery. A process died and
-        a new one is picking up where it left off) preserves attempt_count,
-        so the bounded-retry guarantee still holds across restarts. A human
-        explicitly asking for a retry (the POST /v1/cognition/jobs/{id}/retry
-        endpoint) passes reset_attempts=True, a deliberate human decision
-        to spend a fresh attempt budget on a job that already exhausted its
-        automatic one; without this, requeuing an attempts-exhausted job
-        would have process_job() fail it again immediately, without ever
-        actually retrying anything.
+        Crash recovery keeps attempt_count, so the retry bound holds across
+        restarts. A person's retry (POST /v1/cognition/jobs/{id}/retry) passes
+        reset_attempts=True for a fresh attempt budget; without it,
+        process_job() would fail an exhausted job again at once.
         """
         job = self.get(job_id)
         if job is None:
@@ -413,7 +373,6 @@ class CognitionJobStore:
             job.completed_at = _utcnow()
             job.not_before = None
         elif not_before is not None:
-            # Next-round gate: same-job scan must not hop models while cooling.
             job.not_before = not_before
         else:
             job.not_before = None

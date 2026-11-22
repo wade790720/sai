@@ -33,7 +33,6 @@ def before_fix02c(rows):
 
 
 def edit(rows, where, change):
-    """Apply `change` to the parsed entry at where[file] in both mirrors; return the new line."""
     new = None
     for p in (LOG, EXE):
         e = json.loads(rows[p][where[p] - 1])
@@ -55,7 +54,6 @@ def claim(rows, path, row):
 
 
 def claims(rows, where):
-    """Mirror-consistent forged claims: one per log copy of the target entry."""
     return [claim(rows, LOG, where[LOG]), claim(rows, EXE, where[EXE])]
 
 
@@ -63,14 +61,11 @@ def kinds(findings):
     return sorted((f["host"][0] if f["host"] else None, f["field"], f["problem"].split(":")[0]) for f in findings)
 
 
-# -- positive regression -----------------------------------------------------------------------
-
-
 def test_legal_fix02c_chain_passes_and_clears_only_the_two_timestamps(rows) -> None:
     r = vlc.verify(rows)
     assert r["blocking"] == []
     corrected = [f for f in r["findings"] if f["status"].startswith("CORRECTED")]
-    assert len(corrected) == len(r["findings"]) == 4  # 2 refs x 2 mirrored FIX02B rows
+    assert len(corrected) == len(r["findings"]) == 4
     assert {(f["host"], f["field"], f["target"]) for f in corrected} == {
         (h, "timestamp", t) for h in ((LOG, 190), (EXE, 153)) for t in ((LOG, 189), (EXE, 152))}
     assert len(r["valid_supersessions"]) == 4
@@ -79,9 +74,6 @@ def test_legal_fix02c_chain_passes_and_clears_only_the_two_timestamps(rows) -> N
 def test_unfixed_timestamp_gap_before_fix02c_fails(rows) -> None:
     r = vlc.verify(before_fix02c(rows))
     assert len(r["blocking"]) == 4 and all(f["field"] == "timestamp" and f["problem"] == "missing" for f in r["blocking"])
-
-
-# -- the three cases the archived fix02c.py wrongly accepted ---------------------------------------
 
 
 def test_fake_self_supersession_with_wrong_sha_fails(rows) -> None:
@@ -94,7 +86,7 @@ def test_fake_self_supersession_with_wrong_sha_fails(rows) -> None:
 
     forged = edit(rs, FIX02B, forge)
     decls = {vlc.sha(forged): {"target": ("DOCS-STATE-SYNC-001-FIX02B", "2026-10-13T23:24:33+08:00"),
-                               "corrects": {(LOG, 186, "sha256")}}}  # even a matching declaration must not help
+                               "corrects": {(LOG, 186, "sha256")}}}
     r = vlc.verify(rs, decls)
     assert r["valid_supersessions"] == []
     blocking = kinds(r["blocking"])
@@ -113,13 +105,12 @@ def test_fake_supersession_cycle_fails(rows) -> None:
     r = vlc.verify(rs, decls)
     assert r["valid_supersessions"] == []
     assert any("supersession cycle" in f["problem"] for f in r["blocking"])
-    assert sum(f["field"] == "timestamp" for f in r["blocking"]) == 4  # nothing was exempted
+    assert sum(f["field"] == "timestamp" for f in r["blocking"]) == 4
 
 
 def test_new_unfixed_sha_error_in_superseded_entry_stays_blocking(rows) -> None:
     rs = {p: list(v) for p, v in rows.items()}
     new_b = edit(rs, FIX02B, lambda e: ref_to(e, LOG, 187).__setitem__("sha256", "f" * 64))
-    # keep FIX02C's claims exact for the edited FIX02B, so only the declaration scope decides
     new_c = edit(rs, FIX02C, lambda e: [r.__setitem__("sha256", vlc.sha(new_b)) for r in e["verification"]
                                         if r.get("role") == vlc.SUPERSEDES])
     decls = {vlc.sha(new_c): copy.deepcopy(next(iter(vlc.DECLARATIONS.values())))}
@@ -130,11 +121,7 @@ def test_new_unfixed_sha_error_in_superseded_entry_stays_blocking(rows) -> None:
     assert sum(f["status"].startswith("CORRECTED") for f in r["findings"]) == 4
 
 
-# -- VALIDATOR-FIX02: the three defects found by the second independent review -------------------
-
-
 def rebind_fix02c(rs, new_b, target=None):
-    """Point FIX02C's claims at an edited FIX02B and re-key its declaration, so only the defect under test decides."""
     new_c = edit(rs, FIX02C, lambda e: [r.__setitem__("sha256", vlc.sha(new_b)) for r in e["verification"]
                                         if r.get("role") == vlc.SUPERSEDES])
     decl = copy.deepcopy(next(iter(vlc.DECLARATIONS.values())))
@@ -158,7 +145,7 @@ def test_one_sided_log_claim_breaks_the_mirror(rows) -> None:
     rs = {p: list(v) for p, v in rows.items()}
     e = json.loads(rs[LOG][FIX[LOG] - 1])
     e.setdefault("verification", []).append({"role": vlc.SUPERSEDES})
-    rs[LOG][FIX[LOG] - 1] = json.dumps(e, ensure_ascii=False).encode()  # LOG copy only
+    rs[LOG][FIX[LOG] - 1] = json.dumps(e, ensure_ascii=False).encode()
     r = vlc.verify(rs)
     assert any(f["field"] == "mirror" for f in r["blocking"])
     assert any(f["host"] == (LOG, FIX[LOG]) and f["field"] == "role" for f in r["blocking"])
@@ -171,8 +158,8 @@ def test_missing_timestamp_and_bad_sha_on_one_ref_are_two_findings(rows) -> None
     on_ref = [f for f in r["findings"] if f["host"] == (LOG, FIX02B[LOG]) and f["target"] == (LOG, 189)]
     assert {f["field"] for f in on_ref} == {"timestamp", "sha256"}
     by_field = {f["field"]: f["status"] for f in on_ref}
-    assert by_field["timestamp"].startswith("CORRECTED")  # declared and proven
-    assert by_field["sha256"] == "BLOCKING"  # not declared: the timestamp fix must not exempt it
+    assert by_field["timestamp"].startswith("CORRECTED")
+    assert by_field["sha256"] == "BLOCKING"
     assert r["blocking"]
 
 
@@ -183,9 +170,6 @@ def test_declaration_with_wrong_target_fails(rows) -> None:
     assert r["valid_supersessions"] == []
     assert any("different target" in f["problem"] for f in r["blocking"])
     assert sum(f["field"] == "timestamp" for f in r["blocking"]) == 4
-
-
-# -- release gate: validate_docs and CI actually run the validator -------------------------------
 
 
 def _validate_docs():
@@ -210,9 +194,6 @@ def test_ci_workflow_runs_validate_docs_and_this_test() -> None:
     wf = (REPO / ".github" / "workflows" / "candidate-trace.yml").read_text(encoding="utf-8")
     assert "python scripts/validate_docs.py" in wf
     assert "tests/test_log_correction_chain.py" in wf
-
-
-# -- binding and per-field strictness -------------------------------------------------------------
 
 
 def test_declaration_is_bound_to_the_exact_claiming_row(rows) -> None:

@@ -140,11 +140,10 @@ def test_command_is_least_privilege():
     for flag in ("exec --json --ephemeral", "--ignore-user-config", "-s read-only", "-C /tmp/empty",
                  'web_search="disabled"', "--disable shell_tool", "--disable plugins", "-m gpt-x"):
         assert flag in joined
-    assert args[-1] == "-"  # the prompt goes on stdin, never into the process list
+    assert args[-1] == "-"
     assert "danger" not in joined and "workspace-write" not in joined
 
 
-# --- Gateway -------------------------------------------------------------
 
 NAMES = ("anthropic", "openai", "local_openai_compatible", "mock")
 
@@ -173,7 +172,7 @@ def _router(monkeypatch, flag):
            "privacy_preference": {"balanced": {"allow": list(names)},
                                   "local_only": {"allow": ["local_openai_compatible", "mock"]}}}
     r = ModelRouter(config=cfg)
-    r.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
+    r.health.record_success("local_openai_compatible", "seen", 1.0)
     return r
 
 
@@ -230,7 +229,6 @@ def test_codex_answers_first_and_its_failure_is_visible_on_fallback(monkeypatch)
     assert hop["error_code"] == "QUOTA_EXHAUSTED"
     assert r.metadata["degraded"] is True and r.metadata["failed_provider"] == "codex_subscription"
 
-    # Pinned with fallback off: the plan's limit is the answer, no other provider is called.
     others = [p for n, p in router.providers.items() if n != "codex_subscription"]
     before = sum(p.calls for p in others)
     r = router.generate_request(ModelRequest(prompt="z"), provider="codex_subscription", allow_fallback=False)

@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The sidebar orb, the orb on today's page and the star map's orb draw one state.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'
@@ -32,7 +28,6 @@ function start() {
   handle = startReplica(root, adapter)
 }
 
-/** What each of the three orbs shows. */
 function orbs() {
   const map = root.querySelector('#map .orb')!
   return {

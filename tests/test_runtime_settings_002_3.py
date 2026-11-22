@@ -44,7 +44,6 @@ def test_settings_shows_split_runtime_block():
 
 def test_restart_does_not_fake_connected():
     ctrl = _read(SETTINGS / "RuntimeControl.tsx")
-    # Restart marks reconnecting, then probes, never sets CONNECTED directly.
     assert "beginReconnect()" in ctrl
     assert 'setHealth(data.ok ? \'up\'' not in ctrl
     assert "checkConnection" in ctrl
@@ -68,7 +67,6 @@ def test_fetch_json_updates_connection_on_network_failure():
     api = _read(LIB / "runtimeApi.ts")
     assert "noteRuntimeReachable" in api
     assert "noteRuntimeUnreachable" in api
-    # HTTP response (even error status) is still "reachable"
     assert "noteRuntimeReachable()" in api
 
 
@@ -76,7 +74,6 @@ def test_provider_health_vocabulary_untouched():
     lang = _read(SETTINGS / "statusLanguage.ts")
     assert "AVAILABLE" in lang
     assert "可用" in lang
-    # Connection labels must not overwrite provider mapping
     assert "已連線" not in lang
     assert "程序執行中" not in lang
 

@@ -19,7 +19,6 @@ from sai.backup import require_runtime_stopped
 from sai.paths import ensure_data_dirs, get_sai_root
 
 console = Console()
-# Commands that write data/ stop while the Sai that owns it listens on this port.
 _port_option = click.option("--port", default=8787, show_default=True, type=int,
                             help="Port of the Sai that owns this data; the command stops while it listens")
 
@@ -73,7 +72,6 @@ def status() -> None:
     from sai.core.universe_router import UniverseRouter
 
     orch = DecisionOrchestrator()
-    # Refresh perception for status without full record spam? Still one light sense:
     ws = build_world_state(include_processes=False)
     UniverseRouter().apply(ws)
     orch.context.update(ws)
@@ -345,8 +343,6 @@ def notion_import(
             "not imported — pass --include-child-pages to bring them in.[/dim]"
         )
 
-    # A partial traversal must not exit 0. A script that only checks the exit
-    # code would otherwise treat "three pages failed on permissions" as done.
     if not report.ok:
         sys.exit(1)
 
@@ -416,9 +412,6 @@ def youtube_import(
     provider = None
     if auto_transcript:
         if transcript is not None:
-            # A file the person chose outranks a machine transcription, and
-            # silently preferring one over the other would hide which text
-            # actually became the Source.
             console.print(
                 "[red]--auto-transcript and --transcript are mutually exclusive[/red]"
             )

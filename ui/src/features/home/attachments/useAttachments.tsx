@@ -19,12 +19,7 @@ import {
   type EgressRoute,
 } from './model'
 
-/**
- * Composer attachments (RUNTIME-CHAT-003D): one state machine (model.ts), the
- * uploads it drives, sanitized server thumbnails, and the person's image-egress
- * approval. Files live only in memory for a retry; nothing here writes bytes,
- * base64 or paths anywhere persistent.
- */
+/* RUNTIME-CHAT-003D: files live only in memory for a retry; nothing here persists bytes, base64 or paths. */
 
 const CONSENT_KEY = 'sai.visionConsent.v1'
 
@@ -41,7 +36,6 @@ function saveApprovals(keys: Set<string>) {
   try {
     localStorage.setItem(CONSENT_KEY, JSON.stringify([...keys]))
   } catch {
-    /* private window: approval lasts for this page only */
   }
 }
 
@@ -118,7 +112,7 @@ export function useAttachmentsState(opts: {
                 const url = URL.createObjectURL(blob)
                 setPreviews((p) => ({ ...p, [key]: url }))
               })
-              .catch(() => undefined) // no thumbnail is fine; the chip still says what it is
+              .catch(() => undefined)
           }
         })
         .catch((err: unknown) => {
@@ -137,7 +131,6 @@ export function useAttachmentsState(opts: {
       const snapshot = chipsRef.current
       const admitted = admit(snapshot, list.map((f) => ({ name: f.name, size: f.size, type: f.type })))
       dispatch({ type: 'added', chips: admitted })
-      // Two drops in one tick must not both see the old list (limits would double).
       chipsRef.current = [...snapshot, ...admitted]
       admitted.forEach((chip, i) => {
         if (chip.status === 'uploading') {
@@ -178,17 +171,11 @@ export function useAttachmentsState(opts: {
     aborts.current.delete(key)
     files.current.delete(key)
     dropPreview(key)
-    // Only an upload that was never sent is deleted on the runtime. A handle
-    // re-attached from an earlier message is referenced by that message and
-    // stays (003A lifecycle), whatever happens to this chip.
+    // RUNTIME-CHAT-003A lifecycle: only a never-sent upload is deleted; a handle
+    // re-attached from an earlier message stays, referenced by that message.
     if (chip.status === 'uploaded' && chip.receipt?.state === 'UPLOADED') {
       dispatch({ type: 'removing', key })
       const id = chip.receipt.attachment_id
-      // Ask the runtime first: after a send whose outcome was unknown, the
-      // upload may already belong to a saved message (REFERENCED), then it stays.
-      // Safe to repeat: every attempt re-reads the state first. A network drop
-      // is retried; an HTTP answer (404/410) means it is gone already. After
-      // three drops the runtime still expires it (24 h).
       void (async () => {
         for (let i = 0; i < 3; i++) {
           try {
@@ -214,7 +201,6 @@ export function useAttachmentsState(opts: {
       for (let i = 0; i < 3; i++) {
         dropped = false
         try {
-          // The runtime re-checks scope and expiry: an old handle is never trusted from memory.
           const receipt = await runtimeAttachment(summary.attachment_id)
           if (receipt.state === 'REMOVED' || receipt.state === 'EXPIRED') break
           const family = receipt.kind === 'pdf' ? 'pdf' : receipt.kind === 'txt' || receipt.kind === 'md' ? 'text' : 'image'
@@ -223,7 +209,7 @@ export function useAttachmentsState(opts: {
           setAnnouncement(announce('attachments.announce.reattached', { name: receipt.display_name }))
           return 'ok'
         } catch (err) {
-          if (err instanceof RuntimeHttpError) break // 403 / 404 / 410: it is not coming back
+          if (err instanceof RuntimeHttpError) break
           dropped = true
           await new Promise((r) => setTimeout(r, 400 * (i + 1)))
         }
@@ -248,7 +234,6 @@ export function useAttachmentsState(opts: {
     dispatch({ type: 'sent' })
   }, [])
 
-  // Nothing outlives the page: revoke thumbnails, stop uploads.
   useEffect(
     () => () => {
       Object.values(previewsRef.current).forEach((u) => URL.revokeObjectURL(u))

@@ -1,4 +1,4 @@
-"""SAI-V4-PRODUCTION-M6b (ADR-068, SPEC `growth_loop`): memory list, review -> Case, north star."""
+"""SAI-V4-PRODUCTION-M6b (ADR-068, SPEC `growth_loop`): the memory list, a review saved as a Case, the north star."""
 
 from __future__ import annotations
 
@@ -44,9 +44,6 @@ def _cases(core: SaiCore) -> list[MemoryRecord]:
     return core.memory.list_by_kind("CASE", workspace_id=core.workspace_id, limit=1000)
 
 
-# -- N1: memory list ------------------------------------------------------------
-
-
 def test_memory_list_is_read_only_scoped_and_bounded(served, tmp_path):
     core, base = served
     a = core.memory.append(MemoryRecord(kind="CASE", workspace_id=WS, source_run_ids=["run_a"], title="A",
@@ -66,7 +63,7 @@ def test_memory_list_is_read_only_scoped_and_bounded(served, tmp_path):
     assert pat["evidence_count"] == 2 and pat["independence_keys"] == ["run:run_a", "run:run_b"]
     assert set(case) == {"id", "kind", "status", "title", "content", "source_run_ids", "independence_keys",
                          "evidence_count", "created_at", "metadata"}
-    assert case["metadata"] == {}  # an old record: no summary data, the UI shows its text as is
+    assert case["metadata"] == {}
 
     assert [i["id"] for i in _call("GET", f"{base}/v1/memory?kind=PATTERN")[1]["items"]] == [p.id]
     assert _call("GET", f"{base}/v1/memory?kind=CASE&status=CANDIDATE")[1]["count"] == 0
@@ -86,7 +83,7 @@ def test_memory_list_passes_only_the_summary_keys_of_this_workspace(served):
     core.memory.append(MemoryRecord(kind="CASE", workspace_id="ws.other", source_run_ids=["run_z"], title="Z",
                                     content="foreign", status="OBSERVED", metadata={**md, "feedback": "foreign"}))
     body = _call("GET", f"{base}/v1/memory")[1]
-    assert [i["id"] for i in body["items"]] == [own.id]  # W1: still only this Workspace
+    assert [i["id"] for i in body["items"]] == [own.id]
     assert body["items"][0]["metadata"] == {"kind": "run_case", "capability": "chat", "outcome_type": "PARTIAL",
                                             "feedback": "half of it"}
     assert "run_secret" not in str(body) and "ctx_secret" not in str(body)
@@ -100,9 +97,6 @@ def test_new_run_case_metadata_names_its_kind():
                                           "done", "case_count"}
 
 
-# -- N4: review -> Case ---------------------------------------------------------
-
-
 def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served, monkeypatch):
     core, base = served
 
@@ -112,7 +106,6 @@ def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served,
     monkeypatch.setattr(learning, "generate_learning_from_outcome", boom)
     assert _call("POST", f"{base}/v1/daily/2026-10-21/review/case", {})[1]["error"] == "review_not_found"
     assert _call("POST", f"{base}/v1/daily/2026-10-21/review", REVIEW)[0] == 200
-    # saving a review (and its REFLECTION Outcome) makes no Case by itself
     assert _cases(core) == []
 
     assert _call("POST", f"{base}/v1/daily/2026-10-21/review/case", {}, origin="https://evil.example")[0] == 403
@@ -123,7 +116,6 @@ def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served,
     assert (case["kind"], case["status"], case["source_run_ids"]) == ("CASE", "OBSERVED", [])
     assert (md["origin"], md["independence_key"], md["review_revision"]) == ("DAILY_REVIEW", "review:2026-10-21", 1)
     assert md["review_id"].startswith("drv_") and "Mornings suit deep work." in case["content"]
-    # A12: the parts of the English content, as data
     assert (md["kind"], md["learned"], md["blocked"], md["done"]) == ("review_case", "Mornings suit deep work.", "",
                                                                     ["wrote the plan"])
 
@@ -131,14 +123,12 @@ def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served,
     assert again["created"] is False and again["case"]["id"] == case["id"]
     assert len(_cases(core)) == 1
 
-    # a new review revision may become a new Case, still one observation (same date)
     _call("POST", f"{base}/v1/daily/2026-10-21/review", {**REVIEW, "learned": "Evenings too.", "expected_revision": 1})
     third = _call("POST", f"{base}/v1/daily/2026-10-21/review/case", {})[1]
     assert third["created"] is True and third["case"]["metadata"]["review_revision"] == 2
     assert third["pattern_id"] is None
     assert core.memory.list_by_kind("PATTERN", workspace_id=WS) == []
 
-    # a different date is independent evidence -> a Pattern Candidate, never CONFIRMED
     _call("POST", f"{base}/v1/daily/2026-10-22/review", REVIEW)
     fourth = _call("POST", f"{base}/v1/daily/2026-10-22/review/case", {})[1]
     pattern = core.memory.get(fourth["pattern_id"])
@@ -147,9 +137,8 @@ def test_review_case_is_explicit_idempotent_and_never_from_outcome_alone(served,
     assert pattern.source_run_ids == []
     assert {k: pattern.metadata[k] for k in ("kind", "outcome_type", "capability", "case_count")} == \
         {"kind": "pattern", "outcome_type": "REFLECTION", "capability": "daily_review", "case_count": 2}
-    assert pattern.title.startswith("2 similar REFLECTION cases")  # the English text is unchanged
+    assert pattern.title.startswith("2 similar REFLECTION cases")
 
-    # an empty review has nothing to learn from
     _call("POST", f"{base}/v1/daily/2026-10-23/review", {**REVIEW, "done": [], "learned": ""})
     assert _call("POST", f"{base}/v1/daily/2026-10-23/review/case", {})[1]["error"] == "review_has_no_content"
     assert _call("POST", f"{base}/v1/daily/2026-02-30/review/case", {})[1]["error"] == "invalid_date"
@@ -173,8 +162,7 @@ def test_run_cases_are_counted_as_before():
                                                                             "capability": "chat"}))
 
     first = run_case("run_1")
-    assert learning._maybe_create_pattern_candidate(memory, WS, run_case("run_1")) is None  # same run twice
-    # a review Case of the same direction does not join run evidence (different capability)
+    assert learning._maybe_create_pattern_candidate(memory, WS, run_case("run_1")) is None
     memory.append(MemoryRecord(kind="CASE", workspace_id=WS, status="OBSERVED", title="r", content="r",
                                metadata={"outcome_type": "ACCEPTED", "capability": "daily_review",
                                          "independence_key": "review:2026-10-21"}))
@@ -201,9 +189,6 @@ def test_review_case_workspace_isolation(monkeypatch, tmp_path):
         httpd.shutdown()
 
 
-# -- north star -------------------------------------------------------------------
-
-
 def _excerpt(core: SaiCore, quote: str, *, days_old: int = 0) -> str:
     e = core.excerpts.create(workspace_id=core.workspace_id, quote=quote, note="", intent="INSIGHT", anchor=ANCHOR,
                              quote_origin="USER_TEXT", filing={"concept_ref": None, "status": None, "origin": None},
@@ -221,7 +206,7 @@ def test_north_star_counts(served):
     used = _excerpt(core, "runway first", days_old=90)
     recalled_only = _excerpt(core, "hire slowly", days_old=90)
     stale = _excerpt(core, "never recalled", days_old=61)
-    _excerpt(core, "new and unrecalled")  # younger than 60 days: not counted
+    _excerpt(core, "new and unrecalled")
     deleted = _excerpt(core, "deleted later")
     t = core.conversations.create_thread(workspace_id=WS, title="t")
     core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="a", workspace_id=WS, run_id="run_1",
@@ -229,7 +214,7 @@ def test_north_star_counts(served):
     core.conversations.append_message(thread_id=t.id, role="ASSISTANT", content="b", workspace_id=WS, run_id="run_2",
                                       metadata={"excerpts_used": [{"excerpt_id": recalled_only}]})
     core.conversations.append_message(thread_id=t.id, role="USER", content="u", workspace_id=WS,
-                                      metadata={"excerpts_used": [{"excerpt_id": stale}]})  # not an answer
+                                      metadata={"excerpts_used": [{"excerpt_id": stale}]})
     core.outcomes.append(OutcomeRecord(run_id="run_1", workspace_id=WS, outcome_type="REJECTED", result="no"))
     core.outcomes.append(OutcomeRecord(run_id="run_1", workspace_id=WS, outcome_type="ACCEPTED", result="ok"))
     core.outcomes.append(OutcomeRecord(run_id="run_2", workspace_id=WS, outcome_type="ACCEPTED", result="ok"))

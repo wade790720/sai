@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The composer's tools sit in the + menu at the left; the right side keeps only send. The menu works with the
- * keyboard alone, and while research mode is on a mark in the composer says so and turns it off.
  */
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -89,7 +86,6 @@ describe('the + menu of the chat composer', () => {
     act(() => document.querySelector<HTMLElement>('[data-action=research]')!.click())
     act(() => chip()!.click())
     expect(chip()).toBeUndefined()
-    // The mark is gone; the focus goes to the text box, not to the page.
     expect(document.activeElement?.tagName).toBe('TEXTAREA')
   })
 

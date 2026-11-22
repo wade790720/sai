@@ -1,5 +1,3 @@
-/* Shell chrome comes from components/layout DialogShell; keep search-only bits here. */
-
 .sai-search__hint,
 .sai-search__footer {
   margin: 0;
@@ -19,7 +17,6 @@
   list-style: none;
 }
 
-/* A docs row's source file (dev build only). */
 .sai-search__source {
   margin-left: auto;
   flex-shrink: 0;
@@ -42,14 +39,12 @@
   font-size: var(--sai-fs-13);
 }
 
-/* The shared field fills the header; the typed query keeps the 16px it had before the shared Input. */
 .sai-search__field {
   flex: 1;
   min-width: 0;
   font-size: var(--sai-fs-16);
 }
 
-/* The shared row button, laid out as a name with an optional source file. */
 .sai-search__results .sai-search__hit {
   display: flex;
   gap: var(--sai-space-14);

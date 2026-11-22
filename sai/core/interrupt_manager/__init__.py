@@ -41,8 +41,6 @@ class InterruptVerdict(BaseModel):
 
 
 class InterruptManager:
-    """Centralized scoring: do not scatter interrupt logic elsewhere."""
-
     def __init__(self, config: Optional[dict[str, Any]] = None) -> None:
         cfg = config or load_sai_config()
         interrupt = cfg.get("interrupt", {})

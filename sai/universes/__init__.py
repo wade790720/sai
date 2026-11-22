@@ -1,5 +1,3 @@
-"""Universe framework registry."""
-
 from __future__ import annotations
 
 from sai.universes.base import Universe

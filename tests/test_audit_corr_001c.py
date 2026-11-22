@@ -5,20 +5,6 @@ test (test_audit_corr_001.py::test_f01_late_completion_cannot_contaminate_
 another_thread) covers that seam. It does not cover the OTHER way a user
 leaves a conversation: pressing "+", which is `SaiCore.new_thread()` and
 `POST /v1/conversations`.
-
-That seam stayed broken. new_thread() called `self.session.clear()`, mutating
-whichever session object was bound at the time, i.e. the PREVIOUS thread's,
-and then set active_thread_id to the new thread without registering a session
-for it. The next _sync_session_to_thread(N) early-returned (active_thread_id
-was already N), so self.session still pointed at thread A's session. A request
-still in flight on A then finalized into that object, and the new
-conversation's first prompt was assembled from it.
-
-Both seams must stay covered. These tests are written to FAIL against the
-pre-fix code.
-
-Temp directories, isolated SAI_ROOT and a fake provider only, nothing here
-may touch real Sai user data or call a paid provider.
 """
 
 from __future__ import annotations
@@ -43,7 +29,6 @@ from sai.runtime.schema import SaiRequest
 
 from tests.test_audit_corr_001 import _build_core, _dirs
 
-# Distinctive enough that an accidental substring match is impossible.
 ALPHA_FIRST = "ALPHA_PRIVATE_SENTINEL passport X1234567"
 ALPHA_SECOND = "ALPHA_INFLIGHT_SENTINEL reactor coolant temperature"
 NOVEMBER_FIRST = "NOVEMBER_SENTINEL what is the capital of France"
@@ -51,21 +36,10 @@ ALPHA_MARKERS = ("ALPHA_PRIVATE_SENTINEL", "ALPHA_INFLIGHT_SENTINEL",
                  "passport", "X1234567", "reactor coolant")
 
 
-# =====================================================================
-# 1. In-process: the production new_thread() path
-# =====================================================================
-
-
 def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
     tmp_path: Path,
 ) -> None:
-    """Contract: model context is owned by a thread.
-
-    Counterexample: while thread A's request is in flight the user presses
-    "+". A completes and finalizes into the session object new_thread() just
-    cleared and left bound, so the brand-new conversation's first prompt
-    carries A's turns.
-    """
+    """Contract: model context is owned by a thread."""
     core, _ = _build_core(_dirs(tmp_path))
 
     prompts: list[str] = []
@@ -75,15 +49,13 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
     def recording(request, **kwargs):
         prompts.append(request.prompt or "")
         response = original(request, **kwargs)
-        # Fire AFTER the provider returns but BEFORE _finalize appends.
-        # That is exactly where the user's "+" press lands.
         fn = hook.pop("fn", None)
         hook["fn"] = None
         if fn is not None:
             fn()
         return response
 
-    core.router.generate_request = recording  # type: ignore[method-assign]
+    core.router.generate_request = recording
     try:
         _, thread_a = core.chat(SaiRequest(input=ALPHA_FIRST))
 
@@ -95,7 +67,6 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
         assert thread_n != thread_a["id"]
         assert core.active_thread_id == thread_n, "the user is now in the new conversation"
 
-        # The new conversation must start empty, before it is ever used.
         session_n = core._sessions.get(thread_n)
         assert session_n is not None, "new_thread must register a session for its own thread"
         assert session_n.turn_count() == 0, (
@@ -104,14 +75,12 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
         )
         assert core.session is session_n, "the new thread's own session must be the bound one"
 
-        # A's session must survive intact. New_thread may not destroy it.
         session_a = core._sessions.get(thread_a["id"])
         assert session_a is not None and session_a is not session_n
         a_text = " ".join(t.text for t in session_a.recent(limit=50))
         assert "ALPHA_PRIVATE_SENTINEL" in a_text
         assert "ALPHA_INFLIGHT_SENTINEL" in a_text, "A's late completion belongs to A"
 
-        # Now the user actually types in the new conversation.
         prompts.clear()
         response_n, _ = core.chat(SaiRequest(input=NOVEMBER_FIRST), thread_id=thread_n)
         n_prompt = prompts[-1]
@@ -120,7 +89,6 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
         assert not leaked, f"thread A content reached the new conversation's prompt: {leaked}"
         assert "NOVEMBER_SENTINEL" in n_prompt
 
-        # The first turn of a new conversation assembles no prior turns.
         assembled = [
             e for e in core.events.get_events_for_run(response_n.run_id)
             if (e.get("event_type") if isinstance(e, dict) else e.event_type)
@@ -133,14 +101,13 @@ def test_f01_new_thread_during_an_in_flight_request_starts_an_empty_session(
             f"new conversation assembled {meta.get('recent_turn_count')} prior turns"
         )
 
-        # Transcripts stay separated on disk.
         a_messages = core.list_thread_messages(thread_a["id"]) or []
         n_messages = core.list_thread_messages(thread_n) or []
         assert any("ALPHA_INFLIGHT_SENTINEL" in m["content"] for m in a_messages)
         assert all("ALPHA" not in m["content"] for m in n_messages)
         assert any("NOVEMBER_SENTINEL" in m["content"] for m in n_messages)
     finally:
-        core.router.generate_request = original  # type: ignore[method-assign]
+        core.router.generate_request = original
 
 
 def test_f01_new_thread_does_not_clear_the_previous_thread_session(tmp_path: Path) -> None:
@@ -173,10 +140,6 @@ def test_f01_reopening_the_previous_thread_still_restores_its_context(tmp_path: 
     assert "ALPHA_PRIVATE_SENTINEL" in a_text
     assert "NOVEMBER_SENTINEL" not in a_text
 
-
-# =====================================================================
-# 2. Over real HTTP: POST /v1/conversations is how this is reachable
-# =====================================================================
 
 _SERVER_BOOT = '''
 import os, time
@@ -242,7 +205,7 @@ def _call(base: str, method: str, path: str, body=None, timeout: float = 30):
             return r.status, json.loads(r.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as e:
         return e.code, {"raw": e.read().decode("utf-8", "replace")}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return None, {"transport_error": repr(e)}
 
 
@@ -250,7 +213,7 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
     tmp_path: Path,
 ) -> None:
     """The defect is reachable through POST /v1/conversations, so it is
-    verified there too. A helper-only test would not have caught it."""
+    verified there too."""
     project_root = get_sai_root()
     root = tmp_path / "sai_root"
     root.mkdir()
@@ -294,7 +257,6 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
         thread_a = ((chat_a.get("thread") or {}) or {}).get("id")
         assert thread_a
 
-        # Second A turn goes in flight on its own connection.
         holder: dict[str, Any] = {}
 
         def in_flight() -> None:
@@ -304,9 +266,8 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
 
         worker = threading.Thread(target=in_flight)
         worker.start()
-        time.sleep(delay / 3)  # the request is now inside the provider call
+        time.sleep(delay / 3)
 
-        # The "+" button, mid-flight.
         status, new_thread = _call(base, "POST", "/v1/conversations", {})
         assert status == 200, new_thread
         thread_n = ((new_thread.get("thread") or {}) or {}).get("id")
@@ -315,17 +276,11 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
         worker.join(timeout=30)
         assert holder.get("r", (None,))[0] == 200, holder
 
-        # First message in the new conversation.
         status, chat_n = _call(base, "POST", "/v1/chat",
                                {"input": NOVEMBER_FIRST, "thread_id": thread_n,
                                 "provider": "mock"})
         assert status == 200, chat_n
 
-        # What the provider was actually handed for that turn.
-        # blocks[-1] is not it: response-first cognition (f78c3f6d) logs the
-        # previous turn's own world-routing prompt ("USER: …\n\nSAI: …") on
-        # the worker after this chat prompt is already written. That call is
-        # about thread A, and the new conversation's transcript stays clean.
         blocks = [b for b in prompt_log.read_text(encoding="utf-8").split("=====PROMPT=====") if b.strip()]
         chat_prompts = [b for b in blocks if "NOVEMBER_SENTINEL" in b and "SAI:" not in b]
         assert chat_prompts, "the new conversation's chat prompt was not logged"
@@ -337,7 +292,6 @@ def test_f01_new_thread_over_http_does_not_leak_into_the_new_conversation(
         )
         assert "NOVEMBER_SENTINEL" in n_prompt
 
-        # And the persisted transcripts stayed separate.
         status, detail_n = _call(base, "GET", f"/v1/conversations/{thread_n}")
         blob_n = json.dumps(detail_n, ensure_ascii=False)
         assert not [m for m in ALPHA_MARKERS if m in blob_n]

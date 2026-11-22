@@ -1,9 +1,3 @@
-/**
- * Shared star-map / terrain visual metrics (SAI-334 / Owner Q1–Q7).
- * Stock → circle size; depth → distance from Sai; activity → glow; edges → link weight.
- * Terrain (SAI-336) reuses the same stock/depth/activity and adds maturity for peak height.
- */
-
 export const DEPTH_WEIGHTS = {
   cite: 0.4,
   confirm: 0.3,
@@ -17,11 +11,9 @@ export type DepthEvent = { domainId: string; kind: DepthKind; at: string }
 
 export type DomainMetricInput = {
   id: string
-  /** Confirmed concept count for this domain. */
   confirmedConcepts: number
   /** Confirmed claims that currently have support evidence. */
   evidencedClaims: number
-  /** Distinct sources backing the domain. */
   uniqueSources: number
 }
 
@@ -30,12 +22,12 @@ export type DomainMetrics = {
   stock: number
   depth: number
   activity: number
-  /** Orbit ring index 0=near, 1=mid, 2=far */
+  /** Orbit ring index: 0 near, 1 mid, 2 far. */
   ring: 0 | 1 | 2
   orb: number
   radius: number
   glow: number
-  /** Maturity 0–1, or null when sample is too small (資料不足). */
+  /** Maturity 0–1, or null when there is no claim sample (資料不足). */
   maturity: number | null
   maturityInsufficient: boolean
 }
@@ -83,7 +75,6 @@ export function depthScore(domainId: string, events: DepthEvent[], now = Date.no
   for (const e of events) {
     if (e.domainId !== domainId) continue
     const age = Math.max(0, now - Date.parse(e.at))
-    // Soft half-life ~45 days so older depth still counts but recent weighs more.
     const decay = Math.pow(0.5, age / (45 * day))
     score += DEPTH_WEIGHTS[e.kind] * decay
   }
@@ -142,7 +133,6 @@ function radiusFromStock(stock: number): number {
  * Assign orbit rings by depth rank (highest depth → nearest). Overflow spills to the next farther ring.
  */
 export function assignOrbits(domains: { id: string; depth: number }[]): Map<string, { ring: 0 | 1 | 2; orb: number }> {
-  // Highest relationship depth closest to Sai. Zero-depth domains start on the far ring and only
   // spill inward when farther rings are already full (unlikely). Overflow spills outward.
   const sorted = [...domains].sort((a, b) => b.depth - a.depth || a.id.localeCompare(b.id))
   const out = new Map<string, { ring: 0 | 1 | 2; orb: number }>()
@@ -151,7 +141,6 @@ export function assignOrbits(domains: { id: string; depth: number }[]): Map<stri
     let ring: 0 | 1 | 2 = d.depth > 0 ? 0 : 2
     if (d.depth > 0 && d.depth < 0.4) ring = 1
     while (filled[ring] >= ORBIT_CAPACITY && ring < 2) ring = (ring + 1) as 0 | 1 | 2
-    // Zero-depth overflow from a full far ring: pull into mid so angles stay readable.
     if (d.depth <= 0 && filled[2] >= ORBIT_CAPACITY && filled[1] < ORBIT_CAPACITY) ring = 1
     if (d.depth <= 0 && filled[ring] >= ORBIT_CAPACITY && ring > 0 && filled[0] < ORBIT_CAPACITY) ring = 0
     filled[ring] += 1

@@ -3,7 +3,7 @@ item, and every item still points at one of their projects or highlights."""
 
 from __future__ import annotations
 
-from tests.test_daily_m4 import DAY, WS, _apply_highlight, _core, _project, served  # noqa: F401
+from tests.test_daily_m4 import DAY, WS, _apply_highlight, _core, _project, served
 from tests.test_excerpts_m2 import _call
 
 
@@ -60,7 +60,7 @@ def test_free_form_and_fourth_item_refused(served):
     assert _put(base, [{"text": "x", "source": None}])[1]["error"] == "invalid_source"
     four = [{"text": f"x{n}", "source": {"kind": "PROJECT", "ref": pid}} for n in range(4)]
     assert _put(base, four)[1]["error"] == "too_many_items"
-    assert _call("GET", f"{base}/v1/daily/{DAY}")[1]["plan"] is None  # nothing refused was stored
+    assert _call("GET", f"{base}/v1/daily/{DAY}")[1]["plan"] is None
 
 
 def test_sources_lists_projects_then_newest_highlights(served, tmp_path):
@@ -94,7 +94,6 @@ def test_edited_project_is_followed_to_its_live_version(served):
     item = body["plan"]["items"][0]
     v2 = core.personal_context.update_supersede(pid, title="Studio launch v2").id
     v3 = core.personal_context.update_supersede(v2, title="Studio launch v3").id
-    # the client still holds the old ref: unchanged and new items both resolve forward
     status, body = _put(base, [{"id": item["id"], "text": "ship", "source": {"kind": "PROJECT", "ref": pid}},
                                {"text": "new", "source": {"kind": "PROJECT", "ref": pid}}], rev=1,
                         status="CONFIRMED")
@@ -111,12 +110,10 @@ def test_unchanged_item_with_a_deleted_source_can_still_be_saved(served):
     status, body = _put(base, [{"text": "use it", "source": src}])
     item = body["plan"]["items"][0]
     core.excerpts.delete(eid, workspace_id=WS, expected_revision=1)
-    # unchanged (same id, kind, ref, text): kept as stored, so the plan confirms
     keep = {"id": item["id"], "text": "use it", "source": src}
     status, body = _put(base, [keep, {"text": "more", "source": {"kind": "PROJECT", "ref": pid}}], rev=1,
                         status="CONFIRMED")
     assert status == 200, body
     assert body["plan"]["items"][0]["source"] == src and body["plan"]["items"][0]["why"] == item["why"]
-    # a changed text, or a new item on that source, must still resolve
     assert _put(base, [{**keep, "text": "changed"}], rev=2)[1]["error"] == "source_not_found"
     assert _put(base, [{"text": "use it", "source": src}], rev=2)[1]["error"] == "source_not_found"

@@ -1,9 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * − and + follow one parent chain, and the breadcrumb shows that chain. One test per row of the table:
- * 星圖, 星圖上的區域, 區域的來源頁, 一份來源, 提煉稿, 檔案庫 and other pages. ← → stay history.
- */
+/** @vitest-environment happy-dom */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -22,7 +17,6 @@ const emptyWeek: WeeklyReview = {
   summary: null,
 }
 
-/* 甲區 has one node, a refined document; 乙區 has no node. Each region page lists one source. */
 const DOMAINS: ReplicaAdapter['domains'] = [
   { id: 'dom_a', label: '甲區', count: 0, sources: 1, toRefine: 0, libraryKey: 'dom_a', concepts: [{ kind: 'refined', id: 'rf1', label: '第一份', stale: false }] },
   { id: 'dom_b', label: '乙區', count: 0, sources: 2, toRefine: 2, libraryKey: 'dom_b', concepts: [] },
@@ -38,9 +32,7 @@ const FIRST: Record<string, string> = { dom_a: 's1', dom_b: 's2' }
 let mapRoot: HTMLElement
 let handle: ReplicaHandle | null = null
 let mounted: LibraryRoute | null = null
-/** False while the Library has not loaded yet. */
 let loaded = true
-/** True when the Library load failed: ready, but nothing known, as `around()` reports it. */
 let failed = false
 
 const library: ReplicaAdapter['library'] = {
@@ -107,7 +99,6 @@ const adapter = (): ReplicaAdapter => ({
 const crumbs = () => [...mapRoot.querySelectorAll<HTMLElement>('#ladder .v84crumb')].map((c) => ({ label: c.textContent ?? '', route: c.dataset.v84route ?? '' }))
 const here = () => mapRoot.querySelector<HTMLElement>('#ladder .v84crumb.current')?.dataset.v84route ?? ''
 const labels = () => crumbs().map((c) => c.label)
-/** The crumb before the current one, after 「Sai」: what − must open. */
 const upCrumb = () => crumbs().slice(1).slice(-2, -1)[0]?.route ?? null
 
 async function until(ok: () => boolean) {
@@ -129,7 +120,6 @@ async function plus() {
   mapRoot.querySelector<HTMLElement>('#zin')?.click()
   await settle()
 }
-/** Presses − and checks it opened the page the breadcrumb named before the press. */
 async function minusTo(expected: string) {
   expect(upCrumb()).toBe(expected)
   await minus()
@@ -205,7 +195,7 @@ describe('星圖上的區域', () => {
   }, 30_000)
 
   it('connector lines take no clicks, so a click at the region node centre reaches the region, not a refined document', () => {
-    // happy-dom does no hit testing, so the rule itself is the check. The lines end under the region node.
+    // happy-dom does no hit testing, so the CSS rule itself is the check.
     const rule = readFileSync(join(__dirname, 'replica.css'), 'utf8').match(/\.v84r \.tline\{([^}]*)\}/)
     expect(rule?.[1]).toContain('pointer-events:none')
   })
@@ -275,7 +265,6 @@ describe('檔案庫 and other pages', () => {
   }, 30_000)
 })
 
-/* The sidebar's pages are side by side: each breadcrumb is Sai / its name, and only the star map and the Library have levels. */
 describe('sidebar pages', () => {
   const zoomShown = () => !mapRoot.querySelector('#zoom')?.hasAttribute('hidden')
   const levelsLabel = () => mapRoot.querySelector('#ladder .v84label') !== null
@@ -297,7 +286,6 @@ describe('sidebar pages', () => {
     expect(labels()).toEqual(['Sai', label])
     expect(zoomShown()).toBe(zoom)
     expect(levelsLabel()).toBe(zoom)
-    // The sidebar button and the breadcrumb draw the same icon.
     expect(mapRoot.querySelector('#ladder .v84crumb.current svg')?.outerHTML).toBe(mapRoot.querySelector(`${button} svg`)?.outerHTML)
   }, 30_000)
 
@@ -320,7 +308,6 @@ describe('sidebar pages', () => {
     await open('doc:chats')
     await open('doc:settings')
     expect(icon('#v84recent .v84recent')).toBe(icon('#bChats'))
-    // A click right after the star map has opened still records the star map in 最近造訪.
     await handle?.go('city')
     mapRoot.querySelector<HTMLElement>('#bSelf')?.click()
     const recent = () => [...mapRoot.querySelectorAll('#v84recent .v84recent')].map((b) => b.textContent)
@@ -356,7 +343,7 @@ describe('sidebar pages', () => {
     const label = b.textContent ?? ''
     b.focus()
     b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    // A browser turns Enter into a click on the element that still has focus.
+    // A browser turns Enter into a click on the focused element; happy-dom does not.
     ;(document.activeElement as HTMLElement).click()
     await until(() => here() === routeOf[label])
     expect(here()).toBe(routeOf[label])
@@ -432,7 +419,6 @@ describe('the chain as a whole', () => {
     mapRoot.querySelector<HTMLElement>('#v84back')?.click()
     await until(() => here() === 'src:s1')
     expect(here()).toBe('src:s1')
-    // → turns on once the view animation of the back step ends.
     await until(() => mapRoot.querySelector<HTMLButtonElement>('#v84forward')?.disabled === false)
     mapRoot.querySelector<HTMLElement>('#v84forward')?.click()
     await until(() => here() === 'district:r_1')

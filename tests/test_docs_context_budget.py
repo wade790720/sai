@@ -152,7 +152,6 @@ def test_bundle_still_carries_whole_documents():
     assert {d["id"] for d in bundle["decisions"]} <= adr_lines, "every ADR keeps a line to open in the editor"
 
 
-# --- Retiring: the file is deleted, the index keeps one line -----------------
 
 @pytest.fixture
 def retired_tree(split_tree):
@@ -188,9 +187,9 @@ def test_retire_deletes_the_file_and_keeps_one_index_line(retired_tree):
 
     assert ds.check_layout(src)[0] == []
     with pytest.raises(ValueError):
-        ds.retire_adr(src, "ADR-001", "2026-11-06")  # already retired
+        ds.retire_adr(src, "ADR-001", "2026-11-06")
     with pytest.raises(ValueError):
-        ds.retire_state(src, "systems", "Every system", "2026-11-06")  # a folder is retired entry by entry
+        ds.retire_state(src, "systems", "Every system", "2026-11-06")
 
 
 def test_a_retired_id_resolves_to_its_index_line(retired_tree, monkeypatch, capsys):

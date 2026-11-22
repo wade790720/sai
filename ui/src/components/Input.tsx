@@ -12,6 +12,5 @@ export function Input({ variant = 'text', invalid, icon, className, ref, ...rest
   ref?: Ref<HTMLInputElement>
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
   const field = <input {...rest} ref={ref} type={variant} aria-invalid={invalid || undefined} className={icon ? undefined : cx('d-input', className)} />
-  // ponytail: the error colour reads aria-invalid on the element with d-input; a field with an icon does not show it yet.
   return icon ? <label className={cx('d-input', className)}>{icon}{field}</label> : field
 }

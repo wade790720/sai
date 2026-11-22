@@ -5,10 +5,9 @@ mention must not become a durable candidate; a REJECTED candidate must not
 be silently recreated from the same old evidence; no fake scalar score
 anywhere.
 
-Isolated temp/in-memory stores. Items 21-23 (LIVING-003 / KNOWLEDGE-TRUST-001
-/ WORLD-001A regressions) are proven by the full `pytest -q` run, not
-duplicated here. Item 24 (docs validation) is `scripts/validate_docs.py`,
-run separately, see the WORLD-001B report.
+Items 21 to 24 of the WORLD-001B test scope (LIVING-003, KNOWLEDGE-TRUST-001
+and WORLD-001A regressions, docs validation) run as the full suite and
+`scripts/validate_docs.py`, not here.
 """
 
 from __future__ import annotations
@@ -65,9 +64,7 @@ def _turn_outcome(
     )
 
 
-# =====================================================================
 # 1. explicit user-named + strong Self -> one PROVISIONAL candidate
-# =====================================================================
 
 
 def test_explicit_named_with_strong_self_forms_provisional_candidate() -> None:
@@ -84,14 +81,12 @@ def test_explicit_named_with_strong_self_forms_provisional_candidate() -> None:
     assert len(result.formed) == 1
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
     assert candidate.label == "Frontend Development"
-    assert candidate.lifecycle == "CANDIDATE"  # PROVISIONAL
+    assert candidate.lifecycle == "CANDIDATE"
     assert candidate.explicit_user_named is True
     assert candidate.observation_count == 1
 
 
-# =====================================================================
 # 2-3. one isolated inferred signal -> nothing yet; second -> forms
-# =====================================================================
 
 
 def test_one_isolated_inferred_signal_does_not_form_candidate() -> None:
@@ -117,24 +112,20 @@ def test_second_distinct_inferred_observation_forms_candidate() -> None:
     assert set(candidate.observation_refs) == {"run_1", "run_2"}
 
 
-# =====================================================================
 # 4. same signal replayed twice -> not two observations
-# =====================================================================
 
 
 def test_replaying_the_same_signal_does_not_double_count() -> None:
     _context, signals, domains, formation = _service()
     outcome = _turn_outcome(signals, label="Design", origin="INFERRED", run_id="run_1")
     formation.evaluate_turn(outcome)
-    formation.evaluate_turn(outcome)  # exact replay, same run_id
+    formation.evaluate_turn(outcome)
     formation.evaluate_turn(outcome)
 
     assert domains.list_active(workspace_id=WORKSPACE) == [], "still only one distinct run_id — never qualifies"
 
 
-# =====================================================================
 # 5. exact normalized duplicate labels -> one candidate
-# =====================================================================
 
 
 def test_exact_normalized_duplicate_labels_reinforce_one_candidate() -> None:
@@ -151,9 +142,7 @@ def test_exact_normalized_duplicate_labels_reinforce_one_candidate() -> None:
     assert active[0].observation_count == 2
 
 
-# =====================================================================
 # 6. semantically similar but non-identical labels stay separate
-# =====================================================================
 
 
 def test_similar_but_non_identical_labels_are_not_merged() -> None:
@@ -175,14 +164,11 @@ def test_similar_but_non_identical_labels_are_not_merged() -> None:
     assert {c.label for c in active} == {"Software Development", "Development"}
 
 
-# =====================================================================
 # 7-9. source independence: one run insufficient, variants = one group,
-#      two independent runs eligible
-# =====================================================================
+# two independent runs eligible
 
 
 def test_source_only_single_run_insufficient() -> None:
-    # Source growth only records the candidate signal; a conversation turn naming it counts its sources.
     _context, signals, domains, formation = _service()
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept("法規縫隙創業")])
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vid1", run_id="run_a")
@@ -207,7 +193,6 @@ def test_two_transcript_variants_of_same_video_stay_one_independence_group() -> 
 
 
 def test_two_genuinely_independent_source_runs_are_eligible() -> None:
-    # Growth writes the candidate; a conversation turn naming the label forms the domain.
     from sai.runtime.domain_signal import is_growth_candidate
 
     _context, signals, domains, formation = _service()
@@ -227,9 +212,7 @@ def test_two_genuinely_independent_source_runs_are_eligible() -> None:
     assert set(candidate.independence_groups) == {"youtube:vidA", "youtube:vidB"}
 
 
-# =====================================================================
 # 10. source + user conversation support -> eligible
-# =====================================================================
 
 
 def test_source_plus_conversation_support_is_eligible() -> None:
@@ -248,9 +231,7 @@ def test_source_plus_conversation_support_is_eligible() -> None:
     assert "run_turn" in candidate.observation_refs
 
 
-# =====================================================================
 # 11. Self + conversation support -> eligible (non-strong-category self item)
-# =====================================================================
 
 
 def test_self_plus_conversation_support_is_eligible() -> None:
@@ -265,9 +246,7 @@ def test_self_plus_conversation_support_is_eligible() -> None:
     assert candidate.supporting_self_refs != []
 
 
-# =====================================================================
 # 12. transient debug signal -> no candidate
-# =====================================================================
 
 
 def test_transient_signal_produces_no_domain_candidate() -> None:
@@ -283,9 +262,7 @@ def test_transient_signal_produces_no_domain_candidate() -> None:
     assert domains.list_active(workspace_id=WORKSPACE) == []
 
 
-# =====================================================================
 # 13. rejected candidate not silently recreated
-# =====================================================================
 
 
 def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
@@ -295,22 +272,18 @@ def test_rejected_candidate_not_recreated_from_same_evidence() -> None:
     candidate = domains.list_active(workspace_id=WORKSPACE)[0]
     domains.reject(candidate.id, reason="not relevant")
 
-    # Same old signal, re-evaluated again, must not resurrect it.
     replay = formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_2"))
     assert replay.formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == []
 
-    # Even brand-new distinct evidence for the same exact label is blocked,
-    # no safe re-propose seam exists in v0.1 (ticket's own instruction).
+    # WORLD-001B v0.1 has no re-propose path, so new evidence for a rejected label stays blocked.
     third = formation.evaluate_turn(_turn_outcome(signals, label="Astrology", origin="INFERRED", run_id="run_3"))
     assert third.formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == []
     assert domains.was_rejected(workspace_id=WORKSPACE, label="Astrology")
 
 
-# =====================================================================
 # 14. no auto-confirm
-# =====================================================================
 
 
 def test_formed_candidates_never_auto_confirm() -> None:
@@ -326,9 +299,7 @@ def test_formed_candidates_never_auto_confirm() -> None:
     assert candidate.lifecycle != "CONFIRMED"
 
 
-# =====================================================================
 # 15. owner/workspace/universe isolation
-# =====================================================================
 
 
 def test_workspace_isolation() -> None:
@@ -353,9 +324,7 @@ def test_workspace_isolation() -> None:
     assert candidate.to_safe_dict()["universe_id"] == universe_id_for_workspace("workspace.a")
 
 
-# =====================================================================
 # 16. formation rerun is idempotent
-# =====================================================================
 
 
 def test_formation_rerun_is_idempotent() -> None:
@@ -366,7 +335,6 @@ def test_formation_rerun_is_idempotent() -> None:
     formation.evaluate_turn(turn2)
     candidate_after_first_pass = domains.list_active(workspace_id=WORKSPACE)[0]
 
-    # Re-run the exact same evaluation again, no new observations exist.
     formation.evaluate_turn(turn1)
     formation.evaluate_turn(turn2)
     active = domains.list_active(workspace_id=WORKSPACE)
@@ -375,9 +343,7 @@ def test_formation_rerun_is_idempotent() -> None:
     assert active[0].observation_count == candidate_after_first_pass.observation_count == 2
 
 
-# =====================================================================
 # 17. source-growth failure does not corrupt domain formation
-# =====================================================================
 
 
 def test_source_growth_failure_leaves_domain_formation_untouched() -> None:
@@ -390,9 +356,7 @@ def test_source_growth_failure_leaves_domain_formation_untouched() -> None:
     assert signals.list_recent(workspace_id=WORKSPACE) == []
 
 
-# =====================================================================
 # 18. domain formation failure does not fail chat
-# =====================================================================
 
 
 def test_domain_formation_failure_does_not_fail_chat() -> None:
@@ -406,7 +370,7 @@ def test_domain_formation_failure_does_not_fail_chat() -> None:
     signals = DomainSignalStore(persist=False)
 
     class _BoomDomainCandidates(DomainCandidateStore):
-        def form_or_reinforce(self, **kwargs):  # noqa: D102
+        def form_or_reinforce(self, **kwargs):
             raise RuntimeError("store boom")
 
     formation = DomainFormationService(
@@ -434,9 +398,7 @@ def test_domain_formation_failure_does_not_fail_chat() -> None:
     assert "formation error" in response.metadata["domain_formation"]["skipped"][0]["reason"]
 
 
-# =====================================================================
 # 19. API/debug surface explains why candidate exists
-# =====================================================================
 
 
 def test_candidate_dict_explains_why_it_exists() -> None:
@@ -458,9 +420,7 @@ def test_candidate_dict_explains_why_it_exists() -> None:
     assert "owner_id" in data and "universe_id" in data
 
 
-# =====================================================================
 # 20. no fake scalar score field anywhere
-# =====================================================================
 
 
 def test_no_scalar_score_field_on_domain_candidate() -> None:

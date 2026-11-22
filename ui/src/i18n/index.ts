@@ -104,7 +104,6 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   returnNull: false,
   returnEmptyString: false,
-  // Missing keys fall back to English then key; never crash.
   saveMissing: false,
   react: { useSuspense: false },
 })

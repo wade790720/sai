@@ -25,7 +25,6 @@ AS_OF = datetime(2026, 6, 15, 12, tzinfo=timezone.utc)
 
 @pytest.fixture(autouse=True)
 def _restore_env(monkeypatch):
-    # generate() sets these two for its own process; the monkeypatch puts them back.
     monkeypatch.setenv("SAI_ROOT", os.environ["SAI_ROOT"])
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
 
@@ -88,7 +87,6 @@ def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
     assert got == {**{k: spec[k] for k in ("domains", "sources", "threads", "context", "unknowns", "claims")},
                    "world_domains": spec["domains"], "concepts": spec["concepts"], "placements": world["placements"], "links": world["links"],
                    "relations": world["relations"], "refined": made["refined"]}
-    # The star map draws links between concepts and refined documents in regions; every non-empty volume has both.
     assert (world["cross_region_relations"] > 0) == (scenario != "empty")
     assert (made["refined_stale"] > 0) == (scenario != "empty")
     assert (candidates > 0) == (scenario != "empty"), "every non-empty volume holds CANDIDATE items for the review list"

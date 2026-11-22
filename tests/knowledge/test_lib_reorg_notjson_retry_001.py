@@ -43,7 +43,6 @@ class Fake:
         self.calls.append(m)
         self.requests.append(req)
         code = self.script.get(m) if m in self.script and not self.replies else None
-        # Prefer queued replies when present (not_json sequences); else script errors.
         if self.replies:
             text = self.replies.pop(0)
             return ModelResponse(text=text, provider=self.name, model=m, status="ok", latency_ms=1.0,
@@ -112,7 +111,6 @@ def test_first_not_json_second_json_succeeds_with_two_calls(tmp_path):
 def test_both_not_json_switches_to_next_model(tmp_path):
     r = _router()
     jobs, reorg, ids, good = _setup(tmp_path, r)
-    # qwen-a twice not_json, then qwen-b succeeds
     r.providers["qwen"].replies = ["nope", "still nope", good]
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
     done = jobs.process(jobs.create(grant["id"])["id"])
@@ -126,7 +124,6 @@ def test_both_not_json_switches_to_next_model(tmp_path):
 def test_whole_chain_not_json_fails_and_charges(tmp_path):
     r = _router()
     jobs, reorg, _ids, _good = _setup(tmp_path, r)
-    # 3 models × 2 attempts; grant max_calls=3 stops after 3 billable calls
     r.providers["qwen"].replies = ["x", "y", "z", "w", "u", "v"]
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=3)
     done = jobs.process(jobs.create(grant["id"])["id"])

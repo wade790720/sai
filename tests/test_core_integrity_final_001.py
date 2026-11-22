@@ -69,7 +69,6 @@ def world(tmp_path: Path) -> dict[str, Any]:
     ev = cores[D].events
     ev.emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_REQUEST_RECEIVED, safe_metadata={})
     ev.emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_RUN_COMPLETED, safe_metadata={})
-    # A finalized run whose events were lost: it exists, unstamped (MVP-004 still accepts an Outcome).
     ev.integrity_store.finalize(RunIntegrityRecord(run_id=LOST_RUN, expected_event_count=3, expected_max_sequence=3))
     out_a = cores[A].record_outcome(a_run, outcome_type="FAILURE", feedback="A-secret-feedback")
     out_b = cores[B].record_outcome(b_run, outcome_type="FAILURE", feedback="B-secret-feedback")
@@ -87,7 +86,7 @@ def http(monkeypatch):
     def call(core: SaiCore, method: str, path: str, body: Optional[dict] = None) -> tuple[int, Any]:
         monkeypatch.setattr(srv, "_CORE", core)
         data = json.dumps(body).encode() if body is not None else None
-        headers = {"Origin": "http://127.0.0.1:5173"}  # the UI origin; /preview refuses any other
+        headers = {"Origin": "http://127.0.0.1:5173"}
         if data is not None:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
@@ -112,7 +111,6 @@ def _raises(fn) -> str:
     return str(err.value)
 
 
-# ------------------------------------------------------------------ OQ-030
 
 
 def test_legacy_run_write_allowed_for_local_default_only(world, http):
@@ -120,10 +118,10 @@ def test_legacy_run_write_allowed_for_local_default_only(world, http):
     before = _counts(a)
     status, body = http(a, "POST", f"/v1/runs/{LEGACY_RUN}/outcome", {"outcome_type": "SUCCESS", "feedback": "x"})
     assert (status, body) == (404, {"ok": False, "error": "not_found"})
-    assert _counts(a) == before  # no Outcome, CASE/PATTERN or Review was created
+    assert _counts(a) == before
     status, body = http(d, "POST", f"/v1/runs/{LEGACY_RUN}/outcome", {"outcome_type": "SUCCESS", "feedback": "legacy ok"})
     assert status == 200 and body["outcome"]["workspace_id"] == D
-    if body.get("case_id"):  # any learning lands in the legacy owner's Workspace only
+    if body.get("case_id"):
         assert d.memory.get(body["case_id"]).workspace_id == D
     assert d.get_outcome(LEGACY_RUN)["feedback"] == "legacy ok" and a.get_outcome(LEGACY_RUN) is None
 
@@ -178,9 +176,9 @@ def test_missing_and_foreign_ids_answer_the_same(world, http):
         http(b, "POST", "/v1/reviews", {"outcome_ids": ["out_nope"]}) == (404, {"ok": False, "error": "not_found"})
     assert http(b, "GET", f"/v1/runs/{a_run}/outcome") == http(b, "GET", "/v1/runs/run_nope/outcome")
     got, want = http(b, "GET", f"/v1/runs/{a_run}/summary"), http(b, "GET", "/v1/runs/run_nope/summary")
-    got[1]["summary"]["run_id"] = want[1]["summary"]["run_id"] = "*"  # the asked id is echoed back
+    got[1]["summary"]["run_id"] = want[1]["summary"]["run_id"] = "*"
     assert got == want
-    assert b.outcomes.get_latest_for_run("run_nope") is None  # a missing run is no longer written to
+    assert b.outcomes.get_latest_for_run("run_nope") is None
 
 
 def test_own_outcome_still_learns(world):
@@ -209,7 +207,7 @@ def test_knowledge_activation_is_scoped_to_the_staging_owner(world, http, tmp_pa
     missing = http(a, "POST", "/v1/knowledge/stage_nope/activate", {})
     assert foreign[0] == missing[0] == 400
     assert foreign[1]["error"].replace("stage_b", "*") == missing[1]["error"].replace("stage_nope", "*")
-    assert http(a, "POST", "/v1/knowledge/stage_pack/activate", {})[0] == 400  # unstamped -> local-default only
+    assert http(a, "POST", "/v1/knowledge/stage_pack/activate", {})[0] == 400
     assert http(b, "POST", "/v1/knowledge/stage_b/activate", {})[0] == 200
     assert http(d, "POST", "/v1/knowledge/stage_pack/activate", {})[0] == 200
 
@@ -220,7 +218,6 @@ def test_staging_run_ids_cannot_name_a_path():
         assert core.staging_run_visible(crafted) is False
 
 
-# ------------------------------------------------------------------ OQ-031
 
 
 GLOBAL_COUNTERS = {"total_lines", "valid_lines", "files_scanned", "loaded_events", "loaded_runs",
@@ -230,7 +227,7 @@ GLOBAL_COUNTERS = {"total_lines", "valid_lines", "files_scanned", "loaded_events
 
 def test_status_counts_are_this_workspace_only(world, http):
     a, b = world["cores"][A], world["cores"][B]
-    for _ in range(3):  # more foreign activity than own
+    for _ in range(3):
         b.record_outcome(b.handle(SaiRequest(input="B more work")).run_id, outcome_type="SUCCESS")
     status = a.safe_status()
     assert status["outcomes"]["outcomes"] == 1
@@ -248,7 +245,7 @@ def test_status_counts_are_this_workspace_only(world, http):
 
 def test_degraded_flag_still_reports_store_health(world, http):
     a = world["cores"][A]
-    a.memory._load_stats["skipped_lines"] = 2  # noqa: SLF001. Simulate a damaged shared line
+    a.memory._load_stats["skipped_lines"] = 2
     assert a.safe_status()["memory_store"]["degraded"] is True
     _, body = http(a, "GET", "/v1/system")
     assert next(s for s in body["stores"] if s["id"] == "memory")["state"] == "DEGRADED"
@@ -270,14 +267,13 @@ def test_foreign_attachment_reads_exactly_like_a_missing_one(world, http):
         assert got[0] == want[0] == 404, (method, suffix)
         assert json.dumps(got[1]).replace(rec.attachment_id, "*") == json.dumps(want[1]).replace(missing_id, "*")
         assert B not in json.dumps(got[1])
-    assert http(b, "GET", f"/v1/attachments/{rec.attachment_id}")[0] == 200  # the owner still reads it
+    assert http(b, "GET", f"/v1/attachments/{rec.attachment_id}")[0] == 200
 
 
-# ------------------------------------------------------------- restart
 
 
 def test_isolation_holds_after_restart(world):
-    cores = _cores(world["root"])  # new runtimes over the same files
+    cores = _cores(world["root"])
     a, d = cores[A], cores[D]
     assert _raises(lambda: a.record_outcome(world["b_run"], outcome_type="SUCCESS")) == "run not found"
     assert _raises(lambda: a.record_outcome(LEGACY_RUN, outcome_type="SUCCESS")) == "run not found"
@@ -286,7 +282,6 @@ def test_isolation_holds_after_restart(world):
     assert a.safe_status()["outcomes"]["outcomes"] == 1
 
 
-# ------------------------------------------------- B1 (Codex PREMERGE-VERIFY-001)
 
 
 def _drop_event_lines(root: Path, run_id: str, *, keep_every_other: bool = False) -> None:
@@ -308,13 +303,13 @@ def _neutral(summary: dict) -> str:
 
 def test_b1_lost_foreign_run_summary_reads_exactly_like_a_missing_run(world, http):
     root, b_run = world["root"], world["b_run"]
-    _drop_event_lines(root, b_run)  # B's events gone; its integrity record stays
-    cores = _cores(root)  # restart
+    _drop_event_lines(root, b_run)
+    cores = _cores(root)
     a, b, d = cores[A], cores[B], cores[D]
     before = (d.outcomes.count(), d.memory.count())
     missing = d.run_summary("run_definitely_missing")
     assert missing["history_integrity"]["status"] == "UNKNOWN"
-    for core in (d, a, b):  # no surviving ownership evidence: hidden from every Workspace, its owner too
+    for core in (d, a, b):
         assert _neutral(core.run_summary(b_run)) == _neutral(missing)
         got = http(core, "GET", f"/v1/runs/{b_run}/summary")
         want = http(core, "GET", "/v1/runs/run_definitely_missing/summary")
@@ -323,12 +318,12 @@ def test_b1_lost_foreign_run_summary_reads_exactly_like_a_missing_run(world, htt
         override = http(core, "GET", f"/v1/runs/{b_run}/summary?workspace_id={B}")
         assert _neutral(override[1]["summary"]) == _neutral(want[1]["summary"])
         assert core.get_events_for_run(b_run) == [] and b_run not in {r["run_id"] for r in core.list_runs(50)}
-    assert (d.outcomes.count(), d.memory.count()) == before  # reading changed nothing
+    assert (d.outcomes.count(), d.memory.count()) == before
 
 
 def test_b1_keeps_legacy_and_owned_incomplete_runs_visible_to_their_owner(world, http):
     root, a_run = world["root"], world["a_run"]
-    _drop_event_lines(root, a_run, keep_every_other=True)  # A's history incomplete, owner stamp survives
+    _drop_event_lines(root, a_run, keep_every_other=True)
     cores = _cores(root)
     a, b, d = cores[A], cores[B], cores[D]
     own = a.run_summary(a_run)
@@ -337,7 +332,6 @@ def test_b1_keeps_legacy_and_owned_incomplete_runs_visible_to_their_owner(world,
     assert _neutral(b.run_summary(a_run)) == missing and _neutral(d.run_summary(a_run)) == missing
     # MVP-004: the owner may still record an Outcome; learning stays off.
     assert a.record_outcome(a_run, outcome_type="FAILURE")["learning_status"] == "SKIPPED"
-    # Legacy run with surviving unstamped events: local-default only.
     assert d.run_summary(LEGACY_RUN)["event_count"] == 2
     assert _neutral(a.run_summary(LEGACY_RUN)) == _neutral(a.run_summary("run_definitely_missing"))
     _, body = http(d, "GET", f"/v1/runs/{LEGACY_RUN}/summary")

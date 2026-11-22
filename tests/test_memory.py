@@ -1,5 +1,3 @@
-"""Tests for memory persistence."""
-
 from sai.memory import EpisodicMemory
 
 

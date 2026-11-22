@@ -73,7 +73,6 @@ export function pickedPath(file: File, entryPath?: string): string {
 /** What the Owner can move between Knowledge and Personal Context: staged documents and unreferenced images. */
 export function triageRows(c: Collection): CollectionItem[] {
   const rows = c.items.filter((i) => i.status === 'STAGED' || i.status === 'IMAGE')
-  // Sai's Personal Context proposals first: those are the ones to check.
   return [...rows.filter((i) => i.route_proposed === 'personal'), ...rows.filter((i) => i.route_proposed !== 'personal')]
 }
 

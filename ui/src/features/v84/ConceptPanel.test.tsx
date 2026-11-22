@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  *
- * The concept actions on the star-map concept page. The runtime calls are MOCK (vi.fn); no model and no network.
+ * The runtime calls are MOCK (vi.fn); no model and no network.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -50,7 +50,6 @@ async function render(ix: ReturnType<typeof index>, cid = 'a') {
   root = createRoot(host)
   await act(async () => { root.render(<ConceptPanel cid={cid} ix={ix} canon={canon} notice={null} onChanged={onChanged} onHold={onHold} />) })
 }
-/** Opens a shared Select by its accessible name and picks the row with this label. */
 async function pick(name: string, label: string) {
   const trigger = document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
   await act(async () => { trigger.click() })
@@ -73,7 +72,6 @@ describe('區域 on the concept page', () => {
     await pick('加入其他區域', '人')
     expect(runtimeAttachPlacement).toHaveBeenCalledWith('a', 'd2')
     expect(onChanged).toHaveBeenCalledWith('a', '已加入「人」。')
-    // Busy until the map restarts with the new data; the map may restart now.
     expect(document.querySelector('[data-testid="v84-concept-updating"]')?.textContent).toBe('正在更新星圖…')
     expect(document.querySelector('[data-testid="v84-concept-done"]')).toBeNull()
     expect(onHold).toHaveBeenLastCalledWith(false)

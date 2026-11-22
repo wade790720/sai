@@ -1,14 +1,8 @@
 """WORLD-001C: Knowledge Placement & Personal World Graph Projection.
 
-PLACEMENT != TRUTH. Many-to-many. Unassigned is valid. A DomainCandidate is
-never silently equated with a static Galaxy, KnowledgeCandidate.galaxy_id
-(sai/cognition/projection.py) was audited and deliberately NOT reused: it is
-single-valued and scoped to the static/governed galaxy set only.
-
-Isolated in-memory stores. Items 17-23 (3D/KnowledgeCanvas projection) are
-covered separately by ui/scripts/check-knowledge-merge.mjs (extended for
-WORLD-001C), not here, see the WORLD-001C report. Items 27-30 (regression)
-are proven by the full `pytest -q` run. Item 31 is `scripts/validate_docs.py`.
+Placement is not truth: it is many-to-many, and unassigned is valid.
+KnowledgeCandidate.galaxy_id (sai/cognition/projection.py) is not reused for
+placement, because it holds one value and covers only the static galaxy set.
 """
 
 from __future__ import annotations
@@ -68,11 +62,6 @@ def _turn_outcome(signals: DomainSignalStore, *, label: str, origin: str, run_id
     return WorldRouterOutcome(ran=True, self_items_written=self_items or [], domain_signals_written=[{"id": signal.id, "label": signal.label, "origin": signal.origin}])
 
 
-# =====================================================================
-# 1-3. shared-turn placement: creation, idempotency, reinforcement
-# =====================================================================
-
-
 def test_shared_turn_creates_provisional_placement() -> None:
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
@@ -120,11 +109,6 @@ def test_second_independent_support_reinforces_same_placement() -> None:
     assert set(placement.support_refs) >= {"run_1", "run_2"}
 
 
-# =====================================================================
-# 4-5. many-to-many, no duplicate node identity
-# =====================================================================
-
-
 def test_one_knowledge_links_to_two_domains() -> None:
     _context, signals, domains, placements, knowledge, formation, graph = _stack()
     concept = _concept("價值閉環")
@@ -148,11 +132,6 @@ def test_one_knowledge_links_to_two_domains() -> None:
     assert sum(1 for n in data["knowledge_nodes"] if n["id"] == concept.id) == 1, "no duplicated identity"
 
 
-# =====================================================================
-# 6. zero placement -> unassigned, still visible
-# =====================================================================
-
-
 def test_knowledge_with_zero_placement_remains_unassigned() -> None:
     _context, _signals, _domains, _placements, knowledge, _formation, graph = _stack()
     concept = _concept("孤立概念")
@@ -162,11 +141,6 @@ def test_knowledge_with_zero_placement_remains_unassigned() -> None:
     node = next(n for n in data["knowledge_nodes"] if n["id"] == concept.id)
     assert node["domain_placements"] == []
     assert data["metadata"]["unassigned_knowledge_count"] == 1
-
-
-# =====================================================================
-# 7-8. source-growth placement + independence
-# =====================================================================
 
 
 def test_source_growth_builds_candidates_without_placement() -> None:
@@ -198,11 +172,6 @@ def test_same_video_variants_do_not_duplicate_independent_support() -> None:
     assert placements.list_all(workspace_id=WORKSPACE) == []
 
 
-# =====================================================================
-# 9. exact same knowledge/domain tuple is idempotent
-# =====================================================================
-
-
 def test_exact_tuple_idempotent_across_calls() -> None:
     _context, signals, domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
@@ -222,11 +191,6 @@ def test_exact_tuple_idempotent_across_calls() -> None:
     all_rows = [p for p in placements.list_all(workspace_id=WORKSPACE) if p.knowledge_ref == concept.id and p.domain_ref == domain_id]
     assert len(all_rows) == 1
     assert all_rows[0].observation_count == 1
-
-
-# =====================================================================
-# 10-12. rejection hides from active graph, audit preserved
-# =====================================================================
 
 
 def test_rejected_domain_candidate_hidden_from_active_graph() -> None:
@@ -272,11 +236,6 @@ def test_placement_audit_history_preserved_after_rejection() -> None:
     assert still_there[0].observation_count == 1
 
 
-# =====================================================================
-# 13. placement never alters Knowledge authority/verification
-# =====================================================================
-
-
 def test_placement_does_not_alter_knowledge_authority() -> None:
     _context, signals, domains, placements, knowledge, formation, graph = _stack()
     concept = _concept("法規縫隙創業", source_refs=["youtube:vidA"])
@@ -292,11 +251,6 @@ def test_placement_does_not_alter_knowledge_authority() -> None:
     assert after.provenance == before_provenance, "placement writes only DomainPlacement, never touches the Knowledge row"
 
 
-# =====================================================================
-# 14. Self stays separate from Knowledge
-# =====================================================================
-
-
 def test_self_stays_separate_from_knowledge_in_graph() -> None:
     context, _signals, _domains, _placements, knowledge, _formation, graph = _stack()
     context.create(category="PREFERENCE", title="極簡", content="我喜歡極簡風格", workspace_id=WORKSPACE)
@@ -308,11 +262,6 @@ def test_self_stays_separate_from_knowledge_in_graph() -> None:
     assert len(data["knowledge_nodes"]) == 1
     assert data["self_items"][0]["id"] != data["knowledge_nodes"][0]["id"]
     assert "content" in data["self_items"][0] and "content" not in data["knowledge_nodes"][0]
-
-
-# =====================================================================
-# 15-16. scoping and no leaked paths/secrets
-# =====================================================================
 
 
 def test_graph_scoped_by_workspace() -> None:
@@ -350,11 +299,6 @@ def test_graph_has_no_filesystem_paths_or_secrets() -> None:
         assert forbidden not in lowered
 
 
-# =====================================================================
-# 24. no REINFORCEMENT/CHALLENGE pseudo-node in the graph
-# =====================================================================
-
-
 def test_no_reinforcement_pseudo_node_in_graph() -> None:
     _context, _signals, _domains, _placements, knowledge, _formation, graph = _stack()
     concept = _concept("信任閉環")
@@ -373,11 +317,6 @@ def test_no_reinforcement_pseudo_node_in_graph() -> None:
     assert len(data["knowledge_nodes"]) == 1
 
 
-# =====================================================================
-# 25. placement failure does not fail chat
-# =====================================================================
-
-
 def test_placement_failure_does_not_fail_chat() -> None:
     context = PersonalContextStore(persist=False)
     signals = DomainSignalStore(persist=False)
@@ -385,7 +324,7 @@ def test_placement_failure_does_not_fail_chat() -> None:
     knowledge = KnowledgeCandidateStore(persist=False)
 
     class _BoomPlacements(DomainPlacementStore):
-        def record_or_reinforce(self, **kwargs):  # noqa: D102
+        def record_or_reinforce(self, **kwargs):
             raise RuntimeError("placement boom")
 
     formation = DomainFormationService(
@@ -407,11 +346,6 @@ def test_placement_failure_does_not_fail_chat() -> None:
     assert response.status != "error"
     assert response.text
     assert response.metadata["domain_formation"]["skipped"] or response.metadata["domain_formation"]["formed"]
-
-
-# =====================================================================
-# 26. no extra ordinary-turn model call introduced
-# =====================================================================
 
 
 def test_no_extra_model_call_for_placement() -> None:

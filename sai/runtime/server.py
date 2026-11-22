@@ -1,10 +1,4 @@
-"""Minimal local HTTP seam for Sai Core UI (RUNTIME-002 / RUNTIME-003).
-
-Browser → local Sai backend → SaiCore → ModelRouter
-Events: GET /v1/events  GET /v1/events?run_id=…  GET /v1/runs/{id}/summary
-
-Never exposes API keys. Stdlib only (no FastAPI dependency).
-"""
+"""Local HTTP API for the Sai UI (RUNTIME-002, RUNTIME-003). It never returns an API key."""
 
 from __future__ import annotations
 
@@ -104,7 +98,7 @@ def _raw_header_block_ok(request_line: bytes, lines: list[bytes]) -> bool:
 
 _HEADER_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 9110 field-name token
 _BOUND_PORT: Optional[int] = None
-_GDRIVE_OAUTH: Optional[Any] = None  # LIVING-002B: one DriveOAuth per process, built on first use
+_GDRIVE_OAUTH: Optional[Any] = None
 
 
 def _gdrive_oauth() -> Any:
@@ -117,7 +111,6 @@ def _gdrive_oauth() -> Any:
 
 
 def _gdrive_adapter(core: Any) -> Any:
-    """Tests replace this with an adapter over a fake Drive client."""
     from sai.cognition.universe import UniverseRef
     from sai.connectors.gdrive import DriveAdapter, DriveClient
 
@@ -125,21 +118,15 @@ def _gdrive_adapter(core: Any) -> Any:
 
 
 def _active_workspace_id() -> str:
-    """Which Workspace this runtime process serves, one runtime, one active
-    Workspace (FOUNDATION-CORR-001 §1 convention). Override for a dedicated
-    acceptance/demo run without touching workspace.local-default; defaults
-    unchanged for ordinary local use."""
+    """One runtime serves one Workspace (FOUNDATION-CORR-001 §1). SAI_WORKSPACE_ID overrides it for an
+    acceptance or demo run."""
     return os.environ.get("SAI_WORKSPACE_ID", "").strip() or DEFAULT_WORKSPACE_ID
 
-# Localhost-only trust model (FOUNDATION-CORR-001 §18): this server binds to
-# 127.0.0.1 by default and is meant only for a local UI dev server talking to
-# it from the browser. No accounts/auth. That boundary is enforced by never
-# binding beyond loopback, not by CORS. CORS here only controls which *browser
-# page origins* may read responses; it is not an authentication mechanism.
+# FOUNDATION-CORR-001 §18: the trust boundary is the loopback bind, not CORS. CORS only decides
+# which browser page origins may read a response.
 def _extra_origins(raw: str) -> frozenset[str]:
-    """SAI_ALLOWED_ORIGINS: comma-separated page origins (scheme://host[:port])
-    added to the defaults, for a UI served from another origin. Anything that is
-    not a bare http(s) origin is dropped. The Host check below is separate."""
+    """SAI_ALLOWED_ORIGINS: comma-separated page origins (scheme://host[:port]) added to the defaults.
+    Anything that is not a bare http(s) origin is dropped."""
     out: set[str] = set()
     for item in raw.split(","):
         origin = item.strip().rstrip("/").lower()
@@ -152,8 +139,7 @@ def _extra_origins(raw: str) -> frozenset[str]:
 _ALLOWED_ORIGINS = frozenset({"http://localhost:5173", "http://127.0.0.1:5173"}) | _extra_origins(
     os.environ.get("SAI_ALLOWED_ORIGINS", "")
 )
-# SEC-HTTP-HOST-001: the only Host names this runtime answers to (bare, or
-# with the runtime's own port). Anything else is a DNS-rebinding name.
+# SEC-HTTP-HOST-001: any other Host name is a DNS-rebinding name.
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
 # uri-host [":" port] (RFC 3986 §3.2.2, RFC 9112 §3.2). An empty port is refused.
 _AUTHORITY = re.compile(
@@ -167,7 +153,6 @@ def _runtime_ui_origins(port: int) -> frozenset[str]:
 
 
 def _first_run_view(core: Any) -> dict[str, Any]:
-    """The first-run flow is needed only for a Workspace that never finished it and holds nothing yet."""
     tenant = core.workspace_id
     done = core.router.settings.first_run_done(tenant)
     empty = (not core.library.list_sources() and not core.personal_context.has_any(tenant)
@@ -182,19 +167,13 @@ def _read_now_view(core: SaiCore) -> dict[str, Any]:
 
 
 def _build_core(prefer_mock: bool) -> SaiCore:
-    """The one place the live runtime's core is built. `serve()` and the
-    post-key-save rebuild used to each carry a copy, and the copies drifted:
-    provider settings were wired into one and not the other."""
     pub = get_default_publisher(persist=True)
-    # The live runtime is the one router that reads and writes the
-    # person's provider settings and usage ledger; every other router
-    # (tests, CLI) keeps them in memory.
     workspace_id = _active_workspace_id()
     router = ModelRouter(
         settings=provider_settings.ProviderSettingsStore(provider_settings.default_path(), workspace_id=workspace_id),
         usage=usage.UsageLedger(usage.default_path(), workspace_id=workspace_id),
-        # RUNTIME-SETTINGS-MODELS-002: what each model last did survives a
-        # restart, so the model picker can say which ones work.
+        # RUNTIME-SETTINGS-MODELS-002: route health survives a restart, so the model picker can say
+        # which models work.
         health=RouteHealth(path=provider_settings.default_path().with_name("route_health.json")),
         calls=call_log.CallLog(call_log.default_path(), workspace_id=workspace_id),
     )
@@ -211,22 +190,12 @@ def _build_core(prefer_mock: bool) -> SaiCore:
         persist_conversations=True,
         persist_personal_context=True,
         persist_knowledge=True,
-        # WORLD-001E: found missing during heavy-use readiness testing,
-        # without this, Domain Signals/Candidates/Placements lived only in
-        # this process's memory and were silently destroyed on every
-        # restart, even though world.enabled=true implies they should
-        # survive like every other Personal World store does.
+        # WORLD-001E: without it, Domain Signals, Candidates and Placements are lost on every restart.
         persist_world=True,
-        # WORLD-001E.2: same class of gap as persist_world above, caught
-        # before it shipped this time, without this, the cognition job
-        # ledger would exist only in memory and every job's phase-level
-        # recovery state (the whole point of this ticket) would vanish on
-        # every restart.
+        # WORLD-001E.2: the cognition job ledger and its recovery state survive a restart.
         persist_cognition_jobs=True,
-        # RUNTIME-CHAT-002: provenance of every link read (data/connectors/read_now/).
         persist_read_now=True,
         persist_reflex=True,
-        # RUNTIME-CHAT-003A: data/attachments/ (gitignored).
         persist_attachments=True,
         persist_research=True,
         persist_excerpts=True,
@@ -258,7 +227,6 @@ def _config_models(name: str) -> list[str]:
 
 
 def _model_sweep(router: Any) -> Any:
-    """The router's background model check; it lists the same models the picker shows."""
     sweep = getattr(router, "model_sweep", None)
     if sweep is None:
         from sai.models.model_sweep import ModelSweep
@@ -275,46 +243,31 @@ def get_core() -> SaiCore:
     global _CORE
     with _CORE_LOCK:
         if _CORE is None:
-            # Prefer real providers. The live core does not fall back to mock;
-            # that rescue stays on the CLI (development_mode=True there).
             prefer_mock = os.environ.get("SAI_PREFER_MOCK", "0").strip().lower() in {
                 "1",
                 "true",
                 "yes",
             }
             _CORE = _build_core(prefer_mock)
-            # WORLD-001E.2: the live server is the ONLY caller that ever starts
-            # a CognitionWorker, a SaiCore built anywhere else (tests, CLI)
-            # never does, by design (see CognitionWorker's own docstring). This
-            # also runs the worker's crash-recovery pass (stale RUNNING -> PENDING)
-            # synchronously, before this function returns, so any job orphaned
-            # by a previous process is already visible as PENDING by the time
-            # the first request after a restart is served.
+            # WORLD-001E.2: only the live server starts a CognitionWorker. start() recovers stale
+            # RUNNING jobs first, so a job orphaned by the last process is PENDING before the first request.
             _CORE.cognition_worker.start()
         return _CORE
 
 
 def _store_state(stats: dict[str, Any], *, count_key: str) -> dict[str, Any]:
-    """One store's health from the stats it already reports. `OFF` = not
-    persisting, `DEGRADED` = it skipped lines or failed writes."""
     persistent = bool(stats.get("persistent", True))
     state = "OFF" if not persistent else ("DEGRADED" if stats.get("degraded") else "OK")
     return {"state": state, "count": int(stats.get(count_key) or 0)}
 
 
 def _own_id(core: SaiCore, store: Any, record_id: str) -> str:
-    """CORE-WORKSPACE-READ-ISOLATION-001: a foreign-workspace id is handled
-    exactly like an id that does not exist ("" never does)."""
+    """CORE-WORKSPACE-READ-ISOLATION-001: a foreign-workspace id reads as a missing one ("")."""
     record = store.get(record_id)
     return record_id if record is not None and record.workspace_id == core.workspace_id else ""
 
 
 def _system_view(core: SaiCore) -> dict[str, Any]:
-    """What the 3D board shows about the processes and stores behind Sai.
-
-    Assembled from stats the runtime already keeps - it starts no work, so a
-    poll every few seconds costs a handful of dict reads.
-    """
     from datetime import datetime, timezone
 
     from sai.runtime.heartbeat import read_loop_status
@@ -345,7 +298,7 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
         candidates = len(growth.list_candidates())
         recent = growth.recent_events(1)
         last_growth = (recent[0].get("recorded_at") if recent else None)
-    except Exception:  # noqa: BLE001 - a store hiccup must not blank the board
+    except Exception:
         pass
     stores.append(
         {
@@ -374,15 +327,8 @@ def _system_view(core: SaiCore) -> dict[str, Any]:
 def reset_core() -> None:
     """Drop SaiCore so the next request rebuilds ModelRouter with fresh secrets.
 
-    WORLD-001E.2: stop the outgoing core's CognitionWorker first. Its
-    background thread holds a reference to THIS core object specifically
-    (core.growth/core.world/core.domain_formation), so an orphaned worker
-    left running against a core that get_core() no longer returns would
-    keep processing jobs through stores the rest of the process has
-    already moved on from. In-flight job state is untouched: stopping the
-    worker just pauses polling, it never marks anything FAILED, and the
-    next get_core() call starts a fresh worker whose own recovery pass
-    picks up any job the old worker left RUNNING.
+    WORLD-001E.2: the old CognitionWorker holds this core, so it stops first. Stopping only pauses
+    polling; the next core's worker recovers any job left RUNNING.
     """
     global _CORE
     if _CORE is not None:
@@ -392,31 +338,22 @@ def reset_core() -> None:
 
 class SaiRuntimeHandler(BaseHTTPRequestHandler):
     server_version = "SaiRuntime/0.1"
-    # RUNTIME-NET-001 / ADR-052: HTTP/1.1 + Content-Length keep-alive is the
-    # supported loopback contract on Windows. Keep-alive is allowed ONLY when
-    # this request's body boundary is known and fully consumed. Otherwise
-    # unread body bytes are parsed as the next request (request smuggling).
+    # RUNTIME-NET-001, ADR-052: HTTP/1.1 keep-alive is the Windows loopback contract. It is safe only
+    # after the request body is fully read; unread bytes would parse as the next request.
     protocol_version = "HTTP/1.1"
-    # Idle wait for the next request on a keep-alive socket (and for the first
-    # request line). Prevents orphaned worker threads when a peer goes quiet.
     timeout = 30
     _DRAIN_MAX_BYTES = 64 * 1024
     _DRAIN_DEADLINE_S = 0.2
-    # SEC-HTTP-OVERSIZE-DELIVERY-001: bounded lingering close. ON by default since
-    # Owner decision 3 (ADR-052 amendment 2026-10-19); SAI_HTTP_LINGERING_CLOSE=0 turns it off.
-    # On: after a closing response, discard what the peer still sends until
-    # its EOF or a cap, so the stdlib's shutdown(SHUT_WR)+close() finds an
-    # empty receive buffer and Windows does not RST away the 413/501 reply.
-    # The drain runs BEFORE our FIN: a loopback filter on this host aborts
-    # the flow on our FIN while the client is still mid-sendall.
-    # Owner decision 3: default ON after the 40-run TCP, resource, close and smuggling gates passed
-    # (TASK02 verification round 3). Any value other than "1" (e.g. "0") turns it off.
+    # SEC-HTTP-OVERSIZE-DELIVERY-001 (ADR-052 amendment 2026-10-19): after a closing response, discard
+    # what the peer still sends, so Windows does not RST away the 413 or 501 reply. The drain runs
+    # before our FIN because a loopback filter on this host aborts the flow on that FIN while the
+    # client is still sending. Any SAI_HTTP_LINGERING_CLOSE value but "1" turns it off.
     LINGER_ON_REFUSAL = os.environ.get("SAI_HTTP_LINGERING_CLOSE", "1") == "1"
-    _LINGER_MAX_BYTES = 1024 * 1024  # 4x json_body_bytes: a blasted oversize JSON body fits
+    _LINGER_MAX_BYTES = 1024 * 1024
     _LINGER_DEADLINE_S = 2.0
-    _LINGER_IDLE_S = 0.5  # per recv: a silent peer releases the thread here, not at the deadline
+    _LINGER_IDLE_S = 0.5
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         return
 
     def _ui_origin_allowed(self, origin: str | None) -> bool:
@@ -450,18 +387,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def _cors(self) -> None:
         origin = self.headers.get("Origin")
-        # Reject arbitrary Origin by default, only echo back an explicitly
-        # allowed local UI origin. A request with no Origin header (curl,
-        # server-to-server) is unaffected either way; CORS is enforced by
-        # browsers, not by this server refusing the request itself.
-        # M5: the paired extension only on /v1/capture/*, only after the capture check passed.
         capture_ok = self.__dict__.pop("_capture_cors", False)
         if self._ui_origin_allowed(origin) or (origin and self._capture_cors_ok(origin, capture_ok)):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-        # X-Sai-Filename: the upload's display name (RUNTIME-CHAT-003A). Being
-        # a non-safelisted header, it also forces a CORS preflight.
+        # RUNTIME-CHAT-003A: X-Sai-Filename, the upload's display name, is not CORS-safelisted, so it
+        # forces a preflight.
         self.send_header("Access-Control-Allow-Headers",
                          "Content-Type, X-Sai-Filename, X-Sai-Capture-Token, X-Sai-Collection, X-Sai-Path, X-Sai-Source")
 
@@ -480,21 +412,16 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         pair = core.capture.pairing(core.workspace_id)
         return pair is not None and origin == pair["extension_origin"]
 
-    def log_error(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_error(self, format: str, *args: Any) -> None:
         return
 
     def handle_one_request(self) -> None:
-        """Serve one request; keep the socket only after a safe body boundary.
+        """RUNTIME-NET-001: on Windows loopback, HTTP/1.0 close-per-request races into WinError 10054,
+        so the socket stays open, but only after the request body was fully read. Unread bytes would
+        become the next request and bypass the F11 Origin guard.
 
-        RUNTIME-NET-001: on this Windows loopback, HTTP/1.0 close-per-request
-        races as WinError 10054. Keep-alive with Content-Length is the supported
-        path, but ONLY when this request's body was fully consumed (or there
-        was no body). Refusing before/during a body read and then keeping the
-        socket open lets unread bytes become the next request (smuggling /
-        CSRF bypass of the F11 Origin guard).
-
-        Empty raw_requestline (client EOF / idle timeout) must terminate,
-        restoring keep-alive there busy-loops the worker (003E).
+        An empty raw_requestline (EOF or idle timeout) closes the connection; keeping it open
+        busy-loops the worker (003E).
         """
         # Clear so a prior keep-alive request line cannot mask EOF/timeout.
         self.raw_requestline = b""
@@ -506,23 +433,20 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             self.close_connection = True
             return
-        except Exception:  # noqa: BLE001. SAI-487: a route bug answers 500, never a dropped socket
+        except Exception:  # SAI-487: a route bug answers 500, never a dropped socket
             logging.getLogger(__name__).exception(
                 "unhandled error in %s %s", getattr(self, "command", "?"), urlparse(getattr(self, "path", "")).path
             )
-            # Handler state is unknown (body may be unread): answer once if nothing went out yet, then close.
             self._force_close = True
             self.close_connection = True
             # Headers still buffered never reached the socket (send_response before end_headers).
             if getattr(self, "_headers_buffer", None) or not self._response_started:
                 try:
                     self._send_internal_error()
-                except Exception:  # noqa: BLE001. The socket is gone; the log line above is the record
+                except Exception:
                     pass
             return
 
-        # Peer closed (FIN / SHUT_WR) or idle TimeoutError inside the base
-        # handler left raw_requestline empty, terminate this connection.
         if not self.raw_requestline:
             self.close_connection = True
             return
@@ -565,7 +489,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return super().handle_expect_100()
 
     def _host_refusal(self) -> Optional[tuple[int, str]]:
-        """(status, reason) when Host or the request target must be refused."""
         # The stdlib parser joins a continuation line into the value, keeping its CRLF.
         if any("\n" in value for value in self.headers.values()):
             return 400, "Obsolete line folding"
@@ -573,9 +496,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if len(hosts) > 1 or (not hosts and self.request_version >= "HTTP/1.1"):
             return 400, "Missing or duplicate Host"
         authorities = [host.strip(" \t") for host in hosts]
-        # RFC 9112 §3.2.2: an absolute-form target's authority is authoritative,
-        # so it must pass the same allow-list (Host is checked too). Only
-        # origin-form ("/...") and asterisk-form ("*") are served otherwise.
+        # RFC 9112 §3.2.2: an absolute-form target's authority wins over Host, so it must pass the
+        # same allow-list.
         if not self.path.startswith("/") and self.path != "*":
             try:
                 target = urlparse(self.path)
@@ -604,13 +526,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return False
 
     def _body_boundary_safe(self) -> bool:
-        """True only when nothing remains unread for this request's body.
-
-        Keep-alive requires either no body (no Content-Length / length 0, and
-        no Transfer-Encoding) or a valid Content-Length whose bytes were all
-        read into the application. Invalid / duplicate / conflicting length
-        headers and any Transfer-Encoding are unsafe.
-        """
         if getattr(self, "_body_fully_consumed", False):
             return True
         try:
@@ -640,13 +555,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return self._body_boundary_safe()
 
     def parse_request(self) -> bool:
-        # Request-smuggling guard. The stdlib email parser stops at a malformed
-        # header line (e.g. "X-Bad : y") and drops every later header,
-        # Content-Length included; it silently drops an empty name (": y"); and
-        # it splits a line at a bare CR, so "X-A: a\rContent-Length: 9" injects a
-        # header. So the raw bytes are checked: NUL or a bare CR anywhere in the
-        # request line or header block, or a field line whose name is not an
-        # RFC 9110 token (empty included) -> 400 + close, before dispatch.
+        # Request-smuggling guard. The stdlib email parser stops at a malformed header line
+        # ("X-Bad : y") and drops every later header, Content-Length included. It drops an empty
+        # name (": y") and splits a line at a bare CR, so "X-A: a\rContent-Length: 9" injects a
+        # header. So the raw header bytes are checked before dispatch.
         tap = _LineTap(self.rfile)
         self.rfile = tap
         try:
@@ -662,7 +574,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         ):
             self.send_error(400, "Bad header block")
             return False
-        # SEC-HTTP-HOST-001: refuse a bad Host / request target before any dispatch.
         refusal = self._host_refusal()
         if refusal is not None:
             self.send_error(*refusal)
@@ -670,24 +581,19 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return True
 
     def send_response_only(self, code: int, message: Optional[str] = None) -> None:
-        self._response_started = True  # a reply went out: the lingering close may follow
+        self._response_started = True
         super().send_response_only(code, message)
 
     def send_error(self, code: int, message: Optional[str] = None, explain: Optional[str] = None) -> None:
-        # A request line the stdlib could not parse leaves request_version at
-        # HTTP/0.9, and the error then goes out with no status line or framing.
-        # Always answer as a framed HTTP/1.1 response (status, Content-Length).
+        # A request line the stdlib cannot parse leaves request_version at HTTP/0.9, and send_error
+        # then writes no status line or framing.
         if self.request_version == "HTTP/0.9":
             self.request_version = "HTTP/1.1"
         super().send_error(code, message, explain)
 
     def send_header(self, keyword: str, value: str) -> None:
-        # SEC-HTTP-CONNECTION-CLOSE-001: a response that says Connection: close
-        # (stdlib send_error: 400/414/431/501/505) ends the connection.
-        # Handle_one_request must not reopen it from a body-less boundary or
-        # from the previous request's stale headers. Any comma-separated token
-        # equal to "close" (optional SP/HTAB, any case) latches; nothing later
-        # in this request clears the latch.
+        # SEC-HTTP-CONNECTION-CLOSE-001: stdlib send_error sends Connection: close (400, 414, 431, 501,
+        # 505). A "close" token latches _force_close, so handle_one_request cannot reopen the connection.
         super().send_header(keyword, value)
         if keyword.lower() == "connection" and any(
             token.strip(" \t").lower() == "close" for token in str(value).split(",")
@@ -702,12 +608,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self.close_connection = True
 
     def _drain_unread_body(self) -> None:
-        """Discard a bounded amount of leftover request bytes. Never parse them.
-
-        Softens Windows RST races when we must close with unread data still in
-        the socket buffer after an early refusal. Correctness (no smuggling)
-        wins over delivering the error body.
-        """
+        """Discard a bounded amount of leftover request bytes, never parsing them, to soften Windows RST
+        races when the socket closes with unread data after an early refusal."""
         try:
             sock = self.connection
             previous = sock.gettimeout()
@@ -732,18 +634,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
     def finish(self) -> None:
         super().finish()  # response flushed; rfile/wfile closed, socket still open
-        # Only after a response we sent on a connection we decided to close.
-        # Peer EOF / idle timeout (before or inside the headers) sent nothing:
-        # nothing to deliver, nothing to drain.
         if (self.LINGER_ON_REFUSAL and self.raw_requestline and getattr(self, "_response_started", False)
                 and not self._want_keepalive()):
             self._linger_close()
 
     def _linger_close(self) -> int:
-        """Read-and-discard from the raw socket until peer EOF, _LINGER_MAX_BYTES,
-        _LINGER_DEADLINE_S in total or _LINGER_IDLE_S without a byte. rfile is
-        already closed, so the bytes cannot reach the request parser. Returns
-        the byte count."""
+        """Reads the raw socket, because finish() already closed rfile, so these bytes never reach the
+        request parser."""
         total = 0
         try:
             sock = self.connection
@@ -762,7 +659,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return total
 
     def _finish_response_lifecycle(self) -> None:
-        """After writing a response: drain+close when keep-alive is not safe."""
         if self._want_keepalive():
             return
         self._drain_unread_body()
@@ -788,10 +684,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(500, {"ok": False, "error": "settings_not_saved", "reason": reason})
 
     def _json(self, code: int, payload: dict[str, Any], *, scrub: bool = True, gzip_ok: bool = False) -> None:
-        # SEC-SOURCE-PATH-001: the one outward boundary. Any url/uri that is
-        # not an http(s) link (a local path, file:, javascript:…) leaves as null,
-        # including records stored before the catalog stopped carrying paths.
-        # scrub=False only for the one response that hands out a capture token (M5).
+        # SEC-SOURCE-PATH-001: the one outward boundary. A url or uri that is not an http(s) link leaves
+        # as null, in records stored before the catalog stopped carrying paths too. scrub=False is only
+        # for the response that hands out a capture token (M5).
         body = json.dumps(outward(scrub_secrets(payload) if scrub else payload), ensure_ascii=False,
                           default=str).encode("utf-8")
         compressed = gzip_ok and self._accepts_gzip()
@@ -811,12 +706,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             self._finish_response_lifecycle()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
-            # The caller hung up before we finished writing. Nothing to
-            # recover and nothing to report, just stop using this socket.
             self._force_close = True
             self.close_connection = True
 
-    #: Seconds between keep-alive comments on a job stream; under the socket timeout, so a gone page frees its thread.
     JOB_STREAM_PING_S = 15.0
 
     def _job_stream(self, core: Any) -> None:
@@ -825,7 +717,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         import queue
 
         box: "queue.Queue[dict[str, Any]]" = queue.Queue()
-        stop = core.watch_jobs(box.put)  # before the replay, so an ending in between is sent twice, never lost
+        stop = core.watch_jobs(box.put)
         try:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -846,15 +738,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 except queue.Empty:
                     batch = []
         except OSError:
-            pass  # the page went away
+            pass
         finally:
             stop()
             self._force_close = True
             self.close_connection = True
 
-    # SEC-RUNTIME-INPUT-001: every request body is read here, through the
-    # bounded reader, after the origin/content-type guard. Routes that need a
-    # body say so; routes that carry little (import metadata) get less room.
+    # SEC-RUNTIME-INPUT-001: every request body goes through the bounded reader.
     _BODY_REQUIRED = frozenset(
         {"/v1/chat", "/chat", "/v1/knowledge/import", "/knowledge/import", "/v1/context", "/context",
          "/v1/providers/keys", "/providers/keys", "/v1/settings/read-now", "/v1/settings/reflex", "/v1/research/cancel",
@@ -868,7 +758,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
     _SMALL_BODY = frozenset({"/v1/knowledge/import", "/knowledge/import"})
 
     def _read_json(self, path: str) -> Optional[dict[str, Any]]:
-        """The parsed JSON object, or None when an error response was sent."""
         limits = http_input.LIMITS
         try:
             body = http_input.read_body(
@@ -888,12 +777,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return None
 
     def _library_original(self, core: Any, library: Any, source_id: str) -> None:
-        """GET /v1/library/sources/{id}/original: the uploaded file itself.
-
-        Only for the allowed UI origin, like attachment previews. A PDF, an image or
-        plain text opens inline; anything else (HTML too) is a download, so no script
-        in an uploaded file runs with the app's origin. Never cached.
-        """
+        """GET /v1/library/sources/{id}/original, for the allowed UI origin only. Anything but a PDF, an
+        image or plain text downloads, so no script in an uploaded file runs with the app's origin."""
         if not self._ui_request_allowed():
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
@@ -943,11 +828,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._finish_response_lifecycle()
 
     def _attachment_preview(self, core: Any, attachment_id: str) -> None:
-        """RUNTIME-CHAT-003D: a small thumbnail of an IMAGE attachment, the
-        003C sanitizer's pixel-only re-encode (no EXIF/GPS/ICC), never the
-        uploaded bytes. Only for the allowed UI origin (a page elsewhere
-        cannot embed it: an <img> carries no Origin), only in scope, never
-        cached by the browser."""
+        """RUNTIME-CHAT-003D: a thumbnail of an IMAGE attachment, re-encoded by the 003C sanitizer (no
+        EXIF, GPS or ICC), never the uploaded bytes. Only the allowed UI origin gets it, because an <img>
+        on another page sends no Origin."""
         if not self._ui_request_allowed():
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
@@ -980,10 +863,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._finish_response_lifecycle()
 
     def _upload_attachment(self) -> None:
-        """POST /v1/attachments, raw bytes, application/octet-stream, the
-        display name in X-Sai-Filename (percent-encoded UTF-8). Origin and
-        content-type were already checked; nothing is read before the declared
-        length is. The response carries an attachment_id, never a path."""
+        """POST /v1/attachments: raw bytes as application/octet-stream, the display name in X-Sai-Filename
+        (percent-encoded UTF-8). The response carries an attachment_id, never a path."""
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if ctype != "application/octet-stream":
             self._json(415, {"ok": False, "error": "upload_content_type_required",
@@ -1010,7 +891,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         try:
             declared = http_input.declared_length(self.headers)
             if declared is None or self.headers.get("Transfer-Encoding"):
-                stream(lambda _chunk: None)  # raises the precise 411/400, reads nothing
+                stream(lambda _chunk: None)
             rec = core.attachments.upload(stream, declared_length=declared or 0, filename=filename,
                                           workspace_id=core.workspace_id)
         except http_input.BodyError as exc:
@@ -1028,9 +909,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._reject_body(exc)
             return
         except AttachmentError as exc:
-            # After a full stream the body is consumed (stream() marks it).
-            # Before any byte (e.g. storage full on declared length) it is not,
-            # _want_keepalive decides from _body_fully_consumed.
             self._json(exc.status, exc.payload())
             return
         self._json(201, {"ok": True, "attachment": core.attachments.receipt(rec)})
@@ -1059,7 +937,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         try:
             declared = http_input.declared_length(self.headers)
             if declared is None or self.headers.get("Transfer-Encoding"):
-                stream(lambda _chunk: None)  # raises the precise 411/400, reads nothing
+                stream(lambda _chunk: None)
             result = core.collections.add_file(self.headers.get("X-Sai-Collection", ""), core.workspace_id, rel, stream,
                                               source=self.headers.get("X-Sai-Source", ""))
         except http_input.BodyError as exc:
@@ -1079,7 +957,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         from sai.knowledge import claims as claim_mod
 
         qs = parse_qs(urlparse(self.path).query)
-        parts = [p for p in path.split("/") if p]  # ['v1', 'claims', id, action]
+        parts = [p for p in path.split("/") if p]
         zero = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         try:
             if len(parts) in (3, 4, 5, 6) and parts[2] in ("support-check", "contradiction-check"):
@@ -1162,7 +1040,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         reorg = getattr(core, "library_reorg", None)
         if reorg is not None:
             reorg.router = getattr(core, "router", None)
-        route = reorg.route() if reorg is not None else (None, None)  # the engine answering now, as understand uses
+        route = reorg.route() if reorg is not None else (None, None)
         router = getattr(reorg, "router", None)
         if list(rest) == ["jobs"] and method == "POST":
             self._json(202, {"ok": True, "job": claim_check.start(store, router, route, body, kind)})
@@ -1233,7 +1111,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **tree})
             return
         if path == "/v1/library/refined/as-is":
-            # 「不需提煉」 for one source or a whole region: no model call, so no consent.
             from sai.runtime import refine as refine_mod
 
             ids = (data or {}).get("source_ids")
@@ -1261,7 +1138,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             found = refine_mod.by_id(library, refined_id)
             refined_source = str(((found or {}).get("sources") or [{}])[0].get("id") or (found or {}).get("source_id") or "")
-            if found is None or not library._visible(refined_source):  # a deleted source's refined document is gone
+            if found is None or not library._visible(refined_source):
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
             self._json(200, {"ok": True, "refined": found})
@@ -1272,7 +1149,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         qs = parse_qs(urlparse(self.path).query)
         if method == "GET" and path == "/v1/library/sources":
-            # LIB-IDEAL-005: Library own search (cross-lang via QueryRewriter); not Runtime retrieval.
+            # LIB-IDEAL-005: the Library's own search, cross-language through QueryRewriter, not Runtime retrieval.
             from sai.knowledge.library_search import search_sources
 
             region_id = (qs.get("region_id") or [""])[0]
@@ -1303,7 +1180,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         rest = unquote(path[len(prefix):])
         if rest.endswith("/delete"):
-            # GET is the impact preview; POST with {"confirm": true} withdraws the whole document.
             source_id = rest[: -len("/delete")].strip("/")
             if not source_id or "/" in source_id or "\\" in source_id:
                 self._json(404, {"ok": False, "error": "not_found"})
@@ -1320,7 +1196,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
             if method == "POST" and not result["already_deleted"] and not result.get("deleted"):
-                self._json(500, {"ok": False, "error": "nothing_deleted"})  # never report a delete that wrote nothing
+                self._json(500, {"ok": False, "error": "nothing_deleted"})
                 return
             self._json(200, {"ok": True, **result})
             return
@@ -1331,7 +1207,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             try:
                 moved = library.move_to_region(source_id, str((data or {}).get("region_id") or "").strip())
-            except ValueError as exc:  # region_not_found, regions_unavailable
+            except ValueError as exc:
                 self._json(404 if str(exc) == "region_not_found" else 400, {"ok": False, "error": str(exc)})
                 return
             except PersistenceError as exc:
@@ -1355,7 +1231,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if result is None:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
-            # The old name stays findable, the same as an accepted rename proposal.
             old = result["old_title"]
             alias = _alias_old_name(core, {"source_id": source_id, "old_title": old}) if old else None
             self._json(200, {"ok": True, "shelf": result["shelf"], "alias": alias})
@@ -1371,8 +1246,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             if not alias:
                 self._json(400, {"ok": False, "error": "alias_required"})
                 return
-            # The source must already be in this workspace. The client does not
-            # choose the supplier or the actor (ADR-061).
+            # ADR-061: the client does not choose the supplier or the actor.
             known = source_id not in library.withdrawn_ids(core.workspace_id) and (
                 library.page(source_id) is not None
                 or any(s.id == source_id for s in core.knowledge.list_sources(scope_id=core.workspace_id)))
@@ -1393,7 +1267,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "alias": {"id": row.alias_id, "alias": row.alias, "source_id": row.source_id}})
             return
         if rest.endswith("/understand"):
-            # LIB-IDEAL-003: GET is the saved result and the preview; POST runs under a consent (ADR-081).
+            # LIB-IDEAL-003: POST runs under a consent (ADR-081).
             from sai.runtime import understand
 
             source_id = rest[: -len("/understand")].strip("/")
@@ -1402,7 +1276,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
             reorg.router = getattr(core, "router", None)
-            route = reorg.route()  # the engine actually answering now, as the organize preview names it
+            route = reorg.route()
             if method == "GET":
                 self._json(200, {"ok": True, "preview": understand.preview(library, route, source_id),
                                  "result": understand.saved(library, source_id)})
@@ -1437,7 +1311,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except Exception:
                 core.note_job("refine", False, source_id, opened)
                 raise
-            if result.get("status") in ("SUCCEEDED", "PARTIAL", "FAILED"):  # a model draft ran; a refusal or a skip did not
+            if result.get("status") in ("SUCCEEDED", "PARTIAL", "FAILED"):
                 core.note_job("refine", result["status"] != "FAILED", source_id, opened)
             status = {"consent_required": 400, "consent_mismatch": 409, "already_running": 409,
                       "no_model": 400, "no_text": 400, "not_found": 404}.get(str(result.get("error")), 200)
@@ -1453,7 +1327,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
             stored = _library_original_file(core, rest)
             detail["original"]["file"] = stored is not None
-            # inline: a PDF, an image or text opens in a tab; anything else downloads.
             ext = os.path.splitext(stored[1])[1].lower() if stored is not None else ""
             detail["original"]["inline"] = ext in _ORIGINAL_INLINE
             detail["original"]["markdown"] = ext in {".md", ".markdown"}
@@ -1467,16 +1340,15 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not_found"})
 
     def _library_jobs_route(self, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
-        """LIBRARY-JOBS-001. Only these Owner routes create or revoke a grant. ReorgError goes to the caller."""
+        """LIBRARY-JOBS-001: only these Owner routes create or revoke a grant."""
         jobs = core.library_jobs
-        parts = path.strip("/").split("/")  # v1 library (grants|jobs) [id] [action]
+        parts = path.strip("/").split("/")
         kind, ident, action = parts[2], (parts[3] if len(parts) > 3 else ""), (parts[4] if len(parts) > 4 else "")
         if len(parts) > 5:
             self._json(404, {"ok": False, "error": "not_found"})
             return
 
         def public(job: dict[str, Any]) -> dict[str, Any]:
-            # The model's raw answer stays on disk; the screen needs state, phases and reasons.
             return {k: v for k, v in job.items() if k != "checkpoint"}
 
         if kind == "retrieval":
@@ -1501,8 +1373,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     return
                 grant = jobs.grant(consent=data.get("consent"), **options)
                 if grant["purpose"] == "library_retrieval":
-                    # The first build embeds the whole library; chat turns do not wait for it. Sai's own
-                    # server starts now if it is not running, and the build waits until it answers.
                     def first_build() -> None:
                         if getattr(jobs.retrieval, "service", None) is not None:
                             jobs.retrieval.service.ready()
@@ -1524,7 +1394,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             jobs.start()
             self._json(201, {"ok": True, "job": public(job)})
         elif method == "GET" and not ident:
-            jobs.start()  # resumes PENDING jobs, for example after a restart
+            jobs.start()
             self._json(200, {"ok": True, "jobs": [public(j) for j in jobs.list()]})
         elif method == "GET" and ident and not action:
             job = jobs.get(ident)
@@ -1557,14 +1427,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             elif path.startswith(("/v1/library/grants", "/v1/library/jobs", "/v1/library/retrieval")):
                 self._library_jobs_route(core, method, path, data)
             elif method == "POST" and path == "/v1/library/activate-growth/preview":
-                # LIB-ACTIVATE-GROWTH-GRANT-001: what growing from these staged runs would send. Sends nothing.
                 from sai.knowledge import activate_growth
 
                 run_ids = data.get("run_ids")
                 if not isinstance(run_ids, list) or not run_ids or not all(isinstance(r, str) for r in run_ids):
                     raise ReorgError("run_ids_required")
                 if not all(core.staging_run_visible(r) for r in run_ids):
-                    raise ReorgError("staging_run_not_found")  # another Workspace's run looks like a missing one
+                    raise ReorgError("staging_run_not_found")
                 sources = activate_growth.staged_sources(run_ids, staging_root=core.library.staging_root)
                 self._json(200, activate_growth.preview(router=getattr(core, "router", None), sources=sources))
             elif method == "POST" and path == "/v1/library/reorganize/ask-again":
@@ -1649,9 +1518,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if library is not None:
                     for run_id in leaving:
                         library.withdraw(f"source.ingest.{run_id}", reason="reclassified_personal")
-                # The shelf row is not the knowledge. Park the promoted bundle
-                # the same way promote parks a generation, so retrieval cannot
-                # cite a file the Owner just marked Personal.
                 if leaving:
                     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
                     for run_id in leaving:
@@ -1665,7 +1531,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 if current["status"] == "OPEN":
                     core.collections.inventory(parts[0], core.workspace_id)
                 targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
-                # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names; none, no growth.
+                # LIB-ACTIVATE-GROWTH-GRANT-001: growth runs only under a grant the Owner names.
                 self._json(200, {"ok": True, **_imported(core, parts[0], targets, data.get("grant_id"))})
             elif len(parts) == 2 and parts[1] == "activate":
                 folder = data.get("folder")
@@ -1678,7 +1544,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(exc.status, exc.payload())
 
     def _excerpt_write(self, code: int, fn: Any) -> None:
-        """SAI-V4-PRODUCTION-M2: one error mapping for every highlight write."""
         core = get_core()
         try:
             exc = fn()
@@ -1694,7 +1559,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         self._json(code, {"ok": True, "excerpt": core.excerpt_view(exc)})
 
     def _daily(self, code: int, fn: Any) -> None:
-        """SAI-V4-PRODUCTION-M4: one error mapping for every Daily Sync route."""
         try:
             result = fn()
         except RevisionConflict as err:
@@ -1757,7 +1621,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(500, {"ok": False, "error": str(exc), "durable": False})
 
     def _skill(self, code: int, fn: Any) -> None:
-        """SAI-V4-PRODUCTION-M6b: one error mapping for every Skill route."""
         try:
             result = fn()
         except SkillError as err:
@@ -1810,17 +1673,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         return sign * int(digits)
 
     def _reject_body(self, exc: "http_input.BodyError") -> None:
-        # Any body-reader failure that left unread bytes (or never started a
-        # declared body) must close. Keep-alive is decided centrally.
         self._json(exc.status, exc.payload())
 
-    # --- AUDIT-CORR-001 F11: local mutation boundary ----------------------
-    #
-    # Threat model is unchanged: local, single-user, loopback. The gap was
-    # that CORS response headers only stop a foreign page from READING a
-    # reply, the mutation still happened. A `text/plain` POST is a CORS
-    # "simple request", so any site the user visited could silently rewrite
-    # Personal Context. This is not auth; it is an origin boundary.
+    # AUDIT-CORR-001 F11: CORS only stops a foreign page from reading a reply. These content types make
+    # a CORS simple request with no preflight, so a forged cross-site write reaches the handler.
     _SIMPLE_CONTENT_TYPES = ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data")
 
     def _gdrive_route(self, method: str, path: str, qs: dict[str, list[str]], data: dict[str, Any]) -> None:
@@ -1846,7 +1702,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 url = oauth.begin(f"http://127.0.0.1:{port}/v1/connectors/gdrive/callback")
                 self._json(200, {"ok": True, "auth_url": url})
             elif method == "POST" and sub == "picker":
-                # Hands the browser a short-lived access token, so the UI origin only.
                 if not self._ui_request_allowed():
                     self._json(403, {"ok": False, "error": "forbidden_origin"})
                     return
@@ -1894,16 +1749,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self.close_connection = True
 
     def _reject_untrusted_mutation(self) -> bool:
-        """True (and the response already sent) when this write must not run."""
         origin = self.headers.get("Origin")
         if origin is not None and not self._ui_origin_allowed(origin):
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return True
 
-        # A browser can only send these content types cross-origin without a
-        # preflight, so a mutation arriving as one is either a forged
-        # cross-site write or a malformed client. The Sai UI always sends
-        # application/json.
         content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if content_type in self._SIMPLE_CONTENT_TYPES:
             self._json(403, {"ok": False, "error": "unsupported_content_type"})
@@ -1923,9 +1773,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/capture/hello" and method == "GET":
-            # No token goes out here: the runtime proves it holds this pairing before the extension sends one.
-            # CAPTURE-HELLO-ORIGIN-001: Chrome background GETs often omit Origin. Absent Origin still
-            # proves with the Workspace's unique pairing; a present but non-matching Origin is refused.
+            # CAPTURE-HELLO-ORIGIN-001: Chrome background GETs often omit Origin, so an absent Origin passes
+            # on the Workspace's pairing; a present but non-matching Origin is refused.
             challenge = (parse_qs(urlparse(self.path).query).get("challenge") or [None])[0]
             if origin is not None and not EXTENSION_ORIGIN.fullmatch(origin):
                 self._json(403, {"ok": False, "error": "forbidden_origin"})
@@ -1949,7 +1798,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             data = self._read_json(path)
             if data is None:
                 return
-            self._capture_cors = True  # read by the next _json -> _cors
+            self._capture_cors = True
             if data.get("extension_origin") != origin:
                 self._json(403, {"ok": False, "error": "origin_mismatch"})
                 return
@@ -2007,28 +1856,27 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
         self._json(404, {"ok": False, "error": "not_found"})
 
-    def do_OPTIONS(self) -> None:  # noqa: N802
+    def do_OPTIONS(self) -> None:
         self.send_response(204)
         self._cors()
         self._send_connection_header()
         self.end_headers()
         self._finish_response_lifecycle()
 
-    def do_HEAD(self) -> None:  # noqa: N802
+    def do_HEAD(self) -> None:
         response = UiFiles(UI_DIST).respond(self.path)
         if response is None:
             self.send_error(501, "Unsupported method ('HEAD')")
             return
         self._write_ui(response, head_only=True)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         if path.startswith("/v1/capture/"):
             self._capture_route("GET", path)
             return
         if (self.headers.get("Origin") or "").startswith("chrome-extension://"):
-            # M5: an extension reads only /v1/capture/*, never the person's other data.
             self._json(403, {"ok": False, "error": "forbidden_origin"})
             return
         response = UiFiles(UI_DIST).respond(self.path)
@@ -2072,9 +1920,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/turns/"):
-            # RUNTIME-DURABILITY-001: where one logical send stands. The
-            # authoritative answer to "did my message arrive?". Unknown, foreign
-            # or malformed keys are all simply not found.
+            # RUNTIME-DURABILITY-001: the authoritative answer to "did my message arrive?". Unknown, foreign
+            # and malformed keys all read as not found.
             key = path[len("/v1/turns/"):]
             thread = (qs.get("thread_id") or [None])[0]
             status = core.turn_status(key, thread) if turns.valid_client_turn_id(key) else None
@@ -2085,13 +1932,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/attachments/"):
-            # Metadata only: bytes are never served back in 003A.
+            # RUNTIME-CHAT-003A: metadata only; the bytes are never served back.
             try:
                 rec = core.attachments.resolve(path[len("/v1/attachments/"):], core.workspace_id)
             except AttachmentError as exc:
                 self._json(exc.status, exc.payload())
                 return
-            # RUNTIME-CHAT-003B: plus where extraction stands (PENDING until first use).
             self._json(200, {"ok": True, "attachment": core.attachments.receipt(rec)})
             return
 
@@ -2102,7 +1948,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/providers/keys", "/providers/keys"):
-            # Status only, never includes raw secrets
             self._json(200, {"ok": True, "providers": list_key_status()})
             return
 
@@ -2127,7 +1972,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "skipped": data_compat.skipped(core), "kept": data_compat.kept(core)})
             return
 
-        # LIVING-004B: read-only Research history (states, refs, short quotes, no page text).
         if path == "/v1/research":
             try:
                 limit = max(1, min(int((qs.get("limit") or ["20"])[0]), 100))
@@ -2145,8 +1989,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/providers/") and path.endswith("/models"):
-            # RUNTIME-SETTINGS-GROQ-001: the model picker, from the provider's
-            # own /models (cached), or the config list when that fails.
             name = path[len("/v1/providers/") : -len("/models")]
             provider = core.router.providers.get(name)
             if provider is None or name == "mock":
@@ -2348,22 +2190,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/self/portrait":
-            # ADR-120: the article as the person sees it, whether a write is running, and the last run.
             self._json(200, {"ok": True, **core.portrait.state()})
             return
 
         if path == "/v1/self/document":
-            # SELF-DOCUMENT-001: built on each read, this runtime's Workspace only.
             self._json(200, {"ok": True, "document": self_document.build_document(core)})
             return
-
-        # --- Personal World (WORLD-001A) -----------------------------------
-        #
-        # Read-only debug surface: the current Self items (active, any
-        # lifecycle, including CANDIDATE inferences that select_relevant_context
-        # never puts in front of a model) and recent Domain signals, so a
-        # future UI/test can inspect provenance/lifecycle without reading
-        # data/context or data/world JSONL by hand.
 
         if path in ("/v1/world", "/world"):
             self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
@@ -2390,8 +2222,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        # WORLD-001B, DomainCandidates: PROVISIONAL, never a Galaxy, never
-        # auto-confirmed. ?all=1 includes REJECTED rows for audit.
         if path in ("/v1/world/domains", "/world/domains"):
             include_all = (qs.get("all") or ["0"])[0] == "1"
             domains = (
@@ -2416,10 +2246,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001C. The one read a future UI should use instead of
-        # fishing across /v1/context, /v1/world/domains and /v1/universe
-        # separately: Self + Domains + Knowledge + Placements, already
-        # cross-referenced and REJECTED-filtered.
         if path in ("/v1/world/graph", "/world/graph"):
             from sai.runtime.versions import ensure_today_snapshot
 
@@ -2457,7 +2283,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
             ensure_today_snapshot(core)
             since = (parse_qs(urlparse(self.path).query).get("since") or [""])[0]
-            # One snapshot per day repeats most of the day before, so gzip shrinks it about 100x.
             self._json(200, {"ok": True, "snapshots": history(core, since)}, gzip_ok=True)
             return
 
@@ -2472,14 +2297,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                              "versions": list_versions(core, subject_id, language)})
             return
 
-        # WORLD-001E: heavy-use observability. Every count/list below already
-        # exists across /v1/world, /v1/world/placements and /v1/status
-        # separately. This is that same data in one read-only call, for
-        # debugging real usage without stitching four requests together by
-        # hand. It does NOT add new persistence: a per-turn SKIP decision
-        # (routing chose not to write anything) still isn't retrievable after
-        # the fact, since nothing about a skip is ever written anywhere,
-        # only the immediate /v1/chat response for that turn carries it.
         if path in ("/v1/world/debug", "/world/debug"):
             self_items = core.personal_context.list_active(workspace_id=core.workspace_id)
             signals = core.world.domain_signals.list_recent(workspace_id=core.workspace_id)
@@ -2487,13 +2304,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             domains_all = core.domain_candidates.list_all(workspace_id=core.workspace_id)
             placements = core.domain_placements.list_all(workspace_id=core.workspace_id)
             last_run = core.last_run.to_safe_dict() if core.last_run else None
-            # WORLD-001E.2, recent post-turn cognition jobs. This is the
-            # thing that closes the "current-state only" gap WORLD-001E's
-            # own report flagged: a turn's world/domain_formation/growth
-            # metadata used to be visible ONLY in that turn's own
-            # synchronous /v1/chat response; now the job itself is the
-            # durable, inspectable record of what happened on that turn,
-            # queryable well after the fact.
             recent_jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=10)
             self._json(
                 200,
@@ -2529,11 +2339,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             )
             return
 
-        # WORLD-001E.1, read-only list of this workspace's reset/restore
-        # snapshots (dev/debug surface; a polished Restore UI is optional
-        # for v0.1). Never exposes a raw filesystem path. Snapshot_id is
-        # an opaque identifier, resolved back to a path only internally by
-        # PersonalWorldResetService.
         if path in ("/v1/world/reset/snapshots", "/world/reset/snapshots"):
             limit = self._bounded_int(qs, "limit", 20, 1, 500)
             if limit is None:
@@ -2543,13 +2348,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "count": len(snapshots), "snapshots": snapshots})
             return
 
-        # WORLD-001E.2, read-only post-turn cognition job inspection. A UI
-        # polls GET /v1/cognition/jobs/{id} using the job_id every /v1/chat
-        # response already carries; the bounded list is the observability
-        # surface for "what has cognition been doing lately" GET /v1/world/debug
-        # also summarizes. to_summary_dict() never includes user_text/
-        # assistant_text. This stays a status/diagnostic view, not a
-        # transcript export.
         if path.startswith("/v1/cognition/jobs/") or path.startswith("/cognition/jobs/"):
             prefix = "/v1/cognition/jobs/" if path.startswith("/v1/cognition/jobs/") else "/cognition/jobs/"
             job_id = path[len(prefix):]
@@ -2561,10 +2359,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/cognition/jobs", "/cognition/jobs"):
-            # WORLD-UI-003: ?run_id= finds one turn's job without scanning a
-            # recent window, Home's runtime circuit replays an older turn
-            # (or rebuilds after a reload) from run_id, which every message
-            # already carries.
+            # WORLD-UI-003: Home replays an older turn from its run_id, so ?run_id= finds that job outside
+            # the recent window.
             run_id = (qs.get("run_id") or [None])[0]
             if run_id:
                 job = core.cognition_jobs.get_for_run(str(run_id), workspace_id=core.workspace_id)
@@ -2578,8 +2374,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             jobs = core.cognition_jobs.list_recent(workspace_id=core.workspace_id, limit=limit)
             self._json(200, {"ok": True, "count": len(jobs), "jobs": [j.to_summary_dict() for j in jobs]})
             return
-
-        # --- Live Knowledge Growth (LIVING-003) ----------------------------
 
         if path in ("/v1/universe", "/universe"):
             universe = core.growth.universe()
@@ -2769,14 +2563,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                             "id": s.id,
                             "title": s.title,
                             "source_kind": s.source_kind.value,
-                            # Where this came from. Stored at ingestion and
-                            # exposed here so "show me the original" is one
-                            # click rather than a trip through the YAML,
-                            # which is the whole reason imported knowledge
-                            # keeps a uri (REALUSE-CORR-003).
+                            # REALUSE-CORR-003: the uri lets "show me the original" open the source in one click.
                             "uri": s.uri,
-                            # SEC-SOURCE-PATH-001: the uri itself goes out only
-                            # as a web link; a local file is named as one.
+                            # SEC-SOURCE-PATH-001: outward() nulls a non-web uri, so location names a local file.
                             "location": ("WEB" if safe_url(s.uri) else "LOCAL_FILE") if s.uri else None,
                             "segment_count": len(core.knowledge.get_segments(s.id, scope_id=core.workspace_id)),
                         }
@@ -2788,7 +2577,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         path = urlparse(self.path).path
         if path.startswith("/v1/capture/"):
             self._capture_route("POST", path)
@@ -2879,10 +2668,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 return
 
         if path == "/v1/runtime/shutdown":
-            # Only the Vite plugin that spawned this process may stop it
-            # (RUNTIME-SHUTDOWN-DEV-ONLY-001). A missing or wrong token looks
-            # like any other unknown route. The token never leaves the env /
-            # the restart header; it is not logged or returned.
+            # RUNTIME-SHUTDOWN-DEV-ONLY-001: only the Vite plugin that spawned this process may stop it. A
+            # missing or wrong token reads as an unknown route, and the token is never logged or returned.
             expected = (os.environ.get("SAI_SHUTDOWN_TOKEN") or "").strip()
             got = (self.headers.get("X-Sai-Shutdown-Token") or "").strip()
             if (
@@ -2920,9 +2707,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/settings/read-now":
-            # RUNTIME-SETTINGS-003: the YouTube auto-transcript toggle. Saved
-            # with the other preferences and applied to the live service; it
-            # never touches credentials or provider routes.
             try:
                 core.router.settings.update_read_now(youtube_model_transcript=data.get("youtube_model_transcript"))
             except ValueError as exc:
@@ -2936,7 +2720,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/providers/chain":
-            # MODEL-CHAIN-SETTINGS-001: the Owner's provider order and who may be fallback.
             router = core.router
             try:
                 router.settings.update_chain(order=data.get("order"), fallback=data.get("fallback") or {})
@@ -2950,14 +2733,11 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/v1/providers/check-all":
-            # Each time the UI opens: start one background round, answer at once.
             started = _model_sweep(core.router).start()
             self._json(200, {"ok": True, "started": started, **scrub_secrets(control_view(core.router))})
             return
 
         if path.startswith("/v1/providers/") and path.rsplit("/", 1)[-1] in ("settings", "check", "login", "logout"):
-            # RUNTIME-SETTINGS-002: change a route or test it, live. The
-            # next request uses the new model with no restart.
             name, action = path[len("/v1/providers/") :].rsplit("/", 1)
             router = core.router
             if name not in router.providers or name == "mock":
@@ -2996,12 +2776,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     self._settings_not_saved(exc)
                     return
                 router.apply_settings()
-                # A settings change rechecks the route it changed, not every
-                # model of the provider: switching away from an exhausted
-                # qwen-plus must leave qwen-plus blocked.
                 router.health.clear(name, router.providers[name].model)
                 router._availability_cache.pop(name, None)
-                # check: false (Home's model switch) saves only; it never spends a request.
                 verify = data.get("check", True) is not False
                 if model and verify:
                     check = router.check_route(name, model)
@@ -3046,14 +2822,13 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     metadata=dict(sc.get("metadata") or {}),
                 )
             text = str(data.get("input") or data.get("message") or "")
-            # Product contract: refused, never truncated (SEC-RUNTIME-INPUT-001).
+            # SEC-RUNTIME-INPUT-001: oversize input is refused, never truncated.
             try:
                 http_input.check_chat_input(text)
             except http_input.BodyError as exc:
                 self._json(exc.status, exc.payload())
                 return
-            # RUNTIME-CHAT-003A: attachments are resolved (scope, state, count,
-            # total size) before any model work; only their summaries travel on.
+            # RUNTIME-CHAT-003A: attachments resolve before any model work, and only their summaries go on.
             attachments = []
             if data.get("attachment_ids") is not None:
                 try:
@@ -3083,7 +2858,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 metadata=client_md,
                 locale=data.get("locale"),
             )
-            # I3: the one-shot UI Research switch, for this send only.
             if data.get("research_mode") is True:
                 req.metadata["_research_mode"] = True
             # LIVING-004C: the per-run web-search grant, top-level only, typed, never inferred.
@@ -3096,13 +2870,12 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "max_searches": grant.get("max_searches") if isinstance(grant.get("max_searches"), int)
                     and not isinstance(grant.get("max_searches"), bool) else None,
                 }
-            # Top-level provider field is a convenience for UI (maps into metadata)
             if data.get("provider") and "provider" not in req.metadata:
                 req.metadata["provider"] = str(data["provider"])
             if attachments:
                 req.metadata["attachments"] = [a.summary() for a in attachments]
-            # RUNTIME-CHAT-003D: the image-egress routes the person approved
-            # for this message (enforced in core; anything else stays unsent).
+            # RUNTIME-CHAT-003D: the image-egress routes the person approved for this message. Core sends
+            # no image anywhere else.
             consent = data.get("vision_consent")
             if isinstance(consent, list):
                 req.metadata["vision_consent"] = [
@@ -3118,11 +2891,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                                  "message": "client_turn_id must be 8-64 characters of A-Z a-z 0-9 _ -"})
                 return
             try:
-                # WORLD-001E.2: the answer returns as soon as it exists,
-                # Growth/Personal World/Domain formation run as a durable
-                # background job instead of inline here (see ADR). resp
-                # carries metadata.cognition={job_id, status} in place of
-                # the old synchronous metadata.growth/.world/.domain_formation.
+                # WORLD-001E.2: cognition runs as a durable background job, so the answer returns at once.
                 resp, thread_payload = core.chat(
                     req, thread_id=str(thread_id) if thread_id else None, async_cognition=True,
                     client_turn_id=client_turn_id, attachment_records=attachments or None,
@@ -3145,8 +2914,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     "ok": resp.status != "error",
                     "response": resp.to_safe_dict(),
                     "run_summary": core.run_summary(resp.run_id),
-                    # A replayed turn ran nothing now: its old events are not
-                    # handed back as if they had just happened.
                     "events": [] if replayed else core.get_events_for_run(resp.run_id),
                     "turn": turn,
                 },
@@ -3170,9 +2937,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/context", "/context"):
-            # SAI-RESET-001: the Workspace is this runtime's own, never a client
-            # choice (same contract as the WORLD-001E.1 reset routes). A body
-            # naming another Workspace is refused, not redirected.
+            # SAI-RESET-001: the Workspace is this runtime's own, never a client choice. A body naming
+            # another Workspace is refused, not redirected.
             if str(data.get("workspace_id") or core.workspace_id) != core.workspace_id:
                 self._json(400, {"ok": False, "error": "workspace_id does not match this runtime's active workspace"})
                 return
@@ -3196,8 +2962,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     metadata={k: v for k, v in (data.get("metadata") or {}).items() if k not in _CONFIRMATION_KEYS},
                 )
             except PersistenceError as exc:
-                # Durable write actually failed, must not report 200/201 as
-                # if it succeeded (FOUNDATION-CORR-001 §11).
+                # FOUNDATION-CORR-001 §11: a failed durable write never reports success.
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
                 return
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
@@ -3208,7 +2973,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/v1/self/narrative/"):
-            # SELF-DOCUMENT-001: /{category}/generate (the Owner pressed 更新) or /{category} (rewrite or confirm).
             rest = path[len("/v1/self/narrative/"):].split("/")
             try:
                 if len(rest) == 2 and rest[1] == "generate":
@@ -3226,7 +2990,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(500, {"ok": False, "error": str(exc), "durable": False})
             return
 
-        parts = path.split("/")  # ['', 'v1', 'context', id, 'correct']
+        parts = path.split("/")
         if path.startswith("/v1/context/") and len(parts) == 5 and parts[4] == "correct":
             # SELF-DOCUMENT-001 §5: a correction is a new DECLARED item that supersedes the old one.
             content = data.get("content")
@@ -3246,13 +3010,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "item": item.to_safe_dict()})
             return
 
-        # Confirm / reject are HUMAN decisions. They live on the service the
-        # HTTP layer calls for a person, never on CognitivePlane. The model
-        # cannot confirm its own proposal (LIVING-003 §21).
         if path == "/v1/settings/research-search":
-            # LIVING-004C: Workspace permission only (bool). Search also needs config,
-            # a server-side key and a per-run consent; this never touches credentials.
-            # ADR-066: {standing_consent: true|false} is the person's standing receipt.
+            # LIVING-004C: Workspace permission only. Search also needs config, a server-side key and a
+            # per-run consent. ADR-066: standing_consent is the person's standing receipt.
             if "standing_consent" in data and "workspace_allowed" not in data:
                 try:
                     why, view = core.set_standing_consent(data.get("standing_consent"))
@@ -3280,7 +3040,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/research/") and path.endswith(("/preview", "/propose")) and "/claims/" in path:
             # LIVING-004D: /preview is read-only; /propose (OQ-028) saves ONE CLAIM
             # Knowledge Candidate for the person's explicit click, idempotently.
-            parts = path.split("/")  # ['', 'v1', 'research', id, 'claims', n, 'preview'|'propose']
+            parts = path.split("/")
             try:
                 idx = int(parts[5]) if len(parts) == 7 and parts[4] == "claims" else -1
             except ValueError:
@@ -3316,7 +3076,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/growth/candidates", "/growth/candidates"):
-            # KNOWLEDGE-FILE-PICKER: a person names a new concept and, optionally, the domain it belongs to.
             if str(data.get("kind") or "CONCEPT").upper() != "CONCEPT":
                 self._json(400, {"ok": False, "error": "only kind CONCEPT can be created here"})
                 return
@@ -3444,10 +3203,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/knowledge/import", "/knowledge/import"):
-            # RUNTIME-CHAT-003A: an HTTP client can no longer name a file on
-            # this machine for Sai to read. Files arrive as uploads
-            # (POST /v1/attachments); local-path ingestion stays with the
-            # trusted CLI (scripts/ingest_knowledge.py) and the connectors.
+            # RUNTIME-CHAT-003A: an HTTP client cannot name a local file for Sai to read. Local-path
+            # ingestion stays with the trusted CLI and the connectors.
             self._json(403, {"ok": False, "error": "local_path_import_not_allowed",
                              "message": "Sai does not read local file paths sent over HTTP; upload the file "
                                         "or use the local CLI"})
@@ -3478,13 +3235,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             except WorkspaceKnowledgeError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
-            core.knowledge.reload()  # same process can retrieve it immediately, no restart required
+            core.knowledge.reload()
 
-            # LIVING-003 §29: activation is the governance gate. A connector
-            # import stages; a HUMAN activates; only then may Sai grow from
-            # it. Growth failing here is a footnote. The activation already
-            # succeeded and must not be reported as failed.
-            # LIB-ACTIVATE-GROWTH-GRANT-001: and only under an Owner grant (grant_id); without one it skips.
+            # LIVING-003 §29: activation is the governance gate. Growth runs after it, only under an Owner
+            # grant (LIB-ACTIVATE-GROWTH-GRANT-001), and a growth failure never reports the activation as failed.
             growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=data.get("grant_id"))
             _shelve_activated(core, bundle)
 
@@ -3512,7 +3266,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     user_confirmed=data.get("user_confirmed") is True,
                     metadata=dict(data.get("metadata") or {}),
                 )
-            except PermissionError:  # a foreign run: no owner names leave the process
+            except PermissionError:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
             except PersistenceError as exc:
@@ -3537,7 +3291,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     source_run_ids=list(data.get("source_run_ids") or []),
                     outcome_ids=list(data.get("outcome_ids") or []),
                 )
-            except PermissionError:  # a foreign run/outcome: no owner names leave the process
+            except PermissionError:
                 self._json(404, {"ok": False, "error": "not_found"})
                 return
             except ValueError as exc:
@@ -3571,12 +3325,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "conversation_turns": 0})
             return
 
-        # WORLD-001D, manual placement (attach). Human action only: both
-        # ends must already exist and be currently active/non-rejected in
-        # this workspace before a placement is written, no raw attach onto
-        # a dangling or rejected id.
-        # ADR-074: 3 plain names from the model, Jev's verdict. Saves nothing;
-        # the person confirms one with PATCH {display_name}. Off unless switched on.
+        # ADR-074: three plain names from the model. It saves nothing; the person confirms one with
+        # PATCH {display_name}.
         if path.startswith("/v1/world/domains/") and path.endswith("/name-suggestions"):
             domain_id = _own_id(core, core.domain_candidates, path[len("/v1/world/domains/"):-len("/name-suggestions")])
             domain = core.domain_candidates.get(domain_id) if domain_id else None
@@ -3591,7 +3341,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             titles = [c.title for c in (core.growth.candidates.get(r) for r in refs) if c is not None]
             try:
                 out = domain_names.suggest(router=core.router, reflex=core.reflex, domain=domain, titles=titles)
-            except Exception as exc:  # noqa: BLE001. A model failure is a reply, not a crash
+            except Exception as exc:
                 self._json(502, {"ok": False, "error": f"{type(exc).__name__}"})
                 return
             self._json(200, {"ok": True, "domain_id": domain.id, **out})
@@ -3627,13 +3377,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "placement": placement.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001E.1, Safe Personal World Reset & Recovery. Governed
-        # backend actions only: the UI never deletes/rewrites these files
-        # directly. Every route below is owner/workspace/universe-scoped.
-        # An explicit workspace_id that does not match this runtime's own
-        # core.workspace_id is refused (cross-workspace reset blocked),
-        # never silently redirected to "the caller must have meant this
-        # one." No model ever calls these; a human action only.
+        # WORLD-001E.1: a workspace_id other than this runtime's is refused, never redirected. Only a
+        # human calls these routes, never a model.
         if path in ("/v1/world/reset/preview", "/world/reset/preview"):
             requested_workspace = str(data.get("workspace_id") or core.workspace_id)
             if requested_workspace != core.workspace_id:
@@ -3680,11 +3425,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, **result.to_dict()})
             return
 
-        # WORLD-001E.2, manual retry, only ever for a job already FAILED
-        # (attempts exhausted), never a way to re-run a SUCCEEDED job or
-        # jump a PENDING one. Requeues to PENDING; the worker's own poll
-        # loop picks it up and resumes from whichever phase was not yet
-        # PHASE_SUCCEEDED, same as automatic recovery.
+        # WORLD-001E.2: only a FAILED job can be retried; the worker resumes it from its first unfinished phase.
         if path.startswith("/v1/cognition/jobs/") and path.endswith("/retry"):
             prefix = "/v1/cognition/jobs/"
             job_id = path[len(prefix):-len("/retry")]
@@ -3700,9 +3441,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             return
 
         if path in ("/v1/providers/keys", "/providers/keys"):
-            # Accept { openai, anthropic, kimi, groq } or env-name keys.
-            # A newline in a value is a second env line; reject it before reload.
-            # {"remove": ["tavily"]} drops a key; everything else is a key to save.
             remove = data.get("remove") or []
             if not isinstance(remove, list):
                 self._json(400, {"ok": False, "error": "remove_must_be_list"})
@@ -3715,7 +3453,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": str(exc)})
                 return
             reset_core()
-            # Confirm reload without leaking secrets
             refreshed = get_core().safe_status()
             self._json(
                 200,
@@ -3729,7 +3466,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
-    def do_PATCH(self) -> None:  # noqa: N802
+    def do_PATCH(self) -> None:
         if self._reject_untrusted_mutation():
             return
         path = urlparse(self.path).path
@@ -3751,7 +3488,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 path[len("/v1/skills/"):], core.workspace_id, "ENABLED" if enabled else "DISABLED").view()})
             return
 
-        parts = path.split("/")  # /v1/daily/{date}/items/{item_id}
+        parts = path.split("/")
         if path.startswith("/v1/daily/") and len(parts) == 6 and parts[4] == "items":
             self._daily(200, lambda: core.set_daily_item_done(parts[3], parts[5], data))
             return
@@ -3760,10 +3497,9 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             prefix = "/v1/context/" if path.startswith("/v1/context/") else "/context/"
             item_id = _own_id(core, core.personal_context, path[len(prefix):])
             try:
-                # WORLD-001A/D: {"reject": true} / {"confirm": true} are
-                # governance (a human judged this Self item), distinct from
-                # an edit, never routed through update_supersede.
-                if data.get("reject") is True:  # JSON true only: "false" is not a decision
+                # WORLD-001A/D: reject and confirm are a human's governance decisions, never routed through
+                # update_supersede.
+                if data.get("reject") is True:
                     item = core.personal_context.reject(item_id, reason=str(data.get("reason") or ""))
                     if item is None:
                         self._json(404, {"ok": False, "error": "not_found"})
@@ -3778,11 +3514,10 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                     self._json(200, {"ok": True, "item": item.to_safe_dict()})
                     return
                 if all(data.get(k) is None for k in ("title", "content", "category", "metadata")):
-                    # a decision flag that is not JSON true must not fall through to an empty edit (new id)
                     self._json(400, {"ok": False, "error": "nothing to edit"})
                     return
                 if data.get("metadata") is not None and not isinstance(data.get("metadata"), dict):
-                    self._json(400, {"ok": False, "error": "metadata must be an object"})  # before anything is archived
+                    self._json(400, {"ok": False, "error": "metadata must be an object"})
                     return
                 item = core.personal_context.update_supersede(
                     item_id,
@@ -3801,8 +3536,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         if path.startswith("/v1/world/domains/") or path.startswith("/world/domains/"):
             prefix = "/v1/world/domains/" if path.startswith("/v1/world/domains/") else "/world/domains/"
             domain_id = _own_id(core, core.domain_candidates, path[len(prefix):])
-            # WORLD-001D: confirm/rename join WORLD-001B's reject. Exactly
-            # one action per call, no combined/implicit patching.
+            # WORLD-001D: exactly one action per call.
             if data.get("reject") is True:
                 domain = core.domain_candidates.reject(domain_id, reason=str(data.get("reason") or ""))
             elif data.get("confirm") is True:
@@ -3836,9 +3570,8 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, "domain": domain.to_safe_dict(core.key_resolver())})
             return
 
-        # WORLD-001D, placement detach. Hides it from the active graph
-        # (world_graph.py's REJECTED filter), never deletes the Knowledge or
-        # Domain, never erases the row's own observation history.
+        # WORLD-001D: detach hides a placement from the active graph. It never deletes the Knowledge,
+        # the Domain or the row's history.
         if path.startswith("/v1/world/placements/") or path.startswith("/world/placements/"):
             prefix = "/v1/world/placements/" if path.startswith("/v1/world/placements/") else "/world/placements/"
             placement_id = _own_id(core, core.domain_placements, path[len(prefix):])
@@ -3858,7 +3591,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             try:
                 item = core.confirm_memory(item_id, str(data.get("status") or ""))
                 self._json(200, {"ok": True, "item": item})
-            except (KeyError, PermissionError):  # foreign reads as missing
+            except (KeyError, PermissionError):
                 self._json(404, {"ok": False, "error": "not_found"})
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
@@ -3888,7 +3621,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
             try:
                 item = core.update_proposal_status(proposal_id, str(data.get("status") or ""))
                 self._json(200, {"ok": True, "item": item})
-            except (KeyError, PermissionError):  # foreign reads as missing
+            except (KeyError, PermissionError):
                 self._json(404, {"ok": False, "error": "not_found"})
             except ValueError as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
@@ -3896,7 +3629,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
         self._json(404, {"ok": False, "error": "not_found"})
 
-    def do_PUT(self) -> None:  # noqa: N802
+    def do_PUT(self) -> None:
         path = urlparse(self.path).path
         about_you_put = {"/v1/about-you/note": self._about_you_note_put,
                          "/v1/about-you/settings": self._about_you_settings_put}.get(path)
@@ -3908,7 +3641,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
                 about_you_put(get_core(), data)
             return
         if not (path.startswith("/v1/daily/") and path.count("/") == 3):
-            # Only the Daily Sync plan takes PUT; anywhere else stays the stdlib 501, body unread, connection closed.
             self.send_error(501, f"Unsupported method ({self.command!r})")
             return
         if self._reject_untrusted_mutation():
@@ -3919,7 +3651,7 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
         core = get_core()
         self._daily(200, lambda: core.save_daily_plan(path[len("/v1/daily/"):], data))
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_DELETE(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         if path.startswith("/v1/capture/"):
@@ -3986,7 +3718,6 @@ class SaiRuntimeHandler(BaseHTTPRequestHandler):
 
 
 
-#: What the original route shows inline. Everything else downloads.
 _ORIGINAL_INLINE = {
     ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
     ".gif": "image/gif", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8",
@@ -4004,15 +3735,10 @@ def _alias_old_name(core: Any, rename: Optional[dict[str, Any]]) -> Optional[str
         return core.source_aliases.add(workspace_id=core.workspace_id, source_id=rename["source_id"],
                                        alias=rename["old_title"], actor="owner", supplied_by=HUMAN_SUPPLIED).alias
     except SourceAliasError:
-        return None  # the name is already an active alias in this Workspace: it stays findable
+        return None
 
 
 def _library_original_file(core: Any, source_id: str) -> Any:
-    """(blob path, file name) of a source's stored upload in this workspace, or None.
-
-    The shelf lists a file before promotion. The staged bundle carries the same
-    collection uri, so the original is the upload either way.
-    """
     collections = getattr(core, "collections", None)
     library = getattr(core, "library", None)
     if collections is None or library is None:
@@ -4024,21 +3750,9 @@ def _library_original_file(core: Any, source_id: str) -> Any:
 
 
 def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: Any = None) -> dict[str, Any]:
-    """Run a growth pass over a bundle a human just activated.
-
-    LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): a library call. `grant_id` names an Owner grant of purpose
-    library_activate_growth that covers this run. No grant_id: growth skips (grant_missing). A grant_id
-    that is unknown, of another purpose, revoked, expired, not covering this run or out of calls: growth
-    skips with that reason. The activation already succeeded either way, and nothing is sent without a grant.
-
-    Reads the staged segments rather than the Source metadata, because the
-    segments are the words. `source_ref` comes from the envelope provenance
-    the connector recorded, which is `provider:external_id`, the INDEPENDENCE
-    boundary, so two transcript variants of one video can never be counted as
-    two agreeing sources.
-
-    Returns a report; never raises. An activation that succeeded stays
-    succeeded even when extraction falls over.
+    """LIB-ACTIVATE-GROWTH-GRANT-001 (ADR-087): growth from a bundle a human just activated runs only under
+    an Owner grant of purpose library_activate_growth that covers this run; otherwise it skips with the
+    reason. It never raises, because the activation already succeeded either way.
     """
     from sai.knowledge.independence import source_independence_key
 
@@ -4067,15 +3781,11 @@ def _grow_from_activated_bundle(core: Any, run_id: str, bundle: Any, grant_id: A
             grant=grant,
         )
         return outcome.to_dict()
-    except Exception as exc:  # noqa: BLE001. Activation already succeeded
+    except Exception as exc:
         return {"ok": False, "ran": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
 def _shelve_activated(core: Any, bundle: Any) -> None:
-    """A promoted source the library does not know yet gets its row.
-
-    The activation already succeeded. A write that fails is logged and does not change that answer.
-    """
     library = getattr(core, "library", None)
     if library is None or bundle is None:
         return
@@ -4089,9 +3799,8 @@ def _shelve_activated(core: Any, bundle: Any) -> None:
 
 def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]],
                          grant_id: Any = None) -> dict[str, Any]:
-    """Activate the chosen staged runs of a collection, then grow from each,
-    as POST /v1/knowledge/{run_id}/activate does for one run. The one `grant_id` is checked
-    per run (LIB-ACTIVATE-GROWTH-GRANT-001): a run it does not cover skips growth with a reason."""
+    """LIB-ACTIVATE-GROWTH-GRANT-001: the one grant_id is checked per run; a run it does not cover skips
+    growth with a reason."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     # INGEST-CLEAN-001: garbled text is not activated in bulk. The Owner can still
@@ -4106,7 +3815,7 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
                                                            workspace_root=core.knowledge.root)))
         except WorkspaceKnowledgeError as exc:
             failed.append({"path": item["path"], "error": str(exc)})
-    core.knowledge.reload()  # once, before growth reads the segments
+    core.knowledge.reload()
     grown = []
     for run_id, bundle in bundles:
         growth = _grow_from_activated_bundle(core, run_id, bundle, grant_id=grant_id)
@@ -4120,9 +3829,8 @@ def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, 
 
 
 def _imported(core: Any, collection_id: str, targets: Any, grant_id: Any) -> dict[str, Any]:
-    """SAI-474: shelving an import (and its growth) is a background job the orb reports when it ends.
-    With nothing to shelve no job ran, so nothing is reported. This covers first run, whose import is
-    an Instagram export: its posts all go to Personal Context and leave no Knowledge to shelve."""
+    """SAI-474: shelving an import is a background job the orb reports when it ends. With nothing to
+    shelve no job ran, so nothing is reported; a first-run Instagram export leaves no Knowledge."""
     from sai.knowledge.ingestion.collection import CollectionError
 
     if not targets:
@@ -4130,7 +3838,7 @@ def _imported(core: Any, collection_id: str, targets: Any, grant_id: Any) -> dic
     try:
         out = _activate_collection(core, collection_id, targets, grant_id=grant_id)
     except CollectionError:
-        raise  # refused before any work: nothing ended
+        raise
     except Exception:
         core.note_job("import", False, collection_id, {"view": "lib"})
         raise
@@ -4156,15 +3864,10 @@ def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = Fals
     global _CORE, _BOUND_PORT
     _BOUND_PORT = port
     _CORE = _build_core(prefer_mock)
-    # WORLD-001E.2: runs the crash-recovery pass (any job left RUNNING by a
-    # previous process becomes PENDING again) before this process accepts
-    # its first request, then starts polling. See get_core()'s matching
-    # comment. This is the OTHER core-construction path (serve() builds
-    # _CORE directly rather than through get_core()).
+    # WORLD-001E.2: serve() builds _CORE itself, so it starts the CognitionWorker as get_core() does.
     _CORE.cognition_worker.start()
     httpd = _ExclusiveHTTPServer((host, port), SaiRuntimeHandler)
     if _CORE.router.config.get("startup_check", True) is not False:
-        # Background, after the port is bound: startup never waits on a model call.
         _model_sweep(_CORE.router).start()
     retrieval = retrieval_service.on_boot(getattr(_CORE.assembler, "hybrid_retriever", None))
     print(f"Sai Core runtime listening on http://{host}:{port}")
@@ -4226,7 +3929,6 @@ def main(argv: list[str] | None = None) -> int:
         help="Prefer cloud providers first (default behavior)",
     )
     args = parser.parse_args(argv)
-    # Default: live providers; --mock forces mock preference
     prefer_mock = bool(args.mock) and not args.live_prefer
     serve(args.host, args.port, prefer_mock=prefer_mock)
     return 0

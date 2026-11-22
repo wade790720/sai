@@ -1,17 +1,7 @@
-/**
- * State -> rendering parameters for SaiCore (Task 04).
- *
- * SaiCore stays the same entity across states, it never swaps to a
- * different scene/component. Only these semantic parameters change, and
- * SaiCore interpolates toward them smoothly.
- *
- * All five states of the product's state model are defined here so the Core's
- * visual identity is settled in one place. Only `idle` and `reasoning` are
- * wired into Sai Home; the rest carry their appearance ahead of the UI that
- * will eventually drive them.
- *
- * Colour follows the semantic palette: violet = cognition, blue = knowledge,
- * green = confirmed, amber = needs human attention.
+/*
+ * Task 04: SaiCore keeps one scene across states and eases toward these
+ * parameters. Colour follows the semantic palette: violet = cognition,
+ * blue = knowledge, green = confirmed, amber = needs human attention.
  */
 export type SaiCoreState =
   | 'idle'

@@ -1,6 +1,4 @@
 /**
- * The Library's types. Pure: the runtime stays in runtimeApi.
- *
  * The Library and the star map share one classification: regions and placements (ADR-126).
  * A source's primary region is derived by the runtime; an unplaced source is in 未歸屬,
  * a display group that is never stored.
@@ -49,8 +47,7 @@ export interface LibrarySource extends SourcePlace {
   citation_count: number
   /** The keys a Knowledge object cites this source by: its id, and for an upload its folder key. */
   refs?: string[]
-  /** SAI-353: current refined document for this source, when one exists. */
-  /** as_is: the 提煉稿 is the source as it is (「不需提煉」). */
+  /** SAI-353: current refined document for this source, when one exists. `as_is`: the 提煉稿 is the source as it is (「不需提煉」). */
   refined?: { id: string; stale: boolean; status?: string; as_is?: boolean } | null
 }
 
@@ -139,8 +136,7 @@ export interface LibraryPage extends SourcePlace {
   same_content?: { id: string; title: string; path: string }[]
   source_kind: string | null
   summary: string
-  /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). */
-  /** `markdown`: the stored upload is .md or .markdown, so the page can render it. */
+  /** `file`: the uploaded bytes are stored, so the page can open them (GET .../original). `markdown`: the stored upload is .md or .markdown, so the page can render it. */
   original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; inline?: boolean; markdown?: boolean }
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
@@ -266,7 +262,6 @@ export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reas
       for (const id of b.missing ?? []) out.push({ id, reason: 'no_answer' })
       for (const id of b.skipped ?? []) out.push({ id, reason: 'source_changed' })
     } else {
-      // A batch that never ran carries the reason the run stopped, or none while the run is still moving.
       const why = b.status === 'failed' || b.status === 'ambiguous' ? b.reason : job.reason
       const reason = why ? jobReasonKey(why) : 'not_run'
       for (const id of b.source_ids) out.push(b.error_code ? { id, reason, code: b.error_code } : { id, reason })

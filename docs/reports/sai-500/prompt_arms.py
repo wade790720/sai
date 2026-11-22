@@ -21,21 +21,19 @@ sys.path.insert(0, str(worktree))
 scratch = Path(tempfile.mkdtemp(prefix="sai500-"))
 os.environ["SAI_ROOT"] = str(scratch)
 
-import scripts.library_retrieval_eval as E  # noqa: E402
-from scripts.library_benchmark import equivalents, load  # noqa: E402
-from sai.knowledge.workspace_store import WorkspaceKnowledgeStore  # noqa: E402
-from sai.runtime.context import ContextAssembler  # noqa: E402
-from sai.runtime.hybrid_retriever import RELEVANCE_MIN, VECTOR_TOP_N  # noqa: E402
-from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever  # noqa: E402
-from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS  # noqa: E402
+import scripts.library_retrieval_eval as E
+from scripts.library_benchmark import equivalents, load
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+from sai.runtime.context import ContextAssembler
+from sai.runtime.hybrid_retriever import RELEVANCE_MIN, VECTOR_TOP_N
+from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
+from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID as WS
 
 QUERY = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
 PROMPTS = {"none": "", "query": QUERY}
 
 
 class Prompted:
-    """The engine, with a prompt before every query it embeds. Everything else is the engine's."""
-
     def __init__(self, inner, prefix):
         self._inner, self._prefix = inner, prefix
 
@@ -64,7 +62,6 @@ for arm in arms:
     assembler.hybrid_retriever = hybrid
     results[arm] = E.measure(assembler, lexical, questions, eq=eq, doc_of=doc_of,
                              char_budget=DEFAULT_CHAR_BUDGET, setting="hybrid")
-    # Embedding alone: where the first support document sits in the top VECTOR_TOP_N by cosine.
     cands = {(c.bundle_id, c.object_id): c.source_id for c in lexical.candidates(WS)}
     index, ranks = hybrid.index(WS), {}
     for q in questions:

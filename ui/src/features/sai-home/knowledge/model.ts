@@ -2,13 +2,8 @@ import type { Excerpt, KnowledgeCandidate, PersonalUniverseView, PersonalWorldGr
 import { isKnowledge } from '../shell/useHomeLive'
 
 /**
- * Real runtime data -> the Knowledge zoom levels (V4 production plan, M3).
- *
- * Inputs: `/v1/universe` candidates (CONCEPT, RELATION, EVIDENCE; REJECTED
- * and growth-event records dropped by the same rule the orbit counts with),
- * `/v1/world/graph` domains and placements, and the person's highlights.
- * Nothing here is invented: an object with no domain goes to one "Unplaced"
- * group, a highlight with no concept on this map goes to "Unfiled" (ADR-058).
+ * An object with no domain goes to one "Unplaced" group, a highlight with no
+ * concept on this map goes to "Unfiled" (ADR-058).
  * Highlights are projected next to concepts; they never become Knowledge (ADR-064).
  */
 
@@ -16,8 +11,7 @@ import { isKnowledge } from '../shell/useHomeLive'
 export type Lifecycle = 'CONFIRMED' | 'CANDIDATE'
 
 export interface KSource { id: string; label: string }
-/** `revision`: what a rename must name (KNOWLEDGE-GOV-001), from the candidate's metadata. */
-/** `placements`: its active placements (id, domain) on the graph, which a move detaches (KNOWLEDGE-NODE-EDIT). */
+/** `revision`: what a rename must name (KNOWLEDGE-GOV-001). `placements`: its active placements on the graph, which a move detaches (KNOWLEDGE-NODE-EDIT). */
 export interface KConcept { id: string; label: string; description: string; lifecycle: Lifecycle; domainId: string; sources: KSource[]; revision: number; placements: { id: string; domainId: string }[] }
 export interface KClaim { id: string; statement: string; lifecycle: Lifecycle; conceptIds: string[]; sources: KSource[] }
 export interface KEvidence { id: string; summary: string; stance: string; evidenceType: string; lifecycle: Lifecycle; targetId: string; sources: KSource[] }
@@ -87,7 +81,6 @@ export interface KnowledgeInput {
 
 export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel, sourceNames: names }: KnowledgeInput): KnowledgeIndex {
   const rows = (universe?.candidates ?? []).filter(isKnowledge)
-  // A relation or evidence may name a candidate by its store id or by its payload id (concept.<slug>).
   const canon = new Map<string, string>()
   for (const c of rows) {
     canon.set(c.id, c.id)
@@ -96,7 +89,6 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
   }
   const resolve = (ref: unknown) => canon.get(str(ref)) ?? ''
 
-  // Domains: a placement into an active Domain candidate, the confirmed one first.
   const domain = new Map<string, KDomain>()
   for (const d of graph?.domains ?? []) {
     if (d.lifecycle === 'REJECTED') continue
@@ -107,8 +99,6 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
   const placementsOf = new Map<string, { id: string; domainId: string }[]>()
   const placements = [...(graph?.placements ?? [])].filter((p) => p.lifecycle !== 'REJECTED' && domain.has(p.domain_ref))
   placements.sort((a, b) => Number(b.lifecycle === 'CONFIRMED') - Number(a.lifecycle === 'CONFIRMED'))
-  // shortcut: a concept placed in two domains is drawn in its first one only; draw it in each when people place concepts twice.
-  // knowledge_ref is the candidate store id today (domain_formation.py); a payload id resolves too.
   for (const p of placements) {
     const ref = resolve(p.knowledge_ref) || p.knowledge_ref
     if (!placed.has(ref)) placed.set(ref, p.domain_ref)
@@ -133,7 +123,6 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
 
   const relations: KRelation[] = []
   const relationsOf = new Map<string, KRelation[]>()
-  // Claims are ClaimStore rows. This map stays empty: a universe candidate is not a claim.
   const claim = new Map<string, KClaim>()
   const claimsOf = new Map<string, KClaim[]>()
   const looseClaims: KClaim[] = []
@@ -141,7 +130,6 @@ export function buildKnowledgeIndex({ universe, graph, highlights, unplacedLabel
     if (c.kind !== 'RELATION') continue
     const pay = rec(c.payload)
     const from = resolve(pay.source_ref), to = resolve(pay.target_ref)
-    // An end that is not in this list (rejected, or past the runtime limit) is not drawn or counted.
     if (!from || !to) continue
     const r: KRelation = {
       id: c.id, from, to, type: str(pay.relation_type) || 'RELATED_TO', lifecycle: lifecycleOf(c),

@@ -1,7 +1,6 @@
 /**
  * @vitest-environment happy-dom
  *
- * A production build never shows demo content: no switch, no demo classes, and a saved 'on' changes nothing.
  * fetch is stubbed with an empty SAI_ROOT; no model is called.
  */
 import { act as reactAct } from 'react'
@@ -13,10 +12,6 @@ import '../../i18n'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// A test that timed out keeps running. Its late act() calls would overlap the next test's, so every act() and root
-// goes through here: once a test ends, its act() throws, and afterEach waits for its open act() and unmounts its roots.
-// Each test body runs with its own generation in async context, so a body parked in any await (a raw timer included)
-// still carries its own generation when it wakes in a later test, and its next act() or load() throws.
 let ended = false
 let gen = 0
 const owner = new AsyncLocalStorage<number>()
@@ -83,7 +78,6 @@ const SAI = { id: 'dom_sai', name: 'Sai' }
 const librarySource = (id: string, title: string, region = SAI) => ({ id, title, source_kind: 'FILE', imported_at: '2026-11-01T00:00:00Z', active: true, citation_count: 0, primary_region: region, also_in: [], source_folder: '' })
 type LibrarySource = ReturnType<typeof librarySource>
 
-/** A Library with the regions its sources sit in. The map data waits for `ready`. */
 function libraryRoot(sources: () => LibrarySource[], ready: Promise<void> = Promise.resolve()) {
   const groups = () => [...new Map(sources().map((x) => [x.primary_region.id, x.primary_region])).values()].map((r) => {
     const inside = sources().filter((x) => x.primary_region.id === r.id)
@@ -146,7 +140,6 @@ describe('SaiWorkspace in a production build', () => {
     expect(host.querySelector('#bMock')).toBeNull()
     expect(host.querySelector('[data-mock], .v84r-todo, .v84r-mockblock')).toBeNull()
     expect(host.textContent).not.toContain('MOCK')
-    // One import link on an empty library, not one per empty section.
     expect(host.querySelectorAll('#doc [data-go="doc:lib"]')).toHaveLength(1)
 
     await act(async () => { root.unmount() })
@@ -199,7 +192,6 @@ describe('developer mode in the workspace', () => {
 
     await act(async () => { host.querySelector<HTMLElement>('#bSettings')?.click() })
     await until(() => host.querySelector('.v84r-panelwrap .sn-set-page') !== null, host)
-    // Settings is a page: no close bar, the breadcrumb names it.
     expect(host.querySelector('.v84r-panelwrap .sn-set-page')).not.toBeNull()
     expect(host.querySelector('.v84r-panelbar')).toBeNull()
     expect(host.querySelector('#ladder')?.textContent).toContain('設定')
@@ -256,7 +248,6 @@ describe('the star map reads the Library regions', () => {
     const mapText = host.querySelector('#map')?.textContent ?? ''
     expect(mapText).toContain('Sai')
     expect(mapText).toContain('23 份來源 · 待提煉 0')
-    // The Library's loose source puts 未歸屬 on the map as a group; a source is never a node.
     expect(mapText).toContain('未歸屬')
     expect(mapText).not.toContain('檢索筆記甲')
     expect(host.textContent).not.toContain('星圖上還沒有區域')
@@ -269,7 +260,6 @@ describe('the star map reads the Library regions', () => {
     await act(async () => { host.querySelector<HTMLElement>('#mapside [data-to-refine]')?.click() })
     await waitFor(() => !!host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]'))
     expect(host.querySelector('[data-testid="v85-lib-region-page"]')?.textContent).toContain('檢索筆記乙')
-    // Back to the map by region id, not by name.
     await act(async () => { host.querySelector<HTMLElement>('[data-testid="v85-region-on-map"]')?.click() })
     await waitFor(() => (host.querySelector('#mapside h2')?.textContent ?? '') === 'Sai')
 
@@ -293,26 +283,21 @@ describe('the star map reads the Library regions', () => {
     location.hash = '#/library/shelf/dom_sai'
     const { host, waitFor, unmount } = await mount()
     const regionPage = () => host.querySelector('[data-testid="v85-lib-region-page"][data-region-id="dom_sai"]')
-    // A restart (the Library arriving after the map data) would draw the screen again: mark it once none is coming.
     await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記乙') && mapState(host) !== 'restarting')
     const before = regionPage()
     expect(before).not.toBeNull()
 
-    // A source lands in the region: its count changes, as when an accepted proposal moves a source.
     sources = [...sources, src('c', '檢索筆記丙')]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => (regionPage()?.textContent ?? '').includes('檢索筆記丙'))
-    // Held: the map keeps its data under this screen and restarts only once the person leaves it.
     expect(mapState(host)).toBe('held')
     expect(before?.isConnected).toBe(true)
     expect(regionPage()).toBe(before)
 
     await act(async () => { host.querySelector<HTMLElement>('#bMap')?.click() })
     await waitFor(() => (host.querySelector('#map')?.textContent ?? '').includes('3 份來源'))
-    // The restart opens the page in the URL a moment after it starts.
     await waitFor(() => location.hash === '#/atlas' && !(host.querySelector('#ladder')?.textContent ?? '').includes('今天'))
 
-    // An open panel stays open through a data change too; the map restarts once it is closed.
     const panelBar = () => host.querySelector('.v84r-panelbar')
     await act(async () => { host.querySelector<HTMLElement>('#v84indexOpen')?.click() })
     await act(async () => { host.querySelector<HTMLElement>('[data-v84nav="panel:review"]')?.click() })
@@ -335,7 +320,6 @@ describe('the star map reads the Library regions', () => {
     const { host, waitFor, unmount } = await mount()
     await waitFor(() => (host.textContent ?? '').includes('檢索筆記甲') && mapState(host) !== 'restarting')
 
-    // A source lands in a new region, as when an accepted proposal makes one. The map still has the old regions.
     sources = [...sources, librarySource('n', '新區域的筆記', { id: 'dom_new', name: '新區域' })]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => mapState(host) === 'held')
@@ -360,7 +344,6 @@ describe('the star map reads the Library regions', () => {
     const { host, waitFor, unmount } = await mount()
     await waitFor(() => (host.textContent ?? '').includes('乙的筆記') && mapState(host) !== 'restarting')
 
-    // 甲's only source moves to 丙: 甲 leaves, and 乙 and 丙 move up a row. The map waits behind the Library screen.
     sources = [sources[1], sources[2], librarySource('a', '甲的筆記', bing)]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => mapState(host) === 'held')
@@ -375,7 +358,6 @@ describe('the star map reads the Library regions', () => {
     await unmount()
   }, 30_000)
 
-  // ⌘ K is the app-wide search; it reads the regions the Library reads, so a region made while the map waits is listed.
   async function mountWithSearch() {
     const { SaiWorkspace } = await load(() => import('./SaiWorkspace'))
     const { SearchShortcut } = await load(() => import('../search/SearchShortcut'))
@@ -391,7 +373,6 @@ describe('the star map reads the Library regions', () => {
       const input = document.querySelector<HTMLInputElement>('.sai-search input')!
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
       await act(async () => { set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
-      // The dialog reads the Library's regions when it opens; they arrive together.
       await waitFor(() => rows().some((b) => b.getAttribute('aria-label')?.startsWith('區域 · ')))
       return rows()
     }
@@ -413,7 +394,6 @@ describe('the star map reads the Library regions', () => {
     const rows = await search('新區域')
     const row = rows.find((b) => b.getAttribute('aria-label') === '區域 · 新區域')
     expect(row, rows.map((b) => b.getAttribute('aria-label')).join(' | ')).toBeTruthy()
-    // Still on the Library screen: the search did not restart the map.
     expect(host.textContent).toContain('檢索筆記甲')
     await act(async () => { row!.click() })
     await waitFor(() => location.hash === '#/atlas/dom_new' && (host.querySelector('#ladder')?.textContent ?? '').includes('新區域'))
@@ -430,19 +410,16 @@ describe('the star map reads the Library regions', () => {
     const { host, waitFor, search, unmount } = await mountWithSearch()
     await waitFor(() => (host.textContent ?? '').includes('乙的筆記') && mapState(host) !== 'restarting')
 
-    // ⌘ K opens while 甲 still exists. Then 甲's only source moves to 乙, so 甲 is gone; the held map still has it.
     const old = await search('區')
     expect(old.map((b) => b.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['區域 · 甲區', '區域 · 乙區']))
     sources = [sources[1], librarySource('a', '甲的筆記', yi)]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await waitFor(() => mapState(host) === 'held')
-    // The row read before 甲 left lands on the whole map, not on the region now in 甲's place.
     await act(async () => { old.find((b) => b.getAttribute('aria-label') === '區域 · 甲區')!.click() })
     await waitFor(() => mapState(host) === 'current' && (location.hash === '#/atlas' || /[甲乙]區/.test(host.querySelector('#ladder')?.textContent ?? '')))
     expect(location.hash).toBe('#/atlas')
     expect(host.querySelector('#ladder')?.textContent).not.toContain('乙區')
     expect(host.querySelector('#ladder')?.textContent).not.toContain('甲區')
-    // Opened again, ⌘ K no longer lists 甲.
     const labels = (await search('區')).map((b) => b.getAttribute('aria-label'))
     expect(labels).toContain('區域 · 乙區')
     expect(labels).not.toContain('區域 · 甲區')
@@ -453,7 +430,6 @@ describe('the star map reads the Library regions', () => {
     vi.stubEnv('DEV', false)
     let release = () => {}
     libraryRoot(() => [librarySource('a', '檢索筆記甲')], new Promise<void>((r) => { release = r }))
-    // First run ends with an import before the map data has arrived, and so opens 待你確認.
     vi.doMock('../sai-home/onboarding/useFirstRun', async () => {
       const { useState } = await import('react')
       return { useFirstRun: () => { const [open, setOpen] = useState(true); return [open, setOpen, true] } }
@@ -513,7 +489,6 @@ totals: {}, growth_enabled: false,
         ok: true,
         graph: {
           domains: [{ id: 'd1', label: '定價', lifecycle: 'CANDIDATE', observation_count: 1, explicit_user_named: false, formation_reason: '', origin_mix: {}, independence_groups: [] }],
-          // c-old fell off the universe list; the graph still lists it and its placement, as the runtime does.
           placements: [placed('c-ok', 'CONFIRMED'), placed('c-cand', 'CANDIDATE'), placed('c-same', 'CONFIRMED'), placed('c-old', 'CONFIRMED')],
           links: [],
           knowledge_nodes: [
@@ -617,7 +592,6 @@ describe('one interface: nothing leads to the old home', () => {
       if (url.includes('/v1/conversations?')) return json({ threads: [{ id: 't1', title: '舊的對話', updated_at: '2026-11-15T10:00:00Z' }] })
       return base(input, init)
     }))
-    // The last conversation is remembered, so the page would reopen it without the new-conversation step.
     localStorage.setItem('sai.lastThreadId', 't1')
     const { host, waitFor, done } = await mount()
     await waitFor(() => host.querySelector('#bChats') !== null)
@@ -627,13 +601,11 @@ describe('one interface: nothing leads to the old home', () => {
     await act(async () => { host.querySelector<HTMLElement>('#bChats')?.click() })
     await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') !== null)
     await waitFor(() => host.querySelector('.sn-chat-head h2')?.textContent !== '舊的對話')
-    // The list on the left, a blank conversation on the right, one input box, no close button.
     expect(host.querySelector('.sn-chat-list')?.textContent).toContain('舊的對話')
     expect(host.querySelector('.sn-chat-stream')?.textContent).not.toContain('你好')
     expect(host.querySelector('.v84r-panelbar')).toBeNull()
     expect(host.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
     expect(host.querySelector('#ladder')?.textContent).toBe('Sai/對話')
-    // Leaving and coming back writes nothing: no empty conversation is saved.
     await act(async () => { host.querySelector<HTMLElement>('#bToday')?.click() })
     await waitFor(() => host.querySelector('.v84r-panelwrap .sn-chat') === null)
     await act(async () => { host.querySelector<HTMLElement>('#bChats')?.click() })
@@ -653,7 +625,6 @@ describe('the orb after the navigation change', () => {
       ? json({ ok: true, totals: {}, growth_enabled: false, candidates: [{ id: 'mock-pending-1', kind: 'CONCEPT', status: 'PROPOSED', governable: true, title: 'MOCK 待確認', display_title: 'MOCK 待確認', payload: {}, metadata: {} }] })
       : base(input)))
   }
-  // Seen means a second on screen. Fake timers make that second pass only when the test says, however busy the machine.
   // Short steps: one long act() would hold the page change back until it ends.
   const tick = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { await vi.advanceTimersByTimeAsync(50) }) }
 
@@ -692,7 +663,6 @@ describe('the orb after the navigation change', () => {
 })
 
 describe('the orb hears background jobs end (SAI-474)', () => {
-  /** Stands in for the browser's EventSource on /v1/events?stream=jobs; nothing connects to a runtime. */
   class FakeSource {
     static last: FakeSource | null = null
     listeners = new Map<string, (e: MessageEvent) => void>()
@@ -722,8 +692,8 @@ describe('the orb hears background jobs end (SAI-474)', () => {
 
     await act(async () => { source.push('e1', 'import', 'done', { view: 'lib' }) })
     expect(pstat()).toBe('匯入的檔案處理好了')
-    await act(async () => { source.push('e1', 'import', 'done', { view: 'lib' }) })  // a reconnect replays it
-    await act(async () => { source.push('e0', 'nonsense', 'done', { view: 'lib' }) })  // a kind this page does not know
+    await act(async () => { source.push('e1', 'import', 'done', { view: 'lib' }) })
+    await act(async () => { source.push('e0', 'nonsense', 'done', { view: 'lib' }) })
     expect(pstat()).toBe('匯入的檔案處理好了')
 
     await act(async () => { host.querySelector<HTMLElement>('#bLib')!.click() })

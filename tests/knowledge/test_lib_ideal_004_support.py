@@ -17,8 +17,6 @@ def _label(claim: str, quote: str, model: str | None = None) -> tuple[str, str |
     return support.combine(support.local_checks(claim, quote), model)
 
 
-# -- the cases LIB-IDEAL-003 handed to this ticket: never ENTAILED, even when a model says so -----------------
-
 @pytest.mark.parametrize("claim, quote", [
     ("營收在上半年成長 12%。", "營收在下半年成長 12%。"),
     ("More than 40 patients enrolled.", "Less than 40 patients enrolled."),
@@ -49,32 +47,30 @@ def test_handed_off_cases_are_never_entailed(claim, quote):
 ])
 def test_each_local_check_lowers_and_names_itself(claim, quote, label, by):
     assert _label(claim, quote) == (label, by)
-    assert _label(claim, quote, model=ENTAILED) == (label, by)  # a model cannot raise it back
+    assert _label(claim, quote, model=ENTAILED) == (label, by)
 
 
 def test_a_clean_pair_stays_unchecked_without_a_model():
     pair = ("Old Moss is fed every 12 hours.", "Old Moss is fed every 12 hours at a ratio of 1:2:2.")
     assert _label(*pair) == (UNCHECKED, None)
     assert _label(*pair, model=ENTAILED) == (ENTAILED, "model")
-    assert _label(*pair, model=CONTRADICTED) == (CONTRADICTED, "model")  # lowering is always allowed
-    # Translations keep their numbers: 12 hours and 12 小時 are one quantity.
+    assert _label(*pair, model=CONTRADICTED) == (CONTRADICTED, "model")
     assert _label("老苔每 12 小時餵。", "Old Moss is fed every 12 hours.") == (UNCHECKED, None)
-    assert _label("不超過總跑量的 30%。", "at most 30% of the total.")[0] == UNCHECKED  # a bound, not a negation
+    assert _label("不超過總跑量的 30%。", "at most 30% of the total.")[0] == UNCHECKED
 
 
 @pytest.mark.parametrize("claim, quote", [
-    ("老苔酵種每 24 小時餵一次。", "老苔酵種每 24 小時餵一次，不是每 12 小時。"),  # P66
-    ("紅曦七號的株距是 50 公分。", "紅曦七號的株距是 50 公分，而不是 60 公分。"),  # P67
+    ("老苔酵種每 24 小時餵一次。", "老苔酵種每 24 小時餵一次，不是每 12 小時。"),
+    ("紅曦七號的株距是 50 公分。", "紅曦七號的株距是 50 公分，而不是 60 公分。"),
     ("The trial steeps coffee for 12 hours.",
      "After the recount, the trial steeps coffee for 12 hours, not 18 hours."),
 ])
 def test_model_contradicted_on_contrast_x_claim_is_uncertain_neutral(claim, quote):
-    """LIB-IDEAL-004-CONTRAST-001: local saw X, not Y; claim is X; model CONTRADICTED → NEUTRAL, not CONTRADICTED."""
+    """LIB-IDEAL-004-CONTRAST-001: local saw X, not Y; claim is X; a model CONTRADICTED gives NEUTRAL, not CONTRADICTED."""
     assert _label(claim, quote) == (UNCHECKED, None)
     assert _label(claim, quote, model=CONTRADICTED) == (NEUTRAL, "contrast")
-    assert _label(claim, quote, model=ENTAILED) == (ENTAILED, "model")  # a model may still say ENTAILED
+    assert _label(claim, quote, model=ENTAILED) == (ENTAILED, "model")
     assert _label(claim, quote, model=NEUTRAL) == (NEUTRAL, "model")
-    # The Y of the same quote stays a firm CONTRADICTED; the model cannot demote that away.
     y = ("老苔酵種每 12 小時餵一次。" if "24" in claim else
          "紅曦七號的株距是 60 公分。" if "50" in claim else
          "The trial steeps coffee for 18 hours.")
@@ -96,22 +92,17 @@ def test_fixture_error_rate_and_safety():
     from scripts.eval_support import evaluate
 
     report = evaluate()
-    assert report["pairs"] >= 100  # 60 in round 1, 26 more in round 2, 16 more in round 3
+    assert report["pairs"] >= 100
     assert set(report["gold"]) == {ENTAILED, CONTRADICTED, NEUTRAL}
-    # Local checks never say ENTAILED, and none of the handed-off cases is left UNCHECKED.
     assert all(report["matrix"][g].get(ENTAILED, 0) == 0 for g in report["matrix"])
     wrong = {w["id"] for w in report["misjudged"]}
     assert not wrong & {"P28", "P30", "P47"}
-    # Round 2: no gold ENTAILED pair is CONTRADICTED, every "X, not Y" correction is right, and true
-    # contradictions did not drop (15 of the first 19, plus both new Y claims).
     assert report["false_contradicted_on_entailed"] == []
     assert not wrong & {f"P{n}" for n in range(61, 73)}
     assert report["matrix"][CONTRADICTED][CONTRADICTED] >= 17
-    assert not wrong & {f"P{n}" for n in range(87, 103)}  # round 3: verbatim, negative restatements, multi-clause
-    assert report["error_rate"] <= 0.2  # measured 0.147 on 102 pairs (support/3); a regression guard, not a target
+    assert not wrong & {f"P{n}" for n in range(87, 103)}
+    assert report["error_rate"] <= 0.2
 
-
-# -- round 3: the claim is scoped like the quote ------------------------------------------------------------
 
 SENT = "After the recount, the trial steeps coffee for 12 hours, not 18 hours."
 
@@ -162,8 +153,6 @@ def test_every_corpus_sentence_checked_against_itself_is_never_contradicted():
     wrong = [s for s in sorted(sentences) if support.combine(support.local_checks(s, s, s))[0] == CONTRADICTED]
     assert wrong == []
 
-
-# -- round 2: the verifier's blocker and notes ---------------------------------------------------------------
 
 @pytest.mark.parametrize("claim, quote", [
     ("The trial steeps coffee for 12 hours", "After the recount, the trial steeps coffee for 12 hours, not 18 hours."),
@@ -244,11 +233,10 @@ def test_an_uncertain_negation_is_neutral_but_still_goes_to_the_model():
         "Unit tests at Kestrel Labs never open a real socket; network calls are replaced by fakes."
     checks = support.local_checks(claim, quote)
     assert support.combine(checks) == (NEUTRAL, "negation") and not support.firm(checks)
-    assert support.combine(checks, ENTAILED) == (ENTAILED, "model")  # the model resolves it
+    assert support.combine(checks, ENTAILED) == (ENTAILED, "model")
     record = {"id": "w0.c1", "text": claim, "citations": [{"quote": quote}],
               "support": {"label": NEUTRAL, "checks": checks}}
     assert support.to_ask([record]) == [record]
-    # A firm failure is never sent: the model could not raise it.
     firm = support.local_checks("Kestrel Labs unit tests open a real socket", quote)
     assert support.firm(firm) and support.to_ask([{**record, "support": {"checks": firm}}]) == []
 
@@ -260,14 +248,12 @@ def test_combine_says_entailed_only_when_a_model_did():
 
     bogus = [{"check": "x", "result": "fail", "label": ENTAILED}, {"check": "y", "result": "pass"}]
     assert support.combine(bogus) == (UNCHECKED, None)
-    assert support.combine(bogus, "entailed") == (UNCHECKED, None)  # only the exact label counts
+    assert support.combine(bogus, "entailed") == (UNCHECKED, None)
     for pair in yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))["pairs"]:
         checks = support.local_checks(pair["claim"], pair["quote"], pair.get("context"))
         for model in (None, NEUTRAL, CONTRADICTED, "BOGUS"):
             assert support.combine(checks, model)[0] != ENTAILED
 
-
-# -- inside the understand pipeline -------------------------------------------------------------------------
 
 class SupportRouter(Router):
     """The LIB-IDEAL-003 mock, plus the support call: ENTAILED for every claim it is shown, with free text."""
@@ -299,12 +285,12 @@ def test_without_consent_every_label_is_local_and_none_is_entailed(tmp_path: Pat
     assert result["ok"] and not any(p.startswith("CLAIMS:") for p in router.calls)
     assert result["support_version"] == support.SUPPORT_VERSION
     for claim in result["claims"]:
-        assert claim["quote_label"] == claim["label"]  # the literal label is unchanged
+        assert claim["quote_label"] == claim["label"]
         assert claim["support_label"] in (UNCHECKED, NEUTRAL, CONTRADICTED)
         assert claim["support"]["label"] == claim["support_label"] and claim["support"]["checks"]
-        assert claim["citations"][0]["segment_id"]  # still traceable
+        assert claim["citations"][0]["segment_id"]
     hedged = next(c for c in result["claims"] if c["text"].startswith("A longer bulk may"))
-    assert hedged["support_label"] == UNCHECKED  # the claim keeps its own hedge
+    assert hedged["support_label"] == UNCHECKED
 
 
 def test_consented_support_call_walks_the_bound_provider_and_stores_no_text(tmp_path: Path):
@@ -317,7 +303,6 @@ def test_consented_support_call_walks_the_bound_provider_and_stores_no_text(tmp_
     assert kw["provider"] == "mock" and kw["allow_fallback"] is False and kw["only_providers"] == frozenset({"mock"})
     by_text = {c["text"]: c for c in result["claims"]}
     fed = by_text["Old Moss is fed every 12 hours at 1:2:2."]
-    # The quote stops before 1:2:2: the numbers check lowers it, whatever the model said.
     assert fed["support_label"] == NEUTRAL and fed["support"]["set_by"] == "numbers" and fed["support"]["model"] is None
     plain = by_text["The crumb opens because the dough is fully proofed."]
     assert plain["support_label"] == ENTAILED and plain["support"]["set_by"] == "model"
@@ -352,4 +337,4 @@ def test_a_saved_result_from_before_gets_local_checks_on_read(tmp_path: Path):
     got = understand.saved(library, sid)
     assert got["support_version"] == support.SUPPORT_VERSION
     assert all(c["support_label"] in (UNCHECKED, NEUTRAL, CONTRADICTED) for c in got["claims"])
-    assert "support_label" not in path.read_text(encoding="utf-8")  # the stored row is never rewritten
+    assert "support_label" not in path.read_text(encoding="utf-8")

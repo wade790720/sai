@@ -23,9 +23,6 @@ QUOTA = ProviderErrorCode.QUOTA_EXHAUSTED.value
 
 
 class ChainSpy:
-    """Two network providers. Records every call. Without a provider it routes to beta,
-    which is what the normal extraction order would do here."""
-
     def __init__(self, *, alpha_fails: tuple[str, ...] = ()) -> None:
         self.providers = {n: SimpleNamespace(model=m) for n, m in (("alpha", "a1"), ("beta", "b1"), ("mock", "m"))}
         self.alpha_fails = alpha_fails
@@ -61,10 +58,10 @@ def core_answered_by_alpha(tmp_path: Path, spy: ChainSpy) -> Any:
 
     def answered_by_alpha(request: SaiRequest) -> Any:
         response = handle(request)
-        response.provider = "alpha"  # the provider that answered this turn
+        response.provider = "alpha"
         return response
 
-    core.handle = answered_by_alpha  # type: ignore[method-assign]
+    core.handle = answered_by_alpha
     return core
 
 
@@ -74,7 +71,7 @@ def test_used_up_chain_fails_growth_and_never_calls_another_provider(tmp_path: P
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
-    assert response.status != "error" and response.text  # the answer is returned normally
+    assert response.status != "error" and response.text
     growth = response.metadata["growth"]
     assert growth["ok"] is False and "model_chain_used_up" in growth["error"]
     assert growth["provider"] == "alpha" and "growth_receipt" not in response.metadata
@@ -114,14 +111,14 @@ def core_answered_by(tmp_path: Path, spy: ChainSpy, provider: str, *, prefer_moc
         response.provider = provider
         return response
 
-    core.handle = answered  # type: ignore[method-assign]
+    core.handle = answered
     core.prefer_mock = prefer_mock
     return core
 
 
 def test_an_unintended_mock_answer_skips_growth(tmp_path: Path) -> None:
     spy = ChainSpy()
-    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)  # every real provider failed
+    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -131,7 +128,7 @@ def test_an_unintended_mock_answer_skips_growth(tmp_path: Path) -> None:
 
 def test_an_intended_mock_run_still_grows(tmp_path: Path) -> None:
     spy = ChainSpy()
-    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=True)  # prefer_mock: tests and the sandbox
+    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=True)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -157,7 +154,6 @@ def test_an_old_replay_without_a_provider_skips_growth(tmp_path: Path) -> None:
     core = core_answered_by_alpha(tmp_path, spy)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True, client_turn_id="ct-old")
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
-    # A message saved before this ticket: no post_turn_provider, and its job was lost.
     assistant = next(m for m in core.conversations.list_messages(thread_id=_thread["id"]) if m.run_id == response.run_id)
     assistant.metadata.pop("post_turn_provider", None)
     core.cognition_jobs._current.pop(job.id)

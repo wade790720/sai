@@ -3,7 +3,6 @@ import en from '../locales/en/common.json'
 import zh from '../locales/zh-TW/common.json'
 import { RuntimeHttpError, failureKey } from './runtimeApi'
 
-// UIUX-FIX-COPY-001 (audit C-2): an HTTP answer is not "unreachable".
 describe('failureKey', () => {
   it('names what went wrong', () => {
     expect(failureKey(new TypeError('Failed to fetch'))).toBe('errors.unreachable')

@@ -28,9 +28,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Machine-written or quoted text: generated reports, model drafts and
-# answers kept as evidence, test fixtures, data, the append-only log,
-# retired docs and third-party notices.
 EXCLUDE = re.compile(
     r"(^|/)(node_modules|fixtures|drafts|__screenshots__)/|^data/|^docs/legacy/|^docs/source/archive/"
     r"|^docs/source/LOG\.jsonl$|^ui/src/generated/|LICENSE|NOTICE"
@@ -44,11 +41,7 @@ YAML_VALUES = re.compile(r"^docs/source/")
 
 CJK = "぀-ヿ㐀-鿿"  # kana and ideographs, not CJK punctuation
 WORDCH = rf"[A-Za-z0-9{CJK}`)\]」』）]"
-# A dash between words is a sentence connector. A lone dash next to
-# punctuation or a bracket ("| — |", "「—」", "'—'") is a symbol and passes.
 DASH_PROSE = re.compile(rf"(?<={WORDCH})[ \t]?—[ \t]?(?=[A-Za-z0-9{CJK}`(\[「『（\"'*])|(?<={WORDCH})[ \t]+—[ \t]*$|——")
-# A curly quote used as a quote mark. Two side by side, or one in a character
-# class, name the characters themselves and pass.
 CURLY = re.compile("(?<![“”‘’\\[])[“”‘’](?![“”‘’\\]])")
 EN_WORDS = (
     "additionally|crucial|delve[sd]?|delving|enduring|fostering|garner(?:s|ed)?|interplay|intricate|pivotal"
@@ -59,7 +52,6 @@ VOCAB = re.compile(rf"\b({EN_WORDS})\b|\b(serves as|stands as|boasts|in order to
                    r"|it is important to note|in the event that|not just\b[^.\n]{0,40}\bbut)\b"
                    r"|(至關重要|深入探討|賦能|助力|無縫|全方位|一站式|毋庸置疑|值得注意的是|總而言之|綜上所述)", re.I)
 BOLD_LABEL = re.compile(r"^\s*(?:[-*]|\d+\.)?\s*\*\*([^*\n]{1,40}?)(?:\*\*[:：]|[:：]\*\*)\s*(?=\S)(?!\*\*)(.*)$")
-# "**Date:** 2026-11-22" is a field with a value, not a header before prose
 FIELDS = {"標題", "狀態", "日期", "分支", "執行者", "作者", "工單", "Notion", "Owner", "Title", "Status", "Date",
           "Branch", "Ticket", "Author", "Project root", "Project path"}
 TITLE_CASE = re.compile(r"^#{1,6}\s+(?:[A-Z][a-z]+\s+){2,}[A-Z][a-z]+\s*$")
@@ -106,7 +98,6 @@ def check_text(path: str, line: int, col: int, text: str, markdown: bool = False
     return out
 
 
-# --- extraction: (line, col, text, markdown) for every prose line --------------------
 
 def _python(src: str):
     try:
@@ -125,8 +116,8 @@ def js_comments(src: str):
     """(offset, text) of every comment, from a small lexer that knows strings,
     template literals and regex literals well enough to not mistake them."""
     i, n, out = 0, len(src), []
-    depth = []  # template-literal brace depths
-    prev = ""   # last significant character, for regex vs division
+    depth = []
+    prev = ""
     regex_after = set("(,=:[!&|?{};+-*%<>~^") | {""}
     keywords = ("return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "yield", "await")
     while i < n:
@@ -208,7 +199,7 @@ def _markdown(src: str):
             fence = not fence; continue
         if fence or st.startswith(("|", ">", "<!--")):
             continue
-        text = re.sub(r"`[^`\n]*`", lambda m: "`" + " " * (len(m[0]) - 2) + "`", line)  # inline code
+        text = re.sub(r"`[^`\n]*`", lambda m: "`" + " " * (len(m[0]) - 2) + "`", line)
         yield row, 1, text, True
 
 
@@ -254,7 +245,6 @@ def check_file(rel: str, src: str, only_rows: set[int] | None = None) -> list[Fi
     return found
 
 
-# --- which files and lines ---------------------------------------------------------
 
 def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
@@ -316,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             rel = Path(path).resolve().relative_to(ROOT).as_posix()
         except ValueError:
-            return 0  # outside this repository
+            return 0
         tracked = bool(_git("ls-files", "--", rel).strip())
         found = run(changed_rows("HEAD", [rel]) if tracked else {rel: None})
         if found:

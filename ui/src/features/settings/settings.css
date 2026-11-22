@@ -1,5 +1,3 @@
-/* The model chain and the provider editor: layout and text. The controls are the shared components (ui/src/components). */
-
 .sai-settings__consequence {
   font-size: var(--sai-fs-12);
   line-height: 1.8;
@@ -79,7 +77,6 @@
   line-height: 1.3;
 }
 
-/* The provider editor: the body of the shared Dialog (drawer). */
 
 .sai-drawer__body {
   display: grid;
@@ -96,7 +93,6 @@
   color: var(--sai-text-secondary);
 }
 
-/* A switch with its state word (啟用 / 停用) before it. */
 .sai-drawer__switch {
   display: inline-flex;
   align-items: center;
@@ -112,7 +108,6 @@
   color: var(--sai-muted);
 }
 
-/* A field's control takes the row's width. */
 .sai-drawer__field .sai-listbox,
 .sai-drawer__field .d-input {
   width: 100%;
@@ -154,7 +149,6 @@
   list-style: none;
 }
 
-/* RUNTIME-SETTINGS-GROQ-001: live model list note under the picker. */
 .sai-drawer__hint {
   display: block;
   margin: 0;
@@ -183,7 +177,6 @@
   color: var(--sai-muted);
 }
 
-/* The model list (ModelPicker): the status dot before a model id, and the latency after it. */
 .sai-model-dot {
   width: 7px;
   height: 7px;
@@ -204,7 +197,6 @@
   background: var(--sai-sem-critical);
 }
 
-/* Waiting in the background model check: a slow pulse, not an error. */
 .sai-model-dot.is-checking {
   animation: sai-model-pulse 1.2s ease-in-out infinite alternate;
 }
@@ -225,7 +217,6 @@
   .sai-model-dot.is-checking { animation: none; }
 }
 
-/* MODEL-CHAIN-SETTINGS-001: the Owner's provider order. */
 .sai-chain { margin: var(--sai-space-12) 0; }
 .sai-chain__hint { margin: var(--sai-space-4) 0 var(--sai-space-8); color: var(--sai-muted); font-size: var(--sai-fs-12); }
 .sai-chain__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sai-space-4); }
@@ -239,7 +230,6 @@
 .sai-chain__status { margin-left: auto; }
 .sai-drawer__moves { display: inline-flex; gap: var(--sai-space-6); }
 
-/* The API key form (from the Settings page) inside the editor: note, then input and buttons on one line. */
 .sai-drawer__key .sn-set-key { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sai-space-6); padding: 0; border-top: 0; font-size: var(--sai-fs-12); }
 .sai-drawer__key .sn-set-key__form { justify-content: flex-start; flex-wrap: nowrap; }
 .sai-drawer__key .sn-set-key__form input { width: 0; flex: 1; }

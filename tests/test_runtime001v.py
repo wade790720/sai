@@ -105,7 +105,6 @@ def test_not_configured_fallback_is_degraded_not_silent():
             "latency_preference": {"medium": {"prefer": ["anthropic", "openai"]}},
         }
     )
-    # Preferred Anthropic has empty override → NOT_CONFIGURED (no env fallback)
     router.providers["anthropic"] = AnthropicProvider(
         model="claude-sonnet-5",
         api_key="",
@@ -130,7 +129,6 @@ def test_not_configured_fallback_is_degraded_not_silent():
     assert statuses["anthropic"]["available"] is False
     assert statuses["anthropic"].get("error_code") == ProviderErrorCode.NOT_CONFIGURED.value
     assert statuses["openai"]["configured"] is True
-
 
 
 def test_invalid_model_fallback_is_degraded_not_silent():
@@ -176,7 +174,7 @@ def test_invalid_model_fallback_is_degraded_not_silent():
         api_key="sk-test-key-bbbbbbbb",
         transport=httpx.MockTransport(openai_ok),
     )
-    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     result = router.generate("hi", provider="anthropic", allow_fallback=True)
     assert result.status == "ok"
     assert result.provider == "openai"
@@ -190,7 +188,7 @@ def test_invalid_model_fallback_is_degraded_not_silent():
 
 def test_malformed_does_not_fallback():
     class Boom(AnthropicProvider):
-        def generate_request(self, request, **kwargs):  # type: ignore[no-untyped-def]
+        def generate_request(self, request, **kwargs):
             from sai.models.schema import ModelResponse
 
             return ModelResponse(
@@ -257,6 +255,6 @@ def test_secret_redaction_still_works():
 
 
 def test_gitignore_covers_env_local():
-    text = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(encoding="utf-8")  # repo file
+    text = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(encoding="utf-8")
     assert ".env" in text
     assert ".env.local" in text

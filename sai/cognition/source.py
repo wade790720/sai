@@ -1,25 +1,8 @@
-"""SourceEnvelope: one contract every external source must become (LIVING-001 §3).
+"""SourceEnvelope: the one contract every external source becomes (LIVING-001 §3).
 
-Today the only way material enters Knowledge is `IngestionRequest`, which
-takes a `source_path` on the local disk. That is fine for a file and wrong
-for everything coming next: a Notion page has a page id and a workspace, a
-YouTube video has a channel and a video id, a Drive document has a file id
-and a folder. Letting each connector widen IngestionRequest is how the
-ingestion pipeline ends up with a provider-shaped field for every provider
-and a branch for each one.
-
-So connectors do not reach the pipeline. They produce a SourceEnvelope:
-
-    NotionAdapter ─┐
-    DriveAdapter  ─┼──► SourceEnvelope ──► IngestionRequest ──► existing pipeline
-    YouTubeAdapter─┘
-
-The envelope holds what every provider can say (identity, ownership, title,
-kind, content, provenance) and keeps what only one provider can say in
-`metadata`. Nothing provider-specific enters Knowledge Core.
-
-This module defines the contract and the bridge into the existing pipeline.
-It deliberately implements NO adapters. Those are later tickets.
+Connectors produce a SourceEnvelope instead of widening IngestionRequest, so
+the pipeline never grows a field and a branch per provider. What only one
+provider can say goes in `metadata`.
 """
 
 from __future__ import annotations
@@ -37,9 +20,8 @@ from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind, SourceKind
 class SourceProvider(str, Enum):
     """Where material came from.
 
-    Listing future providers now is deliberate: a connector ticket should add
-    an adapter, not a new enum member plus every branch that has to learn
-    about it. LOCAL_FILE covers today's only real path.
+    Future providers are listed now so a connector ticket adds an adapter,
+    not an enum member and the branches that learn about it.
     """
 
     LOCAL_FILE = "LOCAL_FILE"
@@ -52,8 +34,6 @@ class SourceProvider(str, Enum):
     OTHER = "OTHER"
 
 
-# Material that originates here rather than at a provider: there is no
-# external item to key on, so external_id is not required of them.
 _LOCAL_PROVIDERS = frozenset({SourceProvider.LOCAL_FILE, SourceProvider.CONVERSATION})
 
 
@@ -64,10 +44,8 @@ class SourceEnvelopeError(ValueError):
 class SourceEnvelope(BaseModel):
     """A source, normalized, before it becomes Knowledge.
 
-    `content` and `content_ref` are mutually exclusive and one is required:
-    an envelope that carries neither is a promise of material that does not
-    exist, and one that carries both has two answers to "what did we ingest?"
-    the question provenance exists to settle.
+    Exactly one of `content` and `content_ref` is set, so provenance has one
+    answer to what was ingested.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -79,15 +57,9 @@ class SourceEnvelope(BaseModel):
     title: str
     source_kind: SourceKind = SourceKind.OTHER
 
-    # Inline text, or a pointer to it (a local path today; a fetched artifact
-    # path once connectors exist). Never a remote URL to be fetched at read
-    # time. Retrieval happens in the adapter, not in the pipeline.
     content: Optional[str] = None
     content_ref: Optional[str] = None
 
-    # Provider-side identity. `external_scope` is the container the item came
-    # from, a Notion workspace, a Drive folder, a YouTube channel, and is
-    # what a future re-sync or revocation has to key on.
     external_id: Optional[str] = None
     external_scope: Optional[str] = None
 
@@ -120,12 +92,6 @@ class SourceEnvelope(BaseModel):
 
     @model_validator(mode="after")
     def _external_identity_is_complete(self) -> "SourceEnvelope":
-        """A remote provider must say which item it is talking about.
-
-        Without external_id there is no way to tell a re-import of the same
-        Notion page from a second page with the same title, so the store
-        silently accumulates duplicates that all claim the same provenance.
-        """
         if self.provider not in _LOCAL_PROVIDERS and not (self.external_id or "").strip():
             raise ValueError(f"{self.provider.value} sources require external_id")
         return self
@@ -137,11 +103,7 @@ class SourceEnvelope(BaseModel):
         return f"{self.provider.value.lower()}:{self.external_id}"
 
     def provenance(self) -> dict[str, Any]:
-        """What has to survive into the Knowledge object.
-
-        Kept as one method so a caller cannot assemble a partial version of
-        it and lose, say, the external scope.
-        """
+        """What has to survive into the Knowledge object."""
         return {
             "envelope_id": self.envelope_id,
             "provider": self.provider.value,
@@ -161,12 +123,10 @@ class SourceEnvelope(BaseModel):
         source_type: Optional[IngestionSourceType] = None,
         run_id: Optional[str] = None,
     ) -> IngestionRequest:
-        """Bridge into the pipeline that already exists.
+        """Bridge into the existing ingestion pipeline.
 
-        Only `content_ref` envelopes can cross: the K-003A pipeline reads
-        from a path. An inline-content envelope has to be materialized first
-        (a connector ticket's job, with its own cache directory), and saying
-        so here is better than writing a temp file behind the caller's back.
+        Only `content_ref` envelopes cross, because the K-003A pipeline reads
+        from a path. The adapter writes inline content to a file first.
         """
         if not self.content_ref:
             raise SourceEnvelopeError(

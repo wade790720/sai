@@ -3,7 +3,7 @@
     Notion page -> NotionAdapter -> SourceEnvelope -> K-003A pipeline -> STAGING
 
 API version 2026-03-11. No write-back, no webhooks, no sync, no workspace
-crawl, and no automatic Knowledge growth, importing a page stages a Source
+crawl, and no automatic Knowledge growth. Importing a page stages a Source
 and nothing else.
 """
 

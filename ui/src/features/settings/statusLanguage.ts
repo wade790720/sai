@@ -1,5 +1,3 @@
-/** Human-facing status language for AI Engines (RUNTIME-SETTINGS-002.1). */
-
 import type { BadgeTone } from '../../components/Badge'
 import type { ProviderCard, RouteHealthState, RouteState } from '../../lib/runtimeApi'
 
@@ -40,7 +38,6 @@ export function humanStatus(
   configured?: boolean,
 ): string {
   if (configured === false) return BY_CODE.NOT_CONFIGURED
-  // Saved without a test: an older error belongs to before the change.
   if (health === 'UNVERIFIED') return BY_CODE.UNVERIFIED
   const code = route?.last_error_code || route?.last_error_category
   if (health !== 'AVAILABLE' && code && BY_CODE[code]) return BY_CODE[code]
@@ -75,7 +72,6 @@ export function providerStatus(
   const tone = statusTone(health, route, card.configured)
   if (card.login && card.login.state !== 'SIGNED_IN') return { text: LOGIN_TEXT[card.login.state], tone }
   if (!card.configured) return { text: BY_CODE.NOT_CONFIGURED, tone }
-  // The local model is listed only after it has answered once, so a lost connection means Ollama stopped.
   const code = route?.last_error_code
   if (card.kind === 'local' && health !== 'AVAILABLE' && (code === 'NETWORK' || code === 'NETWORK_ERROR')) {
     return { text: 'Ollama 沒有執行', tone: 'bad' }
@@ -83,7 +79,6 @@ export function providerStatus(
   return { text: humanStatus(health, route, true), tone }
 }
 
-/** Sentence words. The compact pill keeps its own shorter labels. */
 const SENTENCE_REASON: Record<string, string> = {
   RATE_LIMITED: '限速',
   QUOTA_EXHAUSTED: '額度用完',

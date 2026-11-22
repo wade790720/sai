@@ -2,8 +2,8 @@
 growth locks stay on a fixed stripe table.
 
 Item 3 (delete /v1/runtime/shutdown) is not in these tests: the route is what
-ui/vite.config.ts uses to restart the runtime. Item 4 (capability → GENERAL)
-is MODEL-CHAIN-002 / tests/test_model_chain_001.py.
+ui/vite.config.ts uses to restart the runtime. Item 4 (a capability with no chain
+of its own uses GENERAL) is MODEL-CHAIN-002 in tests/test_model_chain_001.py.
 """
 
 from __future__ import annotations

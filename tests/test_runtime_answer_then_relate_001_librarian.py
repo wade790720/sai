@@ -24,8 +24,6 @@ ANSWER = "Kubernetes rolls pods one at a time. [S1] Readiness probes gate traffi
 
 
 class LibrarianFake(ModelProvider):
-    """Answers the turn with ANSWER and a Librarian prompt with `verdict` (a dict or raw text)."""
-
     name = "groq"
 
     def __init__(self, verdict: Any = None, answer: str = ANSWER) -> None:
@@ -58,7 +56,7 @@ def make_core(tmp_path: Path, fake: LibrarianFake, sources=SOURCES, **kw) -> Sai
     router = ModelRouter()
     router.providers = {"mock": router.providers["mock"], "groq": fake}
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", sources=sources))
-    kw.setdefault("answer_then_relate", True)  # the suite default is off (tests/conftest.py)
+    kw.setdefault("answer_then_relate", True)
     return SaiCore(router=router, prefer_mock=False, development_mode=False, growth_enabled=False,
                    knowledge=store, workspace_id=WS, **kw)
 
@@ -72,11 +70,9 @@ def test_c5_a_turn_runs_the_librarian_and_drops_unknown_ids(tmp_path: Path) -> N
     assert rel["ran"] and rel["k"] == 1
     assert rel["related_ids"] == ["S1"] and rel["dropped"] == 1 and rel["none"] is False
     assert rel["related"][0]["title"] == "Kubernetes Operations Guide" and rel["related"][0]["why"] == "同一份指南"
-    # the Librarian saw the question, the answer's start and the catalogue only
     call = fake.librarian_calls[0]
     assert "how do I scale Kubernetes" in call.prompt and ANSWER[:40] in call.prompt
     assert call.system == librarian.LIBRARIAN_SYSTEM and "Recent conversation" not in call.prompt
-    # the top layer keeps its own [S#] citation, stored apart from the Librarian's
     assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
     s = core.run_summary(resp.run_id)
     assert "question_type" not in s

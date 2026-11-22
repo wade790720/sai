@@ -50,7 +50,6 @@ interface HighlightStore {
 
 const Ctx = createContext<HighlightStore | null>(null)
 
-// shortcut: loads up to HIGHLIGHT_LIMIT (500) highlights in one call; page through when a person keeps more.
 
 /**
  * The person's highlights for the whole V4 page: the chat marks, the
@@ -67,17 +66,14 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   const [viewing, setViewing] = useState<HighlightView | null>(null)
   const [focus, setFocus] = useState<HighlightFocus | null>(null)
   const [flight, setFlight] = useState<FlightState | null>(null)
-  // The page hands a new function every render; the store's own functions stay stable.
   const openThreadRef = useRef(openThread)
   useEffect(() => { openThreadRef.current = openThread })
 
-  // Unreachable is already said by the page; marks simply do not draw.
   const refresh = useCallback(
     () => runtimeHighlights({ limit: HIGHLIGHT_LIMIT }).then(setItems, () => undefined).finally(() => setLoaded(true)),
     [],
   )
 
-  // The same concepts and domains the Knowledge map draws; a missing world graph only drops the domains.
   const reloadConcepts = useCallback(
     () => Promise.all([runtimeUniverse(), runtimeWorldGraph().catch(() => null)])
       .then(([universe, graph]) => {
@@ -91,7 +87,6 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     [],
   )
   useEffect(() => { void refresh(); void reloadConcepts() }, [refresh, reloadConcepts])
-  // Highlights saved from the extension arrive while this tab is in the background.
   useEffect(() => onPageReturn(() => { void refresh() }), [refresh])
 
   const landed = useCallback((ex: Excerpt, from: DOMRect | null) => {
@@ -102,11 +97,9 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     else setFlight({ id: ex.id, quote: ex.quote, from, to: { x: target.left + target.width / 2, y: target.top + target.height / 2 } })
   }, [toast, t])
 
-  // A refused write never loses the person's view silently: re-read, then say why.
   const failed = useCallback((err: unknown) => {
     const status = err instanceof RuntimeHttpError ? err.status : 0
     if (status === 409 || status === 404) void refresh()
-    // A 404 on one highlight means that highlight is gone; every other failure reads as on save.
     toast(t(status === 404 ? 'error.gone' : saveErrorKey(err)), 'error')
   }, [refresh, toast, t])
 
@@ -147,7 +140,6 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
     })
   }, [])
   const clearFocus = useCallback(() => setFocus(null), [])
-  // One highlight card at a time: the floating note and the side inspector never show together.
   const inspect = useCallback((id: string | null) => {
     setViewing(null)
     setInspecting(id)
@@ -155,7 +147,6 @@ export function HighlightProvider({ children, openThread }: { children: ReactNod
   const itemsRef = useRef(items)
   useEffect(() => { itemsRef.current = items })
   const view = useCallback((v: HighlightView | null) => {
-    // A highlight whose source is gone has no mark to sit next to: it opens in the inspector.
     if (v && itemsRef.current.find((e) => e.id === v.id)?.source_state === 'SOURCE_DELETED') return inspect(v.id)
     setInspecting(null)
     setViewing(v)

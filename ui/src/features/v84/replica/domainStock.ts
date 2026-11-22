@@ -89,7 +89,6 @@ export function conceptsForStock(
   domainIds: ReadonlySet<string>,
   indexCapped: boolean,
 ): readonly StockConcept[] | null {
-  // A failed universe read is unknown; graph placements use DomainCandidate ids, not shelf ids.
   if (indexConcepts === null) return null
   if (graphNodes === null) return indexCapped ? null : indexConcepts
   const graphConcepts = graphNodes.filter((node) => node.kind === 'CONCEPT' && node.id)
@@ -165,7 +164,6 @@ function claimCounts(
       }
     }
   }
-  // A confirmed or candidate claim whose regions are all off the map makes every row's tally unknown.
   return { rows: poison ? unknown : tallies, unplaced, total: seen.size }
 }
 

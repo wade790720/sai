@@ -59,7 +59,7 @@ def test_done_is_stored_with_tenant_id_and_reloads(tmp_path: Path):
     store.mark_first_run_done(WS)
     first = json.loads(path.read_text(encoding="utf-8"))["first_run"][WS]
     assert first["tenant_id"] == WS and first["version"] == 1
-    store.mark_first_run_done(WS)  # again: the first completion time stays
+    store.mark_first_run_done(WS)
     assert json.loads(path.read_text(encoding="utf-8"))["first_run"][WS] == first
     again = ProviderSettingsStore(path)
     assert again.first_run_done(WS) is True and again.first_run_done("workspace.other") is False

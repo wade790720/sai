@@ -1,6 +1,5 @@
 import type { RuntimeTrace } from '../runtime/runtimeTrace'
 
-/** Labels describe observed evidence, not the Core's rendering parameters. */
 export function presenceLabel({ pending, phase, delivery, error, inspecting, latestRunId, trace }: {
   pending: boolean
   phase: number

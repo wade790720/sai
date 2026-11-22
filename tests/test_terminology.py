@@ -18,10 +18,8 @@ SCOPE_ALL = "全部"
 SCOPE_LOCALES = "翻譯檔"
 SCOPE_STRINGS = "翻譯檔與程式字串"
 SCOPE_LOCALES_HANDBOOK = "翻譯檔與手冊"
-# One key per line in the locale files; only the value after `"key": ` is text a person sees.
 JSON_VALUE = re.compile(r'^\s*"[^"]*"\s*:\s*(.*)$')
 PLACEHOLDER = re.compile(r"\{\{[^}]*\}\}")
-# shortcut: one-line literals only; a template literal that spans lines is not read. Upgrade with a real tokenizer if one slips through.
 STRING_LITERAL = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""")
 
 
@@ -34,7 +32,7 @@ def _table(heading: str) -> list[list[str]]:
             break
         if line.startswith("|") and not set(line) <= set("|- "):
             rows.append([c.strip() for c in line.strip().strip("|").split("|")])
-    return rows[1:]  # drop the header row
+    return rows[1:]
 
 
 def retired_terms() -> list[tuple[str, str, str]]:
@@ -53,8 +51,7 @@ def _pattern(term: str, case_sensitive: bool = False) -> re.Pattern[str]:
 
 
 def find_terms(text: str, terms, allowed, case_sensitive: bool = False) -> list[tuple[str, str]]:
-    """Return (term, replacement) for each retired term in text, longest match only."""
-    text = PLACEHOLDER.sub(" ", text)  # {{domain}} is a variable name, not displayed text
+    text = PLACEHOLDER.sub(" ", text)
     for phrase in allowed:
         text = re.sub(re.escape(phrase), " ", text, flags=re.IGNORECASE)
     hits = [(t, r) for t, r, _ in terms if _pattern(t, case_sensitive).search(text)]
@@ -62,8 +59,6 @@ def find_terms(text: str, terms, allowed, case_sensitive: bool = False) -> list[
 
 
 def scan(path: Path, terms, allowed, json_values: bool = False, strings_only: bool = False) -> list[str]:
-    """strings_only: read only the quoted literals of a code line, with English matched case-sensitively
-    (so a route or key such as 'library' is not text a person sees)."""
     out = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if json_values:

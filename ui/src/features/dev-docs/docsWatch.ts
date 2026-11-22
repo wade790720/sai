@@ -40,7 +40,6 @@ export function docsWatchPlugin({ docsDir, enabled, rebuild, debounceMs = 500, l
           log(`[sai-docs-watch] build_docs_bundle failed: ${err instanceof Error ? err.message : String(err)}`)
         } finally {
           running = false
-          // A change during a rebuild gets one more rebuild, so the bundle never stays behind the files.
           if (again) { again = false; schedule() }
         }
       }

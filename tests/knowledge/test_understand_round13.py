@@ -37,7 +37,7 @@ def test_ordinary_words_are_not_roman_numerals(text):
 
 def test_a_single_numeral_counts_only_after_a_numbering_word():
     assert numbers.tokens("Phases V and more") and numbers.tokens("Class X")
-    assert numbers.tokens("Grade V, and I agree.") == numbers.tokens("Grade V.")  # the pronoun I stays a word
+    assert numbers.tokens("Grade V, and I agree.") == numbers.tokens("Grade V.")
     assert numbers.tokens("vitamin X") == []
 
 

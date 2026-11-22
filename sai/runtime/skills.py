@@ -49,7 +49,7 @@ PROMPT_LIST_CHARS = 2000
 PROMPT_MAX_BODIES = 2
 PROMPT_BODY_CHARS = 6000
 MAX_TRIAL_CASES = 20
-_ZIP_DATE = (2026, 1, 1, 0, 0, 0)  # fixed, so the same skill exports to the same bytes
+_ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
 SKILL_LIST_HEADER = (
     "SKILLS. The person installed these skills (name and description only). A skill's full "
@@ -76,10 +76,6 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-# -- SKILL.md -----------------------------------------------------------------
-
-
-#: Frontmatter is a few short keys; a cap keeps the parser cheap.
 MAX_FRONTMATTER_BYTES = 8 * 1024
 
 
@@ -100,7 +96,7 @@ def parse_skill_md(text: Any) -> tuple[dict[str, Any], str]:
     if raw_front.count("[") + raw_front.count("{") > 200:
         raise SkillError("invalid_frontmatter")  # deep flow nesting makes the parser slow before it fails
     try:
-        # Anchors/aliases are refused: shared references expand without bound when copied.
+        # Anchors and aliases are refused: shared references expand without bound when copied.
         if any(isinstance(ev, yaml.AliasEvent) or getattr(ev, "anchor", None)
                for ev in yaml.parse(raw_front, Loader=yaml.SafeLoader)):
             raise SkillError("invalid_frontmatter")
@@ -194,7 +190,7 @@ def read_package(raw: bytes) -> dict[str, bytes]:
             raise SkillError("invalid_zip")
         seen_folded.add(path.casefold())
         try:
-            with zf.open(info) as fh:  # read bounded: a header can lie about the size
+            with zf.open(info) as fh:
                 data = fh.read(MAX_PACKAGE_BYTES - total + 1)
         except (zipfile.BadZipFile, RuntimeError, OSError, ValueError, NotImplementedError):
             raise SkillError("invalid_zip") from None
@@ -224,9 +220,6 @@ def export_zip(name: str, files: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
-# -- the record ---------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Skill:
     id: str
@@ -235,9 +228,9 @@ class Skill:
     description: str
     frontmatter: dict[str, Any]
     skill_md: str
-    files: list[dict[str, Any]]  # [{path, size, script}]
+    files: list[dict[str, Any]]
     has_scripts: bool
-    source: dict[str, Any]  # {kind INSTALLED | GROWN, pattern_id?}
+    source: dict[str, Any]
     status: str = PENDING
     revision: int = 1
     content_hash: str = ""
@@ -267,7 +260,7 @@ def _row_to_skill(row: dict[str, Any]) -> Optional[Skill]:
               and sk.status in STATUSES and isinstance(sk.revision, int) and isinstance(sk.skill_md, str)
               and isinstance(sk.files, list) and isinstance(sk.source, dict) and NAME_RE.fullmatch(sk.name))
         return sk if ok else None
-    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
+    except Exception:
         return None
 
 
@@ -324,17 +317,17 @@ class SkillStore:
                 safe = _safe_member(path)
                 files[safe] = (folder / safe).read_bytes()
             except (OSError, SkillError):
-                continue  # a missing file is left out of the export, never fatal
+                continue
         return files
 
     def _write_files(self, sk: Skill, files: dict[str, bytes]) -> None:
         folder = self._content_dir(sk.id, sk.content_hash)
         root = folder.resolve()
-        created = not folder.exists()  # an identical-hash replace writes into the live folder
+        created = not folder.exists()
         try:
             for path, data in files.items():
                 if path == "SKILL.md":
-                    continue  # the row holds SKILL.md
+                    continue
                 target = (folder / path).resolve()
                 if root not in target.parents:
                     raise SkillError("unsafe_path")
@@ -342,11 +335,10 @@ class SkillStore:
                 target.write_bytes(data)
         except BaseException:
             if created:
-                shutil.rmtree(folder, ignore_errors=True)  # no half-written package left behind
+                shutil.rmtree(folder, ignore_errors=True)
             raise
 
     def _append_locked(self, sk: Skill, files: Optional[dict[str, bytes]] = None) -> Skill:
-        """New content goes to its own folder first; the row makes it current."""
         if self.persist:
             try:
                 self._dir.mkdir(parents=True, exist_ok=True)
@@ -355,7 +347,7 @@ class SkillStore:
                 append_jsonl_line(self.file_path(), json.dumps(sk.to_dict(), ensure_ascii=False))
             except SkillError:
                 raise
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 raise PersistenceError(subsystem="skill_store", operation="append",
                                        path_category="skills", cause=err) from err
         self._current[sk.id] = sk
@@ -368,7 +360,6 @@ class SkillStore:
         return sk
 
     def _prune(self, sk: Skill) -> None:
-        """Remove folders the current row no longer points at (best effort)."""
         base = self._dir / sk.id
         if not base.exists():
             return
@@ -378,8 +369,6 @@ class SkillStore:
                 shutil.rmtree(child, ignore_errors=True)
         if keep is None:
             shutil.rmtree(base, ignore_errors=True)
-
-    # -- reading -------------------------------------------------------------
 
     def get(self, skill_id: str, workspace_id: str) -> Skill:
         sk = self._current.get(skill_id)
@@ -401,8 +390,6 @@ class SkillStore:
 
     def stats(self) -> dict[str, Any]:
         return {"persistent": self.persist, "skills": len(self._current), **self._load_stats}
-
-    # -- writing -------------------------------------------------------------
 
     def save(self, workspace_id: str, files: dict[str, bytes], source: dict[str, Any],
              replaces: Optional[str] = None) -> Skill:
@@ -440,9 +427,6 @@ class SkillStore:
             return self._append_locked(replace(sk, status=status, revision=sk.revision + 1, updated_at=_utcnow()))
 
 
-# -- deterministic derivations (no model call) --------------------------------
-
-
 def _clip(text: Any, n: int) -> str:
     text = " ".join(str(text or "").split())
     return text if len(text) <= n else text[: n - 1] + "…"
@@ -461,7 +445,7 @@ def select_for_prompt(skills: list[Skill], request_text: str) -> tuple[list[Skil
     listed = skills[:PROMPT_MAX_SKILLS]
     query = scoring_tokens(request_text or "")
     ranked = []
-    for sk in skills:  # a skill past the listing cap can still be named or matched
+    for sk in skills:
         named = names_skill(request_text, sk.name)
         score = len(query & _match_tokens(sk))
         if named or score >= MIN_SHARED_TOKENS:

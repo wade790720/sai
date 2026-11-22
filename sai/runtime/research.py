@@ -54,8 +54,7 @@ TERMINAL = frozenset({"COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED"
 #: Stops after which no further research stage may start.
 HARD_STOPS = frozenset({"CANCELLED", "TIME_BUDGET", "MODEL_CALL_LIMIT"})
 
-# LIVING-004B.1. Every code a person can see; the UI translates each one
-# (ui/src/locales/*/home.json research.*) and a test keeps both languages whole.
+# LIVING-004B.1: the UI translates every code a person can see (ui/src/locales/*/home.json research.*).
 STATES = ("CREATED", "PLANNING", "SEARCHING", "ACQUIRING", "ANALYZING", "SYNTHESIZING", *sorted(TERMINAL))
 STOP_REASONS = ("URL_LIMIT", "MODEL_CALL_LIMIT", "TIME_BUDGET", "CANCELLED", "SOURCE_FAILURE",
                 "UNSUPPORTED_CONTENT", "MODEL_FAILURE", "SEARCH_FAILURE", "RUNTIME_RESTART", "COMPLETED")
@@ -75,7 +74,6 @@ EVIDENCE_LIMITATIONS = ("NO_CORROBORATION", "COPIED_REPORTING", "SAME_PUBLISHER"
                         "JEV_EVIDENCE")
 EVIDENCE_UNRESOLVED = ("SOURCES_DISAGREE", "PERIODS_DIFFER")
 
-#: Limitations are stored as codes; people read them translated, the model in English.
 _LIMIT_TEXT = {
     "NO_SEARCH": "This research did not use web search: only the person's links and their activated "
                  "Workspace Knowledge were used.",
@@ -84,7 +82,6 @@ _LIMIT_TEXT = {
     "PDF_UNSUPPORTED": "PDF links are not read yet.",
     "CACHE_REINCLUDED": "Some material was re-included from an earlier run's stored copy; it was not re-fetched.",
     "INFLIGHT_ABANDONED": "A call still running at the time limit was abandoned; its result was not used.",
-    # LIVING-004C
     "SEARCH_LEADS_ONLY": "Web search was used with the person's consent for this run; search results "
                          "were only leads — only pages Sai fetched itself are sources.",
     "SEARCH_NOT_AVAILABLE": "Web search was requested but could not be used for this run; no query was sent.",
@@ -92,7 +89,6 @@ _LIMIT_TEXT = {
 }
 LIMITATION_CODES = tuple(_LIMIT_TEXT)
 
-# Answer copy (the answer is written in the request's language). (zh-TW, en)
 _FAILURE_TEXT = {
     "TIMEOUT": ("逾時", "timed out"),
     "HTTP_ERROR": ("網站回傳錯誤", "the site returned an error"),
@@ -166,7 +162,7 @@ _UNSUPPORTED_CODES = frozenset({"UNSUPPORTED_CONTENT_TYPE", "NO_READABLE_TEXT", 
 _RELATIONS = frozenset({"SUPPORTS", "CHALLENGES", "CONTEXT_ONLY", "INSUFFICIENT"})
 
 
-def _monotonic() -> float:  # indirection so tests can drive the time budget
+def _monotonic() -> float:
     return time.monotonic()
 
 
@@ -174,12 +170,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-# -- trigger ----------------------------------------------------------------------
-
-# Quoted spans are what someone else said, not an instruction (「…」『…』"…" "…").
 _QUOTED = re.compile(r"「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"]*\"")
-# An instruction starts the message: 「(請/麻煩)幫我(深入)研究/查證/調查…」 or 「深入研究…」.
-# A bare 「研究」 ("研究模式是什麼") or a past tense ("我研究過") is not one.
 _ZH_CUE = re.compile(r"^\s*(?:請|麻煩)?\s*(?:(?:幫我|替我|幫忙)\s*(?:深入)?|深入)\s*(?:研究|查證|調查)")
 _EN_CUE = re.compile(
     r"^\s*(?:please\s+)?(?:research|investigate|fact[- ]?check)\b"
@@ -195,7 +186,7 @@ def detect_research_instruction(text: str) -> bool:
 
 
 #: ADR-123: with a standing consent, the answering model decides whether a normal
-#: chat turn needs the web. It sees only this turn's question, the planner's rule.
+#: chat turn needs the web. It sees only this turn's question.
 WEB_DECISION_SYSTEM = (
     "Decide whether answering the user's message well needs facts from the web right now: current or "
     "changing facts (news, prices, rates, schedules, recent releases or events), a specific fact you are "
@@ -204,8 +195,6 @@ WEB_DECISION_SYSTEM = (
     'Return ONLY a JSON object: {"web": true} or {"web": false}.'
 )
 
-#: Searches for one model-decided turn. ponytail: a constant; Claude and ChatGPT answers
-#: usually search once or twice. Explicit research keeps the standing per-run cap (5).
 AUTO_MAX_SEARCHES = 3
 
 
@@ -226,10 +215,6 @@ def research_trigger(request_text: str, metadata: dict[str, Any]) -> Optional[tu
     return None
 
 
-# -- independence ------------------------------------------------------------------
-
-#: Common two-label public suffixes; without a full public-suffix list the
-#: fallback is the last two labels. Conservative: it can merge, never split.
 _TWO_LABEL_SUFFIXES = frozenset({
     "co.uk", "ac.uk", "gov.uk", "org.uk", "com.tw", "org.tw", "gov.tw", "edu.tw", "net.tw", "idv.tw",
     "com.au", "net.au", "org.au", "co.jp", "ne.jp", "or.jp", "com.cn", "com.hk", "co.kr", "com.sg",
@@ -272,9 +257,6 @@ def candidate_trust(candidate: Any) -> str:
     return "UNKNOWN"
 
 
-# -- persistence -------------------------------------------------------------------
-
-
 class ResearchStore:
     """Append-only JSONL, one row per state change, last row per id wins
     (the Candidate store's discipline). References and hashes only, never
@@ -307,7 +289,6 @@ class ResearchStore:
         with self._lock:
             rid = run["research_run_id"]
             cur = self._by_id.get(rid) or {}
-            # A cancel written by another request thread survives this write.
             if cur.get("cancellation_requested_at") and not run.get("cancellation_requested_at"):
                 run["cancellation_requested_at"] = cur["cancellation_requested_at"]
             run["updated_at"] = _now()
@@ -353,7 +334,7 @@ class ResearchStore:
         return bool(run and run.get("cancellation_requested_at"))
 
     def interrupt_open(self) -> list[str]:
-        """After a restart nothing resumes: an unfinished run ends, honestly."""
+        """After a restart nothing resumes: each unfinished run ends as FAILED with RUNTIME_RESTART."""
         closed = []
         with self._lock:
             open_rows = [dict(r) for r in self._by_id.values() if r.get("state") not in TERMINAL]
@@ -366,8 +347,6 @@ class ResearchStore:
                 closed.append(row["research_run_id"])
         return closed
 
-
-# -- structured model stages ------------------------------------------------------
 
 PLAN_SYSTEM = (
     "You plan ONE bounded research turn for Sai. Sai does NOT search the web in this run: the only "
@@ -386,8 +365,8 @@ PLAN_SYSTEM_WITH_SEARCH = (
     '"claims_to_examine": [up to 6 short factual claims worth checking], "search_queries": [...]}}.'
 )
 
-#: LIVING-004C: appended to PLAN_SYSTEM only when the person consented to web
-#: search for this run. The Query Gateway still checks every exact query.
+#: LIVING-004C: appended to PLAN_SYSTEM_WITH_SEARCH. The Query Gateway still
+#: checks every exact query.
 PLAN_SEARCH = (
     " The person allowed up to {n} web searches for THIS run. Also return \"search_queries\": "
     '[{{"query": "", "origin": ""}}] with at most {n} short keyword queries built ONLY from this request. '
@@ -411,11 +390,6 @@ QUERY_CHECK_SYSTEM = (
 
 
 def _verdict_tokens(value: Any) -> Optional[list[str]]:
-    """ALLOW/REJECT words from a list, a string, or a JSON-array string.
-
-    A token that is present but is neither word returns None. Unknown words
-    are not dropped: dropping them would shift the remaining verdicts.
-    """
     if isinstance(value, str):
         stripped = value.strip()
         if stripped.startswith("["):
@@ -458,7 +432,6 @@ def _verdicts_in_object(data: dict[str, Any]) -> Optional[list[str]]:
 
 
 def _json_objects(text: str) -> list[dict[str, Any]]:
-    """Every JSON object in the text, including one that sits after a broken prefix."""
     decoder = json.JSONDecoder()
     found: list[dict[str, Any]] = []
     start = 0
@@ -496,8 +469,6 @@ def _verdict_words(data: Any, n: int) -> Optional[list[str]]:
         return None
     keyed = [obj for obj in _json_objects(data) if "verdicts" in obj or "verdict" in obj]
     if keyed:
-        # One illegal object fails the whole reply. A draft must not rescue,
-        # or be rescued by, a later object.
         parsed: list[list[str]] = []
         for obj in keyed:
             words = _verdicts_in_object(obj)
@@ -516,7 +487,7 @@ def plan_queries(data: Optional[dict[str, Any]], limit: int) -> list[tuple[str, 
     for item in (data or {}).get("search_queries") or []:
         if isinstance(item, dict) and isinstance(item.get("query"), str):
             out.append((item["query"][:400], item.get("origin")))
-    return out[: max(limit, 0) * 2]  # a few spares for ones the Gateway refuses; the run cap still holds
+    return out[: max(limit, 0) * 2]
 
 
 LEDGER_SYSTEM = (
@@ -589,7 +560,7 @@ def clean_plan(data: Optional[dict[str, Any]], request_text: str) -> dict[str, A
 
 _ROLES = frozenset({"PRIMARY", "SECONDARY", "UNKNOWN"})
 _YEAR = re.compile(r"(?<!\d)(1[89]\d{2}|20\d{2})(?!\d)")
-COPY_SIMILARITY = 0.5  # char-12-gram Jaccard at/above which two texts are one report
+COPY_SIMILARITY = 0.5
 
 
 def _years(*texts: str) -> list[str]:
@@ -597,8 +568,8 @@ def _years(*texts: str) -> list[str]:
 
 
 def _detail_in_quote(claim: str, quote: str) -> bool:
-    """Every figure the claim states must be in the quote it rests on (the same
-    figure rule KNOWLEDGE-TRUST-002's check_support applies)."""
+    """Every figure the claim states must be in its quote: the KNOWLEDGE-TRUST-002
+    figure rule that check_support applies."""
     from sai.cognition.grounding import figures
 
     return not (figures(claim) - figures(quote))
@@ -654,8 +625,6 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
             found, why = False, "names no source acquired in this run" if cite else "no source named"
         else:
             material, why = check_support(claim, cite, quote, materials)
-            # check_support also rejects a quote that lacks the claim's figures;
-            # the quote still EXISTS. That is a support question, handled below.
             found = material is not None or str(why or "").startswith("figures not in the quote")
             why = None if found else why
         relation, downgrade = model_relation, None
@@ -674,7 +643,6 @@ def evaluate_ledger(raw: Optional[dict[str, Any]], catalog: list[dict[str, Any]]
             "relation": relation,
             "downgrade_reason": downgrade,
             "relation_origin": "MODEL_DERIVED",
-            # check_support finds the quote; it never checks that the claim is true.
             "external_verification": "NOT_PERFORMED",
             "authority": (entry or {}).get("authority"),
             "verification_state": (entry or {}).get("verification_state"),
@@ -704,7 +672,6 @@ def assess_claims(rows: list[dict[str, Any]], materials: list) -> list[dict[str,
         sup = [r for r in crows if r["relation"] == "SUPPORTS"]
         ch = [r for r in crows if r["relation"] == "CHALLENGES"]
         ctx = [r for r in crows if r["relation"] in ("CONTEXT_ONLY", "INSUFFICIENT")]
-        # independence: one publisher group, or one copied text, is one source
         cites = list(dict.fromkeys(r["cite_id"] for r in sup))
         parent = {c: c for c in cites}
 
@@ -867,7 +834,6 @@ def new_run(*, workspace_id: str, thread_id: Optional[str], client_turn_id: Opti
         "state": "CREATED",
         "plan": None,
         "budget": dict(BUDGET),
-        # search spend lives in run["search"], never mixed with model usage
         "usage": {"model_calls": 0, "repairs": 0, "search_calls": 0, "seconds": 0.0,
                   "input_tokens": 0, "output_tokens": 0},
         "model_usage_refs": [],
@@ -882,13 +848,11 @@ def new_run(*, workspace_id: str, thread_id: Optional[str], client_turn_id: Opti
         "cancellation_outcome": None,
         "partial_failures": [],
         "limitations": [],
-        # LIVING-004B.1: one monotonic deadline over every stage, synthesis included.
-        # A call still running at the deadline is abandoned (its result discarded),
-        # not terminated: no adapter here can be interrupted mid-call.
+        # LIVING-004B.1: one deadline over every stage. A call still running at it is
+        # abandoned, not terminated: no adapter here can be interrupted mid-call.
         "deadline": {"max_seconds": BUDGET["max_seconds"], "preemption": "ABANDONED_NOT_TERMINATED",
                      "abandoned": []},
         "planned_sources": 0,
-        # LIVING-004C: consent receipt, refusal and the audit of executed searches
         "search": {"requested": False, "consent": None, "refused": None, "calls": 0, "cost": 0.0, "unit": None,
                    "audit": [], "unfetched_leads": 0, "skipped_leads": 0},
     }
@@ -918,18 +882,15 @@ class ResearchCoordinator:
         self.stop_reason: Optional[str] = None
         self.abandoned = False
         self.synthesized = False
-        self.search_consent: Any = None  # LIVING-004C SearchConsent, transient
-        self.planned_queries: list[tuple[str, Any]] = []  # transient: never persisted
+        self.search_consent: Any = None
+        self.planned_queries: list[tuple[str, Any]] = []
         self.last_model_text: Optional[str] = None
 
-    # -- bookkeeping -------------------------------------------------------------
     def state(self, state: str) -> None:
         self.run["state"] = state
         self.save()
 
     def save(self) -> None:
-        # store.save updates this same dict in place (updated_at, a concurrent
-        # cancel); callers hold references to it, so it is never replaced.
         self.run["usage"]["seconds"] = round(_monotonic() - self.started, 2)
         self.store.save(self.run)
 
@@ -962,16 +923,13 @@ class ResearchCoordinator:
         def work() -> None:
             try:
                 box["value"] = fn()
-            except BaseException as exc:  # noqa: BLE001. Re-raised in the caller
+            except BaseException as exc:
                 box["error"] = exc
             finally:
                 done.set()
 
         threading.Thread(target=work, name=f"research-{stage}", daemon=True).start()
         if not done.wait(max(self.remaining(), 0.0)):
-            # ponytail: abandoned, not killed (adapters take no cancel token); the
-            # thread may finish later and its result is dropped. Upgrade path: pass
-            # the remaining time to adapters once ModelRequest carries a timeout.
             self.abandoned = True
             self.run["deadline"]["abandoned"].append(
                 {"stage": stage, "at_seconds": round(_monotonic() - self.started, 2)})
@@ -987,7 +945,7 @@ class ResearchCoordinator:
 
         from sai.models.call_log import call_scope
 
-        ctx = contextvars.copy_context()  # the deadline thread keeps this turn's run id
+        ctx = contextvars.copy_context()  # a new thread starts with an empty context (PEP 567)
 
         def scoped() -> Any:
             with call_scope(stage=f"research_{stage}"):
@@ -1015,7 +973,6 @@ class ResearchCoordinator:
         self.run["partial_failures"].append({"reason": reason, "detail": detail[:300]})
         self.stop_reason = self.stop_reason or reason
 
-    # -- model -------------------------------------------------------------------
     def call(self, stage: str, system: str, prompt: str, *, structured: bool, max_tokens: int = 1200) -> Any:
         from sai.models.schema import ModelRequest
 
@@ -1029,8 +986,6 @@ class ResearchCoordinator:
                 self.run["usage"]["repairs"] += 1
                 prompt += REPAIR_NOTE
             meta: dict[str, Any] = {"research_stage": stage, "research_run_id": self.run["research_run_id"]}
-            # Chat Completions providers already forward an allowlisted extra_body.
-            # json_object is the one they accept; Anthropic and the Responses API ignore it.
             if stage == "query_check":
                 meta["extra_body"] = {"response_format": {"type": "json_object"}}
             req = ModelRequest(prompt=prompt, system=system, capability="GENERAL", max_tokens=max_tokens,

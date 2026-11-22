@@ -1,6 +1,6 @@
 """REALUSE-CORR-001: response integrity, Sai identity, source honesty.
 
-Three defects found by actually using Sai, not by auditing it:
+Three defects:
 
 A. A long structured answer stopped mid-item and was presented as if it had
    finished. Two causes: the output budget was 512 tokens for every request,
@@ -14,7 +14,7 @@ C. Sai produced precise-looking citations, episode numbers, interview dates,
    for sources it had never retrieved, because nothing in the prompt tied
    precision to provenance.
 
-Written to FAIL against the pre-fix code. Temp dirs and fake transports only:
+Temp dirs and fake transports only:
 nothing here touches real Sai data or calls a paid provider.
 """
 
@@ -36,16 +36,12 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 
-# =====================================================================
-# A. RESPONSE INTEGRITY
-# =====================================================================
 
 LONG_ANSWER = "一、成交是唯一的職業技能\n" * 40
 
 
 def _fake_chat_client(*, finish_reason: str, content: str = LONG_ANSWER,
                       usage: Optional[dict] = None):
-    """A transport that returns one chat.completions body. No network."""
     captured: dict[str, Any] = {}
 
     class Response:
@@ -123,13 +119,11 @@ def test_a3_unknown_or_missing_finish_reason_is_not_treated_as_truncated() -> No
 def test_a4_default_output_budget_is_large_enough_for_a_structured_answer() -> None:
     """Contract: the default budget must fit the answers people actually ask for.
 
-    512 tokens cannot hold a five-section answer. The real report was an
-    answer that stopped inside item one.
+    512 tokens cannot hold a five-section answer.
     """
     assert DEFAULT_MAX_OUTPUT_TOKENS >= 2048, (
         f"default output budget {DEFAULT_MAX_OUTPUT_TOKENS} is too small for a "
         "multi-section answer")
-    # Conservative, not enormous: must stay inside ordinary provider limits.
     assert DEFAULT_MAX_OUTPUT_TOKENS <= 8192
 
 
@@ -143,7 +137,6 @@ def test_a5_core_sends_the_default_budget_when_the_caller_names_none() -> None:
 
 
 def test_a6_max_tokens_still_reaches_the_provider_payload() -> None:
-    """Retained from AUDIT-CORR-001 F12."""
     client, captured = _fake_chat_client(finish_reason="stop", content="ok")
     _provider().generate("hi", system="SYS", max_tokens=4096, http_client_factory=client)
     assert captured["payload"]["max_tokens"] == 4096
@@ -152,7 +145,7 @@ def test_a6_max_tokens_still_reaches_the_provider_payload() -> None:
 
 def test_a7_a_long_assistant_message_persists_and_reloads_intact(tmp_path: Path) -> None:
     """Storage must not be the thing clipping long answers."""
-    big = "壹貳參肆伍" * 4000  # 20k chars, well past any plausible answer
+    big = "壹貳參肆伍" * 4000
     store = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
     thread = store.create_thread(workspace_id=DEFAULT_WORKSPACE_ID, title="long")
     store.append_message(thread_id=thread.id, role=MessageRole.ASSISTANT.value,
@@ -188,7 +181,7 @@ def test_a8_truncation_survives_into_the_runtime_response() -> None:
             )
 
     router = ModelRouter()
-    router.providers = {"mock": TruncatingProvider()}  # type: ignore[assignment]
+    router.providers = {"mock": TruncatingProvider()}
     router.config = {"privacy_preference": {"balanced": {"allow": ["mock"]}},
                      "latency_preference": {}, "routing": {}}
     core = SaiCore(
@@ -205,11 +198,6 @@ def test_a8_truncation_survives_into_the_runtime_response() -> None:
     assert meta.get("finish_reason") == "length"
     assert any("長度" in w or "truncat" in w.lower() for w in response.warnings), (
         f"the user-facing response carries no truncation warning: {response.warnings}")
-
-
-# =====================================================================
-# B. SAI IDENTITY
-# =====================================================================
 
 
 def _assembled_system(**kwargs: Any) -> str:
@@ -247,11 +235,6 @@ def test_b4_architecture_discussion_may_still_say_sai() -> None:
     assert "architecture" in system, "no exception for discussing Sai as a system object"
 
 
-# =====================================================================
-# C. GROUNDING / SOURCE HONESTY
-# =====================================================================
-
-
 def test_c1_without_retrieved_sources_precision_is_forbidden() -> None:
     """Contract: precision requires provenance.
 
@@ -261,7 +244,6 @@ def test_c1_without_retrieved_sources_precision_is_forbidden() -> None:
     system = _assembled_system().lower()
     assert "provenance" in system, "the precision-requires-provenance rule is missing"
     assert "do not" in system
-    # It must name the specific fabrications that actually happened.
     for forbidden in ("episode", "date"):
         assert forbidden in system, f"the rule never mentions inventing a specific {forbidden}"
 
@@ -287,22 +269,13 @@ def test_c4_exhaustive_requests_must_be_qualified() -> None:
 
 
 def test_c5_the_prompt_knows_whether_sources_were_actually_retrieved(tmp_path: Path) -> None:
-    """The instruction must be able to reflect the run's real provenance.
-
-    assemble() already computes knowledge_used / knowledge_basis / memory_used,
-    so the honest version of this rule needs no new machinery.
-    """
+    """The instruction must be able to reflect the run's real provenance."""
     assembler = ContextAssembler()
     assembled = assembler.assemble(SaiRequest(input="Grant Cardone 的精華"), ConversationSession())
     assert assembled.knowledge_used == [], "no knowledge store wired, so nothing was retrieved"
-    # With nothing retrieved, the prompt must say so rather than stay silent.
     assert "no sources were retrieved" in assembled.system.lower(), (
         "the prompt does not state that this run retrieved nothing")
 
-
-# =====================================================================
-# D. RESPONSE RENDERING, literal <br> in model output
-# =====================================================================
 
 _BREAK_HARNESS = r"""
 const fs = require('fs');
@@ -399,14 +372,13 @@ def test_d1_literal_br_becomes_a_line_break_without_enabling_raw_html(tmp_path: 
     import subprocess
     import textwrap
 
-    ui = REPO / "ui"  # repo files, not the (sandboxed) data root
+    ui = REPO / "ui"
     typescript = ui / "node_modules" / "typescript" / "lib" / "typescript.js"
     if not typescript.is_file():
         pytest.skip("ui/node_modules/typescript is not installed")
     module = ui / "src" / "features" / "home" / "markdownBreaks.ts"
     assert module.is_file(), f"the break plugin must be its own pure module: {module}"
 
-    # Must not collide with the module the harness writes out.
     harness = tmp_path / "break_harness.cjs"
     harness.write_text(textwrap.dedent(_BREAK_HARNESS), encoding="utf-8")
     result = subprocess.run(
@@ -420,8 +392,6 @@ def test_d2_raw_html_is_still_disabled_in_the_renderer() -> None:
     """The fix must not have quietly enabled rehype-raw."""
     source = (REPO / "ui" / "src" / "features" / "home" / "MarkdownMessage.tsx").read_text(
         encoding="utf-8")
-    # The comment explaining that raw HTML is off legitimately says the word,
-    # so assert on the import and the plugin list rather than the mention.
     assert "from 'rehype-raw'" not in source, "rehype-raw must not be imported"
     assert "rehypeRaw" not in source.replace("no rehype-raw", ""), (
         "raw HTML must stay disabled — the <br> fix works on the AST instead")

@@ -146,7 +146,7 @@ def test_library_call_metadata_marks_skipped_known() -> None:
     """Only qwen is configured so library_call must walk that house (and skip dead)."""
     chain = ["qwen-dead", "qwen-ok"]
     r = _router(qwen_chain=chain)
-    r.providers["groq"].configured = lambda: False  # type: ignore[method-assign]
+    r.providers["groq"].configured = lambda: False
     r.health.record_failure("qwen", "qwen-dead", code=QUOTA, message="free tier")
     req = ModelRequest(prompt="hi", capability=Capability.FAST.value, temperature=0, max_tokens=64)
     response = library_call(r, req, task_type="essence")

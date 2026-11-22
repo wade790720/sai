@@ -1,5 +1,3 @@
-"""External API perception helpers (LOL Live Client, etc.)."""
-
 from __future__ import annotations
 
 from typing import Any, Optional
@@ -41,10 +39,8 @@ def fetch_lol_live_client_data(
     timeout: Optional[float] = None,
     use_mock_fallback: bool = True,
 ) -> dict[str, Any]:
-    """
-    Fetch Riot Live Client Data API.
-    Only available during an active game. Never crash, return structured fallback.
-    """
+    """The Riot Live Client Data API answers only during an active game. Never raises:
+    any failure returns the mock or an `available: False` dict."""
     cfg = load_sai_config().get("lol", {})
     url = url or cfg.get("live_client_url", "https://127.0.0.1:2999/liveclientdata/allgamedata")
     timeout = timeout if timeout is not None else float(cfg.get("timeout_seconds", 1.5))
@@ -62,7 +58,7 @@ def fetch_lol_live_client_data(
             data["_source"] = "live"
             data["_mock"] = False
             return data
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if use_mock:
             mock = dict(MOCK_LOL_GAMEDATA)
             mock["_source"] = "mock_fallback"
@@ -77,7 +73,6 @@ def fetch_lol_live_client_data(
 
 
 def summarize_lol_data(data: dict[str, Any]) -> dict[str, Any]:
-    """Normalize LOL API payload into a clean context dict. Fields may be missing."""
     if not data or data.get("available") is False:
         return {"available": False, "error": data.get("_error"), "source": data.get("_source")}
 

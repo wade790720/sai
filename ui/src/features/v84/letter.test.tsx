@@ -1,7 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * Today's letter: the page shows what the server wrote and nothing else. fetch is stubbed; no model is called.
  */
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -30,7 +28,6 @@ const written: DailyLetter = {
   },
 }
 
-/** What GET /v1/library/sources returns; a test changes it to make the page rebuild. */
 let librarySources: unknown[] = []
 
 function stub(letter: DailyLetter | 'down') {
@@ -264,7 +261,6 @@ describe('今天 letter on the page', () => {
     const { host, close } = await open()
     typeInto(host.querySelectorAll<HTMLTextAreaElement>('#v84r-letter textarea')[1], '第二題的草稿')
     const frame = host.querySelector('#v84r-letter')
-    // A new refined document changes the region signature, which rebuilds the page.
     librarySources = [{ id: 'source.ingest.a', title: 'a', source_kind: null, imported_at: null, active: true, citation_count: 0, refined: { id: 'rf_1', stale: false } }]
     await act(async () => { window.dispatchEvent(new Event('sai:library')) })
     await act(async () => { await new Promise((r) => setTimeout(r, 80)) })

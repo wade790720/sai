@@ -1,45 +1,29 @@
 /**
- * RuntimeTrace, one turn's OBSERVABLE EXECUTION FACTS, projected from what
- * the runtime already records (WORLD-UI-003):
- *
- *   - the run's RuntimeEvents (RUNTIME-003; durable per run_id), and
- *   - its post-answer CognitionJob (WORLD-001E.2; durable, phases on the job).
- *
- * This is not chain-of-thought. Nothing here reads a prompt, an answer, a
- * model's reasoning, or the text of any Personal Context / Knowledge item,
- * only event types, statuses, counts, provider/model names and timings. A
- * step exists only if the event (or job phase) that proves it exists; a
- * field that was not recorded is left undefined, never guessed.
- *
- * Pure and deterministic: same events + job in, same trace out. No
- * persistence of its own, replay re-derives it from the durable sources.
+ * WORLD-UI-003: one turn's observable execution facts, projected from the
+ * run's RuntimeEvents (RUNTIME-003) and its CognitionJob (WORLD-001E.2).
+ * Never reads a prompt, an answer, model reasoning or the text of any
+ * context item. A step exists only if an event or job phase proves it, and
+ * an unrecorded field stays undefined. Pure, so replay re-derives the trace.
  */
 
 export type StepStatus = 'unknown' | 'pending' | 'active' | 'succeeded' | 'failed' | 'skipped'
 export type Lane = 'answer' | 'context' | 'background'
 
 export interface TraceStep {
-  /** Module id from moduleRegistry.ts. */
   module: string
   lane: Lane
   status: StepStatus
-  /** A real count from the record (items included, items written…). */
   count?: number
-  /** A recorded short value: capability name, provider · model. */
   detail?: string
-  /** A recorded outcome code (read: READ | METADATA_ONLY | a failure code). */
   code?: string
   ms?: number
-  /** First proving event's recorded sequence; background phases have no event sequence. */
   sequence?: number
 }
 
 export interface ModelAttempt {
   provider: string
   model?: string
-  /** null while the request is still in flight. */
   ok: boolean | null
-  /** Provider selection alone is not evidence a model request started. */
   started?: boolean
   errorCode?: string
   ms?: number
@@ -67,18 +51,14 @@ export interface WorldChanges {
 export interface RuntimeTrace {
   runId: string
   answer: AnswerStatus
-  /** Real wall time of the answer (core.run.completed timing_ms). */
   answerMs?: number
   steps: TraceStep[]
   attempts: ModelAttempt[]
-  /** Provider/model that produced the answer, if one did. */
   final?: { provider: string; model?: string }
-  /** True only when an attempt actually failed before the one that answered. */
   fellBack: boolean
   background: BackgroundStatus
   changes: WorldChanges
   backgroundMs?: number
-  /** Explicit zero and unavailable metadata stay distinct. Safe counts only. */
   inputCounts?: ContextCounts
 }
 
@@ -97,7 +77,6 @@ export interface JobLike {
   elapsed_ms?: Record<string, number> | null
 }
 
-/** research.* terminal event -> the run's terminal state (LIVING-004D). */
 const RESEARCH_TERMINAL: Record<string, string> = {
   'research.completed': 'COMPLETED',
   'research.partial': 'PARTIAL',
@@ -130,11 +109,9 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   const cap = has('core.capability.selected')
   if (cap) steps.push({ module: 'capability', lane: 'answer', status: 'succeeded', detail: str(md(cap).capability) })
 
-  // RUNTIME-CHAT-002: only a fetch that really happened lights this, a link
-  // merely mentioned emits no event and so shows nothing. RUNTIME-CHAT-003B:
-  // an attachment extracted in this run lights the same module; a snapshot
-  // reused from the cache emits nothing, so it does not.
-  // LIVING-004D: a research run's own fetches are the same fetcher.
+  // RUNTIME-CHAT-002, RUNTIME-CHAT-003B, LIVING-004D: link reads, attachment
+  // extractions and research fetches share this module. A merely mentioned
+  // link or a cached snapshot emits no event, so it lights nothing.
   const readStarts = evs.filter((e) => ['source.read.started', 'source.extract.started', 'image.extract.started', 'research.source.acquire.started'].includes(e.event_type))
   if (readStarts.length) {
     const ends = evs.filter((e) => ['source.read.completed', 'source.read.failed', 'source.extract.completed', 'source.extract.failed', 'image.extract.completed', 'image.extract.failed', 'research.source.acquire.completed', 'research.source.acquire.failed'].includes(e.event_type))
@@ -151,8 +128,6 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
     })
   }
 
-  // LIVING-004D: research. One step whose sub-stage is the last stage an event
-  // proves; external search appears only when a request was actually sent.
   if (has('research.started')) {
     const term = evs.find((e) => RESEARCH_TERMINAL[e.event_type])
     const stage = term
@@ -205,7 +180,6 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
       conversation: num(m.recent_turn_count),
     }
     steps.push({ module: 'context', lane: 'answer', status: 'succeeded' })
-    // Only what assembly actually included, each with its recorded count.
     const branches: [string, number | undefined][] = [
       ['personal', len(m.personal_context_ids)],
       ['knowledge', len(m.knowledge_used)],
@@ -220,7 +194,6 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
 
   if (has('model.routing.started')) steps.push({ module: 'router', lane: 'answer', status: 'succeeded' })
 
-  // Every engine attempt, in order: selected -> completed | failed.
   const attempts: ModelAttempt[] = []
   for (const e of evs) {
     const m = md(e)
@@ -259,18 +232,13 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   if (respDone) steps.push({ module: 'response', lane: 'answer', status: 'succeeded' })
   else if (has('core.response.started')) steps.push({ module: 'response', lane: 'answer', status: 'active' })
 
-  // A step appears only once its own event is in, what the runtime is
-  // doing *between* two events is never guessed at.
   let answer: AnswerStatus = steps.length && !answerSettled ? 'running' : 'unknown'
   if (failed) answer = 'failed'
   else if (done) answer = done.status === 'degraded' || md(done).degraded === true ? 'degraded' : 'succeeded'
   if (failed || done || answerSettled) {
-    // A terminal run proves activity stopped, not the missing module outcome.
     for (const s of steps) if (s.status === 'active' || s.status === 'pending') s.status = 'unknown'
   }
 
-  // The registry identifies modules; it must not invent their activation order.
-  // Context branches share the assembly event. Stable ties retain their grouping.
   const firstEvent = (s: TraceStep): EventLike | undefined => {
     switch (s.module) {
       case 'request': return has('core.request.received')
@@ -287,7 +255,6 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   for (const step of steps) step.sequence = firstEvent(step)?.sequence
   steps.sort((a, b) => (a.sequence ?? Infinity) - (b.sequence ?? Infinity))
 
-  // --- after the answer ---------------------------------------------------
   const changes: WorldChanges = {}
   let background: BackgroundStatus = 'none'
   let backgroundMs: number | undefined
@@ -296,7 +263,7 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
       job.status === 'SUCCEEDED' ? 'succeeded' : job.status === 'FAILED' ? 'failed' : job.status === 'RUNNING' ? 'running' : job.status === 'PENDING' ? 'queued' : 'unknown'
     for (const [phase, module] of PHASES) {
       const p = job.phases?.[phase]
-      if (!p || !['RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED'].includes(p.status)) continue // not proven started: not shown as used
+      if (!p || !['RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED'].includes(p.status)) continue
       const status: StepStatus =
         p.status === 'SUCCEEDED' ? 'succeeded' : p.status === 'FAILED' ? 'failed' : p.status === 'SKIPPED' ? 'skipped' : ['SUCCEEDED', 'FAILED'].includes(job.status) ? 'unknown' : 'active'
       const s = p.summary ?? {}
@@ -333,7 +300,6 @@ export function projectTrace(runId: string, events: readonly EventLike[], job?: 
   }
 }
 
-/** Did the background job durably change anything this turn? */
 export function worldChanged(c: WorldChanges): boolean {
   return Boolean((c.knowledge ?? 0) + (c.selfItems ?? 0) + (c.signals ?? 0) + (c.domains ?? 0) + (c.placements ?? 0))
 }
@@ -343,7 +309,6 @@ export function worldUnchanged(c: WorldChanges): boolean {
   return [c.knowledge, c.selfItems, c.signals, c.domains, c.placements].every((n) => n === 0)
 }
 
-/** Is anything about this turn still in motion (answer or background)? */
 export function traceBusy(t: RuntimeTrace): boolean {
   return t.answer === 'running' || t.background === 'queued' || t.background === 'running'
 }
@@ -358,11 +323,6 @@ export type SummaryToken =
   | { key: 'worldUpdated' | 'noWorldUpdate' | 'digesting' | 'backgroundFailed' | 'answerFailed' }
   | { key: 'seconds'; s: string }
 
-/**
- * The collapsed one-line summary, as tokens the UI localises. Deterministic
- * from the trace alone (no model call); a field the trace does not know is
- * simply absent.
- */
 export function summaryTokens(t: RuntimeTrace): SummaryToken[] {
   const out: SummaryToken[] = []
   const count = (m: string) => t.steps.find((s) => s.module === m)?.count

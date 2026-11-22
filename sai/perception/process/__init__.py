@@ -1,12 +1,9 @@
-"""Process perception."""
-
 from __future__ import annotations
 
 from typing import List
 
 
 def list_running_processes(limit: int = 200) -> List[str]:
-    """Return unique running process image names (best-effort)."""
     try:
         import sys
 

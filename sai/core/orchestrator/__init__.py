@@ -70,10 +70,8 @@ class DecisionOrchestrator:
 
     def tick(self) -> dict[str, Any]:
         """One end-to-end cognitive loop."""
-        # Sense
         world = build_world_state(include_processes=True)
 
-        # Route
         self.router.apply(world)
         world.user.interruptibility = infer_interruptibility(
             world.system.active_app, world.active_universe
@@ -99,17 +97,14 @@ class DecisionOrchestrator:
 
         universe = self.universes.get(world.active_universe) or self.universes["general"]
 
-        # Reason / Analyze
         analysis = universe.analyze(world)
 
-        # Decide
         decision: Decision = universe.produce_decision(world, analysis)
         self.bus.publish(
             EventType.DECISION_CREATED,
             {"message": decision.message, "universe": decision.universe},
         )
 
-        # Interrupt gate
         verdict: InterruptVerdict = self.interrupt.evaluate(decision, world)
         if verdict.approved:
             self.bus.publish(
@@ -122,7 +117,6 @@ class DecisionOrchestrator:
                 {"level": verdict.level.value, "score": verdict.score},
             )
 
-        # Record decision + memory (trim bulky process list for persistence)
         snapshot = world.snapshot()
         procs = list(snapshot.get("system", {}).get("running_processes") or [])
         if len(procs) > 40:
@@ -174,9 +168,6 @@ class DecisionOrchestrator:
 
         ticks = 0
         last: dict[str, Any] = {}
-        # Only a continuous loop reports a heartbeat: a one-shot `sai run` is
-        # not "the loop", and would overwrite the real loop's file with a
-        # stopped marker the moment it finished.
         beat = not once
         started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 

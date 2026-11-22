@@ -1,10 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * 「你認識的你」 saves after a 5-second pause, on blur and when the page goes away; it never overwrites
- * another window's save, keeps the text when a save fails, does not write unchanged text, and offers back
- * unsaved text after the person left 關於你 inside the app. Restoring text that started from an older version
- * opens the conflict choices instead of saving over the other window.
  */
 import { act, type ChangeEvent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -12,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { AboutYouNote, SAVE_PAUSE_MS } from './AboutYouNote'
 
-// The real editor is Tiptap (MarkdownEditor.test.tsx). Here a textarea stands in: same value / onChange contract.
 vi.mock('./MarkdownEditor', () => ({
   MarkdownEditor: ({ value, onChange }: { value: string; onChange: (md: string) => void }) => (
     <textarea aria-label="note" value={value} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value)} />
@@ -64,7 +58,6 @@ const area = () => document.querySelector('textarea') as HTMLTextAreaElement
 const text = () => document.body.textContent ?? ''
 const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement | undefined
 
-/** Leaving 關於你 inside the app: the component unmounts; no beforeunload fires. */
 async function leaveAndReturn() {
   await act(async () => { root?.unmount() })
   host?.remove()
@@ -174,7 +167,7 @@ describe('AboutYouNote', () => {
   it('sends a leave-save too large for keepalive as a plain request', async () => {
     const { puts } = runtime({ markdown: '', version_id: 'v0' })
     await draw()
-    const big = '字'.repeat(19990) // 3 bytes each: the JSON body passes 60,000 bytes while under 20,000 characters
+    const big = '字'.repeat(19990)
     await type(big)
     await act(async () => { window.dispatchEvent(new Event('pagehide')) })
     await flush()
@@ -205,7 +198,6 @@ describe('AboutYouNote', () => {
     expect(leave(), 'other version loaded').toBe(false)
     await type('字'.repeat(20001))
     expect(leave(), 'too long').toBe(true)
-    // A save in flight: the text is not saved until the runtime answers.
     vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
       release = () => resolve({ ok: true, status: 200, json: async () => ({ ok: true, written: true, note: { markdown: 'short', version_id: 'v10', updated_at: 'now' } }) })
     })))
@@ -223,7 +215,6 @@ describe('AboutYouNote', () => {
     await draw()
     const sw = document.querySelector('[role="switch"]') as HTMLButtonElement
     expect(sw.getAttribute('aria-checked')).toBe('true')
-    // The one shared switch (36x20, accent), not a page-coloured one; its visible label names it.
     expect(sw.className).toContain('d-toggle')
     expect(sw.closest('label')?.textContent).toBe('回答時參考這一頁')
     await act(async () => { sw.click() })
@@ -245,7 +236,7 @@ describe('AboutYouNote', () => {
     expect(area().value).toBe('theirs')
     expect(text()).toContain('上次離開時有一段沒有儲存的內容')
     await wait(SAVE_PAUSE_MS * 2)
-    expect(puts).toHaveLength(1) // the draft is never saved before the person chooses
+    expect(puts).toHaveLength(1)
     await act(async () => { button('恢復未儲存的內容')!.click() })
     expect(area().value).toBe('mine')
     expect(text()).not.toContain('上次離開時有一段沒有儲存的內容')

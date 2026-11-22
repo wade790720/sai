@@ -1,25 +1,16 @@
 """Outcome -> Case -> Pattern/Procedure learning (MVP-004).
 
-A single experience may create a CASE, but must never automatically become a
-PATTERN or PROCEDURE without stronger evidence:
+One trusted (run, Outcome) pair makes an OBSERVED CASE. PATTERN_MIN_EVIDENCE
+independent similar CASEs make a PATTERN CANDIDATE. A PROCEDURE CANDIDATE
+comes only from create_procedure_candidate(). Nothing here sets CONFIRMED;
+only confirm_or_reject_memory() does.
 
-  1 trusted (run, Outcome) pair          -> CASE            (status OBSERVED, automatic)
-  >= PATTERN_MIN_EVIDENCE similar CASEs  -> PATTERN CANDIDATE (status CANDIDATE, automatic)
-  repeated successful sequence, curated  -> PROCEDURE CANDIDATE (status CANDIDATE, explicit seam only)
+Learning runs only when the run's Runtime History is durably COMPLETE. The
+Outcome is stored either way.
 
-Candidate != accepted truth, nothing in this module ever sets status
-CONFIRMED; that requires an explicit call to confirm_or_reject_memory().
-
-Trust gate (mandatory): learning generation only runs when the run's
-Runtime History is durably COMPLETE (sai.runtime.stream.
-RuntimeEventPublisher.run_history_is_trustworthy). An Outcome may still be
-stored against an incomplete/unknown run, only *learning generation* stops.
-
-Declared fact vs learned observation stays a hard boundary: everything this
-module writes is MemoryRecord (CASE/PATTERN/PROCEDURE), never Personal
-Context, never origin=DECLARED. "I prefer incremental changes" (declared) and
-"three broad-redesign attempts were rejected" (observed) are not the same
-kind of fact and must never be silently merged.
+Everything written here is a MemoryRecord, never Personal Context and never
+origin=DECLARED. "I prefer incremental changes" (declared) and "three
+broad-redesign attempts were rejected" (observed) are different kinds of fact.
 """
 
 from __future__ import annotations
@@ -38,14 +29,13 @@ LEARNING_SKIPPED = "SKIPPED"
 REASON_INCOMPLETE_HISTORY = "INCOMPLETE_RUNTIME_HISTORY"
 REASON_UNTRUSTED_HISTORY = "UNTRUSTED_RUNTIME_HISTORY"
 
-# MVP threshold (documented, per MVP-004 spec §8/§24): two similar trusted
-# CASEs are enough evidence for a Pattern Candidate, never for auto-CONFIRMED.
+# MVP-004 §8/§24: two similar trusted CASEs are enough for a Pattern
+# Candidate, never for CONFIRMED.
 PATTERN_MIN_EVIDENCE = 2
 
-# Canonical lifecycle, defined in sai/vocabulary.py so Knowledge Candidates
-# can share it without importing the runtime. Re-exported here because this is
-# where MVP-004 put it and where callers look.
-from sai.vocabulary import (  # noqa: E402
+# The lifecycle lives in sai/vocabulary.py so Knowledge Candidates need not
+# import the runtime. MVP-004 callers import it from here.
+from sai.vocabulary import (
     CANDIDATE_STATUS,
     CONFIRMED_STATUS,
     OBSERVED_STATUS as CASE_STATUS,
@@ -65,12 +55,9 @@ def _truncate(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: max(0, limit - 1)].rstrip() + "…"
 
 
-# --- CASE creation -----------------------------------------------------------
-
-# A12: the structured data behind each English title/content, stored on new
-# CASE and PATTERN records so the UI can say it in the person's language.
-# GET /v1/memory passes these keys through and no other metadata. The
-# English text itself is unchanged; old records are not backfilled.
+# A12: the structured data behind each English title and content, so the UI
+# can say it in the person's language. GET /v1/memory passes these metadata
+# keys through and no others. Old records are not backfilled.
 SUMMARY_KEYS = ("kind", "capability", "outcome_type", "feedback", "learned", "blocked", "done", "case_count")
 
 
@@ -80,8 +67,8 @@ def _case_title(outcome: OutcomeRecord, run_summary: dict[str, Any]) -> str:
 
 
 def _case_content(outcome: OutcomeRecord, run_summary: dict[str, Any]) -> str:
-    # Bounded, safe summary fields only, never the raw prompt/response or
-    # hidden chain-of-thought (MVP-004 §5/§6).
+    # MVP-004 §5/§6: bounded summary fields only, never the raw prompt,
+    # response or chain of thought.
     parts = [f"Outcome: {outcome.result or outcome.outcome_type}."]
     fb = _truncate((outcome.feedback or "").strip(), 400)
     if fb:
@@ -108,8 +95,6 @@ def _case_metadata(outcome: OutcomeRecord, run_summary: dict[str, Any], workspac
 
 
 def _case_signature(case: MemoryRecord) -> tuple[str, Optional[str], Optional[str]]:
-    """Deterministic grouping key for Pattern evidence, same workspace, same
-    outcome direction, same capability. No embeddings, no LLM similarity."""
     md = case.metadata or {}
     return (case.workspace_id, md.get("outcome_type"), md.get("capability"))
 
@@ -123,11 +108,8 @@ def independence_keys(record: MemoryRecord) -> list[str]:
     return list(dict.fromkeys(keys))
 
 
-# --- PATTERN candidate --------------------------------------------------------
-
-
 def _pattern_confidence(evidence_count: int) -> float:
-    """Simple, explainable, not a statistical claim (MVP-004 §9)."""
+    """MVP-004 §9: a fixed step per evidence count, not a statistical claim."""
     if evidence_count <= 1:
         return 0.0
     if evidence_count == 2:
@@ -151,10 +133,8 @@ def _pattern_notes(cases: list[MemoryRecord]) -> list[str]:
 
 
 def _pattern_content(cases: list[MemoryRecord]) -> str:
-    # Deterministic template + bounded evidence quotes, never LLM-authored
-    # narrative (MVP-004 §8 forbids freeform pattern mining). The provider
-    # model reasons over this evidence itself when Learned Experience is
-    # later injected into a prompt.
+    # MVP-004 §8 forbids freeform pattern mining: a fixed template and bounded
+    # evidence quotes, never model-written text.
     notes = _pattern_notes(cases)
     body = f"{len(cases)} CASEs in this workspace share the same outcome direction and capability."
     if notes:
@@ -166,7 +146,7 @@ def _maybe_create_pattern_candidate(
     memory: MemoryStore, workspace_id: str, new_case: MemoryRecord
 ) -> Optional[MemoryRecord]:
     signature = _case_signature(new_case)
-    if not signature[1]:  # no outcome_type recorded on the case, nothing to group on
+    if not signature[1]:
         return None
 
     matching = [
@@ -174,12 +154,9 @@ def _maybe_create_pattern_candidate(
         for c in memory.list_by_kind(MemoryRecordKind.CASE.value, workspace_id=workspace_id, limit=1000)
         if _case_signature(c) == signature
     ]
-    # AUDIT-CORR-001 F02: evidence strength is the number of INDEPENDENT
-    # source runs, not the number of CASE rows. Two CASEs produced by the same
-    # run (a duplicate Outcome submission) are one observation, and counting
-    # them twice manufactured a Pattern from a single run. ADR-068 N4: a review
-    # Case has no run; its key is review:<date>, so revisions of one day's
-    # review are one observation too.
+    # AUDIT-CORR-001 F02: evidence counts independent runs, not CASE rows, so
+    # a duplicate Outcome from one run is one observation. ADR-068 N4: a review
+    # Case's key is review:<date>, so revisions of one day's review count once.
     independent_runs = {key for case in matching for key in independence_keys(case)}
     if len(independent_runs) < PATTERN_MIN_EVIDENCE:
         return None
@@ -191,12 +168,10 @@ def _maybe_create_pattern_candidate(
         if (p.metadata or {}).get("group_signature") == signature_key and p.status != REJECTED_STATUS
     ]
     if existing:
-        # MVP: one live Pattern Candidate per group signature, never spammed
-        # on every additional matching CASE (§8 "candidate, not accepted truth").
+        # MVP-004 §8: one live Pattern Candidate per group signature, not one
+        # per matching CASE.
         return None
 
-    # Keep one representative CASE per independent run so the recorded
-    # evidence matches the count that crossed the threshold.
     seen_runs: set[str] = set()
     independent_cases = []
     for case in matching:
@@ -210,9 +185,8 @@ def _maybe_create_pattern_candidate(
     record = MemoryRecord(
         kind=MemoryRecordKind.PATTERN.value,
         workspace_id=workspace_id,
-        # Every derived figure counts independent runs (F02), otherwise a
-        # duplicate Outcome inflates the title, the evidence list and, worst
-        # of all, the confidence.
+        # F02: every derived figure counts independent runs, or a duplicate
+        # Outcome inflates the title, the evidence list and the confidence.
         title=_pattern_title(signature, len(independent_cases)),
         content=_pattern_content(independent_cases),
         status=CANDIDATE_STATUS,
@@ -224,7 +198,6 @@ def _maybe_create_pattern_candidate(
             "independence_keys": sorted(independent_runs),
             "confidence": _pattern_confidence(len(independent_cases)),
             "workspace_id": workspace_id,
-            # A12: what the title and content say, as data.
             "kind": "pattern",
             "outcome_type": signature[1],
             "capability": signature[2],
@@ -235,9 +208,6 @@ def _maybe_create_pattern_candidate(
     return memory.append(record)
 
 
-# --- main entry: Outcome -> (CASE, optional PATTERN) -------------------------
-
-
 def generate_learning_from_outcome(
     *,
     outcome: OutcomeRecord,
@@ -246,11 +216,8 @@ def generate_learning_from_outcome(
     run_summary: dict[str, Any],
     memory: MemoryStore,
 ) -> dict[str, Any]:
-    """Trust-gated learning generation (MVP-004 §4/§5/§8).
-
-    Outcome persistence is the caller's responsibility and happens
-    unconditionally, only *learning generation* is gated here.
-    """
+    """Trust-gated learning generation (MVP-004 §4/§5/§8). The caller stores
+    the Outcome unconditionally; only learning is gated here."""
     if getattr(outcome, "origin", "RUN") != "RUN":  # ADR-065: never learn from a run-less outcome
         return {"learning_status": LEARNING_SKIPPED, "reason": "not a run outcome", "case_id": None, "pattern_id": None}
     if not trustworthy:
@@ -278,7 +245,7 @@ def generate_learning_from_outcome(
     }
 
 
-# --- ADR-068 N4: a daily review becomes a CASE only by the person's action ---
+# ADR-068 N4: a daily review becomes a CASE only by the person's action.
 
 ORIGIN_DAILY_REVIEW = "DAILY_REVIEW"
 REVIEW_CAPABILITY = "daily_review"
@@ -320,7 +287,6 @@ def generate_case_from_review(*, review: Any, memory: MemoryStore) -> dict[str, 
             "outcome_type": "REFLECTION",
             "capability": REVIEW_CAPABILITY,
             "feedback": _truncate(review.learned or review.blocked or "", 300),
-            # A12: the three parts of the content, as data.
             "kind": "review_case",
             "learned": _truncate(review.learned or "", 500),
             "blocked": _truncate(review.blocked or "", 500),
@@ -333,9 +299,6 @@ def generate_case_from_review(*, review: Any, memory: MemoryStore) -> dict[str, 
     return {"case": case, "pattern_id": pattern.id if pattern else None}
 
 
-# --- PROCEDURE candidate: explicit seam only ----------------------------------
-
-
 def create_procedure_candidate(
     *,
     memory: MemoryStore,
@@ -345,9 +308,8 @@ def create_procedure_candidate(
     evidence_case_ids: list[str],
     metadata: Optional[dict[str, Any]] = None,
 ) -> MemoryRecord:
-    """Explicit, minimal safe seam (MVP-004 §10), never invoked automatically
-    from an outcome or a pattern. Caller curates which successful CASEs form
-    the repeated action sequence."""
+    """Explicit seam (MVP-004 §10), never called from an outcome or a pattern.
+    The caller picks which successful CASEs form the repeated sequence."""
     if not evidence_case_ids:
         raise ValueError("evidence_case_ids is required to create a Procedure Candidate")
     for cid in evidence_case_ids:
@@ -365,13 +327,9 @@ def create_procedure_candidate(
     return memory.append(record)
 
 
-# --- confirm / reject seam -----------------------------------------------------
-
-
 def confirm_or_reject_memory(memory: MemoryStore, record_id: str, status: str) -> MemoryRecord:
-    """MVP-004 §16, minimal confirmation seam. CASE is never a valid target
-    (it stays OBSERVED forever); only PATTERN/PROCEDURE may transition, and
-    only to CONFIRMED or REJECTED. Nothing here auto-confirms anything."""
+    """MVP-004 §16: only PATTERN and PROCEDURE records may move, and only to
+    CONFIRMED or REJECTED. A CASE stays OBSERVED."""
     status = str(status).upper()
     if status not in _ALLOWED_TRANSITIONS:
         raise ValueError(f"status must be one of {sorted(_ALLOWED_TRANSITIONS)}")
@@ -381,9 +339,6 @@ def confirm_or_reject_memory(memory: MemoryStore, record_id: str, status: str) -
     if record.kind not in _CONFIRMABLE_KINDS:
         raise ValueError(f"only PATTERN/PROCEDURE records can be confirmed or rejected, not {record.kind}")
     return memory.update_status(record_id, status)
-
-
-# --- Learned Experience retrieval (bounded, lexical, no embeddings) -----------
 
 
 @dataclass
@@ -433,11 +388,8 @@ def retrieve_learned_experience(
     max_procedures: int = DEFAULT_MAX_PROCEDURES,
     char_budget: int = DEFAULT_CHAR_BUDGET,
 ) -> list[LearnedMemoryItem]:
-    """Deterministic, bounded, workspace-scoped retrieval over CASE/PATTERN/
-    PROCEDURE MemoryRecords, same lexical discipline as Personal Context and
-    Knowledge retrieval (no embeddings, no extra model call, no vector DB).
-    REJECTED PATTERN/PROCEDURE records are never retrieved.
-    """
+    """Bounded, workspace-scoped lexical retrieval over CASE, PATTERN and
+    PROCEDURE records. REJECTED records are never returned."""
     request_tokens = expand_tokens(_tokenize(request_text), request_text or "")
 
     def _pick(kind: str, cap: int) -> list[LearnedMemoryItem]:

@@ -51,7 +51,6 @@ def display_knowledge_name(overlay: dict, entity_id: str, canonical: str) -> str
 def test_locale_files_exist_for_supported_only():
     assert (LOCALES / "zh-TW").is_dir()
     assert (LOCALES / "en").is_dir()
-    # No fake empty ja/ko/es directories
     for lang in ("ja", "ko", "es"):
         assert not (LOCALES / lang).exists()
     for loc in SUPPORTED:
@@ -93,18 +92,16 @@ def test_persistence_key_and_detect_order():
     assert detect_initial_locale("en", ["zh-TW"]) == "en"
     assert detect_initial_locale(None, ["fr-FR", "en-US"]) == "en"
     assert detect_initial_locale(None, ["zh-CN"]) == "zh-TW"
-    assert detect_initial_locale(None, ["ja-JP"]) == "zh-TW"  # prototype default
-    assert detect_initial_locale("ja", ["en"]) == "en"  # unsupported stored → browser
+    assert detect_initial_locale(None, ["ja-JP"]) == "zh-TW"
+    assert detect_initial_locale("ja", ["en"]) == "en"
     assert detect_initial_locale(None, []) == "zh-TW"
 
 
 def test_status_machine_value_unchanged_human_label_localized():
     zh = json.loads((LOCALES / "zh-TW" / "common.json").read_text(encoding="utf-8"))
-    # Machine enum strings remain keys
     assert "VERIFIED" in zh["status"]
     assert "PARTIAL" in zh["status"]
     assert "NOT_IMPLEMENTED" in zh["status"]
-    # Human labels differ
     assert zh["status"]["VERIFIED"] != "VERIFIED"
     badge = (UI / "features" / "docs" / "components" / "StatusBadge.tsx").read_text(encoding="utf-8")
     assert "data-status={key}" in badge
@@ -155,7 +152,6 @@ def test_lazy_routes_preserved():
 def test_no_multilingual_fields_in_python_knowledge_models():
     models = (ROOT / "sai" / "knowledge" / "models.py").read_text(encoding="utf-8")
     assert "canonical_name" in models
-    # No bilingual field definitions on Concept / Knowledge objects
     assert re.search(r"\bname_zh\s*:", models) is None
     assert re.search(r"\bname_en\s*:", models) is None
     assert re.search(r"\blabel_zh\s*:", models) is None
@@ -164,5 +160,5 @@ def test_no_multilingual_fields_in_python_knowledge_models():
 def test_entity_overlay_count_covers_curated_prototype():
     zh = json.loads((LOCALES / "zh-TW" / "knowledgeEntities.json").read_text(encoding="utf-8"))
     keys = [k for k in zh if not k.startswith("_")]
-    assert len(keys) >= 17  # 3 domains + 14 concepts
+    assert len(keys) >= 17
     assert all(k.startswith("domain.") or k.startswith("concept.") for k in keys)

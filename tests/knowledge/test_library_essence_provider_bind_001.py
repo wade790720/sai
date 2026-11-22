@@ -12,7 +12,6 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import essence
 
-# Four sources so pack_attempts offers three packs (generous → tight).
 SOURCES = [
     {"id": f"s{i}", "title": f"t{i}", "text": f"來源 {i} 談血壓與胰島素的控制。"}
     for i in range(1, 5)
@@ -104,7 +103,7 @@ def test_rate_limited_first_provider_never_sends_source_text_to_the_second():
     assert out["error"] == "rate_limited"
     assert r.providers["local_openai_compatible"].calls == []
     assert r.providers["mock"].calls == []
-    assert r.providers["qwen"].calls  # at least the first refusal
+    assert r.providers["qwen"].calls
 
 
 def test_timeout_first_provider_never_sends_source_text_to_the_second():

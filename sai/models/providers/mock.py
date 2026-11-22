@@ -1,5 +1,3 @@
-"""Mock model provider."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -26,8 +24,6 @@ class MockProvider(ModelProvider):
         return True
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
-        # Surface a short acknowledgment; include a snippet so multi-turn
-        # context tests can verify Alpha-style continuity through the prompt.
         snippet = prompt.strip().replace("\n", " ")
         if len(snippet) > 180:
             snippet = snippet[:177] + "..."

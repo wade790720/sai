@@ -59,7 +59,6 @@ def _reasons(outcome) -> list[str]:
 
 @pytest.mark.parametrize("ref", ["concept.invented_by_model", "cand_doesnotexist"])
 def test_b1_unknown_use_existing_is_rejected_with_a_reason(tmp_path: Path, ref: str) -> None:
-    """Old: silently skipped, not created, not rejected (a false 'reused')."""
     outcome = _engine(tmp_path, _reuse("Loss Aversion", ref), _store(tmp_path)).grow(conversation())
     assert outcome.delta.concepts_added == 0
     assert _reasons(outcome) == ["use_existing_not_found"]
@@ -72,7 +71,7 @@ def test_b2_a_real_concept_is_reused_by_store_id_or_concept_id(tmp_path: Path, u
     cand = _seed(tmp_path, store, "Loss Aversion")
     other = _seed(tmp_path, store, "Scarcity")
     ref = cand.payload["id"] if use_payload_id else cand.id
-    assert ref.startswith("concept.") == use_payload_id  # the two id spaces are distinct
+    assert ref.startswith("concept.") == use_payload_id
     outcome = _engine(tmp_path, _reuse("Loss Aversion", ref, relate_to=other.id), store).grow(conversation())
     assert outcome.delta.concepts_added == 0 and outcome.rejected == []
     assert outcome.delta.relations_added == 1, "the name resolved to the reused Concept"
@@ -117,7 +116,7 @@ def test_b6_an_activated_bundle_concept_is_reusable_but_its_source_is_not(tmp_pa
 
 def test_b7_a_relation_naming_a_rejected_reuse_is_refused_not_created(tmp_path: Path) -> None:
     """F7: the name of a rejected use_existing never resolves, so a relation that
-    names it is refused as dangling (before K-003B it pointed at the invented id)."""
+    names it is refused as dangling."""
     store = _store(tmp_path)
     other = _seed(tmp_path, store, "Scarcity")
     outcome = _engine(tmp_path, _reuse("Loss Aversion", "concept.invented", relate_to=other.id),

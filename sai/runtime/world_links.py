@@ -15,7 +15,7 @@ from sai.runtime.versions import shared_concepts
 
 MAX_LISTED_CONCEPTS = 20
 MAX_UNKNOWNS = 12
-MIN_QUESTION_KEY = 4  # shorter keys are greetings and thanks, not questions
+MIN_QUESTION_KEY = 4
 
 
 def links(core: Any) -> list[dict[str, Any]]:
@@ -24,7 +24,6 @@ def links(core: Any) -> list[dict[str, Any]]:
     created = {(str(p["knowledge_ref"]), str(p["domain_ref"])): str(p.get("created_at") or "") for p in graph.get("placements", [])}
     out = []
     for (a, b), ids in sorted(shared_concepts(graph).items()):
-        # A link exists from the moment its first shared concept sat in both domains.
         since = min(max(created[(k, a)], created[(k, b)]) for k in ids)
         out.append({"a": a, "b": b, "count": len(ids), "since": since,
                     "concepts": [{"id": k, "label": label.get(k, k)} for k in ids[:MAX_LISTED_CONCEPTS]]})
@@ -32,13 +31,11 @@ def links(core: Any) -> list[dict[str, Any]]:
 
 
 def _near_domain(key: str, domain_keys: dict[str, set[str]]) -> str:
-    """The domain with the most concept names inside the question. Empty when none matches."""
     scored = sorted(((sum(1 for c in ks if c in key), d) for d, ks in domain_keys.items()), key=lambda t: (-t[0], t[1]))
     return scored[0][1] if scored and scored[0][0] else ""
 
 
 def unknowns(core: Any) -> list[dict[str, Any]]:
-    # list_threads never returns a deleted thread, so their questions do not count.
     live = {t.id for t in core.conversations.list_threads(workspace_id=core.workspace_id, limit=100000)}
     by_thread: dict[str, list[Any]] = {}
     for m in sorted(core.conversations.all_messages(core.workspace_id), key=lambda m: m.created_at):
@@ -56,7 +53,6 @@ def unknowns(core: Any) -> list[dict[str, Any]]:
             key = concept_key(q.content)
             if len(key) < MIN_QUESTION_KEY:
                 continue
-            # An answer read from the person's own file, link or excerpt was answered, cited or not.
             if md.get("citations") or md.get("attachment_reads") or md.get("excerpts_used") or md.get("read_sources"):
                 grounded_at[key] = max(grounded_at.get(key, ""), a.created_at)
                 continue

@@ -64,7 +64,6 @@ export function PortraitArticle({ basis, onOpenNote, onOpenSettings, onStart, on
     await load()
   }, [i18n.language, load, t, toast])
 
-  // The first time the tab opens with no article and something to write from, Sai writes the first version.
   useEffect(() => {
     void load().then((s) => {
       if (s && !s.portrait && s.enabled && s.route && s.has_material && !s.running && !opened.current) {

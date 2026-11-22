@@ -1,6 +1,3 @@
-/* RUNTIME-CHAT-003D, composer attachments. Calm: hairlines, no glow, states in words. */
-
-/* The composer is a row for its input; with a tray it stacks tray over input. */
 .sai-composer:has(> .sai-att > :not(.sai-att__sr)) {
   flex-direction: column;
   gap: var(--sai-space-8);
@@ -12,7 +9,6 @@
   gap: var(--sai-space-8);
   width: 100%;
   min-width: 0;
-  /* 4 chips + the egress notice must never push the input off a phone screen */
   max-height: 45vh;
   overflow-y: auto;
 }
@@ -153,7 +149,6 @@
   outline-offset: 3px;
 }
 
-/* A sent message's attachments and what the turn did with them. */
 .sai-msg-att {
   display: flex;
   flex-wrap: wrap;

@@ -36,20 +36,17 @@ def test_new_concept_is_one_candidate_placed_in_the_chosen_domain(served):
     assert status == 201, body
     cid = body["candidate"]["id"]
     assert body["existing"] is False and body["candidate"]["title"] == "Value ladder"
-    assert cid in core.growth.known_concepts()  # a highlight may be filed under it at once
+    assert cid in core.growth.known_concepts()
     placements = core.domain_placements.list_all(workspace_id=WS)
     assert [(p.knowledge_ref, p.domain_ref) for p in placements] == [(cid, domain.id)]
 
-    # The same name again, in any case or spacing, is the same concept.
     status, again = _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "value LADDER"})
     assert (status, again["existing"], again["candidate"]["id"]) == (200, True, cid)
 
-    # The person can still reword it: the payload is a real Concept, so revise accepts it.
     status, revised = _call("POST", f"{base}/v1/growth/candidates/{cid}/revise",
                             {"by": "user", "fields": {"canonical_name": "Value ladder (renamed)"}, "expected_revision": 0})
     assert (status, revised["candidate"]["title"]) == (200, "Value ladder (renamed)"), revised
 
-    # Refusals: an empty name, a foreign or missing domain, any other kind.
     assert _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "  "})[0] == 400
     assert _call("POST", f"{base}/v1/growth/candidates", {"canonical_name": "x", "domain_ref": "dom_missing"})[0] == 404
     assert _call("POST", f"{base}/v1/growth/candidates", {"kind": "CLAIM", "canonical_name": "x"})[0] == 400

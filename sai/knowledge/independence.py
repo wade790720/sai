@@ -86,7 +86,6 @@ class KeyResolver:
     def key(self, key: Any, *, source_id: Optional[str] = None) -> str:
         key = str(key or "").strip()
         if not is_folder_key(key):
-            # A known source id (a chat citation of v2) is that source's document key.
             return (self.source_key(key) if key.startswith(_SOURCE_PREFIX) else None) or key
         return self.source_key(source_id) or self._folder.get(key) or key
 

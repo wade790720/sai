@@ -24,13 +24,11 @@ class PortraitStore:
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
-        # Writes and the world reset's file swap take this, so neither sees the other half done.
         self._write = threading.RLock()
         self._persist = persist
         self._persist_dir = persist_dir
         self._latest: dict[str, Optional[PortraitVersion]] = {}
         self._runs: dict[str, list[PortraitRun]] = {}
-        #: Rows of a tenant's two files that its last load could not use, for Settings (data_compat).
         self._skipped: dict[str, int] = {}
         #: Changes on every reload, so a run that started before a world reset does not write after it.
         self.generation = 0
@@ -130,13 +128,13 @@ class PortraitStore:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             append_jsonl_line(path, json.dumps(row, ensure_ascii=False))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise PersistenceError(subsystem="self_portrait", operation="append", path_category=what,
                                    cause=exc) from exc
 
     def append_version(self, version: PortraitVersion) -> PortraitVersion:
         with self._write:
-            self.latest(version.tenant_id)  # loads the tenant before the append, so memory follows disk
+            self.latest(version.tenant_id)
             self._append(self.tenant_files(version.tenant_id)["portrait"], version.row(), "context_portrait")
             with self._lock:
                 self._latest[version.tenant_id] = version

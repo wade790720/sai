@@ -17,8 +17,6 @@ CHAIN = {"GENERAL": ["qwen-a", "qwen-b", "qwen-c"], "CODING": ["qwen-code", "qwe
 
 
 class Fake:
-    """One provider; `script` maps a model id to the error code it answers with."""
-
     def __init__(self, name: str, model: str, script: Optional[dict[str, str]] = None, available: bool = True):
         self.name, self.model, self.script, self._available = name, model, dict(script or {}), available
         self.calls: list[str] = []
@@ -62,15 +60,12 @@ def router(
     r.providers["local_openai_compatible"] = Fake("local_openai_compatible", "l1", scripts.get("local_openai_compatible"))
     r.model_sources = {"qwen": {"env_var": "QWEN_MODEL", "env_model": None, "config_model": "qwen-a"}}
     r.apply_settings()
-    r.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
+    r.health.record_success("local_openai_compatible", "seen", 1.0)
     return r
 
 
 def ask(r: ModelRouter, capability: str = "GENERAL", **kw: Any) -> ModelResponse:
     return r.generate_request(ModelRequest(prompt="hi", capability=capability), **kw)
-
-
-# ---------------------------------------------------------------- 8: no chain, no change
 
 
 def test_8_provider_without_chain_is_its_model_for_every_capability():
@@ -84,8 +79,7 @@ def test_8_provider_without_chain_is_its_model_for_every_capability():
 def test_8_chain_is_read_per_capability_and_model_leads_general():
     r = router()
     assert r.model_chain("qwen", "GENERAL") == ["qwen-a", "qwen-b", "qwen-c"]
-    assert r.model_chain("qwen", "CODING") == ["qwen-code", "qwen-a"]  # config order: the config model does not jump ahead
-    # MODEL-CHAIN-002: a capability with no chain of its own uses GENERAL (primary first).
+    assert r.model_chain("qwen", "CODING") == ["qwen-code", "qwen-a"]
     assert r.model_chain("qwen", "FAST") == ["qwen-a", "qwen-b", "qwen-c"]
     assert r.model_chain("qwen", "VISUAL_DESIGN") == ["qwen-a", "qwen-b", "qwen-c"]
 
@@ -93,7 +87,6 @@ def test_8_chain_is_read_per_capability_and_model_leads_general():
 def test_8_chain_entries_are_cleaned():
     r = router(chain={"GENERAL": ["qwen-b", "", "qwen-b", 7, " qwen-c "], "CODING": "not-a-list"})
     assert r.model_chain("qwen", "GENERAL") == ["qwen-a", "qwen-b", "qwen-c"]
-    # Malformed CODING is not an own chain → GENERAL (MODEL-CHAIN-002).
     assert r.model_chain("qwen", "CODING") == ["qwen-a", "qwen-b", "qwen-c"]
 
 
@@ -124,9 +117,6 @@ def test_002_visual_design_without_own_chain_walks_general_then_errors_not_mock(
     ok = ask(r2, capability="VISUAL_DESIGN")
     assert r2.providers["qwen"].calls == ["qwen-a", "qwen-b"] and ok.model == "qwen-b"
     assert ok.status == "ok" and ok.mock is False
-
-
-# ---------------------------------------------------------------- 1-5, 10: routing
 
 
 def test_1_allocation_quota_moves_to_the_next_model_of_the_same_provider():
@@ -189,7 +179,7 @@ def test_2_a_spent_chain_moves_to_the_next_provider_then_fails_as_before():
     res = ask(r)
     assert (res.provider, res.model) == ("local_openai_compatible", "l1")
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b", "qwen-c"]
-    assert [s["to"] for s in res.metadata["model_switches"]] == ["qwen-b", "qwen-c"]  # never past the chain
+    assert [s["to"] for s in res.metadata["model_switches"]] == ["qwen-b", "qwen-c"]
 
     r = router({"qwen": every, "local_openai_compatible": {"l1": "QUOTA_EXHAUSTED"}})
     r.providers.pop("mock")
@@ -201,7 +191,7 @@ def test_2_a_spent_chain_moves_to_the_next_provider_then_fails_as_before():
     r = router()
     r.providers["local_openai_compatible"]._available = False
     res = ask(r, privacy_requirement="local_only")
-    assert res.status == "error" and res.error_code == "NOT_CONFIGURED"  # the existing "nothing may serve this"
+    assert res.status == "error" and res.error_code == "NOT_CONFIGURED"
     assert r.providers["qwen"].calls == []
 
 
@@ -227,7 +217,7 @@ def test_5_local_only_never_calls_a_cloud_provider_or_its_chain():
     assert res.provider == "local_openai_compatible"
     assert r.providers["qwen"].calls == []
     assert all(a["provider"] != "qwen" for a in res.metadata["attempts"])
-    ask(r, privacy_requirement="local_only", provider="qwen")  # not even by name
+    ask(r, privacy_requirement="local_only", provider="qwen")
     assert r.providers["qwen"].calls == []
 
 
@@ -237,11 +227,8 @@ def test_10_no_fallback_does_not_switch_models():
     assert r.providers["qwen"].calls == ["qwen-a"]
     assert (res.status, res.error_code) == ("error", "QUOTA_EXHAUSTED")
     assert "model_switches" not in res.metadata
-    res = ask(r, allow_fallback=False)  # qwen-a now cools down: still no switch
+    res = ask(r, allow_fallback=False)
     assert r.providers["qwen"].calls == ["qwen-a"] and res.metadata["attempts"][0]["outcome"] == "SKIPPED_COOLDOWN"
-
-
-# ---------------------------------------------------------------- 9: Settings
 
 
 def _card(r: ModelRouter) -> dict[str, Any]:
@@ -253,17 +240,17 @@ def _card(r: ModelRouter) -> dict[str, Any]:
 def test_9_a_model_chosen_in_settings_leads_the_chain_after_a_restart(tmp_path):
     path = tmp_path / "providers.json"
     r = router(settings=ProviderSettingsStore(path))
-    r.settings.update("qwen", model="qwen-c")  # what POST /v1/providers/qwen/settings stores
+    r.settings.update("qwen", model="qwen-c")
     r.apply_settings()
     assert r.model_chain("qwen", "GENERAL") == ["qwen-c", "qwen-a", "qwen-b"]
 
-    again = router(settings=ProviderSettingsStore(path))  # a new process reads the same file
+    again = router(settings=ProviderSettingsStore(path))
     assert again.model_chain("qwen", "GENERAL") == ["qwen-c", "qwen-a", "qwen-b"]
-    assert again.model_chain("qwen", "CODING") == ["qwen-code", "qwen-a"]  # qwen-c is not in that chain
+    assert again.model_chain("qwen", "CODING") == ["qwen-code", "qwen-a"]
     ask(again)
     assert again.providers["qwen"].calls == ["qwen-c"]
 
-    again.settings.update("qwen", model="qwen-a")  # chosen, and listed in CODING: it moves to the front there too
+    again.settings.update("qwen", model="qwen-a")
     again.apply_settings()
     assert again.model_chain("qwen", "CODING") == ["qwen-a", "qwen-code"]
 

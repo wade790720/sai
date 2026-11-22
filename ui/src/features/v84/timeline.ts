@@ -25,7 +25,6 @@ function find(r: ChangeRow, look: TimelineLookup) {
   if (CONCEPT.has(r.kind)) return look.concept(r.subject_id)
   if (DOMAIN.has(r.kind)) return look.domain(r.subject_id)
   if (r.kind === 'source_imported' || r.kind === 'library_restructured') return look.source(r.subject_id)
-  // An activation names no single source, so it links to the first of its sources the library holds.
   if (r.kind === 'source_activated') { const s = r.refs.map(look.source).find(Boolean); return s && { name: '', go: s.go } }
   if (r.kind === 'personal_context_changed') return { name: '', go: 'doc:self' }
 }

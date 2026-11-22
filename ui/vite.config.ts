@@ -15,7 +15,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..')
 const REAL_PORT = 8787
 
-/** Is something already listening there? */
 function portInUse(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = net.createConnection({ port, host: '127.0.0.1' })
@@ -29,7 +28,6 @@ function portInUse(port: number): Promise<boolean> {
   })
 }
 
-/** realpath (junctions/symlinks) of the deepest existing part, case-folded on Windows. */
 function canonical(p: string): string {
   let head = path.resolve(p)
   const tail: string[] = []
@@ -46,7 +44,6 @@ function inside(target: string, root: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
 }
 
-/** The person's real Sai data: this checkout's, and any SAI_ROOT its .env files name. */
 function realDataDirs(): string[] {
   const roots = [REPO_ROOT]
   for (const name of ['.env', '.env.local']) {
@@ -60,16 +57,13 @@ function realDataDirs(): string[] {
   return roots.map((r) => canonical(path.join(r, 'data')))
 }
 
-/** `/api` when VITE_SAI_API is a same-origin path, else null. */
 function sameOriginPrefix(api: string | undefined): string | null {
   const v = api?.trim().replace(/\/$/, '') ?? ''
   return v.startsWith('/') ? v : null
 }
 
 /**
- * Dev-only `/api` → runtime proxy, and only when a runtime is named
- * (SAI_RUNTIME_PORT) or the autostart policy already allows one. Any other
- * vite with a same-origin VITE_SAI_API proxies nothing (TEST-ISOLATION-002).
+ * A vite that names no runtime and has autostart off proxies nothing (TEST-ISOLATION-002).
  * changeOrigin makes the runtime see a loopback Host (SEC-HTTP-HOST-001).
  */
 function apiProxy(env: NodeJS.ProcessEnv, api: string | undefined, policy: Autostart) {
@@ -86,25 +80,15 @@ type Autostart =
   | { mode: 'real' | 'isolated'; root: string; port: number }
 
 /**
- * TEST-ISOLATION-002: nothing is started unless the launcher asks, and a
- * request that could land in the person's real data is refused.
- *
- * On 2026-09-25 a second vite, started for an isolated UI smoke, ran this
- * plugin with a root hard-coded to the repository and wrote into the real
- * data/ for ~13 minutes. So:
- *   - SAI_AUTOSTART unset     -> off (any vite that is not `npm run dev`)
- *   - SAI_AUTOSTART=real      -> the owner's Sai: this checkout on :8787,
- *                                refused if SAI_ROOT or VITE_SAI_API points elsewhere
- *   - SAI_AUTOSTART=isolated  -> a scratch SAI_ROOT that is not real data, on
- *                                SAI_RUNTIME_PORT (not :8787), matching VITE_SAI_API
- * An isolated child also gets SAI_REQUIRE_ISOLATED_ROOT=1, so Python re-checks
- * the root itself before opening anything (sai.paths.assert_isolated_root).
+ * TEST-ISOLATION-002: on 2026-09-25 a vite started for an isolated UI smoke wrote into the
+ * real data/ for about 13 minutes. So nothing starts unless the launcher asks, a start that
+ * could land in real data is refused, and Python re-checks an isolated root itself
+ * (sai.paths.assert_isolated_root).
  */
 function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autostart {
   let apiPort: number | null = null
   let apiLocal = false
   if (sameOriginPrefix(api)) {
-    // The dev proxy forwards `/api` to a loopback runtime: SAI_RUNTIME_PORT, else the real one.
     apiLocal = true
     apiPort = Number(env.SAI_RUNTIME_PORT) || REAL_PORT
   } else if (api?.trim()) {
@@ -152,19 +136,9 @@ function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autos
   return off(`SAI_AUTOSTART=${want} is not one of: real, isolated`)
 }
 
-/**
- * Bring Sai's runtime up alongside the dev server, only when the policy
- * allows it. The guardian loop (`sai run --loop`) is never started here
- * (turned off by the owner on 2026-09-25).
- *
- * The runtime is only spawned when nothing is already on the port, so a server
- * started in a terminal is left alone rather than fought over. For the same
- * reason shutdown only kills what this plugin actually started.
- */
 function saiAutoStartPlugin(policy: Autostart): Plugin {
   let runtime: ChildProcess | null = null
   let runtimeStarting = false
-  /** Only the child this plugin spawned knows this; used for /__sai/restart. */
   let shutdownToken: string | null = null
   const port = policy.port
   const volumesOn = policy.mode === 'isolated' && process.env.SAI_DATA_VOLUMES === '1'
@@ -201,9 +175,6 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
         })
         runtime = child
         shutdownToken = token
-        // Only this loop clears runtimeStarting, on every way out. If a child's exit
-        // cleared it, a /__sai/restart landing mid-loop would start a second loop, and
-        // this one's retry would then replace `runtime`, leaving the live server untracked.
         const forget = () => {
           if (runtime === child) {
             runtime = null
@@ -259,8 +230,6 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   }
 
   function stopSai() {
-    // Only what this plugin started. A runtime someone launched in their own
-    // terminal is theirs to stop.
     if (runtime && !runtime.killed) runtime.kill()
     runtime = null
   }
@@ -275,7 +244,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
     name: 'sai-auto-start',
     configureServer(server) {
       if (policy.mode === 'off') console.log(`[sai-auto-start] off: ${policy.reason}`)
-      else void ensureRuntime() // opening the UI is enough to have a working Sai
+      else void ensureRuntime()
 
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/__sai/')) return next()
@@ -307,10 +276,6 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
           return
         }
 
-        // Restart works whoever started the runtime: it asks the runtime to
-        // exit (through its own origin-guarded endpoint), waits for the port
-        // to free, then spawns a fresh one exactly like /__sai/ensure. Off
-        // means off: a smoke's vite must never stop the owner's runtime.
         if (req.url.startsWith('/__sai/restart')) {
           if (policy.mode === 'off') return refuse(res, policy.reason)
           void (async () => {
@@ -326,7 +291,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
                 body: '{}',
               })
             } catch {
-              // already down, fine, just start it
+              // already down
             }
             for (let i = 0; i < 25 && (await portInUse(port)); i++) {
               await new Promise((r) => setTimeout(r, 200))
@@ -365,7 +330,6 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   }
 }
 
-/** DEV-DOCS-PORTAL-001: the docs watcher's rebuild (the same script `prestart:dev` runs). */
 function rebuildDocsBundle(): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn('python', ['scripts/build_docs_bundle.py'], { cwd: REPO_ROOT, stdio: 'ignore', windowsHide: true })
@@ -386,12 +350,10 @@ export default defineConfig(({ command, mode }) => {
     ],
     // DEV-DOCS-PORTAL-001: "open in editor" needs this checkout's path; a build never gets it.
     define: command === 'serve' ? { __SAI_REPO_ROOT__: JSON.stringify(REPO_ROOT.replace(/\\/g, '/')) } : {},
-    // Tests run in the product's default UI language on every machine (src/test/setup.ts).
     test: { setupFiles: ['./src/test/setup.ts'] },
     server: {
       port: 5173,
-      // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173. Falling back
-      // to another port would load the UI but fail every API call, so stop instead.
+      // RUNTIME-RESTORE-001: the runtime's CORS allows only :5173, so another port would fail every API call.
       strictPort: true,
       proxy: apiProxy(process.env, api, policy),
     },

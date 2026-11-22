@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ViteDevServer } from 'vite'
 import { docsWatchPlugin } from './docsWatch'
 
-/** A dev server with only the watcher the plugin uses. */
 function fakeServer() {
   const handlers: Record<string, ((file: string) => void)[]> = {}
   const added: string[] = []
@@ -27,7 +26,6 @@ describe('docs watcher (DEV-DOCS-PORTAL-001 §4 test 3)', () => {
     expect(added).toEqual([DOCS])
 
     const savedAt = Date.now()
-    // An editor save: a fake test page written three times in quick succession.
     for (let i = 0; i < 3; i++) emit('change', 'C:/repo/docs/handbook/00-start-here/__fake_watch_test__.md')
     await vi.waitFor(() => expect(rebuild).toHaveBeenCalledTimes(1), { timeout: 2000, interval: 20 })
     expect(builtAt - savedAt).toBeLessThan(2000)

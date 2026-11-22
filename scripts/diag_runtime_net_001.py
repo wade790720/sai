@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""RUNTIME-NET-001: bounded loopback transport matrix.
+"""RUNTIME-NET-001: loopback transport matrix.
 
-Independent of feature tests. Measures ConnectionReset / timeout rates for:
-  servers: py-http10-close, py-http11-close, py-http11-keepalive, node-close, node-keepalive
-  clients: python-http.client, urllib
-  addrs:   127.0.0.1, localhost ::1
-  modes:   new-connection (default), keep-alive (HTTP/1.1 only)
-
-Does NOT modify AdGuard/firewall. Does NOT retry.
+Measures reset, refused and timeout rates per server (Python and Node, close and keep-alive),
+client (http.client, urllib), address (127.0.0.1, localhost) and mode (new connection,
+keep-alive session). Changes no AdGuard or firewall setting and never retries.
 """
 
 from __future__ import annotations
@@ -34,7 +30,7 @@ from typing import Any, Optional
 @dataclass
 class Attempt:
     ok: bool
-    kind: str  # success | reset | timeout | refused | incomplete | other
+    kind: str
     ms: float
     detail: str = ""
 
@@ -123,13 +119,11 @@ def _classify(exc: BaseException) -> str:
     return "other"
 
 
-# ---- minimal Python servers -------------------------------------------------
-
 class _HandlerBase(BaseHTTPRequestHandler):
-    def log_message(self, fmt: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, fmt: str, *args: Any) -> None:
         return
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         body = b'{"ok":true,"diag":"runtime-net-001"}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -145,7 +139,7 @@ class HandlerHTTP10(_HandlerBase):
 class HandlerHTTP11Close(_HandlerBase):
     protocol_version = "HTTP/1.1"
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         body = b'{"ok":true,"diag":"runtime-net-001"}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -159,7 +153,7 @@ class HandlerHTTP11Close(_HandlerBase):
 class HandlerHTTP11KeepAlive(_HandlerBase):
     protocol_version = "HTTP/1.1"
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         body = b'{"ok":true,"diag":"runtime-net-001"}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -172,9 +166,7 @@ class HandlerHTTP11KeepAlive(_HandlerBase):
 
 def _start_py(handler_cls: type, host: str = "127.0.0.1") -> tuple[ThreadingHTTPServer, int, threading.Thread]:
     class QuietServer(ThreadingHTTPServer):
-        def handle_error(self, request, client_address):  # noqa: ANN001
-            # Client-side close after reading a keep-alive response is routine;
-            # do not spam ConnectionResetError tracebacks into the matrix log.
+        def handle_error(self, request, client_address):
             return
 
     httpd = QuietServer((host, 0), handler_cls)
@@ -183,8 +175,6 @@ def _start_py(handler_cls: type, host: str = "127.0.0.1") -> tuple[ThreadingHTTP
     t.start()
     return httpd, port, t
 
-
-# ---- Node servers -----------------------------------------------------------
 
 _NODE_CLOSE = r"""
 const http = require('http');
@@ -235,16 +225,12 @@ def _start_node(script: str) -> tuple[subprocess.Popen, int]:
         raise RuntimeError(f"node server failed to start: stdout={line!r} stderr={err!r}")
     return proc, int(line)
 
-# ---- clients ----------------------------------------------------------------
 
 def _client_http_client(addr: str, port: int, *, keepalive: bool) -> Attempt:
     t0 = time.perf_counter()
     try:
         if addr == "::1":
-            # http.client does not take IPv6 host with brackets cleanly for HTTPConnection
             conn = http.client.HTTPConnection("localhost", port, timeout=3, source_address=None)
-            # Force AF_INET6 by connecting manually is hard; use 127.0.0.1 skip for ::1
-            # Prefer raw socket to ::1 for this client path.
             sock = socket.create_connection(("::1", port), timeout=3)
             conn.sock = sock
         else:
@@ -260,9 +246,9 @@ def _client_http_client(addr: str, port: int, *, keepalive: bool) -> Attempt:
         if not keepalive:
             conn.close()
         else:
-            conn.close()  # per-attempt metrics: still one request; reuse measured separately
+            conn.close()
         return Attempt(True, "success", (time.perf_counter() - t0) * 1000)
-    except BaseException as exc:  # noqa: BLE001
+    except BaseException as exc:
         return Attempt(False, _classify(exc), (time.perf_counter() - t0) * 1000, f"{type(exc).__name__}:{exc}")
 
 
@@ -281,20 +267,18 @@ def _client_urllib(addr: str, port: int, *, keepalive: bool) -> Attempt:
             if resp.status != 200 or b'"ok"' not in body:
                 return Attempt(False, "incomplete", (time.perf_counter() - t0) * 1000)
         return Attempt(True, "success", (time.perf_counter() - t0) * 1000)
-    except BaseException as exc:  # noqa: BLE001
+    except BaseException as exc:
         return Attempt(False, _classify(exc), (time.perf_counter() - t0) * 1000, f"{type(exc).__name__}:{exc}")
 
 
 def _client_keepalive_session(addr: str, port: int, n: int) -> list[Attempt]:
-    """Many requests on one HTTP/1.1 connection."""
     out: list[Attempt] = []
     host = "127.0.0.1" if addr in ("127.0.0.1", "localhost") else addr
     if addr == "::1":
-        # skip keepalive session on ::1 for simplicity in this harness
         return [Attempt(False, "other", 0, "skipped_ipv6_keepalive")]
     try:
         conn = http.client.HTTPConnection(host, port, timeout=3)
-    except BaseException as exc:  # noqa: BLE001
+    except BaseException as exc:
         return [Attempt(False, _classify(exc), 0, str(exc))]
     for _ in range(n):
         t0 = time.perf_counter()
@@ -306,7 +290,7 @@ def _client_keepalive_session(addr: str, port: int, n: int) -> list[Attempt]:
                 out.append(Attempt(False, "incomplete", (time.perf_counter() - t0) * 1000))
             else:
                 out.append(Attempt(True, "success", (time.perf_counter() - t0) * 1000))
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             out.append(Attempt(False, _classify(exc), (time.perf_counter() - t0) * 1000, f"{type(exc).__name__}:{exc}"))
             try:
                 conn.close()
@@ -364,13 +348,12 @@ def main() -> int:
     try:
         for fam, _, _, _, sockaddr in socket.getaddrinfo("localhost", 80):
             env["localhost_resolution"].append({"family": int(fam), "addr": sockaddr[0]})
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         env["localhost_resolution"] = [{"error": str(exc)}]
 
     cells: list[dict[str, Any]] = []
     servers_started: list[Any] = []
 
-    # Python servers
     py_specs = [
         ("py-http10-close", HandlerHTTP10),
         ("py-http11-close", HandlerHTTP11Close),
@@ -383,7 +366,6 @@ def main() -> int:
         py_ports[name] = port
         time.sleep(0.05)
 
-    # Node servers (optional)
     node_ports: dict[str, int] = {}
     node_procs: list[subprocess.Popen] = []
     try:
@@ -394,12 +376,10 @@ def main() -> int:
         node_procs.append(p2)
         node_ports["node-keepalive"] = port2
         time.sleep(0.1)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         env["node_error"] = str(exc)
 
     addrs = ["127.0.0.1", "localhost"]
-    # ::1 only if we also bind IPv6, our servers bind 127.0.0.1 only, so ::1 should be refused.
-    # Still measure localhost (may prefer ::1 then fail over, or fail).
 
     combos: list[tuple[str, int, str]] = []
     for name, port in py_ports.items():
@@ -427,7 +407,6 @@ def main() -> int:
                     flush=True,
                 )
 
-    # Cleanup
     for httpd in servers_started:
         try:
             httpd.shutdown()
@@ -454,7 +433,6 @@ def main() -> int:
     args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nWrote {args.out}", flush=True)
 
-    # Highlight worst new-connection cells
     new_cells = [c for c in cells if c["mode"] == "new-connection"]
     new_cells.sort(key=lambda c: c["reset_rate"], reverse=True)
     print("\nTop reset rates (new-connection):")

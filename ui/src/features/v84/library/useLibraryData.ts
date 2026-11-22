@@ -12,7 +12,7 @@ export interface LibraryData {
   /** Every source in the Library, activated or not. */
   sources: LibrarySource[] | null
   proposals: LibraryProposal[]
-  /** Saved essence by region name; null = none saved. Missing = not read yet. */
+  /** Saved essence by region id; null = none saved. Missing = not read yet. */
   essences: Map<string, EssenceResult | null>
   failed: boolean
 }
@@ -28,10 +28,10 @@ export interface LibraryStore extends LibraryData {
   imports: CollectionImport
 }
 
-/** The Library as the workspace shows it. Reads only: nothing here calls a model. */
 /** 「匯入檔案」: two different files that share a name are two originals. */
 export const LIBRARY_IMPORT = { looseIsNew: true } as const
 
+/** The Library as the workspace shows it. Reads only: nothing here calls a model. */
 export function useLibraryData(language: string): LibraryStore {
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState<LibraryData>({ tree: null, sources: null, proposals: [], essences: new Map(), failed: false })
@@ -56,7 +56,6 @@ export function useLibraryData(language: string): LibraryStore {
   useEffect(() => {
     if (!tree) return
     let alive = true
-    // The saved essence of each region, for its tag and for 「需要你」. Never a model call.
     const ids = tree.regions.map((g) => g.region.id)
     void Promise.allSettled(ids.map((id) => runtimeEssenceSaved({ region_id: id, language }))).then((rows) => {
       if (!alive) return
@@ -89,7 +88,6 @@ export function useLibraryData(language: string): LibraryStore {
 
   const imports = useCollectionImport(LIBRARY_IMPORT)
   const imported = imports.phase === 'ready' || imports.phase === 'failed'
-  // Staged files are on the shelf already: every Library screen and the star map reload.
   useEffect(() => { if (imported) window.dispatchEvent(new Event('sai:library')) }, [imported])
 
   return { ...data, refresh, setProposals, setEssence, notePage, source, imports }

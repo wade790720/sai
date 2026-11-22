@@ -66,9 +66,6 @@ class _Item:
         }
 
 
-# =====================================================================
-# 1. USER_STORED / uncertain workspace note
-# =====================================================================
 
 
 def test_workspace_note_labelled_stored_not_established_fact() -> None:
@@ -89,9 +86,6 @@ def test_workspace_note_labelled_stored_not_established_fact() -> None:
     assert "verification=VERIFIED" not in item_line
 
 
-# =====================================================================
-# 2. CONFIRMED personal principle, user-adopted, not externally verified
-# =====================================================================
 
 
 def test_confirmed_candidate_is_user_adopted_not_verified() -> None:
@@ -105,9 +99,6 @@ def test_confirmed_candidate_is_user_adopted_not_verified() -> None:
     assert "verified fact" not in block.lower()
 
 
-# =====================================================================
-# 3. MODEL_DERIVED YouTube transcript. Authority survives end-to-end
-# =====================================================================
 
 
 def test_model_derived_authority_survives_retrieval_to_citation() -> None:
@@ -127,15 +118,11 @@ def test_model_derived_authority_survives_retrieval_to_citation() -> None:
     assert "authority=MODEL_DERIVED" in item_line
     assert "PLATFORM_VERIFIED" not in item_line
 
-    # survives finalize_citations (the citation-preview leg) unchanged
     _text, citations, _rejected = finalize_citations("聲稱一件事。[S1]", catalog)
     assert citations[0]["authority"] == "MODEL_DERIVED"
     assert citations[0]["source_label"] == "模型轉錄"
 
 
-# =====================================================================
-# 4. USER_SUPPLIED transcript/note, not upgraded to factual authority
-# =====================================================================
 
 
 def test_user_supplied_stays_unverified() -> None:
@@ -147,9 +134,6 @@ def test_user_supplied_stays_unverified() -> None:
     assert profile.source_label == "使用者提供"
 
 
-# =====================================================================
-# 5. PLATFORM_VERIFIED. Stronger language only because metadata says so
-# =====================================================================
 
 
 def test_platform_verified_only_when_metadata_says_so() -> None:
@@ -163,9 +147,6 @@ def test_platform_verified_only_when_metadata_says_so() -> None:
     assert unknown.verification_state != VerificationState.VERIFIED
 
 
-# =====================================================================
-# 6. ASSISTANT_INFERENCE Candidate, recallable, never evidence, never [S#]
-# =====================================================================
 
 
 def test_assistant_inference_never_becomes_evidence_via_recall(tmp_path: Path) -> None:
@@ -192,9 +173,6 @@ def test_assistant_inference_never_becomes_evidence_via_recall(tmp_path: Path) -
     assert "[S" not in item_line
 
 
-# =====================================================================
-# 7. conflicting Workspace note vs model-derived source stays visible
-# =====================================================================
 
 
 def test_conflicting_items_both_kept_not_silently_resolved() -> None:
@@ -208,15 +186,11 @@ def test_conflicting_items_both_kept_not_silently_resolved() -> None:
             "source.yt2": {"transcript_authority": "MODEL_DERIVED"},
         },
     )
-    # Relevance-based retrieval keeps BOTH. Authority does not pick a winner.
     assert len(catalog) == 2
     assert "disagree" in EPISTEMIC_CONTRACT.lower()
     assert "silently picking one side" in EPISTEMIC_CONTRACT
 
 
-# =====================================================================
-# 8. same-video transcript variants = one independence group
-# =====================================================================
 
 
 def test_same_video_variants_are_one_independence_group() -> None:
@@ -239,9 +213,6 @@ def test_same_video_variants_are_one_independence_group() -> None:
     assert block.count("group=G1") == 2
 
 
-# =====================================================================
-# 9. multiple Evidence rows from one source: support count != independence
-# =====================================================================
 
 
 def test_support_count_does_not_inflate_independence_count() -> None:
@@ -257,9 +228,6 @@ def test_support_count_does_not_inflate_independence_count() -> None:
     assert len(next(iter(groups.values()))) == 3, "even though three items support it"
 
 
-# =====================================================================
-# 10-11. authority UNKNOWN / no metadata at all, safe defaults
-# =====================================================================
 
 
 def test_unknown_authority_renders_citation_without_inferred_verification() -> None:
@@ -267,22 +235,19 @@ def test_unknown_authority_renders_citation_without_inferred_verification() -> N
     catalog = build_citation_catalog(
         [item], kind_by_source={"source.x": "OTHER"}, metadata_by_source={"source.x": {"transcript_authority": "bogus"}}
     )
-    assert catalog  # citation still rendered
+    assert catalog
     assert catalog[0]["authority"] == Authority.UNKNOWN.value
     assert catalog[0]["verification_state"] == VerificationState.UNKNOWN.value
 
 
 def test_no_metadata_at_all_is_safe() -> None:
     item = _Item(source_id="source.bare")
-    catalog = build_citation_catalog([item])  # no kind_by_source, no metadata_by_source
+    catalog = build_citation_catalog([item])
     assert catalog[0]["authority"] == Authority.UNKNOWN.value
     assert catalog[0]["verification_state"] == VerificationState.UNKNOWN.value
     assert catalog[0]["independence_key"] == "source.bare"
 
 
-# =====================================================================
-# 12. REJECTED Knowledge excluded from candidate recall
-# =====================================================================
 
 
 def test_rejected_candidate_excluded_from_recall(tmp_path: Path) -> None:
@@ -296,9 +261,6 @@ def test_rejected_candidate_excluded_from_recall(tmp_path: Path) -> None:
     assert all(c.id != created_id for c in recalled)
 
 
-# =====================================================================
-# 13. retrieval wiring regression, metadata flows without breaking selection
-# =====================================================================
 
 
 @dataclass
@@ -343,14 +305,9 @@ def test_epistemic_wiring_does_not_drop_relevant_workspace_items() -> None:
     entry = assembled.citation_catalog[0]
     assert entry["title"] == "幸運的習慣"
     assert entry["authority"] == "USER_SUPPLIED"
-    # source_kind=OTHER (a plain workspace note) outranks the generic
-    # USER_SUPPLIED label, still an accurate, not-upgraded description.
     assert entry["source_label"] == "你儲存的筆記"
 
 
-# =====================================================================
-# 14. RUNTIME-CHAT-001 citation regression, no [SOURCE | ...] leakage
-# =====================================================================
 
 
 def test_no_source_pipe_leakage_with_epistemic_fields_present() -> None:
@@ -369,6 +326,6 @@ def test_no_source_pipe_leakage_with_epistemic_fields_present() -> None:
     )
     assert not contains_internal_syntax(text)
     assert "[1]" in text
-    assert citations[0]["label"] == "來源"  # legacy human type label untouched
-    assert "authority" in citations[0]  # new epistemic field present
+    assert citations[0]["label"] == "來源"
+    assert "authority" in citations[0]
     assert rejected == []

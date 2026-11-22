@@ -1,14 +1,11 @@
 """Adjustment Proposal: a requested future change, never an executed one (MVP-005).
 
-Core safety principle: Proposal != Execution. Sai may say "I think this
-should change" (a PROPOSED, later possibly APPROVED, record). It may never
-say "I changed it" through anything in this module, nothing here ever
-touches source code, config, ModelRouter, Personal Context, or Knowledge.
+A proposal is not an execution. Sai may record "I think this should change"
+as a PROPOSED record that a person may later APPROVE. Nothing in this module
+changes source code, config, ModelRouter, Personal Context or Knowledge.
 
-Kept separate from MemoryRecord on purpose: Memory is learned experience
-(what happened, reusable as context); a Proposal is a requested future
-change (a workflow item with a status lifecycle), different semantics,
-different store.
+A MemoryRecord is learned experience used as context. A proposal is a
+requested change with a status lifecycle, so it has its own store.
 """
 
 from __future__ import annotations
@@ -45,15 +42,14 @@ class ProposalTargetScope(str, Enum):
     WORKFLOW = "WORKFLOW"
     UI_BEHAVIOR = "UI_BEHAVIOR"
     CONFIGURATION = "CONFIGURATION"
-    SOURCE_CODE = "SOURCE_CODE"  # allowed as a proposal only, never executed here
+    SOURCE_CODE = "SOURCE_CODE"
 
 
 class ProposalStatus(str, Enum):
     PROPOSED = "PROPOSED"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
-    # Schema-valid so a FUTURE executor has somewhere to land. MVP-005 has
-    # no endpoint or code path that ever writes this value.
+    # MVP-005: no code path writes APPLIED; it exists for a future executor.
     APPLIED = "APPLIED"
 
 
@@ -103,14 +99,13 @@ def _row_to_record(row: dict[str, Any]) -> Optional[AdjustmentProposal]:
             status=str(row["status"]),
             metadata=dict(row.get("metadata") or {}),
         )
-    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
 class ProposalStore:
-    """Append-oriented, JSONL-backed AdjustmentProposal store. No DB, no
-    rewrite. A status change or evidence update is a new row for the same
-    id (last write wins on replay), same discipline as MemoryStore."""
+    """Append-only JSONL store of AdjustmentProposals. A status change or an
+    evidence update appends a new row for the same id; replay keeps the last."""
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
         self._lock = threading.Lock()
@@ -141,7 +136,7 @@ class ProposalStore:
                     continue
                 if rec.id not in self._by_id:
                     self._order.append(rec.id)
-                self._by_id[rec.id] = rec  # last write for an id wins
+                self._by_id[rec.id] = rec
             self._load_stats = {
                 "total_lines": stats["total_lines"],
                 "valid_lines": stats["valid_lines"],
@@ -149,14 +144,13 @@ class ProposalStore:
             }
 
     def append(self, record: AdjustmentProposal) -> AdjustmentProposal:
-        # AUDIT-CORR-001 F04: persist BEFORE publishing to the in-memory index.
-        # Mutating RAM first meant a failed durable write left the record
-        # readable until restart and gone afterwards - two truths at once.
+        # AUDIT-CORR-001 F04: write to disk before the in-memory index, so a failed
+        # write never leaves a record that is readable until restart and then gone.
         if self._persist:
             try:
                 line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="proposal_store", operation="append", path_category="proposals", cause=exc
                 ) from exc
@@ -187,9 +181,9 @@ class ProposalStore:
         return records[:limit]
 
     def update_status(self, proposal_id: str, new_status: str) -> AdjustmentProposal:
-        """Raw status write, no allowed-transition validation here (that
-        lives in sai.runtime.self_review.approve_or_reject_proposal, the only
-        caller reachable from SaiCore/HTTP). Mirrors MemoryStore.update_status."""
+        """Write the status without checking the transition.
+        sai.runtime.self_review.approve_or_reject_proposal checks it and is
+        the only caller reachable from SaiCore or HTTP."""
         old = self.get(proposal_id)
         if old is None:
             raise KeyError(proposal_id)
@@ -206,11 +200,10 @@ class ProposalStore:
         observation: Optional[str] = None,
         text_fields: Optional[dict[str, Any]] = None,
     ) -> AdjustmentProposal:
-        """Proposal deduplication (MVP-005 §17): merge new evidence into an
-        already-PROPOSED proposal with the same signature instead of creating
-        a duplicate. A new row for the same id, never rewrites a prior line.
-        PROPOSAL-ZH-TW-001: the merged evidence, its English observation and
-        its sentence data are replaced together."""
+        """MVP-005 §17: merge new evidence into a PROPOSED proposal with the
+        same signature instead of creating a duplicate. Appends a new row for
+        the same id. PROPOSAL-ZH-TW-001: the merged evidence, its English
+        observation and its sentence data are replaced together."""
         old = self.get(proposal_id)
         if old is None:
             raise KeyError(proposal_id)

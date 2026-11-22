@@ -1,30 +1,11 @@
-"""Knowledge UI projection: nodes vs growth-event records.
+"""Knowledge UI projection: Knowledge nodes vs growth-event records.
 
-    Knowledge object  !=  Growth event  !=  Reinforcement record
+A REINFORCEMENT row (LIVING-001 strengthen) or a challenging evidence row is
+history on a node, never an Emerging Knowledge node of its own.
 
-A REINFORCEMENT row in the candidate store is deliberate bookkeeping
-(LIVING-001 strengthen writes one). It must never be projected as an Emerging
-Knowledge node. The same rule applies to any future "challenged: ref" style
-record: a change to a node is history on that node, not a second node.
-
-LIVING-003-LIVE-002 adds one more distinction on top:
-
-    Candidate lifecycle  !=  Universe membership
-
-Confirming a candidate is `set_status` on the SAME row (same id, see
-`KnowledgeCandidateStore.set_status`, which `model_copy`s rather than
-creating a second record). Nothing here or in storage ever recreates the
-object, so "stable identity across confirm" falls out of the existing write
-path rather than needing new machinery. What this module adds is a name for
-the distinction a reader needs, `lifecycle_of()`.
-
-A region is a Domain placement. `KnowledgeCandidate.galaxy_id` still parses
-so an old row loads, and this module does not read it.
-
-Storage and CognitivePlane stay untouched. This module is the boundary the
-Personal Universe UI, growth receipts, and inspector read through. The same
-discipline candidate_recall already applies by excluding REINFORCEMENT from
-RECALLABLE_KINDS.
+LIVING-003-LIVE-002: candidate lifecycle is not universe membership.
+Confirming is `set_status` on the same row, so a node keeps its id across
+confirm; `lifecycle_of()` names the difference.
 """
 
 from __future__ import annotations
@@ -79,11 +60,10 @@ def _as_dict(candidate: CandidateLike) -> dict[str, Any]:
 
 
 def is_knowledge_node(candidate: CandidateLike) -> bool:
-    """True when this row should appear as an Emerging / Knowledge node.
+    """True when this row appears as an Emerging or Knowledge node.
 
-    REINFORCEMENT is always a change-record. Evidence with stance CHALLENGES
-    is likewise a change to an existing object (↘ challenged), not a second
-    Emerging node, matching strengthen/challenge projection symmetry.
+    REINFORCEMENT and evidence with stance CHALLENGES are changes to an
+    existing node, not nodes.
     """
     kind = _kind_of(candidate)
     if kind is None or kind not in KNOWLEDGE_NODE_KINDS:
@@ -108,7 +88,7 @@ def is_growth_event_record(candidate: CandidateLike) -> bool:
 def humanize_ref(ref: str) -> str:
     """Strip internal id prefixes when a bare label is what humans should see.
 
-    `concept.價值閉環` → `價值閉環`. Unknown shapes pass through unchanged.
+    `concept.價值閉環` becomes `價值閉環`. Unknown shapes pass through unchanged.
     """
     text = str(ref or "").strip()
     if not text:
@@ -116,7 +96,6 @@ def humanize_ref(ref: str) -> str:
     lower = text.lower()
     for prefix in _REF_PREFIXES:
         if lower.startswith(prefix) or text.startswith(prefix):
-            # Preserve original casing after the prefix (Chinese ids keep case).
             return text[len(prefix) :]
     return text
 
@@ -152,7 +131,6 @@ def display_title(candidate: CandidateLike) -> str:
         return label or raw_title
 
     if kind is CandidateKind.REINFORCEMENT:
-        # Not projected as a node; kept for defensive callers.
         target = humanize_ref(str(payload.get("target_ref") or ""))
         return f"強化 · {target}" if target else "強化"
 
@@ -166,9 +144,8 @@ def display_title(candidate: CandidateLike) -> str:
     return raw_title
 
 
-#: What a person sees a Knowledge node's own lifecycle as. Two values only.
-#: This is display grouping (Emerging vs. Confirmed), not a new status
-#: vocabulary; the underlying `status` field is still the one source of truth.
+#: A node's display lifecycle, Emerging or Confirmed. Grouping only: `status`
+#: stays the source of truth.
 LIFECYCLE_PROVISIONAL = "PROVISIONAL"
 LIFECYCLE_CONFIRMED = "CONFIRMED"
 
@@ -180,17 +157,15 @@ def _status_of(candidate: CandidateLike) -> str:
 
 
 def lifecycle_of(candidate: CandidateLike) -> str:
-    """PROVISIONAL until a human confirms it; CONFIRMED after. REJECTED rows
-    are never projected as nodes at all (see `is_visible_universe_node`), so
-    this function is never asked to name that state."""
+    """PROVISIONAL until a human confirms it, CONFIRMED after. REJECTED rows
+    are never projected (see `is_visible_universe_node`)."""
     return LIFECYCLE_CONFIRMED if _status_of(candidate) == CONFIRMED_STATUS else LIFECYCLE_PROVISIONAL
 
 
 def is_visible_universe_node(candidate: CandidateLike) -> bool:
-    """Knowledge-kind AND not rejected. `is_knowledge_node` stays kind-only,
-    it also gates `governable`, and a rejected row is still the kind of thing
-    a person could look up by id. This is specifically the Universe-list
-    visibility rule (rule 7: REJECTED never appears as a live node)."""
+    """Knowledge kind and not rejected (rule 7: REJECTED never appears as a
+    live node). `is_knowledge_node` stays kind-only because it also gates
+    `governable`."""
     return is_knowledge_node(candidate) and _status_of(candidate) != REJECTED_STATUS
 
 
@@ -213,10 +188,7 @@ def object_ref(candidate: CandidateLike) -> Optional[str]:
 def growth_history_for(
     target: CandidateLike, all_candidates: list[CandidateLike]
 ) -> list[dict[str, Any]]:
-    """Strengthen / challenge records that belong on this Knowledge object's inspector.
-
-    Does not invent nodes. Each item is a change-event projection.
-    """
+    """Strengthen and challenge records for this Knowledge object's inspector."""
     target_ref = object_ref(target)
     if not target_ref:
         return []
@@ -227,9 +199,6 @@ def growth_history_for(
         payload = _payload_of(row)
 
         if kind is CandidateKind.REINFORCEMENT and str(payload.get("target_ref") or "") == target_ref:
-            # Converted (and secret-scrubbed) only once a row matches: doing
-            # it for every row made the projection O(nodes x rows) scrubs,
-            # ~2.5 s of /v1/universe with 145 nodes.
             data = _as_dict(row)
             provenance = dict(data.get("provenance") or {})
             history.append(
@@ -296,10 +265,8 @@ def project_knowledge_node(
     *,
     all_candidates: Optional[list[CandidateLike]] = None,
 ) -> dict[str, Any]:
-    """Safe dict for the Universe / inspector: display title, lifecycle,
-    and optional history. Confirming a candidate never recreates
-    this dict's `id`. `model_copy` in storage carries it forward, this just
-    reads it back."""
+    """Safe dict for the Universe and inspector: display title, lifecycle and
+    optional history. `id` is the stored row's, so it survives confirm."""
     data = _as_dict(candidate)
     data["title"] = display_title(candidate)
     data["display_title"] = data["title"]
@@ -310,9 +277,8 @@ def project_knowledge_node(
     summary = recent_changes_summary(history)
     if summary:
         data["recent_changes"] = summary
-    # Governance belongs only to Knowledge nodes (never REINFORCEMENT).
     data["governable"] = is_knowledge_node(candidate)
-    # LIVING-004R / I4: read-time only. UNVERIFIED shows 「來源尚未核驗」.
+    # LIVING-004R / I4: computed at read time, never stored.
     data["grounding"] = grounding_status(candidate)
     return data
 
@@ -320,9 +286,9 @@ def project_knowledge_node(
 def project_knowledge_nodes(
     candidates: list[CandidateLike],
 ) -> list[dict[str, Any]]:
-    """The live Personal Universe list: Knowledge objects only, one node per
-    object, REJECTED excluded (rule 7. A rejection is a decision, not
-    something that stays visible for reconsideration)."""
+    """The live Personal Universe list: one node per Knowledge object,
+    REJECTED excluded (rule 7: a rejection is a decision, not something left
+    visible for reconsideration)."""
     nodes = [c for c in candidates if is_visible_universe_node(c)]
     return [
         project_knowledge_node(c, all_candidates=candidates)

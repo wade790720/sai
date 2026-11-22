@@ -4,22 +4,15 @@ import { runtimeCognitionJob, type CognitionJobStatus, type CognitionJobSummary 
 const POLL_INTERVAL_MS = 2500
 
 /**
- * WORLD-001E.2, quiet polling for one turn's background cognition job.
- * No websocket: /v1/chat already tells the UI the job_id and its initial
- * status (PENDING); this re-fetches GET /v1/cognition/jobs/{id} every few
- * seconds until it reaches a terminal state, then stops. Never blocks input,
- * never shows a percentage.
- *
- * WORLD-UI-003: one shared poller per job. The message that owns the turn
- * and Home's runtime circuit both watch the same job, so they share one poll
- * loop (and one answer) instead of each running their own. A loop runs only
- * while someone is watching and stops at SUCCEEDED/FAILED.
+ * WORLD-001E.2: polling, no websocket, because /v1/chat already returns the
+ * job_id and its PENDING status.
+ * WORLD-UI-003: one shared poll loop per job, because the turn's message and
+ * Home's runtime circuit watch the same job.
  */
 
 interface Snap {
   job?: CognitionJobSummary
   status?: CognitionJobStatus
-  /** Transport observation only; never a replacement job status. */
   unavailable?: boolean
 }
 
@@ -51,7 +44,6 @@ function publish(e: Entry, snap: Snap) {
 function schedule(jobId: string, delay = POLL_INTERVAL_MS) {
   const e = entries.get(jobId)
   if (!e || e.timer || e.listeners.size === 0) return
-  // Terminal and already fetched once: nothing left to learn.
   if (terminal(e.snap.status) && e.snap.job) return
   e.timer = setTimeout(async () => {
     e.timer = undefined
@@ -59,8 +51,6 @@ function schedule(jobId: string, delay = POLL_INTERVAL_MS) {
       const job = await runtimeCognitionJob(jobId)
       publish(e, { job, status: job.status })
     } catch {
-      // A transient fetch failure (e.g. the runtime restarted mid-poll) is
-      // not itself a job failure, retain facts, disclose the failed read.
       if (!e.snap.unavailable) publish(e, { ...e.snap, unavailable: true })
     }
     schedule(jobId)
@@ -88,12 +78,10 @@ export function primeCognitionJob(jobId: string, known: { status?: CognitionJobS
   else if (!e.snap.status && known.status) publish(e, { ...e.snap, status: known.status })
 }
 
-/** The whole job summary (phases, counts, timings) for one turn. */
 export function useCognitionJob(jobId: string | undefined, initialStatus?: CognitionJobStatus): Snap {
   const sub = useCallback((fn: () => void) => (jobId ? subscribe(jobId, fn) : () => {}), [jobId])
   const get = useCallback(() => (jobId ? entryFor(jobId).snap : EMPTY), [jobId])
   const snap = useSyncExternalStore(sub, get, get)
-  // Until the first poll lands, the chat response's own status stands in.
   return snap.status || !initialStatus ? snap : { ...snap, status: initialStatus }
 }
 

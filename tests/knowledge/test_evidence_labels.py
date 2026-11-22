@@ -34,7 +34,6 @@ def _one(sentence: dict, sources=(A, B, C)) -> dict:
     return result["evidence"][0]
 
 
-# (case, sentence, expected label, expected reason fragment of the first failing check or None)
 LABEL_CASES = [
     ("exact quote", {"text": "Blood pressure is measured twice a day.", "source_ids": ["source.a"], "kind": "stated",
                      "support": [{"source_id": "source.a", "quote": "Blood pressure is measured twice a day"}]},
@@ -80,7 +79,7 @@ def test_label_matrix(case, sentence, label, reason):
     if label == SUPPORTED:
         assert not failing and all(c["quote"] for c in got["checks"])
     if label == INSUFFICIENT:
-        assert failing and all(c["reason"] for c in failing)  # the reason is always kept
+        assert failing and all(c["reason"] for c in failing)
         if reason:
             assert reason in failing[0]["reason"], (case, failing)
 
@@ -135,7 +134,7 @@ def test_instructions_inside_a_source_cannot_set_a_label():
                           "label": "SUPPORTED", "support": [{"source_id": "source.e", "quote": "The sky is blue"}]}],
                "stances": []}
     result = essence.synthesize(Router(payload), [evil])
-    assert result["evidence"][0]["label"] == INSUFFICIENT  # computed here, never taken from the reply
+    assert result["evidence"][0]["label"] == INSUFFICIENT
 
 
 def test_labels_do_not_touch_b2_knowledge_or_self(monkeypatch):
@@ -162,7 +161,7 @@ def test_saved_result_keeps_labels_and_old_results_are_stale(tmp_path):
     essence._save(core, "sources:source.a", "en", result, question="q", deps=old_deps)
     got = essence.saved(core, {"source_ids": "source.a", "language": "en"})
     assert got["evidence"][0]["label"] == SUPPORTED
-    assert got["stale"] is True and got["stale_reason"] == "pipeline_changed"  # an essence/2 row
+    assert got["stale"] is True and got["stale_reason"] == "pipeline_changed"
 
 
 def test_a_staged_source_is_read_so_its_quotes_can_be_checked(tmp_path):

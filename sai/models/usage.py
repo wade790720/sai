@@ -1,12 +1,12 @@
 """Sai-observed usage (RUNTIME-SETTINGS-002).
 
-What Sai itself saw in inference responses. Request counts and the token
-figures each provider returned. It is NOT the provider account's total: other
-apps share the key, and nothing here knows the account's allocation. The UI
-labels it "Sai observed" for that reason, and never turns it into a percentage.
+Request counts and token figures from the responses Sai itself received.
+It is not the provider account's total: other apps share the key, and Sai
+does not know the account's allocation. The UI labels it "Sai observed" and
+never shows it as a percentage.
 
-For OpenAI-compatible / Qwen, cached_tokens is a subset of prompt/input, so a
-total is never input + output + cached. The row keeps it for diagnostics only.
+For OpenAI-compatible providers and Qwen, cached_tokens is part of the input
+count, so a total is never input + output + cached.
 """
 
 from __future__ import annotations
@@ -67,9 +67,8 @@ class UsageLedger:
         self.workspace_id = workspace_id
         self._rows: list[dict[str, Any]] = []
         if path is not None:
-            # Per-line decode: a torn multibyte tail must not fail the whole load.
             self._rows, _ = read_jsonl_safe(path)
-            for r in self._rows:  # rows written before stamping belong to the local Workspace; the file is not rewritten
+            for r in self._rows:
                 r.setdefault("workspace_id", DEFAULT_WORKSPACE_ID)
 
     def record(self, provider: str, model: str, usage: Optional[dict[str, Any]]) -> None:
@@ -93,7 +92,7 @@ class UsageLedger:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 append_jsonl_line(self.path, json.dumps(row))
             except OSError:
-                pass  # accounting must never fail an answer
+                pass
 
     def summary(self) -> list[dict[str, Any]]:
         by: dict[tuple[str, str], dict[str, Any]] = {}

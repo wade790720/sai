@@ -1,9 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The component showcase exists only in developer mode: `npm run start:prd` (`--mode prd`) and a production
- * build have no page to open.
- */
+/** @vitest-environment happy-dom */
 import { act, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -34,8 +29,6 @@ describe('component showcase entry', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    // The page is a lazy chunk. In a full run its import can take seconds, so the test waits for the import itself,
-    // not for a fixed time; the short loop after it only lets React draw the loaded page.
     await act(async () => {
       root.render(<Suspense fallback={null}><Page /></Suspense>)
       await import('./Showcase')

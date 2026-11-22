@@ -1,10 +1,4 @@
-"""Library search with cross-language expansion (LIB-IDEAL-005).
-
-Expands Library's own `list_sources` path. Reuses ADR-071 QueryRewriter for
-synonym / cross-language expansion; does not change ContextAssembler or
-KnowledgeRetriever. No embeddings. Scope stays the Library's workspace shelves
-(activated vs shelf rows; withdrawn hidden).
-"""
+"""Library search with cross-language expansion (LIB-IDEAL-005)."""
 
 from __future__ import annotations
 
@@ -45,12 +39,10 @@ def _list_order(library: Any, region_id: str) -> dict[str, int]:
 
 
 def _sort_sources(rows: list[dict[str, Any]], order: dict[str, int]) -> list[dict[str, Any]]:
-    """Keep the order from list_sources. A hit from a later pass stays in that order."""
     return sorted(rows, key=lambda item: (order.get(str(item.get("id") or ""), 10**9), str(item.get("id") or "")))
 
 
 def _token_hits(library: Any, *, region_id: str, tokens: set[str]) -> list[dict[str, Any]]:
-    """OR-match: any content token of the query appears in title/alias/text."""
     if not tokens:
         return []
     found: list[dict[str, Any]] = []
@@ -74,7 +66,7 @@ def search_sources(
     q: str = "",
     rewriter: Optional[Any] = None,
 ) -> LibrarySearchResult:
-    """Search shelves. Direct → QueryRewriter terms → token OR → empty.
+    """Search shelves: a direct match first, then QueryRewriter terms, then any query token, else nothing.
 
     Library shelves are often mixed-script. ADR-071's chat precondition (dominant
     corpus script) would skip rewrite when Latin titles outnumber CJK, so Library
@@ -92,8 +84,6 @@ def search_sources(
 
     terms: list[str] = []
     if rewriter is not None:
-        # Always expand after a direct miss. Chat ADR-071 gates on dominant corpus
-        # script; mixed Library shelves would skip CJK↔Latin when Latin titles win.
         terms = list(rewriter.rewrite(query) or [])
 
     if terms:

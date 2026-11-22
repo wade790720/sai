@@ -5,10 +5,6 @@ Two append-only files sit next to shelves.jsonl; the latest row per id wins:
 - grants.jsonl: what one job may send, to whom, and for how long.
 - jobs.jsonl: each job's state, phases, checkpoints and provider call.
 
-The pattern is the one CognitionJob uses (checkpoint each phase on the job
-before the next starts, recover from the last checkpoint), in its own store:
-CognitionJob keeps its contract.
-
 Rules that make a job safe to leave running:
 
 - A grant names purpose, Workspace, the exact source versions, the scope hash,
@@ -54,31 +50,21 @@ PENDING, RUNNING, WAITING_APPROVAL = "PENDING", "RUNNING", "WAITING_APPROVAL"
 SUCCEEDED, PARTIAL, FAILED, CANCELLED = "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"
 TERMINAL = frozenset({SUCCEEDED, FAILED, CANCELLED})
 NOT_SENT, SENT, ANSWERED, AMBIGUOUS = "not_sent", "sent", "answered", "ambiguous"
-#: A batch's status: pending, sent (request out), answered (answer kept, not yet written), done or failed.
 BATCH_PENDING, BATCH_DONE, BATCH_FAILED = "pending", "done", "failed"
 #: Version of an organise job row. A row without `v` (one provider call, before SAI-408) still loads; it is
 #: never run or retried again (outdated_job): the Owner starts a new run.
 REORG_JOB_VERSION = 2
-#: Batch reasons the screen explains. Each stops only its batch, except NO_FREE_QUOTA and grant problems,
-#: which stop the run (later batches would meet the same refusal).
 TIMED_OUT, NO_FREE_QUOTA = "timed_out", "no_free_quota"
 
-#: DOMAIN-REPORT-P0-001 (ADR-096): a report job runs under its own grant purpose.
 DOMAIN_REPORT = "domain_report"
 
-#: Hybrid retrieval (ADR-108): embedding the library and ranking passages for each question.
 RETRIEVAL = "library_retrieval"
-#: A retrieval grant is used on every chat turn, so it lasts longer than a one-job grant.
 RETRIEVAL_MAX_TTL_HOURS = 24 * 30
-#: Token estimate (one per character sent) the grant allows when the Owner names no cap.
 RETRIEVAL_DEFAULT_TOKENS = 20_000_000
-#: 2: the running use is in retrieval_use.json. A row of version 1 carries its own use.
 RETRIEVAL_GRANT_VERSION = 2
 
 MAX_TTL_HOURS = 24
 LOCAL_RETRIES = 3
-#: Answer allowance per call on top of the prompt, for the grant's token estimate when the Owner names no cap;
-#: it also leaves room for the suggested-names line growing during the run.
 PROMPT_SLACK = 2_000
 
 
@@ -127,20 +113,13 @@ class LibraryJobs:
         self._lock = threading.RLock()
         self._thread: Optional[threading.Thread] = None
         self._wake = threading.Event()
-        #: DOMAIN-REPORT-P0-001: set by SaiCore (sai.knowledge.domain_report.DomainReports).
         self.domain_reports: Any = None
-        #: Set by SaiCore (sai.runtime.hybrid_retriever.HybridRetriever).
         self.retrieval: Any = None
-        #: SAI-474: set by SaiCore. Called once each time an organise run ends done, partial or failed.
         self.on_finish: Any = None
-        #: The retrieval grant's running use: one small file that is replaced, so a permit
-        #: adds no row to grants.jsonl.
         self.retrieval_use_file = base / "retrieval_use.json"
-        self._retrieval_seen: Any = ()  # (mtime, size) of grants.jsonl when the row below was read
+        self._retrieval_seen: Any = ()
         self._retrieval_row: Optional[dict[str, Any]] = None
         self._retrieval_used: Optional[dict[str, Any]] = None
-
-    # -- rows ----------------------------------------------------------------------
 
     @staticmethod
     def _latest(path: Any) -> dict[str, dict[str, Any]]:
@@ -158,8 +137,6 @@ class LibraryJobs:
 
     def _mine(self, row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
         return row if row and row.get("workspace_id") == self.library.workspace_id else None
-
-    # -- grants --------------------------------------------------------------------
 
     @staticmethod
     def _check_budgets(*budgets: Any) -> None:
@@ -204,16 +181,15 @@ class LibraryJobs:
         # A consent that names only one model keeps that meaning.
         models = consented_models(consent, preview.get("model"), preview.get("chain") or [])
         if models is None:
-            raise ReorgError("consent_mismatch", 409)  # the engine in use changed since the preview
+            raise ReorgError("consent_mismatch", 409)
         if max_cost_usd is not None and not price_per_mtok_usd:
-            raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
+            raise ReorgError("price_required")
         router = self.reorg.router
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         sources = []
         for sid in preview["source_ids"]:
             page = self.library.page(sid) or {}
             sources.append({"id": sid, "content_hash": page.get("content_hash")})
-        # The consent screen named preview["max_calls"]: the grant is that, or less if the Owner asks, never more.
         plan_calls = int(preview["max_calls"])
         if max_tokens is None:
             titles = self.reorg.run_titles(preview["source_ids"])
@@ -272,10 +248,10 @@ class LibraryJobs:
             raise ReorgError("consent_mismatch", 409)
         staged = activate_growth.staged_sources(ids, staging_root=self.library.staging_root)
         if any(not self.library._staging_visible(s["id"]) for s in staged):
-            raise ReorgError("staging_run_not_found")  # another Workspace's run looks like a missing one
+            raise ReorgError("staging_run_not_found")
         if sorted(({"id": s["id"], "content_hash": str(s["content_hash"])} for s in listed),
                   key=lambda s: s["id"]) != staged:
-            raise ReorgError("consent_mismatch", 409)  # staging is not what the Owner saw
+            raise ReorgError("consent_mismatch", 409)
         router = self.reorg.router
         preview = activate_growth.preview(router=router, sources=staged)
         if not preview["provider"]:
@@ -284,11 +260,11 @@ class LibraryJobs:
             raise ReorgError("consent_mismatch", 409)
         models = consented_models(consent, preview.get("model"), preview["chain"])
         if models is None:
-            raise ReorgError("consent_mismatch", 409)  # the engine in use changed since the preview
+            raise ReorgError("consent_mismatch", 409)
         if not models:
             raise ReorgError("no_model")
         if max_cost_usd is not None and not price_per_mtok_usd:
-            raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
+            raise ReorgError("price_required")
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         count = len(staged)
         if max_tokens is None:
@@ -321,7 +297,6 @@ class LibraryJobs:
 
     def _grant_domain_report(self, consent: dict[str, Any], *, max_cost_usd: Optional[float],
                              price_per_mtok_usd: Optional[float], ttl_hours: Optional[float]) -> dict[str, Any]:
-        """DOMAIN-REPORT-P0-001: one report for one Domain and question, two providers, governed search."""
         if self.domain_reports is None:
             raise ReorgError("not_available", 404)
         self._check_budgets(ttl_hours, max_cost_usd, price_per_mtok_usd)
@@ -341,8 +316,6 @@ class LibraryJobs:
         with self._lock:
             return self._append(self.grants_file, row)
 
-    # -- hybrid retrieval (ADR-108) ------------------------------------------------
-
     def retrieval_preview(self) -> dict[str, Any]:
         """What a retrieval grant would allow: which service gets the library's passages
         (for embedding) and each question with its candidate passages (for ranking)."""
@@ -359,17 +332,13 @@ class LibraryJobs:
                 "problem": self._retrieval_problem(grant)}
 
     def _retrieval_fallback(self) -> Optional[str]:
-        """A VISIBLE_FALLBACK reason (hybrid_retriever) while hybrid retrieval is down, else None."""
         notice = getattr(self.retrieval, "fallback_notice", None)
         found = notice() if callable(notice) else None
         return found if isinstance(found, str) else None
 
     def _retrieval_problem(self, grant: Optional[dict[str, Any]]) -> Optional[str]:
-        """Why turns stay lexical although a person gave consent, or None: the grant ran out
-        (grant_expired, token_budget, cost_budget) or no longer matches the configured service
-        (engine_changed). None as well when no grant was ever made or it was revoked."""
         if grant is None:
-            row = self._retrieval_row  # set by _retrieval_grant(); revoked rows never get here
+            row = self._retrieval_row
             return self.grant_problem(row, paid=True) if row is not None else None
         problem = self._retrieval_usable(grant)
         if problem:
@@ -382,7 +351,6 @@ class LibraryJobs:
         return None
 
     def _retrieval_usable(self, grant: dict[str, Any]) -> Optional[str]:
-        """Why this retrieval grant cannot pay now (budget apart), or None."""
         problem = self.grant_problem(grant, paid=True)
         if problem:
             return problem
@@ -393,8 +361,6 @@ class LibraryJobs:
         return None
 
     def _retrieval_grant(self) -> Optional[dict[str, Any]]:
-        """This Workspace's retrieval grant with its running use, unless it is revoked or expired.
-        grants.jsonl is read again only after it changed."""
         try:
             stat = self.grants_file.stat()
             seen: Any = (stat.st_mtime_ns, stat.st_size)
@@ -415,7 +381,6 @@ class LibraryJobs:
             except (OSError, ValueError):
                 used = None
             if not (isinstance(used, dict) and used.get("v") == 1 and used.get("grant_id") == grant["id"]):
-                # No use file for this grant: a version 1 row carries its use, a new grant starts at 0.
                 used = {"v": 1, "grant_id": grant["id"], "used_calls": int(grant.get("used_calls") or 0),
                         "used_tokens_est": int(grant.get("used_tokens_est") or 0)}
             self._retrieval_used = used
@@ -423,15 +388,12 @@ class LibraryJobs:
 
     def _grant_retrieval(self, consent: dict[str, Any], *, max_tokens: Optional[int], ttl_hours: Optional[float],
                          max_cost_usd: Optional[float], price_per_mtok_usd: Optional[float]) -> dict[str, Any]:
-        """A grant to send this Workspace's library passages, and each question with its candidate
-        passages, to one service. It covers sources activated later too, until it expires, is
-        revoked or its token cap is used. It replaces any earlier retrieval grant."""
         self._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         preview = self.retrieval_preview()
         if any(consent.get(k) != preview[k] for k in ("provider", "models", "egress_host")):
             raise ReorgError("consent_mismatch", 409)
         if max_cost_usd is not None and not price_per_mtok_usd:
-            raise ReorgError("price_required")  # Sai has no price table; the Owner states the price
+            raise ReorgError("price_required")
         hours = min(max(float(ttl_hours or RETRIEVAL_MAX_TTL_HOURS), 0.01), RETRIEVAL_MAX_TTL_HOURS)
         row = {
             "id": f"grant_{uuid4().hex[:12]}", "v": RETRIEVAL_GRANT_VERSION, "purpose": RETRIEVAL,
@@ -445,8 +407,6 @@ class LibraryJobs:
             "at": _iso(),
         }
         with self._lock:
-            # One retrieval grant at a time: with an older one left active, revoking the
-            # newest would let the older one go on paying.
             for old in self._latest(self.grants_file).values():
                 if self._mine(old) and old.get("purpose") == RETRIEVAL and not old.get("revoked_at"):
                     self._append(self.grants_file, {**old, "revoked_at": _iso(), "at": _iso()})
@@ -497,14 +457,14 @@ class LibraryJobs:
                 return None, "grant_not_found"
             if grant.get("purpose") != activate_growth.PURPOSE:
                 return None, "grant_wrong_purpose"
-            problem = self.grant_problem(grant, paid=True)  # revoked, expired; calls are counted below
+            problem = self.grant_problem(grant, paid=True)
             if problem:
                 return None, problem
             covered = next((s for s in grant.get("sources") or [] if s.get("id") == run_id), None)
             if covered is None:
                 return None, "grant_not_covering_run"
             if f"source.ingest.{run_id}" in self.library.withdrawn_ids(self.library.workspace_id):
-                return None, "source_deleted"  # the Owner deleted it after the grant: nothing is charged or grown
+                return None, "source_deleted"
             try:
                 held = activate_growth.staged_sources([run_id], staging_root=self.library.staging_root)[0]
             except ReorgError:
@@ -522,7 +482,6 @@ class LibraryJobs:
             if charge and run_id not in used:
                 if len(used) >= int(grant.get("max_calls") or 0):
                     return None, "calls_used_up"
-                # Text unreadable: a conservative per-call slice of the whole token cap.
                 slice_ = int(grant.get("max_tokens") or 0) // max(int(grant.get("max_calls") or 1), 1)
                 tokens = activate_growth.estimate_run_tokens(run_id, staging_root=self.library.staging_root,
                                                              fallback=slice_)
@@ -530,7 +489,6 @@ class LibraryJobs:
                 if grant.get("max_tokens") is not None and tokens > int(grant["max_tokens"]) - used_tokens:
                     return None, "token_budget"
                 if grant.get("max_cost_usd") is not None and grant.get("price_per_mtok_usd"):
-                    # The cap is for the whole grant: what earlier calls used plus this one.
                     cost = (used_tokens + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
                     if cost > float(grant["max_cost_usd"]):
                         return None, "cost_budget"
@@ -570,8 +528,6 @@ class LibraryJobs:
             return "calls_used_up"
         return None
 
-    # -- jobs ----------------------------------------------------------------------
-
     def create(self, grant_id: str) -> dict[str, Any]:
         grant = self.get_grant(grant_id)
         if grant is None:
@@ -579,25 +535,20 @@ class LibraryJobs:
         if grant.get("purpose") == DOMAIN_REPORT:
             return self._create_domain_report(grant)
         if grant.get("purpose", PURPOSE) != PURPOSE:
-            raise ReorgError("grant_wrong_purpose", 409)  # an activate-growth grant never starts a reorganize job
+            raise ReorgError("grant_wrong_purpose", 409)
         problem = self.grant_problem(grant)
         if problem:
             raise ReorgError(problem, 409)
         plan = grant.get("plan") or {}
         if not plan:
-            raise ReorgError("outdated_grant", 409)  # a one-call grant from before batches: consent again
+            raise ReorgError("outdated_grant", 409)
         with self._lock:
-            # A source in an unfinished batch belongs to at most one unfinished job. A waiting, failed or partial job
-            # can still be retried, and a second job over those sources would pay for them twice. So they are refused:
-            # the new job takes only the sources no unfinished job holds, and its grant pays for those alone. A retry
-            # never resends a done batch, so a stopped job does not hold its sources: one the Owner asks about again
-            # gets a new job. An answered batch stays held until it is written. A moving job holds all its sources.
             held, holders = {}, []
             wanted = {s["id"] for s in grant["sources"]}
-            for job in self.list(limit=10_000):  # newest first
+            for job in self.list(limit=10_000):
                 if (job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION
                         or job["state"] in (SUCCEEDED, CANCELLED)):
-                    continue  # an outdated row is never retried, so it holds nothing
+                    continue
                 if job["state"] in (PENDING, RUNNING):
                     mine = {s["id"] for s in job["inputs"]["sources"]}
                 else:
@@ -608,9 +559,6 @@ class LibraryJobs:
                 held.update({sid: job["id"] for sid in mine & wanted if sid not in held})
             sources = [s for s in grant["sources"] if s["id"] not in held]
             if not sources:
-                # Every source is in a job already. A press while one moves gets that job and pays nothing. Else the
-                # press is the Owner's retry, under this new grant, of the newest stopped job that still has a wanted
-                # source to organise. Its sources that left the preview are dropped: this grant does not cover them.
                 moving = [j for j in holders if j["state"] in (PENDING, RUNNING)]
                 if moving:
                     return moving[0]
@@ -621,14 +569,11 @@ class LibraryJobs:
                         fresh = {s["id"]: s for s in grant["sources"]}
                         kept = [fresh.get(s["id"], s) for s in job["inputs"]["sources"]
                                 if s["id"] in fresh or s["id"] not in rest]
-                        # A source dropped on an earlier resume stays in its batch; back in the preview, it is sent.
                         have = {s["id"] for s in kept}
                         kept += [fresh[sid] for sid in sorted(rest & wanted) if sid not in have]
-                        # The provider that runs is the new grant's: the suggestions carry its name.
                         return self._resume({**job, "grant_id": grant_id, "provider": grant["provider"],
                                              "inputs": {**job["inputs"], "sources": kept}})
             ids = [s["id"] for s in sources]
-            # Written under the same lock as the check: two presses at once must not both find no run.
             size = plan["batch_size"]
             return self._append(self.jobs_file, {
                 "v": REORG_JOB_VERSION,
@@ -657,8 +602,6 @@ class LibraryJobs:
             raise ReorgError(problem, 409)
         with self._lock:
             for job in self.list(limit=10_000):
-                # One report at a time per Domain, and one job per grant: a second click
-                # returns the existing job instead of paying for a second run.
                 if job.get("grant_id") == grant["id"] or (
                         job.get("kind") == DOMAIN_REPORT and job["state"] not in TERMINAL
                         and job["inputs"].get("domain_id") == grant["domain_id"]):
@@ -683,7 +626,6 @@ class LibraryJobs:
         return rows[:limit]
 
     def _save(self, job: dict[str, Any], **changes: Any) -> dict[str, Any]:
-        """Append the job's next row. A cancel written meanwhile by another request is kept."""
         with self._lock:
             row = {**job, **changes, "at": _iso()}
             stored = self._latest(self.jobs_file).get(job["id"])
@@ -703,7 +645,7 @@ class LibraryJobs:
             if job["state"] in TERMINAL:
                 return job
             if job["state"] == RUNNING:
-                return self._save(job, cancel_requested_at=_iso())  # the run stops at its next check
+                return self._save(job, cancel_requested_at=_iso())
             return self._save(job, cancel_requested_at=_iso(), state=CANCELLED, reason="cancelled")
 
     def retry(self, job_id: str, grant_id: Optional[str] = None) -> dict[str, Any]:
@@ -718,12 +660,10 @@ class LibraryJobs:
                 raise ReorgError("not_found", 404)
             if job["state"] not in (FAILED, PARTIAL, WAITING_APPROVAL):
                 raise ReorgError("not_retryable", 409)
-            # Its grant covers the old source set, and a grant for the new set has another scope:
-            # no retry can work. The Owner starts a new job under fresh consent (ADR-083).
             if job.get("kind") == DOMAIN_REPORT:
                 return self._retry_domain_report(job, grant_id)
             if job.get("v") != REORG_JOB_VERSION:
-                raise ReorgError("outdated_job", 409)  # one call, before batches: the Owner starts a new run
+                raise ReorgError("outdated_job", 409)
             if grant_id is not None:
                 grant = self.get_grant(grant_id)
                 if grant is None:
@@ -736,15 +676,11 @@ class LibraryJobs:
             return self._resume(job)
 
     def _resume(self, job: dict[str, Any]) -> dict[str, Any]:
-        # Finished batches keep their suggestions, and an answered batch is written from its checkpoint
-        # without a new call; every other batch runs again and pays again.
         batches = [b if b["status"] in (BATCH_DONE, ANSWERED)
                    else {**b, "status": BATCH_PENDING, "reason": None, "calls": 0} for b in job["batches"]]
         return self._save(job, state=PENDING, reason=None, batches=batches, cancel_requested_at=None)
 
     def _retry_domain_report(self, job: dict[str, Any], grant_id: Optional[str]) -> dict[str, Any]:
-        """The Owner's retry continues from the last answered step. A step that was sent with no
-        recorded answer, failed or was refused is sent again and pays again from the grant."""
         if grant_id is not None:
             grant = self.get_grant(grant_id)
             if grant is None:
@@ -781,8 +717,6 @@ class LibraryJobs:
                     self._save(job, state=PENDING, reason="resumed_after_restart")
                 changed.append(job["id"])
         return changed
-
-    # -- running ---------------------------------------------------------------------
 
     def _stop_if_cancelled(self, job: dict[str, Any]) -> Optional[dict[str, Any]]:
         fresh = self.get(job["id"]) or job
@@ -844,12 +778,9 @@ class LibraryJobs:
                   "batches_done": len(done), "batches_failed": len(job["batches"]) - len(done)}
         if len(done) == len(job["batches"]):
             return self._save(job, state=SUCCEEDED, reason=None, result=result)
-        # Some batches have no suggestions: the screen lists their sources and reasons; organise again covers them.
         return self._save(job, state=PARTIAL if done else FAILED, reason="batches_failed", result=result)
 
     def _covered_rows(self, job: dict[str, Any], ids: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
-        """Today's catalogue rows for these sources, only where the content is the version the grant covers.
-        A source changed, gone or placed by the Owner since the consent is not sent (skipped)."""
         granted = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}
         rows = [r for r in self.reorg.catalogue(ids)
                 if (self.library.page(r["id"]) or {}).get("content_hash") == granted.get(r["id"])]
@@ -857,7 +788,6 @@ class LibraryJobs:
         return rows, [sid for sid in ids if sid not in sent]
 
     def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
-        """One batch: (job, None) to go on with the next batch, or (job, stopped job) when the run stops."""
         batch = job["batches"][i]
         rows, skipped = self._covered_rows(job, batch["source_ids"])
         if batch["status"] == ANSWERED:
@@ -878,7 +808,6 @@ class LibraryJobs:
                 return job, self._wait(job, "egress_host_changed")
             refused = [router.route_refusal(provider, m) for m in models] if hasattr(router, "route_refusal") else []
             if models and refused and all(refused):
-                # Every model is cooling down or refused: nothing would be sent, so nothing is charged.
                 reason = TIMED_OUT if "TIMEOUT" in refused else \
                     NO_FREE_QUOTA if "QUOTA_EXHAUSTED" in refused else "provider_unavailable"
                 job = self._batch(job, i, status=BATCH_FAILED, reason=reason, error_code=refused[0], calls=0)
@@ -888,7 +817,6 @@ class LibraryJobs:
             problem = self._budget_problem(grant, tokens)
             if problem:
                 return job, self._wait(job, problem)
-            # SENT first, then the charge: a crash between them recovers as AMBIGUOUS and pays once.
             job = self._batch(job, i, status=SENT, request_id=f"req_{uuid4().hex[:12]}", tokens_est=tokens,
                               sent_at=_iso(), calls=1, skipped=skipped)
             self._charge(grant, tokens)
@@ -896,14 +824,12 @@ class LibraryJobs:
         started: list[bool] = []
 
         def before(_model: Optional[str]) -> Optional[str]:
-            # ADR-087: the grant is read again before every next model of the chain.
             if not started:
                 started.append(True)
                 return None
             return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
 
         def charge() -> Optional[str]:
-            # A not_json retry or the next model after not_json pays again, within this batch's share.
             with self._lock:
                 if calls[0] >= 1 + RETRIES_PER_BATCH:
                     return "calls_used_up"
@@ -915,8 +841,8 @@ class LibraryJobs:
                 calls[0] += 1
             return None
 
-        # A model that timed out earlier in this run is cooling down: it goes last, never first, for a new batch.
-        # The request that timed out is never resent (JOB-RETRY-TIMEOUT-001); this is the next batch's request.
+        # A model that timed out earlier in this run goes last for a new batch. The request that timed out
+        # is never resent (JOB-RETRY-TIMEOUT-001).
         models = order_models_for_library_walk(router, provider, models) or models
         clock = time.perf_counter()
         try:
@@ -924,7 +850,7 @@ class LibraryJobs:
                 router, request, provider=provider, models=models, task_type=PURPOSE,
                 parse_fn=parse, before=before, charge=charge,
             )
-        except Exception as exc:  # noqa: BLE001. The request may or may not have reached the provider
+        except Exception as exc:
             job = self._save(job, batches=self._ambiguous(job, i))
             return job, self._save(job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
         seen = {"calls": calls[0], "seconds": round(time.perf_counter() - clock, 1), "attempts": attempts,
@@ -932,7 +858,6 @@ class LibraryJobs:
         if stop == NOT_JSON:
             return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON, **seen), None
         if stop:
-            # The grant stopped the walk (revoked, expired, used up): the run stops here.
             job = self._batch(job, i, status=BATCH_FAILED, reason=stop.split(":")[0], **seen)
             return job, self._wait(job, stop)
         code = str(getattr(response, "error_code", "") or "")
@@ -950,12 +875,11 @@ class LibraryJobs:
         job = self._save(job, checkpoint={**job.get("checkpoint", {}), "answers": answers})
         job = self._batch(job, i, status=ANSWERED, **seen)
         if (stopped := self._stop_if_cancelled(job)) is not None:
-            return job, stopped  # the answer is thrown away
+            return job, stopped
         return self._write_batch(job, i, rows, skipped)
 
     def _write_batch(self, job: dict[str, Any], i: int, rows: list[dict[str, Any]],
                      skipped: list[str]) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
-        """Idempotent per (job, source): a rerun after a crash finds what it wrote and adds nothing."""
         parsed = parse((job.get("checkpoint") or {}).get("answers", {}).get(str(i), ""))
         if parsed is None:
             return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON), None
@@ -970,7 +894,6 @@ class LibraryJobs:
                     job = self._batch(job, i, status=BATCH_FAILED, reason="write_failed")
                     return job, None
         got = {p["source_id"] for p in result["proposals"]}
-        # A source the answer left out, or whose suggestion failed validation, has no suggestion: the screen says so.
         missing = [r["id"] for r in rows if r["id"] not in got]
         return self._batch(job, i, status=BATCH_DONE, proposals=len(result["proposals"]),
                            counts=result["counts"], missing=missing, skipped=skipped), None
@@ -980,7 +903,6 @@ class LibraryJobs:
         if tokens > left:
             return f"token_budget: needs about {tokens}, {left} left"
         if grant.get("max_cost_usd") is not None:
-            # The cap is for the whole grant: what earlier calls used plus this one.
             cost = (int(grant["used_tokens_est"]) + tokens) / 1_000_000 * float(grant["price_per_mtok_usd"])
             if cost > float(grant["max_cost_usd"]):
                 return f"cost_budget: about {cost:.4f} USD"
@@ -989,8 +911,6 @@ class LibraryJobs:
     def _charge(self, grant: dict[str, Any], tokens: int) -> None:
         self._append(self.grants_file, {**grant, "used_calls": int(grant["used_calls"]) + 1,
                                         "used_tokens_est": int(grant["used_tokens_est"]) + tokens, "at": _iso()})
-
-    # -- worker ------------------------------------------------------------------------
 
     def start(self) -> None:
         """Run PENDING jobs on one background thread. It ends after a few idle seconds."""
@@ -1014,7 +934,7 @@ class LibraryJobs:
             for job in reversed(pending):
                 try:
                     self.process(job["id"])
-                except Exception:  # noqa: BLE001. One bad job must not stop the others
+                except Exception:
                     logging.getLogger(__name__).exception("library job %s failed", job["id"])
                     current = self.get(job["id"])
                     if current and current["state"] == RUNNING:

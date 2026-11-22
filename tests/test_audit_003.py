@@ -13,7 +13,7 @@ import pytest
 
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.world_reset import WorldResetError
-from tests.test_world_001e1 import _seed_world_data, service, stores  # noqa: F401
+from tests.test_world_001e1 import _seed_world_data, service, stores
 
 
 def test_unreadable_capture_aborts_snapshot_without_a_directory(service, stores, monkeypatch) -> None:

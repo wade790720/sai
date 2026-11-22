@@ -58,7 +58,6 @@ def _seed(root: Path) -> dict[str, str]:
                                                  created_at="2026-01-06T00:00:00+00:00",
                                                  updated_at="2026-01-06T00:00:00+00:00", source_run_ids=["run_a"]))
     real_pc = pc.create(category="GOAL", title="Ship the website", content="by November", workspace_id=WS)
-    # an already archived item is not offered again
     gone = pc.create(category="GOAL", title="old goal", content="", workspace_id=WS)
     pc.deactivate(gone.id)
     return {"demo_dom": demo_dom.id, "demo_kc": demo_kc.id, "demo_place": demo_place.id, "worded": worded.id,
@@ -101,7 +100,7 @@ def test_preview_groups_by_demo_wording_cutoff_and_source(root, tmp_path):
     p = _preview(r, tmp_path / "p.json", "--before", "2026-02-01")
     assert _group_of(p, ids["demo_kc"])["reason_code"] == "adr069_demo"
     assert _group_of(p, ids["demo_dom"])["reason_code"] == "adr069_demo"
-    assert _group_of(p, ids["demo_place"])["reason_code"] == "adr069_demo"  # endpoints are demo
+    assert _group_of(p, ids["demo_place"])["reason_code"] == "adr069_demo"
     assert _group_of(p, ids["worded"])["reason_code"] == "demo_or_test_wording"
     assert _group_of(p, ids["smoke"])["reason_code"] == "demo_or_test_wording"
     assert _group_of(p, ids["old"])["reason_code"] == "before_cutoff"
@@ -113,7 +112,7 @@ def test_preview_groups_by_demo_wording_cutoff_and_source(root, tmp_path):
     for g in p["groups"]:
         assert g["count"] == len(g["members"]) and 1 <= len(g["samples"]) <= 3 and g["reason"]
         assert set(g["samples"][0]) == {"store", "id", "title", "created_at", "source"}
-    assert p["earliest_by_source"] == {}  # a cutoff was given
+    assert p["earliest_by_source"] == {}
 
 
 def test_preview_without_before_reports_earliest_dates_instead(root, tmp_path):
@@ -128,7 +127,7 @@ def test_preview_is_byte_for_byte_read_only(root, tmp_path):
     """A separate process, as the Owner runs it: no file or folder appears, changes or is touched."""
     r, _ = root
     before = _tree(r)
-    env = {**os.environ, "SAI_ROOT": str(r), "PYTHONIOENCODING": "utf-8"}  # also the default resolution points at the synthetic root
+    env = {**os.environ, "SAI_ROOT": str(r), "PYTHONIOENCODING": "utf-8"}
     for args in (["--preview", "--root", str(r), "--json-out", str(tmp_path / "out.json")],
                  ["--preview", "--before", "2026-02-01"]):
         proc = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
@@ -173,7 +172,7 @@ def test_apply_snapshots_first_archives_named_groups_only_and_restore_is_byte_id
     monkeypatch.setattr(PersonalWorldResetService, "snapshot", spy)
     assert _apply(r, pj, ",".join(g["group_id"] for g in named)) == 0
     out = capsys.readouterr().out
-    assert order == [("snapshot", True)]  # snapshot ran once, before anything changed
+    assert order == [("snapshot", True)]
 
     result = json.loads(out[: out.index("\nsnapshot:")])
     assert all(result["groups"][g["group_id"]] == {"archived": g["count"]} for g in named)
@@ -186,12 +185,10 @@ def test_apply_snapshots_first_archives_named_groups_only_and_restore_is_byte_id
     assert pc.get(ids["worded"]).status == "archived"
     assert pc.get(ids["worded"]).metadata["cleanup"]["ticket"] == "TEST-DATA-CLEANUP-001"
     assert DomainSignalStore(persist_dir=data / "world").get(ids["old_sig"]).metadata["cleanup"]["status"] == "archived"
-    # untouched: groups that were not named
     assert pc.get(ids["real_pc"]).status == "active"
     kc = KnowledgeCandidateStore(persist_dir=data / "cognition")
     assert kc.get(ids["real"]).status == "CANDIDATE" and kc.get(ids["old"]).status == "CANDIDATE"
     assert DomainCandidateStore(persist_dir=data / "world").get(ids["demo_dom"]).lifecycle != "REJECTED"
-    # append-only: every earlier line is still there, byte for byte
     for rel, old_bytes in pristine_bytes.items():
         new_bytes = (data / rel).read_bytes()
         assert new_bytes.startswith(old_bytes)
@@ -217,7 +214,6 @@ def test_apply_refusals(root, tmp_path):
         ctd.main(["--apply", "--root", str(r), "--groups", gid, "--confirm", "CLEANUP"])
     assert _tree(r) == pristine
 
-    # stale preview: an item changes after the preview
     data = r / "data"
     pc = PersonalContextStore(persist_dir=data / "context")
     item = pc.get(ids["worded"])
@@ -233,7 +229,7 @@ def test_apply_and_restore_refuse_the_real_root(root, tmp_path, monkeypatch):
     r, ids = root
     pj = tmp_path / "p.json"
     gid = _group_of(_preview(r, pj), ids["demo_kc"])["group_id"]
-    monkeypatch.setenv("SAI_REAL_ROOT", str(r))  # make the synthetic root count as the person's data
+    monkeypatch.setenv("SAI_REAL_ROOT", str(r))
     with pytest.raises(SystemExit, match="allow-real-root"):
         _apply(r, pj, gid)
     with pytest.raises(SystemExit, match="allow-real-root"):
@@ -243,7 +239,7 @@ def test_apply_and_restore_refuse_the_real_root(root, tmp_path, monkeypatch):
         _apply(r, pj, gid, "CLEANUP", "--allow-real-root")
     assert not (r / "data" / "world_snapshots").exists()
     monkeypatch.delenv("SAI_REQUIRE_ISOLATED_ROOT")
-    assert _apply(r, pj, gid, "CLEANUP", "--allow-real-root") == 0  # explicit opt-in works
+    assert _apply(r, pj, gid, "CLEANUP", "--allow-real-root") == 0
 
 
 def test_runtime_restore_refuses_a_snapshot_with_files_it_cannot_restore(root, tmp_path):
@@ -283,7 +279,6 @@ def test_restore_accepts_a_runtime_snapshot_that_holds_the_note(root):
     assert AboutYouRepository(persist_dir=data / "context").latest_version(WS).markdown == "# 我的"
 
 
-# -- review round (architect): runtime guard, signals, labels, ingest batches --------------
 
 
 @pytest.fixture(autouse=True)
@@ -344,8 +339,8 @@ def test_ingest_batch_is_one_group_across_stores_and_applies(root, tmp_path, cap
     assert g["reason_code"] == "ingest_batch" and g["key"] == batch
     assert {m["id"] for m in g["members"]} == {a.id, place.id}
     assert g["store"] == "domain_placements+knowledge_candidates" and g["default_selected"] is False
-    assert _group_of(p, b.id)["key"] == "ingest-other-1"  # another batch, another group
-    assert _group_of(p, dom.id)["reason_code"] == "source_run"  # not linkable by run id: stays per store
+    assert _group_of(p, b.id)["key"] == "ingest-other-1"
+    assert _group_of(p, dom.id)["reason_code"] == "source_run"
 
     capsys.readouterr()
     assert _apply(r, pj, g["group_id"]) == 0
@@ -379,7 +374,6 @@ def test_an_archived_signal_no_longer_counts_toward_formation(tmp_path, archived
     result = formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "Marketing"}]))
     assert result.error is None
     if archived:
-        # a fresh signal: only the new mention counts, so one run is not enough to form
         assert new.id != old.id and new.observed_count == 1 and result.formed == []
         reloaded = DomainSignalStore(persist_dir=data / "world")
         assert reloaded.find_by_label(workspace_id=WS, label="Marketing").id == new.id
@@ -387,7 +381,6 @@ def test_an_archived_signal_no_longer_counts_toward_formation(tmp_path, archived
         assert new.id == old.id and [c.label for c in result.formed] == ["Marketing"]
 
 
-# -- --members: archive single items of a group -----------------------------------------------
 
 
 def _row_hashes(r: Path) -> dict[str, str]:
@@ -404,7 +397,7 @@ def _signal_group(r: Path, tmp_path: Path):
     pj = tmp_path / "p.json"
     p = _preview(r, pj)
     g = _group_of(p, made[0].id)
-    assert {m["id"] for m in g["members"]} == {s.id for s in made}  # one group of four
+    assert {m["id"] for m in g["members"]} == {s.id for s in made}
     return pj, g, [s.id for s in made]
 
 
@@ -440,7 +433,7 @@ def test_apply_members_refusals_change_nothing(root, tmp_path):
     pristine = _tree(r)
     gid = g["group_id"]
     with pytest.raises(SystemExit, match="not in groups"):
-        _apply(r, pj, gid, "CLEANUP", "--members", f"{sigs[0]},{ids['real']}")  # real is in another group
+        _apply(r, pj, gid, "CLEANUP", "--members", f"{sigs[0]},{ids['real']}")
     with pytest.raises(SystemExit, match="not in groups"):
         _apply(r, pj, gid, "CLEANUP", "--members", "dsig_000000000000")
     with pytest.raises(SystemExit, match="needs --groups"):

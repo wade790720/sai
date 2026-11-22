@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * 「Sai 認識的你」 reads Personal Context through the claim contract: layers, categories, time; one word per
- * action, each sent with the version the person saw; a real empty state; never the confidence number.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -94,7 +91,6 @@ const text = () => document.body.textContent ?? ''
 const headings = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent)
 const buttonIn = (claimId: string, label: string) =>
   [...document.querySelectorAll(`[data-claim-id="${claimId}"] button`)].find((b) => b.textContent === label) as HTMLButtonElement | undefined
-/** Opens the row's 「⋯」 menu; its items are drawn above the page, not inside the row. */
 const openMenu = async (claimId: string) => {
   await act(async () => { document.querySelector<HTMLButtonElement>(`[data-claim-id="${claimId}"] [aria-haspopup="menu"]`)!.click() })
 }
@@ -118,7 +114,7 @@ describe('SelfModelView', () => {
     expect(onOpenNote).toHaveBeenCalledOnce()
     await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '寫下第一條個人脈絡')!.click() })
     expect(onStart).toHaveBeenCalledOnce()
-    expect(posts).toEqual([])  // nothing to write from: no model call is asked for
+    expect(posts).toEqual([])
   })
 
   it('puts each statement in its layer, category and time, and never shows the confidence number', async () => {
@@ -133,7 +129,6 @@ describe('SelfModelView', () => {
     expect(text()).toContain('你寧可慢，也不要資料外流')
     expect(text()).not.toContain('0.87')
     expect(text()).not.toContain('87%')
-    // One word per action; 確認 only for what Sai guessed.
     expect(buttonIn('ctx_v', '確認')).toBeUndefined()
     expect(['確認', '更正'].every((l) => buttonIn('ctx_g', l))).toBe(true)
     expect(await menuItems('ctx_g')).toEqual(['劃掉', '收起來'])
@@ -205,7 +200,6 @@ describe('the article Sai writes', () => {
     expect(text()).toContain('「我最近在學陶藝」')
     await act(async () => { say('你寫到：你喜歡登山。').click() })
     expect(text()).toContain('「興趣 我喜歡登山」')
-    // 依據: the cited claim sits under its section with its id (the star map links to it); the other stays below.
     const basis = document.querySelector('#portrait-section-sec_a .sn-portrait-basis')!
     expect(basis.querySelector('[data-claim-id="ctx_v"]')).toBeTruthy()
     expect(document.querySelectorAll('[data-claim-id="ctx_v"]')).toHaveLength(1)

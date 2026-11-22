@@ -1,24 +1,9 @@
 """Attachment lifecycle (RUNTIME-CHAT-003A).
 
-Baseline policy, applied in one deterministic pass:
-
-  * UPLOADED and never used for 24 h      -> EXPIRED (abandoned upload)
-  * REFERENCED, last used over 30 days ago -> EXPIRED
-  * unique blob bytes over the 500 MB budget -> expire the least recently
-    used unprotected attachments until under budget
-  * a blob is deleted only when NO live attachment still points at it
-    (dedup-aware), and stray temp files older than an hour are swept
-
-"Expired" is decided by policy, never by age alone: an attachment with a pin,
-or one any registered protector vouches for, is never reclaimed, not by age,
-not by quota.
-
-RUNTIME-CHAT-003E, raw bytes and the normalized snapshot live by different
-rules. The blob may expire as above; a snapshot (a document's extracted text,
-an image's OCR/description) is kept while a live attachment points at its blob
-OR any snapshot protector names it: a durable Candidate whose provenance rests
-on it (every status, REJECTED included. It is an audit record), or a cognition
-job not yet finished. When nothing names it any more, it goes on the next pass.
+RUNTIME-CHAT-003E: a snapshot outlives its blob while a snapshot protector
+names it. Protectors name the snapshots behind a durable Candidate's
+provenance, in every status (a REJECTED Candidate is an audit record), and
+behind an unfinished cognition job.
 """
 
 from __future__ import annotations
@@ -67,7 +52,6 @@ class Lifecycle:
                 elif rec.state == REFERENCED and now - parse_iso(rec.referenced_at) > self.limits.referenced_ttl_s:
                     self._expire(rec)
                     expired += 1
-            # quota: least recently used first, protected never
             if self.live_blob_bytes() + reserve > self.limits.blob_budget_bytes:
                 candidates = sorted(
                     (r for r in self.store.records.values() if r.state in LIVE and not self.protected(r)),
@@ -86,27 +70,23 @@ class Lifecycle:
 
     def protected_snapshots(self) -> set[tuple[str, str]]:
         """(sha256, version tag) of every snapshot a protector still needs.
-        A protector that fails protects everything this pass. Cleanup must
-        never break a reference it could not check."""
+        A failing protector returns {("*", "*")}, which keeps every snapshot
+        this pass."""
         from sai.attachments.extract import version_tag
 
         keys: set[tuple[str, str]] = set()
         for protector in self.snapshot_protectors:
             try:
                 keys |= {(sha, version_tag(version)) for sha, version in protector() if sha and version}
-            except Exception:  # noqa: BLE001
+            except Exception:
                 return {("*", "*")}
         return keys
 
     def collect_snapshots(self, now: float) -> int:
         """Delete a snapshot only when no live attachment points at its blob
-        and no snapshot protector names it (RUNTIME-CHAT-003E; replaces 003B's
-        provisional 7-day grace)."""
+        and no snapshot protector names it (RUNTIME-CHAT-003E)."""
         folder = self.store.root / "snapshots"
         if not folder.is_dir() or not self.snapshot_protectors:
-            # Nobody has said what is referenced yet (e.g. the restart sweep
-            # runs inside AttachmentService() before the core registers its
-            # protector): unknown is not "unreferenced", keep everything.
             return 0
         live = {r.sha256 for r in self.store.records.values() if r.state in LIVE}
         protected = self.protected_snapshots()

@@ -20,7 +20,6 @@ HOME_CSS = ROOT / "ui" / "src" / "features" / "home" / "home.css"
 
 def test_citation_mark_not_raised_superscript() -> None:
     css = HOME_CSS.read_text(encoding="utf-8")
-    # Isolate the mark rule block.
     start = css.index(".sai-cite__mark {")
     end = css.index("}", start)
     block = css[start:end]
@@ -60,14 +59,12 @@ def test_no_global_em_dash_rewriting_of_quotes() -> None:
     text, citations, _ = finalize_citations(quoted, catalog)
     assert "這不是失敗——而是神經系統在如實回報。" in text
     assert citations[0]["snippet"] == "這不是失敗——而是神經系統在如實回報。"
-    # strip_internal_syntax must also leave em dashes alone.
     assert "——" in strip_internal_syntax(quoted)
 
 
 def test_i_have_adhd_skill_absent_from_repo() -> None:
     """Do not invent a dependency on a missing style skill."""
     hits = list(ROOT.rglob("*adhd*")) + list(ROOT.rglob("*i-have-adhd*"))
-    # Generated docs bundles may mention unrelated text; only filenames.
     assert hits == []
 
 

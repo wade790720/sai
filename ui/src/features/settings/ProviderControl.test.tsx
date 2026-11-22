@@ -66,7 +66,6 @@ afterEach(() => {
 
 type OnFetch = (url: string, method: string, body: string) => unknown
 
-/** Mount the page and open the first row's 編輯. */
 async function mount(card: unknown, onFetch: OnFetch = () => view(card)) {
   await i18n.changeLanguage('zh-TW')
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => ({

@@ -48,7 +48,7 @@ def _world(tmp_path: Path):
     sid = _sid(item)
     page = library.page(sid)
     assert page is not None
-    topic = _region(library, "notes")  # the region id is the essence target
+    topic = _region(library, "notes")
     library.move_to_region(sid, topic)
     bound_hash = page["content_hash"]
     refine_router = RefineRouter()
@@ -120,7 +120,6 @@ def test_renaming_the_title_leaves_all_three_current(tmp_path: Path):
 
 
 def test_a_region_move_stales_only_the_old_region_essence(tmp_path: Path):
-    # SAI-383: the essence of the region the source left lost a member; the refined document and the claim do not.
     world = _world(tmp_path)
     ops, refined_bytes, essence_bytes = _bytes(world.store.file), _bytes(world.refined_path), _bytes(world.essence_path)
     assert world.library.move_to_region(world.sid, _region(world.library, "別處")) is not None
@@ -273,6 +272,5 @@ def test_refine_counts_are_per_region_and_follow_a_move(tmp_path: Path):
     world.library.move_to_region(world.sid, other)
     assert _refined(world.library, world.topic) == {"done": 0, "total": 0}
     assert _refined(world.library, other) == {"done": 1, "total": 1}
-    # A new revision is the one document counted; it has no refined document yet.
     _drop(world.service, {"notes/doc.md": REVISED.encode("utf-8")})
     assert _refined(world.library, other) == {"done": 0, "total": 1}

@@ -1,11 +1,9 @@
-// Web anchor helpers (pure, no chrome.*): a W3C TextQuoteSelector plus the page URL.
 import { t } from './i18n.js';
 export const MAX_QUOTE = 500;
 export const MAX_CONTEXT = 64;
 
 export const collapse = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-// selected: the selection text; before/after: page text right around it.
 export function buildTextQuoteSelector(selected, before = '', after = '') {
   const exact = collapse(selected);
   if (!exact) return { ok: false, reason: t('sel_empty') };
@@ -17,7 +15,6 @@ export function buildTextQuoteSelector(selected, before = '', after = '') {
   return { ok: true, exact, prefix, suffix };
 }
 
-// The page address without its #fragment; null for anything that is not http(s).
 export function pageUrl(href) {
   let u;
   try { u = new URL(href); } catch { return null; }

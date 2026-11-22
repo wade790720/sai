@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The review list drives the four Personal Context actions through its source, shows a real empty state,
- * keeps an item when an action fails, and never prints the confidence number.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -122,7 +119,6 @@ describe('ReviewView', () => {
     await draw(src)
     await click('確認')
     expect(titles()).toEqual(['標題 a'])
-    // The notice provider keeps an empty alert region in the page; only one alert has text.
     expect([...document.querySelectorAll('[role="alert"]')].filter((a) => a.textContent)).toHaveLength(1)
     expect(document.body.textContent?.split('這次沒有記下你的決定').length).toBe(2)
   })

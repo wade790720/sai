@@ -5,8 +5,8 @@
       --models groq:openai/gpt-oss-120b,qwen:qwen-plus [--benchmark PATH --corpus PATH] [--out FILE.json]
 
 Documents: tests/fixtures/long_documents/gold.yaml. D081-D084 are rendered by the LIB-IDEAL-001
-benchmark (`scripts/library_benchmark.py` and its corpus.yaml; pass --benchmark/--corpus while that
-branch is not on main); they are skipped when the benchmark is absent. L001 is a file in that folder.
+benchmark (--benchmark, default `scripts/library_benchmark.py`, and --corpus, default its corpus.yaml);
+they are skipped when the benchmark is absent. L001 is a file in that folder.
 
 --spawn reruns this script in a child process with SAI_ROOT set to a new temporary folder (a copy of
 config/, an empty data/), SAI_REQUIRE_ISOLATED_ROOT=1 and every *_API_KEY removed, then only
@@ -36,9 +36,9 @@ if str(ROOT) not in sys.path:
 FIXTURES = ROOT / "tests" / "fixtures" / "long_documents"
 WS = "workspace.local-default"
 KEY_NAMES = ("GROQ_API_KEY", "DASHSCOPE_API_KEY")
-#: Tried in order when a Qwen model has no quota left (Owner, 2026-10-29). Same list as LIB-IDEAL-001.
+#: Owner decision 2026-10-29 (LIB-IDEAL-001): when a Qwen model fails, move on to the next one.
 QWEN_MODELS = ("qwen-plus", "qwen3.5-plus-2026-02-15", "qwen-plus-latest", "qwen3.8-max", "qwen-max", "qwen-turbo")
-#: USD per 1M tokens (input, output), list prices as recorded by LIB-IDEAL-001 on 2026-10-29. Estimates.
+#: USD per 1M tokens (input, output), list prices recorded by LIB-IDEAL-001 on 2026-10-29.
 PRICES = {
     ("groq", "openai/gpt-oss-120b"): (0.15, 0.60),
     ("groq", "openai/gpt-oss-20b"): (0.075, 0.30),
@@ -49,18 +49,16 @@ PRICES = {
 }
 
 
-# -- documents ------------------------------------------------------------------------------
 
 
 def _load_module(path: Path) -> Any:
     spec = importlib.util.spec_from_file_location("library_benchmark_for_003", path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    spec.loader.exec_module(module)
     return module
 
 
 def documents(gold: dict[str, Any], benchmark: Optional[Path], corpus: Optional[Path]) -> dict[str, tuple[str, bytes]]:
-    """doc id -> (upload path, file bytes)."""
     out: dict[str, tuple[str, bytes]] = {}
     bench = by_id = None
     if benchmark and benchmark.is_file() and corpus and corpus.is_file():
@@ -97,7 +95,6 @@ def ingest(root: Path, docs: dict[str, tuple[str, bytes]]) -> tuple[Any, dict[st
     return library, ids
 
 
-# -- scoring --------------------------------------------------------------------------------
 
 
 def _norm(text: str) -> str:
@@ -109,7 +106,7 @@ def _norm(text: str) -> str:
 def _haystack(item: dict[str, Any]) -> str:
     parts = [item.get("text") or "", item.get("name") or "", item.get("definition") or "", *item.get("conditions", [])]
     parts += [c.get("quote") or "" for c in item.get("citations", [])]
-    parts += [m.get("text") or "" for m in item.get("merged", []) if isinstance(m, dict)]  # merged wording counts
+    parts += [m.get("text") or "" for m in item.get("merged", []) if isinstance(m, dict)]
     return _norm(" ".join(parts))
 
 
@@ -120,12 +117,11 @@ def _hit(expect: list[list[str]], hay: str) -> bool:
 def score(spec: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
     claims, concepts = result.get("claims") or [], result.get("concepts") or []
     claim_hay = [(c, _haystack(c)) for c in claims]
-    concept_hay = [(c, _haystack(c)) for c in concepts] + claim_hay  # a concept may be named only inside a claim
+    concept_hay = [(c, _haystack(c)) for c in concepts] + claim_hay
     found: dict[str, Optional[dict[str, Any]]] = {}
     for g in spec.get("claims", []):
         found[g["id"]] = next((c for c, hay in claim_hay if _hit(g["expect"], hay)), None)
     concept_found = {g["id"]: any(_hit(g["expect"], hay) for _c, hay in concept_hay) for g in spec.get("concepts", [])}
-    # A gold claim the model gave only as a concept definition: present for a reader, but without claim flags.
     only_in_concepts = [g["id"] for g in spec.get("claims", []) if found[g["id"]] is None
                         and any(_hit(g["expect"], _haystack(c)) for c in concepts)]
     flags_expected = flags_caught = 0
@@ -142,7 +138,7 @@ def score(spec: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
                 missed_flags.append(f"{g['id']}:{flag}")
         for other in g.get("contradicts", []):
             if g["id"] > other:
-                continue  # each pair once
+                continue
             contra_expected += 1
             o = found.get(other)
             if item is not None and o is not None and (o["id"] in item.get("contradicted_by", []) or o is item):
@@ -182,18 +178,16 @@ def _tokens(calls: list[dict[str, Any]]) -> tuple[int, int, float]:
     return tin, tout, ms
 
 
-# -- running --------------------------------------------------------------------------------
 
 
 def _probe(router: Any, provider: str, model: str) -> Optional[str]:
-    """None when this provider and model answer; else the error."""
     from sai.models.schema import ModelRequest
 
     try:
         response = router.generate_request(ModelRequest(prompt="Reply with OK.", max_tokens=8), task_type="library_understand",
                                            provider=provider, model=model, allow_fallback=False,
                                            only_providers=frozenset({provider}))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return type(exc).__name__
     return None if getattr(response, "status", "") == "ok" else str(getattr(response, "error_code", None) or response.error)
 
@@ -235,8 +229,6 @@ def run(models: list[tuple[str, str]], mock: bool, benchmark: Optional[Path], co
             result = understand.extract(library, router, sid, force=True, **pin)
             spent = list(result.get("calls") or [])
             attempts = 1
-            # A rate limit or timeout fails a part; wait out the route's cooldown and rerun. The rerun
-            # reuses every stored answer and sends only the missing parts (the re-runnable pipeline).
             while (result.get("partial") or not result.get("consolidated")) and attempts < rounds:
                 time.sleep(30 * attempts)
                 result = understand.extract(library, router, sid, **pin)
@@ -279,7 +271,6 @@ def spawn(argv: list[str], env_file: Optional[Path], provider_timeout: Optional[
     root = Path(tempfile.mkdtemp(prefix="sai-lib003-root-"))
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     if provider_timeout:
-        # Only the temporary copy changes: the repository config keeps its timeouts.
         path = root / "config" / "models.yaml"
         cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
         for name in ("groq", "qwen"):
@@ -322,7 +313,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return spawn(argv, args.env_file, args.provider_timeout)
     models = [tuple(m.split(":", 1)) for m in args.models.split(",") if ":" in m]
     only = {d for d in args.only.split(",") if d} or None
-    result = run(models, args.mock, args.benchmark, args.corpus, only, max(args.rounds, 1))  # type: ignore[arg-type]
+    result = run(models, args.mock, args.benchmark, args.corpus, only, max(args.rounds, 1))
     for row in result["runs"]:
         if "docs" in row:
             row["totals"] = totals(row)

@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The + control on the star map enters the same concept node a click opens.
- */
+/** @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { WeeklyReview } from '../../../lib/runtimeApi'

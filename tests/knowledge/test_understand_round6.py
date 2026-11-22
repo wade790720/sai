@@ -82,7 +82,6 @@ def test_same_name_definitions_with_different_counts_stay_apart_and_become_claim
     assert len([c for c in result["concepts"] if c["name"] == "簽核流程"]) >= 2
     texts = {c["text"] for c in result["claims"]}
     assert {"需要三位主管簽核。", "需要兩位主管簽核。"} <= texts
-    # Their quotes do not hold 三位 or 兩位, so both stay visible, labelled INSUFFICIENT, never SUPPORTED.
     assert all(c["label"] == understand.INSUFFICIENT for c in result["claims"] if c["text"] in texts and "位" in c["text"])
 
 

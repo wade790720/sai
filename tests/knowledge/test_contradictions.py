@@ -52,8 +52,8 @@ def test_the_local_pass_records_each_side_as_the_others_counter_evidence(tmp_pat
         counter = claim.counter[0]
         assert (counter.ref.source_id, counter.ref.origin, counter.counted) == (other, "contradiction", "counter")
         assert counter.quote_check["basis"] == "quote_in_source" and counter.support_label == "CONTRADICTED"
-        assert claim.support_count == 0 and claim.quote_only_count == 1  # a counter never becomes support
-    assert all(c.counter == [] for c in store.list() if c.id not in (x.id, y.id))  # same unit, another subject
+        assert claim.support_count == 0 and claim.quote_only_count == 1
+    assert all(c.counter == [] for c in store.list() if c.id not in (x.id, y.id))
     lines = store.file.read_text(encoding="utf-8").splitlines()
     assert contradictions.record_local(library)["written"] == 0
     assert store.file.read_text(encoding="utf-8").splitlines() == lines
@@ -119,7 +119,7 @@ def test_the_local_pass_reads_once_and_writes_one_op_for_every_hit(tmp_path, mon
     real = ClaimStore._load
     monkeypatch.setattr(ClaimStore, "_load", lambda self: loads.append(1) or real(self))
     assert contradictions.record_local(library)["written"] == 6
-    assert len(loads) == 2  # one list, one batch write: not one reload per hit
+    assert len(loads) == 2
     assert len(store.file.read_text(encoding="utf-8").splitlines()) == before + 1
     monkeypatch.setattr(ClaimStore, "_load", real)
 
@@ -152,7 +152,7 @@ def test_a_new_counter_disputes_a_confirmed_claim_and_the_owner_decides(tmp_path
     contradictions.record_local(library)
     disputed = store.list(review="disputed")
     assert [c.id for c in disputed] == [x.id]
-    after = store.act(x.id, "confirm", disputed[0].version)  # the Owner read both sides: the claim holds
+    after = store.act(x.id, "confirm", disputed[0].version)
     assert after.review == "none" and after.counter_count == 1
     assert [v.event for v in store.get(x.id)[1]] == ["proposed", "confirmed", "reviewed"]
 
@@ -166,7 +166,7 @@ def test_essence_runs_the_local_pass_after_it_writes_claims(tmp_path):
     ], "stances": []}, ensure_ascii=False)
     router = FakeRouter(reply)
     assert essence.respond(_core(library, router), {"region_id": library.page(ids[0])["primary_region"]["id"], "language": "zh-TW"})["ok"]
-    assert len(router.requests) == 1  # the essence call only; the contradiction pass calls no model
+    assert len(router.requests) == 1
     assert sorted(c.counter_count for c in ClaimStore.for_library(library).list()) == [1, 1]
 
 
@@ -176,7 +176,7 @@ def _open_pair(tmp_path):
     store = ClaimStore.for_library(library)
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
-    assert contradictions.record_local(library)["written"] == 0  # local checks leave this pair open
+    assert contradictions.record_local(library)["written"] == 0
     return library, store, x.region_ids[0]
 
 

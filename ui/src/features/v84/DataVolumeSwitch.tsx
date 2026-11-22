@@ -22,7 +22,6 @@ export function DataVolumeSwitch() {
     fetch(`/__sai/volume/${id}`, { method: 'POST' })
       .then((r) => r.json())
       .then((body: { ok?: boolean; runtime?: { detail?: string } }) => {
-        // Every screen loads its data once at page start, so a full reload makes them all read the new volume.
         if (body.ok) location.reload()
         else { setBusy(false); setError(body.runtime?.detail ?? '切換失敗') }
       })

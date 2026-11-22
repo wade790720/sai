@@ -1,10 +1,4 @@
-"""MVP-001: Persistent Runtime History & Minimal Memory Foundation.
-
-Restart is simulated the same way test_jsonl_persist_optional (RUNTIME-003)
-already does: construct a fresh store/publisher/core pointed at the same
-tmp_path. That is a faithful "process restart" test for a JSONL-backed
-store. The object graph is dropped and rebuilt purely from disk.
-"""
+"""MVP-001: Persistent Runtime History & Minimal Memory Foundation."""
 
 from __future__ import annotations
 
@@ -25,7 +19,6 @@ def _core_with_persist(tmp_path: Path) -> SaiCore:
     return SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True)
 
 
-# 1. RuntimeEvent persists.
 def test_runtime_event_persists(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     resp = core.handle(SaiRequest(input="hello"))
@@ -35,18 +28,15 @@ def test_runtime_event_persists(tmp_path: Path):
     assert resp.run_id in text
 
 
-# 2. Restart/load restores event.
 def test_restart_restores_events(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     core.handle(SaiRequest(input="before restart"))
 
-    # --- simulate process restart: fresh object graph, same disk dir ---
     reloaded_store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     assert reloaded_store.recent(50)
     assert reloaded_store.stats()["loaded_events"] > 0
 
 
-# 3. Multiple events restore in sequence order.
 def test_restart_preserves_sequence_order(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     resp = core.handle(SaiRequest(input="ordering check"))
@@ -58,7 +48,6 @@ def test_restart_preserves_sequence_order(tmp_path: Path):
     assert seqs == list(range(1, len(seqs) + 1))
 
 
-# 4. get_events_for_run works after reload.
 def test_get_events_for_run_after_reload(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     resp = core.handle(SaiRequest(input="reload lookup"))
@@ -72,7 +61,6 @@ def test_get_events_for_run_after_reload(tmp_path: Path):
     assert events[0].event_type == RuntimeEventType.CORE_REQUEST_RECEIVED.value
 
 
-# 5. run summary works after reload.
 def test_run_summary_after_reload(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     resp = core.handle(SaiRequest(input="summary after reload"))
@@ -85,13 +73,11 @@ def test_run_summary_after_reload(tmp_path: Path):
     assert summary["event_count"] > 0
     assert summary["started_at"] is not None
     assert summary["completed_at"] is not None
-    # mock/dev-fallback runs are genuinely degraded, must not be reported "ok"
     assert summary["final_status"] == "degraded"
     assert summary["degraded"] is True
     assert summary["request_id"] == resp.run.request_id
 
 
-# 6. multiple runs remain separated.
 def test_multiple_runs_remain_separated_after_reload(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     r1 = core.handle(SaiRequest(input="run one"))
@@ -107,35 +93,32 @@ def test_multiple_runs_remain_separated_after_reload(tmp_path: Path):
     assert {e.sequence for e in e2} == set(range(1, len(e2) + 1))
 
 
-# 7. malformed JSONL line does not crash startup.
 def test_malformed_line_does_not_crash_startup(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     core.handle(SaiRequest(input="good line"))
     jsonl_file = next(tmp_path.glob("*.jsonl"))
     with jsonl_file.open("a", encoding="utf-8") as f:
         f.write("{not valid json at all\n")
-        f.write("\n")  # blank line must also be tolerated
+        f.write("\n")
 
-    reloaded_store = RuntimeEventStore(persist=True, persist_dir=tmp_path)  # must not raise
+    reloaded_store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     assert reloaded_store.stats()["loaded_events"] > 0
 
 
-# 8. corrupt event is skipped/reported safely.
 def test_corrupt_line_is_skipped_and_reported(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     core.handle(SaiRequest(input="good line"))
     jsonl_file = next(tmp_path.glob("*.jsonl"))
     with jsonl_file.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"not_a_runtime_event": True}) + "\n")  # valid JSON, missing required fields
-        f.write("{broken\n")  # invalid JSON
+        f.write(json.dumps({"not_a_runtime_event": True}) + "\n")
+        f.write("{broken\n")
 
     reloaded_store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     stats = reloaded_store.stats()
     assert stats["skipped_lines"] >= 2
-    assert stats["loaded_events"] > 0  # the good lines still loaded
+    assert stats["loaded_events"] > 0
 
 
-# 9. secret-like metadata remains scrubbed (through persist + reload).
 def test_secret_like_metadata_scrubbed_after_reload(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     resp = core.handle(SaiRequest(input="secret sk-ant-abcdefghijklmnop"))
@@ -149,7 +132,6 @@ def test_secret_like_metadata_scrubbed_after_reload(tmp_path: Path):
     assert "sk-ant-abcdefghijklmnop" not in blob
 
 
-# 10. recent runs endpoint returns compact summaries.
 def test_list_runs_returns_compact_summaries(tmp_path: Path):
     core = _core_with_persist(tmp_path)
     r1 = core.handle(SaiRequest(input="first"))
@@ -159,15 +141,11 @@ def test_list_runs_returns_compact_summaries(tmp_path: Path):
     run_ids = {r["run_id"] for r in runs}
     assert {r1.run_id, r2.run_id}.issubset(run_ids)
     for r in runs:
-        assert "event_sequence" in r  # type names only
+        assert "event_sequence" in r
         assert "event_count" in r
-        assert "safe_metadata" not in json.dumps(r)  # no raw per-event payloads
+        assert "safe_metadata" not in json.dumps(r)
 
 
-# --- Memory Record contract -------------------------------------------------
-
-
-# 11 / 12 / 13. CASE / PATTERN / PROCEDURE persist and reload.
 def test_memory_records_persist_and_reload_all_kinds(tmp_path: Path):
     store = MemoryStore(persist=True, persist_dir=tmp_path)
     case = store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="A case", content="c"))
@@ -182,7 +160,6 @@ def test_memory_records_persist_and_reload_all_kinds(tmp_path: Path):
     assert reloaded.count() == 3
 
 
-# 14. memory filter by kind works.
 def test_memory_filter_by_kind(tmp_path: Path):
     store = MemoryStore(persist=True, persist_dir=tmp_path)
     store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="c1", content="x"))
@@ -202,12 +179,11 @@ def test_memory_malformed_line_is_skipped_safely(tmp_path: Path):
     store.append(MemoryRecord(kind=MemoryRecordKind.CASE.value, title="good", content="x"))
     (tmp_path / "records.jsonl").open("a", encoding="utf-8").write("{not json\n")
 
-    reloaded = MemoryStore(persist=True, persist_dir=tmp_path)  # must not raise
+    reloaded = MemoryStore(persist=True, persist_dir=tmp_path)
     assert reloaded.count() == 1
     assert reloaded.stats()["skipped_lines"] >= 1
 
 
-# 15. conversation session is NOT automatically persisted as MemoryRecord.
 def test_conversation_session_not_auto_persisted_as_memory(tmp_path: Path):
     memory_dir = tmp_path / "memory"
     memory_store = MemoryStore(persist=True, persist_dir=memory_dir)
@@ -216,15 +192,8 @@ def test_conversation_session_not_auto_persisted_as_memory(tmp_path: Path):
     core.handle(SaiRequest(input="hello"))
     core.handle(SaiRequest(input="how are you"))
 
-    assert core.session.turn_count() > 0  # conversation session did get turns
-    assert memory_store.count() == 0  # but nothing auto-flowed into MemoryRecord
-
-
-# 16. existing RUNTIME-002/003 tests remain passing, see full-suite run in the
-# completion report; this file does not re-import them to avoid coupling.
-
-
-# --- HTTP surface: GET /v1/runs ---------------------------------------------
+    assert core.session.turn_count() > 0
+    assert memory_store.count() == 0
 
 
 def test_http_runs_endpoint_compact(tmp_path: Path):

@@ -9,15 +9,12 @@ Personal Context items. Never chats, highlights, daily plans/reviews, outcomes, 
     python scripts/cleanup_test_data.py --apply --from-preview FILE --groups g13 --members id1,id2 --confirm CLEANUP
     python scripts/cleanup_test_data.py --restore SNAPSHOT_ID [--root PATH]
 
---preview is strictly read-only: it opens the store files for reading only and constructs
-no store (every store constructor creates its folder). --json-out may not point inside
-the data root.
+--preview only reads the store files. --json-out may not point inside the data root.
 
 --apply recomputes the groups, refuses when they differ from the preview, takes a
 PersonalWorldResetService snapshot, then appends one archive row per item through each
 store's own retire path. No row is deleted or rewritten. --members archives only the named
-ids; each must belong to one of the --groups in the preview. Stop the runtime first: a running
-runtime keeps rows in memory and a later write of its own can override the archive row.
+ids; each must belong to one of the --groups in the preview. Stop the runtime first.
 """
 
 from __future__ import annotations
@@ -35,16 +32,15 @@ from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sai.backup import runtime_listening  # noqa: E402
-from sai.jsonl_store import read_jsonl_safe  # noqa: E402
-from sai.paths import _canonical, _inside, get_sai_root, real_data_dirs  # noqa: E402
+from sai.backup import runtime_listening
+from sai.jsonl_store import read_jsonl_safe
+from sai.paths import _canonical, _inside, get_sai_root, real_data_dirs
 
 CONFIRM = "CLEANUP"
 ACTOR = "cleanup_test_data"
 TICKET = "TEST-DATA-CLEANUP-001"
-SANDBOX_WORKSPACE = "workspace.sandbox"  # sai.sandbox.WORKSPACE_ID, not imported: keeps preview imports small
+SANDBOX_WORKSPACE = "workspace.sandbox"
 
-#: store key -> file under <root>/data
 FILES = {
     "knowledge_candidates": "cognition/candidates.jsonl",
     "domain_candidates": "world/domain_candidates.jsonl",
@@ -54,7 +50,6 @@ FILES = {
 }
 
 DEMO_TEXT = ("【示範】", "（示範）", "[Demo]")
-# shortcut: a fixed word list, so "contest" or "testimony" never match; extend when the real preview misses wording
 TEST_WORDS = re.compile(r"\b(test|tests|testing|smoke|dummy|fixture|lorem ipsum|e2e)\b|測試|示範|樣本資料", re.I)
 _CONVERSATION_RUN = re.compile(r"^run_[0-9a-f]{12}$")
 
@@ -66,23 +61,17 @@ REASONS = {
     "source_run": "same store, source and creation day",
 }
 _PRIORITY = list(REASONS)
-#: Only demo groups are proposed for selection; every other group waits for the Owner's choice.
 DEFAULT_SELECTED = {"adr069_demo"}
 NOTE_WORDING = "含測試字樣，可能是誤判；請先看樣本"
 NOTE_DOMAIN = "套用後此領域不會再自動形成，需手動建立"
 RUNTIME_PORT = 8787
 
 
-# -- reading (read-only) ----------------------------------------------------
-
-
 def _d(value: Any) -> dict[str, Any]:
-    """Old or odd rows hold other shapes (a provenance string, say): treat them as empty."""
     return value if isinstance(value, dict) else {}
 
 
 def _latest_rows(path: Path) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    """(earliest row, latest row) per id, in first-seen order. read_jsonl_safe only reads."""
     rows, _ = read_jsonl_safe(path)
     first: dict[str, dict[str, Any]] = {}
     last: dict[str, dict[str, Any]] = {}
@@ -119,11 +108,9 @@ def _title(store: str, row: dict[str, Any]) -> str:
 
 
 def _source(store: str, row: dict[str, Any]) -> str:
-    """A short source name: where the item came from."""
     if store == "knowledge_candidates":
         origin = str(_d(row.get("provenance")).get("origin") or "unknown")
         run = str(row.get("run_id") or "")
-        # a conversation run is one turn; an ingestion run names a whole source batch
         return origin if not run or _CONVERSATION_RUN.match(run) else f"{origin}:{run}"
     if store == "personal_context":
         return str(row.get("provenance") or "unknown")
@@ -155,9 +142,6 @@ def _is_demo(store: str, row: dict[str, Any], demo_ids: set[str]) -> bool:
 
 
 def _ingest_run(store: str, row: dict[str, Any]) -> Optional[str]:
-    """The ingestion run an item came from, when the row names exactly one. Signals and
-    domain candidates from source growth carry no run id (only a provider key that several
-    ingests of one source share), so they are never linked to a batch."""
     if store == "knowledge_candidates":
         run = str(row.get("run_id") or _d(row.get("provenance")).get("run_id") or "")
         return run if run.startswith("ingest-") else None
@@ -183,7 +167,7 @@ def build_preview(root: Path, before: Optional[str]) -> dict[str, Any]:
                           "source": _source(store, last), "row": last})
 
     demo_ids: set[str] = set()
-    for it in items:  # placements inherit demo from their endpoints, so mark the others first
+    for it in items:
         if it["store"] != "domain_placements" and _is_demo(it["store"], it["row"], set()):
             demo_ids.add(it["id"])
 
@@ -231,7 +215,6 @@ def build_preview(root: Path, before: Optional[str]) -> dict[str, Any]:
         "ticket": TICKET, "mode": "preview", "root": str(root), "before": before,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "grouping_fingerprint": fingerprint, "groups": out_groups,
-        # without --before nothing is guessed: the Owner reads these dates and picks the cutoff
         "earliest_by_source": dict(sorted(earliest.items())) if not before else {},
     }
 
@@ -254,9 +237,6 @@ def render_table(preview: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-# -- guards -----------------------------------------------------------------
-
-
 class Refused(SystemExit):
     def __init__(self, message: str) -> None:
         super().__init__(f"REFUSED: {message}")
@@ -274,17 +254,12 @@ def guard_runtime_stopped(port: int = RUNTIME_PORT) -> None:
 
 
 def guard_write_root(root: Path, allow_real_root: bool) -> None:
-    """--apply / --restore only. SAI_REQUIRE_ISOLATED_ROOT=1 refuses the real root even
-    with --allow-real-root; otherwise the real root needs that flag."""
     if not _is_real_root(root):
         return
     if os.environ.get("SAI_REQUIRE_ISOLATED_ROOT") == "1":
         raise Refused("SAI_REQUIRE_ISOLATED_ROOT=1 and the root is the person's real Sai data")
     if not allow_real_root:
         raise Refused("the root is the person's real Sai data; pass --allow-real-root to write there")
-
-
-# -- apply / restore ----------------------------------------------------------
 
 
 def _service(root: Path):
@@ -306,13 +281,11 @@ def _service(root: Path):
     service = PersonalWorldResetService(
         workspace_id=DEFAULT_WORKSPACE_ID, **stores, snapshot_dir=data / "world_snapshots",
         extra_files={"knowledge_candidates": data / FILES["knowledge_candidates"]},
-        # The runtime's reset snapshots include the note; without it, --restore would refuse them.
         about_you=AboutYouRepository(persist_dir=data / "context"))
     return service, stores
 
 
 def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: str, note: str) -> str:
-    """One archive row through the store's own retire path. Returns what happened."""
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     marker = {"status": "archived", "by": ACTOR, "ticket": TICKET, "note": note, "at": now}
     if store_key == "knowledge_candidates":
@@ -322,7 +295,7 @@ def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: st
         if cand is None:
             return "missing"
         if cand.status == "CONFIRMED":
-            return "skipped_confirmed"  # CONFIRMED is terminal (ALLOWED_TRANSITIONS); the Owner decides
+            return "skipped_confirmed"
         reject_candidate(knowledge, item_id, rejected_by=ACTOR, reason=f"{TICKET} {note}")
         return "archived"
     store = stores[store_key]
@@ -332,7 +305,7 @@ def _archive(store_key: str, stores: dict[str, Any], knowledge: Any, item_id: st
         store.reject(item_id, reason=f"{TICKET} {note}")
     elif store_key == "domain_placements":
         store.detach(item_id, by=ACTOR, reason=f"{TICKET} {note}")
-    else:  # personal_context (status=archived, lifecycle kept) and signals (no lifecycle): the store's append path
+    else:
         old = store.get(item_id)
         changes: dict[str, Any] = {"updated_at": now, "metadata": {**old.metadata, "cleanup": marker}}
         if store_key == "personal_context":
@@ -375,7 +348,7 @@ def apply(root: Path, preview_path: Path, group_ids: list[str], confirm: str, al
     from sai.cognition.candidates import KnowledgeCandidateStore
 
     service, stores = _service(root)
-    manifest = service.snapshot(actor=ACTOR, action="pre_cleanup")  # before any write, or nothing is written
+    manifest = service.snapshot(actor=ACTOR, action="pre_cleanup")
     knowledge = KnowledgeCandidateStore(persist_dir=root / "data" / "cognition")
     results: dict[str, dict[str, int]] = {}
     archived_ids: list[str] = []
@@ -405,9 +378,6 @@ def restore(root: Path, snapshot_id: str, allow_real_root: bool, *, port: int = 
     return {"ticket": TICKET, "mode": "restore", "root": str(root), **result.to_dict()}
 
 
-# -- CLI ----------------------------------------------------------------------
-
-
 def _date(text: str) -> str:
     return date.fromisoformat(text).isoformat()
 
@@ -430,7 +400,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     help="apply/restore: port of the Sai that owns this data; they stop while it listens")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")  # a cp950 console must not crash on a title
+        sys.stdout.reconfigure(errors="replace")  # piped stdout uses the locale encoding (cp950), which cannot encode every title
     root = Path(args.root).expanduser().resolve() if args.root else get_sai_root()
 
     if args.preview:

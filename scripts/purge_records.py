@@ -6,12 +6,10 @@ and Pattern candidates derived from them, and throwaway conversations. The
 canonical stores are append-only with no delete path, so this is the one tool
 that removes anything.
 
-It takes an explicit list of ids and removes exactly those. There is no
-pattern matching, no date range, no "looks like a test" heuristic: a heuristic
-that is 99% right still eventually deletes something irreplaceable, and the
-whole point of the exercise is that Sai's memory is trustworthy. If an id is
-not in the list it is not touched, and an id in the list that does not exist
-is reported rather than ignored.
+It takes an explicit list of ids and removes exactly those, with no pattern
+matching, no date range and no "looks like a test" heuristic. An id not in
+the list is not touched, and an id in the list that does not exist is
+reported.
 
 Each file is copied to <name>.purge-backup before it is rewritten, and the
 rewrite goes through a .tmp + rename so an interruption cannot leave a
@@ -43,10 +41,9 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sai.backup import require_runtime_stopped  # noqa: E402
-from sai.paths import get_sai_root  # noqa: E402
+from sai.backup import require_runtime_stopped
+from sai.paths import get_sai_root
 
-# store key -> (relative path, how to read the id this plan refers to)
 TARGETS: dict[str, tuple[str, Callable[[dict[str, Any]], str | None]]] = {
     "outcomes": ("data/outcomes/outcomes.jsonl", lambda r: r.get("id")),
     "memory": ("data/memory/records/records.jsonl", lambda r: r.get("id")),
@@ -55,13 +52,11 @@ TARGETS: dict[str, tuple[str, Callable[[dict[str, Any]], str | None]]] = {
     "message_annotations": ("data/conversations/message_annotations.jsonl",
                             lambda r: (r.get("message_id"), r.get("workspace_id"))),
 }
-#: Derived from the plan, never named in it.
 DERIVED = frozenset({"messages", "message_annotations"})
 
 
 def read_rows(path: Path) -> list[tuple[str, dict[str, Any] | None]]:
-    """Every line with its parse, so an unparsable line is preserved verbatim
-    rather than silently dropped by a cleanup tool."""
+    """Every non-blank line, raw, with its parse or None when it does not parse."""
     out: list[tuple[str, dict[str, Any] | None]] = []
     if not path.exists():
         return out
@@ -71,16 +66,14 @@ def read_rows(path: Path) -> list[tuple[str, dict[str, Any] | None]]:
             continue
         try:
             out.append((stripped, json.loads(stripped)))
-        except Exception:  # noqa: BLE001
+        except Exception:
             out.append((stripped, None))
     return out
 
 
 def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
-    # Messages follow their thread: the plan never names them directly.
     plan = dict(plan)
     plan["messages"] = list(plan.get("threads") or [])
-    # Annotations follow their messages; read before the messages file is rewritten.
     threads = set(plan["messages"])
     plan["message_annotations"] = [
         (obj.get("id"), obj.get("workspace_id"))
@@ -97,7 +90,7 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
         path = root / rel
         rows = read_rows(path)
         if not rows:
-            if key != "message_annotations":  # most messages never get one
+            if key != "message_annotations":
                 problems.append(f"{key}: {rel} is missing or empty")
             continue
 

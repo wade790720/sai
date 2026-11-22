@@ -35,9 +35,8 @@ WS = "workspace.local-default"
 QUESTION = "幫我研究 日本腦炎 JEV Culex 傳播"
 GRANT = {"granted": True, "provider": "brave", "egress_host": "api.search.brave.com", "max_searches": 5}
 CFG = S.config_for("brave", enabled=True)
-#: one sentinel per private store; none may reach a planner or Brave
 SENTINELS = {
-    "personal_context": "Zqpersonal 高雄馬拉松",  # Chinese only: "Kaohsiung" would be a translation
+    "personal_context": "Zqpersonal 高雄馬拉松",
     "memory": "Zqmemory Heronfield",
     "knowledge": "Zqknowledge Nightjar",
     "history": "Zqhistory Tainan",
@@ -49,9 +48,7 @@ ALL_PRIVATE_WORDS = ["Zqpersonal", "Kaohsiung", "高雄", "Zqmemory", "Heronfiel
 
 
 class RecordingProvider(ModelProvider):
-    """Records every ModelRequest the router hands to a provider; answers by stage."""
-
-    name = "anthropic"  # stands in the real planning route's slot
+    name = "anthropic"
     model = "rec-1"
     base_url = "https://rec.invalid/v1"
 
@@ -64,7 +61,7 @@ class RecordingProvider(ModelProvider):
     def configured(self) -> bool:
         return True
 
-    def generate(self, prompt: str, **kw: Any) -> ModelResponse:  # pragma: no cover - router uses generate_request
+    def generate(self, prompt: str, **kw: Any) -> ModelResponse:
         return self.generate_request(ModelRequest(prompt=prompt, system=kw.get("system")))
 
     def generate_request(self, request: ModelRequest, **kw: Any) -> ModelResponse:
@@ -90,8 +87,6 @@ class RecordingProvider(ModelProvider):
 
 
 class Sentinel:
-    """The transport under BraveSearchAdapter: records the exact outbound request."""
-
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
 
@@ -128,7 +123,6 @@ def _world(tmp_path: Path, monkeypatch, queries: list[dict], verdicts: Any = Non
     core.memory.append(MemoryRecord(kind="CASE", title="Clinic", content=SENTINELS["memory"], workspace_id=WS))
     core.research.store.save({"research_run_id": "rr_0000000000aa", "workspace_id": WS, "state": "COMPLETED",
                               "request": SENTINELS["history"], "sources": []})
-    # an earlier ordinary turn in the same thread
     _, thread = core.chat(SaiRequest(input=f"note {SENTINELS['conversation']}", metadata={"provider": "anthropic"}),
                           client_turn_id="k-priv-prior", async_cognition=True)
     return core, rec, wire, thread
@@ -147,9 +141,6 @@ def _research(core, thread, *, attachment: bool = False, key: str = "k-priv-0001
 def _blob(req: ModelRequest) -> str:
     return json.dumps({"prompt": req.prompt, "system": req.system, "metadata": req.metadata,
                        "images": len(req.images)}, ensure_ascii=False, default=str)
-
-
-# ------------------------------------------------------------------ 1. planner input
 
 
 def test_planner_receives_only_the_authorized_question(tmp_path: Path, monkeypatch) -> None:
@@ -175,22 +166,17 @@ def test_grounding_check_sees_only_the_question_and_the_queries(tmp_path: Path, 
     assert wire.queries() == ["Japanese encephalitis transmission"]
 
 
-# ------------------------------------------------------------------ 2. private stores never reach the payload
-
-
 def test_private_terms_from_every_store_never_leave(tmp_path: Path, monkeypatch) -> None:
-    # every private store, each under a different claimed origin (the planner may propose ≤10)
     forged = [{"query": f"JEV {w}", "origin": o} for w, o in (
         ("Kaohsiung", "USER_ORIGIN"), ("Heronfield", "NORMALIZED"), ("Nightjar", "RESEARCH_DERIVED"),
         ("Tainan", "USER_ORIGIN"), ("Zorblatt", "NORMALIZED"))]
     forged += [{"query": "日本腦炎 高雄馬拉松", "origin": "USER_ORIGIN"}, {"query": "JEV 夜鷹計畫", "origin": "NORMALIZED"},
                {"query": "Culex vector", "origin": "RESEARCH_DERIVED"}]
-    # "JEV Kaohsiung" is not a private-store term (the store has 高雄, not the
-    # translation). It used to die as FORGED_ORIGIN. It now reaches grounding,
-    # which still rejects it, so it never leaves (RESEARCH-ORIGIN-FALLBACK-001).
+    # "JEV Kaohsiung" holds no private-store term (the store has 高雄, not the
+    # translation), so it reaches grounding, which rejects it (RESEARCH-ORIGIN-FALLBACK-001).
     core, rec, wire, thread = _world(tmp_path, monkeypatch, forged, verdicts=["REJECT", "ALLOW"])
     _research(core, thread, attachment=True)
-    assert wire.queries() == ["Culex vector"]  # the only query with nothing private in it
+    assert wire.queries() == ["Culex vector"]
     for word in ALL_PRIVATE_WORDS + ["test-brave-key"]:
         assert word not in wire.wire(), word
         stages = rec.stage("plan") if word == "Kaohsiung" else rec.stage("query_check") + rec.stage("plan")
@@ -215,9 +201,6 @@ def test_the_final_payload_is_exactly_the_gateway_output(tmp_path: Path, monkeyp
     assert "test-brave-key" not in json.dumps(run)
 
 
-# ------------------------------------------------------------------ 3. forged labels, translated private terms
-
-
 @pytest.mark.parametrize("origin", [None, "", "user_origin", " USER_ORIGIN", "USER_ORIGIN ", "VERIFIED",
                                     "CONFIRMED", ["USER_ORIGIN"], {"origin": "USER_ORIGIN"}, 1, True])
 def test_forged_or_malformed_origin_labels_are_refused(origin) -> None:
@@ -231,7 +214,6 @@ def test_user_origin_must_actually_be_the_persons_words() -> None:
 
 
 def test_translated_private_term_is_refused_by_the_grounding_check(tmp_path: Path, monkeypatch) -> None:
-    # the private store holds only 高雄馬拉松; the planner "translates" it. Lexical checks cannot see that
     queries = [{"query": "Kaohsiung marathon", "origin": "NORMALIZED"},
                {"query": "Japanese encephalitis transmission", "origin": "NORMALIZED"}]
     core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["REJECT", "ALLOW"])
@@ -250,7 +232,6 @@ def test_grounding_check_fails_closed(tmp_path: Path, monkeypatch, verdicts) -> 
     v = json.dumps(verdicts) if isinstance(verdicts, dict) else verdicts
     core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=v)
     _research(core, thread)
-    # nothing unverifiable leaves; the person's own verified words still may
     assert wire.queries() == ["JEV Culex"]
 
 

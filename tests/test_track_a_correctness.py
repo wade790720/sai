@@ -1,7 +1,6 @@
 """Track A: Correctness Foundation regression tests.
 
-One file, one test (or two) per item A1–A10 and B1–B2. Isolated temp stores,
-FakeRouter, no real data touched, no paid call (tests/conftest.py sandbox).
+One or two tests per item A1 to A10 and B1 to B2.
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
 from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
 from tests.test_runtime_durability_001 import core_at, counts, http
-from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # noqa: F401. Fixtures
+from tests.test_world_001e1 import _seed_world_data, service as reset_service, stores  # pytest fixtures, resolved by name
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
@@ -61,22 +60,19 @@ def _concept(title: str, *, run_id: Optional[str] = RUN) -> KnowledgeCandidate:
     )
 
 
-# =====================================================================
 # A1. candidate store: idempotent per (owner, run_id, kind, title); locked write
-# =====================================================================
 
 
 def test_a1_same_run_candidate_is_returned_not_duplicated(tmp_path: Path) -> None:
     store = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path)
     first = store.append(_concept("Cash Flow"))
-    again = store.append(_concept("cash flow"))  # same claim key, new id
+    again = store.append(_concept("cash flow"))
     assert again.id == first.id
     # Owner 2026-10-27: the same wording on another run reinforces this candidate.
     assert store.append(_concept("Cash Flow", run_id="run_ba9876543210")).id == first.id
     assert store.append(_concept("Cash Flow", run_id=None)).id == first.id
     rows, _ = read_jsonl_safe(tmp_path / "candidates.jsonl")
     assert len(rows) == 3
-    # a status re-append of the SAME id is a new row, not a dedupe hit
     moved = store.set_status(first.id, OBSERVED_STATUS)
     assert moved.id == first.id and moved.status == OBSERVED_STATUS
     assert len(read_jsonl_safe(tmp_path / "candidates.jsonl")[0]) == 4
@@ -120,16 +116,13 @@ def test_a1_same_wording_about_two_targets_is_two_items(tmp_path: Path) -> None:
     assert len(read_jsonl_safe(tmp_path / "candidates.jsonl")[0]) == 4
 
 
-# =====================================================================
 # A2. lost growth checkpoint: placements come from the durable GrowthEvent
-# =====================================================================
 
 
 def test_a2_formation_falls_back_to_growth_event_candidate_ids(tmp_path: Path) -> None:
     core, _g, _w = build_core(tmp_path)
     response, thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
-    # growth already happened for this run (e.g. a crash after the write, before the checkpoint)
     first = core.growth.from_conversation(thread_id=thread["id"], run_id=response.run_id,
                                           user_text=TURN_TEXT, assistant_text=response.text)
     assert first.created
@@ -138,15 +131,13 @@ def test_a2_formation_falls_back_to_growth_event_candidate_ids(tmp_path: Path) -
 
     assert processed.status == JOB_SUCCEEDED
     assert processed.phases[PHASE_GROWTH]["summary"]["already_grown"] is True
-    assert processed.phases[PHASE_GROWTH]["summary"]["created_ids"] == []  # the lost checkpoint
+    assert processed.phases[PHASE_GROWTH]["summary"]["created_ids"] == []
     placements = core.domain_placements.list_all(workspace_id=WORKSPACE)
     assert len(placements) >= 1 and placements[0].knowledge_ref == first.created[0].id
     assert len(processed.phases[PHASE_DOMAIN_FORMATION]["summary"]["placements"]) == len(placements)
 
 
-# =====================================================================
 # A3. partial growth is recorded as partial; the retry completes, no duplicates
-# =====================================================================
 
 
 def test_a3_partial_growth_is_marked_and_retry_completes_without_duplicates(tmp_path: Path) -> None:
@@ -160,25 +151,23 @@ def test_a3_partial_growth_is_marked_and_retry_completes_without_duplicates(tmp_
             raise _persistence_error()
         return real_append(candidate)
 
-    svc.candidates.append = flaky  # type: ignore[method-assign]
+    svc.candidates.append = flaky
     first = svc.from_conversation(thread_id="thr_1", run_id=RUN, user_text="a", assistant_text="b")
     assert first.ok is False and first.event is not None
     assert first.event.metadata.get("partial") is True and first.event.metadata.get("error")
     assert len(svc.candidates.list(owner=OWNER, kind=CandidateKind.CONCEPT)) == 1
 
-    svc.candidates.append = real_append  # type: ignore[method-assign]
+    svc.candidates.append = real_append
     retry = svc.from_conversation(thread_id="thr_1", run_id=RUN, user_text="a", assistant_text="b")
     assert retry.ok is True and retry.ran is True and retry.already_grown is False
     titles = sorted(c.title for c in svc.candidates.list(owner=OWNER, kind=CandidateKind.CONCEPT))
     assert titles == ["Alpha Idea", "Beta Idea"]
-    assert svc.growth.for_run(OWNER, RUN).metadata.get("partial") is None  # the newest event is complete
+    assert svc.growth.for_run(OWNER, RUN).metadata.get("partial") is None
     third = svc.from_conversation(thread_id="thr_1", run_id=RUN, user_text="a", assistant_text="b")
     assert third.already_grown is True
 
 
-# =====================================================================
 # A4. a formation exception fails the phase; the retry re-runs it
-# =====================================================================
 
 
 def test_a4_formation_exception_fails_the_phase_and_retry_reforms(tmp_path: Path) -> None:
@@ -186,7 +175,7 @@ def test_a4_formation_exception_fails_the_phase_and_retry_reforms(tmp_path: Path
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
     real = core.domain_candidates.form_or_reinforce
-    core.domain_candidates.form_or_reinforce = lambda **kw: (_ for _ in ()).throw(RuntimeError("boom"))  # type: ignore[method-assign]
+    core.domain_candidates.form_or_reinforce = lambda **kw: (_ for _ in ()).throw(RuntimeError("boom"))
 
     failed = CognitionWorker(core=core).process_job(job)
 
@@ -194,16 +183,14 @@ def test_a4_formation_exception_fails_the_phase_and_retry_reforms(tmp_path: Path
     assert failed.status == JOB_PENDING and "boom" in failed.error_message
     assert core.domain_candidates.list_active(workspace_id=WORKSPACE) == []
 
-    core.domain_candidates.form_or_reinforce = real  # type: ignore[method-assign]
+    core.domain_candidates.form_or_reinforce = real
     core.cognition_jobs.requeue_pending(job.id)
     retried = CognitionWorker(core=core).process_job(core.cognition_jobs.get(job.id))
     assert retried.status == JOB_SUCCEEDED
     assert [d.label for d in core.domain_candidates.list_active(workspace_id=WORKSPACE)] == ["Testing"]
 
 
-# =====================================================================
 # A5. domain stores: one lock across find+merge+append; duplicate observation = no-op
-# =====================================================================
 
 
 def test_a5_concurrent_form_or_reinforce_same_label_forms_once(tmp_path: Path) -> None:
@@ -242,7 +229,6 @@ def test_a5_duplicate_observation_ref_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_a5_same_observation_ref_with_new_support_is_recorded(tmp_path: Path) -> None:
-    # the live path reuses `signal:<id>` as the ref across turns while adding a new knowledge_ref
     domains = DomainCandidateStore(persist=True, persist_dir=tmp_path)
     kind = SupportKind.INFERRED_CONVERSATION_SIGNAL
     first = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design",
@@ -250,7 +236,7 @@ def test_a5_same_observation_ref_with_new_support_is_recorded(tmp_path: Path) ->
     second = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=DomainObservation(
         support_kind=kind, observation_ref="signal:s1", knowledge_ref="cand_1"))
     assert second.id == first.id and second.supporting_knowledge_refs == ["cand_1"]
-    assert second.observation_count == 1 and second.origin_mix[kind.value] == 2  # one genuinely new support
+    assert second.observation_count == 1 and second.origin_mix[kind.value] == 2
     third = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=DomainObservation(
         support_kind=kind, observation_ref="signal:s1", knowledge_ref="cand_1"))
     assert third is second and third.origin_mix[kind.value] == 2
@@ -291,9 +277,7 @@ def test_a5_personal_context_reinforce_merges_source_run_ids(tmp_path: Path) -> 
     assert read_jsonl_safe(pc.file_path())[1]["skipped_lines"] == 0
 
 
-# =====================================================================
 # A6. safe readers: a torn tail line is skipped, counted, never fatal
-# =====================================================================
 
 
 def test_a6_search_budget_loads_past_torn_tail(tmp_path: Path) -> None:
@@ -311,21 +295,19 @@ def test_a6_attachment_registry_loads_past_torn_multibyte_tail(tmp_path: Path) -
     reg.parent.mkdir(parents=True)
     row = {"attachment_id": "att_1", "workspace_id": WORKSPACE, "sha256": "a" * 64, "size": 3, "kind": "file",
            "mime": "text/plain", "original_filename": "a.txt", "display_name": "a.txt", "uploaded_at": "x"}
-    torn = b'{"attachment_id": "att_2", "display_name": "\xe4\xb8'  # crash mid-append inside a multibyte char
+    torn = b'{"attachment_id": "att_2", "display_name": "\xe4\xb8'
     reg.write_bytes((json.dumps(row) + "\n").encode("utf-8") + torn)
     with pytest.raises(UnicodeDecodeError):
-        reg.read_text(encoding="utf-8")  # the shape that used to raise out of _load
+        reg.read_text(encoding="utf-8")
     store = AttachmentStore(root=tmp_path)
     assert list(store.records) == ["att_1"] and store.load_stats["skipped_lines"] == 1
 
 
-# =====================================================================
 # A7. .env.local upsert is atomic
-# =====================================================================
 
 
 def test_a7_upsert_env_local_is_atomic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root = tmp_path / "env"  # tmp_path itself also holds the sandbox's sai-root
+    root = tmp_path / "env"
     root.mkdir()
     monkeypatch.setattr(secrets, "_project_root", lambda: root)
     monkeypatch.setitem(os.environ, "TRACK_A_TEST_KEY", "")
@@ -341,12 +323,10 @@ def test_a7_upsert_env_local_is_atomic(tmp_path: Path, monkeypatch: pytest.Monke
     text = path.read_text(encoding="utf-8")
     assert "TRACK_A_OTHER_KEY=keep-me" in text and "TRACK_A_TEST_KEY=value-two" in text and "value-one" not in text
     assert len(replaced) == 2 and all(Path(a).parent == path.parent for a, _ in replaced)
-    assert sorted(p.name for p in root.iterdir()) == [".env.local"]  # no temp file left behind
+    assert sorted(p.name for p in root.iterdir()) == [".env.local"]
 
 
-# =====================================================================
 # A8. assistant transcript persistence failure is an error, not a 200
-# =====================================================================
 
 
 def _fail_assistant_append(core) -> None:
@@ -357,7 +337,7 @@ def _fail_assistant_append(core) -> None:
             raise _persistence_error()
         return real(**kw)
 
-    core.conversations.append_message = failing  # type: ignore[method-assign]
+    core.conversations.append_message = failing
 
 
 def test_a8_assistant_persist_failure_raises_and_annotates_integrity(tmp_path: Path) -> None:
@@ -367,19 +347,17 @@ def test_a8_assistant_persist_failure_raises_and_annotates_integrity(tmp_path: P
         core.chat(SaiRequest(input=TURN_TEXT), client_turn_id="ctid_0002-bbbb")
     run_id = core.last_run.run_id
     events = core.events.get_events_for_run(run_id)
-    assert events[-1].event_type == "core.run.completed"  # no post-terminal event was added
+    assert events[-1].event_type == "core.run.completed"
     summary = core.events.run_summary(run_id)
-    # the real terminal status (mock mode reports "degraded"), never "in_progress"
     assert summary["final_status"] == events[-1].status and summary["completed_at"] == events[-1].timestamp
     integrity = summary["history_integrity"]
     assert integrity["transcript_persisted"] is False
     assert integrity["expected_event_count"] == len(events) and integrity["missing_sequence_ranges"] == []
-    assert integrity["status"] in ("COMPLETE", "UNKNOWN")  # never "COMPLETE with transcript"
-    # a retry with the same client_turn_id resumes the saved user message, not a replay
-    core.conversations.append_message = core.conversations.__class__.append_message.__get__(core.conversations)  # type: ignore[method-assign]
+    assert integrity["status"] in ("COMPLETE", "UNKNOWN")
+    core.conversations.append_message = core.conversations.__class__.append_message.__get__(core.conversations)
     resp, thread = core.chat(SaiRequest(input=TURN_TEXT), client_turn_id="ctid_0002-bbbb")
     assert resp.metadata["turn"]["replayed"] is False
-    assert counts(core, thread["id"]) == (1, 1)  # one user message, one answer, resumed, not re-appended
+    assert counts(core, thread["id"]) == (1, 1)
 
 
 def test_a8_integrity_annotation_keeps_counts_and_survives_reload(tmp_path: Path) -> None:
@@ -406,9 +384,7 @@ def test_a8_http_caller_gets_500_durable_false(tmp_path: Path, monkeypatch: pyte
     assert status == 500 and body["ok"] is False and body["durable"] is False
 
 
-# =====================================================================
-# A9. learning persistence failure after the outcome is stored → PENDING, not silent
-# =====================================================================
+# A9. a learning persistence failure after the outcome is stored marks it PENDING, not silent
 
 
 def test_a9_learning_persistence_failure_marks_outcome_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -423,7 +399,7 @@ def test_a9_learning_persistence_failure_marks_outcome_pending(tmp_path: Path, m
     assert result["outcome"]["metadata"]["learning_pending"] is True
     stored = core.get_outcome(response.run_id)
     assert stored["id"] == result["outcome"]["id"] and stored["metadata"]["learning_pending"] is True
-    assert core.outcomes.count() == 1  # same id, a new row, not a second outcome
+    assert core.outcomes.count() == 1
 
 
 def test_a9_pending_flag_write_failure_still_returns_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -436,19 +412,17 @@ def test_a9_pending_flag_write_failure_still_returns_pending(tmp_path: Path, mon
     def flaky(record):
         calls["n"] += 1
         if calls["n"] == 2:
-            raise _persistence_error()  # the disk is full by the time the pending flag is written
+            raise _persistence_error()
         return real_append(record)
 
     monkeypatch.setattr(core.outcomes, "append", flaky)
     result = core.record_outcome(response.run_id, outcome_type="SUCCESS", feedback="fine")
     assert result["learning_status"] == "PENDING" and result["reason"] == "outcome stored; pending flag not persisted"
-    assert "learning_pending" not in result["outcome"]["metadata"]  # what is returned is what was stored
+    assert "learning_pending" not in result["outcome"]["metadata"]
     assert core.get_outcome(response.run_id)["id"] == result["outcome"]["id"] and core.outcomes.count() == 1
 
 
-# =====================================================================
 # A10. reset()/restore() pause a running CognitionWorker around the file swap
-# =====================================================================
 
 
 class _FakeWorker:
@@ -480,7 +454,7 @@ def test_a10_reset_and_restore_pause_a_running_worker(stores, reset_service, mon
     assert log == ["stop"] + ["replace"] * 4 + ["start"]
 
     log.clear()
-    reset_service.worker = _FakeWorker(log, running=False)  # an idle worker is left alone
+    reset_service.worker = _FakeWorker(log, running=False)
     reset_service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     assert log == ["replace"] * 4
 
@@ -500,7 +474,7 @@ def test_a10_confirm_during_reset_cannot_resurrect_a_removed_item(stores, reset_
             racer.append(threading.Thread(target=pc.confirm, args=(target,)))
             racer[0].start()
             racer[0].join(timeout=0.3)
-            assert racer[0].is_alive()  # blocked on the store lock until reset has reloaded
+            assert racer[0].is_alive()
 
     monkeypatch.setattr(world_reset_module, "_atomic_replace", replace_then_race)
     reset_service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
@@ -533,11 +507,11 @@ def test_a10_failed_reset_or_restore_leaves_memory_equal_to_disk(stores, reset_s
         reset_service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     assert memory_matches_disk()
     calls["n"] = 0
-    with pytest.raises(WorldResetError):  # typed, not a bare OSError
+    with pytest.raises(WorldResetError):
         reset_service.restore(snapshot_id=snapshot.snapshot_id, actor="tester")
     assert memory_matches_disk()
     monkeypatch.setattr(world_reset_module, "_atomic_replace", real)
-    reset_service.restore(snapshot_id=snapshot.snapshot_id, actor="tester")  # a retry repairs it
+    reset_service.restore(snapshot_id=snapshot.snapshot_id, actor="tester")
     assert memory_matches_disk()
 
 
@@ -558,15 +532,15 @@ def test_a10_domain_and_signal_writes_during_reset_wait_for_the_reload(stores, r
             for t in racers:
                 t.start()
                 t.join(timeout=0.3)
-                assert t.is_alive()  # waits for reset to finish
+                assert t.is_alive()
 
     monkeypatch.setattr(world_reset_module, "_atomic_replace", replace_then_race)
     reset_service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
     for t in racers:
         t.join(timeout=5)
     assert not any(t.is_alive() for t in racers)
-    assert cand.get(domain.id) is None  # not resurrected by the late confirm
-    assert [s.label for s in sig.list_recent(workspace_id=WORKSPACE)] == ["Late"]  # the late write landed after reload, not lost
+    assert cand.get(domain.id) is None
+    assert [s.label for s in sig.list_recent(workspace_id=WORKSPACE)] == ["Late"]
 
 
 def test_d2_patch_with_non_object_metadata_is_refused_before_archiving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -580,7 +554,7 @@ def test_d2_patch_with_non_object_metadata_is_refused_before_archiving(tmp_path:
     status, _ = http("POST", "/v1/context", {"category": "PREFERENCE", "title": "t", "content": "x", "metadata": ["x"]})
     assert status == 400
     with pytest.raises(ValueError):
-        core.personal_context.update_supersede(item.id, metadata=["x"])  # type: ignore[arg-type]
+        core.personal_context.update_supersede(item.id, metadata=["x"])
     assert core.personal_context.get(item.id).status == "active"
 
 
@@ -602,7 +576,7 @@ def _slow_worker(tmp_path: Path, seconds: float):
         done["at"] = time.monotonic()
         return {}
 
-    core.cognition_worker._run_phase = slow_phase  # type: ignore[method-assign]
+    core.cognition_worker._run_phase = slow_phase
     core.cognition_worker.start()
     deadline = time.time() + 5
     while time.time() < deadline and core.cognition_jobs.get(job_id).status != "RUNNING":
@@ -624,9 +598,9 @@ def test_a10_reset_waits_for_a_mid_phase_job_and_keeps_one_worker(tmp_path: Path
     try:
         assert _worker_threads() == 1
         core.world_reset.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
-        assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED  # the reset waited for the job
-        assert len(replaced) == 4 and min(replaced) >= done["at"]  # nothing replaced while mid-phase
-        assert worker.is_running and _worker_threads() == 1  # started again, never a second loop
+        assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED
+        assert len(replaced) == 4 and min(replaced) >= done["at"]
+        assert worker.is_running and _worker_threads() == 1
     finally:
         assert worker.stop(timeout=None) is True
 
@@ -641,7 +615,6 @@ def test_a10_reset_aborts_when_the_worker_does_not_stop_in_time(tmp_path: Path, 
         with pytest.raises(WorldResetError):
             core.world_reset.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
         assert replaced == [] and worker.is_running and _worker_threads() == 1
-        # the timed-out stop was cancelled: the same loop finishes the job
         deadline = time.time() + 10
         while time.time() < deadline and core.cognition_jobs.get(job_id).status != JOB_SUCCEEDED:
             time.sleep(0.05)
@@ -663,9 +636,7 @@ def test_a10_worker_stop_timeout_keeps_the_thread_and_start_spawns_no_second(tmp
     assert not worker.is_running and _worker_threads() == 0
 
 
-# =====================================================================
 # B1. world.require_verbatim_user_statement (default OFF)
-# =====================================================================
 
 _SELF = {"self_items": [{"category": "PREFERENCE", "title": "極簡", "content": "我喜歡極簡高級感", "origin": "USER_STATEMENT"}],
          "domain_signals": []}
@@ -682,7 +653,7 @@ def _route(user_text: str, **kw: Any):
 
 def test_b1_flag_off_model_labelled_user_statement_is_candidate() -> None:
     # Owner decision 2: the model's USER_STATEMENT label keeps origin DECLARED but never confirms
-    outcome, items = _route("我想把網站重做一次")  # not verbatim
+    outcome, items = _route("我想把網站重做一次")
     assert items[0].lifecycle == CANDIDATE_STATUS and items[0].origin == "DECLARED"
     assert not any(s.get("reason") == "user_statement_not_verbatim" for s in outcome.skipped)
 
@@ -695,11 +666,11 @@ def test_b1_flag_on_non_verbatim_statement_becomes_candidate() -> None:
 
 
 def test_b1_flag_on_verbatim_statement_is_declared_candidate() -> None:
-    outcome, items = _route("老實說，我喜歡極簡、高級感的東西")  # same words, other punctuation
+    outcome, items = _route("老實說，我喜歡極簡、高級感的東西")
     assert items[0].lifecycle == CANDIDATE_STATUS
     outcome, items = _route("老實說，我喜歡極簡、高級感的東西", require_verbatim_user_statement=True)
     assert items[0].lifecycle == CANDIDATE_STATUS and items[0].origin == "DECLARED" and outcome.skipped == []
-    assert items[0].title == "極簡" and items[0].metadata["quote_span"] == "我喜歡極簡、高級感"  # the person's words
+    assert items[0].title == "極簡" and items[0].metadata["quote_span"] == "我喜歡極簡、高級感"
 
 
 def _route_items(items: list[dict[str, Any]], user_text: str, **kw: Any):
@@ -732,14 +703,13 @@ def test_b1_launder_common_word_content_is_not_verbatim_and_title_is_derived() -
 
 
 def test_b1_launder_quotation_limitation_is_visible_in_quote_span() -> None:
-    # case 3: substring matching cannot tell "my boss says he hates designers" from the person's own
-    # view. The short content fails the length rule; the long one IS admitted DECLARED, and the
-    # exact span is recorded so a reviewer (the Owner's decision, not this code's) can see the quote.
+    # case 3: substring matching cannot tell a quoted third party from the person's own view,
+    # so quote_span records the exact span for a human reviewer.
     text = "我老闆說他討厭設計師，但我不同意"
     _o, short = _route_items([_stmt("討厭設計師", "討厭設計師")], text)
     assert short[0].lifecycle == CANDIDATE_STATUS and short[0].origin == "INFERRED"
     _o, long = _route_items([_stmt("討厭設計師", "他討厭設計師，但我不同意")], text)
-    assert long[0].lifecycle == CANDIDATE_STATUS and long[0].origin == "DECLARED"  # decision 2: a human decides
+    assert long[0].lifecycle == CANDIDATE_STATUS and long[0].origin == "DECLARED"
     assert long[0].metadata["quote_span"] == "他討厭設計師，但我不同意"
 
 
@@ -747,10 +717,9 @@ def test_b1_sensitive_verbatim_statement_is_declared_but_never_auto_confirmed() 
     text = "我有憂鬱症，正在服藥，所以晚上效率比較低"
     outcome, items = _route_items([_stmt("健康狀況", "我有憂鬱症，正在服藥", category="CONSTRAINT")], text)
     assert items[0].origin == "DECLARED" and items[0].lifecycle == CANDIDATE_STATUS
-    assert items[0].title == "我有憂鬱症，正在服藥"  # the model's title was not the person's words
+    assert items[0].title == "我有憂鬱症，正在服藥"
     assert items[0].metadata["quote_span"] == "我有憂鬱症，正在服藥"
     assert [s["reason"] for s in outcome.skipped] == ["sensitive_user_statement_needs_confirmation"]
-    # an inference-labelled sensitive item is still dropped even when its words appear in the text
     outcome, items = _route_items([{**_stmt("健康狀況", "我有憂鬱症，正在服藥", category="CONSTRAINT"),
                                      "origin": "ASSISTANT_INFERENCE"}], text)
     assert items == [] and outcome.skipped[-1]["reason"] == "inferred sensitive attribute refused"
@@ -767,16 +736,14 @@ def test_b1_short_multi_token_content_is_not_verbatim() -> None:
 
 
 def test_b1_flag_is_read_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert world_router_module.require_verbatim_user_statement_from_config() is False  # sandbox: no config
+    assert world_router_module.require_verbatim_user_statement_from_config() is False
     monkeypatch.setattr(world_router_module, "load_sai_config", lambda: {"world": {"require_verbatim_user_statement": True}})
     assert world_router_module.require_verbatim_user_statement_from_config() is True
     _outcome, items = _route("我想把網站重做一次")
     assert items[0].lifecycle == CANDIDATE_STATUS
 
 
-# =====================================================================
 # Owner decision 2: model-extracted SELF is CANDIDATE until a human confirms
-# =====================================================================
 
 
 def _routed_store(user_text: str = "老實說，我喜歡極簡、高級感的東西") -> PersonalContextStore:
@@ -818,13 +785,12 @@ def test_d2_legacy_auto_confirmed_row_is_labelled_not_rewritten(tmp_path: Path) 
     by_id = {i.id: i for i in pc.list_active(workspace_id=WORKSPACE)}
     assert by_id["ctx_legacy"].to_safe_dict()["legacy_auto_admitted"] is True
     assert by_id["ctx_manual"].to_safe_dict()["legacy_auto_admitted"] is False
-    assert by_id["ctx_legacy"].lifecycle == CONFIRMED_STATUS  # preserved, not demoted
-    assert path.read_bytes() == before  # loading and labelling wrote nothing
-    # a human confirm records itself on the legacy row (the label clears); the original rows stay on disk
+    assert by_id["ctx_legacy"].lifecycle == CONFIRMED_STATUS
+    assert path.read_bytes() == before
     confirmed = pc.confirm("ctx_legacy")
     assert confirmed.lifecycle == CONFIRMED_STATUS and confirmed.to_safe_dict()["legacy_auto_admitted"] is False
     assert path.read_bytes().startswith(before)
-    assert pc.confirm("ctx_manual") is by_id["ctx_manual"]  # a hand-entered CONFIRMED row: still a no-op
+    assert pc.confirm("ctx_manual") is by_id["ctx_manual"]
 
 
 def test_d2_reinforce_never_undoes_a_concurrent_human_decision() -> None:
@@ -919,9 +885,7 @@ def test_track_a_provider_enabled_must_be_a_json_boolean(monkeypatch: pytest.Mon
     assert router.settings.get("qwen") == before
 
 
-# =====================================================================
 # B2. growth.require_quote_for_activated_source (default OFF)
-# =====================================================================
 
 SOURCE_TEXT = "The speaker says: compound interest rewards patience over decades."
 
@@ -941,8 +905,7 @@ def test_b2_flag_off_activated_source_stays_source_grounded(tmp_path: Path) -> N
 
 def test_b2_flag_on_requires_a_verbatim_quote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(growth_engine, "require_quote_for_activated_source", lambda: True)
-    # SEMANTIC-EXTRACTION-002: a quote that is not in the segment is discarded,
-    # not kept as an inference.
+    # SEMANTIC-EXTRACTION-002: a quote that is not in the segment is discarded, not kept as an inference.
     missing = service(
         tmp_path / "a",
         proposal(concepts=[concept("Compound Interest", origin="SOURCE_GROUNDED", support="patience is a virtue")]),
@@ -965,4 +928,4 @@ def test_d2_read_time_label_is_never_written_to_disk(tmp_path: Path) -> None:
     item = pc.create(category="PREFERENCE", title="t", content="tea", workspace_id=WORKSPACE)
     pc.confirm(item.id)
     assert "legacy_auto_admitted" not in (tmp_path / "items.jsonl").read_text(encoding="utf-8")
-    assert "legacy_auto_admitted" in pc.get(item.id).to_safe_dict()  # still in API output
+    assert "legacy_auto_admitted" in pc.get(item.id).to_safe_dict()

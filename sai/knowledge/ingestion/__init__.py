@@ -1,4 +1,4 @@
-"""Knowledge source intake & staging pipeline (K-003A)."""
+"""Knowledge source intake and staging pipeline (K-003A)."""
 
 from __future__ import annotations
 

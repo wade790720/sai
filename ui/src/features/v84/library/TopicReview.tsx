@@ -56,7 +56,7 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
   return <section className="sec" data-n="lvers" data-testid="v85-versions"><h3>{t('library.ver.heading')}</h3>{body()}</section>
 }
 
-/** r3 §5: the Owner actions each status allows. A disputed confirmed claim also takes confirm (still holds). */
+/** r3 §5: the Owner actions each status allows. */
 const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
   candidate: ['confirm', 'edit', 'correct', 'reject', 'archive'],
   confirmed: ['correct', 'reject', 'retire', 'archive'],
@@ -66,14 +66,11 @@ const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
 }
 const actionsFor = (c: TopicClaim): ClaimAction[] =>
   c.status === 'confirmed' && c.review === 'disputed' ? ['confirm', ...ACTIONS.confirmed] : ACTIONS[c.status]
-/** Taking no stand is normal: a candidate shows one primary action, a confirmed claim none; the rest sit in a menu.
- * The other statuses are rare and keep their few actions on the card. */
 const MENU_STATUS: ClaimStatus[] = ['candidate', 'confirmed']
 const PRIMARY: Partial<Record<ClaimStatus, ClaimAction>> = { candidate: 'confirm' }
 
 const ACT_ERRORS = ['stale_version', 'bad_transition', 'duplicate_of', 'text_empty', 'text_too_long']
 
-/** The four counts, never merged: only the first one is support. */
 const BUCKETS = [
   ['support_count', 'support'],
   ['quote_only_count', 'quote_only'],
@@ -85,7 +82,6 @@ function evidenceNote(e: ClaimEvidenceView, t: TFunction): string {
   if (!e.current) return t('library.claim.note.old')
   if (e.quote_check.label !== 'SUPPORTED') return t('library.claim.note.quoteFailed')
   if (e.side === 'counter' && e.model && !e.counted) return t('library.claim.note.modelNotCounter')
-  // Why a mismatch is never asked again: the model already answered, or a local check is certain.
   if (e.counted === 'mismatch') return `${t('library.claim.bucket.mismatch')} · ${t(e.model_label ? 'library.claim.note.mismatchModel' : 'library.claim.note.mismatchLocal')}`
   const hit = BUCKETS.find(([, key]) => key === e.counted)
   return hit ? t(`library.claim.bucket.${hit[1]}`) : t('library.claim.note.none')
@@ -99,14 +95,10 @@ function freshnessText(e: ClaimEvidenceView, t: TFunction): string | null {
   return reason ? `${t('library.claim.freshness.needsReview')} · ${reason}` : t('library.claim.freshness.needsReview')
 }
 
-/** Why a counter counts: the local check that found the two sides opposite, or the model. */
 const COUNTER_BY = new Set(['numbers', 'negation', 'direction', 'unit', 'condition', 'hedge', 'model'])
 
-/** counter_count counts every evidence the store buckets as counter, on either side: a claim's own quote whose
- * wording a check finds opposite counts too. */
 const countedCounter = (c: TopicClaim) => [...c.support, ...c.counter].filter((e) => e.counted === 'counter')
 
-/** counter_count counts each source once (independence_key), so the counter side groups quotes by source. */
 function bySource(list: ClaimEvidenceView[]): ClaimEvidenceView[][] {
   const groups = new Map<string, ClaimEvidenceView[]>()
   for (const e of list) groups.set(e.ref.independence_key, [...(groups.get(e.ref.independence_key) ?? []), e])
@@ -131,7 +123,6 @@ function Evidence({ e, title }: { e: ClaimEvidenceView; title: (id: string) => s
   )
 }
 
-/** The claim's earlier wordings and decisions; read only when the Owner opens the evidence. */
 function History({ id }: { id: string }) {
   const { t } = useTranslation('saiShell')
   const [rows, setRows] = useState<ClaimVersionRow[] | null | undefined>(undefined)
@@ -183,7 +174,6 @@ function ClaimCard(props: CardProps) {
   const { busy, error, act: send } = useClaimAct(props)
   const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
   const disputed = c.status === 'confirmed' && c.review === 'disputed'
-  // One hint for every confirmed claim with a counter, disputed or not: the decision itself lives in the menu.
   const counterHint = c.status === 'confirmed' && c.counter_count > 0
   const label = (a: ClaimAction) => a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)
   const pick = (a: ClaimAction) => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }
@@ -192,7 +182,6 @@ function ClaimCard(props: CardProps) {
   const primary = inMenu ? actions.filter((a) => a === PRIMARY[c.status]) : actions
   const rest = inMenu ? actions.filter((a) => a !== PRIMARY[c.status]) : []
   const counts = BUCKETS.filter(([field]) => c[field] > 0)
-  // The sides follow the counts above: 反例 n lists exactly the n sources counted as counter, whichever list holds them.
   const counter = countedCounter(c)
   const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
   return (
@@ -243,7 +232,6 @@ const CHECK_ID: Record<ClaimCheckKind, string> = { support: 'v85-support', contr
 const OUTCOMES: ClaimCheckOutcome[] = ['supports', 'not_supported', 'opposite', 'unclear', 'no_answer']
 const POLL_MS = 1000
 
-/** Local month/day and time of a stored ISO time. */
 function when(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
@@ -263,7 +251,6 @@ export function jumpToClaim(claimId: string): boolean {
   return true
 }
 
-/** The last finished check, kept server side: when, how many were asked, each result and the claim it touches. */
 function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKind }) {
   const { t } = useTranslation('saiShell')
   const id = CHECK_ID[kind]
@@ -317,13 +304,10 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       runtimeClaimCheckJob(job.id, kind).then((next) => {
         setJob(next)
         if (next.state === 'running') return
-        // A kept run explains a failure in its result box; only a run with no record needs a line here.
         if (next.error && !next.check) setError('failed')
         onChecked()
         load()
       }, (err) => {
-        // 404: the runtime restarted and forgot the job; its written answers are in `last`. Another HTTP answer
-        // (500, 401, a proxy 502) would come again each poll: stop and say so. A network failure tries again.
         if (!(err instanceof RuntimeHttpError)) setJob({ ...job })
         else if (err.status === 404) { setJob(null); load() } else { setJob(null); setError('failed') }
       })
@@ -352,10 +336,10 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     try {
       const next = await runtimeCancelClaimCheck(jobId, kind)
       setJob(next)
-      if (next.state !== 'running') { onChecked(); load() }  // it ended before the cancel: nothing left to poll
+      if (next.state !== 'running') { onChecked(); load() }
     } catch (err) {
       setStopping(null)
-      if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() }  // the job is gone: nothing runs
+      if (err instanceof RuntimeHttpError && err.status === 404) { setJob(null); load() }
       else setError('cancelFailed')
     }
   }
@@ -412,7 +396,6 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   )
 }
 
-/** A counted counter the Owner has not decided on: a candidate, or a confirmed claim disputed since its review. */
 const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')
 
 function Contradiction(props: CardProps) {

@@ -65,9 +65,6 @@ def _service(on: bool, imported=None) -> ReadNowService:
                           transcript_lookup=lambda vid: imported, store=ReadNowStore(persist=False))
 
 
-# ------------------------------------------------------------- resolution
-
-
 def test_default_is_on(tmp_path: Path) -> None:
     assert rn.youtube_transcript_setting(ProviderSettingsStore(), config={}) == (True, "default")
 
@@ -84,18 +81,15 @@ def test_saved_off_survives_restart_and_leaves_providers_alone(tmp_path: Path) -
     store = ProviderSettingsStore(path)
     store.update("qwen", model="qwen-plus", enabled=True)
     store.update_read_now(youtube_model_transcript=False)
-    reloaded = ProviderSettingsStore(path)  # a new process
+    reloaded = ProviderSettingsStore(path)
     assert rn.youtube_transcript_setting(reloaded, config={}) == (False, "settings")
     assert reloaded.get("qwen") == {"model": "qwen-plus", "enabled": True}
-    reloaded.update("openai", enabled=False)  # a provider write keeps the toggle
+    reloaded.update("openai", enabled=False)
     assert rn.youtube_transcript_setting(ProviderSettingsStore(path), config={}) == (False, "settings")
     raw = json.loads(path.read_text(encoding="utf-8"))
-    assert set(raw) == {"workspace_id", "providers", "read_now"}  # workspace_id: SaaS readiness stamp
+    assert set(raw) == {"workspace_id", "providers", "read_now"}
     with pytest.raises(ValueError):
-        store.update_read_now(youtube_model_transcript="yes")  # type: ignore[arg-type]
-
-
-# ------------------------------------------------------------- behaviour
+        store.update_read_now(youtube_model_transcript="yes")
 
 
 def test_off_blocks_new_transcription_and_falls_back_to_metadata() -> None:
@@ -110,7 +104,7 @@ def test_on_uses_the_existing_path_once_then_reuses_the_cache() -> None:
     first = svc.read(URL)
     assert first.status == READ and first.authority == "MODEL_DERIVED"
     again = svc.read(URL)
-    assert again.status == READ and FakeGemini.calls == [VIDEO]  # cached, no second call
+    assert again.status == READ and FakeGemini.calls == [VIDEO]
 
 
 def test_off_still_reuses_imported_and_cached_transcripts() -> None:
@@ -119,8 +113,8 @@ def test_off_still_reuses_imported_and_cached_transcripts() -> None:
     src = _service(False, imported=imported).read(URL)
     assert src.status == READ and src.authority == "USER_SUPPLIED"
     svc = _service(True)
-    svc.read(URL)  # made while ON
-    svc.model_transcript = False  # then switched OFF
+    svc.read(URL)
+    svc.model_transcript = False
     assert svc.read(URL).status == READ and FakeGemini.calls == [VIDEO]
 
 
@@ -129,9 +123,6 @@ def test_on_is_not_blanket_egress_a_passing_mention_reads_nothing() -> None:
     intent = svc.detect(f"朋友昨天傳了 {URL} 給我，你覺得週末要去爬山還是露營？")
     assert intent.reason == "MENTION" and not intent.should_read
     assert FakeGemini.calls == []
-
-
-# ------------------------------------------------------------- HTTP + live runtime
 
 
 def test_http_toggle_persists_and_the_live_runtime_observes_it(monkeypatch, tmp_path: Path) -> None:
@@ -144,7 +135,7 @@ def test_http_toggle_persists_and_the_live_runtime_observes_it(monkeypatch, tmp_
     router.settings.update("qwen", model="qwen-plus")
     before_keys = {k: v for k, v in os.environ.items() if "KEY" in k}
     core = SaiCore(router=router, prefer_mock=False, development_mode=True, growth_enabled=False)
-    assert core.read_now.model_transcript is True  # default ON reaches the live service
+    assert core.read_now.model_transcript is True
     monkeypatch.setattr(server_module, "_CORE", core)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -159,9 +150,9 @@ def test_http_toggle_persists_and_the_live_runtime_observes_it(monkeypatch, tmp_
 
         status, body = _post(f"{base}/v1/settings/read-now", {"youtube_model_transcript": False})
         assert status == 200 and body["youtube_model_transcript"] is False and body["source"] == "settings"
-        assert core.read_now.model_transcript is False  # no restart needed
+        assert core.read_now.model_transcript is False
         assert json.loads(path.read_text(encoding="utf-8"))["read_now"] == {"youtube_model_transcript": False}
-        assert router.settings.get("qwen") == {"model": "qwen-plus"}  # nothing else moved
+        assert router.settings.get("qwen") == {"model": "qwen-plus"}
 
         status, _ = _post(f"{base}/v1/settings/read-now", {"youtube_model_transcript": True},
                           origin="https://evil.example")
@@ -175,10 +166,7 @@ def test_http_toggle_persists_and_the_live_runtime_observes_it(monkeypatch, tmp_
 
     restarted = SaiCore(router=ModelRouter(settings=ProviderSettingsStore(path)), prefer_mock=False,
                         development_mode=True, growth_enabled=False)
-    assert restarted.read_now.model_transcript is False  # survives restart
-
-
-# ------------------------------------------------------------- UI copy
+    assert restarted.read_now.model_transcript is False
 
 
 def test_bilingual_copy_says_what_the_setting_costs_and_means() -> None:
@@ -187,13 +175,12 @@ def test_bilingual_copy_says_what_the_setting_costs_and_means() -> None:
         yt = copy["settings"]["youtubeTranscript"]
         text = " ".join(str(v) for v in yt.values())
         assert {"title", "on", "off", "hint", "onDetail", "offDetail"} <= set(yt)
-        assert ("1–3" in text) and ("MODEL_DERIVED" not in text)  # plain words, no raw tags
-        assert "youtube_model_transcript" not in text  # no YAML keys in the primary UI
+        assert ("1–3" in text) and ("MODEL_DERIVED" not in text)
+        assert "youtube_model_transcript" not in text
     zh = json.loads((ROOT / "ui" / "src" / "locales" / "zh-TW" / "common.json").read_text(encoding="utf-8"))
     joined = " ".join(zh["settings"]["youtubeTranscript"].values())
     assert "額度" in joined and "模型" in joined and "不是官方" in joined and "標題" in joined
     page = (ROOT / "ui" / "src" / "features" / "sai-home" / "settings" / "OutboundSwitches.tsx").read_text(encoding="utf-8")
-    # The shared Switch draws role="switch" and aria-checked (ui/src/components/Switch.tsx).
     assert "<Switch checked={on}" in page
     switch = (ROOT / "ui" / "src" / "components" / "Switch.tsx").read_text(encoding="utf-8")
     assert 'role="switch"' in switch and "aria-checked" in switch

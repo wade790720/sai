@@ -125,7 +125,6 @@ class KnowledgeScope(BaseModel):
         return str(v).strip()
 
 
-# Forbidden content-scope kinds (not members of KnowledgeScopeKind).
 FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES = frozenset({"kernel", "template"})
 
 
@@ -231,7 +230,6 @@ class Principle(KnowledgeBase):
     type: KnowledgeObjectType = KnowledgeObjectType.PRINCIPLE
     name: str
     statement: str
-    # Applicability domain text, NOT KnowledgeScope ownership (see KnowledgeBundle.scope).
     scope: Optional[str] = None
     known_exceptions: list[str] = Field(default_factory=list)
     context_refs: list[str] = Field(default_factory=list)

@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * LIB-ACTIVATE-GROWTH-GRANT-001 (Owner follow-up): the consent card states the budget the grant will get,
- * and the grant carries it.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

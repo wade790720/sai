@@ -9,7 +9,7 @@ from pathlib import Path
 @lru_cache(maxsize=1)
 def _t2s_table() -> dict[int, str]:
     """OpenCC's Traditional-to-Simplified character table (first candidate per character)."""
-    import opencc  # opencc-python-reimplemented: data only, no native code
+    import opencc
 
     table: dict[int, str] = {}
     path = Path(opencc.__file__).parent / "dictionary" / "TSCharacters.txt"

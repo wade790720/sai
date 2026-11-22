@@ -36,7 +36,7 @@ def test_check_false_saves_without_any_provider_request(monkeypatch):
         status, body = _post(f"{base}/v1/providers/qwen/settings", {"model": "qwen-plus", "check": False})
         assert status == 200
         assert body["verified"] is False and body["check"] is None
-        assert qwen.calls == []  # no chat request: nothing was spent
+        assert qwen.calls == []
         assert core.router.providers["qwen"].model == "qwen-plus"
     finally:
         httpd.shutdown()
@@ -68,7 +68,7 @@ def test_unverified_route_is_visible_and_clears_after_a_real_turn(monkeypatch):
         assert (card["model"], card["health"]) == ("qwen-plus", "UNVERIFIED")
         assert card["route"]["unverified_since"] is not None
 
-        assert core.router.generate("hi").model == "qwen-plus"  # the real turn the badge waits for
+        assert core.router.generate("hi").model == "qwen-plus"
         card = next(c for c in control_view(core.router)["providers"] if c["id"] == "qwen")
         assert card["health"] == "AVAILABLE"
     finally:

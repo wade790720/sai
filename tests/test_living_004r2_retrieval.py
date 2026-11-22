@@ -26,7 +26,6 @@ from tests.test_living_004r1 import CONCEPTS, EVAL, SOURCES, WS, build_workspace
 
 OTHER = "workspace.other"
 
-#: Two zh Sources whose only overlap with the probes below is a function word.
 ZH_SOURCES = {
     **SOURCES,
     "source.trip": ("我們的旅行計畫", "我們的旅行從台北出發，第二天到花蓮。"),
@@ -51,13 +50,8 @@ def _keys(retriever: KnowledgeRetriever, query: str, ws: str = WS) -> set[str]:
             for i in retriever.retrieve(request_text=query, workspace_id=ws)}
 
 
-
-# ================================================================== Task A
-
-
 @pytest.mark.parametrize("query", ["我們的預算是多少", "是什麼？", "你們的預算有沒有"])
 def test_a1_cjk_function_words_are_not_a_topic_match(tmp_path: Path, query: str) -> None:
-    """Old: 我們/們的 (or 什麼 as half of a two-bigram question) recalled an unrelated Source."""
     assert _keys(_retriever(tmp_path), query) == set()
 
 
@@ -67,31 +61,28 @@ def test_a2_living_004r1_evaluation_set_still_holds(tmp_path: Path, query: str, 
 
 
 @pytest.mark.parametrize("query,expected", [
-    ("旅行計畫", {"source.trip"}),                     # a real zh content word still matches
-    ("什麼時候澆水", {"source.quiz"}),                 # function word dropped, 澆水 still matches
-    ("Kubernetes 怎麼滾動更新", {"source.k8s"}),       # English term + zh function word
+    ("旅行計畫", {"source.trip"}),
+    ("什麼時候澆水", {"source.quiz"}),
+    ("Kubernetes 怎麼滾動更新", {"source.k8s"}),
 ])
 def test_a3_meaningful_terms_still_match(tmp_path: Path, query: str, expected: set) -> None:
     assert _keys(_retriever(tmp_path), query) == expected
 
 
 def test_a4_zh_query_finds_english_source_through_a_human_alias(tmp_path: Path) -> None:
-    """Old: []. The alias store was not read by retrieval."""
     r = _retriever(tmp_path, aliases=_aliases(("source.heron", "蒼鷺調查")))
-    # The Concept matched before (its own alias 蒼鷺田野調查); the Source is new.
     assert _keys(r, "蒼鷺調查的重點是什麼") == {"source.heron", "concept.heron_field_research"}
     assert _keys(_retriever(tmp_path / "x"), "蒼鷺調查的重點是什麼") == {"concept.heron_field_research"}
 
 
 def test_a5_en_query_finds_zh_source_through_a_human_alias(tmp_path: Path) -> None:
     r = _retriever(tmp_path, aliases=_aliases(("source.cash", "cash flow ledger")))
-    # concept.cash_flow matches on its own name ("Cash Flow"); the Source needs the alias.
     assert _keys(r, "show me the cash flow ledger") == {"source.cash", "concept.cash_flow"}
     assert _keys(_retriever(tmp_path / "x"), "show me the cash flow ledger") == {"concept.cash_flow"}
 
 
 def test_a6_unmarked_source_gains_no_cross_language_match(tmp_path: Path) -> None:
-    """Honest limit: without an alias, a zh question still misses the English k8s Source."""
+    """Without an alias, a zh question still misses the English k8s Source."""
     r = _retriever(tmp_path, aliases=_aliases(("source.heron", "蒼鷺調查")))
     assert _keys(r, "滾動更新怎麼做") == set()
 
@@ -135,7 +126,6 @@ def test_a11_alias_is_never_excerpt_title_or_citation(tmp_path: Path) -> None:
 
 
 def _sandbox_alias(alias: str = "蒼鷺調查") -> None:
-    """A human alias in the sandbox SAI_ROOT's default alias file."""
     SourceAliasStore().add(workspace_id=WS, source_id="source.heron", alias=alias,
                            actor="owner", supplied_by=HUMAN_SUPPLIED)
 
@@ -169,11 +159,7 @@ def test_a12c_saicore_default_knowledge_uses_an_in_memory_alias_store() -> None:
     assert core.assembler.knowledge_retriever.aliases.stats()["persistent"] is False
 
 
-# ------------------------------------------------------------------ F4 Source scope
-
-
 def _multi_segment_heron(tmp_path: Path, *, headings: bool = False) -> WorkspaceKnowledgeStore:
-    """source.heron gets two more segments that share nothing with the question."""
     root = build_workspace(tmp_path / "ws", sources=ZH_SOURCES)
     seg_file = root / WS / "bundle.eval.segments.jsonl"
     extra = ["Parking is free on weekends.", "The cafe closes at five."]
@@ -192,7 +178,6 @@ def test_a13_alias_hit_marks_the_source_not_each_segment_as_support(tmp_path: Pa
     segment that shares the question's terms ranks first."""
     store = _multi_segment_heron(tmp_path)
     no_alias = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
-    # Same scope as an existing title match: "heron" names the Source, so all 3 segments come back.
     title = [i for i in no_alias.retrieve(request_text="heron", workspace_id=WS) if i.type == "SOURCE"]
     assert len(title) == 3
     q = "蒼鷺調查 colonies"
@@ -209,7 +194,7 @@ def test_a13_alias_hit_marks_the_source_not_each_segment_as_support(tmp_path: Pa
     trust = ("authority", "verification_state", "independence_key", "source_label")
     base = {k: build_citation_catalog(title, kind_by_source=kinds)[0][k] for k in trust}
     for entry in build_citation_catalog(heron, kind_by_source=kinds):
-        assert {k: entry[k] for k in trust} == base  # relevance never raises authority
+        assert {k: entry[k] for k in trust} == base
 
 
 def test_a14_the_prompt_says_relevance_is_not_support(tmp_path: Path) -> None:
@@ -224,9 +209,6 @@ def test_a14_the_prompt_says_relevance_is_not_support(tmp_path: Path) -> None:
     assert "蒼鷺調查" not in block
 
 
-# ------------------------------------------------------------------ OQ-034 single-term contract
-
-#: Content words that must survive the function-token filter, plus one title made of function words.
 WORD_SOURCES = {
     **ZH_SOURCES,
     "source.budget": ("家庭預算", "每月預算三萬元，房租佔一半。"),
@@ -237,7 +219,7 @@ WORD_SOURCES = {
 @pytest.mark.parametrize("query,expected", [
     ("旅行", {"source.trip"}), ("花蓮", {"source.trip"}), ("澆水", {"source.quiz"}),
     ("早上", {"source.quiz"}), ("預算", {"source.budget"}), ("朋友", {"source.song"}),
-    ("預算是多少", {"source.budget"}),     # 1 of 3 content tokens after filtering, but it names the Source
+    ("預算是多少", {"source.budget"}),
     ("什麼時候澆水", {"source.quiz"}),
 ])
 def test_a15_meaningful_single_zh_words_still_match(tmp_path: Path, query: str, expected: set) -> None:

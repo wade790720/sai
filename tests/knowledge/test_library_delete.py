@@ -109,7 +109,7 @@ def test_chat_retrieval_leaves_out_the_source_and_what_came_only_from_it(tmp_pat
     assert _keys(retriever, "現金流是什麼") == {"source.cash", "concept.cash_flow"}
     library.delete("source.cash")
     assert _keys(retriever, "現金流是什麼") == set()
-    assert _keys(retriever, "Kubernetes") == {"source.k8s"}  # other sources are untouched
+    assert _keys(retriever, "Kubernetes") == {"source.k8s"}
     assert _keys(retriever, "蒼鷺田野調查應該從哪裡開始？") == {"concept.heron_field_research"}
 
 
@@ -127,7 +127,6 @@ def test_the_whole_document_goes_and_no_revision_or_copy_resurfaces(tmp_path: Pa
     assert all(library.page(sid) is None for sid in ids)
     assert library.tree()["groups"][-1]["sources"] == []
     assert library.list_sources() == [] and library.list_sources(q="報告") == []
-    # Importing the same bytes again later is a new act of the Owner: a new document, not linked to the deleted one.
     again = _drop(service, {"f/報告.pdf": v1_bytes})["f/報告.pdf"]
     assert [s["id"] for s in library.list_sources()] == [_sid(again)]
     assert "same_bytes_as" not in again and again["independence_key"] == _sid(again)
@@ -148,7 +147,7 @@ def test_new_bytes_at_a_deleted_path_start_a_new_document(tmp_path: Path):
 
 def test_an_activated_source_without_a_shelf_row_is_really_deleted(tmp_path: Path):
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws"))
-    library = Library(WS, root=tmp_path / "k", knowledge=store, staging_root=tmp_path / "s")  # no library.add
+    library = Library(WS, root=tmp_path / "k", knowledge=store, staging_root=tmp_path / "s")
     retriever = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
     retriever.withdrawn = library.withdrawn_refs
     assert library.delete_impact("source.cash")["ids"] == ["source.cash"]
@@ -199,7 +198,7 @@ def test_a_copy_or_version_without_a_shelf_row_goes_with_its_document(tmp_path: 
 CHAIN = {"source.k8s": {"lineage": "source.react", "revision": 2}, "source.pg": {"lineage": "source.react", "revision": 3}}
 
 
-@pytest.mark.parametrize("withdrawn", ["source.react", "source.k8s"])  # v1, whose id names the chain, and v2
+@pytest.mark.parametrize("withdrawn", ["source.react", "source.k8s"])
 def test_a_copy_of_a_withdrawn_version_is_its_own_document(tmp_path: Path, withdrawn: str):
     library, _retriever = _linked_library(tmp_path, {**CHAIN, "source.lunch": {"same_bytes_as": withdrawn}},
                                           ("source.react", "source.k8s", "source.pg"))
@@ -219,7 +218,7 @@ def test_a_copy_of_a_withdrawn_first_import_is_not_deleted_with_its_next_version
     v2 = _drop(service, {"d/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/報告.pdf"]
     library.withdraw(_sid(v1), reason="reclassified_personal")
     assert {s["id"] for s in library.list_sources()} == {_sid(dup), _sid(v2)}
-    assert library.document_root(_sid(dup)) == _sid(v1)  # the stored independence key stays a bare id
+    assert library.document_root(_sid(dup)) == _sid(v1)
     assert library.delete(_sid(dup))["deleted"] == [_sid(dup)]
     assert library.page(_sid(v2)) is not None
 
@@ -252,7 +251,6 @@ def test_a_withdrawn_version_or_first_copy_leaves_the_document_index(tmp_path: P
     dup = _drop(service, {"e/報告.pdf": data})["e/報告.pdf"]
     v2 = _drop(service, {"d/報告.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/報告.pdf"]
     library.withdraw(_sid(v1), reason="reclassified_personal")
-    # The copy is no longer hidden behind its withdrawn first copy, and v2 lists no withdrawn version.
     assert {s["id"] for s in library.list_sources()} == {_sid(dup), _sid(v2)}
     assert library.page(_sid(v2))["revisions"] == []
 
@@ -306,8 +304,6 @@ def _rekey(root: Path, keys: dict[str, str], refs: dict[str, list[str]]) -> Path
 def _keyed_library(monkeypatch, tmp_path: Path, keys: dict[str, str], refs: dict[str, list[str]]):
     from sai.knowledge import loader, workspace_store
 
-    # The loader refuses a ref that is not a source id of the bundle; objects stored before that check, or
-    # read some other way, may still carry a document key. Load without the check to reach the retriever.
     monkeypatch.setattr(workspace_store, "load_knowledge_bundle",
                         lambda path, validate=True: loader.load_knowledge_bundle(path, validate=False))
     store = WorkspaceKnowledgeStore(persist_dir=_rekey(build_workspace(tmp_path / "ws"), keys, refs))
@@ -357,7 +353,7 @@ def test_a_deleted_source_gets_no_organize_suggestion(tmp_path: Path):
     reorg = core.library_reorg
     reorg.router = FakeRouter(_reply({"source_id": a, "region_id": region, "new_region": None, "reason": "r"}))
     assert [p["source_id"] for p in organise(reorg, _ok(reorg))["proposals"]] == [a]
-    rows = reorg.catalogue([a])  # a job batch's rows taken before the delete
+    rows = reorg.catalogue([a])
     core.library.delete(a)
     assert reorg.pending() == []
     size = reorg.file.stat().st_size

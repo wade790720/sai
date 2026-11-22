@@ -1,4 +1,3 @@
-// Static guards: least-privilege manifest, no remote code, no eval, no unexpected network targets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';

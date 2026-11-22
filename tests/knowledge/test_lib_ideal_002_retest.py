@@ -38,8 +38,6 @@ def _old_load_pdf(path):
     return LoadedSource(snap.text, warnings=[])
 
 
-# -- (a) blank pages --------------------------------------------------------------------------
-
 @pytest.mark.parametrize("pages,expect", [
     (["First page has text about apples.", "", "Third page has text about pears."], {"apples": 1, "pears": 3}),
     (["", "Second page has text about apples.", "Third page has text about pears."], {"apples": 2, "pears": 3}),
@@ -54,8 +52,6 @@ def test_a_blank_pages_keep_page_numbers(tmp_path: Path, pages, expect):
     assert got == {word: [n] for word, n in expect.items()}, (got, run.warnings)
     assert "PDF page numbers are not available for this source" not in run.warnings
 
-
-# -- criterion 3: re-chunking does not move ids or offsets vs cce4d63 ------------------------
 
 @pytest.mark.parametrize("pages", [
     PAGES,
@@ -77,13 +73,11 @@ def test_reimport_keeps_locator(tmp_path: Path):
     data = make_pdf(["Apples one.", "", "Pears one is here."])
     v1 = _drop(service, {"d/r.pdf": data})["d/r.pdf"]
     before = library.locate(_sid(v1), "Pears one is here")
-    _drop(service, {"d/r.pdf": data})  # exact duplicate
-    _drop(service, {"d/r.pdf": make_pdf(["Changed.", "Pears one is here."])})  # revision
+    _drop(service, {"d/r.pdf": data})
+    _drop(service, {"d/r.pdf": make_pdf(["Changed.", "Pears one is here."])})
     assert before == {"segment_id": "segment.0002", "page": 3}
     assert library.locate(_sid(v1), "Pears one is here") == before
 
-
-# -- (b) one document, one entry, one witness -------------------------------------------------
 
 def test_b_copies_share_the_independence_key_across_regions(tmp_path: Path):
     library, service = _setup(tmp_path)
@@ -112,10 +106,8 @@ def test_b_copy_of_old_version_with_latest_is_one_input(tmp_path: Path):
     v1 = _drop(service, {"d/r.pdf": a})["d/r.pdf"]
     v2 = _drop(service, {"d/r.pdf": make_pdf(PAGES[:2] + ["The launch budget is 9100 dollars."])})["d/r.pdf"]
     back = _drop(service, {"d/r.pdf": a})["d/r.pdf"]
-    # Coordinator decision (round 2): the same path with older bytes is a restore (version 3).
     assert back["restored_from"] == _sid(v1) and back["revision"] == 3
     assert library.one_per_document([_sid(v2), _sid(back)]) == [_sid(back)]
-    # A copy of version 1 at another path still collapses into the same document.
     other = _drop(service, {"e/copy.pdf": a})["e/copy.pdf"]
     assert other["same_bytes_as"] == _sid(v1)
     assert library.one_per_document([_sid(v2), _sid(other)]) == [_sid(v2)]
@@ -142,10 +134,8 @@ def test_b_region_count_counts_a_document_once(tmp_path: Path):
     library.move_to_region(_sid(first), region)
     copy = _drop(service, {"x/a.pdf": same})["x/a.pdf"]
     assert copy["same_bytes_as"] == _sid(first)
-    assert (_count(library, region), _count(library)) == (1, 0)  # the copy is not counted anywhere
+    assert (_count(library, region), _count(library)) == (1, 0)
 
-
-# -- (c) casefold -----------------------------------------------------------------------------
 
 def test_c_casefold_same_file(tmp_path: Path):
     _library, service = _setup(tmp_path)
@@ -173,8 +163,6 @@ def test_c_two_case_variants_in_one_collection(tmp_path: Path):
     assert len(numbers) == len(set(numbers))
 
 
-# -- (d) cache --------------------------------------------------------------------------------
-
 def test_d_cache_rebuilds_on_import(tmp_path: Path):
     library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": make_pdf(PAGES)})["d/r.pdf"]
@@ -186,8 +174,6 @@ def test_d_cache_rebuilds_on_import(tmp_path: Path):
     ids = [i["id"] for d in [None] for i in library.list_sources()]
     assert _sid(v2) in ids and _sid(v1) not in ids
 
-
-# -- essence locator, conflict sides ----------------------------------------------------------
 
 def test_essence_region_one_lineage_no_self_conflict(tmp_path: Path):
     library, service = _setup(tmp_path)

@@ -1,8 +1,8 @@
 """Read-only Google Drive v3 client (LIVING-002B).
 
-Three GETs and nothing else: file metadata, Google Docs export, and file
-download. Any other method or path is refused before the network is touched
-asserted by test, so this client cannot write back to anyone's Drive.
+Three GETs and nothing else: file metadata, Google Docs export and file
+download. Any other path is refused before a request is sent, so this client
+cannot write to anyone's Drive.
 """
 
 from __future__ import annotations
@@ -16,12 +16,11 @@ import httpx
 from sai.connectors.gdrive.oauth import DriveError
 
 DRIVE_API = "https://www.googleapis.com/drive/v3"
-# A file id is Google's own token; anything else is not forwarded.
 FILE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
 _READ_PATHS = (re.compile(r"^/files/[A-Za-z0-9_-]+$"), re.compile(r"^/files/[A-Za-z0-9_-]+/export$"))
 
 METADATA_FIELDS = "id,name,mimeType,size,parents,webViewLink,createdTime,modifiedTime,trashed,owners(displayName)"
-# One import is one document. Google itself caps Docs export at 10 MB.
+# Google caps files.export output at 10 MB.
 MAX_BYTES = 10 * 1024 * 1024
 
 
@@ -82,7 +81,6 @@ class DriveClient:
 
 
 def _error_for(status: int) -> DriveError:
-    # 403 and 404 stay distinct: "no permission" must never read as "not there".
     if status == 401:
         return DriveError("unauthorized", "Google refused the access token", hint="connect Google Drive again", status=409)
     if status == 403:

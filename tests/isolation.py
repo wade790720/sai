@@ -47,13 +47,13 @@ def _paths(obj: Any, seen: set[int], depth: int = 0) -> Iterator[tuple[str, Path
 
 
 def assert_isolated(core: Any, tmp_path: Path) -> None:
-    protected = SANDBOX.protected  # computed once, before any test set SAI_ROOT
+    protected = SANDBOX.protected
     bad = []
     for where, path, persists in _paths(core, set()):
         c = canonical(path)
         knowledge_root = where.startswith("WorkspaceKnowledgeStore")
         if any(inside(c, root) for root in protected) and (persists or knowledge_root):
-            bad.append(where)  # the path itself is not printed: it may be personal
+            bad.append(where)
     if bad:
         raise IsolationError("store(s) point at the real data directory: " + "; ".join(sorted(set(bad))))
     if not inside(canonical(core.knowledge.root), canonical(tmp_path)):

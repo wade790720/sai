@@ -1,5 +1,3 @@
-"""Universe base class (separate module to avoid circular imports)."""
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

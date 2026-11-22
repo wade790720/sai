@@ -22,7 +22,6 @@ from tests.test_living_004r1 import SOURCES, WS, build_workspace
 from tests.test_living_004r2_retrieval import ZH_SOURCES
 
 BASELINE = Path(__file__).with_name("eval_retrieval_baseline.json")
-#: The RetrievedKnowledgeItem fields that existed at the base commit (`strong` came later).
 FIELDS = ["scope_id", "bundle_id", "object_id", "source_id", "type", "title", "excerpt", "score", "alias_only"]
 
 

@@ -1,7 +1,4 @@
-// Personal Universe review UX (UX-PERSONAL-UNIVERSE-SEARCH-001).
-//   npm run check:review-ux
-// Transpiled with the project's TypeScript like the other check scripts, so it
-// runs on Node 20 (--experimental-strip-types needs Node >= 22.6).
+// Transpiled with TypeScript so it runs on Node 20: --experimental-strip-types needs Node >= 22.6.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -45,11 +42,11 @@ const names = candidateNames(rows)
 assert.equal(names.get('cand_111111111111'), '核心路徑')
 assert.equal(candidateLabel(rows[2], names, false), '核心路徑與微小進步的關聯')
 assert.equal(candidateLabel(rows[3], names, false), '核心路徑與未命名概念的關聯')
-assert.equal(needsReviewContext(rows[2], names), true) // Sai inference is not a user fact.
-assert.equal(needsReviewContext(rows[3], names), true) // Opaque endpoint.
+assert.equal(needsReviewContext(rows[2], names), true)
+assert.equal(needsReviewContext(rows[3], names), true)
 const groups = groupReviewCandidates(rows, false, names)
 assert.equal(groups.length, 4)
 assert.deepEqual(groups[3].candidates.map((item) => item.id), ['r2', 'r3'])
-assert.equal(rows[3].status, 'CANDIDATE') // Visual grouping never decides or mutates.
+assert.equal(rows[3].status, 'CANDIDATE')
 assert.equal(candidateLabel(relation('self', 'cand_111111111111', 'cand_111111111111'), names, false), '核心路徑：指向自身的關聯提案')
 console.log('Personal Universe review UX checks passed')

@@ -19,7 +19,6 @@ type Hit = { key: string; label: string; kind: Kind; path: string; source?: stri
 // UIUX-FIX-COPY-001: page hits use the dock's names (one name per page).
 const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null
 
-/** Opens an editor link the way a click on an <a> would, so it can be observed (and stopped) like any link click. */
 function openLink(href: string) {
   const a = document.createElement('a')
   a.href = href
@@ -54,7 +53,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     void runtimeUniverse().then((view) => {
       if (mounted) setCandidates(view.candidates.filter((candidate) => candidate.governable !== false && candidate.status !== 'REJECTED'))
     }).catch(() => { /* Offline search still has pages. */ })
-    // The Library's own read, so a region made while the star map waits to redraw is listed, and a removed one is not.
     void runtimeLibrary().then((tree) => { if (mounted) setRegions(tree.regions.map((g) => g.region)) }).catch(() => { /* same */ })
     void runtimeListThreads().then((list) => { if (mounted) setThreads(list) }).catch(() => { /* same */ })
     // shortcut: matches the newest 200 highlights in the browser; move to the runtime when people keep more.
@@ -66,7 +64,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  // Knowledge is matched by the runtime (lexical + CJK bigrams), so its hits are not re-filtered here.
   const trimmed = query.trim()
   useEffect(() => {
     if (trimmed.length < 2) return
@@ -80,7 +77,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
             key: `${kind}:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
             label: item.title,
             kind,
-            // The workspace opens the concept on the star map: its page when drawn, else its 區域.
             path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`concept:${item.object_id}`)}`,
           }] : []
         }) })
@@ -92,12 +88,10 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const hits = useMemo(() => {
     const pages: Hit[] = [
       { key: 'home', label: t('saiShell:nav.home'), kind: 'page', path: '/' },
-      // The /docs portal exists in a dev build only (DEV-DOCS-PORTAL-001).
       ...(DEV_MODE ? [{ key: 'docs', label: t('saiShell:nav.docs'), kind: 'page' as const, path: '/docs' }] : []),
     ]
     const q = trimmed.toLocaleLowerCase()
     if (!q) return pages
-    // Only hits for the current text count; an older answer is dropped.
     const found = knowledge.q === trimmed ? knowledge.hits : []
     const matches = (hit: Hit) => hit.label.toLocaleLowerCase().includes(q)
     const names = candidateNames(candidates)
@@ -107,10 +101,8 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       key: `candidate:${candidate.id}`,
       label: candidateLabel(candidate, names, i18n.language.startsWith('en')),
       kind: 'candidate',
-      // A candidate waits in 待你確認.
       path: `${HOME_NEXT_PATH}?go=panel:review`,
     }))
-    // By the region's own id: the workspace opens it on the star map, and the map redraws first when it lacks it.
     const regionHits: Hit[] = regions.map((r) => ({
       key: `region:${r.id}`,
       label: r.name,
@@ -158,7 +150,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     } else if (event.key === 'Enter' && event.target === inputRef.current && hits[activeIndex]) {
       event.preventDefault()
       const hit = hits[activeIndex]
-      // Ctrl+Enter on a docs row opens the file at its line in the editor (dev build only).
       if ((event.ctrlKey || event.metaKey) && hit.editor) { openLink(hit.editor); onClose() }
       else openHit(hit)
     } else if (event.key === 'Tab') {
@@ -172,7 +163,6 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  // Knowledge results arrive late; keep the highlight on a real row.
   const activeIndex = Math.min(active, Math.max(0, hits.length - 1))
 
   return (

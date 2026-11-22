@@ -1,12 +1,8 @@
 """Capture surface: SAI-V4-PRODUCTION-M5 (ADR-067, SPEC `capture_surface`).
 
 The browser extension pairs with one Workspace through a one-time code, then
-sends highlights with a capture token. The
-token is stored only as its sha256 and grants nothing outside /v1/capture/*.
-
-Storage (gitignored): data/capture/pairing.json {workspace_id: {token_sha256,
-extension_origin, created_at}}. Pending codes live in memory only. Transcripts
-saved by an older version stay in data/capture/transcripts/; nothing reads them.
+sends highlights with a capture token. The token is stored only as its sha256
+and grants nothing outside /v1/capture/*.
 """
 
 from __future__ import annotations
@@ -67,15 +63,12 @@ class CaptureStore:
         self._lock = threading.Lock()
         self._persist = persist
         self._dir = Path(persist_dir) if persist_dir else get_sai_root() / "data" / "capture"
-        self._codes: dict[str, dict[str, Any]] = {}  # workspace_id -> {code, expires, attempts}
+        self._codes: dict[str, dict[str, Any]] = {}
         self._pairings: dict[str, dict[str, Any]] = self._read(self._dir / "pairing.json") if persist else {}
-        # A pairing file that exists but does not parse reads as "not paired"; health reports it.
         self._degraded = bool(persist and not self._pairings and (self._dir / "pairing.json").is_file()
                               and (self._dir / "pairing.json").stat().st_size > 2)
-        # SAI-485: the copy of that file, made before the next pairing replaces it.
+        # SAI-485: a copy of the unreadable file, made before the next pairing replaces it.
         self.kept_aside: Optional[Path] = keep_unreadable(self._dir / "pairing.json") if self._degraded else None
-
-    # -- files ---------------------------------------------------------------
 
     @staticmethod
     def _read(path: Path) -> dict[str, Any]:
@@ -108,8 +101,6 @@ class CaptureStore:
                                            path_category="capture", cause=OSError("pairing.json not copied"))
             self._write(self._dir / "pairing.json", self._pairings)
 
-    # -- pairing -------------------------------------------------------------
-
     def new_code(self, workspace_id: str) -> dict[str, Any]:
         """One active code per Workspace; a new one replaces the old."""
         code = f"{secrets.randbelow(10**6):06d}"
@@ -132,9 +123,9 @@ class CaptureStore:
             if not hmac.compare_digest(code.encode("utf-8"), pending["code"].encode("utf-8")):
                 pending["attempts"] += 1
                 if pending["attempts"] >= MAX_CODE_ATTEMPTS:
-                    self._codes.pop(workspace_id, None)  # the person must ask Settings for a new code
+                    self._codes.pop(workspace_id, None)
                 raise CaptureError("invalid_code", 401)
-            del self._codes[workspace_id]  # single use
+            del self._codes[workspace_id]
             token = secrets.token_urlsafe(32)
             previous = self._pairings.get(workspace_id)
             self._pairings[workspace_id] = {"token_sha256": _sha(token), "extension_origin": extension_origin,
@@ -157,7 +148,7 @@ class CaptureStore:
                 try:
                     self._save_pairings()
                 except PersistenceError:
-                    self._pairings[workspace_id] = previous  # memory keeps what the disk still says
+                    self._pairings[workspace_id] = previous
                     raise
         return previous is not None
 

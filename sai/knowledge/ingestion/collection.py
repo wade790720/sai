@@ -13,8 +13,7 @@ drop becomes one collection.
 
 Nothing here calls a model or reads an image. Release does not activate by
 itself: the runtime route does, through the same promote path as a manual
-activate. One document is one
-independence group (LIB-IDEAL-004): its versions and same-bytes copies share
+activate. One document is one independence group (LIB-IDEAL-004): its versions and same-bytes copies share
 the document root's key; two documents in one folder are two groups.
 """
 
@@ -70,7 +69,6 @@ KNOWLEDGE, PERSONAL = "knowledge", "personal"
 _ID = re.compile(r"col_[0-9a-f]{20}")
 _SKIP_NAMES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
 
-# Triage signals. Deterministic, shown to the Owner, who decides.
 _PLAN = re.compile(r"路線圖|執行計畫|計畫|計劃|roadmap|(?<![a-z])plans?(?![a-z])", re.I)
 _GOAL = re.compile(r"目標|願景|(?<![a-z])(goals?|okrs?)(?![a-z])", re.I)
 _METHOD = re.compile(r"萃取|拆解|心得|筆記|我的|(?<![a-z])(my|method|notes|breakdown)(?![a-z])", re.I)
@@ -116,7 +114,6 @@ def _first_person(text: str) -> bool:
         return True
     words = len(_EN_WORD.findall(text))
     hits = len(_EN_FIRST.findall(text))
-    # Prompt sheets ("I want you to act as...") sit near 3 %; a person's own notes run higher.
     return hits >= 5 and hits / max(words, 1) >= 0.05
 
 
@@ -156,7 +153,6 @@ def _folder(path: str) -> str:
 
 
 def _staged_metadata(art: Path) -> Optional[dict[str, Any]]:
-    """The Source metadata in staging/<run_id>/staged_bundle.yaml, or None when unreadable."""
     import yaml
 
     try:
@@ -177,7 +173,7 @@ def _independence(meta: Optional[dict[str, Any]]) -> Optional[tuple]:
 
 
 def _inherited_key(entry: dict[str, Any]) -> str:
-    """A prior copy's key. A folder key from before LIB-IDEAL-004 becomes that document's root."""
+    """A folder key from before LIB-IDEAL-004 becomes that document's root."""
     key = str(entry.get("independence_key") or "")
     return str(entry.get("lineage") or key) if is_folder_key(key) else key
 
@@ -211,19 +207,14 @@ class CollectionService:
                 root = Path(tempfile.mkdtemp(prefix="sai-collections-"))
         self.root = Path(root)
         self._staging_root = staging_root
-        # The attachment store's temp + content-addressed finalize, in its own
-        # root: collection blobs are never swept by the chat-attachment lifecycle.
         self.blobs = AttachmentStore(root=self.root)
         self._lock = threading.RLock()
         self.library = None
-        #: collection id -> (state file size, mtime, file id; parsed state), for `_read_only`.
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     @property
     def staging_root(self) -> Path:
         return Path(self._staging_root) if self._staging_root else default_staging_root()
-
-    # -- state ----------------------------------------------------------------
 
     def _state_path(self, collection_id: str) -> Path:
         if not _ID.fullmatch(collection_id or ""):
@@ -242,7 +233,6 @@ class CollectionService:
         return state
 
     def _read_only(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
-        """`_load`, parsed again only when the state file changed. The result is shared: never modify it."""
         try:
             st = self._state_path(collection_id).stat()
             key = (st.st_size, st.st_mtime_ns, st.st_ino)
@@ -254,7 +244,7 @@ class CollectionService:
         try:
             state = self._load(collection_id, workspace_id)
         except CollectionError:
-            self._parsed.pop(collection_id, None)  # a deleted or unreadable collection keeps no parsed state
+            self._parsed.pop(collection_id, None)
             raise
         if key is not None:
             self._parsed[collection_id] = (key, state)
@@ -278,7 +268,6 @@ class CollectionService:
         files = state.get("files") or {}
         entry = files.get(path)
         if entry is None:
-            # The inventory strips a folder every file shares; its item keeps the uploaded path.
             item = next((i for i in state.get("items") or [] if isinstance(i, dict) and i.get("path") == path), None)
             entry = files.get(str(item.get("original_path") or "")) if item else None
         sha = entry.get("sha") if isinstance(entry, dict) else None
@@ -323,8 +312,6 @@ class CollectionService:
         return {k: state[k] for k in ("id", "name", "created_at", "status", "summary", "items")} | {
             "file_count": len(state["files"])}
 
-    # -- upload -----------------------------------------------------------------
-
     def add_file(self, collection_id: str, workspace_id: str, raw_path: str,
                  stream: Callable[[Callable[[bytes], None]], int], *, source: str = "") -> dict[str, Any]:
         """One uploaded file. A zip is expanded into the collection here; with
@@ -343,7 +330,7 @@ class CollectionService:
             loose = bool(state.get("loose_is_new")) and "/" not in path
         ext = _ext(path)
         if ext not in DOC_TYPES and ext not in IMAGE_EXT and ext != ZIP_EXT:
-            stream(lambda _chunk: None)  # read and drop: the inventory only needs the name
+            stream(lambda _chunk: None)
             entry = {"sha": None, "size": 0, "reason": "type_unsupported"}
             return self._record(collection_id, workspace_id, {path: entry})[path] | {"path": path}
         limit = ZIP_BYTES if ext == ZIP_EXT else FILE_BYTES
@@ -380,15 +367,14 @@ class CollectionService:
                 doc_sha, size = self._store(feed, FILE_BYTES)
                 if not existed:
                     fresh.append(doc_sha)
-                # "source" survives into the inventory, which forces these to the personal lane.
                 entries[f"instagram/{name}"] = {"sha": doc_sha, "size": size, "source": "instagram"}
             self._record(collection_id, workspace_id, entries)
         except Exception:
-            for doc_sha in fresh:  # a failed import leaves no orphan month documents
+            for doc_sha in fresh:
                 self.blobs.delete_blob(doc_sha)
             raise
         finally:
-            self.blobs.delete_blob(sha)  # the export is the user's whole account archive: keep only the posts
+            self.blobs.delete_blob(sha)
         return {"path": path, "archive": True, "files": len(entries), "posts": len(posts)}
 
     def _record(self, collection_id: str, workspace_id: str, entries: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -451,7 +437,7 @@ class CollectionService:
                 try:
                     path = clean_path(posixpath.join(base, name) if base else name)
                 except CollectionError:
-                    continue  # a member that would escape is not part of the collection
+                    continue
                 ext = _ext(path)
                 if ext not in DOC_TYPES and ext not in IMAGE_EXT:
                     out[path] = {"sha": None, "size": member.file_size, "reason": "type_unsupported"}
@@ -480,8 +466,6 @@ class CollectionService:
                     out[path] = {"sha": None, "size": member.file_size, "reason": "archive_member_unreadable"}
         return out
 
-    # -- inventory ----------------------------------------------------------------
-
     def inventory(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         """Stage every readable document; report the rest. Runs once."""
         from sai.connectors.web.extract import extract_page
@@ -493,7 +477,6 @@ class CollectionService:
             if not state["files"]:
                 raise CollectionError(400, "collection_empty", "nothing was uploaded to this collection")
             files = _strip_common_root(state["files"])
-            # The dropped folder's name, when every file shared it (LIBRARY-REORG-001 item 7).
             first = next(iter(files.values()), {})
             root = str(first.get("original_path") or "").split("/", 1)[0] if first.get("original_path") else ""
             # WS-A: the same bytes staged earlier in this Workspace keep that copy's identity.
@@ -538,7 +521,6 @@ class CollectionService:
                     item.update(self._stage(collection_id, n, path, folder, entry["sha"], scope,
                                             pages.get(path), files, root=root, prior=prior))
                     if entry.get("source") == "instagram" and item.get("status") == STAGED:
-                        # Own posts are Personal Context candidates, never Knowledge.
                         item.update(route_proposed=PERSONAL, route=PERSONAL, category=item.get("category") or "PREFERENCE",
                                     signals=[*item.get("signals", []), "instagram_export"])
                 items.append(item)
@@ -552,20 +534,19 @@ class CollectionService:
             return self.view(state)
 
     def _prior_copies(self, workspace_id: str, collection_id: str) -> dict[str, dict[str, Any]]:
-        """blob sha -> {run_id, independence_key} of its first staged copy in this Workspace's other collections.
+        """Maps each blob sha to {run_id, independence_key} of its first staged copy in this Workspace's other collections.
 
-        LIB-IDEAL-002: also "path:<uploaded path>" -> the latest revision staged at that
+        LIB-IDEAL-002: also maps "path:<uploaded path>" to the latest revision staged at that
         path ({run_id, independence_key, revision, lineage, path}). The uploaded path is
         a source's identity across re-imports.
         """
         found: list[tuple[str, str, dict[str, str]]] = []
         revisions: list[tuple[int, str, str, dict[str, Any]]] = []
-        # A deleted source is no first copy and no earlier revision: a later import is a new document.
         gone: set[str] = set()
         if self.library is not None:
             try:
                 gone = self.library.withdrawn_ids(workspace_id)
-            except Exception:  # a library failure never fails a stage
+            except Exception:
                 _log.exception("library read before stage failed")
         for path in sorted((self.root / "state").glob("*.json")):
             try:
@@ -583,12 +564,10 @@ class CollectionService:
                 if f"source.ingest.{item['run_id']}" in gone:
                     continue
                 if item.get("same_bytes_as"):
-                    continue  # a copy is never the first copy, even when two inventories share a second
+                    continue
                 uploaded = str(item.get("original_path") or item.get("path") or "")
                 sha = (files.get(uploaded) or {}).get("sha")
                 at = str(state.get("inventoried_at") or "")
-                # A restore repeats an older version's bytes; the older version stays their first copy,
-                # because inventoried_at has whole seconds and cannot order the two.
                 if sha and not item.get("restored_from"):
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
@@ -603,7 +582,6 @@ class CollectionService:
         prior: dict[str, dict[str, Any]] = {}
         for _at, sha, copy in sorted(found, key=lambda row: row[0]):
             prior.setdefault(sha, copy)
-        # The highest revision wins: two inventories in one second cannot reorder a chain.
         for _n, _at, _rid, latest in sorted(revisions, key=lambda row: row[:3]):
             older = (prior.get(identity_key(latest["path"])) or {}).get("shas") or {}
             prior[identity_key(latest["path"])] = latest | {"shas": older | ({latest["sha"]: latest["run_id"]}
@@ -627,7 +605,6 @@ class CollectionService:
         key = f"source.ingest.{run_id}"
         copy = (prior or {}).get(sha)
         if copy is None:
-            # A second copy inside this collection: the first one staged here wins.
             copy = (prior or {}).get(f"here:{sha}")
         # LIB-IDEAL-002: the same uploaded path with other bytes is a new revision. It is
         # the same witness, so it keeps the chain's independence key. Earlier versions
@@ -636,11 +613,9 @@ class CollectionService:
         earlier = (prior or {}).get(identity_key(uploaded))
         if earlier is not None and not earlier.get("independence_key"):
             earlier = None
-        # The bytes of an older version of this path are a restore: the next version, not a copy.
         restored = (earlier.get("shas") or {}).get(sha) if earlier is not None and sha != earlier.get("sha") else None
         same: dict[str, Any] = {}
         if copy is not None and copy.get("independence_key") and not restored:
-            # Same bytes are one witness: a re-import does not add an independent source.
             key = _inherited_key(copy)
             same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
         elif earlier is not None:
@@ -666,18 +641,17 @@ class CollectionService:
         except (OSError, ValueError):
             done = None
         source = done.get("source") if isinstance(done, dict) else None
-        # A file added after the kill shifts n, so the folder must belong to this very file.
         if (isinstance(source, dict) and done.get("status") == IngestionRunStatus.STAGED.value
                 and source.get("original_path") == str(Path(request.source_path).resolve())
                 and source.get("uri") == request.uri and (art / "normalized.txt").is_file()
                 and _independence(_staged_metadata(art)) == _independence(request.metadata)):
             run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
-            run.artifact_dir = str(art)  # the staging root may have moved since
+            run.artifact_dir = str(art)
         else:
             if art.exists():
                 if art.resolve().parent != self.staging_root.resolve():
                     raise CollectionError(500, "staging_path_invalid", "a staging folder is outside the staging root")
-                shutil.rmtree(art)  # a half-written folder from the killed run, never another run's
+                shutil.rmtree(art)
             try:
                 run = run_ingestion(request, staging_root=self.staging_root)
             except IngestionError as exc:
@@ -686,8 +660,6 @@ class CollectionService:
         if prior is not None:
             prior.setdefault(f"here:{sha}", {"run_id": run.run_id, "independence_key": key})
             if "same_bytes_as" not in same:
-                # Two files with one identity in one drop (Report.pdf and report.pdf from a zip)
-                # take the next numbers in path order, so a chain never repeats a number.
                 shas = (earlier or {}).get("shas") or {}
                 prior[identity_key(uploaded)] = {
                     "run_id": run.run_id, "independence_key": key, "revision": int(same.get("revision") or 1),
@@ -705,8 +677,6 @@ class CollectionService:
                 "category": category, "signals": signals, "warnings": run.warnings,
                 # INGEST-CLEAN-001: a garbled source is held out of bulk activation.
                 "text_quality": run.text_quality}
-
-    # -- triage ---------------------------------------------------------------------
 
     def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
         """Staged Knowledge not yet activated. Inventory first. Does not confirm Personal files."""
@@ -744,7 +714,6 @@ class CollectionService:
                 if want == PERSONAL and not item.get("category"):
                     item["category"] = "PREFERENCE"
                 if item["status"] == IMAGE and want == KNOWLEDGE:
-                    # An image has no text: it cannot be Knowledge.
                     item.update(status=UNSUPPORTED, reason="image_not_knowledge", route=None)
             for item in state["items"]:
                 if item.get("route") != PERSONAL:
@@ -768,8 +737,6 @@ class CollectionService:
             self._save(state)
             return self.view(state)
 
-    # -- activation -------------------------------------------------------------------
-
     def activation_targets(self, collection_id: str, workspace_id: str, folder: Optional[str]) -> list[dict[str, Any]]:
         state = self._load(collection_id, workspace_id)
         if state["status"] != CONFIRMED:
@@ -792,7 +759,6 @@ class CollectionService:
 
 
 def _resolve(html_path: str, src: str) -> Optional[str]:
-    """An <img src> as a path inside the collection, relative to the page."""
     parts = urlsplit(src)
     if parts.scheme or parts.netloc or not parts.path:
         return None
@@ -804,8 +770,6 @@ def _resolve(html_path: str, src: str) -> Optional[str]:
 
 
 def _strip_common_root(files: dict[str, Any]) -> dict[str, Any]:
-    """A dropped folder (or a zip of one) arrives as root/...: the collection
-    root is that folder, so the folders that matter are one level down."""
     heads = {p.split("/", 1)[0] for p in files}
     if len(heads) == 1 and all("/" in p for p in files):
         return {p.split("/", 1)[1]: e | {"original_path": p} for p, e in files.items()}

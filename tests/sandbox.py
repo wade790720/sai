@@ -10,7 +10,7 @@ Three layers, installed for the whole pytest session by tests/conftest.py:
 2. Write boundary. The low-level file operations (open for writing, os.open
    with write flags, replace/rename/remove/mkdir/rmdir, pathlib's accessor,
    sqlite3.connect) refuse any target that canonically resolves inside a
-   PROTECTED root: the real data/ directory .env / .env.local and config/.
+   PROTECTED root: the real data/ directory, .env, .env.local and config/.
    Canonical = realpath (symlinks, junctions, "..", relative paths resolved)
    + normcase, then os.path.commonpath, never a string prefix. The error is
    a BaseException, so a store's `except Exception` cannot swallow it, and
@@ -54,8 +54,6 @@ def canonical_link(path: Any) -> str:
 
 
 def canonical(path: Any) -> str:
-    """realpath (follows symlinks / junctions / reparse points that exist) +
-    normcase. Relative paths resolve against the current directory."""
     return os.path.normcase(os.path.realpath(os.fspath(path)))
 
 
@@ -67,12 +65,11 @@ def inside(target: str, root: str) -> bool:
 
 
 def real_roots() -> list[str]:
-    """The person's real data, discovered, not only one hardcoded folder."""
     import sai.paths as paths
 
     roots = {REPO, paths.DEFAULT_SAI_ROOT}
     env_root = os.environ.get("SAI_ROOT")
-    if env_root:  # a SAI_ROOT inherited from the shell is someone's real root
+    if env_root:
         roots.add(Path(env_root))
     out: set[str] = set()
     for r in roots:
@@ -98,7 +95,7 @@ def credential_env_names() -> list[str]:
                 names |= set(dotenv_values(REPO / name))
     except ImportError:
         pass
-    names.discard("SAI_ROOT")  # set per test by the sandbox itself
+    names.discard("SAI_ROOT")
     return sorted(names)
 
 
@@ -108,14 +105,11 @@ class Sandbox:
         self.credential_env = credential_env_names()
         self.violations: list[str] = []
         self.enforce = os.environ.get("SAI_TEST_GUARD", "enforce") != "detect"
-        #: plain attribute, not thread-local: a real-provider test's server threads share it
         self.allow_egress = False
         self._orig: dict[str, Any] = {}
 
-    # -- decisions -----------------------------------------------------------------
-
     def check_write(self, target: Any, op: str) -> None:
-        if isinstance(target, int):  # a file descriptor: its path was checked at open
+        if isinstance(target, int):
             return
         try:
             c = canonical_link(target) if op in _REMOVALS else canonical(target)
@@ -138,11 +132,9 @@ class Sandbox:
             raise SandboxViolation(msg)
 
     @staticmethod
-    def _short(c: str) -> str:  # never print a personal absolute path in full
+    def _short(c: str) -> str:
         repo = canonical(REPO)
         return "<repo>" + c[len(repo):] if c.startswith(repo) else "<outside-repo>/" + os.path.basename(c)
-
-    # -- tests of the guard itself ---------------------------------------------------
 
     @contextlib.contextmanager
     def expect(self, fragment: str = ""):
@@ -157,8 +149,6 @@ class Sandbox:
         new = self.violations[mark:]
         del self.violations[mark:]
         assert new and fragment in new[0], new
-
-    # -- install -------------------------------------------------------------------
 
     def install(self) -> None:
         sb = self
@@ -184,8 +174,6 @@ class Sandbox:
         os.open = guarded_os_open
 
         def wrap(module: Any, name: str, written: tuple[int, ...]) -> None:
-            """`written`: positions of the arguments that are MODIFIED (a copy's
-            source is only read; a move's source is deleted)."""
             key = f"{getattr(module, '__name__', module)}.{name}"
             orig = getattr(module, name)
             o[key] = (module, name, orig)
@@ -210,7 +198,7 @@ class Sandbox:
             o["accessor.open"] = acc.open
             acc.open = staticmethod(guarded_open)
             for name, written in (("mkdir", (0,)), ("unlink", (0,)), ("rmdir", (0,)), ("rename", (0, 1)),
-                                  ("replace", (0, 1)), ("symlink", (1,))):  # touch -> os.open, guarded
+                                  ("replace", (0, 1)), ("symlink", (1,))):  # Path.touch calls os.open, which is guarded
                 if hasattr(acc, name):
                     orig = getattr(acc, name)
                     o[f"accessor.{name}"] = orig
@@ -269,7 +257,7 @@ def _is_local(host: Any) -> bool:
         return h.endswith(".localhost")
 
 
-SANDBOX = Sandbox()  # installed once per session by tests/conftest.py
+SANDBOX = Sandbox()
 
 
 def read_real(path: Path) -> bytes:
@@ -277,8 +265,6 @@ def read_real(path: Path) -> bytes:
     write stays refused by the sandbox."""
     return Path(path).read_bytes()
 
-
-# -- per-test root -----------------------------------------------------------------------
 
 READ_ONLY_COPIES = ("config", "data/knowledge/fixtures")
 
@@ -291,8 +277,8 @@ def make_test_root(tmp: Path, protected: Iterable[str]) -> Path:
     for p in protected:
         if inside(c, p) or inside(p, c):
             SANDBOX._violate("test root overlaps protected real data")
-            raise SandboxViolation("test root overlaps protected real data")  # even in detect mode
-    for rel in READ_ONLY_COPIES:  # copies: the real ones are only read
+            raise SandboxViolation("test root overlaps protected real data")
+    for rel in READ_ONLY_COPIES:
         src = REPO / rel
         if src.is_dir():
             shutil.copytree(src, root / rel)

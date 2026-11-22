@@ -114,7 +114,7 @@ def test_a_failed_embed_call_keeps_the_earlier_batches(tmp_path):
     with pytest.raises(RuntimeError):
         index.sync(items, embed)
     assert len(index) == 10 and len(index.missing(items)) == 5
-    assert len(_index(tmp_path)) == 10  # and they are on disk
+    assert len(_index(tmp_path)) == 10
 
 
 def test_a_limit_embeds_only_that_many(tmp_path):

@@ -1,15 +1,7 @@
-/**
- * Attachment composer state (RUNTIME-CHAT-003D), pure, no React, no I/O.
- *
- * One chip per selected file:
- *   validating -> rejected                      (advisory checks; the runtime is authoritative)
- *   validating -> uploading -> uploaded         (a scoped attachment_id: stored locally, NOT read)
- *                          \-> failed          (UPLOAD_FAILURE: retryable or not)
- *   uploaded   -> removing -> (gone)           (DELETE only for an unsent upload)
- *   uploaded   -> sent                         (leaves the composer; the turn's receipt tells what was read)
- *
- * Uploaded is not read: reading happens in the chat turn, and what came of it
- * is the runtime's attachment_reads receipt, never a client guess.
+/*
+ * RUNTIME-CHAT-003D: client checks are advisory; the runtime is authoritative. Uploaded is
+ * not read: reading happens in the chat turn, and what came of it is the runtime's
+ * attachment_reads receipt, never a client guess.
  */
 
 export type Family = 'text' | 'pdf' | 'image'
@@ -131,7 +123,6 @@ export function reduce(chips: Chip[], a: Action): Chip[] {
     case 'restored':
       return chips.some((c) => c.receipt?.attachment_id === a.chip.receipt?.attachment_id) ? chips : [...chips, a.chip]
     case 'sent':
-      // Only uploads went with the message; anything else stays for the person to deal with.
       return chips.filter((c) => c.status !== 'uploaded')
   }
 }

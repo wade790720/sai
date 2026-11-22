@@ -1,17 +1,14 @@
-/* Popup and options pages. Always dark, like the Sai home.
-   Values copy the Sai Home tokens (ui/src/features/sai-home/shell/sai-home-next.css --sn-*,
-   ui/src/design/tokens.css --sai-font/--sai-mono). Change them there first, then here. */
 :root {
-  --bg: #04060a;                       /* --sn-bg */
-  --ink: #e6eaec;                      /* --sn-ink */
-  --ink-2: rgba(230, 234, 236, 0.62);  /* --sn-ink-2 */
-  --ink-3: rgba(230, 234, 236, 0.38);  /* --sn-ink-3 */
-  --line: rgba(255, 255, 255, 0.07);   /* --sn-line */
+  --bg: #04060a;
+  --ink: #e6eaec;
+  --ink-2: rgba(230, 234, 236, 0.62);
+  --ink-3: rgba(230, 234, 236, 0.38);
+  --line: rgba(255, 255, 255, 0.07);
   --line-strong: rgba(255, 255, 255, 0.14);
   --field: rgba(255, 255, 255, 0.04);
-  --hl: #e8c26a;                       /* --sn-hl */
+  --hl: #e8c26a;
   --on-hl: #1d1606;
-  --err: #e08b8b;                      /* --i-disagree, the Sai highlight error tone */
+  --err: #e08b8b;
   --font: "Inter", ui-sans-serif, system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   color-scheme: dark;

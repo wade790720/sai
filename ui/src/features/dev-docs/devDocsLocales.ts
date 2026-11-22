@@ -1,9 +1,6 @@
 import i18n from '../../i18n'
 
-/**
- * Strings of the dev-only docs portal. They are added when the portal loads,
- * so a production build carries none of them (DEV-DOCS-PORTAL-001).
- */
+/** DEV-DOCS-PORTAL-001: added when the portal loads, so a production build carries none of these strings. */
 const zh = {
   toc: '文件目錄',
   home: '首頁',

@@ -33,10 +33,8 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState<'region' | 'merge' | null>(null)
   const [merge, setMerge] = useState<{ id: string; label: string } | null>(null)
-  // The request succeeded and the map is re-reading. ponytail: waits for the restart; a re-read that never lands leaves it busy.
   const [waiting, setWaiting] = useState(false)
   useEffect(() => { onHold((busy !== null && !waiting) || merge !== null) }, [busy, waiting, merge, onHold])
-  // The restart keeps this panel (same concept) but hands it the new index: the wait is over.
   const [readFrom, setReadFrom] = useState(ix)
   if (readFrom !== ix) { setReadFrom(ix); setWaiting(false); setBusy(null) }
   useEffect(() => () => onHold(false), [onHold])
@@ -74,7 +72,6 @@ export function ConceptPanel({ cid, ix, canon, notice, onChanged, onHold }: {
   }
   const confirmMerge = async () => {
     if (!merge) return
-    // The picked concept stays; this one is dropped into it.
     const ok = await run('merge', 'merge', () => runtimeKnowledgeMerge(merge.id, [cid]), t('concept.merged', { to: merge.label }), merge.id)
     if (ok) setMerge(null)
   }

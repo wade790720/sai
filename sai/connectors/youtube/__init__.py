@@ -1,7 +1,6 @@
 """YouTube Source Connector (LIVING-002C): transcripts into STAGING.
 
-Metadata and transcripts are separate capabilities with separate trust
-stories: metadata has official keyless answers, transcripts do not. Every
+Metadata has official keyless sources and transcripts do not, so every
 transcript carries the method that produced it and whether that method is
 official.
 """

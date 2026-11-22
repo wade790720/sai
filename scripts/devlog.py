@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""
-Sai development log helper (Living Docs).
-
-Append-only writer for:
-  - docs/source/LOG.jsonl   (canonical)
-  - data/dev/executions.jsonl (mirror; only when it already exists)
-
-Never truncates existing history.
-"""
+"""Append-only writer for docs/source/LOG.jsonl and its mirror data/dev/executions.jsonl (only when the mirror exists)."""
 
 from __future__ import annotations
 
@@ -24,7 +16,7 @@ def project_root() -> Path:
 
 
 sys.path.insert(0, str(project_root()))
-from sai import docs_source  # noqa: E402  (SPEC.yaml may be an index; DOCS-CONTEXT-BUDGET-001)
+from sai import docs_source  # SPEC.yaml may be an index (DOCS-CONTEXT-BUDGET-001)
 
 
 def now_iso() -> str:
@@ -37,9 +29,6 @@ def ensure_files(root: Path) -> tuple[Path, Path]:
     canon.parent.mkdir(parents=True, exist_ok=True)
     if not canon.exists():
         canon.write_text("", encoding="utf-8")
-    # The mirror is untracked machine data. A new one-row mirror in a fresh
-    # checkout would hide the frozen fixture that verify_log_corrections.py
-    # falls back to, so only an existing full mirror is appended to.
     return canon, mirror
 
 
@@ -57,7 +46,6 @@ def _as_list(value: Any) -> list[Any]:
 
 
 def canonical_spec_version(spec_path: Path | None = None) -> str:
-    """Read system.version from SPEC.yaml. Fail closed: never guess a version."""
     spec_path = spec_path or project_root() / "docs" / "source" / "SPEC.yaml"
     try:
         version = docs_source.load_spec(spec_path)["system"]["version"]
@@ -175,7 +163,6 @@ def cmd_add(args: argparse.Namespace) -> None:
 
 
 def cmd_tail(args: argparse.Namespace) -> None:
-    """Read the end of LOG.jsonl instead of the whole file."""
     sys.stdout.reconfigure(encoding="utf-8")
     log_path = project_root() / "docs" / "source" / "LOG.jsonl"
     for row in docs_source.log_tail(log_path, n=args.n, task=args.task):

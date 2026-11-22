@@ -33,7 +33,6 @@ describe('keys the engine routes by', () => {
     const id = 'web:x/y'
     const key = routeKey(id)
     expect(key).not.toMatch(/[:/]/)
-    // The engine writes encodeURIComponent(key) into the hash and reads it back with one decodeURIComponent.
     expect(routeId(decodeURIComponent(encodeURIComponent(key)))).toBe(id)
     expect(routeId('%E0%A4%A')).toBe('%E0%A4%A')
   })
@@ -93,7 +92,6 @@ describe('places: a region or 未歸屬', () => {
   })
 
   it('changes its signature when a refined document is deleted, even when the region counts stay the same', () => {
-    // A stale 提煉稿 is drawn on the map but not counted as done, so deleting it leaves the tree as it was.
     const withStale = [src({ id: 'a', refined: { id: 'rf_a', stale: true } }), src({ id: 'b' })]
     const deleted = [src({ id: 'a', refined: null }), src({ id: 'b' })]
     const older = [src({ id: 'a', refined: { id: 'rf_a0', stale: true } }), src({ id: 'b' })]
@@ -174,7 +172,6 @@ describe('search line, breadcrumb and dates', () => {
     const r = (view: 'shelf' | 'src' | 'refined', key: string) => ({ view, shelf: view === 'shelf' ? key : null, source: view === 'src' ? key : null, domain: null, refined: view === 'refined' ? key : null })
     expect(at(r('shelf', 'dom_sys'))).toEqual({ shelf: 'dom_sys', first: 'a', refined: null, ready: true })
     expect(at(r('shelf', 'dom_run'))).toEqual({ shelf: 'dom_run', first: null, refined: null, ready: true })
-    // 未歸屬 lists by folder, no folder last, and takes a source whose region is gone.
     expect(at(r('shelf', UNPLACED_KEY))).toEqual({ shelf: UNPLACED_KEY, first: routeKey('web:x/y'), refined: null, ready: true })
     expect(at(r('src', 'a'))).toEqual({ shelf: 'dom_sys', first: null, refined: 'rf_a', ready: true })
     expect(at(r('src', 'b'))).toEqual({ shelf: 'dom_sys', first: null, refined: null, ready: true })
@@ -299,10 +296,8 @@ describe('importOutcomes', () => {
       { path: 'c.png', outcome: 'image' },
       { path: 'd.exe', outcome: 'unsupported' },
       { path: 'e.pdf', outcome: 'unreadable' },
-      // An image a page uses is saved with that page; any other image is not an original.
       { path: 'img/fig.png', outcome: 'figure' },
       { path: 'pic.png', outcome: 'image' },
-      // A member of a zip over the size limit.
       { path: 'z/huge.pdf', outcome: 'too_large' },
     ])
   })

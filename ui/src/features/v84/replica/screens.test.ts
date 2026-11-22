@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The v8.4 screens draw only real data. No screen carries a demo, a dashed box or 「這一塊還沒做」.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorldDistrict } from '../../../lib/runtimeApi'
@@ -11,7 +7,6 @@ import { startReplica } from './engine'
 import type { WeeklyReview } from '../../../lib/runtimeApi'
 import { MARKUP } from './markup'
 
-// Words that only the prototype's demo data contains.
 const DEMO = [
   'Sai 架構', '半馬', 'SPEC.yaml', 'ADR-', '測試隔離', '系統邊界', '產品設計', '個人財務', '日語', '心率', '報稅',
   '讀了 3 份', '8 個月', '1,204', 'NT$', '昨晚', '有 2 件事想問你', '示範對話', '這週常來',
@@ -58,7 +53,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
 
 const OFF_SCREEN = '[hidden], #help, #pal, #hint, #v84index:not(.on), #terrain:not(.on), defs'
 
-/** The text a person can read: skips what the engine hides with a class, the hidden attribute or inline style. */
 function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
   const out: string[] = []
   const walk = (el: Element) => {
@@ -73,7 +67,6 @@ function visibleText(root: HTMLElement, skip = OFF_SCREEN): string[] {
   return out
 }
 
-/** What an unfinished part used to carry. None of it is drawn any more. */
 const MARKS = '[data-mock], .v84r-todo, .v84r-mockblock, .v84r-mockchip'
 
 let root: HTMLElement
@@ -455,7 +448,6 @@ describe('real data on every screen', () => {
     await settle()
     await h.go('city')
     await settle()
-    // Orbit distance is real (SAI-334): labels show relationship depth, no mock frame.
     expect(root.querySelector('#map g[data-mock="軌道距離"]')).toBeNull()
     expect(root.querySelector('#map')?.textContent).toContain('近 · 關係深')
     expect(root.querySelector('#map')?.textContent).not.toContain('這週常來')
@@ -472,7 +464,6 @@ describe('real data on every screen', () => {
     expect(root.querySelector('#mapside')?.textContent).toContain('地形：山體面積是知識存量')
     await h.go('doc:chats')
     await settle()
-    // The conversation page is React, drawn over the stage; the engine draws nothing of its own there.
     expect(root.querySelector('#composer')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('#doc')?.textContent).not.toContain('這個回答怎麼來的')
     expect(root.querySelector('#doc .agraph, #doc .steps, #doc svg.ag')).toBeNull()
@@ -552,7 +543,6 @@ describe('real data on every screen', () => {
     expect(row('doc:letter')).toContain('今天')
     expect(row('doc:chats')).toContain('對話')
     expect(row('doc:settings')).toContain('設定')
-    // 待你確認 left the sidebar; 所有畫面 still opens it. The knowledge map is gone: its concept actions live on the concept page.
     expect(row('panel:review')).toContain('待你確認')
     expect(root.querySelector('#v84indexList [data-v84nav="panel:knowledge"]')).toBeNull()
     expect(root.querySelector('#v84indexList')?.textContent).not.toContain('知識地圖')

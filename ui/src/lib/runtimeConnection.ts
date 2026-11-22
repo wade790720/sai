@@ -1,6 +1,6 @@
 /**
- * Separate process existence from browser→runtime reachability
- * (RUNTIME-SETTINGS-002.3). Provider health stays elsewhere.
+ * RUNTIME-SETTINGS-002.3: whether the runtime process is up and whether the browser can reach it
+ * are separate states. Provider health is not tracked here.
  */
 
 export type ProcessState = 'RUNNING' | 'STOPPED' | 'UNKNOWN'
@@ -32,7 +32,6 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
   RECONNECTING: '正在重新連線…',
 }
 
-/** Recent success window for DEGRADED vs DISCONNECTED. */
 const RECENT_MS = 60_000
 
 let snapshot: RuntimeReachability = {
@@ -71,7 +70,6 @@ export function connectionLabel(state: ConnectionState = snapshot.connection): s
   return CONNECTION_LABEL[state]
 }
 
-/** Chat / Settings shared human copy for a failed browser→runtime call. */
 export function connectionErrorMessage(
   reach: RuntimeReachability = snapshot,
 ): string {
@@ -91,19 +89,16 @@ export function setProcessState(process: ProcessState) {
   setSnapshot({ process })
 }
 
-/** Dev-server port check: process believed up, not browser reachability. */
 export function noteProcessFromDevStatus(runtimeUp: boolean | null) {
   if (runtimeUp === null) setProcessState('UNKNOWN')
   else setProcessState(runtimeUp ? 'RUNNING' : 'STOPPED')
 }
 
-/** After restart/ensure, do not claim CONNECTED until a real probe succeeds. */
 export function beginReconnect() {
   consecutiveFailures = 0
   setSnapshot({ connection: 'RECONNECTING' })
 }
 
-/** Browser reached the runtime (got an HTTP response, any status). */
 export function noteRuntimeReachable() {
   consecutiveFailures = 0
   setSnapshot({
@@ -112,7 +107,6 @@ export function noteRuntimeReachable() {
   })
 }
 
-/** Browser could not complete a request to the runtime (fetch/network). */
 export function noteRuntimeUnreachable() {
   const now = Date.now()
   consecutiveFailures += 1
@@ -133,7 +127,6 @@ export function noteRuntimeUnreachable() {
   setSnapshot({ connection, lastFailureAt: now })
 }
 
-/** Pure helper for tests, maps counters to connection without mutating store. */
 export function deriveConnectionState(input: {
   consecutiveFailures: number
   lastSuccessAt: number | null
@@ -152,7 +145,6 @@ export function deriveConnectionState(input: {
   return 'DEGRADED'
 }
 
-/** Reset module state between tests. */
 export function resetRuntimeReachabilityForTests() {
   consecutiveFailures = 0
   snapshot = {

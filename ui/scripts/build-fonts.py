@@ -9,9 +9,7 @@ Rebuild:
     jetbrainsmono/JetBrainsMono[wght].ttf -> JetBrainsMono.ttf
   /tmp/fontenv/bin/python ui/scripts/build-fonts.py <folder with the .ttf files>
 
-Each font keeps weights 400-600 (the only ones the UI uses). Latin fonts keep Latin, punctuation, arrows, math.
-Noto Sans TC keeps the Big5 level 1 and 2 characters (cp950, so the ETEN additions such as 裏 and 恒 are in), Bopomofo, CJK
-punctuation, full-width forms and every character in ui/src and in the screenshot fixtures (scripts/ui_fixtures.py). A rarer character falls back to the system font.
+Big5 is decoded as cp950, so the ETEN additions such as 裏 and 恒 are in.
 """
 import io
 import sys

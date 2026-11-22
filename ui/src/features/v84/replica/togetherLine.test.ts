@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The sidebar line 「我們一起走了…」 shows what the adapter gives it, or stays hidden.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'

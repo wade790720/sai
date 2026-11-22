@@ -1,19 +1,12 @@
 """Runtime Knowledge Retriever (MVP-003, corrected FOUNDATION-CORR-001).
 
-Bridges Workspace Knowledge (sai.knowledge) into ContextAssembler. Provider-
-neutral. This module has never heard of Qwen/OpenAI/Anthropic and must not:
-Knowledge -> KnowledgeRetriever -> ContextAssembler -> ModelRouter -> provider.
+Bridges Workspace Knowledge into ContextAssembler with deterministic lexical
+scoring and no knowledge of any model provider.
 
-No embeddings, no vector DB, no extra model call, deterministic lexical
-scoring only (token overlap + exact-phrase bonus + title match bonus), same
-discipline as sai.runtime.personal_context's selector.
-
-Scope-safe identity (FOUNDATION-CORR-001 §5/§6/§7): a bare object_id like
-"segment.0001" is never treated as globally unique, K-003A restarts segment
-numbering per ingestion run, so the same id legitimately recurs across
-bundles and across scopes. Every candidate carries (scope_id, bundle_id,
-object_id); explicit selection either supplies a scoped ref or is rejected
-outright if a bare id is ambiguous within the current retrieval scope.
+Scope-safe identity (FOUNDATION-CORR-001 §5/§6/§7): K-003A restarts segment
+numbering per ingestion run, so an object_id such as "segment.0001" recurs
+across bundles and scopes. Every candidate carries (scope_id, bundle_id,
+object_id), and an explicit bare id that is ambiguous in the scope is rejected.
 """
 
 from __future__ import annotations
@@ -35,21 +28,17 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 DEFAULT_MAX_OBJECTS = 8
 DEFAULT_MAX_SOURCES = 5
 DEFAULT_CHAR_BUDGET = 1500
-#: Chat retrieval gets 1/50 (2 %) of the answering model's window, counted as characters.
 WINDOW_SHARE = 50
-#: Never above the 8,000 a domain report retrieves, Sai's deepest single-answer read of the library.
 MAX_CHAR_BUDGET = 8000
-_MIN_PHRASE_LEN = 4  # substrings shorter than this are too generic to bonus
+_MIN_PHRASE_LEN = 4
 _TRUNCATION_MARKER = "[truncated]"
 _KNOWLEDGE_SEEKING_FALLBACK_COUNT = 2
-#: LIVING-004R.1: a single matching term passes only when it IS the question
-#: (at least half of its content words), or when it names the item (title,
-#: heading, a Concept's aliases); see _relevant(). One common word buried in
-#: unrelated text ("help", "change") no longer does.
+#: LIVING-004R.1: one matching term passes only when it is at least half of the
+#: question's content words or names the item, so one common word ("help") in
+#: unrelated text does not.
 _SINGLE_TERM_COVERAGE = 0.5
-#: LIVING-004R.2: zh function-word bigrams/characters, the CJK counterpart of
-#: EN_STOPWORDS, for this retriever's scoring only (shared scoring_tokens is
-#: unchanged). Without it "我們的預算" matched any text with 我們/們的.
+#: LIVING-004R.2: Chinese function words and bigrams, dropped for this
+#: retriever's scoring only. Without them "我們的預算" matched any text with 我們 or 們的.
 _CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
     "什麼 為什 麼樣 怎麼 怎樣 哪裡 哪個 哪些 這個 那個 這些 那些 這樣 那樣 這是 那是 "
     "我們 你們 他們 她們 們的 我的 你的 他的 她的 的是 是不 不是 是什 可以 應該 一下 一個 一些 "
@@ -64,9 +53,9 @@ def _retrieval_tokens(text: str) -> set[str]:
 
 @dataclass
 class RetrievedKnowledgeItem:
-    """One bounded, safe retrieval result: excerpt is bounded model input,
-    never the full document. Identity is scope-safe: (scope_id, bundle_id,
-    object_id) together, never object_id alone."""
+    """One bounded retrieval result. The excerpt is bounded model input, never
+    the full document. Identity is (scope_id, bundle_id, object_id) together,
+    never object_id alone."""
 
     scope_id: str
     bundle_id: Optional[str]
@@ -76,11 +65,11 @@ class RetrievedKnowledgeItem:
     title: str
     excerpt: str
     score: float
-    #: OQ-034.3: retrieved only because its Source's alias matched, no lexical
-    #: signal of its own. It may inform the answer; it is not growth material.
+    #: OQ-034.3: retrieved only because its Source's alias matched. It may
+    #: inform the answer; it is not growth material.
     alias_only: bool = False
-    #: Hybrid retrieval found it by meaning; it shares no word with the question.
-    #: Like alias_only it may inform the answer and is not growth material.
+    #: Found by meaning only, with no word shared with the question. Like
+    #: alias_only, it is not growth material.
     semantic_only: bool = False
 
     def to_ref(self) -> dict[str, Any]:
@@ -101,10 +90,9 @@ class _Candidate:
     type: str
     title: str
     text: str
-    #: Other names that identify the item (a Concept's governed `aliases`).
     names: str = ""
-    #: LIVING-004R.2: every content token of a human alias of this Source is in
-    #: the request (any order). Marks the Source as a candidate, not each segment as support.
+    #: LIVING-004R.2: every content token of one human alias of this Source is in
+    #: the request. It makes the Source a candidate, not each segment support.
     alias_hit: bool = False
 
 
@@ -120,13 +108,9 @@ class Ranked:
 
 
 def _candidates_from_object(obj: KnowledgeBase, *, scope_id: str, bundle_id: str) -> Optional[_Candidate]:
-    """Build a scorable candidate from any KnowledgeBase object's text-bearing
-    fields. Sources are handled separately (their text lives in segments)."""
     t = obj.type.value
     names = ""
     if t == "CONCEPT":
-        # LIVING-004R.1: the Concept model's own `aliases` (e.g. its Chinese
-        # name), an existing, governed field; nothing is inferred or invented.
         names = " ".join(a for a in (getattr(obj, "aliases", None) or []) if isinstance(a, str))
         text = f"{getattr(obj, 'canonical_name', '')} {names} {getattr(obj, 'description', '') or ''}"
         title = getattr(obj, "canonical_name", obj.id)
@@ -157,8 +141,8 @@ def _score(
     names: str = "",
     content_count: int = 0,
 ) -> tuple[float, bool]:
-    """(score, relevant). Scoring tokens drop English stopwords (LIVING-004R's
-    shared list), the stored text, quotes and ids are never touched."""
+    """Return (score, relevant). Stopwords leave the scoring tokens only
+    (LIVING-004R); stored text, quotes and ids keep them."""
     cand_tokens = _retrieval_tokens(f"{candidate_title} {candidate_text}")
     matched = request_tokens & cand_tokens
     score = float(len(matched))
@@ -167,19 +151,19 @@ def _score(
     cand_norm = fold_script(candidate_text).lower()
     phrase = bool(req_norm and len(req_norm) >= _MIN_PHRASE_LEN and req_norm in cand_norm)
     if phrase:
-        score += 5.0  # exact phrase bonus, the whole request appears verbatim
+        score += 5.0
 
     title_hit = bool(request_tokens & _retrieval_tokens(f"{candidate_title} {names}"))
     if title_hit:
-        score += 2.0  # title/concept match bonus
+        score += 2.0
 
     return score, _relevant(len(matched), title_hit or phrase, content_count)
 
 
 def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
-    """LIVING-004R.1 threshold, not Candidate Recall's MIN_SCORE 2, which would
-    drop a one-word technical question ("Kubernetes"). Two matching terms, or a
-    term that names the item, or a term that is most of the question."""
+    """LIVING-004R.1: two matching terms, a term that names the item, or a term
+    that is most of the question. Candidate Recall's MIN_SCORE 2 would drop a
+    one-word technical question ("Kubernetes")."""
     if matched >= 2 or (matched and names_it):
         return True
     return matched == 1 and content_count > 0 and 1 / content_count >= _SINGLE_TERM_COVERAGE
@@ -187,21 +171,16 @@ def _relevant(matched: int, names_it: bool, content_count: int) -> bool:
 
 def char_budget_for(context_window: Optional[int]) -> int:
     """Chat retrieval characters for a model that takes `context_window` tokens.
-
-    An unknown window keeps 1,500. A small window also keeps 1,500: every model ran on it before.
-    """
+    An unknown or small window keeps DEFAULT_CHAR_BUDGET."""
     if not context_window:
         return DEFAULT_CHAR_BUDGET
     return max(DEFAULT_CHAR_BUDGET, min(MAX_CHAR_BUDGET, int(context_window) // WINDOW_SHARE))
 
 
 def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
-    """Budget measures title + excerpt only, the `[TYPE | title]` wrapper and
-    block separators _format_knowledge() adds are small fixed per-item
-    overhead, not counted here (documented policy, FOUNDATION-CORR-001 §8).
-
-    Guarantees len(title) + len(result) <= remaining_budget in every case,
-    including when remaining_budget is smaller than the marker itself.
+    """The budget counts title and excerpt only; the `[TYPE | title]` wrapper and
+    separators _format_knowledge() adds are not counted (FOUNDATION-CORR-001 §8).
+    len(title) + len(result) <= remaining_budget holds even below the marker length.
     """
     available = max(0, remaining_budget - len(title))
     if available <= 0:
@@ -216,7 +195,7 @@ def _truncate_to_budget(title: str, text: str, remaining_budget: int) -> str:
 
 
 class KnowledgeRetriever:
-    """Deterministic, explainable, bounded retrieval over one Workspace scope."""
+    """Deterministic, bounded lexical retrieval over one Workspace scope."""
 
     def __init__(
         self,
@@ -226,24 +205,21 @@ class KnowledgeRetriever:
         self.store = store or WorkspaceKnowledgeStore()
         if aliases is None:
             # F1: aliases come from the same SAI_ROOT as the Knowledge they name. An
-            # in-memory or custom-root knowledge store gets an empty, in-memory alias store.
+            # in-memory or custom-root knowledge store gets an in-memory alias store.
             same_root = bool(self.store.stats().get("persistent")) and (
                 self.store.root.resolve() == default_workspace_root().resolve())
             aliases = SourceAliasStore(persist=same_root)
         self.aliases = aliases
-        #: workspace id -> source ids the Owner deleted and the keys only they carry; set by SaiCore
-        #: from the Library. Never retrieved.
         self.withdrawn: Optional[Callable[[str], set[str]]] = None
 
     def _alias_hit(self, workspace_id: str, source_id: str, request_tokens: set[str]) -> bool:
-        """LIVING-004R.2: the request contains every content token of one active
-        human alias, in any order (an unordered token-subset match, not a phrase
-        match). One shared bigram of a longer alias is not a match, and an alias
-        of only function words never matches. Scoring only."""
+        """LIVING-004R.2: True when the request holds every content token of one
+        active human alias, in any order. One shared bigram of a longer alias
+        does not match, and an alias of only function words never matches."""
         try:
             rows = self.aliases.list_for_source(workspace_id=workspace_id, source_id=source_id)
         except SourceAliasError:
-            return False  # an id the alias store refuses cannot carry an alias
+            return False
         for row in rows:
             tokens = _retrieval_tokens(row.alias)
             if tokens and tokens <= request_tokens:
@@ -261,10 +237,8 @@ class KnowledgeRetriever:
                 if source.id in gone:
                     continue
                 alias_hit = bool(base_tokens) and self._alias_hit(workspace_id, source.id, set(base_tokens))
-                # AUDIT-CORR-001 F08: the candidate below is stamped with
-                # this bundle's id, so the segments must come from THIS
-                # bundle. Fetching by (scope, source) alone attached another
-                # bundle's text and labelled it with this bundle's provenance.
+                # AUDIT-CORR-001 F08: fetch by bundle too. Fetching by (scope,
+                # source) alone labelled another bundle's text with this bundle's id.
                 for seg in self.store.get_segments(
                     source.id, scope_id=workspace_id, bundle_id=bundle.id
                 ):
@@ -282,10 +256,10 @@ class KnowledgeRetriever:
                     )
             for obj in bundle.all_objects():
                 if isinstance(obj, Source):
-                    continue  # Sources are represented via their segments above
+                    continue
                 refs = getattr(obj, "source_refs", None) or []
                 if gone and refs and set(refs) <= gone:
-                    continue  # derived only from deleted sources
+                    continue
                 cand = _candidates_from_object(obj, scope_id=workspace_id, bundle_id=bundle.id)
                 if cand is not None:
                     candidates.append(cand)
@@ -319,16 +293,15 @@ class KnowledgeRetriever:
         request_tokens = expand_tokens(base_tokens, request_text or "")
         candidates = self.candidates(workspace_id, base_tokens)
 
-        # --- resolve explicit selections: scope-safe, ambiguity is rejected,
-        # never silently widened to "all matches" (FOUNDATION-CORR-001 §7). ---
-        explicit_keys: set[tuple[Optional[str], str]] = set()  # (bundle_id, object_id)
+        # FOUNDATION-CORR-001 §7: an ambiguous selection is rejected, never widened to all matches.
+        explicit_keys: set[tuple[Optional[str], str]] = set()
 
         for ref in explicit_refs or []:
             oid = ref.get("object_id")
             bid = ref.get("bundle_id")
             sid = ref.get("scope_id")
             if sid is not None and sid != workspace_id:
-                continue  # targets a different scope, not resolvable here, not an error
+                continue
             if bid is not None:
                 matches = [c for c in candidates if c.object_id == oid and c.bundle_id == bid]
             else:
@@ -356,20 +329,16 @@ class KnowledgeRetriever:
             alias_only = False
             if c.alias_hit:
                 alias_only = not (relevant or is_explicit)
-                s, relevant = s + 2.0, True  # same weight as the title/names bonus
+                s, relevant = s + 2.0, True
             if is_explicit or relevant:
                 ranked.append(Ranked(c, s, explicit=is_explicit, alias_only=alias_only))
 
-        # Explicit selections first (guaranteed priority, but not unlimited
-        # size, see the budget loop in select), then by score desc.
         ranked.sort(key=lambda r: (r.explicit, r.score), reverse=True)
 
         if not ranked and has_knowledge_seeking_intent(request_text) and candidates:
-            # Smallest deterministic cross-language bridge (§14): the request
-            # explicitly asks about workspace knowledge in general (any
-            # language) but shares no lexical signal with the stored text.
-            # Surface a small, bounded, recency-ordered slice rather than
-            # nothing, still fully generic, still subject to the same budget.
+            # FOUNDATION-CORR-001 §14: a request about workspace knowledge in
+            # general that shares no token with it gets the newest bundle's
+            # first candidates instead of nothing.
             bundles = self.store.list_bundles(scope_id=workspace_id)
             newest_bundle = max(bundles, key=lambda b: b.created_at or "", default=None)
             if newest_bundle is not None:
@@ -399,9 +368,7 @@ class KnowledgeRetriever:
                 continue
             remaining = char_budget - used_chars
             if remaining <= 0:
-                break  # hard stop, explicit or not, budget is a real ceiling
-            # Clamp the title itself too. A pathological oversized title must
-            # not be the one exception to the hard budget invariant.
+                break
             title = c.title if len(c.title) <= remaining else c.title[:remaining]
             excerpt = _truncate_to_budget(title, c.text, remaining)
             item_len = len(title) + len(excerpt)

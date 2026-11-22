@@ -45,12 +45,12 @@ def test_a_lone_dash_symbol_passes():
 
 def test_markdown_rules():
     assert rules("a.md", "**Promise:** Sai must not resend it.\n") == ["16"]
-    assert rules("a.md", "**日期：** 2026-11-22\n") == []  # a field, not a header
+    assert rules("a.md", "**日期：** 2026-11-22\n") == []
     assert rules("a.md", "## Reading The Whole Atlas\n") == ["17"]
     assert rules("a.md", "We delve into it.\n") == ["7"]
     assert rules("a.md", "```\nx — y\n```\n> quoted — model text\n") == []
     assert rules("a.md", "He said “hi”.\n") == ["19", "19"]
-    assert rules("a.md", "Strip `“”` from titles.\n") == []  # inline code
+    assert rules("a.md", "Strip `“”` from titles.\n") == []
 
 
 def test_ignore_marker():

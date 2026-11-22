@@ -32,7 +32,7 @@ def test_new_stores_report_degraded_on_a_corrupt_line(tmp_path: Path):
     status = core.safe_status()
     for key in ("highlights", "daily", "skills"):
         assert status[key]["degraded"] is True and status[key]["persistent"] is True, key
-        assert "skipped_lines" not in status[key], key  # shared-file counters stay out (OQ-031)
+        assert "skipped_lines" not in status[key], key  # OQ-031: shared-file counters stay out
     clean = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS)
     assert not any(clean.safe_status()[k]["degraded"] for k in ("highlights", "daily", "skills"))
 
@@ -49,7 +49,6 @@ def test_capture_route_ignores_filing_and_links_and_records_its_basis():
     assert exc.filing == excerpts_mod.filing_for(None) and exc.links == []
     assert exc.actor_basis == "CAPTURE_TOKEN"
     assert other.actor_basis == "ALLOWED_ORIGIN_LOCAL_SEAM"
-    # junk link_ids are ignored on the capture route, not a 400
     assert core.create_excerpt({**body, "link_ids": "x"}, via_capture=True).links == []
 
 
@@ -82,7 +81,7 @@ def test_provider_settings_concurrent_writes_leave_valid_json(tmp_path: Path):
             for i in range(25):
                 store.update_research_search(workspace_id=f"ws{n}-{i}", allowed=True)
                 store.update_read_now(youtube_model_transcript=bool(i % 2))
-        except BaseException as err:  # noqa: BLE001
+        except BaseException as err:
             errors.append(err)
 
     threads = [threading.Thread(target=work, args=(n,)) for n in range(8)]
@@ -93,7 +92,7 @@ def test_provider_settings_concurrent_writes_leave_valid_json(tmp_path: Path):
     assert errors == []
     data = json.loads(path.read_text(encoding="utf-8"))
     assert len(data["research_search"]["workspaces"]) == 200
-    assert list(path.parent.iterdir()) == [path]  # no temp file left behind
+    assert list(path.parent.iterdir()) == [path]
     assert ProviderSettingsStore(path).research_search_allowed("ws7-24")
 
 
@@ -112,9 +111,8 @@ def test_review_retry_after_outcome_failure_keeps_expected_revision(tmp_path: Pa
     rec = store.save_review(WS, DAY, changed, expected_revision=1, record_learned=lambda rid, s: "out_2")
     assert (rec.revision, rec.learned, rec.outcome_id) == (2, "second", "out_2")
     again = DailyStore(persist=True, persist_dir=tmp_path).get_review(WS, DAY)
-    assert (again.revision, again.outcome_id) == (2, "out_2")  # last row wins on reload
+    assert (again.revision, again.outcome_id) == (2, "out_2")
 
-    # first-ever review: a failed Outcome leaves no review in memory; a retry with 0 works
     with pytest.raises(RuntimeError):
         store.save_review(WS, "2026-10-22", fields, expected_revision=0, record_learned=fail)
     assert store.get_review(WS, "2026-10-22") is None

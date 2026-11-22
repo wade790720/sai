@@ -16,7 +16,7 @@ Boundaries this module holds, not the prompt:
     source is METADATA_ONLY (official oEmbed title/channel) and says so.
   * Page text is untrusted data. It is fenced in the prompt with a per-turn
     nonce the page cannot know, so it cannot close its own fence.
-  * Fetched != true. Authority stays UNKNOWN for web pages; a YouTube
+  * A fetched page is not a verified one. Authority stays UNKNOWN for web pages; a YouTube
     transcript keeps the authority its acquisition actually earned.
 
 Provenance lands in data/connectors/read_now/ (gitignored like every other
@@ -46,16 +46,12 @@ from sai.connectors.web.fetch import FetchError, SafeFetcher, check_url
 from sai.jsonl_store import append_jsonl_line
 from sai.runtime.research import _QUOTED
 
-# -- intent -----------------------------------------------------------------------
-
 MAX_URLS = 2
-PROMPT_CHARS = 12_000  # per turn, split across the sources read
+PROMPT_CHARS = 12_000
 
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'`，。、；！？「」『』（）【】\[\]{}]+", re.I)
 _TRAILING = ".,;:!?)]}>'\"…。，、；：！？）】」』"
 
-# Phrases that ask for the link to be read. Deliberately specific: 「看到」
-# ("I saw…") is not a request, 「幫我看」 is.
 _READ_CUES = (
     "幫我看", "帮我看", "看一下", "看看", "看這", "看这", "讀一下", "读一下", "讀這", "读这", "讀讀",
     "閱讀", "阅读", "摘要", "總結", "总结", "整理", "重點", "重点", "在說什麼", "在说什么", "在講什麼",
@@ -67,8 +63,8 @@ _READ_CUES = (
     "read it", "read the", "what does it say", "what is this about", "what's this about", "whats this about",
     "key points", "takeaways", "this article", "this post", "this video", "this link", "this page",
     "check this", "look at this", "go through this",
-    # RUNTIME-CHAT-001.2: explicit re-reading is how a source becomes citable
-    # again in a later turn (live miss: 「請重新讀取 <url> …這一頁」 read nothing).
+    # RUNTIME-CHAT-001.2: re-reading makes a source citable again in a later turn
+    # (「請重新讀取 <url> …這一頁」 once read nothing).
     "讀取", "读取", "重新讀", "重新读", "再讀", "再读", "重讀", "重读", "這一頁", "这一页", "這一篇", "这一篇",
     "reread", "re-read", "read again",
 )
@@ -77,10 +73,7 @@ _NEGATION = ("不用看", "不要看", "別看", "别看", "不用讀", "不要�
 # R-001: quoted or pasted text is someone else's words. A URL or a cue there is
 # not the person asking Sai to read (「快看這篇 <url>」 inside a forwarded message).
 _QUOTE_LINE = re.compile(r"^[ \t]*[>＞].*$", re.M)
-# An opening mark left after balanced quotes are removed: the quote runs to the end.
 _UNCLOSED = re.compile(r"[「『“\"].*", re.S)
-# shortcut: a fixed list of paste introducers (「這封信：」 "this email:" "he wrote:");
-# a paste with no introducer and no quote marks still counts as the person's own text.
 _PASTE_INTRO = re.compile(
     r"(?:(?:這段|这段|這封|这封|這則|这则|一段|一封|一則|一则|以下|下面|底下|收到|傳來|传来|轉傳|转传|貼上|贴上)的?"
     r"(?:文字|話|话|內容|内容|訊息|讯息|簡訊|短信|留言|郵件|邮件|信|對話|对话|回覆|回复|e-?mail|mail)"
@@ -98,12 +91,10 @@ _TARGET_CUE = re.compile(
     r"(?:幫我看|帮我看|看一下|看看|讀一下|读一下|讀讀|閱讀|阅读|摘要|總結|总结|整理|分析|翻譯|翻译|讀取|读取|"
     r"重新讀|重新读|再讀|再读|重讀|重读|summari[sz]e|read this|read it|check this|look at this|go through this|"
     r"tl;?dr|re-?read|read again)(?:一下)?[ \t]*"
-    # a short object between cue and quote: 請幫我看這篇「URL」, summarize this: "URL"
     r"(?:這篇|这篇|這個|这个|這則|这则|這頁|这页|以下|this(?:[ \t]+(?:article|post|link|page|video))?|the following)?"
     r"[ \t]*[：:]?\s*\Z",  # \Z, not $: $ also matches before a final newline
     re.I,
 )
-# A standalone number then " (5" screen) can be a unit mark, not an opening quote.
 _UNIT_MARK = re.compile(r'(?<![\w/.\-])\d+(?:\.\d+)?"(?=[\s,.;:!?)\]]|$)')
 
 
@@ -131,9 +122,7 @@ def _own_text(text: str) -> tuple[str, bool, bool]:
     link the person bracketed right after their own cue is kept."""
     text, unclear, unpaired = _drop_unit_marks(text or "")
     if unclear:
-        return "", False, True  # a unit mark or a quote? cannot tell: read nothing
-    # Quotes come out before `>` lines (a quote may open on a `>` line and run on);
-    # the cue is looked for with `>` lines blanked, same length so positions match.
+        return "", False, True
     cue_view = _QUOTE_LINE.sub(lambda q: " " * len(q.group(0)), text)
     bare = False
 
@@ -141,9 +130,8 @@ def _own_text(text: str) -> tuple[str, bool, bool]:
         nonlocal bare
         inner = m.group(0)[1:-1].strip().rstrip(_TRAILING)
         if _URL.fullmatch(inner):
-            # an unpaired " makes straight-quote nesting unclear: never the person's own bracket
             if _TARGET_CUE.search(cue_view, 0, m.start()) and not (unpaired and m.group(0)[0] == '"'):
-                return f" {inner} "  # marks dropped, so _UNCLOSED cannot take it for an opener
+                return f" {inner} "
             bare = True
         return " "
 
@@ -183,7 +171,6 @@ def detect_read_intent(text: str) -> ReadIntent:
     if any(n in _URL.sub(" ", text or "").lower() for n in _NEGATION):
         return ReadIntent(urls, "MENTION")
     if not re.sub(r"[\s\W_]+", "", _URL.sub(" ", text or "")):
-        # nothing but the link(s), bracketed or not (「https://…」): nobody else's words in it
         return ReadIntent(urls[:MAX_URLS], "URL_ONLY")
     own, bare, unclear = _own_text(text)
     if unclear:
@@ -192,14 +179,11 @@ def detect_read_intent(text: str) -> ReadIntent:
     rest = _URL.sub(" ", own)
     asked = any(cue in rest.lower() for cue in _READ_CUES)
     if not own_urls:
-        # a cue of their own, but the only links are quoted ones it does not point at
         return ReadIntent(urls, "AMBIGUOUS" if bare and asked else "MENTION")
     if asked:
         return ReadIntent(own_urls[:MAX_URLS], "EXPLICIT")
     return ReadIntent(urls, "MENTION")
 
-
-# -- result -----------------------------------------------------------------------
 
 READ = "READ"
 METADATA_ONLY = "METADATA_ONLY"
@@ -212,8 +196,8 @@ class ReadSource:
     kind: str  # web | youtube
     status: str  # READ | METADATA_ONLY | FAILED
     host: str
-    #: provider:external_id, the same independence key an imported Source of
-    #: this page/video would carry, so a read and an import are ONE source.
+    #: provider:external_id, the independence key an imported Source of this
+    #: page or video would carry, so a read and an import count as one source.
     ref: Optional[str] = None
     final_url: Optional[str] = None
     title: Optional[str] = None
@@ -267,9 +251,6 @@ def link_kind(url: str) -> str:
         return "web"
 
 
-#: Query keys whose values are credentials or signatures (access_token,
-#: api_key, X-Amz-Signature, sig, code, session…). Matched on the whole key or
-#: its last _/- part, so `keyword` or `category` are left alone.
 _SECRET_KEY = re.compile(
     r"^(?:.*[_-])?(token|secret|sig|signature|auth|authorization|password|passwd|pwd|session|sessionid|"
     r"sid|si|credential|credentials|jwt|apikey|key|code|ticket)$|^x-(?:amz|goog)-",
@@ -318,18 +299,14 @@ def web_ref(url: str) -> str:
     return "web:" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
 
 
-# -- store ------------------------------------------------------------------------
-
-
-#: Retention (RUNTIME-CHAT-002-VERIFY-001). Read-Now is turn reading, not an
-#: archive: the attempt log keeps its most recent rows, and page text is a
-#: bounded, content-addressed cache. A row outlives its text; the row alone
-#: (ref, redacted URL, hash, time) still identifies what was read.
-#: Model transcription order for Read-Now (opt-in). gemini-3.8-flash is the
-#: connector default; 3.5-flash is the fallback verified live when 3.8 returned
-#: 503 "high demand" (it took ~3 min for a ~10-minute video).
+#: Read-Now transcription models, tried in order. gemini-3.8-flash is the
+#: connector default; gemini-3.5-flash is the fallback when 3.8 answers 503 or
+#: 429, which Gemini marks as transient.
 TRANSCRIPT_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash")
 
+#: RUNTIME-CHAT-002-VERIFY-001: Read-Now is turn reading, not an archive. The
+#: attempt log keeps its latest rows and page text is a bounded cache by hash.
+#: A row outlives its text and still identifies what was read.
 LOG_MAX_BYTES = 1_000_000
 LOG_KEEP_ROWS = 500
 TEXT_MAX_FILES = 200
@@ -337,8 +314,8 @@ TEXT_MAX_AGE_S = 30 * 24 * 3600
 
 
 class ReadNowStore:
-    """Bounded provenance log + bounded content-addressed text. In-memory
-    when not persisting (every test's default)."""
+    """Bounded provenance log and bounded text cache by content hash. Kept in
+    memory only when persist is False, the default."""
 
     def __init__(self, *, persist: bool = False, root: Optional[Path] = None) -> None:
         self.persist = persist
@@ -349,9 +326,8 @@ class ReadNowStore:
         self.root = Path(root)
         self.rows: deque[dict[str, Any]] = deque(maxlen=LOG_KEEP_ROWS)
         self._transcripts: dict[str, dict[str, Any]] = {}
-        #: KNOWLEDGE-TRUST-002: recent texts by content hash, so the
-        #: background growth pass can see what was actually read even when
-        #: nothing is persisted (tests, isolated runs). Bounded.
+        #: KNOWLEDGE-TRUST-002: the last 50 texts by content hash, so the
+        #: background growth pass sees what was read even when nothing is stored.
         self._texts: dict[str, str] = {}
         self._lock = threading.Lock()
 
@@ -366,7 +342,6 @@ class ReadNowStore:
             if not self.persist:
                 return
             self.root.mkdir(parents=True, exist_ok=True)
-            # A failed read acquired no body, so it writes none.
             if source.status == READ and source.text and source.content_hash:
                 self._write_text(source)
             log = self.root / "sources.jsonl"
@@ -420,11 +395,9 @@ class ReadNowStore:
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{source.content_hash[:24]}.md"
         if path.exists():
-            os.utime(path)  # same body read again: keep one copy, mark it recent
+            os.utime(path)
         else:
             path.write_text(source.text, encoding="utf-8", newline="\n")
-        # Keep `path` out of the sort: on equal mtimes (common on WSL) it could
-        # land in the delete slice, and skipping it there kept one file too many.
         files = sorted((p for p in folder.glob("*.md") if p != path), key=lambda p: p.stat().st_mtime)
         cutoff = time.time() - TEXT_MAX_AGE_S
         for old in files[: max(0, len(files) - (TEXT_MAX_FILES - 1))] + [p for p in files if p.stat().st_mtime < cutoff]:
@@ -480,9 +453,6 @@ def cached_transcript(video_id: str) -> Optional[dict[str, Any]]:
     return best
 
 
-# -- service ----------------------------------------------------------------------
-
-
 class ReadNowService:
     def __init__(
         self,
@@ -499,8 +469,8 @@ class ReadNowService:
         self.fetcher = fetcher or SafeFetcher()
         self._youtube_metadata = youtube_metadata
         self.transcript_lookup = transcript_lookup
-        #: Opt-in (config read_now.youtube_model_transcript): a model listens
-        #: to the video. MODEL_DERIVED, costs quota, can take a minute.
+        #: Opt-in (config read_now.youtube_model_transcript): a model transcribes
+        #: the video. The result is MODEL_DERIVED, uses quota and can take minutes.
         self.model_transcript = model_transcript
         self.store = store or ReadNowStore(persist=persist)
 
@@ -520,7 +490,7 @@ class ReadNowService:
         started = time.monotonic()
         try:
             source = self._read(url)
-        except Exception as exc:  # noqa: BLE001. A read failure must not fail the turn
+        except Exception as exc:
             source = ReadSource(url=redact_url(url), kind="web", status=FAILED, host=_host(url),
                                 failure_code="READ_ERROR", failure=type(exc).__name__)
         source.elapsed_ms = source.elapsed_ms or int((time.monotonic() - started) * 1000)
@@ -605,8 +575,6 @@ class ReadNowService:
         from sai.connectors.youtube.gemini import GeminiTranscriptProvider
 
         result = None
-        # Newest first; an overloaded model (503/429) falls through to the next.
-        # generated_by records which one actually wrote the transcript.
         for model in TRANSCRIPT_MODELS:
             provider = GeminiTranscriptProvider(model=model, timeout=240.0)
             if not provider.configured():
@@ -615,7 +583,7 @@ class ReadNowService:
             try:
                 result = provider.fetch(video_id)
                 break
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 warnings.append(f"model transcription with {model} failed: {type(exc).__name__}")
                 if not any(code in str(exc) for code in ("503", "429", "high demand")):
                     return None
@@ -625,9 +593,6 @@ class ReadNowService:
                 "variant": None, "import_run_id": None, "timestamp_policy": result.timestamp_policy,
                 "completeness": result.completeness, "generated_by": result.generated_by,
                 "generated_at": result.generated_at}
-
-
-# -- prompt + citations -----------------------------------------------------------
 
 
 def _verification(authority: str) -> str:
@@ -696,8 +661,8 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
     if not sources:
         return ""
     nonce = secrets.token_hex(6)
-    # RUNTIME-CHAT-003B: per-source shares of the budget links now share with
-    # attached files (context.py); without them, an equal split as before.
+    # RUNTIME-CHAT-003B: links share the budget with attached files, and
+    # context.py passes each source's share; without it, READ sources split it equally.
     equal = PROMPT_CHARS // max(1, sum(1 for s in sources if s.status == READ))
     by_ref = {e["source_ref"]: e for e in entries}
     lines = [
@@ -717,8 +682,6 @@ def format_read_block(sources: list[ReadSource], entries: list[dict[str, Any]],
             continue
         cite = entry["cite_id"]
         where = f"YouTube, channel {s.channel}" if s.kind == "youtube" and s.channel else s.host
-        # The URL is named so the model can tell this IS the link the user sent
-        # (live bug: with only a title, it decided the user's link was never read).
         where += f", {entry['url']}"
         if s.status == METADATA_ONLY:
             lines.append(f"[{cite}] {entry['title']} — {where} (only the title and channel are known; no transcript)")
@@ -766,7 +729,7 @@ def read_now_config() -> dict[str, Any]:
 
         cfg = load_yaml("config/sai.yaml") or {}
         return dict(cfg.get("read_now") or {})
-    except Exception:  # noqa: BLE001. Missing config means defaults
+    except Exception:
         return {}
 
 

@@ -34,8 +34,6 @@ GROWTH_PAYLOAD = proposal(concepts=[concept("Alpha Idea")])
 
 
 class TimeoutThenOkSpy:
-    """Two-model alpha chain. First call to a1 times out once, then ok."""
-
     def __init__(self, *, payload: Any) -> None:
         self.providers = {n: SimpleNamespace(model=m) for n, m in (("alpha", "a1"), ("beta", "b1"), ("mock", "m"))}
         self.payload = payload
@@ -105,7 +103,7 @@ def _run_timeout_next_round(tmp_path: Path, *, growth: bool) -> None:
         response.provider = "alpha"
         return response
 
-    core.handle = answered  # type: ignore[method-assign]
+    core.handle = answered
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])

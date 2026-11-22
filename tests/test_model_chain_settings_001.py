@@ -43,7 +43,7 @@ def _router(store: ProviderSettingsStore | None = None, fail: tuple[str, ...] = 
         "privacy_preference": {"local_only": {"allow": ["local_openai_compatible"]},
                                "balanced": {"allow": NAMES + ["mock"]}},
     }
-    r.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
+    r.health.record_success("local_openai_compatible", "seen", 1.0)
     return r
 
 
@@ -139,8 +139,6 @@ def test_settings_view_follows_order_and_shows_billing():
         assert by_id["anthropic"]["billing"] == "paid"
 
 
-# --- Default with nothing saved: pay-per-use is never a fallback -------------
-
 def test_nothing_saved_pay_per_use_is_not_a_fallback():
     r = _router(fail=("anthropic",))
     assert chain(r)[:3] == ["anthropic", "qwen", "local_openai_compatible"]
@@ -163,7 +161,6 @@ def test_nothing_saved_free_quota_subscription_and_local_stay_fallbacks():
 
 
 def test_lead_needs_a_credential_so_one_pay_per_use_key_still_answers():
-    """Anthropic is switched on but has no key; OpenAI is the only key."""
     r = _router()
     r.providers["anthropic"].configured = lambda: False
     r.providers["anthropic"].available = lambda: False
@@ -220,8 +217,6 @@ def test_settings_next_route_follows_the_fallback_rule(monkeypatch):
     r.settings.update_chain(order=[], fallback={"openai": True})
     assert control_view(r)["next_route"]["provider"] == "openai"
 
-
-# --- The ChatGPT subscription leads whenever it is on -------------------------
 
 SUB = "codex_subscription"
 
@@ -304,7 +299,7 @@ def test_saved_file_with_the_subscription_lower_loads_and_is_not_rewritten(tmp_p
 
 def test_settings_view_lists_the_subscription_first_and_says_it_is_pinned():
     r = ModelRouter()
-    r.providers[SUB] = _Fake(SUB)  # a stand-in: the real provider would run the Codex CLI
+    r.providers[SUB] = _Fake(SUB)
     r.settings.update(SUB, enabled=False)
     names = [c["id"] for c in control_view(r)["providers"]]
     saved = [n for n in names if n != SUB] + [SUB]

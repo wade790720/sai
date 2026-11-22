@@ -1,21 +1,9 @@
 """NotebookLM bridge: import the curation, not the conclusions.
 
-WHAT NOTEBOOKLM ACTUALLY OFFERS
--------------------------------
-Consumer NotebookLM has no public API. The programmatic surface that exists
-belongs to the Enterprise / pre-GA product, which is a different thing from
-the notebook in someone's browser. So this bridge reverse-engineers nothing,
-scrapes nothing, automates no browser and reads no cookies. It works on
-material the person exports or writes down themselves.
-
-That is less of a compromise than it sounds, because the valuable part of a
-notebook is usually not machine-readable anyway:
-
-    "These ten interviews, three PDFs and my notes are about one subject."
-
-That judgement is what a SourceCollection captures. NotebookLM's generated
-answer is NOT the valuable part, and this module goes out of its way to keep
-it from being mistaken for one.
+Consumer NotebookLM has no public API, and the Enterprise API is a separate
+product. The bridge reads only material the person exports or writes, with
+no scraping, browser automation or cookies. A SourceCollection records which
+sources the person grouped into one notebook.
 
     NotebookLM notebook
             │
@@ -26,14 +14,10 @@ it from being mistaken for one.
                           ├── URL members         → recorded, unresolved
                           └── notes               → SYNTHESIS, never ORIGINAL
 
-ORIGINAL vs SYNTHESIS
----------------------
-A NotebookLM summary of an interview is not the interview. Marking it is not
-a nicety: Sai's grounding contract lets it quote a Source exactly, and a
-summary quoted as if it were the transcript would put invented wording in a
-real person's mouth. So synthesis has to be named explicitly by the person
-(`--note`), never guessed from a filename. A heuristic that is right most of
-the time is how the one that matters gets mislabelled.
+Sai's grounding contract lets it quote a Source exactly, so a NotebookLM
+summary quoted as the transcript would put invented words in a real person's
+mouth. The person marks synthesis with `--note`, and it is never guessed from
+a filename.
 """
 
 from __future__ import annotations
@@ -65,8 +49,6 @@ _YOUTUBE_HINT = re.compile(r"(youtube\.com|youtu\.be)", re.I)
 
 
 class NotebookLMError(ValueError):
-    """Raised when a notebook input cannot be accepted."""
-
     def __init__(self, message: str, *, hint: str = "") -> None:
         super().__init__(message)
         self.hint = hint
@@ -76,9 +58,8 @@ class NotebookLMError(ValueError):
 class NotebookImportReport:
     """What the bridge did, per member.
 
-    Nothing here collapses a partial import into a success. A notebook whose
-    ten interviews arrived as ten pending references is a real outcome and
-    must read as one.
+    Pending and failed members are reported as such, never folded into a
+    success.
     """
 
     collection: SourceCollection
@@ -130,8 +111,6 @@ class NotebookLMBridge:
         self.cache = ConnectorCache("notebooklm", cache_dir=cache_dir)
         self.staging_root = Path(staging_root) if staging_root else None
 
-    # -- entry point --------------------------------------------------------
-
     def import_notebook(
         self,
         path: Path,
@@ -139,11 +118,7 @@ class NotebookLMBridge:
         title: Optional[str] = None,
         notes: Optional[list[Path]] = None,
     ) -> NotebookImportReport:
-        """`path` is a folder of exports, or one manifest file listing sources.
-
-        Both are things a person can produce by hand today. Neither requires
-        NotebookLM to grow an API.
-        """
+        """`path` is a folder of exports, or one manifest file listing sources."""
         target = Path(path)
         if not target.exists():
             raise NotebookLMError(
@@ -153,8 +128,6 @@ class NotebookLMBridge:
 
         note_paths = {p.resolve() for p in (notes or [])}
         export_path = str(target.resolve())
-        # One notebook is one collection. Re-importing must update it rather
-        # than leave a second collection describing the same shelf of books.
         existing = self.collections.find_by_provenance("export_path", export_path)
         collection = SourceCollection(
             id=existing.id if existing else SourceCollection(
@@ -190,8 +163,6 @@ class NotebookLMBridge:
 
         self.collections.append(collection)
         return report
-
-    # -- members ------------------------------------------------------------
 
     def _files_for(self, target: Path) -> list[Path]:
         if target.is_file():
@@ -238,8 +209,6 @@ class NotebookLMBridge:
                 "collection_title": collection.title,
                 "notebooklm_origin": origin.value,
                 "notebooklm_export_file": path.name,
-                # The distinction Sai's grounding contract depends on. A
-                # summary must never be quotable as the thing it summarizes.
                 "is_generated_synthesis": is_note,
                 "synthesis_note": (
                     "NotebookLM-generated synthesis — NOT the original source"
@@ -292,13 +261,11 @@ class NotebookLMBridge:
         )
 
     def _add_referenced_urls(self, collection: SourceCollection, path: Path) -> None:
-        """URLs written in the export are members too.
+        """Add the URLs written in an export as members.
 
-        A YouTube link becomes a PENDING member with its real video id, so the
-        collection knows what is missing and a later `sai youtube import` of
-        that video joins the same collection rather than starting a stranger.
-        Any other URL is UNRESOLVED, recorded, because a notebook that lists
-        twelve sources should not silently become a collection of four.
+        A YouTube link becomes a PENDING member with its video id, so a later
+        `sai youtube import` of that video joins this collection. Any other
+        URL becomes an UNRESOLVED member, so no listed source goes missing.
         """
         try:
             text = path.read_text(encoding="utf-8")
@@ -347,13 +314,9 @@ class NotebookLMBridge:
 
 
 def _member_id(export_root: Path, path: Path) -> str:
-    """Stable identity for an exported file.
+    """Stable identity for an exported file, from its path in the export.
 
-    NotebookLM gives no per-source id, so the most stable thing available is
-    where the file sits in the export. Deriving it from the collection's uuid
-    instead, which is what the first version did, meant every re-import of
-    the same notebook opened an unrelated source lineage, and "is this the
-    same document, updated?" became unanswerable.
+    NotebookLM exports carry no per-source id.
     """
     root = export_root if export_root.is_dir() else export_root.parent
     try:

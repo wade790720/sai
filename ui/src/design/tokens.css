@@ -1,11 +1,7 @@
-/* Sai Cognitive OS, design tokens. The one source for color, type size, space, radius and shadow.
-   UIUX-FIX-TOKENS-001: the V4 sets (--sn-*, --k2-*) are merged in here. Values are what the screen shows
-   today (Owner 2026-11-01: appearance does not change). A color used with alpha is written
-   rgb(var(--sai-x-rgb) / 0.4); each color has a -rgb twin for that. Scale steps are named by their
-   current size; a later visual pass folds steps and keeps the names that remain. */
+/* UIUX-FIX-TOKENS-001: the V4 sets (--sn-*, --k2-*) are merged in here with the values the screen shows today
+   (Owner 2026-11-01: appearance does not change). */
 
 :root {
-  /* ── Palette: channel triplets (the source) ── */
   --sai-white-rgb: 255 255 255;
   --sai-black-rgb: 0 0 0;
   --sai-text-rgb: 230 234 236;
@@ -46,10 +42,9 @@
   --sai-sem-attention-rgb: 201 162 106;
   --sai-sem-critical-rgb: 180 106 106;
 
-  /* ── Palette: solid colors ── */
   --sai-white: rgb(var(--sai-white-rgb));
   --sai-black: rgb(var(--sai-black-rgb));
-  --sai-canvas: rgb(var(--sai-canvas-rgb)); /* V4 page background (was --sn-bg / --k2-bg) */
+  --sai-canvas: rgb(var(--sai-canvas-rgb));
   --sai-night-1: rgb(var(--sai-night-1-rgb));
   --sai-night-2: rgb(var(--sai-night-2-rgb));
   --sai-night-3: rgb(var(--sai-night-3-rgb));
@@ -60,12 +55,12 @@
   --sai-slate-2: rgb(var(--sai-slate-2-rgb));
   --sai-slate-3: rgb(var(--sai-slate-3-rgb));
   --sai-sage: rgb(var(--sai-sage-rgb));
-  --sai-amber: rgb(var(--sai-amber-rgb)); /* V4 highlight (was --sn-hl) */
+  --sai-amber: rgb(var(--sai-amber-rgb));
   --sai-amber-pale: rgb(var(--sai-amber-pale-rgb));
   --sai-violet-1: rgb(var(--sai-violet-1-rgb));
   --sai-violet-2: rgb(var(--sai-violet-2-rgb));
   --sai-violet-3: rgb(var(--sai-violet-3-rgb));
-  --sai-violet-4: rgb(var(--sai-violet-4-rgb)); /* was --k2-violet */
+  --sai-violet-4: rgb(var(--sai-violet-4-rgb));
   --sai-violet-deep: rgb(var(--sai-violet-deep-rgb));
   --sai-blue: rgb(var(--sai-blue-rgb));
   --sai-green: rgb(var(--sai-green-rgb));
@@ -75,21 +70,20 @@
   --sai-rose-4: rgb(var(--sai-rose-4-rgb));
   --sai-peach: rgb(var(--sai-peach-rgb));
 
-  /* ── Roles ── */
-  --sai-bg: #020404; /* older surfaces (settings, chat, docs); the V4 shell uses --sai-canvas */
+  --sai-bg: #020404;
   --sai-surface: #080b0b;
   --sai-surface-1: rgba(9, 12, 13, 0.7);
-  --sai-surface-2: rgba(10, 14, 16, 0.88); /* T-1: was also set to #0d1010 above; this later value always won */
-  --sai-panel: rgb(var(--sai-night-1-rgb) / 0.86); /* was --sn-panel / --k2-panel */
-  --sai-border: rgb(var(--sai-white-rgb) / 0.07); /* was --sn-line / --k2-line */
+  --sai-surface-2: rgba(10, 14, 16, 0.88);
+  --sai-panel: rgb(var(--sai-night-1-rgb) / 0.86);
+  --sai-border: rgb(var(--sai-white-rgb) / 0.07);
   --sai-hairline: rgb(var(--sai-white-rgb) / 0.055);
   --sai-hairline-strong: rgb(var(--sai-white-rgb) / 0.1);
-  --sai-text: rgb(var(--sai-text-rgb)); /* was #e3e8eb and --sn-ink #e6eaec (CIEDE2000 0.74, not visible) */
-  --sai-text-2: rgb(var(--sai-text-rgb) / 0.62); /* was --sn-ink-2 */
-  /* UIUX-FIX-A11Y-001 (T-6): small text needs 4.5:1. 0.38 gave 3.0:1; 0.52 gives 4.9:1 on --sai-canvas and --sai-bg. */
-  --sai-text-3: rgb(var(--sai-text-rgb) / 0.52); /* was --sn-ink-3 */
+  --sai-text: rgb(var(--sai-text-rgb));
+  --sai-text-2: rgb(var(--sai-text-rgb) / 0.62);
+  /* UIUX-FIX-A11Y-001: small text needs 4.5:1; 0.52 gives 4.9:1 on --sai-canvas and --sai-bg. */
+  --sai-text-3: rgb(var(--sai-text-rgb) / 0.52);
   --sai-text-secondary: #9ca3a3;
-  /* UIUX-FIX-A11Y-001 (T-6): was #4a5452 (2.6:1 on --sai-bg). --sai-neutral gives 5.2:1. */
+  /* UIUX-FIX-A11Y-001: --sai-neutral gives 5.2:1 on --sai-bg. */
   --sai-muted: var(--sai-neutral);
   --sai-neutral: #7f8178;
   --sai-accent: rgb(var(--sai-accent-rgb));
@@ -103,17 +97,14 @@
   --sai-alert: rgb(var(--sai-alert-rgb));
   --sai-memory: rgb(var(--sai-memory-rgb));
 
-  /* Semantic colors (Sai Home / Ambient Cognitive Workspace), ~90% neutral,
-     these are the ~10% deliberate exceptions. Never flood a full screen. */
-  --sai-sem-neutral: #7f8178; /* environment / dormant */
-  --sai-sem-knowledge: var(--sai-signal); /* context / knowledge */
-  --sai-sem-cognition: rgb(var(--sai-sem-cognition-rgb)); /* reasoning / active thought */
+  --sai-sem-neutral: #7f8178;
+  --sai-sem-knowledge: var(--sai-signal);
+  --sai-sem-cognition: rgb(var(--sai-sem-cognition-rgb));
   --sai-sem-cognition-soft: rgb(var(--sai-sem-cognition-soft-rgb));
-  --sai-sem-confirmed: rgb(var(--sai-sem-confirmed-rgb)); /* confirmed / completed */
-  --sai-sem-attention: rgb(var(--sai-sem-attention-rgb)); /* inference / needs human attention */
-  --sai-sem-critical: rgb(var(--sai-sem-critical-rgb)); /* failure / destructive / critical only */
+  --sai-sem-confirmed: rgb(var(--sai-sem-confirmed-rgb));
+  --sai-sem-attention: rgb(var(--sai-sem-attention-rgb));
+  --sai-sem-critical: rgb(var(--sai-sem-critical-rgb));
 
-  /* ── Type size scale (T-4). Every font size in ui/src CSS reads one of these. ── */
   --sai-fs-9: 9px;
   --sai-fs-9-5: 9.5px;
   --sai-fs-10: 10px;
@@ -142,7 +133,6 @@
   --sai-fs-32: 32px;
   --sai-fs-36: 36px;
 
-  /* Type roles, starting points, not immutable (Sai Home) */
   --sai-fs-display: var(--sai-fs-30);
   --sai-fw-display: 430;
   --sai-fs-primary: var(--sai-fs-17);
@@ -154,7 +144,6 @@
   --sai-fs-meta: var(--sai-fs-11-5);
   --sai-fw-meta: 400;
 
-  /* ── Space scale (T-5 + UIUX-LAYOUT-PRIMITIVES-001): padding, margin, gap. ── */
   --sai-space-1: 1px;
   --sai-space-2: 2px;
   --sai-space-3: 3px;
@@ -210,7 +199,6 @@
   --sai-space-452: 452px;
   --sai-space-520: 520px;
 
-  /* ── Radius scale (T-5) ── */
   --sai-radius-1: 1px;
   --sai-radius-1-5: 1.5px;
   --sai-radius-2: 2px;
@@ -233,19 +221,16 @@
   --sai-radius-pill: 999px;
   --sai-radius-round: 50%;
 
-  /* ── Shadow scale (T-5): black drop shadows under raised panels ── */
-  --sai-shadow-1: 0 12px 32px rgb(var(--sai-black-rgb) / 0.4); /* menus, popovers, tooltips */
-  --sai-shadow-2: 0 18px 50px rgb(var(--sai-black-rgb) / 0.5); /* cards and sheets over the canvas */
-  --sai-shadow-3: 0 30px 80px rgb(var(--sai-black-rgb) / 0.6); /* dialogs */
+  --sai-shadow-1: 0 12px 32px rgb(var(--sai-black-rgb) / 0.4);
+  --sai-shadow-2: 0 18px 50px rgb(var(--sai-black-rgb) / 0.5);
+  --sai-shadow-3: 0 30px 80px rgb(var(--sai-black-rgb) / 0.6);
 
-  /* ── Focus (UIUX-FIX-A11Y-001, T-8): one visible keyboard ring for every control ── */
   --sai-focus-ring: 2px solid var(--sai-sem-cognition-soft);
   --sai-focus-offset: 2px;
 
-  /* ── Hit target (T-11): WCAG 2.2 minimum for small controls ── */
+  /* WCAG 2.2 SC 2.5.8 Target Size (Minimum): 24 by 24 CSS px. */
   --sai-target-min: 24px;
 
-  /* ── Page edge (T-7): every V4 page starts its content here, in line with the "Sai" mark of the top bar ── */
   --sai-page-left: 84px;
 
   --sai-font: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -265,13 +250,11 @@
   }
 }
 
-/* Sai v8.4 workspace: the palette of the v8.4 prototype (sai-v8.4.html). --v-* is the shell; the --sai-* overrides let reused chat, map and settings surfaces take the same palette. */
 :root {
   --sai-chat-user-surface: #252435;
   --sai-chat-composer-surface: #181b23;
   --sai-chat-composer-border: #333541;
   --sai-map-tooltip-surface: rgba(8, 11, 15, 0.94);
-  /* The highlight layer (sai-home/highlight): the note, its picker and the landing card. Dark values are the original ones. */
   --sai-note-surface: rgb(18 16 10 / 0.97);
   --sai-note-well: rgb(var(--sai-black-rgb) / 0.25);
   --sai-note-shadow: 0 24px 70px -14px rgb(var(--sai-black-rgb) / 0.85);
@@ -284,9 +267,7 @@
   --sai-on-danger: #ffffff;
   --sai-intent-disagree-rgb: 224 139 139;
   --sai-intent-apply-rgb: 111 211 184;
-  /* The chat composer's focus border. */
   --sai-composer-focus: #a99fe0;
-  /* The 知識地圖 panel (sai-home/knowledge). */
   --sai-map-ink-on-light: #120f26;
   --sai-map-candidate-ink: #e6e1ff;
   --sai-map-domain-fill: #0a0d14;
@@ -295,7 +276,6 @@
   --sai-map-note: #f0dcb4;
 }
 
-/* The old Home shell (components/SaiSurfaceShell.tsx): its own dark palette. */
 .sai-home {
   --sai-text: #eeede9;
   --sai-text-secondary: #b7b8c3;
@@ -322,7 +302,6 @@
   --v-t1: #e6eaec;
   --v-t2: #c5cbcf;
   --v-t3: #9ca3a3;
-  /* Live shell muted (was duplicated as .v84r --t4 #807d9c; keep that look as the one truth). */
   --v-t4: #807d9c;
   --v-line: rgba(255, 255, 255, 0.06);
   --v-line2: rgba(255, 255, 255, 0.1);
@@ -339,9 +318,7 @@
   --v-green: #7cc9a0;
   --v-green-soft: rgba(124, 201, 160, 0.15);
   --v-blue: #86b4ff;
-  /* Text on the accent fill. Dark: the pale lavender needs dark text (about 7:1); light keeps white. */
   --v-on-accent: var(--v-bg);
-  /* The shared Switch when it is off: the knob and the track. On, it takes the primary button colours. */
   --sai-switch-knob: var(--v-t1);
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 22%, transparent);
   --v-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
@@ -378,7 +355,7 @@
   --sai-chat-composer-surface: var(--v-surface);
   --sai-chat-composer-border: var(--v-line2);
   --sai-map-tooltip-surface: var(--v-surface);
-  /* Derived tokens resolve on :root; declare them again so they follow the rgb values above and the light ones below. */
+  /* A var() in a custom property resolves on the element that declares it, so derived tokens are declared again here. */
   --sai-white: rgb(var(--sai-white-rgb));
   --sai-text-2: var(--v-t2);
   --sai-text-3: var(--v-t3);
@@ -419,7 +396,6 @@
   --v-on-accent: #ffffff;
   --v-teal: #1f9e8c;
   --v-teal-soft: rgba(31, 158, 140, 0.09);
-  /* Text colours below reach 4.5:1 on every light surface (white, panel, soft tints). */
   --v-attn: #93600f;
   --v-attn-line: rgba(147, 96, 15, 0.4);
   --v-red: #b9403a;
@@ -428,7 +404,6 @@
   --v-green: #237a52;
   --v-green-soft: rgba(35, 122, 82, 0.12);
   --v-blue: #3f74d8;
-  /* Light theme: a white knob. The off track is darker than in the dark theme, so the white knob has 3:1 against it. */
   --sai-switch-knob: #ffffff;
   --sai-switch-off: color-mix(in oklab, var(--v-t3) 70%, transparent);
   --v-shadow: 0 18px 50px rgba(40, 30, 110, 0.12);
@@ -450,7 +425,6 @@
   --sai-amber-rgb: 126 89 20;
   --sai-amber-pale-rgb: 126 89 20;
   --sai-sem-attention-rgb: 126 89 20;
-  /* The highlight layer: a white note with dark amber, white text on the amber and red buttons. */
   --sai-note-surface: rgb(255 255 255 / 0.98);
   --sai-note-well: rgb(40 30 110 / 0.04);
   --sai-note-shadow: 0 24px 70px -14px rgba(40, 30, 110, 0.22);
@@ -469,7 +443,6 @@
 }
 
 :root {
-  /* Steps used by the v8.4 prototype (its orb scales by em: 1.4, 3 and 5.8). */
   --sai-fs-1-4: 1.4px;
   --sai-fs-3: 3px;
   --sai-fs-5-8: 5.8px;
@@ -478,7 +451,7 @@
   --sai-fs-27: 27px;
 }
 
-/* SAI-371: .v84r short surface/text names alias .v84-workspace --v-* (one truth). Orb / chart chrome / MOCK stay local. */
+/* SAI-371: the .v84r short names alias the .v84-workspace --v-* tokens so a color has one source; orb, chart chrome and MOCK stay local. */
 .v84r{
   --outer:var(--v-outer);--bg:var(--v-bg);--panel:var(--v-panel);--surface:var(--v-surface);--surface2:var(--v-surface2);
   --hover:var(--v-hover);--active:var(--v-active);

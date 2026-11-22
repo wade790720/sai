@@ -27,15 +27,14 @@ PAYLOAD = proposal(concepts=[concept("Alpha Idea")])
 TEXT = "Alpha Idea is a reusable principle."
 TIMEOUT = ProviderErrorCode.TIMEOUT.value
 
-# -- growth service ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("grant", [
     None,
     {},
-    {"provider": "alpha"},  # no chain
+    {"provider": "alpha"},
     {"provider": "alpha", "chain": []},
-    {"chain": ["a1"]},  # no provider
+    {"chain": ["a1"]},
 ], ids=["none", "empty", "no_chain", "empty_chain", "no_provider"])
 def test_activated_growth_without_grant_skips_and_calls_nothing(tmp_path: Path, grant: Any) -> None:
     svc = service(tmp_path, PAYLOAD)
@@ -47,12 +46,12 @@ def test_activated_growth_without_grant_skips_and_calls_nothing(tmp_path: Path, 
 
     assert outcome.ran is False and outcome.no_change_reason == "grant_missing"
     assert outcome.ok is True
-    assert spy.calls == []  # not even the old KNOWLEDGE_EXTRACTION route
+    assert spy.calls == []
     assert svc.list_candidates() == []
 
 
 def test_activated_growth_without_grant_never_reaches_a_router_with_a_normal_route(tmp_path: Path) -> None:
-    svc = service(tmp_path, PAYLOAD)  # FakeRouter: would answer anything it is asked
+    svc = service(tmp_path, PAYLOAD)
 
     outcome = svc.from_activated_source(run_id="ing_run_1", text=TEXT, source_ref="web:example")
 
@@ -82,7 +81,7 @@ def test_activated_growth_with_grant_walks_only_that_chain(tmp_path: Path) -> No
 
     assert outcome.ok and outcome.ran and outcome.provider == "alpha" and outcome.model == "a2"
     assert [c["model"] for c in spy.calls] == ["a1", "a2"]
-    assert_only_alpha(spy)  # beta (the normal route) is never touched
+    assert_only_alpha(spy)
 
 
 def test_a_timeout_stops_the_walk_and_does_not_call_the_next_model(tmp_path: Path) -> None:
@@ -94,11 +93,10 @@ def test_a_timeout_stops_the_walk_and_does_not_call_the_next_model(tmp_path: Pat
                                         grant={"provider": "alpha", "chain": ["a1", "a2"]})
 
     assert outcome.ok is False and outcome.ran is False
-    assert [c["model"] for c in spy.calls] == ["a1"]  # a2 never called
+    assert [c["model"] for c in spy.calls] == ["a1"]
     assert_only_alpha(spy)
 
 
-# -- the grant purpose ----------------------------------------------------------------------
 
 
 def _staged(reorg: Any) -> list[str]:
@@ -125,16 +123,15 @@ def test_activate_growth_grant_from_staging_scope(tmp_path: Path) -> None:
     assert view["purpose"] == "library_activate_growth" == ag.PURPOSE
     assert view["provider"] == "qwen" and view["chain"] == CHAIN
     assert view["run_ids"] == run_ids and view["count"] == 2 and view["scope"] == ag.scope(sources)
-    assert r.providers["qwen"].calls == []  # a preview sends nothing
+    assert r.providers["qwen"].calls == []
 
     grant = jobs.grant(consent=_activate_consent(view, sources))
     assert grant["purpose"] == "library_activate_growth"
     assert grant["provider"] == "qwen" and grant["chain"] == CHAIN and grant["scope"] == view["scope"]
     assert grant["sources"] == sources
-    assert grant["max_calls"] >= len(run_ids)  # one growth pass per activated source
+    assert grant["max_calls"] >= len(run_ids)
     assert r.providers["qwen"].calls == []
 
-    # The same call that finds the grant again, per run.
     found, reason = jobs.activate_growth_grant(grant["id"], run_ids[0])
     assert reason is None and found["id"] == grant["id"]
 
@@ -158,7 +155,7 @@ def test_a_forged_activate_consent_is_refused(tmp_path: Path) -> None:
     view = ag.preview(router=r, sources=sources)
 
     forged_hash = [{**sources[0], "content_hash": "0" * 64}, sources[1]]
-    for bad in (_activate_consent(view, forged_hash, scope=ag.scope(forged_hash)),  # not what staging holds
+    for bad in (_activate_consent(view, forged_hash, scope=ag.scope(forged_hash)),
                 _activate_consent(view, sources, scope="0" * 16),
                 _activate_consent(view, sources, provider="openai"),
                 _activate_consent(view, sources, chain=["qwen-a"])):
@@ -166,7 +163,7 @@ def test_a_forged_activate_consent_is_refused(tmp_path: Path) -> None:
             jobs.grant(consent=bad)
         assert err.value.code == "consent_mismatch" and err.value.status == 409
     with pytest.raises(ReorgError) as err:
-        jobs.grant(consent=_activate_consent(view, []))  # nothing to grow from
+        jobs.grant(consent=_activate_consent(view, []))
     assert err.value.code == "nothing_to_grow"
     assert not jobs.grants_file.exists()
     _others_untouched(r)
@@ -180,19 +177,16 @@ def test_grant_rejects_library_reorg_purpose_for_activate_scope(tmp_path: Path) 
     run_ids = _staged(reorg)
     sources = ag.staged_sources(run_ids, staging_root=reorg.library.staging_root)
 
-    # 1. a reorg grant is a reorg grant: it never pays for activate growth.
     reorg_grant = jobs.grant(consent=_consent(reorg, chain=CHAIN))
     assert reorg_grant["purpose"] == "library_reorg"
     found, reason = jobs.activate_growth_grant(reorg_grant["id"], run_ids[0])
     assert found is None and reason == "grant_wrong_purpose"
 
-    # 2. an activate-purpose consent whose scope is the reorg scope is refused.
     view = ag.preview(router=r, sources=sources)
     with pytest.raises(ReorgError) as err:
         jobs.grant(consent=_activate_consent(view, sources, scope=reorg.preview()["scope"]))
     assert err.value.code == "consent_mismatch"
 
-    # 3. an activate grant cannot start a reorganize job, and cannot be attached to one.
     grant = jobs.grant(consent=_activate_consent(view, sources))
     with pytest.raises(ReorgError) as err:
         jobs.create(grant["id"])
@@ -201,7 +195,6 @@ def test_grant_rejects_library_reorg_purpose_for_activate_scope(tmp_path: Path) 
     with pytest.raises(ReorgError) as err:
         jobs.retry(other["id"], grant_id=grant["id"])
     assert err.value.status == 409
-    # 4. any other purpose is not a consent at all.
     with pytest.raises(ReorgError) as err:
         jobs.grant(consent=_activate_consent(view, sources, purpose="library_anything"))
     assert err.value.code == "consent_required"
@@ -255,7 +248,7 @@ def test_grant_defaults_the_token_cap_and_stores_budgets(tmp_path: Path) -> None
     from sai.knowledge import activate_growth as ag
 
     jobs, _reorg, _ids, sources, view, grant = _grant_setup(tmp_path)
-    assert grant["max_tokens"] == 60_000  # 2 sources x 30000
+    assert grant["max_tokens"] == 60_000
     assert grant["max_cost_usd"] is None and grant["price_per_mtok_usd"] is None
 
     one = ag.preview(router=_router(), sources=sources[:1])
@@ -291,7 +284,6 @@ def test_invalid_budgets_are_budget_invalid(tmp_path: Path, budget: dict[str, An
 
 def test_a_charge_over_the_token_cap_is_refused_and_not_counted(tmp_path: Path) -> None:
     jobs, _reorg, run_ids, _s, _v, _g = _grant_setup(tmp_path)
-    # One growth call is bounded by its text + the prompt and answer allowance: far above 100.
     small = jobs.grant(consent=_activate_consent(_v, _s), max_tokens=100)
     found, reason = jobs.activate_growth_grant(small["id"], run_ids[0], charge=True)
     assert found is None and reason == "token_budget"
@@ -314,12 +306,11 @@ def test_a_charge_adds_the_estimate_once_and_the_cap_is_for_the_whole_grant(tmp_
     jobs, reorg, run_ids, sources, view, _g = _grant_setup(tmp_path)
     one = ag.estimate_run_tokens(run_ids[0], staging_root=reorg.library.staging_root)
     two = ag.estimate_run_tokens(run_ids[1], staging_root=reorg.library.staging_root)
-    # Room for the first run and not the second.
     grant = jobs.grant(consent=_activate_consent(view, sources), max_tokens=one + two - 1)
 
     first, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)
     assert reason is None and first["used_calls"] == 1 and first["used_tokens_est"] == one
-    again, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)  # same run: paid once
+    again, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)
     assert reason is None and again["used_calls"] == 1 and again["used_tokens_est"] == one
 
     second, reason = jobs.activate_growth_grant(grant["id"], run_ids[1], charge=True)
@@ -336,10 +327,9 @@ def test_an_unreadable_text_charges_a_slice_of_the_token_cap(tmp_path: Path) -> 
     (reorg.library.staging_root / run_ids[0] / "normalized.txt").unlink()
     assert ag.estimate_run_tokens(run_ids[0], staging_root=reorg.library.staging_root, fallback=30_000) == 30_000
     found, reason = jobs.activate_growth_grant(grant["id"], run_ids[0], charge=True)
-    assert reason is None and found["used_tokens_est"] == 30_000  # 60_000 // 2 calls
+    assert reason is None and found["used_tokens_est"] == 30_000
 
 
-# -- HTTP ------------------------------------------------------------------------------------
 
 
 @pytest.fixture()
@@ -384,7 +374,7 @@ def test_http_collection_activate_without_grant_skips_growth_but_activates(serve
 
     status, body = post(base, f"/v1/collections/{cid}/activate", {"folder": "A"})
 
-    assert status == 200 and body["activated"] == [runs["A"]]  # activation itself succeeds
+    assert status == 200 and body["activated"] == [runs["A"]]
     assert [(g["ran"], g["no_change_reason"]) for g in body["growth"]] == [(False, "grant_missing")]
     assert router.providers["qwen"].calls == [] and router.providers["mock"].calls == []
 
@@ -401,7 +391,6 @@ def test_http_collection_activate_with_grant_uses_the_grant_provider(server) -> 
     assert [(g["run_id"], g["ran"]) for g in body["growth"]] == [(runs["B"], True)]
     assert router.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(router)
-    # The grant covers B only: A, activated with the same grant, skips with a reason.
     status, body = post(base, f"/v1/collections/{cid}/activate", {"grant_id": grant["id"]})
     assert status == 200 and body["activated"] == [runs["A"]]
     assert [(g["ran"], g["no_change_reason"]) for g in body["growth"]] == [(False, "grant_not_covering_run")]
@@ -460,16 +449,16 @@ def test_http_later_consent_reactivates_an_active_source_and_grows_once(server) 
     core, base, router = server
     _cid, runs = stage(base, {"A/a.html": "甲", "B/b.html": "乙"})
 
-    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {})  # no consent: activates, grows nothing
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {})
     assert status == 200 and body["growth"]["no_change_reason"] == "grant_missing"
     assert router.providers["qwen"].calls == []
 
     grant = preview_and_grant(base, [runs["A"]])
-    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": grant["id"]})  # later consent
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": grant["id"]})
     assert status == 200 and body["growth"]["ran"] is True
     assert router.providers["qwen"].calls == ["qwen-a"]
 
-    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": grant["id"]})  # again: no second call
+    status, body = post(base, f"/v1/knowledge/{runs['A']}/activate", {"grant_id": grant["id"]})
     assert status == 200 and body["growth"]["already_grown"] is True
     assert router.providers["qwen"].calls == ["qwen-a"]
     _others_untouched(router)

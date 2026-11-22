@@ -6,18 +6,13 @@
                                                                         │
                                                               STAGING (not active)
 
-Everything Notion-shaped stops at this module. Nothing downstream learns what
-a block is, and `SourceEnvelope` gained no Notion field. Provider detail
-lives in `metadata`, which is where LIVING-001 put the boundary.
+Everything Notion-shaped stops at this module. Provider detail lives in
+`metadata`, the boundary LIVING-001 set, and `SourceEnvelope` has no Notion
+field.
 
-WHAT THIS DELIBERATELY DOES NOT DO
-----------------------------------
 No write-back, no webhooks, no sync, no workspace crawl, and no Knowledge
-growth: importing a page does not propose a single Concept. Extraction is
-LIVING-003. This ticket builds the food pipe, not the digestion.
-
-Activation stays manual. A staged bundle is material Sai has read, not
-material Sai believes.
+growth: an import proposes no Concept, because extraction is LIVING-003.
+Activation stays manual.
 """
 
 from __future__ import annotations
@@ -49,31 +44,18 @@ from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
 from sai.knowledge.ingestion.pipeline import IngestionError, run_ingestion
 from sai.paths import get_sai_root
 
-# How deep into nested blocks a single page import will walk. Notion nests
-# toggles inside toggles inside columns; without a cap one page can cost
-# hundreds of requests.
+# Notion returns one level of block children per request, so each nesting
+# level costs more requests.
 DEFAULT_MAX_DEPTH = 6
 
-# A guard, not a feature: a page that legitimately exceeds this is rare, and
-# hitting it silently truncating would be worse than saying so.
 DEFAULT_MAX_BLOCKS = 5000
 
-# Child-page traversal, used ONLY when the caller explicitly opted in.
-# Both caps are deliberately small: an import that quietly walks a whole
-# section of someone's Notion is the outcome this connector exists to
-# avoid, and a cap that is hit is reported rather than absorbed.
 DEFAULT_MAX_CHILD_DEPTH = 2
 DEFAULT_MAX_PAGES = 25
 
-# Exact hosts only. `app.notion.com` is where Notion actually puts internal
-# pages now (`/p/<workspace>/<slug>-<id>`); the older `notion.so` forms still
-# work and still appear in copied links.
-#
-# Matched by equality, never by suffix: `host.endswith("notion.com")` would
-# accept `attacker-app.notion.com` and `notion.com.evil.example` alike. The one
-# suffix rule below is `.notion.site`, because a published Notion site really
-# is `<workspace>.notion.site`, and it is a suffix with a leading dot, so
-# `notion.site.attacker.net` does not match it.
+# Notion links use `app.notion.com` (`/p/<workspace>/<slug>-<id>`) and the
+# older `notion.so` forms. A published site is `<workspace>.notion.site`, the
+# one host matched by suffix.
 _NOTION_HOSTS = frozenset(
     {
         "app.notion.com",
@@ -91,15 +73,14 @@ _BARE_TAIL_RE = re.compile(r"([0-9a-fA-F]{32})$")
 
 
 class NotionInputError(ValueError):
-    """Raised when a page reference cannot be accepted."""
+    """A page reference that cannot be accepted."""
 
 
 def parse_page_ref(value: str) -> str:
-    """Accept a Notion page URL or id; return a canonical dashed UUID.
+    """Accept a Notion page URL or id and return a canonical dashed UUID.
 
-    A URL is checked for a Notion host before anything is extracted from it.
-    Forwarding an arbitrary URL's tail to the API would let a pasted link from
-    somewhere else decide what gets requested.
+    A URL must have a Notion host before its id is read, so a link from
+    another site cannot choose the requested page.
     """
     raw = str(value or "").strip()
     if not raw:
@@ -114,11 +95,6 @@ def parse_page_ref(value: str) -> str:
                 f"not a Notion URL: {host or raw!r} — accepted hosts are "
                 f"{', '.join(sorted(_NOTION_HOSTS))} and *{_NOTION_HOST_SUFFIX}"
             )
-        # The id is the LAST 32 hex characters of the path, anchored at the
-        # end. Stripping the dashes first and then searching does not work:
-        # a slug like "Some-Page-<id>" ends in "…Page", whose 'a' and 'e' are
-        # themselves hex, so the match slides one character left and yields a
-        # different page id that still looks perfectly valid.
         tail = parsed.path.rstrip("/").rsplit("/", 1)[-1]
         for candidate in (tail, parsed.path):
             dashed = _DASHED_TAIL_RE.search(candidate)
@@ -155,9 +131,6 @@ class FetchedPage:
     truncated: bool = False
     unsupported_types: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    # Child pages found in this page's blocks. Collected on every fetch, but
-    # only followed when the caller explicitly asked for a tree, a Notion
-    # child_page block's id IS the page id, so discovery costs no extra call.
     child_page_ids: list[str] = field(default_factory=list)
     child_page_titles: dict[str, str] = field(default_factory=dict)
 
@@ -166,9 +139,7 @@ class FetchedPage:
 class ImportResult:
     """What an import did, in terms a person can check.
 
-    `run` is None when nothing was staged because nothing had changed. That is
-    a real outcome, not a failure, and it deserves to be distinguishable from
-    "staged a new version" rather than collapsed into it.
+    `run` is None when the content was unchanged and nothing was staged.
     """
 
     envelope: SourceEnvelope
@@ -204,10 +175,8 @@ class ImportResult:
 class ImportReport:
     """The outcome of importing a page and, optionally, its descendants.
 
-    Counts are kept separate on purpose. "Imported 12 pages" while three
-    failed on permissions is not a success, and a report that cannot say so
-    is worse than no report. The person would activate a bundle believing it
-    holds material it does not.
+    Imported, unchanged, failed and skipped pages are counted separately, so a
+    partial import never reads as a success.
     """
 
     root_page_id: str
@@ -226,11 +195,7 @@ class ImportReport:
 
     @property
     def ok(self) -> bool:
-        """False if anything failed or was cut short.
-
-        A caller that only checks "did it return" would otherwise treat a
-        partial traversal as a complete one.
-        """
+        """False if anything failed or was cut short."""
         return not self.failures and not self.limit_reached
 
     def summary(self) -> dict[str, Any]:
@@ -249,18 +214,12 @@ class ImportReport:
 
 
 def default_cache_dir() -> Path:
-    """Where fetched Notion text is materialized.
-
-    The K-003A pipeline reads from a path, and LIVING-001 refused to have
-    `to_ingestion_request()` write a temp file behind the caller's back. So
-    the adapter writes it, deterministically by page id, where a person can
-    open it and see exactly what Sai read.
-    """
+    """Where fetched Notion text is written."""
     return get_sai_root() / "data" / "connectors" / "notion"
 
 
 class NotionAdapter:
-    """Fetch → normalize → SourceEnvelope → staging."""
+    """Fetch a page, normalize it to Markdown and stage it as a SourceEnvelope."""
 
     def __init__(
         self,
@@ -285,8 +244,6 @@ class NotionAdapter:
         self.max_pages = max(1, int(max_pages))
         self._workspace_scope: Optional[str] = None
         self._scope_resolved = False
-
-    # -- fetch --------------------------------------------------------------
 
     def fetch_page(self, url_or_id: str) -> FetchedPage:
         page_id = parse_page_ref(url_or_id)
@@ -322,9 +279,10 @@ class NotionAdapter:
         counter: dict[str, Any],
         warnings: list[str],
     ) -> list[dict[str, Any]]:
-        """Recursive block fetch with a depth cap, a total cap, and cycle
-        protection. Notion's synced blocks can genuinely point at an ancestor,
-        so `visited` is not theoretical."""
+        """Fetch block children recursively under a depth cap and a total cap.
+
+        `visited` stops cycles, since a Notion synced block can point at an
+        ancestor."""
         if depth >= self.max_depth:
             warnings.append(f"stopped at depth {self.max_depth}; deeper blocks were not read")
             return []
@@ -343,8 +301,8 @@ class NotionAdapter:
             counter["blocks"] += 1
             child_id = str(block.get("id") or "")
 
-            # A child_page is a REFERENCE. Descending into it is the surprise
-            # recursive workspace import the ticket forbids.
+            # Notion lists a child page's content as the children of its
+            # child_page block, so descending would import the other page.
             if block.get("has_children") and block.get("type") != "child_page" and child_id:
                 block["_children"] = self._children(
                     child_id, depth=depth + 1, visited=visited, counter=counter, warnings=warnings
@@ -352,13 +310,10 @@ class NotionAdapter:
             out.append(block)
         return out
 
-    # -- envelope -----------------------------------------------------------
-
     def workspace_scope(self) -> Optional[str]:
-        """The integration's own scope, used as `external_scope`.
+        """The integration's workspace, used as `external_scope`.
 
-        Best effort and cached: a failure here must not stop an import, since
-        it is provenance detail rather than content.
+        Cached, and None on failure, since it is provenance and not content.
         """
         if self._scope_resolved:
             return self._workspace_scope
@@ -383,8 +338,6 @@ class NotionAdapter:
         page = fetched.page
         parent = page.get("parent") if isinstance(page.get("parent"), dict) else {}
         return SourceEnvelope(
-            # Deterministic: the same page always produces the same envelope
-            # id, so re-import is recognisable rather than a new lineage.
             envelope_id=f"env_notion_{fetched.page_id}",
             provider=SourceProvider.NOTION,
             owner=self.owner,
@@ -406,8 +359,6 @@ class NotionAdapter:
                 "notion_block_count": fetched.block_count,
                 "notion_unsupported_blocks": fetched.unsupported_types,
                 "notion_truncated": fetched.truncated,
-                # Lineage of an explicit tree import. Provider-specific,
-                # so it lives here rather than on SourceEnvelope.
                 "notion_parent_page_id": parent_external_id,
                 "notion_root_page_id": root_external_id or fetched.page_id,
                 "notion_depth": depth,
@@ -416,15 +367,13 @@ class NotionAdapter:
         )
 
     def materialize(self, envelope: SourceEnvelope) -> tuple[SourceEnvelope, Path]:
-        """Write the fetched text to a stable path and hand back a
-        `content_ref` envelope the pipeline can read."""
+        """Write the fetched text to a stable path and return a `content_ref`
+        envelope the pipeline can read."""
         path = self._cache.write(envelope.external_id or "unnamed", envelope.content or "")
         return (
             envelope.model_copy(update={"content": None, "content_ref": str(path)}),
             path,
         )
-
-    # -- import -------------------------------------------------------------
 
     def import_page(
         self,
@@ -444,12 +393,6 @@ class NotionAdapter:
         )
         previous = self._previous_import(envelope.external_id)
 
-        # Hash before staging, using the pipeline's own primitives. Re-running
-        # ingestion for identical content is not merely wasteful: the run id
-        # is derived from the timestamp and the content hash, so importing an
-        # unchanged page twice inside one second collides on the artifact
-        # directory and fails with a message about run ids, which tells the
-        # person nothing about what actually happened.
         content_hash = content_sha256(normalize_text(fetched.markdown))
         staged_envelope, path = self.materialize(envelope)
 
@@ -489,16 +432,12 @@ class NotionAdapter:
         *,
         include_child_pages: bool = False,
     ) -> ImportReport:
-        """Import a page, and, only on explicit opt-in, its descendants.
+        """Import a page and, only with `include_child_pages`, its descendants.
 
-        Each page becomes its OWN SourceEnvelope and its own ingestion run.
-        Flattening a tree into one giant source would make every retrieved
-        excerpt cite the parent, which is the wrong page for most of the text.
-
-        Traversal is breadth-first from the selected root and enqueues only
-        ids discovered as `child_page` blocks of pages already visited. There
-        is no search, no workspace listing, and therefore no path out of the
-        selected subtree. Containment is structural, not a filter.
+        Each page becomes its own SourceEnvelope and ingestion run, so an
+        excerpt cites the page it came from. Traversal is breadth-first and
+        follows only `child_page` blocks of visited pages, so it never leaves
+        the selected subtree.
         """
         root_id = parse_page_ref(url_or_id)
         report = ImportReport(root_page_id=root_id)
@@ -528,8 +467,6 @@ class NotionAdapter:
                     depth=depth,
                 )
             except (NotionError, NotionInputError, IngestionError) as exc:
-                # One unreadable child must not discard the siblings already
-                # fetched, and must not be reported as a success.
                 report.failures.append(
                     {
                         "page_id": page_id,
@@ -563,11 +500,6 @@ class NotionAdapter:
         return report
 
     def _previous_import(self, external_id: Optional[str]) -> Optional[dict[str, Any]]:
-        """What we recorded the last time this exact page was imported.
-
-        A sidecar beside the cached text, not a scan of K-003's staging
-        artifacts, see sai/connectors/cache.py for why.
-        """
         return self._cache.previous(external_id)
 
     def _record_import(self, external_id: str, run: IngestionRun) -> None:
@@ -583,7 +515,6 @@ class NotionAdapter:
 
 
 def _note(bucket: list[str], message: str) -> None:
-    """Record a limit once. The same cap hit twenty times is one fact."""
     if message not in bucket:
         bucket.append(message)
 
@@ -591,9 +522,8 @@ def _note(bucket: list[str], message: str) -> None:
 def _child_pages(blocks: list[dict[str, Any]]) -> tuple[list[str], dict[str, str]]:
     """Child pages anywhere in this page's block tree.
 
-    A `child_page` block's own id IS the page id it points at, so discovery
-    costs nothing extra, and finding them here rather than by searching is
-    what keeps a tree import confined to the selected page's descendants.
+    A `child_page` block's id is the id of the page it points at, so finding
+    them needs no extra request.
     """
     ids: list[str] = []
     titles: dict[str, str] = {}
@@ -619,10 +549,10 @@ def _child_pages(blocks: list[dict[str, Any]]) -> tuple[list[str], dict[str, str
 
 
 def _parent_ref(parent: dict[str, Any]) -> Optional[str]:
-    """Parent identity as a single readable reference.
+    """Parent identity as one readable reference.
 
-    In this API generation a page's parent can be a data source rather than a
-    database. `data_source_id` is checked first for exactly that reason.
+    In this Notion API version a page's parent can be a data source rather
+    than a database, so `data_source_id` is checked first.
     """
     for key in ("data_source_id", "database_id", "page_id", "block_id"):
         value = parent.get(key)

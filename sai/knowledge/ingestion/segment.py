@@ -18,8 +18,8 @@ def segment_text(
 ) -> list[SourceSegment]:
     """Split by markdown headings and paragraphs; preserve order.
 
-    This is NOT token/embedding chunking. Goal: stable, reviewable segments
-    that future extractors can cite (segment.NNNN).
+    Not token or embedding chunking: the segments are stable ids
+    (segment.NNNN) that future extractors can cite.
 
     `pages` (PDF): [start, end) of each page in `normalized`. A segment gets the
     page its first character is on. Pages are joined by a blank line, so a
@@ -29,7 +29,6 @@ def segment_text(
         return []
 
     lines = normalized.split("\n")
-    # Build (heading, body_lines) sections; default heading None for preamble.
     sections: list[tuple[str | None, list[str]]] = []
     current_heading: str | None = None
     current_body: list[str] = []
@@ -50,12 +49,10 @@ def segment_text(
             current_body.append(line)
     flush()
 
-    # Flatten sections into paragraph segments under optional heading.
     raw_segments: list[tuple[str | None, str]] = []
     for heading, body_lines in sections:
         body = "\n".join(body_lines).strip()
         if not body and heading:
-            # Heading-only section, keep as its own segment for traceability.
             raw_segments.append((heading, heading))
             continue
         if not body:
@@ -66,13 +63,11 @@ def segment_text(
             if para:
                 raw_segments.append((heading, para))
 
-    # Map segments back to char ranges in the normalized string.
     segments: list[SourceSegment] = []
     search_from = 0
     for ordinal, (heading, text) in enumerate(raw_segments, start=1):
         idx = normalized.find(text, search_from)
         if idx < 0:
-            # Fallback: search from start (should be rare with faithful splits).
             idx = normalized.find(text)
         if idx < 0:
             idx = search_from
@@ -80,9 +75,6 @@ def segment_text(
         else:
             end = idx + len(text)
             search_from = end
-        # Ordinal ids are deterministic for the same normalized text, and they
-        # restart per source on purpose: segment.0001 in two bundles must stay
-        # distinguishable by scope and bundle, not by being globally unique.
         seg_id = f"segment.{ordinal:04d}"
         segments.append(
             SourceSegment(

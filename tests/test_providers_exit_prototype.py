@@ -81,8 +81,6 @@ def _fail_body(provider: str, case: str) -> tuple[int, dict[str, Any]]:
                     "code": "insufficient_quota",
                 }
             }
-        # The message must not say quota or billing. Status 403 alone is
-        # AUTH_FAILED; only AllocationQuota.FreeTierOnly makes this a quota miss.
         return 403, {
             "error": {
                 "message": "This model cannot be called until the account is updated.",

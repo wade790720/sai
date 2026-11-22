@@ -107,7 +107,7 @@ def test_a_copied_context_carries_the_run_into_a_worker_thread():
 
     def turn() -> None:
         bind_call_scope(run_id="run_3", stage="answer")
-        ctx = contextvars.copy_context()  # what research.model() does before its deadline thread
+        ctx = contextvars.copy_context()
 
         def work() -> None:
             with call_scope(stage="research_plan"):

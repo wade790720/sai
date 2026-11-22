@@ -7,8 +7,7 @@
          so two attachments over one blob share one snapshot, while scope is
          still checked on the attachment before any snapshot is looked up.
 
-Extracted != verified. A snapshot is what the bytes said, nothing more; its
-text is untrusted user-supplied material wherever it goes.
+A snapshot is unverified: its text is untrusted user-supplied material.
 """
 
 from __future__ import annotations
@@ -31,16 +30,13 @@ from sai.attachments.models import LIMITS, AttachmentLimits, now_iso
 EXTRACTOR = "sai-003b.1"
 WORKER = Path(__file__).with_name("pdf_worker.py")
 
-READY = "READY"  # text extracted
-NO_TEXT = "NO_TEXT"  # parsed, but no text layer (a scan), never "read"
+READY = "READY"
+NO_TEXT = "NO_TEXT"
 FAILED = "FAILED"
 
-#: Outcomes that the same bytes would reproduce: cached. Anything else
-#: (timeout, busy, worker crash) is retried on the next use.
 DETERMINISTIC = frozenset({"PDF_ENCRYPTED", "PDF_INVALID", "PDF_TOO_MANY_PAGES", "SCANNED_NO_TEXT",
                            "ENCODING_UNSUPPORTED", "EMPTY_TEXT", "IMAGE_UNREADABLE"})
 
-#: Plain-language reasons (prompt, receipt). Never contain file content.
 REASONS = {
     "SCANNED_NO_TEXT": "the PDF has no text layer (probably a scan or images); Sai cannot read images yet",
     "PDF_ENCRYPTED": "the PDF is password-protected",
@@ -53,7 +49,6 @@ REASONS = {
     "PARSER_UNAVAILABLE": "the PDF reader is not installed",
     "ENCODING_UNSUPPORTED": "the text file is not UTF-8",
     "EMPTY_TEXT": "the file contains no text",
-    # RUNTIME-CHAT-003C
     "IMAGE_UNREADABLE": "the image could not be decoded",
     "VISION_PROVIDER_UNAVAILABLE": "no vision-capable model is configured and available, so the image was not read",
     "VISION_PROVIDER_REJECTED": "the vision model's provider refused the request (key, quota or billing)",
@@ -61,7 +56,6 @@ REASONS = {
     "VISION_TIMEOUT": "the vision model did not answer in time",
     "VISION_MALFORMED": "the vision model's answer could not be understood",
     "IMAGE_NOT_READ_YET": "images are not read in this setup",
-    # RUNTIME-CHAT-003D: the image was not sent anywhere
     "VISION_CONSENT_REQUIRED": "the user did not approve sending this image to the vision provider, so it was not read",
     "VISION_ROUTE_CHANGED": "the vision provider changed since the user approved it, so the image was not sent",
 }
@@ -86,12 +80,12 @@ class Snapshot:
     truncated: bool = False
     extracted_at: str = ""
     elapsed_ms: int = 0
-    #: What the isolation actually enforced (honest on every platform).
+    #: What the PDF worker isolation enforced on this platform.
     isolation: dict[str, Any] = field(default_factory=dict)
     #: RUNTIME-CHAT-003C, images only: `text` is the model's transcription of
-    #: visible text (模型文字辨識); `description` its interpretation (模型視覺解析).
-    #: Both MODEL_DERIVED, kept apart; `vision` records route, egress host,
-    #: every attempt, sanitized size, never image bytes.
+    #: visible text (模型文字辨識) and `description` its interpretation
+    #: (模型視覺解析). Both are MODEL_DERIVED and kept apart. `vision` records
+    #: the route, egress host, every attempt and sanitized size, never image bytes.
     description: str = ""
     description_hash: Optional[str] = None
     vision: dict[str, Any] = field(default_factory=dict)
@@ -140,11 +134,8 @@ def version_for(kind: str) -> str:
         from importlib.metadata import version
 
         return f"{EXTRACTOR}+pypdf-{version('pypdf')}"
-    except Exception:  # noqa: BLE001
+    except Exception:
         return f"{EXTRACTOR}+pypdf-missing"
-
-
-# -- store ---------------------------------------------------------------------------------
 
 
 def version_tag(version: str) -> str:
@@ -154,10 +145,10 @@ def version_tag(version: str) -> str:
 
 class SnapshotStore:
     """data/attachments/snapshots/<ab>/<sha256>.<version tag>.json, written
-    atomically; a small in-memory front."""
+    atomically, behind a 64-entry in-memory cache."""
 
     def __init__(self, root_fn) -> None:
-        self._root_fn = root_fn  # the attachment store's lazily created root
+        self._root_fn = root_fn
         self._mem: dict[tuple[str, str], Snapshot] = {}
         self._lock = threading.Lock()
 
@@ -181,9 +172,9 @@ class SnapshotStore:
         if snap.version != version or snap.blob_sha != sha:
             return None
         if snap.text_hash and hashlib.sha256(snap.text.encode("utf-8")).hexdigest() != snap.text_hash:
-            return None  # immutable or nothing: a changed file is not the snapshot
+            return None
         if snap.description_hash and hashlib.sha256(snap.description.encode("utf-8")).hexdigest() != snap.description_hash:
-            return None  # RUNTIME-CHAT-003E: the same holds for an image's description
+            return None
         self._remember(snap)
         return snap
 
@@ -200,9 +191,6 @@ class SnapshotStore:
             self._mem[(snap.blob_sha, snap.version)] = snap
             while len(self._mem) > 64:
                 self._mem.pop(next(iter(self._mem)))
-
-
-# -- extraction -------------------------------------------------------------------------------
 
 
 def _finish(snap: Snapshot, started: float) -> Snapshot:
@@ -260,12 +248,12 @@ def _windows_job(pid: int, memory: int):
         finally:
             win32api.CloseHandle(handle)
         return job
-    except Exception:  # noqa: BLE001. The timeout still applies
+    except Exception:
         return None
 
 
 def _posix_limits(memory: int):
-    def apply() -> None:  # pragma: no cover. POSIX only
+    def apply() -> None:
         import resource
 
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
@@ -283,7 +271,7 @@ def run_pdf_worker(blob: Path, limits: AttachmentLimits = LIMITS) -> tuple[dict[
         proc = subprocess.Popen(
             cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=0 if posix else subprocess.CREATE_NO_WINDOW,
-            preexec_fn=_posix_limits(limits.pdf_worker_memory_bytes) if posix else None,  # noqa: PLW1509
+            preexec_fn=_posix_limits(limits.pdf_worker_memory_bytes) if posix else None,
         )
     except OSError:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
@@ -297,14 +285,14 @@ def run_pdf_worker(blob: Path, limits: AttachmentLimits = LIMITS) -> tuple[dict[
         return {"ok": False, "code": "PDF_TIMEOUT"}, isolation
     finally:
         if job is not None:
-            try:  # measured, not estimated: the child's peak memory
+            try:
                 import win32job
 
                 info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
                 isolation["peak_memory_bytes"] = int(info["PeakProcessMemoryUsed"])
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
-            job.Close()  # KILL_ON_JOB_CLOSE: nothing outlives this call
+            job.Close()  # KILL_ON_JOB_CLOSE terminates the worker when this handle closes
     if proc.returncode != 0 or not out:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
     try:
@@ -335,15 +323,13 @@ def extract_pdf(blob: Path, sha: str, limits: AttachmentLimits = LIMITS, slots: 
     snap.failed_pages = [int(n) for n in result.get("failed_pages") or []]
     snap.truncated = bool(result.get("truncated"))
     snap.empty_pages = [n for n, p in enumerate(pages, 1) if not p]
-    # A scan may still carry stray characters (page numbers): under ~4 real
-    # characters a page on average, there is no text layer worth the name.
     if sum(len(re.sub(r"\s", "", p)) for p in pages) < 4 * max(1, len(pages)):
         snap.status, snap.failure_code = NO_TEXT, "SCANNED_NO_TEXT"
         return _finish(snap, started)
     parts, bounds, offset = [], [], 0
     for p in pages:
         if parts:
-            offset += 2  # the "\n\n" between pages belongs to neither
+            offset += 2
         bounds.append([offset, offset + len(p)])
         parts.append(p)
         offset += len(p)

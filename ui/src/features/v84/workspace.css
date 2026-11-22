@@ -1,16 +1,11 @@
-/* Sai v8.4: the prototype (replica/replica.css) plus what this app adds to it, real-data panels. Colors are tokens in design/tokens.css. */
-
 .v84r { position: fixed; inset: 0; }
-/* The prototype draws itself inside a demo window (an 8px gap, rounded corners). The app fills the screen instead. */
 .v84r #app { inset: 0; border-radius: 0; }
 
 .v84r [hidden] { display: none !important; }
 
 .v84r .v84r-status { margin: var(--sai-space-14) 0 0; padding: var(--sai-space-10) var(--sai-space-12); border: 1px dashed var(--line); border-radius: var(--sai-radius-10); font-size: var(--sai-fs-13); line-height: 1.9; color: var(--t3); }
-/* Developer mode only: what a screen does not draw yet, under its row in 所有畫面. */
 .v84r .v84entry .v84r-status { display: block; margin: var(--sai-space-6) 0 0; padding: 0; border: 0; font-size: var(--sai-fs-12); line-height: 1.5; }
 
-/* Real sections inside today's letter */
 .v84r .v84r-real { margin: 0 0 var(--sai-space-36); }
 .v84r .v84r-real .sh { display: flex; align-items: center; }
 .v84r .v84r-real .srcs li { justify-content: space-between; }
@@ -22,7 +17,6 @@
 .v84r #v84self::before { content: '\00a0'; display: block; font-size: var(--sai-fs-13); }
 .v84r #v84self .sn-g-head h1 { margin: var(--sai-space-10) 0 var(--sai-space-6); font-size: var(--sai-fs-30); font-weight: 500; line-height: 1.35; letter-spacing: 0; }
 
-/* The conversation and settings pages, and the panels with a close button (待你確認, knowledge map), over the stage */
 .v84r #v84r-panel { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; background: var(--glow), var(--bg); }
 .v84r #v84r-panel[hidden] { display: none; }
 .v84r .v84r-panelbar { flex: none; display: flex; align-items: center; gap: var(--sai-space-10); height: 44px; padding: 0 var(--sai-space-14) 0 var(--sai-space-18); border-bottom: 1px solid var(--line); font-size: var(--sai-fs-13); color: var(--t2); }
@@ -30,11 +24,8 @@
 .v84r .v84r-panelbar .d-btn { margin-left: auto; }
 .v84r .v84r-panelbody { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .v84r .v84r-panelbody > .sn-chat { position: absolute; inset: 0; }
-/* In the panel the page is in the flow: `inset` from the fixed layout would push it 60px right, past the window at 1024.
-   The padding keeps the 70px top and 60px left offsets, so the page sits where it did at 1440. */
 .v84r .v84r-panelbody .sn-set-page { position: relative; inset: auto; padding: calc(var(--sai-space-72) + var(--sai-space-30)) var(--sai-space-48) var(--sai-space-32) calc(var(--sai-space-48) + var(--sai-space-60)); }
 
-/* Shared conversation view, set in the prototype's reading type */
 .v84r .sn-chat { grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--t1); }
 .v84r .sn-chat-list { padding: var(--sai-space-14) var(--sai-space-10) var(--sai-space-20); border-right: 1px solid var(--line); }
 .v84r .sn-chat-list > * { flex: none; }
@@ -51,16 +42,13 @@
 .v84r .sai-composer__inner { border-radius: var(--sai-radius-14); box-shadow: var(--shadow); }
 .v84r .sai-composer__inner:focus-within { border-color: var(--accent); }
 
-/* Shared knowledge map inside its panel */
 .v84r .v84r-panelbody .sn-k-root { position: absolute; inset: 0; }
 .v84r .v84r-panelbody .sn-k-tabs { top: 16px; left: 20px; }
 
 .v84r .v84r-panelwrap { display: flex; flex-direction: column; height: 100%; }
 
-/* Narrow screens. The prototype only collapses the sidebar; its 340px margin column then squeezes the page to zero width. One column instead, without the margin notes. */
 .v84r #bTour { white-space: nowrap; }
 @media (max-width: 760px) {
-  /* shortcut: the map's side panel (#mapside is also .margin) is hidden too; make it a bottom sheet if the map is used on phones */
   .v84r .grid, .v84r .mgrid { grid-template-columns: minmax(0, 1fr); }
   .v84r .margin { display: none; }
   .v84r .wrap { padding: var(--sai-space-40) var(--sai-space-20) var(--sai-space-200); }

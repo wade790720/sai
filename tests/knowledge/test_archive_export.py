@@ -34,7 +34,6 @@ OTHER = "workspace.other"
 
 @pytest.fixture(autouse=True)
 def _guard_default_folder(tmp_path_factory, monkeypatch):
-    """The default folder is the person's real Documents folder: every test here points it at a guard."""
     guard = tmp_path_factory.mktemp("guard") / "Sai 檔案庫"
     monkeypatch.setattr(archive_module, "default_archive_path", lambda: guard)
     yield
@@ -84,7 +83,6 @@ def _region(library: Library, label: str) -> str:
 
 
 def _put(library: Library, source: Source, region: str) -> dict:
-    """Region formation places the source; then the library records it (which exports)."""
     library.placements.record_or_reinforce(
         workspace_id=library.workspace_id, knowledge_ref=source.id, domain_ref=_region(library, region),
         observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
@@ -111,9 +109,6 @@ def _in(source_id: str, title: str, folder: str = "") -> Source:
 
 def _snapshot(root: Path, export: ArchiveExport) -> tuple[dict[str, bytes], str]:
     return _all_files(root), export.ledger_path.read_text(encoding="utf-8")
-
-
-# --- Settings, names and the zip ---
 
 
 def test_export_is_off_until_turned_on_and_defaults_under_documents(tmp_path: Path):
@@ -438,9 +433,6 @@ def test_layout_is_region_then_source_folder_and_zip_reads_the_same_plan(tmp_pat
         assert {name: archive.read(name) for name in archive.namelist()} == files
 
 
-# --- Layout changes: write the new copy, record it, delete the old copy only if it is still Sai's ---
-
-
 def test_a_region_rename_keeps_edited_and_added_files_where_they_are_and_lists_them(tmp_path: Path):
     library, export, blobs = _open(tmp_path)
     for sid in ("s-a", "s-b", "s-c"):
@@ -517,7 +509,6 @@ def test_the_numbered_layout_of_an_older_ledger_converts_without_duplicates(tmp_
     (root / "01_Sai" / "a.txt").write_bytes(b"aaa")
     (root / "01_Sai" / "b.txt").write_bytes(b"person changed b")
     sha = archive_module._sha
-    # The ledger as the released version wrote it: no cleanup, no kept, no needs_path.
     export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
     export.ledger_path.write_text(json.dumps({
         "v": 1, "enabled": True, "path": str(root), "last_error": "", "held": [],
@@ -542,16 +533,11 @@ def test_an_old_folder_is_removed_only_when_empty(tmp_path: Path):
     assert (root / "Sai" / "deep" / "mine").is_dir() and (root / "elsewhere").is_dir()
 
 
-# --- Crash safety: each write, delete and ledger write is a stop point ---
-
-
 class _Crash(BaseException):
     pass
 
 
 class _PlanExport(ArchiveExport):
-    """The export with a fixed plan, so a case is a pair of layouts and no library work."""
-
     def __init__(self, base: Path) -> None:
         super().__init__(SimpleNamespace(file=base / "lib" / "shelves.jsonl"), lambda _source: None)
         self.plan: dict[str, str] = {}
@@ -571,8 +557,6 @@ def _start(base: Path, plan: dict[str, str]) -> tuple[_PlanExport, Path]:
 
 
 def _sync_crashing(monkeypatch, export: ArchiveExport, stop: int) -> int:
-    """Sync, raising after the `stop`-th completed change to the disk (a link, a replace or a delete,
-    so every file write, delete and ledger write). Returns the steps done."""
     steps = [0]
 
     def counted(real):
@@ -595,13 +579,11 @@ def _sync_crashing(monkeypatch, export: ArchiveExport, stop: int) -> int:
     return steps[0]
 
 
-# Each case: the layout before, the layout after, and what the person did in between.
 _CRASH_CASES = {
     "region": ({"a": "R/F/a.txt", "b": "R/F/b.txt", "c": "R/c.txt"},
                {"a": "S/F/a.txt", "b": "S/F/b.txt", "c": "S/c.txt"}),
     "folder": ({"a": "R/F/a.txt", "b": "R/F/b.txt"}, {"a": "R/G/a.txt", "b": "R/G/b.txt"}),
     "swap": ({"a": "A/x.txt", "b": "B/x.txt"}, {"a": "B/x.txt", "b": "A/x.txt"}),
-    # The person's edit is on a file that stays, so both swapped copies are Sai's.
     "swap-unedited": ({"0": "0/k.txt", "a": "A/x.txt", "b": "B/x.txt"},
                       {"0": "0/k.txt", "a": "B/x.txt", "b": "A/x.txt"}),
     "chain": ({"a": "A/x.txt", "b": "B/x.txt", "c": "C/x.txt"}, {"a": "B/x.txt", "b": "C/x.txt", "c": "D/x.txt"}),
@@ -610,7 +592,6 @@ _CRASH_CASES = {
 
 
 def _person(root: Path, before: dict[str, str]) -> dict[str, bytes]:
-    """The person edits the first exported file and adds a file in every folder."""
     mine: dict[str, bytes] = {}
     first = sorted(before.values())[0]
     mine[first] = b"person edit"
@@ -659,7 +640,6 @@ def test_the_crash_matrix_is_small_and_every_stop_converges(tmp_path: Path, monk
         for stop in range(1, total + 1):
             _crash_case(tmp_path / case / str(stop), monkeypatch, case, stop)
         sizes[case] = total
-    # The whole matrix: one stop point per link, replace and delete of each case.
     assert sum(sizes.values()) <= 80, sizes
 
 
@@ -673,9 +653,6 @@ def test_a_crash_while_writing_leaves_a_temp_file_that_the_next_sync_removes(tmp
     assert [p.name for p in (root / "B").iterdir() if archive_module._TEMP_NAME.match(p.name)]
     export.sync()
     assert _all_files(root) == {"B/a.txt": b"sai a"}
-
-
-# --- Property: random layout changes with person edits and additions in every folder ---
 
 
 def _random_plan(rng: random.Random, plan: dict[str, str], next_id: list[int]) -> dict[str, str]:
@@ -714,7 +691,7 @@ def _random_plan(rng: random.Random, plan: dict[str, str], next_id: list[int]) -
         plan[f"s{next_id[0]}"] = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/n{next_id[0]}.txt"
         next_id[0] += 1
     if len({rel.lower() for rel in plan.values()}) != len(plan):
-        return {}  # never reached with these moves; a plan always has distinct paths
+        return {}
     return plan
 
 
@@ -726,7 +703,6 @@ def _person_acts(rng: random.Random, root: Path, export: _PlanExport, mine: dict
     for folder in sorted({p.parent for p in root.rglob("*") if p.is_file()}):
         rel = (folder / f"person{round_}.txt").relative_to(root).as_posix()
         mine[rel] = b"added"
-    # Sometimes the person takes a name a source may want later.
     guess = f"R{rng.randint(0, 4)}/F{rng.randint(0, 1)}/n{rng.randint(0, 12)}.txt"
     if not (root / guess).exists():
         mine[guess] = b"taken"
@@ -735,7 +711,6 @@ def _person_acts(rng: random.Random, root: Path, export: _PlanExport, mine: dict
     if not (root / variant).exists() and variant.lower() not in {key.lower() for key in mine}:
         mine[variant] = b"case variant"
     if ledger:
-        # A copy with exactly Sai's bytes, and names that look like Sai's temporary files.
         rel = rng.choice(sorted(row["rel"] for row in ledger.values()))
         folder = rel.rsplit("/", 1)[0]
         if (root / rel).is_file():
@@ -767,9 +742,6 @@ def test_random_layout_changes_never_touch_a_person_file(tmp_path: Path, seed: i
         _check(root, export, mine)
 
 
-# --- Restore: an older copy of the folder comes back ---
-
-
 def test_putting_back_an_older_copy_of_the_folder_loses_no_person_file(tmp_path: Path):
     export, root = _start(tmp_path, {"a": "R/a.txt", "b": "R/b.txt", "c": "R/F/c.txt"})
     (root / "R" / "a.txt").write_bytes(b"person edit")
@@ -786,8 +758,7 @@ def test_putting_back_an_older_copy_of_the_folder_loses_no_person_file(tmp_path:
     files = _all_files(root)
     assert files == {"S/a.txt": b"sai a", "S/b.txt": b"person edit at the new path", "S/F/c.txt": b"sai c",
                      "R/a.txt": b"person edit", "R/mine.txt": b"person added",
-                     "R/b.txt": b"sai b", "R/F/c.txt": b"sai c"}  # the restored copies are the person's now
-    # The whole folder replaced by the older copy: missing files are written again, the rest is the person's.
+                     "R/b.txt": b"sai b", "R/F/c.txt": b"sai c"}
     shutil.rmtree(root)
     shutil.copytree(backup, root)
     export.sync()
@@ -797,9 +768,6 @@ def test_putting_back_an_older_copy_of_the_folder_loses_no_person_file(tmp_path:
     before = _snapshot(root, export)
     export.sync()
     assert _snapshot(root, export) == before
-
-
-# --- The ledger ---
 
 
 def test_a_damaged_ledger_stops_export_visibly_and_is_kept(tmp_path: Path):
@@ -924,7 +892,7 @@ def test_a_file_the_person_creates_while_sai_writes_is_never_replaced(tmp_path: 
         return tmp
 
     monkeypatch.setattr(archive_module, "_temp_copy", person_creates_meanwhile)
-    if not links:  # a folder without hard links falls back to a rename that refuses an existing target
+    if not links:
         monkeypatch.setattr(os, "link", lambda *a: (_ for _ in ()).throw(OSError("no hard links")))
     export.sync()
     assert _all_files(root) == {"A/a.txt": b"sai a", "A/b.txt": b"person"}
@@ -965,11 +933,7 @@ def test_a_sync_that_changes_nothing_writes_nothing(tmp_path: Path, monkeypatch)
     assert writes == []
 
 
-# --- Region and placement writes outside the library ---
-
-
 def _core_with_source(tmp_path: Path):
-    """A real SaiCore, so the test covers the wiring: one source in region 舊名, export on, no wait."""
     from sai.runtime.core import SaiCore
 
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
@@ -995,7 +959,7 @@ def test_a_region_rename_alone_updates_the_folder(tmp_path: Path):
     assert _files(root) == {"舊名/a.txt": b"aaa"}
     core.domain_candidates.rename(region, new_label="新名")
     _settle(export)
-    assert _files(root) == {"新名/a.txt": b"aaa"}  # the old copy was unchanged, so it is gone
+    assert _files(root) == {"新名/a.txt": b"aaa"}
     core.domain_candidates.set_display_name(region, name="顯示名")
     _settle(export)
     assert _files(root) == {"顯示名/a.txt": b"aaa"}
@@ -1018,7 +982,6 @@ def test_attach_detach_and_reject_outside_the_library_update_the_folder(tmp_path
 
 
 def _hold_the_debounce(monkeypatch) -> threading.Event:
-    """The debounce wait lasts until the returned event is set, so a slow machine cannot outrun it."""
     gate = threading.Event()
     monkeypatch.setattr(archive_module, "time", SimpleNamespace(sleep=lambda _seconds: gate.wait(10)))
     return gate
@@ -1046,8 +1009,8 @@ def test_a_library_write_answers_a_waiting_request(tmp_path: Path, monkeypatch):
     runs = []
     real = export._sync_locked
     monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
-    core.library.move_to_region("s-a", _region(core.library, "別區"))  # syncs now; its placement writes ask too
-    assert export._worker is not None  # a request is waiting
+    core.library.move_to_region("s-a", _region(core.library, "別區"))
+    assert export._worker is not None
     gate.set()
     _settle(export)
     assert len(runs) == 1
@@ -1081,7 +1044,6 @@ def test_without_an_export_folder_region_writes_start_no_sync(tmp_path: Path):
 
 
 def _placed_concept(core, refs: list[str]):
-    """A concept in region 定價 that cites `refs`: the cited sources take that region."""
     from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
     from sai.cognition.universe import UniverseRef
 
@@ -1145,11 +1107,7 @@ def test_startup_asks_for_one_sync(monkeypatch):
     assert asked == [core.library.archive_export]
 
 
-# --- A sync with nothing to do reads no original and hashes no copy ---
-
-
 def _open_on_disk(tmp_path: Path, count: int = 3):
-    """Originals as files, the way collection blobs are handed over; export on and synced once."""
     library, export, _blobs = _open(tmp_path)
     originals = tmp_path / "originals"
     originals.mkdir()
@@ -1188,7 +1146,7 @@ def test_an_edited_copy_is_still_found_and_kept(tmp_path: Path):
     (originals / "s1-new").write_bytes(b"original 1, revised")
     export.read_upload = lambda source: (f"{source.id}.txt", originals / ("s1-new" if source.id == "s1" else source.id))
     export.sync()
-    assert (root / "區" / "s1.txt").read_bytes() == b"mine"  # its hash is not the ledger's: never overwritten
+    assert (root / "區" / "s1.txt").read_bytes() == b"mine"
     assert export.status()["modified"] == ["區/s1.txt"]
 
 
@@ -1226,7 +1184,7 @@ def test_added_evidence_that_keeps_the_region_runs_no_sync(tmp_path: Path, monke
                                          observation_ref="turn:more", reason="chat"))
     _settle(export)
     assert runs == []
-    core.domain_candidates.rename(region, new_label="新名")  # a write that does move the folder still syncs
+    core.domain_candidates.rename(region, new_label="新名")
     _settle(export)
     assert runs == [1]
     assert _files(tmp_path / "out") == {"新名/a.txt": b"aaa"}
@@ -1289,7 +1247,7 @@ def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_
 
     def create(dest: Path, data: bytes) -> bool:
         if len(created) == 10:
-            raise _Crash  # the process dies: nothing after this point runs
+            raise _Crash
         created.append(dest.relative_to(root).as_posix())
         return real(dest, data)
 

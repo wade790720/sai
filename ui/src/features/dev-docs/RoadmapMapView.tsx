@@ -17,7 +17,6 @@ const FILTERS: RoadmapFilter[] = ['shipped', 'all', 'future']
 const STATUSES = ['shipped', 'in_progress', 'planned', 'future'] as const
 const isPending = (n: { acceptance?: unknown }) => n.acceptance === 'owner_pending' || n.acceptance === 'live_pending'
 
-/** A goal column: the Owner's question at the top; the column body is the background of its nodes. */
 function GoalNode({ data }: NodeProps) {
   return (
     <div className={`rm-goal__head${data.focus ? ' is-focus' : ''}`}>
@@ -26,12 +25,10 @@ function GoalNode({ data }: NodeProps) {
     </div>
   )
 }
-/** A status row label down the left edge. */
 function BandNode({ data }: NodeProps) {
   const { t } = useTranslation('devDocs')
   return <div className="rm-band__label">{t(`status.${data.status}`)}</div>
 }
-/** A capability: its title, plus 「待驗收」 / 「代驗」 (how it was accepted) and 「原型」 badges. */
 function CapNode({ data, targetPosition = Position.Top, sourcePosition = Position.Bottom }: NodeProps) {
   const { t } = useTranslation('devDocs')
   return (
@@ -47,19 +44,12 @@ function CapNode({ data, targetPosition = Position.Top, sourcePosition = Positio
 }
 const nodeTypes = { goal: GoalNode, band: BandNode, cap: CapNode }
 
-/** A ticket id, linked when its Notion page is known. */
 function Ticket({ ticket }: { ticket: NonNullable<RoadmapNode['tickets']>[number] }) {
   if (typeof ticket === 'string') return <span className="rm-ticket">{ticket}</span>
   return ticket.url ? <a className="rm-ticket" href={ticket.url} target="_blank" rel="noreferrer">{ticket.id}</a> : <span className="rm-ticket">{ticket.id}</span>
 }
 const ticketList = (list: RoadmapNode['tickets']) => (list?.length ? list.map((tk) => <Ticket key={typeof tk === 'string' ? tk : tk.id} ticket={tk} />) : '—')
 
-/**
- * ROADMAP v3 as a read-only goal × progress map. Columns are the Owner's goals,
- * rows are how far from today (future at the top, shipped at the bottom), colour
- * is the status. Arrows run from a foundation to what it paves the way for.
- * Selecting a node lights its whole chain and opens a side panel.
- */
 export function RoadmapMapView() {
   const location = useLocation()
   const bundle = useOutletContext<DocsBundle & { roadmap?: unknown }>()
@@ -148,7 +138,6 @@ export function RoadmapMap({ roadmap, lines, size, focusId }: { roadmap: Roadmap
   )
 }
 
-/** What is being solved right now: the in-progress nodes that name a problem, under the goal they serve. */
 function NowStrip({ roadmap, onSelect }: { roadmap: RoadmapV2; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
   const working = roadmap.nodes.filter((n) => n.status === 'in_progress' && n.problem)
@@ -174,7 +163,6 @@ function NowStrip({ roadmap, onSelect }: { roadmap: RoadmapV2; onSelect: (id: st
   )
 }
 
-/** The in-progress nodes, what each is solving, and their tickets (no branch data is stored). */
 function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: (id: string) => void }) {
   const { t } = useTranslation('devDocs')
   return (

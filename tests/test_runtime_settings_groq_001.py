@@ -13,7 +13,7 @@ import pytest
 from sai.models import model_catalog
 from sai.models.model_catalog import ModelCatalog, fetch_models
 from sai.models.provider_settings import ProviderSettingsStore
-from tests.test_provider_keys import isolated_env  # noqa: F401. Fixture
+from tests.test_provider_keys import isolated_env
 
 GROQ_LIVE = ["allam-2-7b", "canopylabs/orpheus-v1-english", "meta-llama/llama-prompt-guard-2-22m",
              "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b",
@@ -48,7 +48,7 @@ def test_retired_model_is_flagged_and_list_is_cached(monkeypatch) -> None:
     view = cat.view("groq", groq("meta-llama/llama-4-scout-17b-16e-instruct"), ["x"])
     assert view["source"] == "live" and view["current_listed"] is False
     cat.view("groq", groq(), ["x"])
-    assert len(calls) == 1  # cached
+    assert len(calls) == 1
     cat.view("groq", groq(), ["x"], refresh=True)
     assert len(calls) == 2
 
@@ -62,7 +62,7 @@ def test_failure_falls_back_to_config_and_says_so(monkeypatch, status, code) -> 
     assert ModelCatalog().view("groq", groq(key=""), ["a"])["error"] == "NOT_CONFIGURED"
 
 
-def test_router_has_groq_not_llama4(isolated_env, monkeypatch) -> None:  # noqa: F811
+def test_router_has_groq_not_llama4(isolated_env, monkeypatch) -> None:
     from sai.models.secrets import upsert_env_local
     from sai.models.routing import ModelRouter
 
@@ -108,9 +108,6 @@ def test_http_models_endpoint(tmp_path: Path, monkeypatch) -> None:
         httpd.shutdown()
 
 
-# -- RUNTIME-SETTINGS-MODELS-002: what each model last did survives a restart -----------
-
-
 def test_route_health_persists_across_restart(tmp_path: Path) -> None:
     from sai.models.route_health import RouteHealth
 
@@ -123,8 +120,8 @@ def test_route_health_persists_across_restart(tmp_path: Path) -> None:
     again = RouteHealth(clock=lambda: clock[0], path=path)
     state = {r["model"]: (r["health"], r["last_error_code"]) for r in again.snapshot()}
     assert state == {"qwen-plus": ("AVAILABLE", None), "qwen-plus-latest": ("BLOCKED", "QUOTA_EXHAUSTED")}
-    clock[0] += 3 * 3600  # cooldown over: no longer blocked, but still known to have failed
+    clock[0] += 3 * 3600
     assert {r["model"]: r["health"] for r in RouteHealth(clock=lambda: clock[0], path=path).snapshot()} == {
         "qwen-plus": "AVAILABLE", "qwen-plus-latest": "DEGRADED"}
     path.write_text("{not json", encoding="utf-8")
-    assert RouteHealth(path=path).snapshot() == []  # corrupt file = nothing observed yet
+    assert RouteHealth(path=path).snapshot() == []

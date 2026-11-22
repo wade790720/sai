@@ -87,19 +87,13 @@ def ref_of(rec) -> str:
     return f"file:{rec.sha256[:16]}"
 
 
-# -- the fixture is what it claims -------------------------------------------------------------
-
-
 def test_fixture_pages_do_not_overlap(pdf, monkeypatch):
     core, rec = pdf
     basis = basis_of(turn(core, [rec], monkeypatch))
-    assert [b["page"] for b in basis] == [1, 2, 3]  # -> M1 M2 M3, one ref
+    assert [b["page"] for b in basis] == [1, 2, 3]
     assert {b["source_id"] for b in basis} == {ref_of(rec)}
     texts = [core.attachments.material_for(b, core.workspace_id) for b in basis]
     assert [Q2 in t for t in texts] == [False, True, False]
-
-
-# -- 1-4: support vs locator -------------------------------------------------------------------
 
 
 def test_1_p2_quote_on_p2_is_page_specific(tmp_path, pdf, monkeypatch):
@@ -121,7 +115,7 @@ def test_3_file_level_claim_gets_only_the_page_the_quote_is_on(tmp_path, pdf, mo
     core, rec = pdf
     _, _, prov = grow(tmp_path, core, basis_of(turn(core, [rec], monkeypatch)), grounded("Dome", ref_of(rec), Q2))
     assert prov["Dome"]["origin"] == "SOURCE_GROUNDED" and prov["Dome"]["source_refs"] == [ref_of(rec)]
-    assert prov["Dome"]["locator"] == "page:2"  # established by the text itself: it is on page 2 only
+    assert prov["Dome"]["locator"] == "page:2"
 
 
 def test_4_quote_on_no_page_is_never_grounded(tmp_path, pdf, monkeypatch):
@@ -133,21 +127,17 @@ def test_4_quote_on_no_page_is_never_grounded(tmp_path, pdf, monkeypatch):
         assert prov[n]["origin"] == "ASSISTANT_INFERENCE" and not prov[n].get("locator")
 
 
-# -- 6: the same quote on two pages ------------------------------------------------------------
-
-
 def test_6_duplicate_quote_is_not_resolved_to_one_page(tmp_path, monkeypatch):
     core = isolated_core(tmp_path)
     rec = up(core.attachments, make_pdf(DUP), "dup.pdf")
     basis = basis_of(turn(core, [rec], monkeypatch, question="granite steps, ferry and harbour?", answer="Steps. [S2]"))
-    mid = {b["page"]: f"M{i + 1}" for i, b in enumerate(basis)}  # the material id of each page shown
+    mid = {b["page"]: f"M{i + 1}" for i, b in enumerate(basis)}
     assert {2, 3} <= set(mid)
     _, _, prov = grow(tmp_path, core, basis, grounded("By File", ref_of(rec), QD), grounded("On Third", mid[3], QD),
                       grounded("On Second", mid[2], QD))
     assert prov["By File"]["origin"] == "SOURCE_GROUNDED" and prov["By File"].get("locator") is None
-    assert not prov["By File"]["support"].startswith(mid[2] + " ")  # no page implied through a material id
-    assert prov["On Third"]["locator"] == "page:3" and prov["On Second"]["locator"] == "page:2"  # asserted AND on it
-    # (names carry no digits: every figure in a claim must be in its quote)
+    assert not prov["By File"]["support"].startswith(mid[2] + " ")
+    assert prov["On Third"]["locator"] == "page:3" and prov["On Second"]["locator"] == "page:2"
 
 
 def test_check_support_unit_contract():
@@ -162,9 +152,6 @@ def test_check_support_unit_contract():
     assert check_support("x", "M3", "shared beta words", mats)[0].page == 3
 
 
-# -- 5, 12: the visible answer -----------------------------------------------------------------
-
-
 def test_5_current_turn_cites_the_real_page(pdf, monkeypatch):
     core, rec = pdf
     resp = turn(core, [rec], monkeypatch, answer="The dome was repainted in cobalt blue. [S2]")
@@ -175,7 +162,7 @@ def test_5_current_turn_cites_the_real_page(pdf, monkeypatch):
 def test_12_explicit_reattach_in_a_new_turn_keeps_the_mapping(tmp_path, pdf, monkeypatch):
     core, rec = pdf
     core.conversations = ConversationStore(persist=True, persist_dir=tmp_path / "conv")
-    ask = lambda text, recs, ans: (answer_with(core, monkeypatch, ans), core.chat(  # noqa: E731
+    ask = lambda text, recs, ans: (answer_with(core, monkeypatch, ans), core.chat(
         SaiRequest(input=text, metadata={"attachments": [r.summary() for r in recs]}),
         thread_id=getattr(ask, "thread", None), attachment_records=recs or None))[1]
     first, thread = ask("dome colour?", [rec], "Cobalt blue. [S2]")
@@ -186,34 +173,28 @@ def test_12_explicit_reattach_in_a_new_turn_keeps_the_mapping(tmp_path, pdf, mon
     assert follow.metadata["citations"] == []
 
 
-# -- 7, 8, 10: cache, restart, another handle to the same bytes --------------------------------
-
-
 def test_7_8_10_cache_restart_and_second_handle_keep_the_mapping(tmp_path, pdf, monkeypatch):
     core, rec = pdf
     first = basis_of(turn(core, [rec], monkeypatch))
-    cached = basis_of(turn(core, [rec], monkeypatch))  # 7: snapshot cache hit
+    cached = basis_of(turn(core, [rec], monkeypatch))
     assert [(b["page"], b["spans"], b["text_hash"]) for b in cached] == \
         [(b["page"], b["spans"], b["text_hash"]) for b in first]
-    twin = up(core.attachments, make_pdf(P), "copy-of-facts.pdf")  # 10: same bytes, new logical handle
+    twin = up(core.attachments, make_pdf(P), "copy-of-facts.pdf")
     other = basis_of(turn(core, [twin], monkeypatch))
     assert twin.attachment_id != rec.attachment_id
     assert [(b["page"], b["text_hash"]) for b in other] == [(b["page"], b["text_hash"]) for b in first]
-    restarted = AttachmentService(root=tmp_path / "att")  # 8: a new process over the same store (isolated_core root)
+    restarted = AttachmentService(root=tmp_path / "att")
     for b in first:
         assert restarted.material_for(b, core.workspace_id) == P[b["page"] - 1]
-        assert restarted.material_for(b, "workspace.someone-else") is None  # scope survives the dedupe
+        assert restarted.material_for(b, "workspace.someone-else") is None
 
 
 def test_9_persisted_candidate_locator_survives_reload(tmp_path, pdf, monkeypatch):
     core, rec = pdf
     g, _, _ = grow(tmp_path, core, basis_of(turn(core, [rec], monkeypatch)), grounded("Dome", "M2", Q2))
-    reloaded = service(tmp_path / "g", proposal())  # same stores, fresh process
+    reloaded = service(tmp_path / "g", proposal())
     prov = {c["title"]: c["provenance"] for c in reloaded.list_candidates()}
     assert prov["Dome"]["locator"] == "page:2" and prov["Dome"]["source_refs"] == [ref_of(rec)]
-
-
-# -- 11: durable same-turn replay --------------------------------------------------------------
 
 
 def test_11_same_key_replay_does_not_reextract_or_remap(tmp_path, pdf, monkeypatch):
@@ -229,9 +210,6 @@ def test_11_same_key_replay_does_not_reextract_or_remap(tmp_path, pdf, monkeypat
     assert replay.metadata["turn"]["replayed"] and len(calls) == n
     assert replay.metadata["citations"] == first.metadata["citations"]
     assert [c["page"] for c in replay.metadata["citations"]] == [2]
-
-
-# -- 13, 14: no page where there are no pages --------------------------------------------------
 
 
 def test_13_text_files_get_no_page_locator(tmp_path, monkeypatch):

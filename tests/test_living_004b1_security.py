@@ -37,12 +37,7 @@ WS = "workspace.local-default"
 URLS = "https://alpha.example/jev https://www.youtube.com/watch?v=abcdefghijk"
 
 
-# ------------------------------------------------------------------ 1. fail-closed
-
-
 class Sentinel:
-    """Stands in for the transport: records any attempt and refuses it."""
-
     def __init__(self) -> None:
         self.attempts: list[str] = []
 
@@ -54,8 +49,6 @@ class Sentinel:
 @pytest.fixture
 def sentinel(monkeypatch) -> Sentinel:
     s = Sentinel()
-    # every Read-Now path (web page, YouTube metadata, transcript) goes through _read;
-    # SafeFetcher.fetch is the web transport underneath it.
     monkeypatch.setattr(ReadNowService, "_read", lambda self, url: s(url))
     monkeypatch.setattr("sai.connectors.web.fetch.SafeFetcher.fetch", lambda self, url: s(url))
     return s
@@ -84,7 +77,6 @@ def test_disabled_reading_normal_mode_fetches_nothing(tmp_path: Path, sentinel: 
 
 
 def test_disabled_reading_under_prefer_mock_fetches_nothing(tmp_path: Path, sentinel: Sentinel) -> None:
-    # read_now=None: the core builds its own service, as the live --mock runtime does.
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False,
                    research_store=ResearchStore(persist=True, persist_dir=tmp_path / "r"))
     assert core.read_now.enabled is False
@@ -96,7 +88,7 @@ def test_disabled_reading_under_prefer_mock_fetches_nothing(tmp_path: Path, sent
 def test_mock_runtime_core_has_link_reading_off(sentinel: Sentinel) -> None:
     from sai.runtime import server as server_module
 
-    core = server_module._build_core(True)  # what `python -m sai.runtime.server --mock` builds (no worker started)
+    core = server_module._build_core(True)
     assert core.read_now.enabled is False
     resp, _ = _chat(core, f"幫我研究 JEV {URLS}", "k-off-srv-01")
     assert sentinel.attempts == [] and resp.metadata["citations"] == []
@@ -129,12 +121,7 @@ def test_enabled_research_keeps_adr049_route_consent(tmp_path: Path) -> None:
     assert len(fake.calls) == 1 and ok.metadata["attachment_reads"][0]["status"] != "UNREAD"
 
 
-# ------------------------------------------------------------------ 2. late results
-
-
 class LateRouter(Scripted):
-    """Blocks one stage until released; reports attempts like the real router."""
-
     def __init__(self, stage: str, **kw: Any) -> None:
         super().__init__(**kw)
         self.stage, self.gate, self.done = stage, threading.Event(), threading.Event()
@@ -146,10 +133,8 @@ class LateRouter(Scripted):
         cb = kw.get("on_attempt")
         try:
             if stage == self.stage:
-                # Park before the start callback. That callback fsyncs events;
-                # doing it first let a slow disk eat the 0.4s Event.wait, so
-                # the deadline fired before this call was actually in flight
-                # (TEST-TIMING-FLAKY-001).
+                # Park before the start callback: it fsyncs events, and a slow disk could
+                # use up the 0.4s Event.wait before this call is in flight (TEST-TIMING-FLAKY-001).
                 self.parked_at = time.perf_counter()
                 self.parked.set()
                 self.gate.wait(10)
@@ -211,10 +196,8 @@ def _state(core: SaiCore, resp, tmp_path: Path) -> dict:
 
 
 def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
-    # One monotonic deadline of 0.4s. Hold the injected clock so fsync between
-    # stages does not consume it; Event.wait(0.4) is then only the parked call.
-    # The threshold stays 0.4s (TEST-TIMING-FLAKY-001). _monotonic is restored
-    # with the monkeypatch.
+    # Hold the injected clock so fsync between stages does not use up the 0.4s
+    # deadline; Event.wait(0.4) is then only the parked call (TEST-TIMING-FLAKY-001).
     clock = [1000.0]
     monkeypatch.setattr(R, "_monotonic", lambda: clock[0])
     monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
@@ -227,7 +210,7 @@ def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
     def run() -> None:
         try:
             box["out"] = _chat(core, text, key)
-        except BaseException as exc:  # noqa: BLE001. Re-raised on the test thread
+        except BaseException as exc:
             box["error"] = exc
         finally:
             finished.set()
@@ -235,8 +218,6 @@ def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
     threading.Thread(target=run, name="late-turn", daemon=True).start()
     try:
         if router.stage != "-":
-            # Sample while Event.wait(0.4) is still running. Looking after the
-            # turn returns lets the worker park during the post-timeout save.
             assert router.parked.wait(8), "the late call never parked"
             age = time.perf_counter() - router.parked_at
             assert age < 0.2, f"saw the park {age:.3f}s late"
@@ -250,7 +231,7 @@ def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
     finally:
         gate.set()
     assert done.wait(5)
-    time.sleep(0.3)  # let the released thread unwind completely
+    time.sleep(0.3)
     after = _state(core, resp, tmp_path)
     return core, resp, thread, before, after, calls_before
 
@@ -274,9 +255,7 @@ def test_late_model_result_changes_nothing(tmp_path: Path, monkeypatch, stage: s
     _assert_isolated(before, after)
     assert "LATE ANSWER" not in resp.text
     assert all(c["cite_id"] != "S9" for c in resp.metadata["citations"])
-    # only the released call itself was added to the fake's own log; nothing started after it
     assert [c[0] for c in router.calls] == [c[0] for c in calls_before] + [stage]
-    # restart + same-key replay: same terminal run, no new call, no new run
     core2 = _persisted_core(tmp_path, router, FakeFetcher(TEXTS))
     assert core2.research.store.get(before["run"]["research_run_id"]) == before["run"]
     n = len(router.calls)
@@ -296,8 +275,6 @@ def test_late_fetch_result_changes_nothing_but_the_readnow_cache(tmp_path: Path,
     [late] = [s for s in before["run"]["sources"] if s.get("url") == "https://gamma.example/doubt"]
     assert late["abandoned"] is True and late.get("cite_id") is None
     assert [c["cite_id"] for c in resp.metadata["citations"]] in ([], ["S1"])
-    # the permitted, documented side effect: the late page lands in the content-addressed
-    # Read-Now cache (attempt row + text), referenced by no run, catalog or Candidate
     rows = (tmp_path / "readnow").rglob("*.jsonl")
     blob = "".join(p.read_text("utf-8") for p in rows)
     assert "gamma.example" in blob

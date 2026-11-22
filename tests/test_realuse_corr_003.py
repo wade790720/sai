@@ -1,8 +1,7 @@
 """REALUSE-CORR-003: lexical selection has to work in Chinese.
 
-Found while rehearsing the first real Knowledge import. Importing a Chinese
-note succeeded, activating it succeeded, and then asking Sai about it
-retrieved nothing at all: knowledge_basis was empty and the note never
+Importing a Chinese note succeeded, activating it succeeded, and then
+asking Sai about it retrieved nothing at all: knowledge_basis was empty and the note never
 reached the prompt.
 
 The cause is that every lexical selector split text on word boundaries.
@@ -73,11 +72,6 @@ def _store(tmp_path: Path, *, title: str, text: str, source: str) -> WorkspaceKn
     return WorkspaceKnowledgeStore(persist=True, persist_dir=tmp_path / "knowledge")
 
 
-# =====================================================================
-# Knowledge
-# =====================================================================
-
-
 @pytest.mark.parametrize("question", [
     "我的投資原則是什麼？",
     "投資原則",
@@ -108,20 +102,11 @@ def test_b_english_retrieval_is_unchanged(tmp_path: Path) -> None:
 
 
 def test_c_an_unrelated_chinese_question_does_not_match_everything(tmp_path: Path) -> None:
-    """Bigrams must not turn the selector into a machine that matches anything.
-
-    Two characters overlapping by accident is the obvious failure mode of this
-    approach, so the note must still lose to a question about another subject.
-    """
+    """Bigrams must not turn the selector into a machine that matches anything."""
     store = _store(tmp_path, title=NOTE_TITLE, text=NOTE_TEXT, source="cashflow")
     items = KnowledgeRetriever(store).retrieve(
         request_text="幫我寫一封辭職信給主管", workspace_id=SCOPE)
     assert not items, f"unrelated question matched the note: {[i.title for i in items]}"
-
-
-# =====================================================================
-# Personal Context and Learned Experience carried the same blindness
-# =====================================================================
 
 
 def test_d_chinese_personal_context_is_selected(tmp_path: Path) -> None:
@@ -150,13 +135,7 @@ def test_e_chinese_learned_experience_is_retrieved(tmp_path: Path) -> None:
     assert items, "Chinese learned experience was not retrieved"
 
 
-# =====================================================================
-# One tokenizer, not three
-# =====================================================================
-
-
 def test_f_every_selector_shares_one_tokenizer() -> None:
-    """Three private copies are how this got half-fixed in the first place."""
     import sai.runtime.knowledge_retriever as kr
     import sai.runtime.learning as ln
     import sai.runtime.personal_context as pc
@@ -170,17 +149,13 @@ def test_f_every_selector_shares_one_tokenizer() -> None:
 
 
 def test_g_tokenizer_behaviour() -> None:
-    # Chinese: overlapping character bigrams, so a sub-phrase can match.
     # INGEST-CLEAN-001: tokens are folded to Simplified before matching.
     assert fold_script("投資") in tokenize("我的投資原則")
     assert fold_script("原則") in tokenize("我的投資原則")
     assert tokenize("我的投資原則") == tokenize("我的投资原则")
-    # Latin is untouched, whole words, lowercased.
     assert tokenize("Cash Flow first") == {"cash", "flow", "first"}
-    # Mixed scripts keep both halves usable.
     mixed = tokenize("投資 ROI 分析")
     assert "roi" in mixed and fold_script("投資") in mixed
-    # Degenerate input must not explode.
     assert tokenize("") == set()
     assert tokenize("錢") == {fold_script("錢")}
     assert tokenize("   ") == set()

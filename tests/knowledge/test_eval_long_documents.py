@@ -21,7 +21,7 @@ def test_score_counts_coverage_flags_contradictions_and_arguments():
                   _claim("w2.c1", "The trial steeps coffee for 12 hours.", contradicted_by=["w0.c1"]),
                   _claim("w0.c2", "Cold brew keeps for five days."),
                   _claim("w1.c1", "Cold brew may taste less bitter.", flags=["hedged"]),
-                  _claim("w1.c2", "Water harder than 120 ppm lowers extraction."),  # the condition mark is missing
+                  _claim("w1.c2", "Water harder than 120 ppm lowers extraction."),
                   _claim("w2.c2", "Switch to cold brew every summer.", because=["w0.c2"]),
               ]}
     s = ev.score(gold, result)

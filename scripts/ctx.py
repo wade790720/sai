@@ -11,7 +11,7 @@
   python scripts/ctx.py adr <id>                    one decision
   (spec, state and adr print the index line of a retired part and where its content is in git history)
   python scripts/ctx.py log [--n 5] [--task ID] [--full]
-  python scripts/ctx.py budget                      reading budget table
+  python scripts/ctx.py budget [--all]                reading budget table (--all: every file)
   python scripts/ctx.py reindex                     rebuild DECISIONS.json rows from decisions/*.json
   python scripts/ctx.py retire spec <key> --title TEXT [--replaced-by TEXT] [--on DATE]
   python scripts/ctx.py retire state <key> --title TEXT [--replaced-by TEXT] [--on DATE]   (systems.<name> for one system)
@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai import docs_source as ds  # noqa: E402
+from sai import docs_source as ds
 
 SOURCE = ROOT / "docs" / "source"
 
@@ -58,7 +58,6 @@ def cmd_brief(args) -> int:
 
 
 def _retired(kind: str, name: str) -> bool:
-    """Print the index line of a retired part. False when `name` was never retired."""
     line = ds.retired_index(SOURCE)[kind].get(name)
     if line is not None:
         _out(ds.retired_note(kind, name, line))
@@ -175,7 +174,7 @@ def cmd_reindex(args) -> int:
     out = []
     for row in rows:
         if "file" not in row:
-            out.append(row)  # a retired line has no file to rebuild it from
+            out.append(row)
             continue
         target = SOURCE / row["file"]
         if target.is_file():

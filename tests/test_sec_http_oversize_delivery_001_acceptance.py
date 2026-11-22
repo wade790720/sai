@@ -25,7 +25,7 @@ from sai.runtime import http_input
 from sai.runtime import server as server_module
 from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs
-from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count, wire  # noqa: F401
+from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count, wire
 from tests.test_sec_http_oversize_delivery_001 import _drained, _in_memory, _oversize_head
 
 Handler = server_module.SaiRuntimeHandler
@@ -57,9 +57,6 @@ def httpd(tmp_path: Path):
     srv.server_close()
 
 
-# -- shapes ------------------------------------------------------------------
-
-
 def _json_post(path: bytes, extra: bytes = b"", origin: bytes = ORIGIN) -> bytes:
     return (
         b"POST " + path + b" HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
@@ -73,13 +70,9 @@ def _chunked(total: int) -> bytes:
     return one * (total // 4096) + b"0\r\n\r\n"
 
 
-# name -> (request bytes, expected status, expected token in the body)
 SHAPES = {
-    # declared over json_body_bytes, 64 KiB of it sent, then the client reads
     "cl_oversize_partial": (_oversize_head(LIMIT * 4) + b"x" * 65536, 413, b"body_too_large"),
-    # declared limit+1, the whole body in one sendall, then read (test_2_3 shape)
     "cl_oversize_blast": (_oversize_head(LIMIT + 1) + b"{" + b"x" * LIMIT, 413, b"body_too_large"),
-    # raw upload declared over upload_bytes, 512 KiB sent
     "upload_oversize": (
         b"POST /v1/attachments HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: " + ORIGIN + b"\r\n"
         b"Content-Type: application/octet-stream\r\nX-Sai-Filename: a.pdf\r\n"
@@ -87,7 +80,6 @@ SHAPES = {
         413,
         b"attachment_too_large",
     ),
-    # chunked body larger than json_body_bytes (chunked is refused outright)
     "chunked_oversize": (
         _json_post(b"/v1/context", b"Transfer-Encoding: chunked\r\n\r\n") + _chunked(LIMIT + 64 * 1024),
         400,
@@ -116,7 +108,6 @@ SHAPES = {
         501,
         b"Unsupported method",
     ),
-    # forged Origin refused before the 200 KiB body is read
     "origin_403_with_body": (
         _json_post(b"/v1/context", b"Content-Length: 204800\r\n\r\n", origin=b"http://evil.example") + b"x" * 204800,
         403,
@@ -126,12 +117,10 @@ SHAPES = {
 
 
 def _deliver(port: int, raw: bytes) -> tuple[str, bytes]:
-    """'ok' only when the whole response (status line, headers, every
-    Content-Length byte) arrived before FIN/RST; otherwise the reason."""
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         try:
             s.sendall(raw)
-        except OSError as exc:  # server closed while we sent: still read what came
+        except OSError as exc:
             send_err = type(exc).__name__
         else:
             send_err = ""
@@ -163,9 +152,6 @@ def run_shape(port: int, name: str, runs: int = RUNS) -> tuple[int, list]:
     return runs - len(fails), fails
 
 
-# -- 1. 40-run TCP delivery, flag ON -----------------------------------------
-
-
 @pytest.mark.parametrize("name", list(SHAPES))
 def test_tcp_delivery_40_runs(httpd, linger_on, wire, name) -> None:
     passed, fails = run_shape(httpd.port, name)
@@ -180,9 +166,6 @@ def test_tcp_delivery_40_runs(httpd, linger_on, wire, name) -> None:
         time.sleep(0.02)
     assert len(wire) == RUNS and all(e[-1] == ("closed", None) for e in wire), wire[:3]
     assert [[v for k, v in e if k == "code"] for e in wire] == [[status]] * RUNS, wire[:3]
-
-
-# -- 2. request smuggling ----------------------------------------------------
 
 
 def _smuggling_shapes() -> dict[str, bytes]:
@@ -208,14 +191,14 @@ def _smuggling_shapes() -> dict[str, bytes]:
         % len(inner) + inner + inner,
         "header_line_too_long_then_request": b"GET /v1/events HTTP/1.1\r\nX-Pad: " + b"a" * 70000
         + b"\r\n\r\n" + inner,
-        # Round 2 (verifier D4): non-ASCII digits pass str.isdigit()
+        # verifier D4: non-ASCII digits pass str.isdigit()
         "cl_superscript": _json_post(b"/v1/context", "Content-Length: ²\r\n\r\n".encode("latin-1")) + b"{}"
         + inner,
         "cl_arabic_indic": _json_post(b"/v1/context", "Content-Length: ٣\r\n\r\n".encode("utf-8")) + b"{}"
         + inner,
         "get_cl_superscript": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: \xb2\r\n\r\n"
         + b"{}" + inner,
-        # Round 2 (verifier P1): a malformed header line hides every later header
+        # verifier P1: a malformed header line hides every later header
         "header_space_before_colon": b"POST /v1/session/clear HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: " + ORIGIN
         + b"\r\nContent-Type: application/json\r\nX-Bad : y\r\nContent-Length: %d\r\n\r\n" % len(inner) + inner,
         "te_space_before_colon": _json_post(b"/v1/context", b"Transfer-Encoding : chunked\r\n\r\n")
@@ -224,7 +207,6 @@ def _smuggling_shapes() -> dict[str, bytes]:
         b"Content-Length: %d\r\n\r\n" % len(inner) + inner,
         "header_first_line_continuation": b"GET /v1/events?limit=1 HTTP/1.1\r\n Content-Length: 0\r\n"
         b"Content-Length: %d\r\n\r\n" % len(inner) + inner,
-        # Round 3 (verifier R2-1, R2-2): empty name; bare CR / NUL in the head
         "header_empty_name": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n: y\r\n"
         b"Content-Length: %d\r\n\r\n" % len(inner) + inner,
         "header_bare_cr_injects_cl": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nX-A: a\rContent-Length: %d"
@@ -279,14 +261,12 @@ def test_smuggling_tcp(httpd, monkeypatch, wire, flag, name) -> None:
             time.sleep(0.05)
             s.sendall(_inner_post())
         except OSError:
-            pass  # host filter / RST: the server-side log is the evidence
+            pass
         read_one_response(s, timeout=5)
     time.sleep(0.3)
     _no_inner_ran(wire, httpd.core, before)
 
 
-# Round 2: exact reply for the new refusals, flag OFF and ON (in-memory, no host filter)
-# (get_cl_superscript stays in SMUGGLE only: GET never reads a body, it answers 200 + close)
 ROUND2_400 = ["cl_superscript", "cl_arabic_indic", "header_space_before_colon",
               "te_space_before_colon", "header_name_invalid_char", "header_first_line_continuation",
               "header_empty_name", "header_bare_cr_injects_cl", "header_bare_cr_value", "header_nul_value",
@@ -303,14 +283,14 @@ def test_round2_refusal_is_framed_400_and_closes(monkeypatch, tmp_path, wire, fl
     assert out.startswith(b"HTTP/1.1 400 "), out[:200]
     assert b"Connection: close" in head and b"Content-Length:" in head
     assert out.count(b"HTTP/1.1 ") == 1 and _marker_count(core) == 0
-    assert len(_dispatches(wire)) <= 1  # the outer request at most; header-block refusals dispatch nothing
+    assert len(_dispatches(wire)) <= 1
 
 
 @pytest.mark.parametrize("flag", [False, True])
 @pytest.mark.parametrize("raw, status", [
     (b"GARBAGE\r\n\r\n", 400),                        # bad request line: was HTTP/0.9-style, unframed
-    (b"GET / HTTP/x.y\r\n\r\n", 400),                 # bad version: same
-    (b"GET / HTTP/2.0\r\nHost: x\r\n\r\n", 505),      # same
+    (b"GET / HTTP/x.y\r\n\r\n", 400),
+    (b"GET / HTTP/2.0\r\nHost: x\r\n\r\n", 505),
 ])
 def test_round2_stdlib_errors_are_framed_http11(monkeypatch, tmp_path, flag, raw, status) -> None:
     """Verifier D3: every stdlib error reply has a status line and Content-Length."""
@@ -329,7 +309,7 @@ def test_round2_no_linger_after_header_idle_timeout(httpd, linger_on, monkeypatc
     monkeypatch.setattr(Handler, "timeout", 0.5)
     drained = _drained(monkeypatch, httpd)
     with socket.create_connection(("127.0.0.1", httpd.port), timeout=5) as s:
-        s.sendall(b"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n")  # no blank line
+        s.sendall(b"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n")
         started = time.perf_counter()
         try:
             data = s.recv(65536)
@@ -340,9 +320,6 @@ def test_round2_no_linger_after_header_idle_timeout(httpd, linger_on, monkeypatc
     print(f"\nMEASURE header_idle_timeout: closed_after={closed_after:.3f} lingers={drained}")
     assert data == b"" and drained == []
     assert closed_after < 0.5 + 0.3, closed_after
-
-
-# -- 3. slow client / slowloris during the linger -----------------------------
 
 
 def _wait(seen: list, n: int = 1, timeout: float = 8.0) -> None:
@@ -407,18 +384,14 @@ def test_linger_flood_stops_at_byte_cap(httpd, linger_on, monkeypatch) -> None:
     assert spent < Handler._LINGER_DEADLINE_S
 
 
-# -- 4. resource bounds ------------------------------------------------------
-
-
 def _track(httpd, monkeypatch) -> dict:
-    """Handlers alive, max alive, sockets the server actually closed."""
     st = {"alive": 0, "max_alive": 0, "closed": 0, "open_after_close": 0}
     lock = threading.Lock()
     original_finish = Handler.finish
     original_shutdown = httpd.shutdown_request
 
     def finish(self) -> None:
-        if self.server is not httpd:  # a handler an earlier test's server left lingering
+        if self.server is not httpd:
             original_finish(self)
             return
         with lock:
@@ -456,7 +429,7 @@ def test_concurrent_oversize_connections_return_to_baseline(httpd, linger_on, mo
         try:
             s.sendall(_oversize_head(LIMIT * 64) + b"x" * 1000)
             if peer == "flood":
-                for _ in range(64):  # 4 MiB each, never reads
+                for _ in range(64):
                     s.sendall(b"y" * 65536)
         except OSError:
             pass

@@ -85,9 +85,6 @@ def _job(jobs, reorg, **grant_kw):
     return grant, jobs.create(grant["id"])
 
 
-# -- grants ---------------------------------------------------------------------------
-
-
 def test_grant_binds_everything_and_never_widens(tmp_path):
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
@@ -95,9 +92,9 @@ def test_grant_binds_everything_and_never_widens(tmp_path):
     assert grant["purpose"] == "library_reorg" and grant["workspace_id"] == WS
     assert sorted(s["id"] for s in grant["sources"]) == sorted(ids) and all(s["content_hash"] for s in grant["sources"])
     assert (grant["provider"], grant["model"], grant["egress_host"]) == ("fakeprov", "fake-model", "api.fake.example")
-    assert grant["max_calls"] == 3  # capped
+    assert grant["max_calls"] == 3
     expires = datetime.fromisoformat(grant["expires_at"])
-    assert expires - datetime.now(timezone.utc) <= timedelta(hours=MAX_TTL_HOURS, seconds=5)  # at most 24 hours
+    assert expires - datetime.now(timezone.utc) <= timedelta(hours=MAX_TTL_HOURS, seconds=5)
     assert grant["authorization"]["actor"] == "owner" and grant["authorization"]["via"] == "POST /v1/library/grants"
     for bad in (None, True, {"purpose": "essence"}):
         with pytest.raises(ReorgError):
@@ -108,10 +105,7 @@ def test_grant_binds_everything_and_never_widens(tmp_path):
     with pytest.raises(ReorgError) as err:
         jobs.grant(consent=_consent(reorg), max_cost_usd=0.5)
     assert err.value.code == "price_required"
-    assert router.calls == []  # a grant sends nothing
-
-
-# -- the normal run -------------------------------------------------------------------
+    assert router.calls == []
 
 
 def test_a_job_runs_once_to_the_named_provider_and_model(tmp_path):
@@ -127,7 +121,7 @@ def test_a_job_runs_once_to_the_named_provider_and_model(tmp_path):
     assert router.calls[0]["only_providers"] == frozenset({"fakeprov"}) and router.calls[0]["allow_fallback"] is False
     assert all(p.get("job_id") == job["id"] for p in reorg.pending())
     assert jobs.get_grant(grant["id"])["used_calls"] == 1
-    assert jobs.process(job["id"])["state"] == SUCCEEDED and len(router.calls) == 1  # a finished job does nothing
+    assert jobs.process(job["id"])["state"] == SUCCEEDED and len(router.calls) == 1
 
 
 def test_writing_proposals_again_adds_no_duplicates(tmp_path):
@@ -136,14 +130,10 @@ def test_writing_proposals_again_adds_no_duplicates(tmp_path):
     router.reply = _reply(ids)
     _grant, job = _job(jobs, reorg)
     done = jobs.process(job["id"])
-    # As if the process stopped after the proposals were written but before the job said so.
     jobs._save(done, state=PENDING, batches=[{**done["batches"][0], "status": "answered"}])
     again = jobs.process(job["id"])
-    assert again["state"] == SUCCEEDED and len(router.calls) == 1  # the answer came from the checkpoint
+    assert again["state"] == SUCCEEDED and len(router.calls) == 1
     assert len(reorg.pending()) == 2
-
-
-# -- ambiguous requests ---------------------------------------------------------------
 
 
 def test_a_crash_while_the_request_is_out_is_never_resent(tmp_path):
@@ -153,19 +143,16 @@ def test_a_crash_while_the_request_is_out_is_never_resent(tmp_path):
     with pytest.raises(Crash):
         jobs.process(job["id"])
     assert jobs.get(job["id"])["state"] == RUNNING and jobs.get(job["id"])["batches"][0]["status"] == "sent"
-    # Restart: a new store over the same files.
     restarted = LibraryJobs(LibraryReorg(reorg.library, router=FakeRouter(_reply(ids))))
     assert restarted.recover() == [job["id"]]
     after = restarted.get(job["id"])
     assert after["state"] == PARTIAL and after["batches"][0]["status"] == AMBIGUOUS
     assert "may have been charged" in after["reason"]
     assert restarted.process(job["id"])["state"] == PARTIAL
-    assert restarted.reorg.router.calls == []  # nothing resent on its own
-    # Owner retry with the used-up grant: still no call.
+    assert restarted.reorg.router.calls == []
     restarted.retry(job["id"])
     assert restarted.process(job["id"])["reason"] == "calls_used_up"
     assert restarted.reorg.router.calls == []
-    # Owner retry with a new grant: one call.
     new_grant = restarted.grant(consent=_consent(restarted.reorg))
     restarted.retry(job["id"], grant_id=new_grant["id"])
     assert restarted.process(job["id"])["state"] == SUCCEEDED
@@ -203,9 +190,6 @@ def test_a_reply_that_is_not_json_fails_and_writes_nothing(tmp_path):
     assert reorg.pending() == []
 
 
-# -- cancel -------------------------------------------------------------------------
-
-
 def test_cancel_before_the_run_sends_nothing(tmp_path):
     router = FakeRouter()
     jobs, reorg, _s, _ids = _setup(tmp_path, router)
@@ -226,9 +210,6 @@ def test_cancel_while_the_request_is_out_throws_the_answer_away(tmp_path):
     assert reorg.pending() == []
 
 
-# -- grant checks before the call ---------------------------------------------------
-
-
 def test_a_revoked_or_expired_grant_stops_the_next_call(tmp_path):
     router = FakeRouter()
     jobs, reorg, _s, _ids = _setup(tmp_path, router)
@@ -241,7 +222,7 @@ def test_a_revoked_or_expired_grant_stops_the_next_call(tmp_path):
     assert jobs.process(job2["id"])["reason"] == "grant_expired"
     assert router.calls == []
     with pytest.raises(ReorgError):
-        jobs.create(grant["id"])  # no new job on a revoked grant
+        jobs.create(grant["id"])
 
 
 def test_budgets_are_checked_before_the_call(tmp_path):
@@ -253,9 +234,6 @@ def test_budgets_are_checked_before_the_call(tmp_path):
     _grant, job2 = _job(jobs, reorg, max_cost_usd=0.0001, price_per_mtok_usd=15.0)
     assert jobs.process(job2["id"])["reason"].startswith("cost_budget")
     assert router.calls == [] and jobs.get_grant(grant["id"])["used_calls"] == 0
-
-
-# -- one unfinished job per source (SAI-412) --------------------------------------------
 
 
 def _organise_jobs(jobs):
@@ -274,11 +252,11 @@ def test_a_press_on_sources_of_a_stopped_job_resumes_it_and_pays_once(tmp_path, 
         jobs._save(jobs.get(job["id"]), state=stopped)
     grant2, again = _job(jobs, reorg)
     assert again["id"] == job["id"] and again["state"] == PENDING and again["grant_id"] == grant2["id"]
-    assert jobs.create(grant2["id"])["id"] == job["id"]  # a press while it waits to run pays nothing either
+    assert jobs.create(grant2["id"])["id"] == job["id"]
     assert jobs.process(job["id"])["state"] == SUCCEEDED and len(router.calls) == 1
     assert len(_organise_jobs(jobs)) == 1
     with pytest.raises(ReorgError):
-        jobs.retry(job["id"])  # finished: no second payment for the same sources
+        jobs.retry(job["id"])
 
 
 def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp_path):
@@ -320,7 +298,7 @@ def test_a_press_after_a_source_left_a_stopped_job_organises_the_rest_once(tmp_p
     router.reply = _reply([ids[1]])
     grant2, again = _job(jobs, reorg)
     assert again["id"] == job["id"] and again["state"] == PENDING and again["grant_id"] == grant2["id"]
-    assert [s["id"] for s in again["inputs"]["sources"]] == [ids[1]]  # the new grant does not cover the one that left
+    assert [s["id"] for s in again["inputs"]["sources"]] == [ids[1]]
     assert jobs.process(job["id"])["state"] == SUCCEEDED
     assert len(router.calls) == 1 and [p["source_id"] for p in reorg.pending()] == [ids[1]]
     assert len(_organise_jobs(jobs)) == 1 and len(router.calls) == 1
@@ -332,14 +310,14 @@ def test_a_source_dropped_on_one_resume_is_sent_when_a_later_press_covers_it(tmp
 
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
-    _g, job = _job(jobs, reorg, max_tokens=100)  # one batch [a, b], stops on budget
+    _g, job = _job(jobs, reorg, max_tokens=100)
     assert jobs.process(job["id"])["state"] == WAITING_APPROVAL
-    monkeypatch.setattr(lr, "MAX_CATALOGUE", 1)  # b falls out of the preview
+    monkeypatch.setattr(lr, "MAX_CATALOGUE", 1)
     assert len(reorg.preview()["source_ids"]) == 1
     _g2, again = _job(jobs, reorg, max_tokens=100)
     assert again["id"] == job["id"] and len(again["inputs"]["sources"]) == 1
     assert jobs.process(job["id"])["state"] == WAITING_APPROVAL
-    monkeypatch.setattr(lr, "MAX_CATALOGUE", 120)  # b is back
+    monkeypatch.setattr(lr, "MAX_CATALOGUE", 120)
     router.reply = _reply(ids)
     _g3, again = _job(jobs, reorg)
     assert again["id"] == job["id"] and sorted(s["id"] for s in again["inputs"]["sources"]) == sorted(ids)
@@ -370,7 +348,7 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
     monkeypatch.setattr(lr, "BATCH_SIZE", 1)
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
-    statuses = iter(["ok", "error"])  # batch 0 answers, batch 1 gets a provider error
+    statuses = iter(["ok", "error"])
 
     def on_call():
         router.reply, router.status = _reply(ids), next(statuses)
@@ -388,7 +366,7 @@ def test_a_source_asked_about_again_after_its_batch_is_done_gets_a_new_job(tmp_p
     assert again["id"] != job["id"] and [s["id"] for s in again["inputs"]["sources"]] == [done]
     assert again["inputs"]["held_by_jobs"] == {}
     assert jobs.process(again["id"])["state"] == SUCCEEDED
-    assert jobs.get(job["id"])["state"] == PARTIAL  # the failed batch was not sent again
+    assert jobs.get(job["id"])["state"] == PARTIAL
     assert len(router.calls) == 3 and [p["source_id"] for p in reorg.pending()] == [done]
 
 
@@ -435,15 +413,12 @@ def test_a_changed_egress_host_stops_the_call(tmp_path):
     assert router.calls == []
 
 
-# -- recovery, workspace, worker ----------------------------------------------------
-
-
 def test_a_job_stopped_before_the_call_resumes_after_restart(tmp_path):
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
     _grant, job = _job(jobs, reorg)
-    jobs._save(job, state=RUNNING)  # died after starting, before sending
+    jobs._save(job, state=RUNNING)
     restarted = LibraryJobs(reorg)
     restarted.recover()
     assert restarted.get(job["id"])["state"] == PENDING
@@ -529,7 +504,7 @@ def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):
         assert _post(f"{base}/v1/library/grants/{grant['id']}/revoke", {})[1]["grant"]["revoked_at"]
         assert _post(f"{base}/v1/library/jobs", {"grant_id": grant["id"]})[0] == 409
         assert _post(f"{base}/v1/library/jobs/nope/cancel", {})[0] == 404
-        assert "checkpoint" not in get(f"/v1/library/jobs/{job_id}")["job"]  # the raw answer stays on disk
+        assert "checkpoint" not in get(f"/v1/library/jobs/{job_id}")["job"]
     finally:
         httpd.shutdown()
 
@@ -548,9 +523,6 @@ def test_the_grant_binds_the_engine_in_use(tmp_path):
     assert err.value.code == "consent_mismatch"
 
 
-# -- AUDIT-005 ------------------------------------------------------------------------
-
-
 def test_the_money_cap_counts_the_whole_grant(tmp_path):
     """AUDIT-005: three calls under one grant stop at the call that crosses the grant's money cap."""
     from sai.knowledge.library_jobs import estimate_tokens
@@ -559,7 +531,6 @@ def test_the_money_cap_counts_the_whole_grant(tmp_path):
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
     tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
-    # One call costs 0.4 of the cap: the first two fit, the third crosses it.
     grant = jobs.grant(consent=_consent(reorg), max_calls=3, max_cost_usd=tokens * 2.5 / 1_000_000,
                        price_per_mtok_usd=1.0)
     states = []

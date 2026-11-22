@@ -3,7 +3,6 @@ import { Button } from '../../../components/Button'
 import type { StreamMessage } from '../../home/types'
 import { followUpsOf, mixOf } from './answerMix'
 
-/** The source mix bar and the follow-up questions of one answer, both from the runtime's own turn data. */
 export function AnswerShape({ message, onAsk }: { message: StreamMessage; onAsk?: (q: string) => void }) {
   const { t } = useTranslation('saiChat')
   const mix = mixOf(message.metadata?.source_mix)

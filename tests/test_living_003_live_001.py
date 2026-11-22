@@ -1,6 +1,6 @@
 """LIVING-003-LIVE-001: Reinforcement Projection Semantics.
 
-Knowledge object ≠ Growth event ≠ Reinforcement record.
+A knowledge object, a growth event and a reinforcement record are three different things.
 
 Storage and CognitivePlane are unchanged. Projection is the boundary.
 """
@@ -25,7 +25,6 @@ from tests.test_living_003 import conversation, engine_for, proposal, concept, s
 
 
 def _grow_value_loop(tmp_path: Path):
-    """2 concepts + 1 reinforcement, the live-smoke shape."""
     engine, _ = engine_for(
         tmp_path,
         proposal(
@@ -50,7 +49,6 @@ def test_emerging_count_excludes_reinforcement(tmp_path: Path) -> None:
     outcome = _grow_value_loop(tmp_path)
     assert outcome.delta.concepts_added == 2
     assert outcome.delta.concepts_strengthened == 1
-    # Store still has the reinforcement row (storage unchanged).
     assert sum(1 for c in outcome.created if c.kind is CandidateKind.REINFORCEMENT) == 1
     nodes = project_knowledge_nodes(list(outcome.created))
     assert len(nodes) == 2
@@ -157,7 +155,6 @@ def test_challenge_does_not_create_extra_knowledge_node(tmp_path: Path) -> None:
 
 
 def test_recent_growth_delta_unchanged(tmp_path: Path) -> None:
-    """GrowthDelta calculations are not part of this ticket, keep them."""
     outcome = _grow_value_loop(tmp_path)
     d = outcome.delta
     assert d.concepts_added == 2
@@ -166,7 +163,6 @@ def test_recent_growth_delta_unchanged(tmp_path: Path) -> None:
     assert receipt is not None
     assert receipt["delta"]["concepts_added"] == 2
     assert receipt["delta"]["concepts_strengthened"] == 1
-    # Receipt item list projects nodes only.
     assert len(receipt["created"]) == 2
     assert all(item["kind"] == "CONCEPT" for item in receipt["created"])
 
@@ -259,5 +255,4 @@ def test_universe_api_projection_via_service(tmp_path: Path) -> None:
     totals = svc.totals()
     assert totals["concepts_added"] == 2
     assert totals["concepts_strengthened"] == 1
-    # Raw store still holds the reinforcement.
     assert len(svc.list_candidates()) == 3

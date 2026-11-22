@@ -34,7 +34,7 @@ from sai.runtime import http_input
 from sai.runtime import server as server_module
 from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs, _serve
-from tests.test_sec_http_connection_close_001 import _Sock, _dispatches, _inner_post, _marker_count, wire  # noqa: F401
+from tests.test_sec_http_connection_close_001 import _Sock, _dispatches, _inner_post, _marker_count, wire
 from tests.test_sec_runtime_input_001 import assert_sai_error
 
 Handler = server_module.SaiRuntimeHandler
@@ -57,9 +57,6 @@ def _parse(data: bytes) -> tuple[int, dict]:
         return status, json.loads(raw or b"{}")
     except ValueError:
         return status, {"_raw": raw[:200].decode("latin-1")}
-
-
-# -- in-memory ---------------------------------------------------------------
 
 
 class _LingerSock(_Sock):
@@ -133,7 +130,7 @@ def test_in_memory_keepalive_and_peer_eof_do_not_linger(monkeypatch, tmp_path) -
     get = b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
     _, sock = _in_memory(monkeypatch, tmp_path, get + get, tail=b"z" * 10)
     assert sock.out.getvalue().count(b"Connection: keep-alive") == 2
-    assert sock.recv_total == 0  # ended by peer EOF, not by a close decision
+    assert sock.recv_total == 0
 
 
 class _IdleSock(_LingerSock):
@@ -157,9 +154,6 @@ def test_in_memory_drain_respects_time_cap(monkeypatch, tmp_path) -> None:
     Handler(sock, ("127.0.0.1", 50000), None)
     spent = time.monotonic() - started
     assert 0.25 <= spent < 1.5, spent  # Windows timer granularity undershoots by ~15 ms
-
-
-# -- TCP, ephemeral port -----------------------------------------------------
 
 
 @pytest.fixture()
@@ -224,7 +218,7 @@ def test_tcp_pipelined_post_after_refusal_never_runs(server, linger_on, wire) ->
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(_oversize_head(LIMIT * 4) + inner)
         time.sleep(0.05)
-        s.sendall(inner)  # arrives during the lingering drain
+        s.sendall(inner)
         status, payload = _parse(read_one_response(s, timeout=5))
     time.sleep(0.1)
     assert_sai_error(status, payload, code="body_too_large", expect_status=413)
@@ -247,7 +241,7 @@ def test_tcp_linger_byte_cap(server, linger_on, monkeypatch) -> None:
                 s.sendall(b"y" * 65536)
                 sent += 65536
         except OSError:
-            pass  # the server stopped reading and closed
+            pass
     elapsed = time.monotonic() - started
     deadline = time.monotonic() + 5
     while not drained and time.monotonic() < deadline:
@@ -278,7 +272,7 @@ def test_tcp_linger_time_cap(server, linger_on, monkeypatch) -> None:
 
 def test_tcp_flag_off_keeps_current_behavior(server, monkeypatch) -> None:
     """Flag off: no shutdown/drain call at all, keep-alive untouched."""
-    monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", False)  # independent of the shell's env
+    monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", False)
     _, port, httpd = server
     drained = _drained(monkeypatch, httpd)
     get = b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"

@@ -56,7 +56,6 @@ class SaiLogger:
         fh = logging.FileHandler(self.system_path, encoding="utf-8")
         fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
         logger.addHandler(fh)
-        # Also console lightly
         ch = logging.StreamHandler()
         ch.setLevel(logging.INFO)
         ch.setFormatter(logging.Formatter("%(message)s"))

@@ -6,8 +6,8 @@ import { useToast } from '../../../components/Toast'
 import { feedbackOf, type Feedback as State } from '../skills/model'
 
 /**
- * "Useful" / "Not useful" under one answer (ADR-068 N2). One choice, changeable;
- * each click appends a confirmed Outcome for the run, the latest one counts.
+ * ADR-068 N2: each click appends an Outcome for the run and the latest one
+ * counts, so the choice can change.
  */
 export function Feedback({ runId }: { runId: string }) {
   const { t } = useTranslation('saiChat')
@@ -15,7 +15,6 @@ export function Feedback({ runId }: { runId: string }) {
   const [state, setState] = useState<State>(null)
   const [busy, setBusy] = useState(false)
 
-  // shortcut: one read per answer on screen; batch through /v1/outcomes if long threads feel slow.
   useEffect(() => {
     let alive = true
     runtimeRunOutcome(runId).then((o) => { if (alive) setState(feedbackOf(o)) }, () => undefined)

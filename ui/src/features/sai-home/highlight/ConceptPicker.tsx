@@ -26,7 +26,6 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  /** The "+ New concept" row that is taking a name, and that name. */
   const [naming, setNaming] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -35,7 +34,6 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   const rows = useMemo(() => pickerRows({ concepts, domains, suggestion: suggestion ?? null, query }), [concepts, domains, suggestion, query])
-  // Consecutive rows that share a heading: Unfiled and Sai's suggestion, then each domain (concepts and its "+ New concept").
   const sections: { head: string; rows: PickRow[] }[] = []
   for (const row of rows) {
     const head = row.kind === 'match' || row.kind === 'new' ? row.group ?? t('filing.noDomain') : ''
@@ -111,7 +109,6 @@ export function ConceptPicker({ value, current, suggestion, disabled, onChange }
                 e.stopPropagation()
                 if (rows[active]) pick(rows[active])
               } else if (e.key === 'Escape') {
-                // Closes the picker only, not the note around it.
                 e.preventDefault()
                 e.stopPropagation()
                 close(true)

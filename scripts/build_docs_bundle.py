@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""
-Build frontend documentation bundle from canonical docs/source.
-
-Output:
-  ui/src/generated/docs.bundle.json
-
-DO NOT EDIT the generated file manually.
-"""
-
 from __future__ import annotations
 
 import json
@@ -22,7 +13,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sai import docs_source  # noqa: E402  (SPEC / STATE / DECISIONS are split; see DOCS-CONTEXT-BUDGET-001)
+from sai import docs_source  # SPEC, STATE and DECISIONS are split files (DOCS-CONTEXT-BUDGET-001)
 SOURCE = ROOT / "docs" / "source"
 HANDBOOK = ROOT / "docs" / "handbook"
 OUT = ROOT / "ui" / "src" / "generated" / "docs.bundle.json"
@@ -70,7 +61,6 @@ def parse_package_json(path: Path) -> list[dict]:
 
 
 def rel_path(path: Path) -> str:
-    """Repo-relative POSIX path. The UI adds the checkout root in dev only, so a build carries no machine path."""
     return path.resolve().relative_to(ROOT).as_posix()
 
 
@@ -79,7 +69,6 @@ _MD_FENCE = re.compile(r"^\s*(```|~~~)")
 
 
 def markdown_headings(text: str) -> list[dict]:
-    """Headings with their 1-based line, cleaned like the UI's documentOutline (headingIds.ts)."""
     out: list[dict] = []
     fence = False
     for number, line in enumerate(text.splitlines(), 1):
@@ -96,7 +85,6 @@ def markdown_headings(text: str) -> list[dict]:
     return out
 
 
-# One pattern per canonical source: the lines a reader jumps to (top-level keys, ADR ids, roadmap nodes).
 SOURCE_HEADINGS: dict[str, re.Pattern] = {
     "docs/source/SPEC.yaml": re.compile(r"^([A-Za-z_][\w-]*):|^- spec/([\w-]+)\.yaml"),
     "docs/source/CURRENT_STATE.json": re.compile(r'^  "([^"]+)":'),
@@ -131,10 +119,6 @@ def build_sources() -> dict[str, dict]:
 
 
 def build_handbook() -> dict:
-    """Bundle human handbook markdown + nav from docs/handbook/index.yaml.
-
-    Narrative only, does NOT replace docs/source canonical truth.
-    """
     index_path = HANDBOOK / "index.yaml"
     if not index_path.exists():
         return {"title": None, "locale": None, "landing": None, "sections": [], "pages": {}}
@@ -182,7 +166,6 @@ def build_handbook() -> dict:
 
 
 def read_or_empty(path: Path, load) -> dict:
-    """A checkout without docs/source (a UI-only build) gets an empty bundle, not a failed build."""
     if not path.is_file():
         print(f"missing {path.name}: writing an empty section")
         return {}
@@ -218,7 +201,6 @@ def build_bundle() -> dict:
     if oq_path.exists():
         open_questions = json.loads(oq_path.read_text(encoding="utf-8"))
 
-    # Aggregate lessons from log
     lessons = []
     for entry in log:
         task_id = str(entry.get("task_id") or "")
@@ -255,7 +237,6 @@ def build_bundle() -> dict:
         "lessons": lessons,
         "handbook": build_handbook(),
         "packages": packages,
-        # The scene graph was retired (archived in docs/source/archive/scenes/); the key stays for the UI type.
         "scenes": {},
         "roadmap": roadmap,
         "open_questions": open_questions,

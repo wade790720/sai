@@ -1,12 +1,8 @@
-/* The person's highlights (M2). Amber is theirs and is the most prominent thing on the page.
-   Solid amber = the person's own; dashed amber = Sai's suggestion. Ported from the V4 prototype k4.css (.r4-*, .k4-fly-*, .k4-ex). */
 
-/* ── Intent colours: amber (insight) is the base; --m is the colour of one highlight ── */
 .sn-root { --i-insight: var(--sai-amber); --i-disagree: rgb(var(--sai-intent-disagree-rgb)); --i-question: var(--sai-blue); --i-apply: rgb(var(--sai-intent-apply-rgb)); }
 .sn-root .i-insight { --m: var(--i-insight); } .sn-root .i-disagree { --m: var(--i-disagree); }
 .sn-root .i-question { --m: var(--i-question); } .sn-root .i-apply { --m: var(--i-apply); }
 
-/* ── Marks (CSS Custom Highlight API): a highlighter band at 34% of the intent colour ── */
 ::highlight(sai-hl) { background-color: rgb(var(--sai-amber-rgb) / 0.34); }
 ::highlight(sai-hl-disagree) { background-color: rgb(var(--sai-intent-disagree-rgb) / 0.34); }
 ::highlight(sai-hl-question) { background-color: rgb(var(--sai-blue-rgb) / 0.34); }
@@ -15,7 +11,6 @@
 ::highlight(sai-hl-flash) { background-color: rgb(var(--sai-amber-rgb) / 0.75); color: var(--sai-on-amber); }
 .sn-chat-scroll.is-over-mark { cursor: pointer; }
 
-/* ── Pins in the margin ── */
 .sn-hl-msg { position: relative; }
 .sn-hl-msg.is-focus { border-radius: var(--sai-radius-10); box-shadow: 0 0 0 2px rgb(var(--sai-amber-rgb) / 0.75); transition: box-shadow 0.4s; }
 .sn-hl-msg.is-user { display: flex; flex-direction: column; }
@@ -23,14 +18,11 @@
 .sn-hl-pins .pin { width: 22px; height: 22px; min-height: 0; }
 .sn-hl-pins .pin-mark { width: 11px; height: 11px; border-radius: var(--sai-radius-3) var(--sai-radius-round) var(--sai-radius-round) var(--sai-radius-round); transform: rotate(45deg); background: var(--m, var(--sai-amber)); box-shadow: 0 0 8px color-mix(in srgb, var(--m, var(--sai-amber)) 70%, transparent); }
 
-/* ── Highlight button ── */
 .sn-hl-btn { position: fixed; z-index: 88; box-shadow: 0 10px 30px -6px rgb(var(--sai-black-rgb) / 0.6); animation: sn-hl-up 180ms ease both; }
 .sn-hl-btn .pen { display: inline-block; width: 9px; height: 9px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 @keyframes sn-hl-up { from { opacity: 0; margin-top: var(--sai-space-6); } }
 
-/* ── Sticky note (editor and read-only peek) ── */
 .sn-hl-sticky { position: fixed; z-index: 88; width: 360px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-14); background: var(--sai-note-surface); border: 1px solid rgb(var(--sai-amber-rgb) / 0.38); box-shadow: var(--sai-note-shadow); color: var(--sai-text); animation: sn-hl-in 240ms var(--sai-ease) both; user-select: text; }
-/* is-view, not view: the workspace has its own .v84r .view (a full-page layer, inset 0). */
 .sn-hl-sticky.is-view { width: 320px; }
 @keyframes sn-hl-in { from { opacity: 0; margin-top: var(--sai-space-8); } }
 .sn-hl-sticky .s-head { display: flex; align-items: center; gap: var(--sai-space-8); white-space: nowrap; font: 500 var(--sai-fs-10) var(--sai-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sai-amber); }
@@ -39,7 +31,6 @@
 .sn-hl-sticky .s-head .s-x { margin-left: auto; width: 24px; height: 24px; min-height: 0; font-size: var(--sai-fs-16); }
 .sn-hl-sticky .s-dot { flex: none; width: 8px; height: 8px; border-radius: var(--sai-radius-round); background: var(--m, var(--sai-amber)); }
 .sn-hl-sticky blockquote { margin: var(--sai-space-8) 0; font-size: var(--sai-fs-12-5); font-style: italic; line-height: 1.45; color: var(--sai-amber-pale); border-left: 2px solid var(--sai-amber); padding-left: var(--sai-space-10); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-/* About five lines; grows with the note (field-sizing) and the person can drag it taller. */
 .sn-hl-sticky .s-field { display: block; width: 100%; box-sizing: border-box; min-height: 120px; max-height: 50vh; resize: vertical; field-sizing: content; overflow-y: auto; white-space: pre-wrap; }
 .sn-hl-sticky .s-intents { display: flex; gap: var(--sai-space-4); margin-top: var(--sai-space-8); }
 .sn-hl-sticky .s-intent { flex: 1; min-width: 0; padding-inline: var(--sai-space-4); font-size: var(--sai-fs-11-5); }
@@ -48,7 +39,6 @@
 .sn-hl-sticky .s-maps { margin-top: var(--sai-space-5); font: 500 var(--sai-fs-9-5) var(--sai-mono); letter-spacing: 0.04em; color: var(--sai-text-3); }
 .sn-hl-sticky .s-kind { display: flex; align-items: center; gap: var(--sai-space-8); margin: 0 0 var(--sai-space-8); }
 .sn-hl-sticky .s-kind .s-maps { margin-top: 0; }
-/* Sai's voice: the person's own earlier highlights are solid; quiet when nothing is strong. */
 .sn-hl-sticky .s-voice { margin-top: var(--sai-space-10); }
 .sn-hl-sticky .v-quiet { font-size: var(--sai-fs-11-5); color: var(--sai-text-3); }
 .sn-hl-sticky .v-grounded { position: relative; padding: var(--sai-space-8) var(--sai-space-26) var(--sai-space-8) var(--sai-space-10); margin-bottom: var(--sai-space-6); border-radius: var(--sai-radius-8); border: 1px solid rgb(var(--sai-amber-rgb) / 0.35); background: rgb(var(--sai-amber-rgb) / 0.05); animation: sn-hl-in 300ms ease both; }
@@ -62,7 +52,6 @@
 .sn-hl-sticky .s-file > span, .sn-hl-sticky .s-sec > span { font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sai-text-3); }
 .sn-hl-sticky .s-sec p { margin: 0; line-height: 1.45; color: var(--sai-text-2); }
 .sn-hl-sticky .s-sec .s-title { font-size: var(--sai-fs-12); overflow-wrap: anywhere; }
-/* File-under picker: a button, then (open) a search box and a short list in the flow of the note. */
 .sn-hl-pick { display: flex; flex-direction: column; gap: var(--sai-space-6); font-size: var(--sai-fs-12-5); }
 .sn-hl-pick .p-trigger { justify-content: flex-start; min-width: 0; font-weight: 400; }
 .sn-hl-pick .p-value, .sn-hl-pick .p-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -72,7 +61,6 @@
 .sn-hl-pick .p-guess { color: var(--sai-text-3); font-style: italic; text-transform: none; letter-spacing: 0.02em; font-size: var(--sai-fs-10-5); font-family: inherit; }
 .sn-hl-pick .p-panel { display: flex; flex-direction: column; gap: var(--sai-space-4); padding: var(--sai-space-6); border-radius: var(--sai-radius-8); border: 1px solid var(--sai-border); background: var(--sai-note-well); }
 .sn-hl-pick .p-search, .sn-hl-pick .p-name { box-sizing: border-box; width: 100%; }
-/* Capped, as the Daily source list: a long concept list must not push the note past the screen edge. */
 .sn-hl-pick .p-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
 .sn-hl-pick .p-head { padding: var(--sai-space-6) var(--sai-space-8) var(--sai-space-2); font: 500 var(--sai-fs-9) var(--sai-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sai-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sn-hl-pick .p-opt { cursor: pointer; display: flex; align-items: center; gap: var(--sai-space-6); padding: var(--sai-space-5) var(--sai-space-8); border-radius: var(--sai-radius-6); color: var(--sai-text-2); }
@@ -91,21 +79,17 @@
 .sn-hl-sticky .s-foot > span { flex: 1 1 100%; font-size: var(--sai-fs-12); color: var(--sai-text-2); }
 .sn-hl-sticky .s-foot > span ~ .d-btn:first-of-type { margin-left: auto; }
 
-/* ── Side panel (Knowledge, search, ?highlight=): the same sticky note, docked to the right ── */
 .sn-hl-sticky.sn-hl-insp { position: absolute; z-index: 25; top: 70px; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); overflow-y: auto; padding: var(--sai-space-16) var(--sai-space-18); animation: sn-hl-slide 260ms var(--sai-ease) both; }
 @keyframes sn-hl-slide { from { opacity: 0; transform: translateX(16px); } }
-/* The panel has room: the whole quote, and the words around a web quote. */
 .sn-hl-insp blockquote { display: block; -webkit-line-clamp: none; line-clamp: none; overflow-wrap: anywhere; }
 .sn-hl-insp .s-ctx { font-style: normal; color: var(--sai-text-3); }
 
-/* ── Landing flight (rendered outside .sn-root, so not under its intent colours) ── */
 .sn-fly-card { position: fixed; z-index: 60; pointer-events: none; box-sizing: border-box; padding: var(--sai-space-12) var(--sai-space-14); border-radius: var(--sai-radius-12); background: var(--sai-fly-surface); border: 1px solid rgb(var(--sai-amber-rgb) / 0.7); color: var(--sai-amber-pale); font-size: var(--sai-fs-13-5); font-style: italic; line-height: 1.45; box-shadow: 0 0 40px rgb(var(--sai-amber-rgb) / 0.4); transform-origin: center; }
 .sn-fly-orb { position: fixed; z-index: 61; pointer-events: none; width: 26px; height: 26px; border-radius: var(--sai-radius-round); opacity: 0; transform: translate(-50%, -50%); background: radial-gradient(circle at 40% 40%, var(--sai-fly-core), var(--sai-amber) 45%, rgb(var(--sai-amber-rgb) / 0) 72%); box-shadow: 0 0 24px 8px rgb(var(--sai-amber-rgb) / 0.6), 0 0 70px 20px rgb(var(--sai-amber-rgb) / 0.25); }
 .sn-fly-ghost { position: fixed; z-index: 60; pointer-events: none; border-radius: var(--sai-radius-round); opacity: 0; transform: translate(-50%, -50%); background: var(--sai-amber); filter: blur(1px); }
 .sn-fly-ghost.g0 { width: 16px; height: 16px; } .sn-fly-ghost.g1 { width: 12px; height: 12px; }
 .sn-fly-ghost.g2 { width: 8px; height: 8px; } .sn-fly-ghost.g3 { width: 5px; height: 5px; }
 
-/* ── Recall line and orbit ── */
 .sn-chat-used-list.is-hl { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
 
 @media (max-width: 720px) {

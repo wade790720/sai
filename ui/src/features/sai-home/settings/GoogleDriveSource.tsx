@@ -75,9 +75,7 @@ export function GoogleDriveSource() {
   const [unread, setUnread] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const [busy, setBusy] = useState(false)
-  // LIB-ACTIVATE-GROWTH-GRANT-001: the staged run whose Activate is waiting on the growth consent.
   const [asking, setAsking] = useState<string | null>(null)
-  // Runs activated without a grant: growth was skipped, and the row says so.
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set())
 
   const read = useCallback(() => runtimeDriveStatus().then(
@@ -86,7 +84,6 @@ export function GoogleDriveSource() {
   ), [])
   useEffect(() => { void read() }, [read])
 
-  // While the Google consent tab is open: check every 3 s, stop after 10 minutes (the state's lifetime).
   useEffect(() => {
     if (!waiting) return
     const poll = window.setInterval(() => void read().then((s) => { if (s?.connected) setWaiting(false) }), 3000)

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { ConversationMessage } from '../../../lib/runtimeApi'
 import { collapseWs, locateQuote, matchServerIds, pointAt, quoteHash, quoteText } from './anchor'
 
-// Rendered text of a message body: text nodes joined, no break between blocks.
 const TEXT = 'Pricing is a signal.Anchoring sets the frame.\nPricing is a signal again.'
 
 describe('locateQuote', () => {
@@ -12,7 +11,7 @@ describe('locateQuote', () => {
   })
 
   it('trims edge whitespace and ignores line breaks a selection adds between blocks', () => {
-    const start = TEXT.indexOf('frame.') // "frame.\nPricing" in text nodes
+    const start = TEXT.indexOf('frame.')
     expect(locateQuote(TEXT, 'frame.\n\nPricing', start, start + 14)).toEqual({ start, end: start + 14 })
     expect(locateQuote(' a b ', 'a b', 0, 5)).toEqual({ start: 1, end: 4 })
   })
@@ -30,7 +29,7 @@ describe('locateQuote', () => {
 })
 
 describe('pointAt', () => {
-  const lengths = [5, 0, 7, 3] // "Hello" "" "Pricing" "abc"
+  const lengths = [5, 0, 7, 3]
   it('maps a rendered offset to a text node and an offset inside it', () => {
     expect(pointAt(lengths, 0, false)).toEqual({ index: 0, offset: 0 })
     expect(pointAt(lengths, 8, false)).toEqual({ index: 2, offset: 3 })
@@ -52,7 +51,6 @@ describe('quote hash input', () => {
     expect(collapseWs('　中文 重點 ')).toBe('中文 重點')
   })
   it('hashes the collapsed quote as sha256 hex', async () => {
-    // sha256("abc")
     expect(await quoteHash('  abc \n')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   })
 })

@@ -29,7 +29,6 @@ def _now() -> datetime:
 
 
 def _local_day() -> str:
-    """A snapshot belongs to the Owner's calendar day, not the UTC one."""
     return datetime.now().astimezone().date().isoformat()
 
 
@@ -110,7 +109,6 @@ def shared_concepts(graph: dict[str, Any]) -> dict[tuple[str, str], list[str]]:
 
 
 def _shape(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Per domain: sources and concepts placed in it. Per domain pair: concepts placed in both."""
     concepts: dict[str, set[str]] = {}
     sources: dict[str, set[str]] = {}
     for d in graph.get("domains", []):
@@ -141,8 +139,6 @@ def ensure_today_snapshot(core: Any) -> None:
                            "date": today, "domains": domains, "links": links,
                            "at": _now().isoformat(timespec="seconds")})
     except Exception:
-        # shortcut: the lock is per process, so two runtimes on one SAI_ROOT can both
-        # add a snapshot for the same day; a unique (tenant_id, date) fixes it with Postgres.
         return
 
 

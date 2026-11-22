@@ -1,9 +1,5 @@
 """Shared append-only JSONL helpers (MVP-001, CORE-APPEND-INTEGRITY-001).
 
-Used by both Runtime Event History (sai/runtime/history.py) and the
-Memory Record store (sai/runtime/memory.py), same "skip malformed lines,
-never crash startup" contract, one implementation.
-
 `append_jsonl_line` is the one append seam for canonical JSONL stores.
 """
 
@@ -72,7 +68,6 @@ def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
             if f.tell():
                 f.seek(-1, 2)
                 if f.read(1) != b"\n":
-                    # A crash left a partial last line: end it, or this row would join it and be lost.
                     data = b"\n" + data
                     repaired = True
             written = f.write(data)
@@ -96,14 +91,11 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
     try:
         raw = path.read_bytes()
-    except Exception:  # noqa: BLE001. Unreadable file must not crash startup
+    except Exception:
         return rows, {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
 
-    # Decode per line, not per file (AUDIT-CORR-001 F05). Decoding the whole
-    # file meant a single truncated multibyte tail, the normal shape of a
-    # crash mid-append, raised UnicodeDecodeError for *everything*, so a
-    # history of valid rows loaded as zero rows with zero reported errors.
-    # Corruption must be partial and observable, never "there is no data".
+    # Decode per line, not per file (AUDIT-CORR-001 F05): a torn multibyte tail from a crash
+    # mid-append must skip one row, not load the whole history as zero rows.
     for raw_line in raw.splitlines():
         if not raw_line.strip():
             continue
@@ -114,7 +106,7 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
             if not isinstance(obj, dict):
                 raise ValueError("not a JSON object")
             rows.append(obj)
-        except Exception:  # noqa: BLE001. One bad line must not stop the rest
+        except Exception:
             skipped += 1
     return rows, {
         "total_lines": total,

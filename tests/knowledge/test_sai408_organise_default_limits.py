@@ -26,7 +26,6 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 
 WS = "workspace.local-default"
-#: The shipped config, read from the repository: the sandbox SAI_ROOT has no config folder.
 SHIPPED = yaml.safe_load((Path(__file__).resolve().parents[2] / "config" / "models.yaml").read_text(encoding="utf-8"))
 SUBJECTS = ["健康", "園藝", "投資理財", "攝影", "歷史", "烘焙", "程式設計", "行銷"]
 
@@ -35,7 +34,6 @@ SUBJECTS = ["健康", "園藝", "投資理財", "攝影", "歷史", "烘焙", "�
 #: deepseek-v4-pro: 18 sources answered in 79.5 s with about 2.6k answer tokens.
 GLM_51 = (475.6 / 40, 23156 / 2 / 40)
 DEEPSEEK_V4_PRO = (79.5 / 18, 2580 / 18)
-#: A fast model that writes long answers (deepseek-v4.1-flash and glm-5.2 used all 4000 tokens on 40 sources).
 CUT_OFF = (1.0, 16000 / 4 / 40 * 1.5)
 
 
@@ -75,7 +73,7 @@ class SimQwen:
                                           "new_region": r["head"].split()[0], "title": None, "reason": "主題"}
                                          for r in rows]}, ensure_ascii=False)
         if tokens > (req.max_tokens or 10**9):
-            text = text[: int(len(text) * req.max_tokens / tokens)]  # cut off at the token limit
+            text = text[: int(len(text) * req.max_tokens / tokens)]
         return ModelResponse(text=text, provider="qwen", model=model, status="ok", latency_ms=seconds * 1000)
 
     def generate(self, prompt: str, **kw: Any) -> ModelResponse:
@@ -88,7 +86,6 @@ def _router(provider: SimQwen) -> ModelRouter:
         "providers": {"mock": {"enabled": True}, "qwen": {"model": chain[0], "model_chain": {"GENERAL": chain}}},
         "routing_rules": {"library": ["qwen", "mock"], "default": ["qwen", "mock"]},
         "privacy_preference": {"balanced": {"allow": ["mock", "qwen"]}},
-        # The shipped default, not a test value.
         "library_call_timeout_seconds": SHIPPED["library_call_timeout_seconds"],
     }
     r = ModelRouter(config=cfg)
@@ -164,8 +161,6 @@ def test_one_answer_that_is_not_json_costs_one_retry_the_consent_named(tmp_path)
 
 
 def test_a_timeout_fails_its_batch_keeps_the_others_and_a_second_press_covers_the_rest(tmp_path):
-    # 9 s per source: a batch of 8 (72 s) fits the 120 s timeout. The second batch meets a slow spell (160 s).
-    # The timed-out model then cools down, so the third batch starts on the next model of the chain.
     sim = SimQwen({"deepseek-v4-pro": (9.0, 100.0), "glm-5.1": (9.0, 100.0)})
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     real = reorg.build_request
@@ -181,7 +176,6 @@ def test_a_timeout_fails_its_batch_keeps_the_others_and_a_second_press_covers_th
     assert [b["status"] for b in done["batches"]] == ["done", "failed", "done"]
     assert done["batches"][1]["reason"] == "timed_out" and done["batches"][1]["calls"] == 1
     assert len(reorg.pending()) == 12
-    # The second press covers only the 8 sources that still have no suggestion, and duplicates nothing.
     view = reorg.preview()
     assert sorted(view["source_ids"]) == sorted(done["batches"][1]["source_ids"])
     again = _press_organise(jobs, reorg)
@@ -200,7 +194,6 @@ def test_no_free_quota_stops_the_run_and_says_so(tmp_path):
 
 
 def test_the_grant_never_pays_more_than_the_consent_named(tmp_path):
-    # Every answer is plain text: each batch uses its call and its retries, never more, then fails not_json.
     sim = SimQwen({"a": DEEPSEEK_V4_PRO, "b": DEEPSEEK_V4_PRO, "c": DEEPSEEK_V4_PRO}, garbage=10**6)
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     view = reorg.preview()
@@ -217,7 +210,7 @@ def test_a_used_up_grant_stops_the_run_before_any_call(tmp_path):
     view = reorg.preview()
     consent = {"purpose": view["purpose"], "provider": view["provider"], "chain": view["chain"],
                "scope": view["scope"]}
-    grant = jobs.grant(consent=consent, max_calls=1)  # the Owner may give less than the plan, never more
+    grant = jobs.grant(consent=consent, max_calls=1)
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "calls_used_up"
     assert [b["status"] for b in done["batches"]] == ["done", "pending", "pending"]
@@ -242,11 +235,9 @@ def test_later_batches_see_new_names_suggested_earlier_and_the_cap_holds(tmp_pat
     done = _press_organise(jobs, reorg)
     assert done["state"] == SUCCEEDED
     names = {p["to"]["new_region"] for p in reorg.pending() if p["to"]["new_region"]}
-    assert len(names) == 8  # 8 regions at most across the run
-    # The second batch was shown the first batch's names and the slots they took.
+    assert len(names) == 8
     assert "SUGGESTED NEW REGIONS:" in seen[1] and "題10" in seen[1] and "NEW REGION SLOTS: 0" in seen[1]
     assert done["result"]["counts"]["region_full"] == 16
-    # Every batch sees the titles of the whole run (24), not only its own 8.
     assert all(len(json.loads(p.split("RUN TITLES: ", 1)[1].split("\n", 1)[0])) == 24 for p in seen)
 
 
@@ -270,7 +261,6 @@ def test_a_job_row_from_before_batches_still_loads(tmp_path, old):
     assert err.value.code == "outdated_job"
 
 
-# -- review fixes --------------------------------------------------------------------------
 
 
 def test_the_benchmark_presses_the_button_and_covers_every_source(monkeypatch, tmp_path):
@@ -316,7 +306,7 @@ def test_a_second_press_while_a_run_moves_gets_that_run_and_pays_nothing(tmp_pat
                "scope": view["scope"]}
     first, second = (jobs.grant(consent=consent, max_calls=view["max_calls"]) for _ in range(2))
     job = jobs.create(first["id"])
-    assert jobs.create(second["id"])["id"] == job["id"]  # the same run, not a second one
+    assert jobs.create(second["id"])["id"] == job["id"]
     done = jobs.process(job["id"])
     assert done["state"] == SUCCEEDED and len(sim.calls) == 3
     assert jobs.get_grant(second["id"])["used_calls"] == 0
@@ -332,8 +322,7 @@ def test_sources_already_asked_go_behind_sources_never_sent(monkeypatch, tmp_pat
     first = reorg.preview()["source_ids"]
     assert _press_organise(jobs, reorg)["state"] == SUCCEEDED
     for proposal in reorg.pending():
-        reorg.reject(proposal["id"])  # the Owner says no to all three
-    # Rejected sources stay out; the two never sent fill the run.
+        reorg.reject(proposal["id"])
     assert reorg.preview()["source_ids"] == [sid for sid in reorg.preview()["source_ids"] if sid not in first]
     assert reorg.preview()["count"] == 2
 
@@ -343,14 +332,13 @@ def test_retry_keeps_an_answered_batch_and_does_not_pay_for_it_again(tmp_path):
     jobs, reorg = _library(tmp_path, 10, _router(sim))
     done = _press_organise(jobs, reorg)
     assert done["state"] == SUCCEEDED and len(sim.calls) == 2
-    # As if the run stopped after the second answer was kept but before it was written.
     batches = [done["batches"][0], {**done["batches"][1], "status": "answered"}]
     jobs._save(done, state=FAILED, reason="batches_failed", batches=batches)
     paid = jobs.get_grant(done["grant_id"])["used_calls"]
     retried = jobs.retry(done["id"])
     assert [b["status"] for b in retried["batches"]] == ["done", "answered"]
     again = jobs.process(done["id"])
-    assert again["state"] == SUCCEEDED and len(sim.calls) == 2  # no new call
+    assert again["state"] == SUCCEEDED and len(sim.calls) == 2
     assert jobs.get_grant(done["grant_id"])["used_calls"] == paid and len(reorg.pending()) == 10
 
 
@@ -370,7 +358,7 @@ def test_two_presses_at_the_same_moment_make_one_run(tmp_path):
 
     def slow_append(path, row):
         if path == jobs.jobs_file:
-            time.sleep(0.3)  # the other press arrives while this job is being written
+            time.sleep(0.3)
         return real(path, row)
 
     jobs._append = slow_append
@@ -403,7 +391,7 @@ def test_rejected_sources_stay_out_of_later_runs_until_asked_again(tmp_path):
     assert set(view["excluded_ids"]) == rejected
     sim.calls.clear()
     assert _press_organise(jobs, reorg)["state"] == SUCCEEDED
-    assert _sent(sim) == 5  # the grant and the sent catalogue hold only the five never asked
+    assert _sent(sim) == 5
 
     for proposal in reorg.pending():
         reorg.reject(proposal["id"])
@@ -414,7 +402,6 @@ def test_rejected_sources_stay_out_of_later_runs_until_asked_again(tmp_path):
     assert view["source_ids"] == [back] and back not in view["excluded_ids"]
     sim.calls.clear()
     assert _press_organise(jobs, reorg)["state"] == SUCCEEDED and _sent(sim) == 1
-    # The same suggestion as the one rejected is shown again: the Owner asked again.
     assert [p["source_id"] for p in reorg.pending()] == [back]
 
 
@@ -457,5 +444,5 @@ def test_a_rejected_row_from_before_ask_again_still_loads_and_excludes(tmp_path)
     assert reorg.excluded() == {sid} and sid not in reorg.preview()["source_ids"]
     reorg.ask_again(sid)
     lines = reorg.file.read_text(encoding="utf-8").splitlines()
-    assert json.loads(lines[0]) == old and len(lines) == 2  # append-only: the old row is untouched
+    assert json.loads(lines[0]) == old and len(lines) == 2
     assert sid in reorg.preview()["source_ids"]

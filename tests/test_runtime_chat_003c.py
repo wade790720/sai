@@ -56,7 +56,7 @@ def turn(core, text, recs, monkeypatch, answer=None):
     monkeypatch.setattr(core.router, "generate_request", spy)
     meta = {"attachments": [r.summary() for r in recs]}
     if core.attachments.vision is not None:
-        # RUNTIME-CHAT-003D: a person who approved every route disclosed to them
+        # RUNTIME-CHAT-003D: the test person approved every route disclosed to them.
         meta["vision_consent"] = core.attachments.vision.eligible()
     resp = core.handle(SaiRequest(input=text, metadata=meta))
     monkeypatch.undo()
@@ -68,9 +68,6 @@ def events(core, run_id):
             for e in core.events.get_events_for_run(run_id)]
 
 
-# -- capability contract ---------------------------------------------------------------------
-
-
 def test_8_text_only_routes_never_get_image_bytes(tmp_path: Path) -> None:
     from sai.models.providers.anthropic import AnthropicProvider
     from sai.models.providers.mock import MockProvider
@@ -80,11 +77,9 @@ def test_8_text_only_routes_never_get_image_bytes(tmp_path: Path) -> None:
     assert MockProvider().generate_request(req).error_code == "VISION_UNSUPPORTED"
     assert AnthropicProvider(api_key="x").generate_request(req).error_code == "VISION_UNSUPPORTED"
     core = isolated_core(tmp_path)
-    # a real OpenAI-compatible adapter, but a model not declared vision-capable (qwen-plus was seen
-    # accepting an image and answering "No image provided") -> refused before any network call
     res = core.router.generate_vision(req, provider="fakevis", model="text-only-model")
     assert res.error_code == "VISION_UNSUPPORTED" and core.router.providers["fakevis"].calls == []
-    assert "data=" not in repr(img) and "images=" not in repr(req)  # bytes never in a repr
+    assert "data=" not in repr(img) and "images=" not in repr(req)
 
 
 def test_9_no_capable_or_no_credentials_is_an_honest_failure(tmp_path: Path, monkeypatch) -> None:
@@ -96,10 +91,7 @@ def test_9_no_capable_or_no_credentials_is_an_honest_failure(tmp_path: Path, mon
     [r] = resp.metadata["attachment_reads"]
     assert (r["status"], r["failure_code"]) == ("UNREAD", "VISION_PROVIDER_UNAVAILABLE")
     assert fake.calls == [] and "[NOT READ] shot.png" in prompt
-    assert not [t for t, _ in events(core, resp.run_id) if t.startswith("image.extract")]  # nothing ran
-
-
-# -- sanitation --------------------------------------------------------------------------------
+    assert not [t for t, _ in events(core, resp.run_id) if t.startswith("image.extract")]
 
 
 @pytest.mark.parametrize("fmt,name,mime", [("PNG", "a.png", "image/png"), ("JPEG", "a.jpg", "image/jpeg"),
@@ -110,7 +102,7 @@ def test_1_png_jpeg_webp_read_through_the_declared_route(tmp_path: Path, monkeyp
     rec = up(core.attachments, image(fmt), name)
     receipt = core.attachments.receipt(rec)
     assert receipt["vision_egress"] == {"provider": "fakevis", "model": "see-1",
-                                        "egress_host": "fakevis.vision.example"}  # disclosed BEFORE sending
+                                        "egress_host": "fakevis.vision.example"}
     resp, _ = turn(core, "看圖", [rec], monkeypatch)
     [sent] = fake.calls[0]["images"]
     assert sent.mime == mime and resp.metadata["attachment_reads"][0]["status"] == "READ"
@@ -128,7 +120,7 @@ def test_5_payload_has_no_exif_no_gps_and_keeps_orientation(tmp_path: Path, monk
         assert marker not in sent.data
     with Image.open(io.BytesIO(sent.data)) as out:
         assert not out.getexif() and "exif" not in out.info and "icc_profile" not in out.info
-        assert out.size == (120, 300)  # orientation 6 applied, then forgotten
+        assert out.size == (120, 300)
 
 
 def test_6_payload_is_bounded(tmp_path: Path) -> None:
@@ -152,11 +144,8 @@ def test_2_forged_giant_dimensions_blocked_by_003a(tmp_path: Path) -> None:
 
     core = isolated_core(tmp_path)
     with pytest.raises(AttachmentError) as err:
-        up(core.attachments, image("PNG", size=(7000, 6000)), "huge.png")  # 42 MP > 40 MP
+        up(core.attachments, image("PNG", size=(7000, 6000)), "huge.png")
     assert err.value.code == "attachment_too_large"
-
-
-# -- scope, cache, events ------------------------------------------------------------------------
 
 
 def test_3_16_scope_before_egress_and_cache_reuse_without_fake_events(tmp_path: Path, monkeypatch) -> None:
@@ -166,15 +155,15 @@ def test_3_16_scope_before_egress_and_cache_reuse_without_fake_events(tmp_path: 
     a = up(core.attachments, data, "a.png")
     foreign = up(core.attachments, data, "b.png", ws="another-ws")
     resp, _ = turn(core, "看圖", [foreign], monkeypatch)
-    assert fake.calls == [] and resp.metadata["attachment_reads"][0]["failure_code"] == "attachment_not_found"  # OQ-031
+    assert fake.calls == [] and resp.metadata["attachment_reads"][0]["failure_code"] == "attachment_not_found"
     first, _ = turn(core, "看圖", [a], monkeypatch)
     kinds = [t for t, _ in events(core, first.run_id) if t.startswith("image.extract")]
     assert kinds == ["image.extract.started", "image.extract.completed"] and len(fake.calls) == 1
     started = next(m for t, m in events(core, first.run_id) if t == "image.extract.started")
     assert started["egress_host"] == "fakevis.vision.example" and started["provider"] == "fakevis"
-    b = up(core.attachments, data, "copy.png")  # same bytes, new handle
+    b = up(core.attachments, data, "copy.png")
     second, _ = turn(core, "再看一次", [b], monkeypatch)
-    assert len(fake.calls) == 1  # cache hit: no second provider call
+    assert len(fake.calls) == 1
     assert not [t for t, _ in events(core, second.run_id) if t.startswith("image.extract")]
     assert second.metadata["attachment_reads"][0]["reused"] is True
     core.attachments.remove(a.attachment_id, core.workspace_id)
@@ -189,15 +178,13 @@ def test_10_fallback_only_when_declared_and_every_hop_is_disclosed(tmp_path: Pat
     rec = up(core.attachments, image(), "s.png")
     resp, _ = turn(core, "看圖", [rec], monkeypatch)
     assert resp.metadata["attachment_reads"][0]["failure_code"] == "VISION_PROVIDER_REJECTED"
-    assert len(primary.calls) == 1 and backup.calls == []  # never silently to a second company
-    # the refused route is now cooling down: with fallback allowed, it is skipped (not re-sent)
+    assert len(primary.calls) == 1 and backup.calls == []
     use_vision(core, primary, backup, allow_fallback=True)
     resp, _ = turn(core, "看圖", [rec], monkeypatch)
     r = resp.metadata["attachment_reads"][0]
     assert r["status"] == "READ" and r["vision"]["provider"] == "back" and len(primary.calls) == 1
     assert [(a["provider"], a["sent"], a["outcome"]) for a in r["vision"]["attempts"]] == [
         ("prim", False, "SKIPPED"), ("back", True, "OK")]
-    # a fresh runtime: primary is tried and fails, the declared fallback answers; both hosts disclosed
     p2, b2 = FakeVision("prim", fail="TIMEOUT"), FakeVision("back")
     core2 = isolated_core(tmp_path / "second", vision=p2)
     use_vision(core2, p2, b2, allow_fallback=True)
@@ -208,9 +195,6 @@ def test_10_fallback_only_when_declared_and_every_hop_is_disclosed(tmp_path: Pat
         ("prim", True, "FAILED"), ("back", True, "OK")]
     done = next(m for t, m in events(core2, resp.run_id) if t == "image.extract.completed")
     assert done["egress_hosts"] == ["back.vision.example", "prim.vision.example"]
-
-
-# -- two representations, authority ------------------------------------------------------------
 
 
 def test_11_screenshot_ocr_and_description_are_separate_sources(tmp_path: Path, monkeypatch) -> None:
@@ -260,26 +244,26 @@ def test_13_14_15_21_growth_authority(tmp_path: Path, monkeypatch) -> None:
     rec = up(core.attachments, image(), "receipt.png")
     resp, _ = turn(core, "總額多少", [rec], monkeypatch)
     basis = [b for b in resp.metadata["knowledge_basis"] if b.get("attachment")]
-    assert [b["representation"] for b in basis] == ["ocr", "vision_description"]  # -> M1, M2
+    assert [b["representation"] for b in basis] == ["ocr", "vision_description"]
     ref = f"file:{rec.sha256[:16]}"
     prov, outcome = _growth_for(core, basis, [
         concept("OCR Total", origin="SOURCE_GROUNDED", material="M1", support="訂單總額 3480 元",
-                description="訂單總額 3480 元"),                                          # 13: quote in OCR
+                description="訂單總額 3480 元"),
         concept("Wrong Figure", origin="SOURCE_GROUNDED", material="M1", support="訂單總額 3480 元",
-                description="訂單總額 3980 元"),                                          # 13: figure absent
+                description="訂單總額 3980 元"),
         concept("Self Quote", origin="SOURCE_GROUNDED", material="M2",
-                support="A receipt screenshot showing a total of 3480"),                  # 14: description
+                support="A receipt screenshot showing a total of 3480"),
         concept("By Ref", origin="SOURCE_GROUNDED", material=ref,
-                support="showing a total of 3480"),                                       # 14: only in description
-        concept("My Take", origin="ASSISTANT_INFERENCE"),                                 # 15
+                support="showing a total of 3480"),
+        concept("My Take", origin="ASSISTANT_INFERENCE"),
     ], tmp_path)
     assert prov["OCR Total"]["origin"] == "SOURCE_GROUNDED" and "[image_ocr, MODEL_DERIVED]" in prov["OCR Total"]["support"]
     for name in ("Wrong Figure", "Self Quote", "By Ref", "My Take"):
         assert prov[name]["origin"] == "ASSISTANT_INFERENCE", name
     reasons = [d["reason"] for d in outcome.downgraded]
     assert reasons.count("a model's visual description is an interpretation, not a source") == 1
-    assert "the quote is not in M1" in reasons  # By Ref: named file ref, description filtered out, not in OCR
-    assert all(c["status"] == "CANDIDATE" for c in service_candidates(core, tmp_path))  # 21: nothing confirmed
+    assert "the quote is not in M1" in reasons
+    assert all(c["status"] == "CANDIDATE" for c in service_candidates(core, tmp_path))
 
 
 def service_candidates(core, tmp_path):
@@ -294,7 +278,7 @@ def test_17_mixed_pdf_and_failed_image(tmp_path: Path, monkeypatch) -> None:
                         answer="代號 ZEBRA-42 [S3]，圖片寫著機密 [S4]。")
     reads = {r["display_name"]: (r["status"], r["failure_code"]) for r in resp.metadata["attachment_reads"]}
     assert reads == {"plan.pdf": ("READ", None), "shot.png": ("UNREAD", "VISION_TIMEOUT")}
-    assert [c["title"] for c in resp.metadata["citations"]] == ["plan.pdf · 第 3 頁"]  # no image citation
+    assert [c["title"] for c in resp.metadata["citations"]] == ["plan.pdf · 第 3 頁"]
     assert "[NOT READ] shot.png" in prompt
 
 
@@ -306,10 +290,10 @@ def test_19_20_no_bytes_exif_or_paths_outward_and_text_chat_unchanged(tmp_path: 
                           "receipt": core.attachments.receipt(rec)}, ensure_ascii=False, default=str)
     for leak in ("SecretCam", "base64", "/9j/", "iVBOR", str(tmp_path), str(tmp_path).replace("\\", "\\\\")):
         assert leak not in outward, leak
-    fresh = isolated_core(tmp_path / "fresh")  # the mock echoes prompts into history; use a clean thread
+    fresh = isolated_core(tmp_path / "fresh")
     plain, prompt = turn(fresh, "hello", [], monkeypatch)
     assert plain.metadata["attachment_reads"] == [] and "ATTACHED FILES" not in prompt
-    core.attachments.vision = None  # a setup without vision: images stay unread, as in 003B
+    core.attachments.vision = None
     resp, prompt = turn(core, "看圖", [rec], monkeypatch)
     assert resp.metadata["attachment_reads"][0]["status"] == "IMAGE" and "[IMAGE] gps.jpg" in prompt
 
@@ -320,8 +304,6 @@ def test_isolation_guard_rejects_the_real_workspace(tmp_path: Path) -> None:
     from tests.isolation import IsolationError, assert_isolated
     from tests.sandbox import REPO
 
-    # A core whose Knowledge store would write into the real workspace (built
-    # as a plain object: constructing the real store is itself refused now).
     fake = SimpleNamespace(knowledge=SimpleNamespace(root=REPO / "data" / "knowledge" / "workspace", persist=True))
     with pytest.raises(IsolationError):
         assert_isolated(fake, tmp_path)

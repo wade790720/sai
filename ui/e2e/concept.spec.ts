@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { skipFirstRun } from './firstRun'
 
-// The concept actions on the star-map concept page, against the isolated runtime and its 1-month test data
-// (playwright.config.ts). This spec changes data: it adds one concept to a second 區域.
-
 type Graph = { domains: { id: string; label: string; display_name?: string | null; lifecycle: string }[]; placements: { knowledge_ref: string; domain_ref: string; lifecycle: string }[] }
 type Universe = { candidates: { id: string; kind: string; status: string; title: string; display_title?: string }[] }
 
@@ -13,7 +10,6 @@ async function read<T>(page: Page, path: string): Promise<T> {
   return (await res.json()) as T
 }
 
-/** A concept placed in one 區域 of at most a few concepts, so the map draws it, and a 區域 it is not in. */
 async function pickConcept(page: Page) {
   const graph = (await read<{ graph: Graph }>(page, '/v1/world/graph')).graph
   const universe = await read<Universe>(page, '/v1/universe')
@@ -45,7 +41,6 @@ test('在星圖把一個概念加入另一個區域，重新整理後還在', as
   await page.getByRole('option', { name: pick.to, exact: true }).click()
   await expect(page.getByTestId('v84-concept-done')).toHaveText(`已加入「${pick.to}」。`, { timeout: 30_000 })
   await expect(regions).toContainText(pick.to)
-  // The runtime holds it, and a reload shows it.
   const graph = (await read<{ graph: Graph }>(page, '/v1/world/graph')).graph
   expect(graph.placements.some((p) => p.knowledge_ref === pick.id && p.domain_ref === pick.toId && p.lifecycle !== 'REJECTED')).toBe(true)
   await page.reload()

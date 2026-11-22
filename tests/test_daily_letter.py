@@ -226,7 +226,6 @@ def test_a_rejected_name_is_gone_with_its_proposal_but_an_accepted_one_stays():
     assert letter["total"] == 3 and "被拒的名字" not in LetterStore().path.read_text("utf-8")
 
 
-# -- numbers from other stores -------------------------------------------------------------------------------
 
 FAR = "2999-01-01T00:00:00+00:00"
 PAST = "2000-01-01T00:00:00+00:00"
@@ -267,7 +266,7 @@ def test_a_pair_that_counters_each_other_is_one_when_a_quote_also_supports_a_thi
 def test_a_decided_contradiction_is_not_counted(tmp_path):
     library, store, x, y = _contradiction(tmp_path)
     store.act(x.id, "reject", x.version)
-    assert letter_mod._contradictions(library, "", FAR) == 1  # the other side still waits for the Owner
+    assert letter_mod._contradictions(library, "", FAR) == 1
     store.act(y.id, "reject", y.version)
     assert letter_mod._contradictions(library, "", FAR) == 0
 
@@ -291,7 +290,7 @@ def test_counts_reach_the_letter_but_claim_text_never_reaches_the_prompt_or_stor
 
 def test_contradiction_only_day_shows_the_number_with_no_model_call_and_nothing_stored(tmp_path):
     library, _store, _x, _y = _contradiction(tmp_path)
-    ChangeLogStore().path.unlink()  # building the library logged its imports
+    ChangeLogStore().path.unlink()
     writer = Writer("{}")
     letter = _letter(writer, tally=store_tally(_core(library)))
     assert (letter["status"], letter["contradictions"]) == ("empty", 1) and writer.calls == []
@@ -338,7 +337,7 @@ def test_a_job_with_a_time_past_the_last_utc_moment_is_skipped_and_the_others_st
 def test_a_library_job_that_did_not_succeed_is_not_counted(tmp_path, router_kw, state):
     chat = CognitionJobStore(persist=False)
     jobs, job = _library_job(tmp_path, **router_kw)
-    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 0  # still pending
+    assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 0
     assert jobs.process(job["id"])["state"] == state
     assert letter_mod._background_jobs(chat, jobs, WS, "", FAR) == 0
 
@@ -355,7 +354,6 @@ def test_a_store_that_cannot_be_read_shows_no_number_and_the_letter_is_still_wri
     assert letter["status"] == "written" and letter["contradictions"] is None and letter["background_jobs"] is None
 
 
-# -- answering a question ------------------------------------------------------------------------------------
 
 
 def _written():
@@ -392,7 +390,7 @@ def test_the_owner_reviews_the_question_with_the_answer_and_the_title_stays_the_
     item = store.get(_reply(store, letter)["questions"][0]["context_id"])
     question = letter["questions"][0]["text"]
     assert item.content == f"問：{question}／答：放在跑步主題"
-    assert item.title == question  # titles of candidates are sent to a model, so the answer stays out of them
+    assert item.title == question
 
 
 def test_a_confirmed_answer_reaches_the_model_as_the_owners_words_not_as_an_inference():

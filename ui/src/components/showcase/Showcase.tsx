@@ -48,7 +48,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Shows notices through the shared provider, the same path every screen uses. */
 function ToastTrigger({ label, message, tone }: { label: string; message: string; tone?: 'error' }) {
   const toast = useToast()
   return <Button onClick={() => toast(message, tone)}>{label}</Button>
@@ -78,7 +77,6 @@ export function Showcase() {
     { value: 'c', label: t('regionC') },
     { value: 'd', label: t('regionD'), disabled: true },
   ]
-  // A long list: group headings with a count, a tag after each label, and the search field (more than 8 rows).
   const manyRegions = Array.from({ length: 12 }, (_, i) => ({
     value: `r-${i + 1}`,
     label: `${t('region')} ${i + 1}`,
@@ -95,7 +93,6 @@ export function Showcase() {
     { key: 'rename', label: t('rename'), onSelect: () => setPicked('rename') },
     { key: 'delete', label: t('delete'), onSelect: () => setPicked('delete'), danger: true },
   ]
-  // Rows with an icon, and one on/off row (menuitemcheckbox) that shows a mark while on.
   const toolItems = [
     { key: 'search', label: t('search'), icon: <Search size={15} aria-hidden="true" />, onSelect: () => setPicked('search') },
     { key: 'pin', label: t('pin'), icon: <Pin size={15} aria-hidden="true" />, checked: pinnedTool, onSelect: () => setPinnedTool(!pinnedTool) },

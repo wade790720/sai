@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The star map's timeline replays stored daily snapshots only. Fewer than two snapshots means no slider.
- */
+/** @vitest-environment happy-dom */
 import { zhText } from './zhText.testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReplicaAdapter, ReplicaHandle } from './engine'

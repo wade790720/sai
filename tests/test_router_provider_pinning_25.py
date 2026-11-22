@@ -57,7 +57,7 @@ def test_unconfigured_pinned_provider_calls_no_other_provider(monkeypatch):
 
     router, called = _router()
     provider = OpenAIProvider()
-    assert not provider.configured()  # suite sandbox removed every credential
+    assert not provider.configured()
     monkeypatch.setattr(provider, "generate_request", router.providers[PINNED].generate_request)
     monkeypatch.setattr(provider, "generate", router.providers[PINNED].generate)
     router.providers[PINNED] = provider
@@ -121,7 +121,7 @@ def test_provider_exception_never_escapes_pin():
 @pytest.mark.parametrize("skip", ["disabled", "unavailable", "failure"])
 def test_explicit_fallback_still_calls_another_provider(skip):
     router, called = _router()
-    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     if skip == "disabled":
         router.settings.update(PINNED, enabled=False)
     elif skip == "unavailable":

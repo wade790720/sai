@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""BFS model of LibraryJobs send-once / ambiguous recover (LIBRARY-JOBS-001).
-
-Callers: verify-library-jobs-send-once/SKILL.md (agents run this CLI).
-Does not import sai product modules, models process/recover/retry decisions.
-No data files. User instruction: "1. 要 2.要"
-"""
+"""BFS model of LibraryJobs send-once / ambiguous recover (LIBRARY-JOBS-001)."""
 
 from __future__ import annotations
 
@@ -40,7 +35,6 @@ def invariant(s: State) -> bool:
 
 
 def transition_ok(prev: State, nxt: State) -> bool:
-    """Send-once: send_count may rise only when the prior call status was not_sent."""
     if nxt.sends > prev.sends and prev.call != NOT_SENT:
         return False
     return True

@@ -18,8 +18,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")  # group 1: the number of a numbered item
-CODE_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")  # a backtick in the rest of the line makes an inline span
+LIST_ITEM = re.compile(r"^\s*(?:[-*+•]|(\d{1,3})[.)、])\s+\S")
+CODE_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})")  # CommonMark: a backtick fence's info string holds no backtick
 TABLE_LINE = re.compile(r"^\s*\|")
 TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
@@ -45,7 +45,7 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
     body_chars leaves out heading-only segments (their text is the heading itself)."""
     headings = lists = items = tables = rows = chars = body = 0
     last_heading: Any = None
-    open_list: str | None = None  # first item of the list that ended the last segment, while it may go on
+    open_list: str | None = None
     for seg in segments:
         text = str(_field(seg, "text") or "")
         heading = _field(seg, "heading")
@@ -61,7 +61,7 @@ def structure_counts(segments: list[Any]) -> dict[str, Any]:
         if not filled:
             continue
         spans = run_spans(text)
-        goes_on = False  # the segment's first list continues open_list
+        goes_on = False
         for kind, first, end in spans:
             if kind == "table":
                 tables += 1
@@ -81,8 +81,6 @@ def _indent(line: str) -> int:
 
 
 def _starts_list(first: str, line: str) -> bool:
-    """True when item `line` starts a new list after the list whose first item is `first`: a numbered item after a
-    bulleted one (or the reverse) at the first item's indentation or less. A deeper item is nested and stays."""
     a, b = LIST_ITEM.match(first), LIST_ITEM.match(line)
     return _indent(line) <= _indent(first) and bool(a and a.group(1)) != bool(b and b.group(1))
 
@@ -103,7 +101,7 @@ def run_spans(text: str) -> list[tuple[str, int, int]]:
     out: list[tuple[str, int, int]] = []
     table: list[int] = []
     items: list[int] = []
-    fence: tuple[str, int] | None = None  # (full opening marker, first line) of the open code block
+    fence: tuple[str, int] | None = None
 
     def close_items() -> None:
         if items:
@@ -173,8 +171,7 @@ def has_clear_structure(segments: list[Any]) -> bool:
 def outline(segments: list[Any]) -> list[dict[str, Any]]:
     """The source's own headings in order, each pointing at the first segment under it. No model.
 
-    The text is the stored heading, copied as is, so there is nothing to check against a quote.
-    """
+    The text is the stored heading, copied as is, so there is nothing to check against a quote."""
     out: list[dict[str, Any]] = []
     last: Any = None
     for seg in segments:

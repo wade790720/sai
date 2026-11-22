@@ -17,15 +17,7 @@ import {
 } from '../../lib/runtimeApi'
 import { ClaimEvidence, sourceAnchor } from './ResearchEvidence'
 
-/**
- * LIVING-004B, the minimal Research UI.
- *
- * - The + menu of the composer arms Research for the NEXT send only (I3). Arming sends nothing;
- *   the page turns it off again when that send finishes.
- * - While a send is pending, the banner shows its research run's real state
- *   (persisted by the runtime at each stage) and offers a cooperative cancel.
- * - The card under an answer and the history panel are read-only.
- */
+/* LIVING-004B: Research is armed for the next send only (I3), and arming sends nothing. */
 
 export type ResearchUi = {
   armed: boolean
@@ -67,11 +59,7 @@ export function ResearchChip({ disabled, onOff }: { disabled: boolean; onOff: ()
   )
 }
 
-/**
- * LIVING-004C: starting research is not permission to search the web. When
- * search is available, the person picks for THIS run; "web" shows exactly what
- * the grant covers before anything is sent.
- */
+/* LIVING-004C: starting research is not permission to search the web, so the person picks per run. */
 function SearchChoice() {
   const research = useResearch()
   const { t } = useTranslation('home')
@@ -109,7 +97,6 @@ export function ResearchLive() {
   const { t } = useTranslation('home')
   const key = research?.activeKey ?? null
   const [run, setRun] = useState<ResearchSummary | null>(null)
-  // Keyed by client_turn_id, so a new send never shows the previous run's state.
   const [cancelledKey, setCancelledKey] = useState<string | null>(null)
   const cancelling = key !== null && cancelledKey === key
 
@@ -121,7 +108,6 @@ export function ResearchLive() {
         const runs = await runtimeResearchList(5)
         if (alive) setRun(runs.find((r) => r.client_turn_id === key) ?? null)
       } catch {
-        // unreachable for a moment: keep what is on screen
       }
     }
     void poll()
@@ -154,7 +140,6 @@ export function ResearchLive() {
   )
 }
 
-/** A source that failed, or a recalled one whose claim nobody checked, needs a look; the rest are neutral. */
 const NEEDS_LOOK = new Set(['FAILED', 'UNSUPPORTED', 'UNVERIFIED_LEGACY'])
 
 function SourceList({ run }: { run: ResearchSummary }) {
@@ -191,7 +176,6 @@ function SourceList({ run }: { run: ResearchSummary }) {
   )
 }
 
-/** Every query that actually left Sai, after the run, plus why search did not run. */
 function SearchAudit({ run }: { run: ResearchSummary }) {
   const { t } = useTranslation('home')
   const s = run.search
@@ -232,7 +216,6 @@ function Limits({ run }: { run: ResearchSummary }) {
   )
 }
 
-/** Under a research answer: what ran, what was read, what could not be, and why it stopped. */
 export function ResearchCard({ run }: { run: ResearchSummary }) {
   const { t } = useTranslation('home')
   return (
@@ -307,7 +290,6 @@ export function ResearchHistory({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** The detail endpoint returns the raw record; shape its search part like the summary. */
 function summarizeSearch(run: ResearchSummary): ResearchSummary['search'] {
   const raw = (run as unknown as { search?: Record<string, unknown> }).search
   if (!raw || 'queries' in raw) return run.search

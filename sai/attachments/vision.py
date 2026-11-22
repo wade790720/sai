@@ -43,7 +43,6 @@ PROMPT = (
     "do not compute, estimate or infer values that are not printed."
 )
 
-#: Provider outcomes -> stable reason codes on the receipt.
 _REJECTED = {"QUOTA_EXHAUSTED", "BILLING_REQUIRED", "AUTH_FAILED", "INVALID_MODEL", "INVALID_REQUEST"}
 
 
@@ -61,11 +60,11 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
         with Image.open(blob) as im:
             src_w, src_h = im.size
             scale = min(1.0, max_side / max(src_w, src_h), math.sqrt(max_pixels / (src_w * src_h)))
-            if im.format == "JPEG":  # decode a 40 MP JPEG at reduced size (orientation-independent)
+            if im.format == "JPEG":  # draft() is JPEG-only in Pillow: it decodes at a reduced DCT scale
                 im.draft("RGB", (max(1, int(src_w * scale)), max(1, int(src_h * scale))))
             im.load()
-            im = ImageOps.exif_transpose(im)  # keep what the person saw, then forget the EXIF
-            w, h = im.size  # AFTER rotation: sizing the pre-rotation shape would stretch it
+            im = ImageOps.exif_transpose(im)
+            w, h = im.size
             scale = min(1.0, max_side / max(w, h), math.sqrt(max_pixels / (w * h)))
             target = (max(1, int(w * scale)), max(1, int(h * scale)))
             if im.mode in ("RGBA", "LA", "P"):
@@ -83,7 +82,7 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
     quality = 88
     while True:
         buf = io.BytesIO()
-        # A fresh image object: no exif=, no icc_profile=, nothing but pixels.
+        # Image.frombytes starts with an empty info dict, so save() copies no EXIF or ICC data.
         clean = Image.frombytes("RGB", im.size, im.tobytes())
         if fmt == "PNG":
             clean.save(buf, "PNG", optimize=True)
@@ -98,7 +97,7 @@ def sanitize(blob: Path, kind: str, cfg: dict[str, Any]) -> tuple[ImageInput, di
             quality -= 8
         else:
             im = im.resize((max(1, int(im.width * 0.8)), max(1, int(im.height * 0.8))), Image.LANCZOS)
-    with Image.open(io.BytesIO(data)) as check:  # prove it, don't assume it
+    with Image.open(io.BytesIO(data)) as check:
         if check.getexif() or set(check.info) & {"exif", "icc_profile", "xmp", "comment"}:
             raise RuntimeError("image metadata survived re-encoding")
     meta = {"mime": mime, "width": im.width, "height": im.height, "bytes": len(data),
@@ -197,7 +196,7 @@ class VisionExtractor:
                 code = res.error_code or ""
                 snap.failure_code = ("VISION_TIMEOUT" if code == "TIMEOUT" else
                                      "VISION_PROVIDER_REJECTED" if code in _REJECTED else "VISION_PROVIDER_ERROR")
-                continue  # the next DECLARED route, if the config allows one; every hop is on the receipt
+                continue
             fields = parse(res.text)
             snap.version = version_for_route(r)
             snap.method = f"vision:{r['provider']}/{r['model']}"

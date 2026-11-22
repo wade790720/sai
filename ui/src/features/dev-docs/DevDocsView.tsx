@@ -23,7 +23,6 @@ import './dev-docs.css'
 const bundle = docsBundle as DocsBundle
 const sourceActions = (source: SourceRef) => <SourceActions source={source} />
 
-/** The file each view reads, for its page-level "open in editor". */
 const PAGE_SOURCE: Record<string, string> = {
   '': 'docs/handbook/index.yaml',
   spec: 'docs/source/SPEC.yaml',
@@ -36,10 +35,8 @@ const PAGE_SOURCE: Record<string, string> = {
 }
 
 /**
- * DEV-DOCS-PORTAL-001: the nine docs views inside the V4 shell, read-only.
- * Mounted only from a dev build (`import.meta.env.DEV`) and never in the sandbox.
- * The views are the old /docs ones, unchanged; their links are mapped to
- * /?view=docs&doc=… and their routes match a virtual /docs/… location.
+ * DEV-DOCS-PORTAL-001: the docs views inside the V4 shell, read-only. Mount it only from a dev build
+ * (`import.meta.env.DEV`), never in the sandbox.
  */
 export function DevDocsView() {
   const location = useLocation()
@@ -68,7 +65,6 @@ export function DevDocsView() {
 }
 
 const VIEWS = ['spec', 'decisions', 'state', 'development', 'learning', 'packages'] as const
-// The architecture entry is the roadmap map; the architecture diagrams live in the handbook (reference/architecture/architecture.md).
 const VIEW_LABEL: Partial<Record<(typeof VIEWS)[number], string>> = { development: 'docs:reading.views.development' }
 
 function DevDocsLayout() {

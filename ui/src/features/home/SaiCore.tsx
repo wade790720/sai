@@ -22,7 +22,6 @@ function usePrefersReducedMotion(): boolean {
   return reduced
 }
 
-/** Pause the render loop entirely while the tab is hidden, no invisible GPU work. */
 function useDocumentVisible(): boolean {
   const [visible, setVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden))
   useEffect(() => {
@@ -33,7 +32,6 @@ function useDocumentVisible(): boolean {
   return visible
 }
 
-/** Two tilted rings with a few travelling points, the "thinking" field. */
 const RINGS = [
   { tilt: [Math.PI / 2.15, 0, 0.42] as const, radius: 1.52, points: [0, 2.3] },
   { tilt: [Math.PI / 1.72, 0.5, -0.3] as const, radius: 1.78, points: [1.1] },
@@ -115,8 +113,6 @@ function CoreScene({ state, reducedMotion, attentive }: { state: SaiCoreState; r
     return attentive ? { ...params, specular: params.specular + 0.07, innerLight: params.innerLight + 0.025 } : params
   }, [state, attentive])
   useEffect(() => { invalidate() }, [target, reducedMotion, invalidate])
-  // Displayed params ease toward the target on every state change, SaiCore
-  // never cuts hard between states (Task 04: state -> parameters, smoothly).
   const current = useRef<SaiCoreParams>({ ...target })
   const coreMat = useRef<THREE.ShaderMaterial>(null)
   const halo = useRef<THREE.ShaderMaterial>(null)
@@ -167,7 +163,6 @@ function CoreScene({ state, reducedMotion, attentive }: { state: SaiCoreState; r
       halo.current.uniforms.uEdgeColor.value = lightColor.current
     }
     if (breathe.current) {
-      // ~6s ambient rhythm at idle, quicker when active.
       const s = 1 + Math.sin(elapsed.current * (0.9 + p.energy * 1.6)) * (0.008 + p.energy * 0.012)
       breathe.current.scale.setScalar(s)
     }
@@ -179,8 +174,6 @@ function CoreScene({ state, reducedMotion, attentive }: { state: SaiCoreState; r
 
   return (
     <>
-      {/* Halo must stay inside the camera frustum (~4.3 units tall here) or
-          its still-visible edge gets hard-clipped at the canvas border. */}
       <mesh position={[0, 0, -0.45]} renderOrder={-1}>
         <planeGeometry args={[4.2, 4.2]} />
         <haloMaterial
@@ -218,8 +211,7 @@ export function SaiCore({ state, className, attentive = false, enabled = true }:
       dpr={dpr}
       frameloop={!visible || !enabled ? 'never' : reducedMotion || state === 'idle' ? 'demand' : 'always'}
       camera={{ fov: 38, near: 0.1, far: 50, position: [0, 0, 5.8] }}
-      // Colours here are hand-authored for a self-luminous object; ACES would
-      // desaturate and crush exactly the glow this depends on.
+      // @react-three/fiber defaults to ACES tone mapping, which would desaturate these hand-authored glow colours.
       gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
       aria-hidden
     >

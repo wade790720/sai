@@ -1,7 +1,3 @@
-/**
- * Secure Mermaid renderer for Living Docs handbook.
- * One broken diagram must not take down the page.
- */
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -18,7 +14,6 @@ function loadMermaid(): Promise<MermaidApi> {
       const mermaid = mod.default as MermaidApi
       const styles = getComputedStyle(document.querySelector('.sai-product-surface') || document.documentElement)
       const token = (name: string) => styles.getPropertyValue(name).trim()
-      // Initialize once. Avoid re-init thrash across diagrams / route changes
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
@@ -28,7 +23,6 @@ function loadMermaid(): Promise<MermaidApi> {
           curve: 'basis',
         },
         themeVariables: {
-          // Quiet docs look, align with Sai docs dark surface, not neon chrome
           primaryColor: token('--sai-bg'),
           primaryTextColor: token('--sai-text'),
           primaryBorderColor: token('--sai-muted'),
@@ -64,7 +58,7 @@ export function MermaidDiagram({ source }: { source: string }) {
     void (async () => {
       try {
         const mermaid = await loadMermaid()
-        // Unique render id per mount (mermaid mutates DOM by id)
+        // mermaid.render removes any element that already has this id, so each mount needs its own.
         const renderId = `sai-mmd-${reactId}-${Math.random().toString(36).slice(2, 9)}`
         const result = await mermaid.render(renderId, source)
         if (!cancelled) {
@@ -83,7 +77,6 @@ export function MermaidDiagram({ source }: { source: string }) {
     }
   }, [source, reactId])
 
-  // Keep a wide diagram at its drawn size and let it scroll sideways; shrinking it to the column made the text unreadable.
   const natural = svg ? Number(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+)/.exec(svg)?.[1] ?? 0) : 0
   return (
     <figure className="handbook-mermaid">
@@ -91,7 +84,7 @@ export function MermaidDiagram({ source }: { source: string }) {
         <div className="handbook-mermaid__svg">
           <div
             style={natural > 0 ? { minWidth: `${Math.min(Math.ceil(natural), 2400)}px` } : undefined}
-            // SVG comes from Mermaid with securityLevel: 'strict'
+            // With securityLevel 'strict', mermaid.render runs its SVG through DOMPurify.
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         </div>

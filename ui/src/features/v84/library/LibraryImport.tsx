@@ -33,13 +33,11 @@ export function useLibraryImport(imp: CollectionImport): LibraryImport {
   const { t } = useTranslation('saiShell')
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  // A drop that did not start a batch: one runs already, or the browser could not read the drop.
   const [dropNote, setDropNote] = useState<'busy' | 'dropUnreadable' | null>(null)
   const busy = imp.phase === 'uploading' || imp.phase === 'inventory'
   const finished = imp.phase === 'ready' || imp.phase === 'failed'
 
   const rows = finished ? importOutcomes(imp.collection?.items ?? [], imp.failedUploads) : []
-  // Every upload failed: the inventory has nothing to read, and the rows already say why.
   const batchError = imp.error && !(imp.error === 'collection_empty' && imp.failedUploads.length) ? imp.error : null
   const count = (o: string) => rows.filter((r) => r.outcome === o).length
   const added = count('added')
@@ -76,7 +74,6 @@ export function useLibraryImport(imp: CollectionImport): LibraryImport {
             {rows.map((r) => (
               <li key={r.path + r.outcome} data-outcome={r.outcome} className={OK.has(r.outcome) ? '' : 'lerr'}>
                 <b>{r.path}</b> {t(`library.import.outcome.${r.outcome}`, { code: r.code })}
-                {/* The source page has 刪除, for cleaning up an original imported by mistake. */}
                 {r.sourceId && <> <Link data-go={`src:${routeKey(r.sourceId)}`}>{t('library.import.open')}</Link></>}
               </li>
             ))}

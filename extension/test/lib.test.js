@@ -1,4 +1,4 @@
-import './chrome-i18n-stub.js'; // messages come from _locales/zh_TW, as in a zh-TW Chrome
+import './chrome-i18n-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTextQuoteSelector, pageUrl } from '../lib/selector.js';
@@ -95,7 +95,6 @@ test('fmtTime', () => {
 test('runtime address: loopback http with explicit port only', () => {
   assert.deepEqual(parseRuntimeAddress('http://127.0.0.1:8787'), { ok: true, origin: DEFAULT_RUNTIME });
   assert.deepEqual(parseRuntimeAddress(' http://localhost:9911/ '), { ok: true, origin: 'http://localhost:9911' });
-  // A hosted Sai: https only, any host, port optional, still no path or credentials.
   assert.deepEqual(parseRuntimeAddress('https://sai.example.com/'), { ok: true, origin: 'https://sai.example.com' });
   assert.deepEqual(parseRuntimeAddress('https://127.0.0.1:8787'), { ok: true, origin: 'https://127.0.0.1:8787' });
   for (const bad of ['https://sai.example.com/app', 'https://u:p@sai.example.com', 'https://sai.example.com/?x=1',
@@ -123,7 +122,6 @@ test('callRuntime: sends token header and JSON, returns data', async () => {
 
 test('callRuntime: error mapping', async () => {
   const run = (impl, extra = {}) => callRuntime({ runtime: 'http://127.0.0.1:9', path: '/x', fetchImpl: fakeFetch(impl), ...extra });
-  // Only Sai's own token refusals mean "pair again"; another 401/403 keeps the token.
   assert.equal((await run(() => jsonRes(401, { error: 'capture_unauthorized' }))).code, 'repair');
   assert.equal((await run(() => jsonRes(403, { error: 'forbidden_origin' }))).code, 'repair');
   assert.equal((await run(() => jsonRes(401, {}))).code, 'refused');
@@ -158,7 +156,6 @@ test('highlightProblem', () => {
   assert.ok(highlightProblem({ quote: 'q', note: 'n'.repeat(2001), intent: 'INSIGHT', anchor: video }));
 });
 
-// A fake runtime: /v1/capture/hello answers with HMAC(sha256(pairedToken), challenge); other paths call `onCall`.
 function fakeRuntime({ pairedToken, onCall = () => jsonRes(200, { ok: true }) }) {
   const calls = [];
   const impl = (url, init) => {
@@ -216,7 +213,6 @@ test('verifyRuntime: Chrome background hello without Origin', async () => {
 });
 
 test('callVerified: a squatter never receives the token and never causes a repair', async () => {
-  // replays a proof it recorded earlier, then refuses like Sai would
   const squatter = fakeRuntime({ pairedToken: 'OTHER', onCall: () => jsonRes(401, { error: 'capture_unauthorized' }) });
   const r = await callVerified({ verified: new Set(), runtime: RT, token: 'T', path: '/v1/capture/highlight', method: 'POST', body: {}, fetchImpl: squatter.fetchImpl });
   assert.equal(r.code, 'unverified');
@@ -239,7 +235,6 @@ test('callVerified: the paired runtime gets the token once proven; proof is cach
 
 test('callVerified: repair only when the runtime still proves the pairing after the refusal', async () => {
   let swapped = false;
-  // proves, then a squatter takes the port: the refusal must not become a repair
   const impl = fakeRuntime({ pairedToken: 'T', onCall: () => { swapped = true; return jsonRes(401, { error: 'capture_unauthorized' }); } });
   const mixed = fakeFetch((url, init) => (swapped && new URL(url).pathname === '/v1/capture/hello' ? jsonRes(401, { error: 'not_paired' }) : impl.fetchImpl(url, init)));
   const verified = new Set();

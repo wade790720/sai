@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The peek card is 320 px wide in CSS. Placement must use that real width, so a pin at the right
- * edge of a 1440 px window leaves the whole card, including its open button, on screen.
  */
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'

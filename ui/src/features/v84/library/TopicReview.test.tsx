@@ -1,8 +1,5 @@
 /**
  * @vitest-environment happy-dom
- *
- * The topic page's versions and claims on stubbed runtime answers. No model is called: the semantic check is a
- * stubbed POST that only an Owner click after the consent sends.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -42,13 +39,9 @@ interface StubOpts {
   act?: (url: string) => ReturnType<typeof json>
   preview?: SupportCheckPreview
   versions?: unknown[]
-  /** The kept last check per kind, as GET .../{kind}-check returns it. */
   last?: Partial<Record<'support' | 'contradiction', ClaimCheckRecord>>
-  /** A job already running when the page opens. */
   running?: ClaimCheckJob
-  /** What GET .../jobs/{id} answers. */
   status?: ClaimCheckJob
-  /** GET .../jobs/{id} answers this HTTP status instead, e.g. 404 after a runtime restart. */
   statusCode?: number
 }
 
@@ -64,9 +57,9 @@ function stub(calls: Call[], opts: StubOpts = {}) {
     if (check && url.includes('/jobs')) return json({ ok: true, job: job() }, 202)
     if (check && method === 'GET') {
       const kind = check[1] as 'support' | 'contradiction'
-      const ran = calls.some((c) => c.url.includes(`${kind}-check/jobs/`))  // after a run the server keeps its result
+      const ran = calls.some((c) => c.url.includes(`${kind}-check/jobs/`))
       const last = opts.last?.[kind] ?? (ran ? record({ kind: kind === 'support' ? 'support' : 'contradictions' }) : null)
-      return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' && !ran ? opts.running ?? null : null })  // a polled job has ended or was forgotten
+      return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' && !ran ? opts.running ?? null : null })
     }
     if (url.includes('/v1/claims?')) return json({ claims: opts.claims ?? [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
     if (url.includes('/v1/claims/') && opts.act) return opts.act(url)
@@ -99,12 +92,10 @@ const click = async (el: Element | null | undefined) => {
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
 const title = (id: string) => (id === 'a' ? 'SPEC.yaml' : id)
-/** Opens a claim card's action menu and returns the labels in it. The shared menu's list is drawn outside the card. */
 const openMenu = async (card: Element | null | undefined) => {
   await click(card?.querySelector('[data-testid="v85-claim-menu"]'))
   return [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)
 }
-/** Waits past one status poll of a running check job. */
 const poll = () => act(async () => { await new Promise((r) => setTimeout(r, 1100)) })
 
 describe('summary versions', () => {

@@ -1,9 +1,4 @@
-"""Persistent Runtime History: startup restoration (MVP-001).
-
-Rebuilds RuntimeEvent objects from data/events/runtime/*.jsonl written by
-RuntimeEventStore._append_jsonl (RUNTIME-003). Deterministic, safe against
-malformed individual lines, preserves canonical per-run sequence order.
-"""
+"""Persistent Runtime History: startup restoration (MVP-001)."""
 
 from __future__ import annotations
 
@@ -36,17 +31,14 @@ def _row_to_event(row: dict[str, Any]) -> RuntimeEvent | None:
             entity_ref=entity_ref,
             safe_metadata=dict(row.get("safe_metadata") or {}),
         )
-    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
 def load_runtime_history(persist_dir: Path) -> tuple[list[RuntimeEvent], dict[str, int]]:
-    """Load all persisted RuntimeEvents from a directory of dated JSONL files.
+    """Load persisted RuntimeEvents from the dated JSONL files in `persist_dir`.
 
-    Returns (events_in_chronological_order, stats). Events are sorted by
-    (run_id-local) sequence within their run via the caller grouping by
-    run_id. File/line order already matches append order, so this is a
-    straightforward, deterministic replay.
+    Returns (events in append order, stats).
     """
     rows, dir_stats = read_jsonl_dir_safe(persist_dir)
     events: list[RuntimeEvent] = []
@@ -59,10 +51,7 @@ def load_runtime_history(persist_dir: Path) -> tuple[list[RuntimeEvent], dict[st
             parse_skipped += 1
             continue
         if ev.event_id in seen_event_ids:
-            # Idempotent reload (FOUNDATION-CORR-001 §13): the same event_id
-            # appearing twice on disk (retry, duplicate flush, etc.) must
-            # collapse to one logical event. First occurrence wins, history
-            # on disk is never rewritten.
+            # FOUNDATION-CORR-001 §13: a retry or a duplicate flush can write one event_id twice. The first copy wins.
             duplicate_events += 1
             continue
         seen_event_ids.add(ev.event_id)

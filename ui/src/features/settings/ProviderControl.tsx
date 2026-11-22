@@ -79,7 +79,6 @@ export function ProviderControl({
     void load()
   }, [load, refreshToken])
 
-  // While a background check runs and an editor is open, refresh every few seconds so 檢查中 turns into a result.
   const sweeping = !!view?.check_all?.running && drawer?.kind === 'engine'
   useEffect(() => {
     if (!sweeping) return
@@ -158,9 +157,7 @@ function EngineDrawer({
   onView,
 }: {
   card: ProviderCard
-  /** The whole chain, in order: 上移 / 下移 and 可以當備援 save it. */
   providers: ProviderCard[]
-  /** Models of this provider still waiting in the background check. */
   checking: string[]
   keySlot?: ReactNode
   onClose: () => void
@@ -207,7 +204,6 @@ function EngineDrawer({
   const shownHealth = known?.health ?? (viewingCurrent ? card.health : 'UNKNOWN')
   const { text: status, tone } = providerStatus(card, shownHealth, known)
 
-  /** Run one change; the chain and switch report through the same message lines. */
   async function run(kind: 'save' | 'test' | 'chain', change: () => Promise<ControlCenter & { check?: RouteCheck | null }>, saved: string | null) {
     setBusy(kind)
     setErr(null)

@@ -1,10 +1,3 @@
-/**
- * Concept-to-concept links (連結) for the star map. Pure: reads the knowledge index, calls nothing.
- *
- * A link is an existing RELATION candidate whose two ends are concepts on the map. Nothing here makes a link.
- * Growth writes relations as HYPOTHESIZED, and about three in ten of its cross-region ones are right, so a link
- * the person has not confirmed is drawn apart from a confirmed one and can be rejected.
- */
 import type { KConcept, KnowledgeIndex, KRelation, KSource } from '../../sai-home/knowledge/model'
 
 export interface MapLink {

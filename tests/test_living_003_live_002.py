@@ -1,6 +1,6 @@
 """LIVING-003-LIVE-002: Confirmed Knowledge -> live Universe projection.
 
-Candidate --confirm--> same object, now CONFIRMED. Never a second object.
+Confirming a candidate sets CONFIRMED on the same object. It never creates a second object.
 
     lifecycle_of()     PROVISIONAL vs CONFIRMED, display grouping only,
                         `status` stays the one source of truth.
@@ -31,7 +31,6 @@ from tests.test_living_003 import concept, conversation, proposal, service
 
 
 def _grown_pair(tmp_path: Path):
-    """The real live-smoke shape: 價值閉環 + 假性完備, one reinforcement."""
     svc = service(
         tmp_path,
         proposal(
@@ -48,9 +47,6 @@ def _grown_pair(tmp_path: Path):
     )
     svc.run(conversation("價值閉環與假性完備"))
     return svc
-
-
-# ---------------------------------------------------------------- 1, 6, 7
 
 
 def test_two_concepts_one_reinforcement_is_exactly_two_nodes(tmp_path: Path) -> None:
@@ -88,10 +84,7 @@ def test_challenge_never_a_node(tmp_path: Path) -> None:
     challenge = next(c for c in raw if c["kind"] == "EVIDENCE")
     nodes = svc.list_knowledge_nodes()
     assert challenge["id"] not in {n["id"] for n in nodes}
-    assert len(nodes) == 1  # the Scarcity concept only
-
-
-# --------------------------------------------------------------- 2, 3, 4, 5
+    assert len(nodes) == 1
 
 
 def test_candidate_concept_is_provisional(tmp_path: Path) -> None:
@@ -112,13 +105,13 @@ def test_confirm_preserves_the_same_node_id(tmp_path: Path) -> None:
 
 
 def test_confirmed_node_survives_reprojection(tmp_path: Path) -> None:
-    """Real smoke shape: confirm, then read the universe again, same id,
-    same title, no duplicate, on every subsequent read (a page refresh)."""
+    """After confirm, every later read (a page refresh) returns the node once,
+    with the same id and CONFIRMED."""
     svc = _grown_pair(tmp_path)
     before = next(n for n in svc.list_knowledge_nodes() if n["title"] == "價值閉環")
     svc.confirm(before["id"])
 
-    for _ in range(3):  # three "refreshes"
+    for _ in range(3):
         nodes = svc.list_knowledge_nodes()
         matches = [n for n in nodes if n["id"] == before["id"]]
         assert len(matches) == 1
@@ -127,10 +120,8 @@ def test_confirmed_node_survives_reprojection(tmp_path: Path) -> None:
 
 
 def test_confirmed_node_survives_a_persisted_store_reload(tmp_path: Path) -> None:
-    """Not just the same in-memory object, a fresh store load from the same
-    JSONL directory (what an actual runtime restart does) sees it too.
-    `service()` points its stores at `tmp_path / "cand"` / `"grow"`, so a
-    second call against the same `tmp_path` is exactly that: a reload."""
+    """A fresh store load from the same JSONL directory, as a runtime restart
+    does, still sees the confirmed node."""
     svc = _grown_pair(tmp_path)
     before = next(n for n in svc.list_knowledge_nodes() if n["title"] == "價值閉環")
     svc.confirm(before["id"])
@@ -148,22 +139,15 @@ def test_rejected_concept_absent_from_universe(tmp_path: Path) -> None:
     svc.reject(other["id"], reason="not useful here")
     ids = {n["id"] for n in svc.list_knowledge_nodes()}
     assert other["id"] not in ids
-    # The projection-level rule, independent of the service:
     raw = [c for c in svc.candidates.list(owner=svc.ref, limit=100) if c.id == other["id"]]
     assert raw and raw[0].status == "REJECTED"
     assert not is_visible_universe_node(raw[0])
-
-
-# --------------------------------------------------------------------- 8, 9
 
 
 def test_live_nodes_need_no_region_list_on_the_universe(tmp_path: Path) -> None:
     svc = _grown_pair(tmp_path)
     assert "galaxies" not in PersonalUniverse.model_fields
     assert svc.list_knowledge_nodes()
-
-
-# -------------------------------------------------------------- 10, 11 placement
 
 
 def test_grown_concept_has_no_invented_region(tmp_path: Path) -> None:
@@ -214,9 +198,6 @@ def test_placement_deterministic_across_refresh(tmp_path: Path) -> None:
     assert "placement" not in first
 
 
-# -------------------------------------------------------------------- 12
-
-
 def test_inspector_keeps_provenance_status_and_growth_history(tmp_path: Path) -> None:
     svc = _grown_pair(tmp_path)
     node = next(n for n in svc.list_knowledge_nodes() if n["title"] == "價值閉環")
@@ -225,7 +206,6 @@ def test_inspector_keeps_provenance_status_and_growth_history(tmp_path: Path) ->
     assert inspected["provenance"]["origin"] in {"USER_STATEMENT", "user_statement"}
     assert len(inspected["growth_history"]) == 1
     assert inspected["growth_history"][0]["kind"] == "strengthened"
-    # No fabricated evidence or relations rode along.
     assert inspected["kind"] == "CONCEPT"
 
     svc.confirm(node["id"])
@@ -234,11 +214,7 @@ def test_inspector_keeps_provenance_status_and_growth_history(tmp_path: Path) ->
     assert after["lifecycle"] == LIFECYCLE_CONFIRMED
     assert after["metadata"]["approved_by"] == "user"
     assert "approved_at" in after["metadata"]
-    # History carried forward, confirming does not erase what came before.
     assert len(after["growth_history"]) == 1
-
-
-# -------------------------------------------------------------------- 13
 
 
 def test_confirm_creates_no_growth_event_and_no_delta(tmp_path: Path) -> None:
@@ -268,9 +244,6 @@ def test_reject_also_creates_no_growth_event_and_no_delta(tmp_path: Path) -> Non
     assert len(svc.recent_events(limit=100)) == events_before
 
 
-# --------------------------------------------------------------- lifecycle_of
-
-
 @pytest.mark.parametrize(
     "status,expected",
     [
@@ -284,8 +257,7 @@ def test_lifecycle_of_status_mapping(status: str, expected: str) -> None:
 
 
 def test_project_knowledge_nodes_excludes_rejected_directly() -> None:
-    """The projection function itself, no service involved. REJECTED never
-    becomes a node regardless of caller (rule 7)."""
+    """project_knowledge_nodes drops REJECTED rows for any caller (rule 7)."""
     rows = [
         {"id": "cand_a", "kind": "CONCEPT", "status": "CANDIDATE", "title": "A", "payload": {}},
         {"id": "cand_b", "kind": "CONCEPT", "status": "REJECTED", "title": "B", "payload": {}},
@@ -296,17 +268,12 @@ def test_project_knowledge_nodes_excludes_rejected_directly() -> None:
     assert ids == {"cand_a", "cand_c"}
 
 
-# ----------------------------------------------------------- non-goals guard
-
-
 def test_no_cognitive_plane_capability_changes() -> None:
-    """This ticket touches projection only. CognitivePlane's verb set is
-    exactly what LIVING-001 shipped."""
     from sai.cognition.capabilities import CAPABILITIES
 
     assert "knowledge.confirm" not in CAPABILITIES
     assert "knowledge.reject" not in CAPABILITIES
-    assert "galaxy.propose_promotion" in CAPABILITIES  # unchanged, still human-gated
+    assert "galaxy.propose_promotion" in CAPABILITIES
 
 
 def test_extraction_prompt_still_knows_nothing_of_galaxies() -> None:

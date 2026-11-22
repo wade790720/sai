@@ -2,8 +2,8 @@
 
     SAI_RETRIEVAL_BASE_URL=http://127.0.0.1:18871/v1 python docs/reports/sai-500/sai384_sweep.py . <out.md>
 
-Same harness pieces as scripts/eval_claims_links_retrieval.py run/score (semantic_walk, score_arm),
-on the three primary SAI-403 graphs; only the floor and the query prompt change. Embedding only. The pass column skips the harness's integrity and recall-above-baseline checks.
+Embedding only. The pass column skips the integrity and recall-above-baseline checks that
+scripts/eval_claims_links_retrieval.py applies.
 """
 
 import statistics
@@ -12,7 +12,7 @@ from pathlib import Path
 
 worktree, out = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(worktree))
-from scripts import eval_claims_links_retrieval as C  # noqa: E402
+from scripts import eval_claims_links_retrieval as C
 
 QUERY = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
 FLOORS = [round(0.30 + 0.05 * i, 2) for i in range(11)]

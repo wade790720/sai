@@ -38,7 +38,6 @@ def _no_real_jev(monkeypatch):
 
 
 def healthy_log(path: Path, n: int = 40, days: int = 7) -> Path:
-    """A shadow log that meets every approved condition. Old rows carry no version field."""
     rows = [{"reflex_type": "evidence", "timestamp": f"2026-11-{1 + i % days:02d}T08:00:00+00:00",
              "decision": "SUPPORTS", "confidence": 0.95, "baseline": "SUPPORTS", "agreed": True,
              "latency_ms": 300.0, "accepted": False, "error": None} for i in range(n)]
@@ -68,8 +67,6 @@ def log_rows(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-# -- switch ------------------------------------------------------------------------
-
 def test_formal_switch_is_off_by_default_and_listed_in_status():
     status = ReflexShadow(settings=ProviderSettingsStore(None), provider=Fake(), configured=lambda: True).status()
     assert status["jev_evidence_formal"] is False
@@ -87,8 +84,6 @@ def test_off_leaves_rows_exactly_as_today_and_keeps_the_shadow(tmp_path: Path):
     assert len(p.calls) == 2, "the shadow still runs, in the background, as before"
     assert all(r["accepted"] is False and r["decided_by"] == "current" for r in s.records)
 
-
-# -- Jev decides -------------------------------------------------------------------
 
 def test_gate_met_lets_jev_make_supports_and_challenges_stricter(tmp_path: Path):
     s = make(tmp_path, Fake("INSUFFICIENT"))
@@ -146,8 +141,6 @@ def test_a_missing_quote_is_not_sent(tmp_path: Path):
     assert p.calls == [] and rows[0]["relation"] == "QUOTE_MISMATCH"
 
 
-# -- fallback ----------------------------------------------------------------------
-
 def test_jev_failure_falls_back_per_row_and_is_recorded(tmp_path: Path):
     s = make(tmp_path, Fake(fail=True))
     rows = [row("SUPPORTS")]
@@ -193,8 +186,6 @@ def test_old_shadow_rows_without_a_version_still_count(tmp_path: Path):
     assert "version" not in rows[0]
     assert rx.gate(rx.summarize(rows))["evidence"]["met"] is True
 
-
-# -- research round ----------------------------------------------------------------
 
 def test_a_research_round_records_who_decided_and_jev_only_removes_support(tmp_path: Path):
     from tests.test_living_004b import FakeFetcher, Scripted, _chat, _core, _runs

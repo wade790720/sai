@@ -1,5 +1,3 @@
-"""Tests for Model Router fallback."""
-
 from sai.models import ModelRouter, MockProvider
 
 
@@ -9,7 +7,6 @@ def test_model_router_exhausted_chain_is_error_not_silent_mock():
     provider = router.route_model(task_type="classification", privacy_requirement="local_only")
     assert provider is not None
     result = router.generate("hello", task_type="classification", privacy_requirement="local_only")
-    # local_only with no live local endpoint: explicit failure, mock false.
     assert result.status == "error"
     assert result.mock is False
     assert result.error_code == "NOT_CONFIGURED"

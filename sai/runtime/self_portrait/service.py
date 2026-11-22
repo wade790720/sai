@@ -56,9 +56,6 @@ from sai.runtime.self_portrait.store import PortraitStore
 log = logging.getLogger(__name__)
 
 
-# --- what the screen and a chat turn read ---------------------------------------------------
-
-
 def _cite_view(checker: Checker, cite: Cite, claims: dict[str, tuple[str, int]]) -> dict[str, Any]:
     if cite.kind == "pc":
         item = checker.item(cite)
@@ -119,7 +116,7 @@ def context_block(core: Any, tenant_id: str, version: Optional[PortraitVersion])
     used = 0
     for piece in filter(None, pieces):
         if used + len(piece) + (1 if kept else 0) > CONTEXT_CHARS:
-            if not kept:  # only a first piece that is longer than the budget alone is cut
+            if not kept:
                 kept.append(piece[: CONTEXT_CHARS - 1] + "…")
                 used = CONTEXT_CHARS
             break
@@ -128,9 +125,6 @@ def context_block(core: Any, tenant_id: str, version: Optional[PortraitVersion])
     if not kept:
         return "", None
     return "\n".join([CONTEXT_HEADER, *kept]), {"version_id": version.id, "chars": used}
-
-
-# --- the person's edits -----------------------------------------------------------------------
 
 
 def _section_or_404(version: Optional[PortraitVersion], section_id: str) -> Section:
@@ -187,9 +181,6 @@ def answer_proposal(core: Any, tenant_id: str, section_id: str, data: dict[str, 
         return store.append_version(latest.follow(kind, tuple(new if s.id == sec.id else s for s in latest.sections)))
 
 
-# --- writing the article -------------------------------------------------------------------------
-
-
 def _parse_at(value: str) -> Optional[datetime]:
     try:
         return datetime.fromisoformat(value)
@@ -212,7 +203,6 @@ class PortraitService:
         self._last_check: Optional[float] = None
         #: The end of the last write in this process, also when it wrote no run row (a plain mock, a reset).
         self.last_outcome: Optional[dict[str, Any]] = None
-        #: Tests replace these to move time.
         self.now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
         self.monotonic: Callable[[], float] = time.monotonic
 
@@ -263,7 +253,6 @@ class PortraitService:
             return "exists", None
         if not has_material(self.core, tenant):
             return "too_little", None
-        # Taken before the inputs are read: what changes after this is new material for the next run.
         parts = digest_parts(self.core, tenant)
         if latest is not None and input_digest(self.core, tenant, parts, latest) == latest.input_digest:
             return "unchanged", None
@@ -313,7 +302,7 @@ class PortraitService:
         def work() -> None:
             try:
                 self.write(trigger, locale, parts, stopping=stopping)
-            except Exception:  # noqa: BLE001. A failed background write must never stop the worker
+            except Exception:
                 log.exception("portrait write failed")
             finally:
                 self._run_lock.release()
@@ -337,7 +326,7 @@ class PortraitService:
                                      metadata={"sai_run_id": run_id, "task": "self_portrait"}),
                         provider="mock" if self.core.prefer_mock else None,
                         allow_fallback=self.core.allow_fallback)
-            except BaseException as exc:  # noqa: BLE001. Reported as model_failed by the caller
+            except BaseException as exc:
                 box["error"] = exc
 
         thread = threading.Thread(target=call, name="self-portrait-call", daemon=True)
@@ -359,9 +348,9 @@ class PortraitService:
     def _blocked(self, generation: int) -> Optional[str]:
         """Why nothing may be appended now. Asked under the store's write lock, right before each append."""
         if self.store.generation != generation:
-            return "discarded"  # a world reset replaced the files during the call
+            return "discarded"
         if not self.enabled():
-            return "portrait_off"  # switched off during the call: nothing of this run is kept
+            return "portrait_off"
         return None
 
     def _fail(self, record: dict[str, Any], generation: int, outcome: str, error: Optional[str] = None) -> str:
@@ -386,10 +375,9 @@ class PortraitService:
         record: dict[str, Any] = dict(tenant_id=tenant, trigger=trigger, input_digest=sha(parts))
         try:
             resp = self._call("\n".join(inputs.lines), locale, run_id)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._fail(record, generation, "model_failed", type(exc).__name__)
         if resp.status == "ok" and resp.mock:
-            # The plain mock echoes its prompt, codes included: that is no model's understanding.
             return "no_model_available"
         tokens_in, tokens_out, _ = normalize_usage(resp.usage)
         route = f"{resp.provider}/{resp.model}"
@@ -400,7 +388,7 @@ class PortraitService:
             return self._fail(record, generation, "invalid_reply", "truncated")
         try:
             draft, dropped = check_reply(resp.text or "", inputs)
-        except Exception as exc:  # noqa: BLE001. A reply of the wrong shape must still start the cooldown
+        except Exception as exc:
             return self._fail(record, generation, "invalid_reply", type(exc).__name__)
         if draft is None:
             return self._fail(record, generation, "invalid_reply", "not_json")
@@ -417,20 +405,18 @@ class PortraitService:
             current = self.store.latest(tenant)
             try:
                 merged = merge(current, draft, inputs, Checker(self.core, tenant))
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 log.exception("portrait merge failed")
                 return self._fail(record, generation, "invalid_reply", type(exc).__name__)
             dropped += merged.lost
             record["dropped_sentences"] = dropped
             if not merged.sai and not merged.proposals:
-                # Nothing from this run: the previous version, Sai's sections included, stays the article.
                 return self._fail(record, generation, "all_dropped")
             version = PortraitVersion(
                 tenant_id=tenant, version=(current.version + 1) if current else 1,
                 base_version=current.version if current else None, kind=KIND_SAI_RUN, locale=locale,
                 title=draft.title or (current.title if current else ""), sections=merged.sections,
                 cursor=inputs.cursor, input_digest="", run=None)
-            # Messages left for later: the stored digest can never match, so the next chance writes again.
             digest = input_digest(self.core, tenant, parts, version) + (":more" if inputs.more else "")
             version = replace(version, input_digest=digest, run={**run, "dropped_sentences": dropped})
             self.store.append_version(version)

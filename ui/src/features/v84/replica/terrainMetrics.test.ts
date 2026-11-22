@@ -1,8 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * Terrain peak height uses maturity with a small-sample cap (Owner Q6 / SAI-336).
- */
+/** @vitest-environment happy-dom */
 import { describe, expect, it } from 'vitest'
 import { knowledgeStock, terrainPeakHeight, MATURITY_MIN_SAMPLE } from './starMetrics'
 

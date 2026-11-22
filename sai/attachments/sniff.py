@@ -5,9 +5,9 @@ the type; the extension may only (a) choose between txt and md for text,
 and (b) cause a rejection when it names a different type than the bytes are
 ("report.pdf" that is really a PNG) or a type Sai never accepts.
 
-Allowed v0.1: txt, md, pdf, png, jpeg, webp. Everything else, SVG, HTML,
-archives, executables, Office formats, other images, is refused. Nothing
-here executes, renders or decodes more than it has to.
+Allowed v0.1: txt, md, pdf, png, jpeg and webp. Everything else is refused,
+including SVG, HTML, archives, executables, Office formats and other images.
+Nothing here executes, renders or decodes more than it has to.
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ _BINARY_SIGNATURES = (
     (b"\xff\xd8\xff", "jpeg"),
 )
 
-#: Recognised, and refused by name (a clearer error than "unsupported").
 _REFUSED_SIGNATURES = (
     (b"PK\x03\x04", "archive or Office document"),
     (b"PK\x05\x06", "archive"),

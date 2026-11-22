@@ -1,5 +1,3 @@
-"""Windows active window perception."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -16,7 +14,6 @@ class ActiveWindowInfo:
 
 
 def get_active_window() -> ActiveWindowInfo:
-    """Read foreground window title + process on Windows; graceful fallback elsewhere."""
     try:
         import sys
 
@@ -56,7 +53,6 @@ def get_active_window() -> ActiveWindowInfo:
             finally:
                 win32api.CloseHandle(handle)
         except Exception:
-            # Fallback via psutil-less ctypes QueryFullProcessImageName if needed
             process_name = _process_name_fallback(pid.value)
 
         return ActiveWindowInfo(
@@ -65,7 +61,7 @@ def get_active_window() -> ActiveWindowInfo:
             process_id=int(pid.value),
             process_name=process_name,
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return ActiveWindowInfo(error=str(exc))
 
 

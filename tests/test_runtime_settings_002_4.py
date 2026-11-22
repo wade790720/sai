@@ -10,7 +10,6 @@ from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.usage import UsageLedger
 from tests.test_model_chain_001 import ask, router
 
-# What an older version wrote under providers.<name>.quotas. Nothing reads it now.
 OLD_SETTINGS = {
     "workspace_id": "workspace.local-default",
     "providers": {
@@ -60,7 +59,6 @@ def test_a_settings_file_with_an_old_quota_baseline_loads_and_routes(tmp_path: P
 
     r = router(settings=ProviderSettingsStore(path))
     res = ask(r)
-    # Used up and past its date in the old entry, and still called: only the provider's answer counts.
     assert r.providers["qwen"].calls == ["qwen-a"]
     assert (res.status, res.model) == ("ok", "qwen-a")
     assert "model_switches" not in res.metadata
@@ -68,7 +66,7 @@ def test_a_settings_file_with_an_old_quota_baseline_loads_and_routes(tmp_path: P
     card = next(c for c in control_view(r)["providers"] if c["id"] == "qwen")
     assert card["model"] == "qwen-a" and card["chain_next"]["model"] == "qwen-a"
     assert "usage_tracked" not in card and "usage_tracked_models" not in card
-    assert path.read_bytes() == before  # loading and routing do not touch the person's file
+    assert path.read_bytes() == before
 
 
 def test_a_real_quota_refusal_on_an_old_allocation_entry_cools_down_30_minutes(tmp_path: Path):

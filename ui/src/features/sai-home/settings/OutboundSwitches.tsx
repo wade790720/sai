@@ -52,13 +52,9 @@ export function OutboundSwitches() {
     }
   }
 
-  // `available` also needs the permission itself, so check the other three conditions.
   const blocker = search && (!search.enabled ? 'notEnabled' : !search.key_configured ? 'noKey' : !search.reading_enabled ? 'noReading' : null)
   const allowed = search?.workspace_allowed ?? false
   const searchReason = unread.search ? t('outbound.unknown') : blocker && !allowed ? t(`outbound.${blocker}`) : null
-  // The server revokes the receipt when web search is turned off or its route changes,
-  // and every save returns the fresh status, so this switch shows off right away.
-  // A receipt that is only paused (no key, config off, reading off) stays visible and revocable.
   const standing = search?.standing_consent ?? null
   const autoOn = Boolean(standing)
   const autoReason = unread.search ? null
@@ -101,7 +97,7 @@ export function OutboundSwitches() {
         disabled={portrait === null || busy !== null}
         onToggle={() => void run('portrait', async () => { setPortrait((await runtimeSetPortraitEnabled(!portrait)).portrait_enabled) })}
       />
-      {/* ADR-073 / ADR-121: each off by default; turning one off always works, even without a key. The 區域 name suggestions had no screen left, so their switch is gone. */}
+      {/* ADR-073 / ADR-121: each off by default; turning one off always works, even without a key. */}
       {(['jev_shadow', 'jev_evidence_formal', 'jev_domain_shadow'] as (keyof ReflexSwitches)[]).map((name) => (
         <SwitchRow
           key={name}
@@ -110,7 +106,6 @@ export function OutboundSwitches() {
           reason={unread.reflex ? t('outbound.unknown') : reflex && !reflex.key_configured ? t('outbound.reflexNoKey')
             : name === 'jev_evidence_formal' && reflex && !reflex.jev_shadow ? t('outbound.reflexFormalNeedsShadow') : null}
           on={reflex?.[name] ?? false}
-          // Formal evidence sends the same text as the shadow, so it needs the shadow switch on.
           disabled={!reflex || busy !== null || (!reflex[name] && (!reflex.key_configured
             || (name === 'jev_evidence_formal' && !reflex.jev_shadow)))}
           onToggle={() => void run('reflex', async () => { setReflex(await runtimeSetReflexSettings({ [name]: !reflex?.[name] })) })}
@@ -135,10 +130,6 @@ function SwitchRow({ label, lead, reason, on, disabled, onToggle }: {
   )
 }
 
-/**
- * The Tavily key, through the same runtime path as the model keys: the value goes
- * only to `.env.local` on this computer. The page learns only whether a key is set.
- */
 function SearchKeyRow({ configured, onChanged }: { configured: boolean; onChanged: () => Promise<void> }) {
   const { t } = useTranslation('saiSetup')
   const toast = useToast()
@@ -165,7 +156,6 @@ function SearchKeyRow({ configured, onChanged }: { configured: boolean; onChange
   })
   const remove = () => apply(async () => {
     await runtimeRemoveProviderKeys(['tavily'])
-    // A key from the system environment survives; say so instead of claiming it is gone.
     const still = (await runtimeSearchStatus()).key_configured
     return t(still ? 'outbound.searchKeyStillSet' : 'outbound.searchKeyRemoved')
   })

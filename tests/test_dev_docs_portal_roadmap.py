@@ -58,7 +58,6 @@ def test_the_committed_roadmap_maps_current_state(roadmap, state):
     assert "legacy_batches" not in roadmap and "batches" not in roadmap
 
 
-# -- §4 test 4: schema ---------------------------------------------------------------------------
 
 
 def test_a_node_without_a_layer_fails(roadmap, state):
@@ -92,7 +91,6 @@ def test_a_state_key_that_does_not_resolve_fails(roadmap, state):
     assert "ROADMAP.yaml node 'model-router': state_key 'systems.no-such-system' is not in CURRENT_STATE.json" in errors
 
 
-# -- §4 test 5: mapping rules ----------------------------------------------------------------------
 
 
 def test_a_current_state_key_without_a_node_fails(roadmap, state):
@@ -103,17 +101,15 @@ def test_a_current_state_key_without_a_node_fails(roadmap, state):
 
 
 def test_a_new_top_level_capability_block_without_a_node_fails(roadmap, state):
-    state["example_new_block"] = {"task": "EXAMPLE-001", "status": "IMPLEMENTED"}  # a key no ROADMAP node maps
+    state["example_new_block"] = {"task": "EXAMPLE-001", "status": "IMPLEMENTED"}
     assert "ROADMAP.yaml: CURRENT_STATE key 'example_new_block' has no node (state_key) and is not exempt" in vd.validate_roadmap(roadmap, state)
 
 
-# -- architect review: a node is a capability; work records are exempt by name -----------------------
 
 
 def test_the_map_is_a_capability_map_not_a_work_log(roadmap):
-    assert 40 <= len(roadmap["nodes"]) <= 75  # 2026-11-08 v2 replan added six capabilities (72)
+    assert 40 <= len(roadmap["nodes"]) <= 75
     exempt = roadmap["exempt_keys"]
-    # Work records still in CURRENT_STATE are exempt; retired ones are deleted and keep one line in CURRENT_STATE.json.
     for key in ("systems.pr5-chief-review", "systems.multimodal-acceptance", "systems.living-004-epic", "systems.docs-handbook", "universes.general"):
         assert exempt[key].strip(), key
     assert any("r001" in e for e in node(roadmap, "reflex")["evidence"])
@@ -126,7 +122,6 @@ def test_legacy_v01_core_is_exempt_not_a_node(roadmap):
         assert "建立在 v0.1 Universes 上，runtime 不用" in roadmap["exempt_keys"][f"systems.{key}"], key
 
 
-# A ticket id as CURRENT_STATE writes it, including a trailing lowercase letter (SAI-V4-PRODUCTION-M6b).
 TICKET_ID = re.compile(r"\b(?!ADR-)[A-Z][A-Z0-9]*(?:-[A-Z0-9.]+[a-z]?)+\b")
 
 
@@ -136,7 +131,7 @@ def test_ticket_ids_keep_a_trailing_lowercase_letter():
 
 
 def test_every_ticket_in_a_mapped_block_is_on_its_node_in_full(roadmap, state):
-    ids = lambda node: {t if isinstance(t, str) else t["id"] for t in node.get("tickets") or []}  # noqa: E731
+    ids = lambda node: {t if isinstance(t, str) else t["id"] for t in node.get("tickets") or []}
     skills = node(roadmap, "skills")
     assert "SAI-V4-PRODUCTION-M6b" in ids(skills)
     for n in roadmap["nodes"]:
@@ -175,7 +170,6 @@ def test_built_but_not_accepted_is_never_shipped(roadmap, state):
             assert n["status"] != "shipped", n["id"]
         if n.get("acceptance") == "fable_verified":
             assert n.get("accepted_on") and n.get("acceptance_note"), n["id"]
-    # No real node is live_pending since capture shipped (2026-11-01); mark one to exercise the rule.
     node(roadmap, "knowledge-intake")["acceptance"] = "live_pending"
     node(roadmap, "knowledge-intake")["status"] = "shipped"
     assert "ROADMAP.yaml node 'knowledge-intake': live_pending is never shipped" in vd.validate_roadmap(roadmap, state)
@@ -198,7 +192,6 @@ def test_every_node_serves_a_goal_and_says_why(roadmap, state):
 
 def test_acceptance_maturity_and_tickets_have_fixed_shapes(roadmap, state):
     assert node(roadmap, "dev-docs-portal")["tickets"][0]["url"].startswith("https://app.notion.com/")
-    # providers shipped on the Owner's acceptance (2026-10-31); a shipped node carries no maturity.
     assert node(roadmap, "providers")["status"] == "shipped" and "maturity" not in node(roadmap, "providers")
     node(roadmap, "read-now")["acceptance"] = "maybe"
     node(roadmap, "read-now")["maturity"] = "beta"

@@ -42,11 +42,7 @@ class UiFiles:
         self._root = root.absolute()
 
     def respond(self, request_target: str) -> UiResponse | None:
-        """None leaves a canonical API path to its existing dispatcher.
-
-        Existing API resource decoding stays with the API dispatcher. Static
-        paths decode once and refuse residual escapes before filesystem access.
-        """
+        """None leaves a canonical API path to its existing dispatcher."""
         try:
             raw = urlsplit(request_target).path
             if raw.startswith("/") and raw.split("/", 2)[1].lower() in _API_ROOTS:

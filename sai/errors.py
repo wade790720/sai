@@ -1,10 +1,8 @@
 """Shared typed errors (FOUNDATION-CORR-001).
 
 PersistenceError: a durable write was requested (persist=True) and the disk
-operation actually failed. Callers must not report success when this could
-have been raised. Silently swallowing a failed write is exactly the bug
-this type exists to prevent. Carries safe, structural metadata only: no
-paths, no content, no secrets.
+operation failed. Callers must not report success when this could have been
+raised. Carries safe, structural metadata only: no paths, no content, no secrets.
 """
 
 from __future__ import annotations

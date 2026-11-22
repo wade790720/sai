@@ -2,13 +2,13 @@
 
     Drive file ──► DriveAdapter ──► SourceEnvelope ──► IngestionRequest ──► K-003A ──► STAGING
 
-The same shape as the Notion connector (LIVING-002A): everything Drive-shaped
-stops here, provider detail lives in `metadata`, and an import grows no
-Knowledge. Only the person's own Activate (`POST /v1/knowledge/<run>/activate`)
-turns a staged run into Workspace Knowledge.
+As in the Notion connector (LIVING-002A), everything Drive-shaped stops here,
+provider detail lives in `metadata`, and an import grows no Knowledge. Only
+the person's own Activate (`POST /v1/knowledge/<run>/activate`) turns a
+staged run into Workspace Knowledge.
 
-Read: Google Docs (exported as Markdown), PDF (text via pypdf, no OCR) and
-plain text / Markdown. Anything else is refused by name, never skipped silently.
+Reads Google Docs (exported as Markdown), PDF (text via pypdf, no OCR), plain
+text and Markdown. Any other type fails with an error that names it.
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def pdf_text(data: bytes) -> str:
 
 
 class DriveAdapter:
-    """Fetch → text → SourceEnvelope → staging. Never activates."""
+    """Fetch a picked file and stage it as a SourceEnvelope. It never activates."""
 
     def __init__(
         self,

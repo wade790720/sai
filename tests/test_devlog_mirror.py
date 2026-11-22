@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import devlog  # noqa: E402
+import devlog
 
 ENTRY = {"timestamp": "2026-11-16T00:00:00+08:00", "task_id": "T"}
 

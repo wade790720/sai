@@ -15,21 +15,15 @@ import {
   type ResearchSummary,
 } from '../../lib/runtimeApi'
 
-/**
- * LIVING-004D, the claim-to-evidence view under a research answer.
- *
- * Every relation shown here is the model's reading (MODEL_DERIVED). A quote
- * that exists is not support, support is not independence, and none of it is
- * external verification. An evidence entry links to its current-run source;
- * a claim with no eligible current-run source shows no citation.
- * "Propose as Knowledge Candidate" opens a preview; only its Save button writes
- * (one CLAIM Knowledge Candidate, OQ-028), and confirming it later happens in the
- * Personal Universe.
+/*
+ * LIVING-004D: every relation shown here is the model's reading (MODEL_DERIVED). A quote
+ * that exists is not support, support is not independence, and none of it is external
+ * verification. Only the preview's Save writes (one CLAIM Knowledge Candidate, OQ-028);
+ * confirming it happens in the Personal Universe.
  */
 
 export const sourceAnchor = (runId: string, cite: string) => `rs-${runId}-${cite}`
 
-/** A claim another source argues with, or whose quote does not match, needs a look. */
 const CHALLENGED = new Set(['CONTESTED', 'TEXTUALLY_CHALLENGED', 'QUOTE_MISMATCH'])
 
 export function ClaimEvidence({ run }: { run: ResearchSummary }) {
@@ -134,8 +128,6 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
   const [draft, setDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState<'new' | 'existing' | null>(null)
 
-  // The parent re-renders while the dialog is open (polling) and passes a new onClose each time; the preview is
-  // fetched once per claim, never again on such a re-render. The shared Dialog keeps the focus inside and returns it.
   useEffect(() => {
     let alive = true
     runtimeResearchClaimPreview(run.research_run_id, index)
@@ -151,7 +143,6 @@ function ProposalPreview({ run, index, onClose }: { run: ResearchSummary; index:
     setSaved(null)
     runtimeResearchClaimPreview(run.research_run_id, index, wording()).then(setP).catch(() => setFailed(true))
   }
-  // The only write: the person's click. Saving the same wording again returns the same Candidate.
   const save = () => {
     runtimeResearchClaimPropose(run.research_run_id, index, wording())
       .then((r) => setSaved(r.existing ? 'existing' : 'new'))

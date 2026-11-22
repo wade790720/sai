@@ -52,7 +52,6 @@ def test_workspace_merge_keeps_citations_placements_and_the_log(tmp_path: Path):
     scope = "workspace.local-default"
     _bundle(tmp_path, scope)
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
-    # Already split, and still two until someone merges them.
     assert store.suggest_merges(scope_id=scope) == [{"key": "定价", "ids": ["concept.keep", "concept.drop"]}]
     assert len(store.get_concept("concept.keep", scope_id=scope).source_refs) == 1
 
@@ -98,7 +97,6 @@ def test_candidate_merge_redirects_lookup_and_sums_citations():
         provenance={"origin": "USER_STATEMENT", "run_id": "run-b"},
         source_refs=["s2"], metadata={"citation_count": 3},
     ))
-    # Different keys: creating them does not merge them.
     assert drop.id != keep.id
     result = store.merge(keep.id, [drop.id])
     assert result["citation_count"] == 5

@@ -1,7 +1,3 @@
-/**
- * The engine buttons reset with `all:unset`, so one shared rule draws their keyboard focus ring.
- * A slip once joined that selector list onto the next rule: the ring went away and focused buttons changed font size.
- */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -18,7 +14,7 @@ describe('replica engine focus ring', () => {
 
   it('leaves the shared controls and the shared menu rows out of the button reset and the engine ring', () => {
     const excluded = [...css.matchAll(/\.v84r button:where\(:not\(([^)]*)\)\)/g)].map((m) => m[1].split(','))
-    expect(excluded).toHaveLength(2) // the font/colour reset and the focus ring
+    expect(excluded).toHaveLength(2)
     for (const list of excluded) expect(list).toEqual(expect.arrayContaining(['.d-btn', '.d-link', '.d-toggle', '[role=menuitem]', '[role=menuitemcheckbox]']))
   })
 })

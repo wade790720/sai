@@ -5,9 +5,6 @@ that cannot be rebuilt, only restored from a backup. A row the current code cann
 skipped, never fatal, so it stays on disk and drops out of every screen. This table is the
 one list that Settings (GET /v1/settings/data-skips), the format test
 (tests/test_data_compat.py) and its fixture generator (scripts/data_compat_fixtures.py) read.
-
-Each entry reads what the store already counted when it loaded (`_load_stats`, owned by the
-store), or asks a store that reads its file on every call to count now.
 """
 
 from __future__ import annotations
@@ -38,7 +35,6 @@ STORES: dict[str, tuple[Callable[[Any], dict[str, Path]], Callable[[Any], int]]]
     "about_you": (lambda c: {"about_you.jsonl": c.about_you.file_path(),
                              "about_you_settings.jsonl": c.about_you.settings_path()},
                   lambda c: _loaded(c.about_you)),
-    # One runtime serves one Workspace, so only its own two portrait files are counted.
     "portrait": (lambda c: {"portrait.jsonl": c.portrait.store.tenant_files(c.workspace_id)["portrait"],
                             "portrait+runs.jsonl": c.portrait.store.tenant_files(c.workspace_id)["portrait_runs"]},
                  lambda c: c.portrait.store.skipped_lines(c.workspace_id)),
@@ -96,7 +92,7 @@ def kept(core: Any) -> dict[str, str]:
         try:
             aside, live = lookup(core)
             aside = aside or (newest_unreadable(live) if live else None)
-        except Exception:  # noqa: BLE001. One store that cannot be looked up must not hide the others
+        except Exception:
             _log.exception("data_compat: could not look up the kept copy of %s", key)
             continue
         if aside:
@@ -107,6 +103,6 @@ def kept(core: Any) -> dict[str, str]:
 def _count(key: str, count: Callable[[Any], int], core: Any) -> int:
     try:
         return count(core)
-    except Exception:  # noqa: BLE001. One store that cannot be counted must not hide the others
+    except Exception:
         _log.exception("data_compat: could not count skipped rows of %s", key)
-        return 1  # at least one row could not be read
+        return 1

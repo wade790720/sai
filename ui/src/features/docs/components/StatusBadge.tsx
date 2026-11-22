@@ -29,8 +29,7 @@ const COLORS: Record<string, string> = {
   PROTOTYPE: '#a89878',
 }
 
-/** Canonical status tint. Exported so graphs can colour a node without
- * rendering a full badge next to it. */
+/** Canonical status tint, for colouring a node without a badge. */
 export function statusColor(status: string | undefined): string {
   return COLORS[String(status ?? '')] ?? '#9ca3a3'
 }

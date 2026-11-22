@@ -1,4 +1,4 @@
-"""INGEST-CLEAN-001，簡繁 folding for matching, boilerplate removal, garbled-text flag.
+"""INGEST-CLEAN-001: 簡繁 folding for matching, boilerplate removal, garbled-text flag.
 
 No model calls. Temp roots only (TEST-ISOLATION-001).
 """
@@ -32,9 +32,6 @@ TRAD_BODY = "定價策略決定了產品的利潤空間，頭髮護理產品的�
 SIMP_BODY = "现金流管理是企业经营的核心，应收账款周转决定现金流。"
 
 
-# -- 1. folding -------------------------------------------------------------------------
-
-
 def test_fold_is_many_to_one_and_leaves_simplified_alone() -> None:
     assert fold_script("發展 頭髮 定價") == "发展 头发 定价"
     assert fold_script(SIMP_BODY) == SIMP_BODY
@@ -44,7 +41,7 @@ def test_fold_is_many_to_one_and_leaves_simplified_alone() -> None:
 
 def test_concept_key_folds_traditional_and_simplified() -> None:
     assert same_concept("定价", "定價")
-    assert same_concept("應收帳款周轉", "应收帐款周转")  # characters the old 120-pair table did not cover
+    assert same_concept("應收帳款周轉", "应收帐款周转")
 
 
 def _workspace(root: Path, sources: dict[str, tuple[str, str]]) -> Path:
@@ -79,7 +76,6 @@ def retriever(tmp_path: Path) -> KnowledgeRetriever:
 def test_retriever_simplified_query_finds_traditional_source(retriever: KnowledgeRetriever) -> None:
     got = retriever.retrieve(request_text="产品定价策略", workspace_id=WS)
     assert "source.trad" in {i.source_id for i in got}
-    # The excerpt is the stored text, never the folded one.
     assert any(i.excerpt == TRAD_BODY for i in got if i.source_id == "source.trad")
 
 
@@ -108,7 +104,7 @@ def test_library_search_crosses_traditional_and_simplified(tmp_path: Path, monke
     assert by_simp.fallback == "direct" and [r["id"] for r in by_simp.sources] == ["source.ingest.trad"]
     by_trad = search_sources(library, q="應收賬款")
     assert by_trad.fallback == "direct" and [r["id"] for r in by_trad.sources] == ["source.ingest.simp"]
-    assert by_simp.sources[0]["title"] == "定價筆記"  # display stays as written
+    assert by_simp.sources[0]["title"] == "定價筆記"
 
 
 def test_quote_verification_still_needs_the_original_text() -> None:
@@ -116,12 +112,9 @@ def test_quote_verification_still_needs_the_original_text() -> None:
                               kind="workspace", text=TRAD_BODY)
     found, why = check_support("定價決定利潤空間", "M1", "定價策略決定了產品的利潤空間", [material])
     assert found is not None and why is None
-    # A folded (Simplified) quote is not what the source says: verification is unchanged.
     found, why = check_support("定价决定利润空间", "M1", fold_script("定價策略決定了產品的利潤空間"), [material])
     assert found is None
 
-
-# -- 2. boilerplate -----------------------------------------------------------------------
 
 WEB_CLIP = """Home | Blog | About | Contact
 登入 / 註冊
@@ -155,7 +148,6 @@ def test_web_clip_loses_nav_and_footer_but_keeps_body() -> None:
     assert pages is None
     for gone in ("Home | Blog", "登入 / 註冊", "[首頁]", "上一篇", "分享到", "版權所有", "Privacy Policy"):
         assert gone not in text
-    # Body lines stay, including one that mentions 登入 and 訂閱 in the middle of the text.
     for kept in ("# 定價的三個原則", "定價要反映價值", "訂閱制的定價要看留存率。登入次數", "價格錨點"):
         assert kept in text
     assert report["removed_lines"] == 7 and report["by_reason"] == {"web_chrome": 7}
@@ -188,9 +180,7 @@ def test_pdf_loses_running_header_footer_and_page_numbers_but_keeps_body() -> No
     assert "財務管理手冊" not in text and "僅供內部使用" not in text and "- 2 -" not in text
     for line in body:
         assert line in text
-    # Chapter lines repeat with only the number changing: they are running headers too.
     assert report["by_reason"]["page_number"] == 4
-    # The page map is rebuilt: each page's text is exactly its body.
     assert [text[a:b] for a, b in pages] == [_page_body(line) for line in body]
 
 
@@ -219,15 +209,12 @@ def test_pipeline_records_removed_lines_and_quality(tmp_path: Path) -> None:
     assert staged["sources"][0]["metadata"]["text_quality"] == {"low_quality": False, "flags": []}
 
 
-# -- 3. garbled text ----------------------------------------------------------------------
-
 CLEAN = ("我們今天要討論現金流管理與定價策略，這是公司經營的重要問題。"
          "學習閱讀財務報表可以幫助你做出更好的決策。Cash flow comes first.") * 3
 
 
 def test_mojibake_is_flagged_and_clean_text_is_not() -> None:
     assert text_quality(CLEAN)["low_quality"] is False
-    # UTF-8 bytes read as Big5, the way a wrong decoder shows them (unknown bytes dropped).
     garbled = CLEAN.encode("utf-8").decode("cp950", errors="ignore")
     q = text_quality(garbled)
     assert q["low_quality"] is True and "big5_mojibake_ratio" in q["flags"]

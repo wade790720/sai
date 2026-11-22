@@ -1,19 +1,9 @@
-/** Citation marker text prep for MarkdownMessage (RUNTIME-CHAT-001 / 001.1 / 001.2). */
-
-/** Numeric citation not already a markdown link (with the spaces before it).
- *  (?<![ \t]) starts a try only at the start of a space run: linear on long runs. */
+// (?<![ \t]) starts a try only at the start of a space run, so the backtracking engine stays linear on long runs.
 const BARE_CITE = /(?<![ \t])([ \t]*)\[(\d+)\](?!\()/g
-/** Legacy / model leftovers the runtime should have stripped, belt and braces.
- *  The spaces before a leak go with it; other whitespace is kept (nested lists).
- *  The body has any length and may hold short [..] groups, but stops at any
- *  other "[" (same as the runtime's _LEAK_BODY): linear on unclosed openers. */
+// The body stops at any other "[", so the backtracking engine stays linear on unclosed openers.
 const INTERNAL_LEAK =
   /(?<![ \t])[ \t]*\[(?:SOURCE|EVIDENCE|CLAIM|CONCEPT|CASE|PRINCIPLE)\s*\|[^\][]*(?:\[[^\][]{0,40}\][^\][]*)*\]/gi
 
-// One definition of "code", mirrored line for line from
-// sai/runtime/citations.py code_spans(); both layers run the cases in
-// tests/fixtures/code_spans.json so they cannot drift. Linear time: one pass
-// over the lines, one regex pass over each prose region.
 const FENCE = /^([ \t]*)(`{3,}|~{3,})([^\n]*)$/
 const INDENT = /^(?: {4}|\t)/
 const QUOTE = / {0,3}> ?/y
@@ -27,7 +17,6 @@ const body = (line: string) => line.replace(/\n$/, '').replace(/\r$/, '')
 const blank = (line: string) => /^[ \t]*$/.test(line)
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Ending column of `s` from `col`, a tab running to the next multiple of 4. */
 function cols(s: string, col = 0): number {
   for (const ch of s) col = ch === '\t' ? col + 4 - (col % 4) : col + 1
   return col
@@ -35,7 +24,6 @@ function cols(s: string, col = 0): number {
 const leadOf = (s: string) => s.length - s.replace(/^[ \t]+/, '').length
 const leadCols = (s: string) => cols(s.slice(0, leadOf(s)))
 
-/** Blockquote depth of a line (at most `limit`) and where its content starts. */
 function quotes(line: string, limit: number | null): [number, number] {
   let depth = 0
   let off = 0
@@ -48,15 +36,12 @@ function quotes(line: string, limit: number | null): [number, number] {
   return [depth, off]
 }
 
-/** ok[i] === THEMATIC.test(raw.slice(i)), in one backward pass: testing the
- *  regex at every list marker rescanned the rest of the line (quadratic on a
- *  run of "- " markers, PR #5 review). Mirrors the runtime's _thematic_suffixes. */
 function thematicSuffixes(raw: string): boolean[] {
   const n = raw.length
   const ok: boolean[] = new Array(n + 1).fill(false)
-  let mark: string | null = null // the one non-[ 	] char of raw[i:] ('' if mixed)
+  let mark: string | null = null
   let count = 0
-  let first = n // first non-space index at or after i
+  let first = n
   for (let i = n - 1; i >= 0; i--) {
     const c = raw[i]
     if (c !== ' ' && c !== '	') {
@@ -69,16 +54,12 @@ function thematicSuffixes(raw: string): boolean[] {
   return ok
 }
 
-/** A line's container prefix: blockquote `>` and list markers in any order.
- *  Returns [quote depth, content offset, quote-content offset, content column
- *  of the list item this line opens or null]. Columns are relative to the
- *  innermost quote's content. */
 function prefix(raw: string, inList: boolean, itemCol: number): [number, number, number, number | null] {
   let depth = 0
   let off = 0
   let qstart = 0
   let col: number | null = null
-  let scanCol = 0 // actual column at off, separate from the list content column
+  let scanCol = 0
   const thematic = thematicSuffixes(raw)
   for (;;) {
     QUOTE.lastIndex = off
@@ -98,7 +79,7 @@ function prefix(raw: string, inList: boolean, itemCol: number): [number, number,
     const limit = inList && col === null ? itemCol + 3 : 3
     const markerCol = cols(m[1], scanCol)
     if (markerCol - scanCol > limit) break
-    const markEnd = markerCol + m[2].length // markers are ASCII
+    const markEnd = markerCol + m[2].length
     const after = cols(m[3], markEnd)
     col = m[3] && after - markEnd <= 4 ? after : markEnd + 1
     off = MARKER.lastIndex
@@ -137,7 +118,6 @@ export function codeSpans(text: string): Array<[number, number]> {
     const [depth, off, qstart, col] = prefix(raw, inList, itemCol)
     const b0 = raw.slice(off)
     if (depth > prevDepth) {
-      // a new blockquote starts its own blocks
       prevBlank = true
       inList = false
       itemCol = 0
@@ -158,7 +138,7 @@ export function codeSpans(text: string): Array<[number, number]> {
     let end: number
     let p: number
     if (col === null && prevBlank && !isBlank && lead >= need) {
-      // the current line already qualifies; rescanning it can stop at once and never advance (RC2 D1)
+      // RC2 D1: start past the current line; rescanning it could stop at once and never advance.
       j = i + 1
       end = pos + raw.length
       p = pos + lines[i].length
@@ -183,14 +163,12 @@ export function codeSpans(text: string): Array<[number, number]> {
         const rb = body(lines[j])
         const [d, o] = quotes(rb, depth)
         if (d < depth) {
-          // the blockquote ended, and the fence with it
           stopped = true
           break
         }
         const b = rb.slice(o)
         const bl = leadCols(b)
         if (inList && !blank(b) && bl < box) {
-          // the list item ended
           stopped = true
           break
         }
@@ -202,15 +180,12 @@ export function codeSpans(text: string): Array<[number, number]> {
           break
         }
       }
-      if (!stopped) end = text.length // unclosed: runs to the end of the text
+      if (!stopped) end = text.length
     } else {
       if (!isBlank && col === null && prevBlank && inList && lead < itemCol) {
-        // less indent than the item's content after a blank line: back out to
-        // the parent item, or out of the list at column 0
         inList = lead > 0
         itemCol = lead
       }
-      // not a paragraph: indented code may follow directly
       prevBlank = isBlank || HEADING.test(b0) || THEMATIC.test(b0) || (!prevBlank && SETEXT.test(b0))
       pos += lines[i].length
       i += 1
@@ -226,13 +201,10 @@ export function codeSpans(text: string): Array<[number, number]> {
   inlineSpans(text, prose, text.length, spans)
   return spans
 }
-/** Backtick runs in one pass; each opener takes the next run of exactly its
- *  length in the same paragraph (a pointer per length only moves forward).
- *  Appends to `spans` (no spread: `push(...x)` overflows the call stack at
- *  about 125k spans). */
+// Appends to `spans` in place: `push(...x)` overflows the call stack at about 125k spans.
 function inlineSpans(text: string, a: number, b: number, spans: Array<[number, number]>): void {
   const seg = text.slice(a, b)
-  const runs: Array<[number, number, number, number]> = [] // start, length, paragraph, escaped
+  const runs: Array<[number, number, number, number]> = []
   let para = 0
   for (const m of seg.matchAll(TICKS_OR_BLANK)) {
     const s = m.index
@@ -254,7 +226,7 @@ function inlineSpans(text: string, a: number, b: number, spans: Array<[number, n
   let r = 0
   while (r < runs.length) {
     const [s, length, p, escaped] = runs[r]
-    const want = length - escaped // \` is a literal backtick; the rest of the run may still open
+    const want = length - escaped // CommonMark: \` is a literal backtick; the rest of the run may still open
     const same = byLen.get(want) ?? []
     let q = ptr.get(want) ?? 0
     while (q < same.length && same[q] <= r) q += 1
@@ -269,7 +241,6 @@ function inlineSpans(text: string, a: number, b: number, spans: Array<[number, n
   }
 }
 
-/** Line starts of `s`, asked for in increasing order: linear overall. */
 function lineStarts(s: string): (at: number) => number {
   let start = 0
   let next = s.indexOf('\n')
@@ -282,16 +253,12 @@ function lineStarts(s: string): (at: number) => number {
   }
 }
 
-/** Delete each leak. A leak at the start of a line also takes the spaces after
- *  it, and the whole line when nothing else is on it: otherwise the removal
- *  could turn the rest into indented code (same rule as the runtime's _remove). */
 function removeLeaks(s: string, startsLine: boolean): string {
   let out = ''
   let last = 0
   const lineOf = lineStarts(s)
   let line = -1
   let firstText = -1
-  // end of the last deleted whole line, and whether the line before it was not paragraph text
   let goneAt = -1
   let goneAfterBreak = false
   for (const m of s.matchAll(INTERNAL_LEAK)) {
@@ -306,17 +273,15 @@ function removeLeaks(s: string, startsLine: boolean): string {
     if ((ls > 0 || startsLine) && a <= firstText) {
       while (b < s.length && (s[b] === ' ' || s[b] === '\t')) b += 1
       if (b === s.length || s[b] === '\r' || s[b] === '\n') {
-        // the leak was the whole line
         a = Math.max(ls, last)
         b += s.startsWith('\r\n', b) ? 2 : b < s.length ? 1 : 0
         let afterBreak: boolean
-        if (goneAt === ls) afterBreak = goneAfterBreak // the line before went too: inherit
+        if (goneAt === ls) afterBreak = goneAfterBreak
         else if (ls === 0) afterBreak = true
         else afterBreak = blank(body(s.slice(s.lastIndexOf('\n', ls - 2) + 1, ls)))
         goneAt = b
         goneAfterBreak = afterBreak
-        // The next line was this paragraph's continuation. After a blank line
-        // with 4+ spaces it would turn into code; a paragraph's leading spaces do not render.
+        // CommonMark: after a blank line, 4+ leading spaces start indented code; on a paragraph line they do not render.
         if (afterBreak && INDENT.test(s.slice(b, b + 4))) {
           while (b < s.length && (s[b] === ' ' || s[b] === '\t')) b += 1
           goneAt = -1
@@ -337,10 +302,9 @@ function removeLeaks(s: string, startsLine: boolean): string {
 export function injectCitationLinks(text: string): string {
   let out = ''
   let last = 0
-  // labels of `[n]: url` definitions; `[text][n]` using one is a reference link, not a mark
+  // CommonMark: `[text][n]` naming a `[n]: url` definition is a reference link, not a mark.
   const defined = new Set([...text.matchAll(/^ {0,3}\[(\d+)\]:/gm)].map((m) => m[1]))
   const lineOf = lineStarts(text)
-  // markers first, so `at` is still an offset into `text`
   const prose = (from: number, to: number) =>
     removeLeaks(
       text.slice(from, to).replace(BARE_CITE, (all: string, sp: string, n: string, at: number) => {

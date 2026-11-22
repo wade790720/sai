@@ -34,13 +34,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sai.runtime.refine_structure import _field, has_clear_structure, sections_per_1k, skipped, structure_counts  # noqa: E402
+from sai.runtime.refine_structure import _field, has_clear_structure, sections_per_1k, skipped, structure_counts
 
 FIXTURES = ROOT / "tests" / "fixtures" / "refine"
 WS = "workspace.local-default"
 KEY_NAME = "DASHSCOPE_API_KEY"
 DEFAULT_MODEL = "qwen3.8-flash"
-#: fixture -> kind; messy sources get no structure, finished ones are the counter-examples.
 KINDS = {
     "transcript_meeting.txt": "messy",
     "chat_log.txt": "messy",
@@ -58,7 +57,6 @@ LATIN = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*[A-Za-z0-9]|[A-Za-z]")
 QUOTED = re.compile(r"「([^」]{2,40})」")
 
 
-# -- the draft as a reader sees it ----------------------------------------------------------
 
 
 def _table_md(block: dict[str, Any]) -> list[str]:
@@ -114,7 +112,6 @@ def render_draft(result: dict[str, Any]) -> str:
     return head + render_body(result)
 
 
-# -- scripted rubric items ------------------------------------------------------------------
 
 
 def _segments_of_markdown(text: str) -> list[dict[str, Any]]:
@@ -175,9 +172,6 @@ def new_facts(source_text: str, draft_text: str) -> dict[str, Any]:
     from sai.runtime import understand_numbers as numbers
 
     text = MARKER.sub(" ", draft_text)
-    # Whole numeral runs, Arabic and Chinese, compared whole: 5 is not held by 15, nor 百萬 by 三百萬. Runs, not
-    # number spans: a span takes in neighbouring words (第三章說 vs 第三章：). A lone formal numeral inside a
-    # word (參考, 隊伍, 收拾) is no number.
     held = {"".join(r) for r in _numeral_runs(source_text, numbers.is_numeral)}
     runs = {"".join(r) for r in _numeral_runs(text, numbers.is_numeral)}
     nums = sorted(r for r in runs if not (len(r) == 1 and r in FORMAL_NUMERALS) and r not in held)
@@ -189,7 +183,6 @@ def new_facts(source_text: str, draft_text: str) -> dict[str, Any]:
 
 
 def draft_text_all(result: dict[str, Any]) -> str:
-    """Every word a reader sees: key points and body."""
     return render_draft(result)
 
 
@@ -205,7 +198,6 @@ def _calls(result: dict[str, Any]) -> dict[str, Any]:
 
 def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, Any]:
     counts = structure_counts(segments)
-    # Headings count as source text: a dated note keeps its date only in the heading (## 11/10).
     source_text = "\n".join(f"{_field(s, 'heading') or ''}\n{_field(s, 'text') or ''}" for s in segments)
     counts_r = result.get("counts") or {}
     return {
@@ -228,7 +220,6 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
     }
 
 
-# -- running ---------------------------------------------------------------------------------
 
 
 class MockRouter:
@@ -313,11 +304,11 @@ def run(out: Path, *, mock: bool, model: str, provider: str = "qwen", only: Opti
                 continue
             segments = list(library.segments(sid))
             stem = Path(name).stem
-            if rescore:  # score the stored run again; no model call
+            if rescore:
                 result = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
                 scores.update(pipeline=result.get("pipeline"), provider=result.get("provider"), model=result.get("model"),
                               mock=False)
-            elif replay:  # the stored answers through today's product checks; no model call
+            elif replay:
                 stored = json.loads((out / "runs" / f"{stem}.json").read_text(encoding="utf-8"))
                 path = out / "answers" / f"{stem}.json"
                 answers = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
@@ -330,13 +321,11 @@ def run(out: Path, *, mock: bool, model: str, provider: str = "qwen", only: Opti
             else:
                 result = refine.extract(library, router, sid, provider=provider, models=models, force=True,
                                         override=override)
-                # How this run was made travels with it, so a rescore never guesses.
                 timeout = getattr(router, "library_call_timeout_seconds", None)
                 from sai.runtime.understand import thinking_off
 
                 result["eval"] = {"thinking_off": thinking_off(provider, model, router),
                                   "call_timeout": timeout(refine.PURPOSE) if callable(timeout) else None}
-                # The model's own answers, good and bad, so a draft can be traced to what the model wrote.
                 answers = [r for r in refine._rows(library) if r.get("type") == "answer" and r.get("source_id") == sid]
                 (out / "answers").mkdir(exist_ok=True)
                 (out / "answers" / f"{stem}.json").write_text(json.dumps(answers, ensure_ascii=False, indent=1),
@@ -357,7 +346,6 @@ def spawn(argv: list[str], env_file: Optional[Path], call_timeout: Optional[floa
     if call_timeout:
         import yaml
 
-        # Only the temporary copy changes: the repository config keeps its 120 s library floor.
         path = root / "config" / "models.yaml"
         cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
         cfg["library_call_timeout_seconds"] = call_timeout
@@ -366,7 +354,7 @@ def spawn(argv: list[str], env_file: Optional[Path], call_timeout: Optional[floa
     env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
     env.update(SAI_ROOT=str(root), SAI_REQUIRE_ISOLATED_ROOT="1", PYTHONIOENCODING="utf-8")
     if provider == "codex_subscription":
-        env["SAI_CODEX_SUBSCRIPTION"] = "1"  # the route is off until switched on
+        env["SAI_CODEX_SUBSCRIPTION"] = "1"
     if env_file:
         from dotenv import dotenv_values
 

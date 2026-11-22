@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-/**
- * Callers: verify-sai/SKILL.md Drive; features/ask-on-home.md.
- * Drives ask-on-home against VERIFY_UI_PORT; writes artifacts/<run_id>/ask-on-home/
- * (meta.json, *.aria.txt, *.png). Reads run.env. User: "1. 要 2.要"
- */
 import { chromium } from '../../../../ui/node_modules/playwright/index.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -53,7 +48,6 @@ const title = `Verify ${Date.now()}`
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-// The first-run flow belongs to an empty Workspace; stub the check so it never blocks the ask box.
 await page.route('**/v1/first-run', (route) => route.request().method() === 'GET'
   ? route.fulfill({ json: { ok: true, tenant_id: 'verify', done: true, empty: false, needed: false }, headers: { 'access-control-allow-origin': '*' } })
   : route.continue())

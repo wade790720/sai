@@ -157,7 +157,6 @@ def test_router_can_select_anthropic():
             "latency_preference": {"medium": {"prefer": ["anthropic"]}},
         }
     )
-    # Inject configured mock transport provider
     router.providers["anthropic"] = AnthropicProvider(
         model="claude-test",
         api_key="sk-ant-test-key-aaaaaaaa",
@@ -223,7 +222,7 @@ def test_fallback_records_final_provider():
         api_key="sk-test-key-bbbbbbbb",
         transport=httpx.MockTransport(_openai_ok_handler),
     )
-    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     result = router.generate("hi", provider="anthropic", allow_fallback=True)
     assert result.status == "ok"
     assert result.provider == "openai"
@@ -255,7 +254,6 @@ def test_provider_status_contains_no_credential_value():
     blob = json.dumps(status)
     assert "sk-ant" not in blob
     assert "api_key" not in blob.lower() or "api_key_env" in blob.lower()
-    # Ensure raw key absent
     assert "aaaaaaaa" not in blob
 
 

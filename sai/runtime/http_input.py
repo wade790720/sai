@@ -1,18 +1,10 @@
 """Bounded HTTP request input (SEC-RUNTIME-INPUT-001).
 
-The local runtime is loopback-only, but "local" still includes any process on
-the machine and any page a browser loads. A client-declared Content-Length is
-a claim, not a budget: this module is the one place a request body is read,
-and it never reads more than a limit fixed on the server side.
-
-    Origin / content-type guard (server.py, runs first)
-      -> declared size check      (nothing read yet)
-      -> bounded read with ONE total deadline for the whole body
-      -> strict JSON object parse (no silent "treat it as {}")
-
-HTTP only, nothing here knows about chat, knowledge or models. Raw attachment
-uploads (RUNTIME-CHAT-003A) are a different resource class with their own
-limit; `read_body` is written to be reused there, not the JSON limits.
+The runtime is loopback-only, but any process on the machine and any page a
+browser loads can still reach it. A client-declared Content-Length is a claim,
+not a budget: this module is the one place a request body is read, and it
+never reads more than a server-side limit. Attachment uploads
+(RUNTIME-CHAT-003A) reuse `read_body` with their own limit.
 """
 
 from __future__ import annotations
@@ -27,20 +19,16 @@ KIB = 1024
 
 @dataclass(frozen=True)
 class RuntimeInputLimits:
-    """Server-side input budget. Bytes for resources, characters for the
-    product contract. They are different quantities (a CJK character is 3
-    UTF-8 bytes, an emoji 4)."""
+    """Server-side input budget. Byte limits bound resources; the character
+    limit is the product contract (a CJK character is 3 UTF-8 bytes, an
+    emoji 4)."""
 
-    #: Any JSON endpoint. Largest legitimate body today is a chat turn
-    #: (input + selected_context + metadata), well under this.
     json_body_bytes: int = 256 * KIB
-    #: /v1/knowledge/import carries a path and a little metadata, nothing more.
+    #: Body limit for /v1/knowledge/import.
     import_body_bytes: int = 16 * KIB
-    #: Product contract for one chat message, in characters (never truncated:
-    #: a longer message is refused). 20,000 CJK chars ≈ 60 KB of UTF-8.
+    #: One chat message, in characters. A longer message is refused, never truncated.
     chat_input_chars: int = 20_000
-    #: Total time a client gets to deliver a body it announced. Not a socket
-    #: timeout per recv: a client trickling one byte at a time still ends here.
+    #: Total time to deliver the whole body, not a per-recv socket timeout.
     body_read_timeout_s: float = 10.0
 
 
@@ -82,8 +70,8 @@ def read_body(
 
 
 def _ascii_digits(value: str) -> bool:
-    """RFC 9110 1*DIGIT. str.isdigit() also accepts '²' or Arabic-Indic digits,
-    which int() then rejects or reads as a different number."""
+    """RFC 9110 Content-Length is 1*DIGIT, ASCII only. str.isdigit() also
+    accepts superscript and other non-ASCII digits."""
     return value.isascii() and value.isdigit()
 
 
@@ -143,8 +131,8 @@ def stream_body(
             if remaining <= 0:
                 raise BodyError(408, "body_timeout", "the request body did not arrive in time")
             sock.settimeout(remaining)
-            # read1: return what is available instead of blocking for the rest,
-            # so the deadline is checked between chunks.
+            # read1 returns what one raw read gives instead of blocking for the
+            # rest, so the deadline is checked between chunks.
             chunk = rfile.read1(min(length - received, 64 * KIB))
             if not chunk:
                 raise BodyError(400, "incomplete_body", "the connection ended before the declared body arrived")

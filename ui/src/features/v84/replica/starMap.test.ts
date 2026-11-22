@@ -1,9 +1,4 @@
-/**
- * @vitest-environment happy-dom
- *
- * The star map reads one classification: regions with the Library's counts, concepts and refined documents as nodes,
- * and the existing relations between concepts as links.
- */
+/** @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryTree } from '../../sai-home/knowledge/library/model'
 import { mapSkeleton } from '../library/model'

@@ -27,7 +27,6 @@ def _concept(cid, definition):
             "label": understand.SUPPORTED, "merged": []}
 
 
-# -- the tokenizer ---------------------------------------------------------------------------------------
 
 def test_padded_digits_are_fast():
     text = (("1" + " " * 300) * 700)[:200_000]
@@ -47,7 +46,6 @@ def test_a_long_numeral_definition_never_raises(tmp_path):
     assert isinstance(understand.extract(library, _mapper(fn), sid), dict)
 
 
-# -- merges: any differing number blocks it ----------------------------------------------------------------
 
 DIFFERENT = [("試驗為期五週", "試驗為期三週"), ("每週兩次澆水", "每週三次澆水"), ("一週兩次", "一週三次"),
              ("三分之二的樣本變酸", "三分之一的樣本變酸"), ("第五週開始施肥", "第三週開始施肥"), ("每期兩萬元", "每期三萬元"),
@@ -68,7 +66,6 @@ def test_concepts_with_any_different_number_never_merge(a, b):
     assert len(kept) == 2
 
 
-# -- citation: the quote only, the same value and key ------------------------------------------------------
 
 @pytest.mark.parametrize("claim,quote", DIFFERENT + [
     ("Steep for 12 hours.", "Batch 12 was steeped for 18 hours."),

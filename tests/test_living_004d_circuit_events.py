@@ -37,18 +37,18 @@ def test_every_stage_that_ran_has_its_event_in_order(tmp_path: Path) -> None:
     assert idx == sorted(idx), t
     assert sum(1 for x in t if x in TERMINAL) == 1
     done = _md(core, resp.run_id, "research.search.completed")
-    assert done and all(m["provider"] == "brave" and "query" not in m for m in done)  # never the query text
+    assert done and all(m["provider"] == "brave" and "query" not in m for m in done)
 
 
 def test_no_search_event_when_search_was_not_used_refused_or_blocked(tmp_path: Path) -> None:
     core = _core(tmp_path, brave=FakeBrave())
-    r1, _ = _go(core, key="k-4dc-nocons", consent=None)                       # not consented
+    r1, _ = _go(core, key="k-4dc-nocons", consent=None)
     core2 = _core(tmp_path / "b", brave=FakeBrave(), permit=False)
-    r2, _ = _go(core2, key="k-4dc-noperm")                                    # refused before planning
+    r2, _ = _go(core2, key="k-4dc-noperm")
     core3 = _core(tmp_path / "c", brave=FakeBrave(),
                   router=__import__("tests.test_living_004c_search", fromlist=["Scripted"]).Scripted(
                       plan=_plan({"query": "JEV wade@example.com", "origin": "USER_ORIGIN"})))
-    r3, _ = _go(core3, key="k-4dc-block")                                     # blocked by the Gateway
+    r3, _ = _go(core3, key="k-4dc-block")
     for core_, r in ((core, r1), (core2, r2), (core3, r3)):
         t = _types(core_, r.run_id)
         assert "research.search.completed" not in t and "research.search.failed" not in t, t
@@ -64,7 +64,7 @@ def test_abandoned_search_is_reported_as_sent_not_refused(tmp_path: Path, monkey
         [f] = _md(core, resp.run_id, "research.search.failed")
         assert f["reason"] == "ABANDONED" and f["provider"] == "brave"
         assert not any(m.get("reason") == "TIME_BUDGET" for m in _md(core, resp.run_id, "research.search.refused"))
-        assert "research.synthesis.started" not in _types(core, resp.run_id)  # no synthesis after the deadline
+        assert "research.synthesis.started" not in _types(core, resp.run_id)
         assert "research.timed_out" in _types(core, resp.run_id)
     finally:
         gate.set()

@@ -1,22 +1,11 @@
 """Readable text from one HTML page (RUNTIME-CHAT-002), stdlib only.
 
-A page is mostly not its article: navigation, cookie banners, scripts,
-footers, related links. Handing the whole DOM to a model wastes its context
-and invites it to "summarise" the menu. This keeps the article:
+A whole DOM wastes a model's context and invites it to summarize the menu,
+so this keeps the article and drops layout, scripts and hidden nodes.
 
-  * drops script/style/svg/forms/nav/header/footer/aside and hidden nodes
-  * prefers <article>, then <main> / role=main, when they hold most of the text
-  * keeps headings (as '## '), list items ('- '), paragraphs, quotes, code
-  * records title / site / description / byline / date / language / canonical
-    from <title> and <meta>, and nothing that was not actually there
-
-document=True (local HTML files for Knowledge intake) reads <template>, keeps heading
-levels ('#'..'######'), table rows as pipe rows, and images as
+document=True (local HTML files for Knowledge intake) reads <template>, keeps
+heading levels ('#'..'######'), table rows as pipe rows, and images as
 '[圖：alt](src)', each listed on ExtractedPage.images as {src, alt}.
-
-If the layout-skipping pass leaves almost nothing (an unclosed <nav> can
-swallow a page in a forgiving parser), a second pass keeps layout blocks and
-only drops code, less clean, never empty by accident.
 """
 
 from __future__ import annotations
@@ -64,7 +53,7 @@ class _Parser(HTMLParser):
         self.skip = skip
         self.document = document
         self.images: list[dict[str, str]] = []
-        self.row: Optional[list[bool]] = None  # document mode: one flag per cell, True for <th>
+        self.row: Optional[list[bool]] = None
         self.table_rows = 0
         self.skip_stack: list[str] = []
         self.main_depth = 0
@@ -74,13 +63,11 @@ class _Parser(HTMLParser):
         self.meta: dict[str, str] = {}
         self.lang: Optional[str] = None
         self.canonical: Optional[str] = None
-        self.blocks: list[tuple[str, bool]] = []  # (text, inside article/main)
+        self.blocks: list[tuple[str, bool]] = []
         self.buf: list[str] = []
         self.prefix = ""
         self.has_article = False
         self.has_main = False
-
-    # -- structure --
 
     def _flush(self) -> None:
         text = _WS.sub(" ", "".join(self.buf)).strip()
@@ -129,7 +116,7 @@ class _Parser(HTMLParser):
         if self.document:
             if tag == "img":
                 src, alt = a.get("src", "").strip(), _WS.sub(" ", a.get("alt", "")).strip()
-                if src.startswith("data:"):  # never inline image bytes
+                if src.startswith("data:"):
                     src = ""
                 if src:
                     self.images.append({"src": src, "alt": alt})
@@ -149,7 +136,7 @@ class _Parser(HTMLParser):
                 self.row.append(tag == "th")
                 return
             if self.row is not None and tag in _BLOCK and tag != "table":
-                self.buf.append(" ")  # a block inside a cell stays in its row
+                self.buf.append(" ")
                 return
         if tag in _BLOCK:
             if self.row is not None:
@@ -175,7 +162,6 @@ class _Parser(HTMLParser):
             return
         if self.skip_stack:
             if tag in self.skip_stack:
-                # pop to the matching open tag, tolerating unclosed children
                 while self.skip_stack and self.skip_stack.pop() != tag:
                     pass
             return
@@ -208,7 +194,7 @@ def _parse(html: str, skip: frozenset[str], document: bool = False) -> _Parser:
     try:
         parser.feed(html)
         parser.close()
-    except Exception:  # noqa: BLE001. A malformed page yields what was read so far
+    except Exception:
         parser._flush()
     return parser
 
@@ -225,7 +211,7 @@ def _join(blocks: list[str]) -> str:
 def extract_page(
     html: str, *, content_type: str = "text/html", max_chars: int = MAX_TEXT_CHARS, document: bool = False
 ) -> ExtractedPage:
-    """HTML (or plain text / markdown) -> ExtractedPage. Never raises."""
+    """Extract readable text from HTML, plain text or Markdown. Never raises."""
     if content_type in ("text/plain", "text/markdown", "text/x-markdown"):
         text = (html or "").replace("\r\n", "\n").strip()
         first = next((ln.strip("# ").strip() for ln in text.splitlines() if ln.strip()), "")
@@ -234,7 +220,6 @@ def extract_page(
             max_chars,
         )
 
-    # A saved local page may keep its real content in <template> (detail views): inert markup, read as text.
     always = _ALWAYS_SKIP - {"template"} if document else _ALWAYS_SKIP
     parser = _parse(html or "", always | _LAYOUT_SKIP, document)
     method = "html"
@@ -246,7 +231,6 @@ def extract_page(
 
     all_text = _join([t for t, _ in parser.blocks])
     main_text = _join([t for t, inside in parser.blocks if inside])
-    # Use the article only when it really is the page's substance.
     if main_text and len(main_text) >= 300 and len(main_text) >= 0.25 * len(all_text):
         text = main_text
         method = f"{method}+{'article' if parser.has_article else 'main'}"

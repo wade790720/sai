@@ -39,7 +39,6 @@ def _concept(cid, definition, name="Old Moss"):
             "label": understand.SUPPORTED, "merged": []}
 
 
-# -- 1. concept merges are checked against the whole group ----------------------------------------
 
 def test_a_consolidate_group_never_joins_12h_and_24h_through_a_number_free_member():
     concepts = [_concept("w0.k1", "The house starter."), _concept("w1.k1", "Fed every 12 hours."),
@@ -70,11 +69,8 @@ def test_bare_numbers_in_definitions_keep_concepts_apart():
     assert len(kept) == 2
 
 
-# -- 2. Chinese numerals only before a unit; "one" only before a unit -------------------------------
 
-# -- 3. a full-width colon is a label, never a ratio ------------------------------------------------
 
-# -- 4. deep nesting ---------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("answer", ['{"claims": ' + "[" * 3000 + "]" * 3000 + "}",
                                     '{"claims": [' + '{"a":' * 100000 + "1" + "}" * 100000 + "]}"],
@@ -86,7 +82,6 @@ def test_a_deeply_nested_answer_is_bad_and_never_raises(tmp_path, answer):
     assert result["partial"] and not understand._RUNNING
 
 
-# -- 5. parser speed stays bounded ------------------------------------------------------------------------
 
 def test_long_numeral_runs_stay_fast():
     text = "一二三四五六七八九十百千萬" * 20000
@@ -94,7 +89,6 @@ def test_long_numeral_runs_stay_fast():
     assert ratio < LINEAR_8X, f"{small:.3f}s -> {large:.3f}s (x{ratio:.1f})"
 
 
-# -- 6. the consent names the call count ----------------------------------------------------------------
 
 def test_a_consent_for_another_call_count_is_refused(tmp_path):
     library, _s, sid = _long_source(tmp_path)
@@ -109,7 +103,6 @@ def test_a_consent_for_another_call_count_is_refused(tmp_path):
     assert understand.respond(library, router, route, sid, {"consent": consent})["ok"]
 
 
-# -- the verifier's 16 paraphrases: a correct paraphrase is not INSUFFICIENT ------------------------
 
 PARAPHRASES = [
     ("咖啡因通常在攝取後三十分鐘達到高峰。", "咖啡因一般在攝取後30分鐘達到高峰"),

@@ -41,9 +41,6 @@ def _assemble(tmp_path: Path, question: str, **kw):
     return _assembler(tmp_path, **kw).assemble(SaiRequest(input=question), ConversationSession())
 
 
-# ------------------------------------------------------------------ what a turn receives
-
-
 @pytest.mark.parametrize("question", ["how do I scale Kubernetes", "Kubernetes 怎麼滾動更新", "Kubernetes"])
 def test_a_question_gets_the_library_and_personal_context_whether_or_not_it_says_i(tmp_path: Path, question: str) -> None:
     a = _assemble(tmp_path, question, items=(GOAL,))
@@ -79,14 +76,10 @@ def test_a_selected_context_is_not_an_own_knowledge_turn(tmp_path: Path) -> None
     assert GROUNDING_OWN_KNOWLEDGE not in a.system
 
 
-# ------------------------------------------------------------------ the Librarian's catalogue
-
-
 def test_the_second_layer_flag_changes_only_the_catalogue(tmp_path: Path) -> None:
     q = "how do I scale Kubernetes"
     on = _assemble(tmp_path / "on", q, items=(GOAL,), answer_then_relate=True)
     off = _assemble(tmp_path / "off", q, items=(GOAL,))
-    # Each assemble draws its own fence nonce; aside from that the prompts match.
     same = re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", on.prompt)
     other = re.sub(r"(<<<S\d+ )[0-9a-f]+( )", r"\1NONCE\2", off.prompt)
     assert same == other and on.system == off.system and on.knowledge_basis == off.knowledge_basis
@@ -105,13 +98,12 @@ def test_the_flag_reads_config_default_on(monkeypatch) -> None:
 def test_the_catalogue_is_ranked_by_score_with_two_highlight_slots() -> None:
     from sai.runtime.context import RELATE_K, rank_catalog
 
-    kn = [(float(s), {"cite_id": f"K{s}"}) for s in range(20, 10, -1)]  # 10 Knowledge entries, 20..11
+    kn = [(float(s), {"cite_id": f"K{s}"}) for s in range(20, 10, -1)]
     hl = [(30.0, {"cite_id": "H30"}), (2.0, {"cite_id": "H2"}), (1.0, {"cite_id": "H1"})]
     ids = [e["cite_id"] for e in rank_catalog(kn, hl)]
     assert len(ids) == RELATE_K
-    assert ids[0] == "H30"  # a better-scoring highlight ranks above Knowledge
-    assert "H2" in ids and ids[-1] == "H2"  # the second reserved slot, placed by its score
+    assert ids[0] == "H30"
+    assert "H2" in ids and ids[-1] == "H2"
     assert "H1" not in ids and ids[1:7] == ["K20", "K19", "K18", "K17", "K16", "K15"]
-    # no highlights: Knowledge by score only; fewer highlights than slots: all kept
     assert [e["cite_id"] for e in rank_catalog(kn, [])] == [f"K{s}" for s in range(20, 12, -1)]
     assert [e["cite_id"] for e in rank_catalog(kn[:1], hl[2:])] == ["K20", "H1"]

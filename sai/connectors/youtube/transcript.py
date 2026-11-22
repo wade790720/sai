@@ -1,52 +1,10 @@
-"""Transcripts: where they come from, and how honest Sai is about it.
+"""Transcripts, recorded with how they were obtained and who vouches for them.
 
-THE PLATFORM REALITY THIS MODULE EXISTS TO EXPOSE
---------------------------------------------------
-YouTube's official Data API can list a video's caption tracks, but
-`captions.download` only works for a video the authorized account owns or has
-been granted access to. There is no official, keyed, general way to download
-the captions of an arbitrary public video.
-
-So transcript acquisition is NOT the same capability as metadata
-acquisition, and this module keeps them apart rather than papering over the
-gap, because a later answer that quotes an interview is only as trustworthy
-as the text it quotes.
-
-ACQUISITION METHOD IS NOT SOURCE AUTHORITY
-------------------------------------------
-These are two different questions and an earlier version of this module
-answered them with one boolean, which made "the person handed me a file" come
-out as `official: true`. It is not. A user-supplied transcript may have come
-from YouTube's transcript panel, from a paid transcription service, from
-someone typing it out, or from a file of unknown origin that was edited
-afterwards. Sai cannot tell, and must not imply that it can.
-
-    METHOD           what path produced the file
-    AUTHORITY        who, if anyone, vouches for its fidelity
-
-    method                default authority   meaning
-    USER_PROVIDED         USER_SUPPLIED       the person gave Sai this text
-    LOCAL_SUBTITLE        USER_SUPPLIED       a file already on their disk
-    GEMINI_YOUTUBE        MODEL_DERIVED       a model wrote down what it heard
-    UNOFFICIAL_AUTO       UNOFFICIAL          yt-dlp; unsupported by the platform
-
-An official API carrying the request does not make the text official:
-GEMINI_YOUTUBE travels over a documented, keyed Google endpoint and still
-produces MODEL_DERIVED, because what came back is a model's account of the
-audio rather than anybody's caption track. See sai/connectors/youtube/gemini.py.
-
-PLATFORM_VERIFIED is reserved for a transcript obtained through a verifiable
-official platform path, today, nothing. It cannot be inferred from a
-filename, an extension, or the person saying where they got it, and
-`TranscriptResult` refuses to be constructed as PLATFORM_VERIFIED without
-naming what did the verifying.
-
-The unofficial path is optional in the strongest sense: yt-dlp is not a
-declared dependency of Sai, the import is guarded, and its absence degrades
-to a clear instruction rather than an error. Sai Knowledge must not depend on
-unofficial platform behaviour, so it structurally does not.
-
-No browser automation. No logged-in session scraping.
+YouTube's Data API `captions.download` requires permission to edit the video
+(https://developers.google.com/youtube/v3/docs/captions/download), so Sai has
+no official way to download the captions of an arbitrary public video. A
+transcript's `TranscriptMethod` and its `TranscriptAuthority` are therefore
+separate fields.
 """
 
 from __future__ import annotations
@@ -57,27 +15,14 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional, Protocol
 
-# Group spoken text into blocks of about this many seconds before emitting a
-# timestamp heading. Small enough that a later citation points at a findable
-# region of a two-hour interview; large enough that the text is not drowned in
-# clock noise.
 SEGMENT_SECONDS = 120
 
 SUPPORTED_SUFFIXES = {".txt", ".md", ".markdown", ".vtt", ".srt"}
 
-# A transcript with no timing has no natural breaks, so paragraphs are built
-# by length. ~400 characters is roughly a minute of speech: small enough that
-# a later citation points somewhere findable, large enough that a sentence is
-# not stranded on its own as a "segment".
 PARAGRAPH_TARGET_CHARS = 400
 
-# Below this, a run of text is left alone, splitting a short line would
-# fragment a transcript that already has usable structure.
 LONG_LINE_CHARS = 600
 
-# What fraction of ideograph-to-ideograph boundaries must be spaced before the
-# spacing is treated as an artifact rather than as content. Real prose never
-# comes close; the observed transcript was at 98%.
 IDEOGRAPHIC_SPACING_THRESHOLD = 0.3
 
 
@@ -90,23 +35,13 @@ class TranscriptMethod(str, Enum):
 
 
 class TranscriptAuthority(str, Enum):
-    """Who vouches for this text: NOT how it was obtained.
+    """Who vouches for this text, not how it was obtained.
 
     PLATFORM_VERIFIED  came through a verifiable official platform path
     USER_SUPPLIED      the person provided it; its origin is their claim
     MODEL_DERIVED      a model wrote it down from the media; no human checked it
     UNOFFICIAL         obtained through behaviour the platform does not support
     UNKNOWN            nothing can be said about where it came from
-
-    MODEL_DERIVED is not a weaker PLATFORM_VERIFIED, it is a different claim.
-    An official, documented, keyed API carried the request, and what came
-    back is still a model's account of what it heard, which can smooth
-    disfluencies, drop a passage, or produce a fluent sentence nobody said:
-
-        OFFICIAL API TRANSPORT != OFFICIAL TRANSCRIPT AUTHORITY
-
-    The name follows the others in this enum (VERIFIED, SUPPLIED, DERIVED):
-    what happened to the text, not who owns it.
     """
 
     PLATFORM_VERIFIED = "PLATFORM_VERIFIED"
@@ -116,8 +51,8 @@ class TranscriptAuthority(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-#: What a method implies on its own. A provider may narrow this to UNKNOWN;
-#: nothing may widen it to PLATFORM_VERIFIED, which is granted, not inferred.
+#: What a method implies on its own. A provider may narrow this to UNKNOWN
+#: but never widen it to PLATFORM_VERIFIED.
 METHOD_DEFAULT_AUTHORITY: dict["TranscriptMethod", TranscriptAuthority] = {
     TranscriptMethod.USER_PROVIDED: TranscriptAuthority.USER_SUPPLIED,
     TranscriptMethod.LOCAL_SUBTITLE: TranscriptAuthority.USER_SUPPLIED,
@@ -125,10 +60,7 @@ METHOD_DEFAULT_AUTHORITY: dict["TranscriptMethod", TranscriptAuthority] = {
     TranscriptMethod.GEMINI_YOUTUBE: TranscriptAuthority.MODEL_DERIVED,
 }
 
-#: How much a transcript is worth trusting, strongest first. Published so a
-#: future chooser has one place to read rather than each caller inventing an
-#: order, nothing in Sai selects between transcripts today, and this does not
-#: make it do so.
+#: How much a transcript is worth trusting, strongest first.
 AUTHORITY_TRUST_ORDER: tuple[TranscriptAuthority, ...] = (
     TranscriptAuthority.PLATFORM_VERIFIED,
     TranscriptAuthority.USER_SUPPLIED,
@@ -158,13 +90,7 @@ class TranscriptCue:
 
 @dataclass
 class TranscriptResult:
-    """A transcript plus everything needed to judge it.
-
-    `complete` is deliberately a tri-state via `coverage_ratio`: a transcript
-    can be known-complete, known-partial, or of unknown completeness when the
-    video duration was never established. Reporting "complete" for the third
-    case would be a guess presented as a fact.
-    """
+    """A transcript plus everything needed to judge it."""
 
     text: str
     method: TranscriptMethod
@@ -184,9 +110,7 @@ class TranscriptResult:
     #: A claim, recorded as one. It never changes authority.
     claimed_origin: Optional[str] = None
 
-    #: Which model wrote this down, for MODEL_DERIVED transcripts. Recorded
-    #: because "a model transcribed it" is not one fact, models differ, and a
-    #: transcript that turns out to be wrong has to be attributable.
+    #: Which model wrote this down, for MODEL_DERIVED transcripts.
     generated_by: Optional[str] = None
     generated_at: Optional[str] = None
     #: Why generation stopped, when the provider reports it.
@@ -194,8 +118,6 @@ class TranscriptResult:
     #: Known-incomplete, independently of coverage. A provider that hit an
     #: output limit KNOWS the end is missing even when duration is unknown.
     truncated: bool = False
-    #: SOURCE. Timings came from the file and are as good as it is
-    #: NONE, no timings; nothing here is citable as a position
     timestamp_policy: str = "SOURCE"
 
     def __post_init__(self) -> None:
@@ -206,9 +128,6 @@ class TranscriptResult:
         if self.authority is TranscriptAuthority.PLATFORM_VERIFIED and not (
             self.verified_by or ""
         ).strip():
-            # Structural, not advisory: a verification nobody performed cannot
-            # be recorded, so the strongest claim in the model cannot be made
-            # by accident or by a provider that simply set a flag.
             raise ValueError(
                 "PLATFORM_VERIFIED requires verified_by naming the official path "
                 "that verified this transcript"
@@ -216,18 +135,11 @@ class TranscriptResult:
 
     @property
     def platform_verified(self) -> bool:
-        """The ONLY meaning of 'official' here. Derived, never stored twice."""
         return self.authority is TranscriptAuthority.PLATFORM_VERIFIED
 
     @property
     def complete(self) -> Optional[bool]:
-        """COMPLETE / INCOMPLETE / UNKNOWN.
-
-        None is a real answer, not a missing one: without a duration to
-        measure against or a provider saying it stopped early, completeness
-        cannot be established, and claiming it would be a guess wearing the
-        costume of a fact.
-        """
+        """None means unknown: no duration was measured and no truncation reported."""
         if self.truncated:
             return False
         if self.coverage_ratio is None:
@@ -243,10 +155,7 @@ class TranscriptResult:
         return any(c.start is not None for c in self.cues)
 
     def provenance(self) -> dict[str, Any]:
-        """What travels into the envelope, the staged Source, and any later
-        Evidence. `transcript_official` is deliberately absent: it meant two
-        things at once, and a downstream reader must be able to tell "the user
-        supplied this" from "the platform verified this"."""
+        """The transcript fields for the import envelope metadata."""
         return {
             "transcript_method": self.method.value,
             "transcript_authority": self.authority.value,
@@ -271,13 +180,10 @@ class TranscriptResult:
 
 
 class TranscriptProvider(Protocol):
-    """The seam. A future provider: an official captions grant, a local
-    speech-to-text engine. Implements this and nothing else changes.
+    """`authority` is what the provider can claim for everything it produces.
 
-    `authority` is what the provider can honestly claim for everything it
-    produces. Only a provider that genuinely went through an official
-    platform path may declare PLATFORM_VERIFIED, and it must also set
-    `verified_by` on each result.
+    Only a provider that went through an official platform path may declare
+    PLATFORM_VERIFIED, and it must also set `verified_by` on each result.
     """
 
     name: str
@@ -286,10 +192,6 @@ class TranscriptProvider(Protocol):
     def fetch(self, video_id: str) -> TranscriptResult:
         ...
 
-
-# ---------------------------------------------------------------------------
-# Parsing
-# ---------------------------------------------------------------------------
 
 _SRT_TIME = re.compile(
     r"(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})"
@@ -300,12 +202,6 @@ _VTT_TIME = re.compile(
 _VTT_TAGS = re.compile(r"</?[cvibu][^>]*>|<\d{2}:\d{2}:\d{2}[.,]\d{1,3}>")
 _SPEAKER = re.compile(r"^\s*([A-Z][\w .'-]{0,40}|[一-鿿]{1,10})\s*[:：]\s+(.*)$")
 
-
-
-# ---------------------------------------------------------------------------
-# Fidelity repairs
-# ---------------------------------------------------------------------------
-
 _IDEOGRAPH = r"\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 _SPACED_PAIR = re.compile(f"(?<=[{_IDEOGRAPH}]) (?=[{_IDEOGRAPH}])")
 _ADJACENT_PAIR = re.compile(f"(?<=[{_IDEOGRAPH}]) ?(?=[{_IDEOGRAPH}])")
@@ -313,15 +209,7 @@ _SENTENCE_END = re.compile(r"(?<=[。！？!?…；;])\s*")
 
 
 def ideographic_spacing_ratio(text: str) -> float:
-    """How much of this text has a space wedged between two ideographs.
-
-    Some transcript exports put every character in its own element, and
-    copying that out yields "一 個 人" instead of "一個人". It reads fine to a
-    human and is quietly catastrophic for retrieval: Sai's CJK tokenizer
-    builds overlapping bigrams from adjacent characters, so single-character
-    "words" collapse it to single-character matching, which matches almost
-    everything, i.e. nothing useful.
-    """
+    """The fraction of adjacent ideograph pairs that have a space between them."""
     adjacent = len(_ADJACENT_PAIR.findall(text))
     if not adjacent:
         return 0.0
@@ -329,12 +217,10 @@ def ideographic_spacing_ratio(text: str) -> float:
 
 
 def collapse_ideographic_spacing(text: str) -> tuple[str, int]:
-    """Remove the artifact spacing, but only when it IS the artifact.
+    """Remove spaces between ideographs when the spacing ratio reaches the threshold.
 
-    Measured first, never applied blindly: a space between an ideograph and a
-    number or a Latin word is ordinary typography ("年營收 4 億") and is left
-    alone. Only ideograph-to-ideograph spaces are removed, and only when they
-    dominate, so a normal document that happens to contain one is untouched.
+    A space next to a number or a Latin word stays. Returns the text and the
+    number of characters removed.
     """
     if ideographic_spacing_ratio(text) < IDEOGRAPHIC_SPACING_THRESHOLD:
         return text, 0
@@ -343,20 +229,12 @@ def collapse_ideographic_spacing(text: str) -> tuple[str, int]:
 
 
 def split_long_run(text: str, *, target: int = PARAGRAPH_TARGET_CHARS) -> list[str]:
-    """Break an unbroken wall of speech into paragraphs at sentence ends.
-
-    A transcript pasted as one line gives the ingestion segmenter nothing to
-    cut on, so a 32-minute interview stages as ONE segment: unquotable, and
-    large enough to swamp any context it is retrieved into. Splitting happens
-    at real sentence boundaries so no sentence is ever cut in half.
-    """
+    """Break a run longer than LONG_LINE_CHARS into paragraphs at sentence ends."""
     if len(text) <= LONG_LINE_CHARS:
         return [text]
 
     sentences = [s for s in _SENTENCE_END.split(text) if s.strip()]
     if len(sentences) <= 1:
-        # No sentence punctuation at all, fall back to hard slices rather
-        # than leave one unusable block. Reported by the caller as a warning.
         return [text[i : i + target] for i in range(0, len(text), target)]
 
     paragraphs: list[str] = []
@@ -392,9 +270,6 @@ def parse_transcript_file(path: Path) -> tuple[list[TranscriptCue], Optional[str
     if not raw.strip():
         raise TranscriptError(f"transcript file is empty: {path}")
 
-    # Repair before parsing: the spacing artifact would otherwise survive into
-    # every cue, and the sentence splitter cannot find "。" reliably in text
-    # where every character is separated.
     raw, _removed = collapse_ideographic_spacing(raw)
 
     if suffix == ".vtt":
@@ -456,12 +331,8 @@ def parse_vtt(raw: str) -> list[TranscriptCue]:
 
 
 def parse_plain(raw: str) -> list[TranscriptCue]:
-    """Plain text or Markdown. A leading `[00:12:30]` or `0:12:30` is kept as
-    timing rather than dropped into the sentence.
-
-    A line long enough to be a wall of speech is split at sentence ends, so a
-    transcript pasted as one unbroken paragraph still yields something the
-    ingestion segmenter can cut.
+    """Plain text or Markdown. A leading `[00:12:30]` or `0:12:30` becomes the
+    cue's start time, and a long line is split at sentence ends.
     """
     cues: list[TranscriptCue] = []
     stamp = re.compile(r"^\s*[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?\s+(.*)$")
@@ -479,9 +350,6 @@ def parse_plain(raw: str) -> list[TranscriptCue]:
             continue
         for part in split_long_run(text):
             if part.strip():
-                # Only the first part can carry the line's timestamp; the rest
-                # are later in the same breath and their real times are
-                # unknown, so they claim none.
                 cues.append(
                     TranscriptCue(start=start, end=None, text=part.strip(), speaker=speaker)
                 )
@@ -490,11 +358,7 @@ def parse_plain(raw: str) -> list[TranscriptCue]:
 
 
 def _split_speaker(text: str) -> tuple[Optional[str], str]:
-    """Preserve a speaker label only when one is actually there.
-
-    Inferring speakers from turn-taking would be invention, and an invented
-    attribution in an interview transcript is worse than none.
-    """
+    """Split off a speaker label only when the line starts with one."""
     match = _SPEAKER.match(text)
     if match and len(match.group(2).strip()) > 1:
         return match.group(1).strip(), match.group(2).strip()
@@ -513,8 +377,6 @@ def _clock(value: str) -> float:
 
 
 def _language_hint(raw: str) -> Optional[str]:
-    """Only what the characters actually show. No guessing between languages
-    that share a script."""
     sample = raw[:4000]
     if any("一" <= c <= "鿿" for c in sample):
         return "zh"
@@ -527,19 +389,11 @@ def _language_hint(raw: str) -> Optional[str]:
     return None
 
 
-# ---------------------------------------------------------------------------
-# Normalization
-# ---------------------------------------------------------------------------
-
-
 def collapse_rolling_duplicates(cues: list[TranscriptCue]) -> tuple[list[TranscriptCue], int]:
     """YouTube's auto-captions scroll: each cue repeats the tail of the last.
 
-    Left alone, a one-hour talk is imported with every sentence two or three
-    times, which then gets retrieved and quoted back as if the speaker
-    stammered. Only an exact repeat or a strict prefix-extension is removed.
-    A speaker who genuinely says the same sentence twice, separated by other
-    words, keeps both.
+    Only an exact repeat or a strict prefix-extension of the previous cue is
+    removed.
     """
     out: list[TranscriptCue] = []
     collapsed = 0
@@ -555,7 +409,6 @@ def collapse_rolling_duplicates(cues: list[TranscriptCue]) -> tuple[list[Transcr
                 and len(cue.text) > len(previous.text)
                 and cue.text.startswith(previous.text)
             ):
-                # The rolling window grew; keep the longer line, not both.
                 previous.text = cue.text
                 previous.end = cue.end or previous.end
                 collapsed += 1
@@ -565,20 +418,11 @@ def collapse_rolling_duplicates(cues: list[TranscriptCue]) -> tuple[list[Transcr
 
 
 def cues_to_text(cues: list[TranscriptCue], *, segment_seconds: int = SEGMENT_SECONDS) -> str:
-    """Readable transcript with periodic timestamp headings.
-
-    A timestamp on every line is noise that dominates retrieval; no timestamps
-    at all leaves a later citation pointing at "somewhere in two hours". A
-    heading every couple of minutes gives the segmenter a cut point and gives
-    a citation a findable region.
-    """
+    """Readable transcript with a timestamp heading every `segment_seconds`."""
     if not cues:
         return ""
 
     if not any(c.start is not None for c in cues):
-        # No timing anywhere: paragraphs are the only structure available, and
-        # without blank lines between them the ingestion segmenter sees the
-        # whole transcript as a single uncitable block.
         return _untimed_paragraphs(cues, target=PARAGRAPH_TARGET_CHARS)
 
     lines: list[str] = []
@@ -653,11 +497,7 @@ def _stamp(seconds: float) -> str:
 
 
 def coverage(cues: list[TranscriptCue], duration_seconds: Optional[float]) -> Optional[float]:
-    """How much of the video the transcript actually covers.
-
-    None when the duration is unknown. A completeness claim without a
-    denominator is not a measurement.
-    """
+    """How much of the video the transcript covers. None when the duration is unknown."""
     if not duration_seconds or duration_seconds <= 0:
         return None
     ends = [c.end or c.start for c in cues if (c.end or c.start) is not None]
@@ -666,19 +506,8 @@ def coverage(cues: list[TranscriptCue], duration_seconds: Optional[float]) -> Op
     return min(1.0, max(ends) / float(duration_seconds))
 
 
-# ---------------------------------------------------------------------------
-# Providers
-# ---------------------------------------------------------------------------
-
-
 class FileTranscriptProvider:
-    """A transcript the person handed over, or one already on their disk.
-
-    Always available, which is why it is the primary path rather than the
-    fallback, but availability is not authority. Sai knows only that this
-    person gave it this file. Where the text originally came from is their
-    claim, kept as `claimed_origin` and never promoted.
-    """
+    """A transcript the person handed over, or one already on their disk."""
 
     authority = TranscriptAuthority.USER_SUPPLIED
 
@@ -692,9 +521,6 @@ class FileTranscriptProvider:
     ) -> None:
         self.path = Path(path)
         self.claimed_origin = claimed_origin
-        # A caller may narrow to UNKNOWN for a file of genuinely unknown
-        # origin. It may not widen: nothing about reading a file off a disk
-        # constitutes platform verification.
         if authority is TranscriptAuthority.PLATFORM_VERIFIED:
             raise TranscriptError(
                 "a file on disk cannot be PLATFORM_VERIFIED — "
@@ -727,8 +553,6 @@ class FileTranscriptProvider:
 
         warnings: list[str] = []
         if raw_ratio >= IDEOGRAPHIC_SPACING_THRESHOLD:
-            # Repaired, and said out loud. A silent fix would hide that the
-            # export is producing text nobody should paste anywhere else.
             warnings.append(
                 f"the source file had a space between {raw_ratio:.0%} of adjacent "
                 "CJK characters; the spacing was removed so retrieval works"
@@ -741,10 +565,6 @@ class FileTranscriptProvider:
         elif cues and not any(c.start is not None for c in cues):
             mean = sum(len(c.text) for c in cues) / len(cues)
             if mean > PARAGRAPH_TARGET_CHARS * 2:
-                # Sentences are only ever split where the source actually ends
-                # one, so sparse punctuation produces coarse regions. Better to
-                # say the regions are coarse than to invent boundaries inside
-                # somebody's sentence.
                 warnings.append(
                     f"sparse sentence punctuation — regions average {mean:.0f} characters, "
                     "so a later citation will point at a large block"
@@ -765,16 +585,11 @@ class FileTranscriptProvider:
 
 
 class YtDlpTranscriptProvider:
-    """Optional, UNOFFICIAL automatic subtitles via yt-dlp.
+    """Optional, unofficial automatic subtitles via yt-dlp.
 
-    yt-dlp is not a declared dependency of Sai and this import is guarded, so
-    the absence of the library degrades to an instruction rather than a
-    crash. It reads YouTube's own subtitle tracks through behaviour the
-    platform does not officially support for third parties, which is exactly
-    why the method is stamped UNOFFICIAL_AUTO on every transcript it produces
-    and why nothing in Knowledge is allowed to require it.
-
-    Not a browser. No cookies. No logged-in session.
+    YouTube's Terms of Service forbid automated access and downloading without
+    its permission (https://www.youtube.com/t/terms), so every result is
+    UNOFFICIAL_AUTO and yt-dlp is not a declared dependency of Sai.
     """
 
     authority = TranscriptAuthority.UNOFFICIAL
@@ -789,14 +604,13 @@ class YtDlpTranscriptProvider:
     ) -> None:
         self.languages = languages or ["zh-TW", "zh-Hant", "zh", "en"]
         self.workdir = Path(workdir) if workdir else None
-        # Injected in tests so no network is ever touched.
         self._runner = runner
 
     @staticmethod
     def available() -> bool:
         try:
-            import yt_dlp  # noqa: F401
-        except Exception:  # noqa: BLE001
+            import yt_dlp
+        except Exception:
             return False
         return True
 

@@ -61,9 +61,6 @@ def _listening(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
-# --------------------------------------------------------------- python layer
-
-
 def _guarded(args: list[str], root: str, tmp_path: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, *args], cwd=tmp_path, capture_output=True, text=True, timeout=60,
@@ -76,8 +73,6 @@ def test_runtime_server_refuses_the_real_root(variant: str, tmp_path: Path) -> N
     root = {"exact": str(REPO), "upper": str(REPO).upper(), "trailing": str(REPO) + os.sep,
             "dot-segment": str(REPO / "ui" / "..")}[variant]
     if variant == "upper" and not (os.path.exists(root) and os.path.samefile(root, REPO)):
-        # On a case-sensitive filesystem the upper-cased path is another (missing) directory,
-        # not the person's data, so there is nothing to refuse. Windows and macOS still run it.
         pytest.skip("case-sensitive filesystem: an upper-cased path is a different directory")
     port = _free_port()
     r = _guarded(["-m", "sai.runtime.server", "--port", str(port)], root, tmp_path)
@@ -110,7 +105,7 @@ def test_isolated_root_passes_the_guard(tmp_path: Path) -> None:
 
     os.environ["SAI_REQUIRE_ISOLATED_ROOT"] = "1"
     try:
-        assert_isolated_root()  # conftest's SAI_ROOT is a scratch directory
+        assert_isolated_root()
     finally:
         del os.environ["SAI_REQUIRE_ISOLATED_ROOT"]
 
@@ -137,4 +132,4 @@ def test_npm_dev_is_the_only_real_opt_in() -> None:
     dev = (UI / "scripts" / "dev.mjs").read_text(encoding="utf-8")
     assert "SAI_AUTOSTART: process.env.SAI_AUTOSTART || 'real'" in dev
     cfg = (UI / "vite.config.ts").read_text(encoding="utf-8")
-    assert "'--loop'" not in cfg  # the guardian loop is never auto-started
+    assert "'--loop'" not in cfg

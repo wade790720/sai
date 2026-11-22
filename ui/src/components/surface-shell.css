@@ -12,7 +12,6 @@
 @media (max-width: 700px) { .sai-product-surface__scroll { padding-bottom: var(--sai-space-72); } .sai-product-surface__skip { left: 12px; } }
 @media (prefers-reduced-motion: reduce) { .sai-product-surface *, .sai-product-surface *::before, .sai-product-surface *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
-/* Docs is the reference for both reading and settings route geometry. */
 .sai-product-surface { --sai-page-width:1160px; --sai-page-padding:26px 40px 56px; --sai-tab-gap:12px; --sai-tab-padding:10px 12px; --sai-tab-font:var(--sai-fs-13); --sai-tabs-after:38px; --sai-page-title:var(--sai-fs-32); }
 .sai-product-surface .sai-surface-layout { box-sizing:border-box; width:100%; max-width:var(--sai-page-width); padding:var(--sai-page-padding); margin:0 auto; font-size:var(--sai-fs-15); line-height:1.7; }
 .sai-product-surface .sai-surface-layout h1 { font-size:var(--sai-page-title); font-weight:500; letter-spacing:-.025em; line-height:1.4; margin:0 0 var(--sai-space-18); }

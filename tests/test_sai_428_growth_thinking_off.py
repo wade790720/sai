@@ -75,15 +75,15 @@ def test_conversation_growth_turns_thinking_off_and_the_answer_does_not(tmp_path
         chat_requests.append(request)
         return generate(request, **kwargs)
 
-    core.router.generate_request = record  # type: ignore[method-assign]
+    core.router.generate_request = record
     handle = core.handle
 
     def answered_by_qwen(request: SaiRequest) -> Any:
         response = handle(request)
-        response.provider = "qwen"  # the provider that answered this turn
+        response.provider = "qwen"
         return response
 
-    core.handle = answered_by_qwen  # type: ignore[method-assign]
+    core.handle = answered_by_qwen
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 

@@ -58,7 +58,7 @@ def served(monkeypatch, tmp_path):
 
 def test_draft_is_empty_without_sources_and_writes_nothing(served, tmp_path):
     core, base = served
-    _apply_highlight(core, intent="INSIGHT")  # not APPLY: not a source
+    _apply_highlight(core, intent="INSIGHT")
     status, body = _call("POST", f"{base}/v1/daily/{DAY}/draft", {})
     assert status == 200 and body == {"ok": True, "plan": None, "reason": "NO_SOURCES"}
     assert not (tmp_path / "daily" / "plans.jsonl").exists()
@@ -68,7 +68,6 @@ def test_draft_from_project_and_apply_highlight(served, tmp_path):
     core, base = served
     pid = _project(core)
     eid = _apply_highlight(core)
-    # an unconfirmed inference is not a source
     core.personal_context.create(category="PROJECT", title="guess", content="x", origin="INFERRED",
                                  workspace_id=WS)
     status, body = _call("POST", f"{base}/v1/daily/{DAY}/draft")
@@ -89,14 +88,13 @@ def test_confirm_patch_rest_and_revisions(served):
     assert plan["status"] == "CONFIRMED" and plan["revision"] == 1 and plan["items"][0]["done"] is False
     item_id = plan["items"][0]["id"]
 
-    assert _confirm(base, DAY, pid, rev=0)[0] == 409  # stale
+    assert _confirm(base, DAY, pid, rev=0)[0] == 409
     status, body = _call("PATCH", f"{base}/v1/daily/{DAY}/items/{item_id}", {"done": True, "expected_revision": 1})
     assert status == 200 and body["plan"]["items"][0]["done"] is True and body["plan"]["revision"] == 2
     status, body = _call("PATCH", f"{base}/v1/daily/{DAY}/items/{item_id}", {"done": False, "expected_revision": 1})
     assert status == 409 and body["current_revision"] == 2
     assert _call("PATCH", f"{base}/v1/daily/{DAY}/items/itm_00000000", {"done": True, "expected_revision": 2})[0] == 404
 
-    # re-confirming with the same item id keeps its done flag
     status, body = _call("PUT", f"{base}/v1/daily/{DAY}", {"status": "CONFIRMED", "expected_revision": 2, "items": [
         {"id": item_id, "text": "renamed", "source": {"kind": "PROJECT", "ref": pid}}]})
     assert status == 200 and body["plan"]["items"][0]["done"] is True
@@ -114,7 +112,7 @@ def test_forged_or_foreign_sources_are_refused(served, tmp_path):
     assert _confirm(base, DAY, "ctx_doesnotexist")[0] == 400
     assert _confirm(base, DAY, "exc_doesnotexist", kind="EXCERPT")[0] == 400
     goal = core.personal_context.create(category="GOAL", title="g", content="g", workspace_id=WS).id
-    assert _confirm(base, DAY, goal)[1]["error"] == "source_not_found"  # not a PROJECT
+    assert _confirm(base, DAY, goal)[1]["error"] == "source_not_found"
     foreign = core.personal_context.create(category="PROJECT", title="f", content="f", workspace_id="ws.other").id
     assert _confirm(base, DAY, foreign)[0] == 400
     status, body = _call("PUT", f"{base}/v1/daily/{DAY}", {"status": "CONFIRMED", "expected_revision": 0,
@@ -185,24 +183,20 @@ def test_review_records_reflection_outcome_without_run_learning(served, monkeypa
         ("DAILY_REVIEW", "REFLECTION", "Mornings suit deep work.", True, "", review["id"])
     assert core.memory.list_by_kind("CASE", workspace_id=WS, limit=100) == []
 
-    # same sentence again: a new revision, no second Outcome
     status, resp = _call("POST", f"{base}/v1/daily/{DAY}/review", {**body, "energy": 5, "expected_revision": 1})
     assert status == 200 and resp["review"]["revision"] == 2 and resp["review"]["outcome_id"] == out.id
     assert core.outcomes.count() == 1
     assert _call("POST", f"{base}/v1/daily/{DAY}/review", {**body, "expected_revision": 1})[0] == 409
 
-    # no learned sentence: no Outcome
     _call("POST", f"{base}/v1/daily/2026-10-22/review", {**body, "learned": ""})
     assert core.outcomes.count() == 1
 
-    # GET /v1/outcomes still lists it; a run lookup never finds it; self-review refuses it
     status, listed = _call("GET", f"{base}/v1/outcomes")
     assert status == 200 and listed["outcomes"][0]["origin"] == "DAILY_REVIEW"
     assert core.outcomes.get_latest_for_run("") is None
     with pytest.raises(ValueError):
         core.run_self_review(outcome_ids=[out.id])
 
-    # reload from disk
     reloaded = OutcomeStore(persist=True, persist_dir=tmp_path / "outcomes").get(out.id)
     assert reloaded.origin == "DAILY_REVIEW" and reloaded.review_id == review["id"]
 
@@ -252,10 +246,9 @@ def _reviews(core: SaiCore, base: str, pid: str, days: list[str], energies: list
 def test_inferences_after_four_reviews_respect_the_person(served):
     core, base = served
     pid = _project(core)
-    # Mon, Tue, Wed 2026-10-19..21
     resp = _reviews(core, base, pid, ["2026-10-19", "2026-10-20", "2026-10-21"], [2, 5, 3])
     assert resp["inferences"] == []
-    resp = _reviews(core, base, pid, ["2026-10-26"], [4])  # 4th review, Monday
+    resp = _reviews(core, base, pid, ["2026-10-26"], [4])
     inf = {i["metadata"]["inference_key"]: i for i in resp["inferences"]}
     assert set(inf) == {"daily.plan_follow_through", "daily.energy_by_weekday"} and len(resp["inferences"]) <= 2
     follow = inf["daily.plan_follow_through"]
@@ -265,7 +258,6 @@ def test_inferences_after_four_reviews_respect_the_person(served):
     energy = inf["daily.energy_by_weekday"]
     assert energy["metadata"]["counts"]["weekday"] == 1 and "星期二" in energy["content"]
 
-    # Sai refreshes its own untouched item in place (same id)
     item_id = core.daily.get_plan(WS, "2026-10-19").items[0]["id"]
     _call("PATCH", f"{base}/v1/daily/2026-10-19/items/{item_id}", {"done": True, "expected_revision": 1})
     resp = _reviews(core, base, pid, ["2026-10-27"], [1])
@@ -274,7 +266,6 @@ def test_inferences_after_four_reviews_respect_the_person(served):
     assert again["daily.plan_follow_through"]["metadata"]["counts"]["finished"] == 1
     energy = again["daily.energy_by_weekday"]
 
-    # the person edits one and confirms the other: neither is overwritten later
     status, edited = _call("PATCH", f"{base}/v1/context/{follow['id']}", {"content": "I finish what I plan."})
     assert status == 200
     assert _call("PATCH", f"{base}/v1/context/{energy['id']}", {"confirm": True})[0] == 200
@@ -284,12 +275,10 @@ def test_inferences_after_four_reviews_respect_the_person(served):
     assert len([i for i in core.personal_context.list_active(workspace_id=WS)
                 if i.metadata.get("inference_key")]) == 2
 
-    # deletable through the existing route, and not written again afterwards
     assert _call("DELETE", f"{base}/v1/context/{energy['id']}")[0] == 200
     _reviews(core, base, pid, ["2026-10-29"], [3])
     assert not [i for i in core.personal_context.list_active(workspace_id=WS)
                 if i.metadata.get("inference_key") == "daily.energy_by_weekday"]
-    # re-saving a review with unchanged counts never reports the deleted observation
     resp = _call("POST", f"{base}/v1/daily/2026-10-29/review", {"energy": 3, "blocked": "meetings"})[1]
     assert "daily.energy_by_weekday" not in {i["metadata"]["inference_key"] for i in resp["inferences"]}
 

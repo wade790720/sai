@@ -25,11 +25,11 @@ def _write(path: Path, data: bytes | str) -> Path:
 @pytest.fixture
 def data(tmp_path: Path) -> Path:
     d = tmp_path / "root" / "data"
-    _write(d / "conversations" / "messages.jsonl", '{"id": 1}\n{"id": 2}\n{"id": 3, "part')  # torn tail
+    _write(d / "conversations" / "messages.jsonl", '{"id": 1}\n{"id": 2}\n{"id": 3, "part')
     _write(d / "context" / "items.jsonl", '{"k": "v"}\n')
     _write(d / "settings" / "providers.json", '{"qwen": {"enabled": true}}')
     _write(d / "knowledge" / "workspace" / "b.yaml", "id: b\n")
-    _write(d / "cache" / "big.bin", b"x" * 100)  # rebuildable, left out
+    _write(d / "cache" / "big.bin", b"x" * 100)
     _write(d / "temp" / "scratch.tmp", "x")
     db = d / "memory" / "sai_memory.db"
     db.parent.mkdir(parents=True, exist_ok=True)
@@ -151,7 +151,7 @@ def test_check_reports_damaged_lines_without_changing_anything(data):
 
 
 def test_a_json_file_mid_rewrite_is_flagged_not_hidden(data, tmp_path):
-    _write(data / "settings" / "providers.json", '{"qwen": {"enab')  # a write in progress that never finishes
+    _write(data / "settings" / "providers.json", '{"qwen": {"enab')
     r = _backup(data, tmp_path)
     assert r.unsettled == ["settings/providers.json"]
     entry = next(e for e in bk.read_manifest(r.path)["files"] if e["path"] == "settings/providers.json")

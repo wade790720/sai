@@ -1,4 +1,4 @@
-"""Learning Engine: observation → evaluation stats (no model fine-tuning)."""
+"""Learning Engine: records decision outcomes and summarizes them, with no model fine-tuning."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class DecisionRecord(BaseModel):
     recommendation: str = ""
     confidence: float = 0.0
     user_action: str = ""
-    outcome: str = ""  # positive | neutral | negative | ""
+    outcome: str = ""
     evaluation: str = ""
 
 

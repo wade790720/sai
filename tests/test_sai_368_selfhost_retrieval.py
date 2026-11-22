@@ -51,7 +51,7 @@ class _OwnServer(BaseHTTPRequestHandler):
     # Close-per-request resets loopback connections on Windows (ADR-052).
     protocol_version = "HTTP/1.1"
 
-    def do_POST(self) -> None:  # noqa: N802. BaseHTTPRequestHandler API
+    def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.seen.append({"path": self.path, "auth": self.headers.get("Authorization"), **body})
         if self.path == "/v1/embeddings":
@@ -116,8 +116,6 @@ def _sent_texts(seen: list[dict]) -> str:
     return " ".join(json.dumps(r, ensure_ascii=False) for r in seen)
 
 
-# ------------------------------------------------------------------ configuration
-
 def test_the_shipped_engine_is_sais_own_server_and_needs_no_cloud_key(monkeypatch) -> None:
     monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL")
     assert not os.environ.get("DASHSCOPE_API_KEY")
@@ -136,12 +134,10 @@ def test_sai_retrieval_base_url_moves_the_server_and_the_reranker_with_it(monkey
 @pytest.mark.parametrize("name", ["nowhere", "qwen"])
 def test_an_engine_name_the_config_does_not_have_is_no_engine(monkeypatch, caplog, name: str) -> None:
     monkeypatch.setenv("SAI_RETRIEVAL_PROVIDER", name)
-    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-not-a-real-key")  # the cloud key no longer makes an engine
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-not-a-real-key")
     assert embedding.from_router(ModelRouter()) is None
     assert [r.getMessage() for r in caplog.records if name in r.getMessage()] and "lexical" in caplog.text
 
-
-# ------------------------------------------------------------------ runtime
 
 def test_hybrid_turns_on_against_sais_own_server_without_a_dashscope_key(tmp_path: Path, own_server) -> None:
     assert not os.environ.get("DASHSCOPE_API_KEY")
@@ -182,7 +178,7 @@ def test_two_workspaces_on_one_server_never_mix_text_index_or_grant(tmp_path: Pa
     a, b = _core(tmp_path, WS_A), _core(tmp_path, WS_B)
     _grant(a)
     assert _turn(a, ZH_COMPOST)["sources"] == ["source.compost"]
-    assert b.library_jobs.retrieval_preview()["grant"] is None  # A's consent is not B's
+    assert b.library_jobs.retrieval_preview()["grant"] is None
     assert _turn(b, "Steep green tea")["retrieval"].items() >= {"mode": "lexical", "reason": "no_grant"}.items()
     sent_for_a = len(own_server)
     assert "green tea" not in _sent_texts(own_server).lower()

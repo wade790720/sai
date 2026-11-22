@@ -40,7 +40,6 @@ def test_new_proposal_stores_its_sentence_data(tmp_path: Path):
     assert proposal["metadata"] == {"review_class": "REPEATED_FAILURE", "outcome_count": 2, "outcome_type": "REJECTED",
                                     "capability": "VISUAL_DESIGN", "direction": "negative", "failed_provider": None,
                                     "suggested_target": None}
-    # the English text is unchanged; the internal keys stay in the store
     assert proposal["observation"] == "2 REJECTED outcome(s) observed for VISUAL_DESIGN tasks in this workspace."
     stored = core.proposals.get(proposal["id"]).metadata
     assert stored["signature"] and stored["review_ids"] and stored["review_type"] == "REPEATED_FAILURE"
@@ -51,11 +50,11 @@ def test_merge_recomputes_count_and_english_text_together(tmp_path: Path):
     r1, r2 = _two_repeated_rejections(core)
     first = core.run_self_review(source_run_ids=[r1, r2])["proposal"]
     r3, _ = _outcome_run(core, "redesign ui again a third time", "REJECTED", "again too broad", capability="VISUAL_DESIGN")
-    merged = core.run_self_review(source_run_ids=[r3, r1])["proposal"]  # a later review need not repeat every run
+    merged = core.run_self_review(source_run_ids=[r3, r1])["proposal"]
     assert merged["id"] == first["id"]
     assert merged["metadata"]["outcome_count"] == 3 and merged["evidence"]["count"] == 3
     assert merged["observation"] == "3 REJECTED outcome(s) observed for VISUAL_DESIGN tasks in this workspace."
-    assert core.list_proposals()[0]["observation"] == merged["observation"]  # the stored row, not only the reply
+    assert core.list_proposals()[0]["observation"] == merged["observation"]
     assert set(merged["evidence"]["outcome_ids"]) >= set(first["evidence"]["outcome_ids"])
 
 
@@ -76,7 +75,7 @@ def test_get_proposals_passes_only_allow_listed_keys_of_this_workspace(served):
     core.proposals.append(AdjustmentProposal(workspace_id="ws.other", observation="foreign",
                                              metadata={**TEXT, "capability": "foreign_cap"}))
     body = _call("GET", f"{base}/v1/proposals")[1]
-    assert [p["id"] for p in body["proposals"]] == [own.id]  # same Workspace only
+    assert [p["id"] for p in body["proposals"]] == [own.id]
     assert body["proposals"][0]["metadata"] == TEXT
     assert "srv_secret" not in str(body) and "foreign" not in str(body)
     one = _call("GET", f"{base}/v1/proposals/{own.id}")[1]["proposal"]
@@ -92,5 +91,5 @@ def test_old_proposal_has_no_sentence_data_and_keeps_its_raw_text(served):
         metadata={"signature": [WS, "REPEATED_FAILURE", "chat"], "review_type": "REPEATED_FAILURE",
                   "review_ids": ["srv_1"]}))
     item = _call("GET", f"{base}/v1/proposals")[1]["proposals"][0]
-    assert item["id"] == old.id and item["metadata"] == {}  # no backfill: the UI shows the raw text
+    assert item["id"] == old.id and item["metadata"] == {}
     assert item["observation"].startswith("2 REJECTED") and item["proposed_change"] == "Prefer smaller changes."

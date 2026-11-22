@@ -1,14 +1,12 @@
 """Outcome Capture: what happened after a run, and how the user judged it (MVP-004).
 
-Three things stay separate, never conflated:
-  Runtime History (sai.runtime.history)  = what execution did
-  MemoryRecord (sai.runtime.memory)      = what Sai chose to preserve as reusable knowledge
-  OutcomeRecord (this module)            = what happened after / how the user judged it
+Runtime History (sai.runtime.history) records what execution did, a
+MemoryRecord (sai.runtime.memory) is what Sai chose to keep, and an
+OutcomeRecord is what happened after the run and how the user judged it.
 
-An OutcomeRecord is never appended into RuntimeEvent history, and never
-itself becomes a MemoryRecord, sai.runtime.learning turns a trusted
-(Outcome, run) pair into a CASE, deliberately, never automatically from
-this store alone.
+An OutcomeRecord never enters RuntimeEvent history and never becomes a
+MemoryRecord by itself. Only sai.runtime.learning turns a trusted
+(Outcome, run) pair into a CASE.
 """
 
 from __future__ import annotations
@@ -93,16 +91,16 @@ def _row_to_record(row: dict[str, Any]) -> Optional[OutcomeRecord]:
             origin=str(row.get("origin") or ORIGIN_RUN),  # rows before ADR-065 are RUN outcomes
             review_id=row.get("review_id") or None,
         )
-    except Exception:  # noqa: BLE001. A structurally-odd row is skipped, not fatal
+    except Exception:
         return None
 
 
 class OutcomeStore:
-    """Append-oriented, JSONL-backed OutcomeRecord store. No DB, no rewrite.
+    """Append-only JSONL store of OutcomeRecords.
 
-    Each POST is its own record. A run may legitimately receive more than one
-    outcome over time (e.g. an initial REJECTED, later a CORRECTED). Current
-    "latest outcome for a run" reads take the most recently appended one.
+    Each POST is its own record. A run may get several outcomes over time,
+    such as REJECTED and later CORRECTED. get_latest_for_run returns the one
+    appended last.
     """
 
     def __init__(self, *, persist: bool = True, persist_dir: Optional[Path] = None) -> None:
@@ -110,8 +108,8 @@ class OutcomeStore:
         self._persist = persist
         self._persist_dir = persist_dir
         self._by_id: dict[str, OutcomeRecord] = {}
-        self._order: list[str] = []  # insertion order, oldest first
-        self._by_run: dict[str, list[str]] = defaultdict(list)  # run_id -> outcome ids, append order
+        self._order: list[str] = []
+        self._by_run: dict[str, list[str]] = defaultdict(list)
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         if self._persist:
             self._load_existing()
@@ -135,7 +133,7 @@ class OutcomeStore:
                     continue
                 if rec.id not in self._by_id:
                     self._order.append(rec.id)
-                    if rec.run_id:  # a DAILY_REVIEW outcome has no run to index
+                    if rec.run_id:
                         self._by_run[rec.run_id].append(rec.id)
                 self._by_id[rec.id] = rec
             self._load_stats = {
@@ -146,14 +144,13 @@ class OutcomeStore:
 
     def append(self, record: OutcomeRecord) -> OutcomeRecord:
         """Append a new Outcome. Never rewrites a previous line on disk."""
-        # AUDIT-CORR-001 F04: persist BEFORE publishing to the in-memory index.
-        # Mutating RAM first meant a failed durable write left the record
-        # readable until restart and gone afterwards - two truths at once.
+        # AUDIT-CORR-001 F04: write to disk before the in-memory index, so a failed
+        # write never leaves a record that is readable until restart and then gone.
         if self._persist:
             try:
                 line = json.dumps(record.to_safe_dict(), ensure_ascii=False, default=str)
                 append_jsonl_line(self._file(), line)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise PersistenceError(
                     subsystem="outcome_store",
                     operation="append",
@@ -180,7 +177,6 @@ class OutcomeStore:
         return records[0] if records else None
 
     def list_recent(self, limit: int = 20, *, workspace_id: Optional[str] = None) -> list[OutcomeRecord]:
-        # Filter before the limit (ReviewStore/ProposalStore discipline).
         with self._lock:
             records = [self._by_id[i] for i in reversed(self._order)]
         if workspace_id:

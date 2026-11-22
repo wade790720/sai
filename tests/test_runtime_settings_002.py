@@ -60,7 +60,7 @@ class Qwen:
         self.calls: list[str] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":  # availability probe
+        if request.method == "GET":
             return httpx.Response(200, json={"data": []})
         model = json.loads(request.content)["model"]
         self.calls.append(model)
@@ -117,7 +117,7 @@ def _router(
     clock: Optional[Callable[[], float]] = None,
     env: Optional[dict[str, str]] = None,
 ) -> ModelRouter:
-    load_dotenv_once()  # before clearing, so a later first-load cannot re-add them
+    load_dotenv_once()
     for var in ("QWEN_MODEL", "ANTHROPIC_MODEL", "OPENAI_MODEL", "KIMI_MODEL", "SAI_LOCAL_MODEL"):
         monkeypatch.delenv(var, raising=False)
     for var, value in (env or {}).items():
@@ -129,8 +129,6 @@ def _router(
     def client(*args: Any, transport: Any = None, **kwargs: Any) -> httpx.Client:
         return real_client(*args, transport=transport or qwen_transport, **kwargs)
 
-    # Only the OpenAI-compatible adapter builds a bare client; the others pass
-    # their own MockTransport, which this leaves alone.
     monkeypatch.setattr(httpx, "Client", client)
 
     router = ModelRouter(
@@ -173,17 +171,13 @@ def _router(
         model=qwen_model,
         api_key=QWEN_KEY,
     )
-    # Local model off the chain: its probe is a real port.
     router.providers["local_openai_compatible"] = OpenAICompatibleProvider(
         name="local_openai_compatible", base_url="http://127.0.0.1:9/v1", model="qwen2.5:7b"
     )
     router.settings.update("local_openai_compatible", enabled=False)
     router.apply_settings()
-    router.health.record_success("local_openai_compatible", "seen", 1.0)  # a local model that has answered before
+    router.health.record_success("local_openai_compatible", "seen", 1.0)
     return router
-
-
-# ---------------------------------------------------------------- ROUTER
 
 
 def test_free_tier_only_is_quota_not_auth(monkeypatch):
@@ -239,7 +233,7 @@ def test_retry_after_sets_rate_limit_cooldown(monkeypatch):
 def test_attempt_chain_names_every_hop_and_the_real_root_cause(monkeypatch):
     router = _router(monkeypatch, anthropic=anthropic_no_credit, openai=openai_no_quota,
                      qwen_model="qwen-plus-latest")
-    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     result = router.generate("hi")
     assert result.status == "ok" and result.provider == "qwen"
     meta = result.metadata
@@ -271,15 +265,14 @@ def test_cooldown_skips_the_network_call(monkeypatch):
     ant, ant_calls = _counting(anthropic_no_credit)
     oai, oai_calls = _counting(openai_no_quota)
     router = _router(monkeypatch, anthropic=ant, openai=oai, qwen_model="qwen-plus-latest")
-    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     router.generate("one")
     second = router.generate("two")
-    assert len(ant_calls) == 1 and len(oai_calls) == 1  # not paid again
+    assert len(ant_calls) == 1 and len(oai_calls) == 1
     assert second.provider == "qwen"
     skipped = [a for a in second.metadata["attempts"] if a["outcome"] == "SKIPPED_COOLDOWN"]
     assert {a["provider"] for a in skipped} == {"anthropic", "openai"}
     assert skipped[0]["cooldown_until"]
-    # Skipped is not failed: attempted_providers lists network calls only.
     assert "anthropic" not in second.metadata["attempted_providers"]
 
 
@@ -288,7 +281,7 @@ def test_cooldown_is_bounded(monkeypatch):
     ant, ant_calls = _counting(anthropic_no_credit)
     router = _router(monkeypatch, anthropic=ant, qwen_model="qwen-plus-latest", clock=lambda: now[0])
     router.generate("one")
-    now[0] += 31 * 60  # past the billing cooldown
+    now[0] += 31 * 60
     router.generate("two")
     assert len(ant_calls) == 2
 
@@ -323,7 +316,7 @@ def test_check_route_is_a_manual_recheck(monkeypatch):
     router = _router(monkeypatch, qwen=qwen)
     router.generate("hi")
     assert router.health.cooling("qwen", "qwen-plus")
-    qwen.exhausted = ()  # allocation topped up
+    qwen.exhausted = ()
     check = router.check_route("qwen")
     assert check["ok"] and check["model"] == "qwen-plus"
     assert router.health.cooling("qwen", "qwen-plus") is None
@@ -414,13 +407,9 @@ def test_disabled_route_is_skipped_and_not_blamed(monkeypatch):
     assert result.provider == "qwen"
     assert "anthropic" not in result.metadata["attempted_providers"]
     assert result.metadata.get("failed_provider") != "anthropic"
-    # Pinned to the disabled provider explicitly: skipped, never called.
     pinned = router.generate("hi", provider="anthropic")
     assert pinned.metadata["attempts"][0]["outcome"] == "SKIPPED_DISABLED"
     assert ant_calls == []
-
-
-# -------------------------------------------------------------- SETTINGS
 
 
 def test_model_persists_and_reloads(monkeypatch, tmp_path: Path):
@@ -440,7 +429,6 @@ def test_settings_file_holds_no_secret(monkeypatch, tmp_path: Path):
     router.apply_settings()
     text = path.read_text(encoding="utf-8")
     assert QWEN_KEY not in text and "key" not in text.lower()
-    # and a model change never touched the credential
     assert router.providers["qwen"].api_key == QWEN_KEY
 
 
@@ -482,22 +470,19 @@ def test_control_view_never_carries_a_key(monkeypatch):
         assert key not in blob
 
 
-# ----------------------------------------------------------------- USAGE
-
-
 def test_observed_usage_recorded_per_route(monkeypatch, tmp_path: Path):
     ledger_path = tmp_path / "observed.jsonl"
     router = _router(monkeypatch, qwen_model="qwen-plus-latest", usage=UsageLedger(ledger_path))
     router.generate("hi")
     router.generate("again")
-    [row] = UsageLedger(ledger_path).summary()  # survives reload
+    [row] = UsageLedger(ledger_path).summary()
     assert (row["provider"], row["model"], row["requests"]) == ("qwen", "qwen-plus-latest", 2)
     assert (row["input_tokens"], row["output_tokens"]) == (18, 8)
     assert QWEN_KEY not in ledger_path.read_text(encoding="utf-8")
 
 
 def test_mock_answers_are_not_counted_as_usage(monkeypatch):
-    router = _router(monkeypatch)  # qwen-plus exhausted → mock answers
+    router = _router(monkeypatch)
     router.generate("hi")
     assert router.usage.summary() == []
 
@@ -529,15 +514,12 @@ def test_openai_and_anthropic_usage_need_admin_keys(monkeypatch):
     assert "admin" in cards["anthropic"]["usage_capability"].lower()
 
 
-# ------------------------------------------------------------------ CORE
-
-
 def test_run_metadata_keeps_the_attempt_chain(monkeypatch):
     from sai.runtime.core import SaiCore
     from sai.runtime.schema import SaiRequest
 
     router = _router(monkeypatch, anthropic=anthropic_no_credit, openai=openai_no_quota)
-    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})  # 可以當備援 ticked for both
+    router.settings.update_chain(order=[], fallback={"anthropic": True, "openai": True})
     core = SaiCore(router=router, prefer_mock=False, development_mode=True, growth_enabled=False)
     resp = core.handle(SaiRequest(input="hi"))
     meta = resp.run.metadata
@@ -553,11 +535,8 @@ def test_active_is_the_last_route_that_answered(monkeypatch):
     router.generate("hi")
     view = control_view(router)
     assert (view["active"]["provider"], view["active"]["model"]) == ("qwen", "qwen-plus-latest")
-    assert view["next_route"]["provider"] == "qwen"  # anthropic is cooling down
+    assert view["next_route"]["provider"] == "qwen"
     assert view["unavailable_routes"] == 1
-
-
-# ---------------------------------------------------------------- SERVER
 
 
 def _post(url: str, body: dict, origin: Optional[str] = "http://localhost:5173") -> tuple[int, dict]:
@@ -594,15 +573,12 @@ def test_http_apply_model_switches_without_restart(monkeypatch):
         assert (card["model"], card["model_source"], card["health"]) == (
             "qwen-plus-latest", "settings", "AVAILABLE",
         )
-        # switching away does not un-block the exhausted route
         [old] = card["other_routes"]
         assert (old["model"], old["health"]) == ("qwen-plus", "BLOCKED")
         assert QWEN_KEY not in json.dumps(body)
 
-        # the same live core now answers on the new model
         assert core.router.generate("hi").model == "qwen-plus-latest"
 
-        # a foreign page cannot switch models
         status, _ = _post(
             f"{base}/v1/providers/qwen/settings", {"model": "qwen-plus"}, origin="https://evil.example"
         )

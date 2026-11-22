@@ -1,4 +1,4 @@
-"""K-003A: Knowledge source intake & staging pipeline tests."""
+"""K-003A: Knowledge source intake and staging pipeline tests."""
 
 from __future__ import annotations
 
@@ -180,7 +180,7 @@ def test_manifest_written_correctly(tmp_path: Path):
     assert manifest["segment_count"] == run.segment_count
     assert manifest["staging_scope"]["kind"] == "staging"
     assert manifest["requested_destination_scope"]["id"] == "workspace.local-default"
-    assert manifest["normalization_version"] == "normalize.v2"  # INGEST-CLEAN-001
+    assert manifest["normalization_version"] == "normalize.v2"
     assert manifest["segmentation_version"] == "segment.v1"
     assert manifest["extractor"]["status"] == "not_run"
     assert manifest["semantic_extraction"] == "not_run"
@@ -228,5 +228,4 @@ def test_segments_jsonl_traceability(tmp_path: Path):
 def test_failed_run_not_staged_status(tmp_path: Path):
     with pytest.raises(IngestionError):
         run_ingestion(_req(tmp_path / "missing.md", run_id="fail-status"), staging_root=tmp_path)
-    # No artifact dir for pre-create failures
     assert not (tmp_path / "fail-status").exists()

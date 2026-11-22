@@ -36,8 +36,6 @@ BODY = {"query": "q", "results": [
 
 
 class Wire:
-    """Sentinel transport: records every request that would leave Sai."""
-
     def __init__(self, status: int = 200, body: dict = BODY) -> None:
         self.status, self.body, self.requests = status, body, []
 
@@ -49,12 +47,7 @@ class Wire:
         return [json.loads(r.content) for r in self.requests]
 
 
-# ------------------------------------------------------------------ config / key loading
-
-
 def _sandbox_config_with_search(enabled: bool) -> dict:
-    """The sandbox copy of config/sai.yaml with the search gate set by the test.
-    Whether the shipped file has search on or off is the Owner's choice, not a contract."""
     path = Path(os.environ["SAI_ROOT"]) / "config" / "sai.yaml"
     raw = yaml.safe_load(path.read_text("utf-8")) or {}
     raw.setdefault("research", {}).setdefault("search", {})["enabled"] = enabled
@@ -63,7 +56,7 @@ def _sandbox_config_with_search(enabled: bool) -> dict:
 
 
 def test_repo_defaults_select_tavily_and_keep_brave() -> None:
-    cfg = S.search_config()  # the repo's config/sai.yaml; its on/off gate is not asserted here
+    cfg = S.search_config()
     assert cfg["provider"] == "tavily" and cfg["egress_host"] == "api.tavily.com"
     assert cfg["key_env"] == "TAVILY_API_KEY" and cfg["budget_unit"] == "credits"
     assert cfg["cost_per_search"] == 1 and cfg["monthly_budget"] == 1000 and cfg["search_depth"] == "basic"
@@ -85,7 +78,7 @@ def test_key_is_read_from_the_root_env_local_and_never_overrides_process_env(tmp
     assert TavilySearchAdapter().configured() and secrets.get_api_key("TAVILY_API_KEY") == "tvly-from-env-local"
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-from-process")
     secrets.reset_dotenv_cache_for_tests()
-    assert secrets.get_api_key("TAVILY_API_KEY") == "tvly-from-process"  # process env wins
+    assert secrets.get_api_key("TAVILY_API_KEY") == "tvly-from-process"
     secrets.reset_dotenv_cache_for_tests()
 
 
@@ -93,9 +86,6 @@ def test_tavily_key_is_stripped_in_normal_tests() -> None:
     from tests.sandbox import credential_env_names
 
     assert "TAVILY_API_KEY" in credential_env_names() and "TAVILY_API_KEY" not in os.environ
-
-
-# ------------------------------------------------------------------ adapter (sentinel transport)
 
 
 def test_tavily_request_is_exactly_one_minimal_basic_post(monkeypatch) -> None:
@@ -113,7 +103,7 @@ def test_tavily_request_is_exactly_one_minimal_basic_post(monkeypatch) -> None:
                                                 "user-agent", "accept", "accept-encoding", "connection"}
     assert extra == set(), extra
     assert resp.status == "OK" and resp.billed is True and resp.cost == 1.0
-    assert resp.leads == [S.SearchLead(LEAD, 0)]  # URL + rank only; ftp dropped
+    assert resp.leads == [S.SearchLead(LEAD, 0)]
     assert "SENTINEL" not in repr(resp) and "tvly-" not in repr(resp)
 
 
@@ -139,28 +129,21 @@ def test_tavily_without_key_sends_nothing(monkeypatch) -> None:
     assert not adapter.configured() and adapter.search("JEV").error_code == "NOT_CONFIGURED" and wire.requests == []
 
 
-# ------------------------------------------------------------------ credits budget
-
-
 def test_credit_budget_uses_provider_reported_credits_and_is_per_provider(tmp_path: Path) -> None:
     path = tmp_path / "budget.jsonl"
     tav = SearchBudget(path, monthly_limit=3, cost_per_search=1, unit="credits", provider="tavily")
     brave = SearchBudget(path, monthly_limit=5, cost_per_search=0.005, unit="usd", provider="brave")
     r1 = tav.reserve("rr_1")
-    assert tav.settle(r1, "BILLED", actual=2) == 2 and tav.spent() == 2  # what Tavily reported, not a formula
+    assert tav.settle(r1, "BILLED", actual=2) == 2 and tav.spent() == 2
     brave.settle(brave.reserve("rr_1"), "BILLED")
-    assert tav.spent() == 2 and brave.spent() == 0.005  # never mixed across providers or units
-    # after a restart both re-read the SAME ledger file: still kept apart
+    assert tav.spent() == 2 and brave.spent() == 0.005
     assert SearchBudget(path, monthly_limit=3, cost_per_search=1, unit="credits", provider="tavily").spent() == 2
     assert SearchBudget(path, monthly_limit=5, cost_per_search=0.005, unit="usd", provider="brave").spent() == 0.005
     r2 = tav.reserve("rr_1")
-    assert r2 and tav.reserve("rr_1") is None  # 2 + 1 = 3 reserved: the ceiling holds before sending
-    assert tav.settle(r2, "UNKNOWN") == 1 and tav.settle(r2, "NOT_BILLED") == 1  # settled once
+    assert r2 and tav.reserve("rr_1") is None
+    assert tav.settle(r2, "UNKNOWN") == 1 and tav.settle(r2, "NOT_BILLED") == 1
     rows = [json.loads(x) for x in path.read_text("utf-8").splitlines()]
     assert {r["unit"] for r in rows if r["provider"] == "tavily"} == {"credits"}
-
-
-# ------------------------------------------------------------------ end to end through SaiCore
 
 
 def _core(tmp_path: Path, monkeypatch, *, wire: Wire, plan: dict, config=None, permit=True, key=True) -> SaiCore:
@@ -189,7 +172,7 @@ def test_tavily_end_to_end_consent_gateway_safefetcher_and_credits(tmp_path: Pat
                                  origin="DECLARED", workspace_id=WS)
     resp, _ = _chat(core, "幫我研究 日本腦炎 JEV Culex", "k-tav-0001", _search_consent=GRANT)
     [run] = _runs(core)
-    assert [b["query"] for b in wire.bodies()] == ["Japanese encephalitis transmission"]  # private one refused
+    assert [b["query"] for b in wire.bodies()] == ["Japanese encephalitis transmission"]
     assert "Kaohsiung" not in "".join(r.content.decode() for r in wire.requests)
     [src] = [s for s in run["sources"] if s.get("acquisition_mode") == "SEARCH_DISCOVERY"]
     assert src["url"] == LEAD and src["cite_id"] == "S1" and [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
@@ -198,7 +181,6 @@ def test_tavily_end_to_end_consent_gateway_safefetcher_and_credits(tmp_path: Pat
     assert core.search_budget.spent() == 1.0
     summary = resp.metadata["research"]["search"]
     assert summary["cost"] == 1.0 and summary["unit"] == "credits" and summary["queries"][0]["sources"] == 1
-    # transient results: no Tavily title / content / score persisted anywhere, and no key
     blob = "".join(f.read_text("utf-8", errors="ignore") for r in (tmp_path, Path(os.environ["SAI_ROOT"]))
                    for f in r.rglob("*") if f.is_file())
     for word in ("TAVILY-TITLE-SENTINEL", "TAVILY-CONTENT-SENTINEL", '"score"', "tvly-test-sentinel", "req-1"):
@@ -214,7 +196,7 @@ def test_brave_grant_does_not_open_tavily(tmp_path: Path, monkeypatch) -> None:
 
 
 @pytest.mark.parametrize("setup,reason", [
-    (dict(config=None, permit=True, key=True), "SEARCH_DISABLED"),     # config gate off
+    (dict(config=None, permit=True, key=True), "SEARCH_DISABLED"),
     (dict(permit=False), "WORKSPACE_NOT_PERMITTED"),
     (dict(key=False), "NOT_CONFIGURED"),
 ])

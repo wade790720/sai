@@ -34,8 +34,6 @@ class AttachmentStore:
         if self._root is not None or persist:
             self._load()
 
-    # -- layout -----------------------------------------------------------------
-
     @property
     def root(self) -> Path:
         """Created on first use: constructing a store does no I/O."""
@@ -62,13 +60,11 @@ class AttachmentStore:
             raise ValueError("not a sha256 hex digest")
         return self._inside(self.root / "blobs" / sha256[:2] / sha256)
 
-    # -- temp + finalize --------------------------------------------------------------
-
     def open_temp(self) -> tuple[Path, BinaryIO]:
         folder = self.root / "temp"
         folder.mkdir(parents=True, exist_ok=True)
         path = self._inside(folder / f"{secrets.token_hex(16)}.part")
-        return path, open(path, "xb")  # exclusive create: never an existing file
+        return path, open(path, "xb")
 
     def finalize(self, temp: Path, sha256: str) -> bool:
         """Move a verified temp file to its content address. Returns True if
@@ -122,8 +118,6 @@ class AttachmentStore:
         except OSError:
             return 0
 
-    # -- registry ------------------------------------------------------------------
-
     def _registry(self) -> Path:
         return self.root / "registry" / "attachments.jsonl"
 
@@ -135,7 +129,7 @@ class AttachmentStore:
             try:
                 rec = AttachmentRecord.from_row(row)
             except (ValueError, TypeError):
-                continue  # a foreign row is skipped, never fatal
+                continue
             self.records[rec.attachment_id] = rec
 
     def compact(self, max_bytes: int = 2_000_000) -> None:

@@ -1,12 +1,9 @@
 """AUDIT-CORR-001-B: the two remaining Reliability Freeze blockers.
 
 F04: a failed durable write must never be visible as current canonical state,
-     in ANY of the canonical stores (Personal Context was still ghosting).
+     in any of the canonical stores.
 F09: local_only with no eligible provider must return the normalized failure
      response, not crash.
-
-Everything here uses tmp_path and fake providers. Nothing in this file may
-touch the user's real Sai data directory or call a paid provider.
 """
 
 from __future__ import annotations
@@ -27,13 +24,8 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextSt
 from sai.runtime.proposal import AdjustmentProposal, ProposalStore
 from sai.runtime.review import SelfReviewRecord, SelfReviewStore
 
-# =====================================================================
-# F04, persistence truth across every canonical store
-# =====================================================================
-
 
 def _fail_jsonl_writes(monkeypatch) -> None:
-    """Make every append to a .jsonl file fail, leaving reads working."""
     real_open = Path.open
 
     def guarded(self: Path, mode: str = "r", *args: Any, **kwargs: Any):
@@ -44,7 +36,6 @@ def _fail_jsonl_writes(monkeypatch) -> None:
     monkeypatch.setattr(Path, "open", guarded)
 
 
-# Each case: name -> (build store, write a record, is the record visible?)
 def _personal_context(d: Path):
     def build() -> Any:
         return PersonalContextStore(persist=True, persist_dir=d)
@@ -138,8 +129,6 @@ def _conversation_thread(d: Path):
         store.create_thread(workspace_id=DEFAULT_WORKSPACE_ID, title="ghost")
 
     def visible(store):
-        # The store-level listing has no empty-thread filtering (that lives in
-        # SaiCore), so a ghost thread would show up here directly.
         return any(t.title == "ghost" for t in store.list_threads())
 
     return build, write, visible
@@ -188,17 +177,12 @@ STORE_CASES: dict[str, Callable[[Path], tuple]] = {
 def test_f04_failed_persist_leaves_no_ghost_in_any_canonical_store(
     store_name: str, tmp_path: Path, monkeypatch
 ) -> None:
-    """Contract: a write that failed to persist is not current state.
-
-    Personal Context was still mutating RAM before the durable append, and
-    even documented keeping the record visible "for this session", which is
-    precisely the two-truths defect: readable now, gone after restart.
-    """
+    """Contract: a write that failed to persist is not current state."""
     directory = tmp_path / store_name
     directory.mkdir(parents=True, exist_ok=True)
     build, write, visible = STORE_CASES[store_name](directory)
 
-    store = build()  # any setup writes happen before failure injection
+    store = build()
     _fail_jsonl_writes(monkeypatch)
     with pytest.raises(PersistenceError):
         write(store)
@@ -220,13 +204,7 @@ def test_f04_successful_persist_is_still_visible_and_survives_reload(tmp_path: P
     assert any(i.title == "kept" for i in PersonalContextStore(persist=True, persist_dir=d).list_active())
 
 
-# =====================================================================
-# F09, local_only with nothing eligible
-# =====================================================================
-
-
 def _spy_on_every_provider(router: ModelRouter) -> list[str]:
-    """Record any provider the router actually invokes."""
     called: list[str] = []
     for name, provider in router.providers.items():
         for method in ("generate", "generate_request"):
@@ -246,15 +224,9 @@ CLOUD_PROVIDERS = {"anthropic", "openai", "kimi", "groq", "qwen", "cloud_openai_
 
 
 def test_f09_local_only_with_no_eligible_provider_returns_normalized_failure() -> None:
-    """Contract: an unsatisfiable privacy constraint fails explicitly.
-
-    The previous test could never reach this branch because `mock` is always
-    in the local_only allowlist, which is exactly how a NameError shipped in
-    the failure path itself.
-    """
+    """Contract: an unsatisfiable privacy constraint fails explicitly."""
     router = ModelRouter()
     router.config = copy.deepcopy(router.config)
-    # An allowlist naming only a provider that is not configured at all.
     router.config["privacy_preference"]["local_only"] = {"allow": ["nonexistent_local_box"]}
     called = _spy_on_every_provider(router)
 
@@ -281,7 +253,6 @@ def test_f09_local_only_never_calls_cloud_and_mock_is_opt_in() -> None:
         ModelRequest(prompt="hello"), privacy_requirement="local_only"
     )
     assert not (set(called) & CLOUD_PROVIDERS), f"cloud leak: {called}"
-    # Local endpoint typically unavailable in tests → explicit error, not silent mock.
     assert response.status == "error" and response.mock is False
     assert response.error_code in {c.value for c in CONFIGURATION_ERRORS}
 

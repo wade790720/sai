@@ -1,7 +1,7 @@
 """INTAKE-GROWTH-CONSENT-001: release may carry a growth grant.
 
-Checked consent → release with grant_id → Knowledge grows on the grant provider only.
-Unchecked → still shelves; growth records grant_missing; zero model calls.
+With consent checked, release carries a grant_id and Knowledge grows on the grant provider only.
+With it unchecked, the file still shelves, growth records grant_missing, and no model is called.
 
 Mock providers only. No network, no keys, no paid calls. No real data/.
 """
@@ -33,7 +33,6 @@ def server(tmp_path: Path):
 
 
 def _stage_open(base: str, files: dict[str, str]) -> tuple[str, list[str]]:
-    """Upload and inventory only (release waits for the Owner grant choice)."""
     status, body = post(base, "/v1/collections", {"name": "consent"})
     cid = body["collection"]["id"]
     assert status == 201

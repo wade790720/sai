@@ -34,9 +34,6 @@ POST_TURN_PENDING = "POST_TURN_PENDING"
 POST_TURN_FAILED = "POST_TURN_FAILED"
 COMPLETE = "COMPLETE"
 
-# ponytail: fixed lock stripes, so the lock table never grows; two different
-# keys that share a stripe just wait for each other (1 in 64). Per-key locks if
-# one runtime ever serves many people at once.
 _STRIPES = [threading.Lock() for _ in range(64)]
 
 
@@ -113,7 +110,7 @@ def turn_view(user: ConversationMessage, assistant: Optional[ConversationMessage
     if assistant is None:
         state, post = USER_PERSISTED, "not_started"
     elif assistant.metadata.get("status") == "error" or assistant.metadata.get("post_turn") != "async":
-        state, post = COMPLETE, "not_applicable"  # an error answer, or cognition ran inline
+        state, post = COMPLETE, "not_applicable"
     elif job is None:
         state, post = POST_TURN_FAILED, "enqueue_failed" if enqueue_failed else "missing"
     else:
@@ -128,7 +125,6 @@ def turn_view(user: ConversationMessage, assistant: Optional[ConversationMessage
         "run_id": assistant.run_id if assistant else None,
         "state": state,
         "post_turn_status": post,
-        # a same-key retry fixes it: resume the answer, or enqueue the missing job
         "reconciliation_needed": state == USER_PERSISTED or post in ("missing", "enqueue_failed"),
         "cognition_job_id": job.id if job else None,
         "cognition_job_reused": job_reused,

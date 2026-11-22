@@ -26,7 +26,6 @@ def test_as_is_draft_has_the_refine2_shape_and_calls_no_model(tmp_path: Path):
     assert got["v"] == 2 and got["pipeline"] == refine.PIPELINE_VERSION and got["stale"] is False
     headings = [s["heading"] for s in got["body"]["sections"]]
     assert {"需要的器材", "基本比例", "步驟"} <= set(headings)
-    # Blocks are the source's own text: lists and tables keep their lines, every unit cites its segment.
     items = [i["text"] for b in _blocks(got, "list") for i in b["items"]]
     assert "手沖壺：細口，容量 600 毫升以上。" in items
     table = _blocks(got, "table")[0]
@@ -61,10 +60,9 @@ def test_as_is_draft_goes_stale_when_the_source_changes(tmp_path: Path, monkeypa
     got = refine.mark_as_is(library, sid)
     monkeypatch.setattr(refine, "_now", lambda: "2026-11-14T09:00:00+00:00")
     real = library.content_hash
-    library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8  # type: ignore[method-assign]
+    library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8
     stale = refine.saved(library, sid)
     assert stale["id"] == got["id"] and stale["stale"] and stale["stale_reason"] == "source_changed"
-    # A stale as-is draft can be marked again: a new as-is draft for the new content.
     again = refine.mark_as_is(library, sid)
     assert again["ok"] and again["id"] != got["id"]
 
@@ -78,7 +76,7 @@ def test_delete_appends_a_tombstone_and_leaves_old_rows_byte_identical(tmp_path:
     got = refine.delete(library, made["id"])
     assert got["ok"] and got["refined"] is None
     after = path.read_bytes()
-    assert after.startswith(before)  # nothing before the tombstone changed
+    assert after.startswith(before)
     added = [json.loads(line) for line in after[len(before):].decode("utf-8").splitlines() if line.strip()]
     assert len(added) == 1 and added[0]["type"] == "tombstone" and added[0]["refined_id"] == made["id"]
     assert added[0]["v"] == 1
@@ -102,7 +100,7 @@ def test_a_refine1_row_can_be_deleted(tmp_path: Path):
 
 def _source_changes(library) -> None:
     real = library.content_hash
-    library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8  # type: ignore[method-assign]
+    library.content_hash = lambda s: None if real(s) is None else "deadbeef" * 8
 
 
 def test_undo_of_as_is_does_not_bring_the_earlier_stale_draft_back(tmp_path: Path):
@@ -129,7 +127,7 @@ def test_deleting_a_stale_refine2_draft_does_not_bring_the_refine1_draft_back(tm
     made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     _source_changes(library)
     assert refine.saved(library, sid)["id"] == made["id"] and refine.saved(library, sid)["stale"]
-    assert refine.delete(library, made["id"])["refined"] is None  # one delete is enough
+    assert refine.delete(library, made["id"])["refined"] is None
     assert refine.saved(library, sid) is None and refine.by_id(library, "ref_old") is None
     group = {"sources": [{"id": sid}]}
     refine.add_region_counts(library, [group])
@@ -146,13 +144,12 @@ def test_deleting_an_older_draft_keeps_the_newer_draft(tmp_path: Path):
                              "pipeline": "refine/1", "provider": "mock", "result": old})
     router = Router()
     made = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
-    assert refine.delete(library, "ref_old")["ok"]  # a stale tab deletes the old id
+    assert refine.delete(library, "ref_old")["ok"]
     kept = refine.saved(library, sid)
     assert kept["id"] == made["id"] and not kept["stale"] and refine.by_id(library, "ref_old") is None
 
 
 def test_undo_of_refine_again_on_a_finished_source_does_not_bring_the_stale_model_draft_back(tmp_path: Path):
-    # 再提煉 on a source the gate skips writes an as-is draft over the stale model draft; undoing it leaves nothing.
     from tests.knowledge.test_refined_documents import _override
 
     library, sid = _fixture(tmp_path, "finished_guide.md")
@@ -179,9 +176,7 @@ def test_as_is_keeps_a_code_block_as_one_block():
     blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
     assert [b["kind"] for b in blocks] == ["paragraph", "paragraph", "paragraph"]
     assert blocks[1]["text"] == "```\n- not an item\n| a | b |\n|---|---|\n\n1. not numbered\n```"
-    # Nothing dropped: the blocks hold the source text (the round-trip helper drops cell bars).
     assert _block_text(blocks) == "".join(text.split()).replace("|", "")
-    # A fence that never closes runs to the end of the segment.
     open_end = refine._as_is_blocks({"id": "s", "text": "x\n~~~\n- a\n~~~\n- b\n```\ncode\n- c", "heading": None,
                                      "page": None})
     assert [b["kind"] for b in open_end] == ["paragraph", "paragraph", "list", "paragraph"]
@@ -311,7 +306,6 @@ def test_http_mark_and_delete(monkeypatch, tmp_path: Path):
 
 
 def test_a_new_draft_with_a_tombstoned_id_shows_again(tmp_path: Path, monkeypatch):
-    # Ids are deterministic per source, hash and second, so mark, undo and mark again in one second reuse the id.
     library, sid = _fixture(tmp_path, "finished_guide.md")
     monkeypatch.setattr(refine, "_now", lambda: "2026-11-14T08:00:00+00:00")
     first = refine.mark_as_is(library, sid)
@@ -322,8 +316,6 @@ def test_a_new_draft_with_a_tombstoned_id_shows_again(tmp_path: Path, monkeypatc
 
 
 def test_as_is_blocks_keep_the_source_text_when_a_list_item_repeats():
-    # Round trip: the blocks' text, in order, is the source text (list marks dropped). A repeated last item
-    # once made the paragraph after the list repeat lines of the list.
     text = "intro\n- a\n- b\n- a\nend"
     blocks = refine._as_is_blocks({"id": "segment.0001", "text": text, "heading": None, "page": None})
     assert [b["kind"] for b in blocks] == ["paragraph", "list", "paragraph"]
@@ -375,7 +367,7 @@ def test_as_is_blocks_round_trip_every_refine_fixture(tmp_path: Path):
         for seg in library.segments(sid):
             text = str(seg["text"] or "")
             if not text.strip() or text.strip() == seg.get("heading"):
-                continue  # a heading-only segment is the section heading, not a block
+                continue
             assert _block_text(refine._as_is_blocks(seg)) == _plain(text), (path.name, seg["id"])
 
 
@@ -399,11 +391,10 @@ def _drop_fixtures(tmp_path: Path, names: list[str]):
 def test_a_clear_source_counts_as_refined_before_anyone_opens_refine(tmp_path: Path):
     library, sid = _fixture(tmp_path, "finished_guide.md")
     assert not refine.store_file(library).exists()
-    assert _counts(library, [sid]) == {"done": 1, "total": 1}  # no POST refine, no model
+    assert _counts(library, [sid]) == {"done": 1, "total": 1}
     draft = refine.saved(library, sid)
     assert draft["mode"] == refine.AS_IS and draft["calls"] == []
     rows = refine.store_file(library).read_bytes()
-    # Opening 提煉 later finds the same draft and appends nothing.
     got = refine.respond(library, NoCallRouter(), ("mock", "mock-a"), sid, _consent(library, NoCallRouter(), sid))
     assert got["mode"] == "skipped" and got["refined_id"] == draft["id"]
     assert _counts(library, [sid]) == {"done": 1, "total": 1}
@@ -411,11 +402,10 @@ def test_a_clear_source_counts_as_refined_before_anyone_opens_refine(tmp_path: P
 
 
 def test_backfill_appends_only_and_runs_once(tmp_path: Path, monkeypatch):
-    # Sources skipped before the gate saved drafts: refined.jsonl has rows, none for these sources.
     library, sids = _drop_fixtures(tmp_path, ["finished_guide.md", "finished_memo.md", "loose_notes.md"])
     loose = sids[2]
     refine.mark_as_is(library, loose)
-    refine.delete(library, refine.saved(library, loose)["id"])  # an undone 不需提煉 stays undone
+    refine.delete(library, refine.saved(library, loose)["id"])
     before = refine.store_file(library).read_bytes()
     first = _counts(library, sids)
     after = refine.store_file(library).read_bytes()
@@ -435,7 +425,6 @@ def test_a_source_that_needs_refining_is_read_once_and_not_marked(tmp_path: Path
 
 
 def test_auto_save_does_not_block_a_quick_refine_anyway(tmp_path: Path, monkeypatch):
-    # Only proves the override is not refused with already_running while an automatic save is running.
     from tests.knowledge.test_refined_documents import _override
 
     library, sid = _fixture(tmp_path, "finished_guide.md")
@@ -463,10 +452,10 @@ def test_a_paid_draft_is_saved_after_an_automatic_save_in_progress(tmp_path: Pat
     got = {}
     worker = threading.Thread(target=lambda: got.update(
         made=refine.respond(library, router, ("mock", "mock-a"), sid, override)))
-    with refine._MARK_LOCK:  # an automatic save is between its check and its append
+    with refine._MARK_LOCK:
         worker.start()
         worker.join(0.5)
-        assert worker.is_alive() and refine.saved(library, sid) is None  # the model draft waits
+        assert worker.is_alive() and refine.saved(library, sid) is None
         refine.mark_as_is(library, sid)
     worker.join(10)
     assert got["made"]["mode"] == "rebuild" and refine.saved(library, sid)["id"] == got["made"]["id"]
@@ -476,10 +465,10 @@ def test_an_undo_during_a_count_stays_undone(tmp_path: Path):
     library, sid = _fixture(tmp_path, "finished_guide.md")
     counted = {}
     other_tab = threading.Thread(target=lambda: counted.update(c=_counts(library, [sid])))
-    with refine._MARK_LOCK:  # one count is saving; a second count waits for it
+    with refine._MARK_LOCK:
         other_tab.start()
         other_tab.join(0.3)
-        refine.delete(library, refine.mark_as_is(library, sid)["id"])  # saved, then the person clicks 撤銷
+        refine.delete(library, refine.mark_as_is(library, sid)["id"])
     other_tab.join(10)
     assert counted["c"] == {"done": 0, "total": 1}
     assert refine.saved(library, sid) is None
@@ -506,19 +495,19 @@ def test_clicks_and_paid_drafts_do_not_wait_for_a_first_count(tmp_path: Path, mo
     count = threading.Thread(name="count", target=lambda: counted.update(c=_counts(library, [clicked, paid, undone])))
     count.start()
     try:
-        assert reading.wait(10)  # the count is reading segments
+        assert reading.wait(10)
         assert refine.mark_as_is(library, clicked)["ok"]
         made = refine.respond(library, router, ("mock", "mock-a"), paid, override)
         assert made["mode"] == "rebuild"
-        refine.delete(library, refine.mark_as_is(library, undone)["id"])  # 不需提煉, then 撤銷
-        assert count.is_alive()  # all of it happened while the count was still reading
+        refine.delete(library, refine.mark_as_is(library, undone)["id"])
+        assert count.is_alive()
     finally:
         release.set()
         count.join(10)
     assert counted["c"] == {"done": 2, "total": 3}
     assert refine.saved(library, clicked)["mode"] == refine.AS_IS
     assert refine.saved(library, paid)["id"] == made["id"]
-    assert refine.saved(library, undone) is None  # the count did not save it again
+    assert refine.saved(library, undone) is None
     rows = [json.loads(line) for line in refine.store_file(library).read_text(encoding="utf-8").splitlines()]
     assert [r["source_id"] for r in rows if r["type"] == "result"].count(clicked) == 1
 
@@ -552,17 +541,17 @@ def test_refine_anyway_after_a_skip_still_counts_as_refined(tmp_path: Path):
 
 
 @pytest.mark.parametrize("names,pending", [
-    ([], 0),  # empty: no source
-    (["finished_guide.md", "loose_notes.md"], 1),  # sparse: one skipped, one that still needs refining
+    ([], 0),
+    (["finished_guide.md", "loose_notes.md"], 1),
     (["finished_guide.md", "finished_memo.md", "finished_policy.md", "loose_notes.md", "chat_log.txt",
-      "daily_notes.md"] * 4, 12),  # heavy
+      "daily_notes.md"] * 4, 12),
 ])
 def test_region_counts_in_empty_sparse_and_heavy_libraries(tmp_path: Path, names: list[str], pending: int):
     import time
 
     library, sids = _drop_fixtures(tmp_path, names)
     start = time.perf_counter()
-    first = _counts(library, sids)  # nobody opened 提煉: clear sources are saved as 不需提煉 here
+    first = _counts(library, sids)
     first_ms = (time.perf_counter() - start) * 1000
     start = time.perf_counter()
     again = _counts(library, sids)

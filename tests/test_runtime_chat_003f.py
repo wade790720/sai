@@ -42,8 +42,6 @@ VISION = {"image_kind": "photo", "visible_text": "PERMIT HX-204",
 
 
 class Pipeline:
-    """A core wired like the live runtime (async cognition, persisted stores),
-    with every store under tmp_path, calling it again is a process restart."""
 
     def __init__(self, tmp_path: Path, monkeypatch, vision: Optional[FakeVision] = None) -> None:
         self.tmp = tmp_path
@@ -106,28 +104,23 @@ def mid_of(resp, representation: str) -> str:
     return next(f"M{i + 1}" for i, b in enumerate(rows) if (b.get("representation") or "text") == representation)
 
 
-# -- the whole chain, once ------------------------------------------------------------------------
-
-
 def test_pipeline_end_to_end_with_governance_restart_retry_and_cleanup(tmp_path, monkeypatch):
     p = Pipeline(tmp_path, monkeypatch)
     pdf = up(p.core.attachments, make_pdf(PAGES), "heron.pdf")
     photo = up(p.core.attachments, image(), "permit.png")
     knowledge_before = p.core.knowledge.stats()
 
-    # 1. document: the file-level claim is pinned to page 2 because only page 2 holds the quote
     pdf_ref = f"file:{pdf.sha256[:16]}"
     pre = p.core.handle(SaiRequest(input="Where does the Heron survey start?",
                                    metadata={"attachments": [pdf.summary()]}))
     pages = [b["page"] for b in pre.metadata["knowledge_basis"] if b.get("attachment")]
-    s2 = f"S{pages.index(2) + 1}"  # this turn's id for page 2
+    s2 = f"S{pages.index(2) + 1}"
     r1, th = p.send("Where does the Heron survey start?", [pdf], "ctid-003f-pdf",
                     answer=f"It starts on the north ridge. [{s2}]",
                     growth=proposal(concepts=[grounded("Survey Start", pdf_ref, P2_QUOTE),
                                               concept("Survey Seems Early", origin="ASSISTANT_INFERENCE",
                                                       description="the survey may start early in the season")]))
     assert [(x["page"], x["url"]) for x in r1.metadata["citations"]] == [(2, None)]
-    # 2. image: OCR grounds relative to the transcription; the description never does
     r0 = p.core.handle(SaiRequest(input="permit?", metadata={"attachments": [photo.summary()],
                                                              "vision_consent": p.core.attachments.vision.eligible()}))
     ocr_m, desc_m = mid_of(r0, "ocr"), mid_of(r0, "vision_description")
@@ -137,7 +130,7 @@ def test_pipeline_end_to_end_with_governance_restart_retry_and_cleanup(tmp_path,
                                    evidence=[{"target": "Lake Is Calm", "summary": "the water looks still",
                                               "stance": "SUPPORTS", "origin": "SOURCE_GROUNDED", "material": desc_m,
                                               "support": "the water looks still", "rationale": "description"}]))
-    assert len(p.vision.calls) == 1  # the direct handle() read it; the chat turn reused the snapshot
+    assert len(p.vision.calls) == 1
     c = p.candidates()
     assert c["Survey Start"]["provenance"]["locator"] == "page:2"
     assert c["Survey Start"]["provenance"]["source_authority"] == "USER_SUPPLIED"
@@ -145,10 +138,9 @@ def test_pipeline_end_to_end_with_governance_restart_retry_and_cleanup(tmp_path,
     assert c["Permit Code"]["provenance"]["source_authority"] == "MODEL_DERIVED"
     assert c["Permit Code"]["provenance"]["representation"] == "image_ocr"
     assert c["Lake Is Calm"]["provenance"]["origin"] == "ASSISTANT_INFERENCE"
-    assert not [x for x in c.values() if x["kind"] == "evidence"]  # the description made no Evidence
-    assert all(x["status"] == "CANDIDATE" for x in c.values())  # nothing auto-confirmed
+    assert not [x for x in c.values() if x["kind"] == "evidence"]
+    assert all(x["status"] == "CANDIDATE" for x in c.values())
 
-    # 3. governance: confirm one, reject one; neither touches authority; no promotion to Knowledge
     before = {k: dict(v["provenance"]) for k, v in c.items()}
     p.core.growth.candidates.set_status(c["Permit Code"]["id"], CONFIRMED_STATUS)
     p.core.growth.candidates.set_status(c["Survey Start"]["id"], REJECTED_STATUS)
@@ -159,25 +151,22 @@ def test_pipeline_end_to_end_with_governance_restart_retry_and_cleanup(tmp_path,
                                 store=p.core.growth.candidates)
     assert "vision model's transcription" in format_candidates(items)
 
-    # 4. World got references only
     ids = {v["id"] for v in after.values()}
     placements = p.core.domain_placements.list_all(workspace_id=p.core.workspace_id)
     assert all(pl.knowledge_ref in ids for pl in placements)
     counts = (len(after), p.placements(), len(p.growth_router.requests), len(p.world_router.requests))
 
-    # 5. restart, then the same sends again: one logical turn each, nothing new anywhere
     p.start()
     for text, recs, key in (("Where does the Heron survey start?", [pdf], "ctid-003f-pdf"),
                             ("What does the permit say?", [photo], "ctid-003f-img")):
         resp, _ = p.send(text, recs, key, thread=th["id"] if key.endswith("img") else None)
         assert resp.metadata["turn"]["replayed"]
     for job in p.core.cognition_jobs.list_recent(limit=100):
-        p.worker.process_job(job)  # re-running finished jobs adds nothing
+        p.worker.process_job(job)
     assert p.answers == 0 and len(p.vision.calls) == 1
     assert (len(p.candidates()), p.placements()) == counts[:2]
     assert {k: v["provenance"] for k, v in p.candidates().items()} == before
 
-    # 6. cleanup: raw bytes go, the two referenced snapshots stay (the REJECTED one too: audit)
     for rec in list(p.core.attachments.store.records.values()):
         p.core.attachments.lifecycle._expire(rec)
     p.core.attachments.lifecycle.run()
@@ -187,9 +176,6 @@ def test_pipeline_end_to_end_with_governance_restart_retry_and_cleanup(tmp_path,
         snap = p.candidates()[title]["provenance"]["source_snapshot"]
         rec = p.core.attachments.store.records[snap["attachment_id"]]
         assert p.core.attachments.snapshots.get(rec.sha256, snap["snapshot_version"]) is not None
-
-
-# -- provider / consent failure inside the chain ----------------------------------------------------
 
 
 def test_vision_outage_leaves_the_image_unread_and_ungroundable(tmp_path, monkeypatch):
@@ -211,9 +197,6 @@ def test_denied_consent_sends_nothing_and_grounds_nothing(tmp_path, monkeypatch)
     assert p.vision.calls == []
     assert resp.metadata["attachment_reads"][0]["failure_code"] == "VISION_CONSENT_REQUIRED"
     assert p.candidates()["Permit Code"]["provenance"]["origin"] == "ASSISTANT_INFERENCE"
-
-
-# -- nothing sensitive in any persisted store -----------------------------------------------------
 
 
 def test_no_key_path_or_raw_bytes_in_any_persisted_record(tmp_path, monkeypatch):
@@ -238,9 +221,6 @@ def test_no_key_path_or_raw_bytes_in_any_persisted_record(tmp_path, monkeypatch)
     assert checked >= 5
 
 
-# -- heavy use --------------------------------------------------------------------------------------
-
-
 def test_heavy_mixed_use_with_cleanup_and_restart_stays_stable(tmp_path, monkeypatch):
     p = Pipeline(tmp_path, monkeypatch)
     files = [("a.pdf", make_pdf(PAGES)), ("b.png", image()), ("c.txt", DOC), ("d.md", b"# Notes\nRoute 7 is closed."),
@@ -248,16 +228,16 @@ def test_heavy_mixed_use_with_cleanup_and_restart_stays_stable(tmp_path, monkeyp
     sent = []
     for i in range(24):
         name, data = files[i % len(files)]
-        rec = up(p.core.attachments, data, name)  # repeats: a new handle to the same bytes each time
+        rec = up(p.core.attachments, data, name)
         growth = proposal(concepts=[grounded(f"Pump Key {chr(65 + i)}", "M1", DOC_QUOTE)]) if name == "c.txt" \
             else proposal()
         key = f"ctid-003f-heavy-{i:02d}"
         p.send(f"what is in {name}?", [rec], key, growth=growth)
         sent.append((f"what is in {name}?", rec, key))
         if i % 6 == 5:
-            p.core.attachments.lifecycle.run()  # cleanup under protected references
+            p.core.attachments.lifecycle.run()
         if i == 12:
-            p.start()  # restart mid-run
+            p.start()
     vision_calls = len(p.vision.calls)
     before = (len(p.candidates()), p.placements())
     p.start()
@@ -265,11 +245,11 @@ def test_heavy_mixed_use_with_cleanup_and_restart_stays_stable(tmp_path, monkeyp
         resp, _ = p.send(text, [rec], key)
         assert resp.metadata["turn"]["replayed"]
     assert (len(p.candidates()), p.placements()) == before and p.answers == 0
-    assert vision_calls == 2  # two distinct images; every repeat (and the restart) reused the snapshot cache
+    assert vision_calls == 2
     grounded_titles = [t for t, c in p.candidates().items() if c["provenance"]["origin"] == "SOURCE_GROUNDED"]
     assert len(grounded_titles) == 5 and all(p.candidates()[t]["provenance"]["source_authority"] == "USER_SUPPLIED"
                                              for t in grounded_titles)
     for rec in list(p.core.attachments.store.records.values()):
         p.core.attachments.lifecycle._expire(rec)
     p.core.attachments.lifecycle.run()
-    assert len(p.snapshots()) == 1  # only the text file's snapshot is referenced by a Candidate
+    assert len(p.snapshots()) == 1

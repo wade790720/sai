@@ -89,7 +89,6 @@ export function RuntimeControl({ onUp }: { onUp?: () => void }) {
         if (data.ok) {
           noteProcessFromDevStatus(true)
           onUp?.()
-          // Probe real browser→runtime reachability; do not fake 已連線.
           await checkConnection()
         } else {
           noteProcessFromDevStatus(false)

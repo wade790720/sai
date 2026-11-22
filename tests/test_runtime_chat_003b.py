@@ -23,8 +23,6 @@ from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest
 from tests.test_living_003 import concept, proposal, service
 
-# -- fixtures: real PDFs, generated deterministically --------------------------------------
-
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -72,16 +70,13 @@ def up(service_: AttachmentService, data: bytes, name: str, ws: str = "workspace
     return service_.upload(stream, declared_length=len(data), filename=name, workspace_id=ws)
 
 
-# -- B. formats ------------------------------------------------------------------------------
-
-
 def test_1_txt_utf8_cjk_and_encoding_policy(tmp_path: Path) -> None:
     s = svc(tmp_path)
     rec = up(s, "﻿第一段：營收成長 12%。\r\n\r\n\r\n第二段：毛利 42%。   \n".encode(), "筆記.txt")
     snap = s.extract(rec)
     assert snap.status == ex.READY and snap.pages is None and snap.method == "utf-8"
-    assert snap.text == "第一段：營收成長 12%。\n\n第二段：毛利 42%。"  # BOM, CRLF, trailing space, extra blank lines normalized
-    # UTF-8 only: anything else is refused at upload (003A) and again at extraction
+    assert snap.text == "第一段：營收成長 12%。\n\n第二段：毛利 42%。"
+    # UTF-8 only: upload refuses anything else (003A), and so does extraction.
     from sai.attachments import AttachmentError
     with pytest.raises(AttachmentError):
         up(s, "營收".encode("big5"), "big5.txt")
@@ -96,7 +91,7 @@ def test_2_markdown_keeps_headings_lists_and_code(tmp_path: Path) -> None:
     snap = s.extract(up(s, md.encode(), "plan.md"))
     assert snap.text == md and snap.method == "utf-8 markdown"
     chunks = reading._chunks(snap)
-    assert [snap.text[c.start:c.end].split("\n")[0] for c in chunks] == ["# Plan", "## Next"]  # heading starts a section
+    assert [snap.text[c.start:c.end].split("\n")[0] for c in chunks] == ["# Plan", "## Next"]
 
 
 def test_3_4_pdf_pages_are_real_boundaries(tmp_path: Path) -> None:
@@ -113,7 +108,7 @@ def test_3_4_pdf_pages_are_real_boundaries(tmp_path: Path) -> None:
 def test_4b_pdf_radical_forms_fold_back_to_ideographs() -> None:
     # found live: Chrome's zh-TW PDF text layer uses radical code points
     assert ex.fold_radicals("第⼀階段 ⽇期 3 ⽉ 營運⻑") == "第一階段 日期 3 月 營運長"
-    assert ex.fold_radicals("：①ＡＢ") == "：①ＡＢ"  # nothing else is folded
+    assert ex.fold_radicals("：①ＡＢ") == "：①ＡＢ"
 
 
 def test_5_page_and_char_caps(tmp_path: Path) -> None:
@@ -123,7 +118,7 @@ def test_5_page_and_char_caps(tmp_path: Path) -> None:
     s2 = svc(tmp_path / "b", extract_max_chars=60)
     snap = s2.extract(up(s2, make_pdf(PAGES), "long.pdf"))
     assert snap.status == ex.READY and snap.truncated and len(snap.text.replace("\n\n", "")) == 60
-    assert len(snap.pages) == 2  # the cap cut page 2; page 3 was never extracted, never claimed
+    assert len(snap.pages) == 2
 
 
 def test_6_scanned_pdf_is_no_text_never_read(tmp_path: Path) -> None:
@@ -156,10 +151,10 @@ def _pid_alive(pid: int) -> bool:
 
     try:
         h = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return False
     try:
-        return win32process.GetExitCodeProcess(h) == 259  # STILL_ACTIVE
+        return win32process.GetExitCodeProcess(h) == 259
     finally:
         win32api.CloseHandle(h)
 
@@ -175,12 +170,12 @@ def test_9_parser_timeout_and_crash_are_contained(tmp_path: Path, monkeypatch) -
     monkeypatch.setattr(ex, "WORKER", hang)
     snap = s.extract(rec)
     assert snap.failure_code == "PDF_TIMEOUT" and snap.elapsed_ms < 6000
-    assert not _pid_alive(int(pidfile.read_text()))  # killed, not orphaned
-    assert s.cached_snapshot(rec) is None  # transient: not cached, the next use retries
+    assert not _pid_alive(int(pidfile.read_text()))
+    assert s.cached_snapshot(rec) is None
     monkeypatch.setattr(ex, "WORKER", crash)
     assert s.extract(rec).failure_code == "WORKER_FAILED" and s.cached_snapshot(rec) is None
     monkeypatch.undo()
-    assert s.extract(rec).status == ex.READY  # retry is idempotent
+    assert s.extract(rec).status == ex.READY
     assert not list((tmp_path / "att" / "snapshots").rglob("*.part"))
 
 
@@ -189,12 +184,11 @@ def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: P
     data = make_pdf(PAGES)
     a, b = up(s, data, "a.pdf"), up(s, data, "b.pdf", ws="other-ws")
     first = s.extract(a)
-    assert s.cached_snapshot(b).text_hash == first.text_hash  # one extraction for one blob
+    assert s.cached_snapshot(b).text_hash == first.text_hash
     assert s.receipt(b)["attachment_id"] == b.attachment_id and s.receipt(b)["display_name"] == "b.pdf"
-    again = AttachmentService(root=tmp_path / "att")  # restart
+    again = AttachmentService(root=tmp_path / "att")
     hit = again.cached_snapshot(again.resolve(a.attachment_id, "workspace.local-default"))
     assert hit is not None and hit.text == first.text and again.receipt(a)["extraction"]["status"] == ex.READY
-    # tampered snapshot file -> not the snapshot
     path = next((tmp_path / "att" / "snapshots").rglob("*.json"))
     row = json.loads(path.read_text(encoding="utf-8"))
     row["text"] = row["text"].replace("ZEBRA-42", "LION-99")
@@ -212,14 +206,11 @@ def test_14_fair_budget_and_page_selection(tmp_path: Path) -> None:
     full = {n: b - a for n, (a, b) in enumerate(snap.pages, 1)}
     picked = reading.select(snap, "What is the warranty period?", 3000)
     assert sum(e.end - e.start for e in picked) <= 3000
-    assert [e.end - e.start for e in picked if e.page == 6] == [full[6]]  # the relevant page, whole
+    assert [e.end - e.start for e in picked if e.page == 6] == [full[6]]
     named = reading.select(snap, "第 8 頁寫什麼？", 2000)
     assert [e.end - e.start for e in named if e.page == 8] == [min(full[8], 2000)]
     lead = reading.select(snap, "摘要一下", 2000)
-    assert lead[0].page == 1  # no overlap -> the beginning, in order
-
-
-# -- runtime turn --------------------------------------------------------------------------------
+    assert lead[0].page == 1
 
 
 def _core(tmp_path: Path) -> SaiCore:
@@ -264,9 +255,9 @@ def test_b_e_f_pdf_turn_cites_the_real_page(tmp_path: Path, monkeypatch) -> None
     assert "ZEBRA-42" in prompt and "ATTACHED FILES" in prompt and "FILES." in system
     [cite] = resp.metadata["citations"]
     assert cite["page"] == 3 and cite["title"] == "report.pdf · 第 3 頁" and cite["url"] is None
-    assert cite["authority"] == "USER_SUPPLIED" and cite["verification_state"] == "UNVERIFIED"  # 17
+    assert cite["authority"] == "USER_SUPPLIED" and cite["verification_state"] == "UNVERIFIED"
     a, b = catalog[2]["spans"][0]
-    assert core.attachments.cached_snapshot(rec).text[a:b] == PAGES[2]  # page 3 traces to page 3
+    assert core.attachments.cached_snapshot(rec).text[a:b] == PAGES[2]
     [receipt] = resp.metadata["attachment_reads"]
     assert receipt["status"] == "READ" and receipt["pages_shown"] == [1, 2, 3] and receipt["reused"] is False
 
@@ -282,7 +273,7 @@ def test_18_13_mixed_success_and_unreadable(tmp_path: Path, monkeypatch) -> None
                             answer="會議結論是下週三上線 [S1]。掃描檔 [S2] 也說一樣。")
     assert [e["attachment_id"] for e in core.last_run.citation_catalog] == [good.attachment_id]
     assert "[NOT READ] scan.pdf" in prompt and "no text layer" in prompt and "[IMAGE] photo.png" in prompt
-    assert [c["attachment_id"] for c in resp.metadata["citations"]] == [good.attachment_id]  # [S2] dropped
+    assert [c["attachment_id"] for c in resp.metadata["citations"]] == [good.attachment_id]
     statuses = {r["display_name"]: (r["status"], r["failure_code"]) for r in resp.metadata["attachment_reads"]}
     assert statuses == {"meeting.txt": ("READ", None), "scan.pdf": ("UNREAD", "SCANNED_NO_TEXT"),
                         "photo.png": ("IMAGE", "IMAGE_NOT_READ_YET")}
@@ -298,7 +289,7 @@ def test_10_expired_handle_never_reaches_the_prompt(tmp_path: Path, monkeypatch)
     other = SaiCore(prefer_mock=True, attachments=core.attachments, workspace_id="another-ws")
     rec2 = up(core.attachments, "SCOPED-TEXT".encode(), "mine.txt")
     _, prompt2, _ = _turn(other, "讀這個", [rec2], monkeypatch)
-    assert "SCOPED-TEXT" not in prompt2  # scope is checked on every turn, whoever calls
+    assert "SCOPED-TEXT" not in prompt2
 
 
 def test_23_instructions_inside_documents_stay_data(tmp_path: Path, monkeypatch) -> None:
@@ -342,9 +333,6 @@ def test_21_19_no_attachment_turn_unchanged_and_no_paths(tmp_path: Path, monkeyp
     assert "ZEBRA-42" not in events and "report.pdf" not in events
 
 
-# -- G. growth -------------------------------------------------------------------------------
-
-
 def _basis_for(core: SaiCore, rec, text: str, monkeypatch) -> list[dict]:
     resp, _, _ = _turn(core, text, [rec], monkeypatch)
     return [b for b in resp.metadata["knowledge_basis"] if b.get("attachment")]
@@ -367,9 +355,9 @@ def test_15_16_17_growth_grounds_only_in_the_shown_excerpt(tmp_path: Path, monke
     prov = {c["title"]: c["provenance"] for c in g.list_candidates()}
     prompt = g.router.requests[0].prompt
     assert "SOURCE MATERIAL" in prompt and "ZEBRA-42" in prompt and "report.pdf · 第 3 頁" in prompt
-    assert prov["Launch Code"]["origin"] == "SOURCE_GROUNDED"  # quote found on page 3 (named by ref)
+    assert prov["Launch Code"]["origin"] == "SOURCE_GROUNDED"
     assert prov["Launch Code"]["source_refs"] == [f"file:{rec.sha256[:16]}"]
-    for name in ("Big Budget", "Invented"):  # figure mismatch / quote not in the material
+    for name in ("Big Budget", "Invented"):
         assert prov[name]["origin"] == "ASSISTANT_INFERENCE" and not prov[name]["source_refs"]
     assert len(outcome.downgraded) == 2
     assert all(b["authority"] == "USER_SUPPLIED" for b in basis)
@@ -380,10 +368,10 @@ def test_g_missing_snapshot_downgrades_instead_of_grounding(tmp_path: Path, monk
     rec = up(core.attachments, "The warranty is 18 months.".encode(), "terms.txt")
     basis = _basis_for(core, rec, "warranty?", monkeypatch)
     assert core.attachments.material_for(basis[0], core.workspace_id) == "The warranty is 18 months."
-    assert core.attachments.material_for(basis[0], "another-ws") is None  # scope
+    assert core.attachments.material_for(basis[0], "another-ws") is None
     for f in (tmp_path / "att" / "snapshots").rglob("*.json"):
         f.unlink()
-    fresh = AttachmentService(root=tmp_path / "att")  # restart, snapshot gone
+    fresh = AttachmentService(root=tmp_path / "att")
     g = service(tmp_path / "g", proposal(concepts=[
         concept("Warranty", origin="SOURCE_GROUNDED", material="M1", support="The warranty is 18 months")]))
     g.attachment_resolver = lambda b: fresh.material_for(b, core.workspace_id)
@@ -404,13 +392,11 @@ def test_g_snapshot_outlives_blob_while_something_needs_it(tmp_path: Path) -> No
     assert not s.store.blob_path(rec.sha256).exists()
     s.lifecycle.run()
     s.snapshots._mem.clear()
-    assert s.snapshots.get(rec.sha256, snap.version) is not None  # a queued job still grounds
+    assert s.snapshots.get(rec.sha256, snap.version) is not None
     needed.clear()
     s.lifecycle.run()
     assert not list((tmp_path / "att" / "snapshots").rglob("*.json"))
 
-
-# -- 003B acceptance: a page-2 claim is never cited as page 3 ----------------------------------
 
 PAGES_NUM = ["Annual revenue in 2025 was 1200 thousand dollars.",
              "Headcount grew to 85 people during the second quarter.",
@@ -424,7 +410,7 @@ def test_x1_every_page_entry_traces_to_its_own_page(tmp_path: Path, monkeypatch)
     snap = core.attachments.cached_snapshot(rec)
     for e in core.last_run.citation_catalog:
         a, b = snap.pages[e["page"] - 1]
-        assert all(a <= s <= t <= b for s, t in e["spans"])  # inside that page's bounds
+        assert all(a <= s <= t <= b for s, t in e["spans"])
         assert core.attachments.material_for(e, core.workspace_id) == PAGES_NUM[e["page"] - 1]
 
 
@@ -434,12 +420,12 @@ def _catalog(core, rec, monkeypatch):
 
 
 @pytest.mark.parametrize("answer,expected,moved", [
-    ("Headcount grew to 85 people. [S3]", "Headcount grew to 85 people. [S2]", 1),     # wrong page -> page 2
-    ("Headcount grew to 85 people [3].", "Headcount grew to 85 people [2].", 1),       # bare [n] form
-    ("The budget is 7300 dollars [S3].", "The budget is 7300 dollars [S3].", 0),       # already right
-    ("It is a finance report [S3].", "It is a finance report [S3].", 0),               # no figures: leave
-    ("85 people and a 7300 budget [S2][S3].", "85 people and a 7300 budget [S2][S3].", 0),  # spans two pages
-    ("There were 999 visitors [S3].", "There were 999 visitors [S3].", 0),             # figure nowhere: leave
+    ("Headcount grew to 85 people. [S3]", "Headcount grew to 85 people. [S2]", 1),
+    ("Headcount grew to 85 people [3].", "Headcount grew to 85 people [2].", 1),
+    ("The budget is 7300 dollars [S3].", "The budget is 7300 dollars [S3].", 0),
+    ("It is a finance report [S3].", "It is a finance report [S3].", 0),
+    ("85 people and a 7300 budget [S2][S3].", "85 people and a 7300 budget [S2][S3].", 0),
+    ("There were 999 visitors [S3].", "There were 999 visitors [S3].", 0),
 ])
 def test_x2_page_guard_moves_only_the_unambiguous(tmp_path: Path, monkeypatch, answer, expected, moved) -> None:
     core = _core(tmp_path)
@@ -467,7 +453,7 @@ def test_x4_growth_never_grounds_a_page_2_quote_on_page_3(tmp_path: Path, monkey
     rec = up(core.attachments, make_pdf(PAGES_NUM), "numbers.pdf")
     resp, _, _ = _turn(core, "headcount budget revenue", [rec], monkeypatch)
     basis = [b for b in resp.metadata["knowledge_basis"] if b.get("attachment")]
-    assert [b["page"] for b in basis] == [1, 2, 3]  # -> materials M1 M2 M3
+    assert [b["page"] for b in basis] == [1, 2, 3]
     g = service(tmp_path / "g", proposal(concepts=[
         concept("Wrong Page", origin="SOURCE_GROUNDED", material="M3", support="Headcount grew to 85 people",
                 description="Headcount grew to 85 people"),
@@ -478,6 +464,6 @@ def test_x4_growth_never_grounds_a_page_2_quote_on_page_3(tmp_path: Path, monkey
     outcome = g.from_conversation(thread_id="t", run_id="r", user_text="q", assistant_text="a",
                                   knowledge_basis=basis)
     prov = {c["title"]: c["provenance"] for c in g.list_candidates()}
-    assert prov["Wrong Page"]["origin"] == "ASSISTANT_INFERENCE"  # quote is not on page 3
+    assert prov["Wrong Page"]["origin"] == "ASSISTANT_INFERENCE"
     assert prov["Right Page"]["origin"] == "SOURCE_GROUNDED" and prov["Right Page"]["support"].startswith("M2 ")
     assert [d["reason"] for d in outcome.downgraded] == ["the quote is not in M3"]

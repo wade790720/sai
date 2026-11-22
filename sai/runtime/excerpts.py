@@ -59,16 +59,9 @@ def collapse(text: str) -> str:
     return " ".join(str(text or "").split())
 
 
-# Neither part may cross a "[": each match attempt then stops at the next one, so a long
-# run of "[" or "[a](" is linear, not quadratic.
 _LINK_RE = re.compile(r"!?\[([^\[\]]*)\]\([^)\[]*\)")
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
-# Every form a chip can take: the display [5], the model's [S5], full-width 【5】 / ［S5］.
 _CITE_RE = re.compile(r"[\[【［]S?\d{1,3}[\]】］]", re.IGNORECASE)
-# Line-start containers the rendered text does not show: blockquote ">", heading "#",
-# list markers ("-", "*", "+", "•", "1.", "1)"), nested in any order. Applied to the
-# quote too: a selection breaks lines at the same block boundaries, so a heading
-# "6. Title" loses its "6." on both sides.
 _LINE_PREFIX_RE = re.compile(r"^[ \t]*(?:(?:>|#{1,6}|[-*+•]|\d{1,9}[.)])[ \t]+)*", re.MULTILINE)
 _MARKERS_RE = re.compile(r"[*_~`#>|\\]")
 _WS_RE = re.compile(r"\s+")
@@ -167,7 +160,7 @@ def clean_anchor(value: Any, quote: str, kinds: tuple[str, ...] = ("chat",)) -> 
             parts = urlsplit(url) if isinstance(url, str) and len(url) <= 4096 else None
             # .port raises on a bad port ("http://a:99999/", "http://a:b/"); redact_url reads it too.
             if parts is not None:
-                parts.port  # noqa: B018
+                parts.port
             redacted = redact_url(url) if parts is not None else ""
         except ValueError:
             parts = None
@@ -244,12 +237,11 @@ def _row_to_excerpt(row: dict[str, Any]) -> Optional[Excerpt]:
         exc = Excerpt(**{k: row[k] for k in Excerpt.__dataclass_fields__ if k in row})
         if not (exc.id.startswith("exc_") and exc.workspace_id and _int(exc.revision)):
             return None
-        # list() and recall() read these on every turn: a wrong shape is skipped, not fatal later.
         if not (isinstance(exc.anchor, dict) and isinstance(exc.filing, dict) and isinstance(exc.links, list)
                 and isinstance(exc.quote, str) and isinstance(exc.note, str)):
             return None
         return exc
-    except Exception:  # noqa: BLE001. A bad row is skipped and counted, never fatal
+    except Exception:
         return None
 
 
@@ -288,13 +280,11 @@ class ExcerptStore:
             try:
                 self._dir.mkdir(parents=True, exist_ok=True)
                 append_jsonl_line(self.file_path(), json.dumps(exc.to_dict(), ensure_ascii=False))
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 raise PersistenceError(subsystem="excerpt_store", operation="append",
                                        path_category="highlights", cause=err) from err
         self._current[exc.id] = exc
         return exc
-
-    # -- reading -------------------------------------------------------------
 
     def get(self, excerpt_id: str) -> Optional[Excerpt]:
         """Any status (the caller checks workspace + ACTIVE)."""
@@ -336,8 +326,6 @@ class ExcerptStore:
             active = sum(1 for e in self._current.values() if e.status == ACTIVE)
         return {"persistent": self._persist, "active": active, **self._load_stats,
                 "degraded": bool(self._load_stats["skipped_lines"])}
-
-    # -- writing -------------------------------------------------------------
 
     def create(self, *, workspace_id: str, quote: str, note: str, intent: str, anchor: dict[str, Any],
                quote_origin: str, filing: dict[str, Any], link_ids: list[str],
@@ -402,8 +390,6 @@ class ExcerptStore:
                                                 updated_at=_utcnow())) for e in hit]
 
 
-# -- prompt + citations (ContextAssembler) -----------------------------------
-
 EXCERPT_LABEL = "你的重點"
 
 
@@ -452,7 +438,6 @@ def format_block(items: list[Excerpt], entries: list[dict[str, Any]], labels: di
     ]
     for e, entry in zip(items, entries):
         what = _WHAT.get(e.quote_origin, "the person's own words they highlighted")
-        # One line per highlight: a newline in the person's text must not open a new prompt block.
         line = f"[{entry['cite_id']}] ({what}; intent={e.intent}) \"{collapse(e.quote)}\""
         if e.note:
             line += f" — their note: {collapse(e.note)}"

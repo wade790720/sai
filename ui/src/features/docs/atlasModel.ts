@@ -24,7 +24,6 @@ export function visibleCapability(bundle: DocsBundle, node: RoadmapNode, mode: A
   if (mode === 'ideal') return true
   if (isLegacyCapability(bundle, node)) return false
   if (mode === 'current') return node.status === 'shipped' || node.status === 'in_progress'
-  // Shipped still has a gap when acceptance is pending, or its canonical implementation is incomplete.
   return node.status !== 'shipped' || node.acceptance === 'owner_pending' || node.acceptance === 'live_pending' || stateEvidence(bundle, node).some(s => /partial|prototype|unverified|planned|not[-_ ]implemented|broken/i.test(s.status))
 }
 export function acceptanceText(node: RoadmapNode): LocalText {

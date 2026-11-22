@@ -130,10 +130,8 @@ def test_a_how_to_question_gets_the_library_and_the_recalled_candidates(tmp_path
     got = _assembler(tmp_path).assemble(SaiRequest(input="怎麼定價？"), ConversationSession())
     assert "定價先寫出客戶得到的結果" in got.prompt and "請用繁體中文" in got.prompt
     assert [e["title"] for e in got.citation_catalog] == ["定價", "定價閒聊"]
-    # Sai's own proposals are in their own block, never in the citation catalogue.
     assert "CHAT_GROWN_SENTINEL" in got.prompt and len(got.candidates_used) == 3
     assert not any("SENTINEL" in (e.get("snippet") or "") and "CHAT" in e["snippet"] for e in got.citation_catalog)
-    # The goal shares no word with the question, so it stays out.
     assert "GOAL_SENTINEL" not in got.prompt
 
 
@@ -143,7 +141,6 @@ def test_an_unrelated_question_has_no_knowledge_block(tmp_path: Path, question: 
     assert got.citation_catalog == [] and got.knowledge_used == []
     assert "Workspace Knowledge" not in got.prompt and "GOAL_SENTINEL" not in got.prompt
     assert got.system.endswith(GROUNDING_OWN_KNOWLEDGE)
-    # The model repeats this sentence to the person, so it must use the UI's name 檔案庫.
     assert "檔案庫裡沒有找到相關內容" in got.system and "圖書館" not in got.system
 
 
@@ -219,7 +216,7 @@ def test_a_how_to_question_cites_the_library_source(tmp_path: Path, question: st
     assert matched, cited
     assert "[1]" in resp.text or "[S1]" in resp.text
     assert fake.prompts and "Workspace Knowledge" in fake.prompts[-1]
-    assert resp.metadata["relate"]["ran"] is True  # the second layer runs on this turn like on any other
+    assert resp.metadata["relate"]["ran"] is True
 
 
 @pytest.mark.parametrize("question", NEGATIVES)

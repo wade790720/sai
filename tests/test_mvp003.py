@@ -1,4 +1,4 @@
-"""MVP-003: Workspace Knowledge -> Runtime Retrieval with Provenance.
+"""MVP-003: runtime retrieval of Workspace Knowledge, with provenance.
 
 Restart is simulated the same way MVP-001/002 do: drop the object graph,
 construct a fresh WorkspaceKnowledgeStore pointed at the same directory.
@@ -45,8 +45,7 @@ def _ingest_and_promote(tmp_path: Path, source=FIXTURE_TXT, run_id="mvp003-run",
     return run, bundle, staging, workspace
 
 
-# 1/2. existing .txt/.md ingestion still works (also covered by
-# tests/knowledge/test_knowledge_ingestion.py, re-asserted here as the MVP-003 baseline).
+# Also covered by tests/knowledge/test_knowledge_ingestion.py; MVP-003 keeps it as its baseline.
 def test_txt_ingestion_still_works(tmp_path: Path):
     run = run_ingestion(
         IngestionRequest(source_path=str(FIXTURE_TXT), requested_destination_scope=DEST, run_id="chk-txt"),
@@ -63,7 +62,6 @@ def test_md_ingestion_still_works(tmp_path: Path):
     assert run.status.value == "STAGED"
 
 
-# 3. invalid extension rejected.
 def test_invalid_extension_rejected(tmp_path: Path):
     bad = tmp_path / "doc.docx"
     bad.write_text("not really a docx", encoding="utf-8")
@@ -74,25 +72,22 @@ def test_invalid_extension_rejected(tmp_path: Path):
         )
 
 
-# 4. STAGING not automatically runtime-retrievable.
 def test_staging_not_automatically_retrievable(tmp_path: Path):
     run_ingestion(
         IngestionRequest(source_path=str(FIXTURE_TXT), requested_destination_scope=DEST, run_id="staged-only"),
         staging_root=tmp_path / "staging",
     )
-    # never promoted. Workspace store must see nothing
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path / "workspace")
     assert store.list_sources() == []
     retriever = KnowledgeRetriever(store)
     assert retriever.retrieve(request_text="anything") == []
 
 
-# 5. explicit activation/promotion works.
 def test_explicit_promotion_works(tmp_path: Path):
     run, bundle, _, _ = _ingest_and_promote(tmp_path)
     assert bundle.scope.kind == KnowledgeScopeKind.WORKSPACE
-    assert bundle.sources[0].id == run.source.knowledge_source_id  # original Source identity retained
-    assert bundle.sources[0].metadata.get("ingestion_run_id") == run.run_id  # provenance preserved
+    assert bundle.sources[0].id == run.source.knowledge_source_id
+    assert bundle.sources[0].metadata.get("ingestion_run_id") == run.run_id
 
 
 def test_promotion_rejects_staging_destination(tmp_path: Path):
@@ -103,7 +98,6 @@ def test_promotion_rejects_staging_destination(tmp_path: Path):
         )
 
 
-# 6. activated workspace knowledge persists (in-process reload).
 def test_activated_knowledge_persists_in_process(tmp_path: Path):
     _, bundle, _, workspace = _ingest_and_promote(tmp_path)
     reloaded = WorkspaceKnowledgeStore(persist_dir=workspace)
@@ -111,7 +105,6 @@ def test_activated_knowledge_persists_in_process(tmp_path: Path):
     assert reloaded.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
 
 
-# 7. lexical retriever returns relevant item.
 def test_retriever_returns_relevant_item(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
@@ -122,7 +115,6 @@ def test_retriever_returns_relevant_item(tmp_path: Path):
     assert items
 
 
-# 8. irrelevant item excluded or ranked lower.
 def test_irrelevant_query_returns_nothing_or_low_score(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
@@ -131,7 +123,6 @@ def test_irrelevant_query_returns_nothing_or_low_score(tmp_path: Path):
     assert items == []
 
 
-# 9. retrieval obeys workspace scope.
 def test_retrieval_obeys_workspace_scope(tmp_path: Path):
     other_scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id="workspace.other")
     staging = tmp_path / "staging"
@@ -148,7 +139,6 @@ def test_retrieval_obeys_workspace_scope(tmp_path: Path):
     assert retriever.retrieve(request_text=word, workspace_id="workspace.other") != []
 
 
-# 10. retrieval obeys item/char budget.
 def test_retrieval_obeys_bounds(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
@@ -158,24 +148,21 @@ def test_retrieval_obeys_bounds(tmp_path: Path):
     assert len(items) <= 1
     items2 = retriever.retrieve(request_text=text, char_budget=20)
     total = sum(len(i.title) + len(i.excerpt) for i in items2)
-    # FOUNDATION-CORR-001 §8: hard budget. Truncation applies even to the
-    # first item now, so total payload never exceeds the configured budget.
+    # FOUNDATION-CORR-001 §8: the budget is hard and truncates even the first item.
     assert total <= 20
 
 
-# 11. explicit selection gets priority.
 def test_explicit_selection_gets_priority(tmp_path: Path):
     _, bundle, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
     segs = store.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
     assert segs
-    target = segs[-1]  # pick a segment unlikely to score highly on its own
+    target = segs[-1]
     retriever = KnowledgeRetriever(store)
     items = retriever.retrieve(request_text="completely unrelated banana spaceship", explicit_ids=[target.id])
     assert any(i.object_id == target.id for i in items)
 
 
-# 12. ContextAssembler includes Knowledge separately from Personal Context.
 def test_context_assembler_separates_knowledge_and_personal_context(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     store = WorkspaceKnowledgeStore(persist_dir=workspace)
@@ -188,17 +175,15 @@ def test_context_assembler_separates_knowledge_and_personal_context(tmp_path: Pa
     word = text.split()[5]
     assembled = assembler.assemble(SaiRequest(input=f"tell me about {word}"), ConversationSession())
 
-    assert assembled.personal_context_ids  # personal context present
-    assert assembled.knowledge_used  # knowledge present
+    assert assembled.personal_context_ids
+    assert assembled.knowledge_used
     assert "Workspace Knowledge" in assembled.prompt
     assert "Declared Workspace context" in assembled.prompt
-    # two distinct blocks, not merged into one
     kn_idx = assembled.prompt.index("Workspace Knowledge")
     pc_idx = assembled.prompt.index("Declared Workspace context")
     assert kn_idx != pc_idx
 
 
-# 13. SaiCore still calls ModelRouter.
 def test_sai_core_still_uses_model_router(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
@@ -211,7 +196,6 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     assert plain.run.knowledge_used and plain.metadata["relate"]["k"] >= 1
 
 
-# 14. RuntimeEvent stores IDs, not full content.
 def test_runtime_event_stores_ids_not_content(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     store = RuntimeEventStore(persist=True, persist_dir=tmp_path / "events")
@@ -231,10 +215,9 @@ def test_runtime_event_stores_ids_not_content(tmp_path: Path):
     assert "knowledge_used" in context_event["safe_metadata"]
     assert "knowledge_sources_used" in context_event["safe_metadata"]
     blob = json.dumps(events)
-    assert text not in blob  # full document body never enters the event stream
+    assert text not in blob
 
 
-# 15. run_summary exposes knowledge IDs/source IDs.
 def test_run_summary_exposes_knowledge_ids(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
@@ -247,7 +230,6 @@ def test_run_summary_exposes_knowledge_ids(tmp_path: Path):
     assert "SOURCE" in summary["knowledge_types_used"]
 
 
-# 16. response metadata exposes safe knowledge basis.
 def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=WorkspaceKnowledgeStore(persist_dir=workspace))
@@ -264,7 +246,6 @@ def test_response_metadata_exposes_knowledge_basis(tmp_path: Path):
     assert basis[0]["cite_id"].startswith("S")
 
 
-# 17. search/import/activation API or equivalent works.
 def test_http_knowledge_import_activate_search(tmp_path: Path):
     from http.server import ThreadingHTTPServer
     from threading import Thread
@@ -284,16 +265,11 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.15)
-    # unique per test run, server.py's import handler uses the real shared staging
-    # dir (data/knowledge/staging/), by design, so a fixed or test-name-derived id
-    # (tmp_path.name is deterministic, not random) would collide with a leftover
-    # directory from a previous pytest invocation instead of exercising fresh behavior.
     from uuid import uuid4
 
     run_id = f"http-run-{uuid4().hex[:12]}"
     try:
-        # RUNTIME-CHAT-003A: an HTTP client can no longer name a local file
-        # for Sai to read. The import endpoint refuses a source_path outright.
+        # RUNTIME-CHAT-003A: an HTTP client cannot name a local file for Sai to read.
         import urllib.error
 
         import_req = urllib.request.Request(
@@ -307,8 +283,6 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         assert refused.value.code == 403
         assert json.loads(refused.value.read().decode())["error"] == "local_path_import_not_allowed"
 
-        # Staging stays a trusted local operation (what the CLI does); the
-        # rest of the lifecycle, activate, search, is still HTTP.
         imported = run_ingestion(
             IngestionRequest(
                 source_path=str(FIXTURE_TXT),
@@ -322,7 +296,7 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
 
         with urllib.request.urlopen(f"{base}/v1/knowledge") as r:
             before_activate = json.loads(r.read().decode())
-        assert before_activate["count"] == 0  # staged only, not yet active
+        assert before_activate["count"] == 0
 
         activate_req = urllib.request.Request(
             f"{base}/v1/knowledge/{run_id}/activate",
@@ -346,28 +320,23 @@ def test_http_knowledge_import_activate_search(tmp_path: Path):
         assert searched["count"] >= 1
     finally:
         httpd.shutdown()
-        # this test unavoidably writes into the real shared staging dir (server.py's
-        # import handler has no override seam, by design), clean up after ourselves.
         import shutil
 
         shutil.rmtree(get_sai_root() / "data" / "knowledge" / "staging" / run_id, ignore_errors=True)
 
 
-# 18. malformed persisted knowledge does not crash startup.
 def test_malformed_bundle_file_does_not_crash_startup(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     scope_dir = workspace / DEFAULT_WORKSPACE_ID
     (scope_dir / "broken.yaml").write_text("{ this is not: valid: yaml: [", encoding="utf-8")
 
-    reloaded = WorkspaceKnowledgeStore(persist_dir=workspace)  # must not raise
+    reloaded = WorkspaceKnowledgeStore(persist_dir=workspace)
     assert reloaded.stats()["skipped_files"] >= 1
-    assert reloaded.stats()["bundles_loaded"] >= 1  # the good bundle still loaded
+    assert reloaded.stats()["bundles_loaded"] >= 1
 
 
-# 19. restart restores workspace knowledge.
 def test_restart_restores_workspace_knowledge(tmp_path: Path):
     _, bundle, _, workspace = _ingest_and_promote(tmp_path)
-    # --- simulate restart: fresh store, same dir ---
     reloaded = WorkspaceKnowledgeStore(persist_dir=workspace)
     assert reloaded.get_segments(bundle.sources[0].id, scope_id=DEFAULT_WORKSPACE_ID)
     retriever = KnowledgeRetriever(reloaded)
@@ -376,13 +345,9 @@ def test_restart_restores_workspace_knowledge(tmp_path: Path):
     assert retriever.retrieve(request_text=word)
 
 
-# 20. Personal Context + Knowledge coexist in same run.
 def test_personal_context_and_knowledge_coexist(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path, source=FIXTURE_MD, run_id="combo-run")
     pc = PersonalContextStore(persist=True, persist_dir=tmp_path / "context")
-    # LANGUAGE is always-relevant regardless of query wording (sai.runtime.personal_context).
-    # A GOAL/PROJECT item would depend on lexical overlap with whatever word the test happens
-    # to pick from the markdown fixture, which is not what this test is trying to prove.
     pc.create(category="LANGUAGE", title="Language preference", content="Prefer Traditional Chinese.")
 
     core = SaiCore(
@@ -394,13 +359,11 @@ def test_personal_context_and_knowledge_coexist(tmp_path: Path):
     text = FIXTURE_MD.read_text(encoding="utf-8")
     word = [w for w in text.split() if len(w) > 4][0]
     resp = core.handle(SaiRequest(input=f"regarding {word}, what should I do next?"))
-    assert resp.run.personal_context_used  # GOAL is always likely selected... but assert independently below
+    assert resp.run.personal_context_used
     assert resp.run.knowledge_used
-    # independent trace fields, neither overwrote the other
     assert resp.run.personal_context_used != resp.run.knowledge_used
 
 
-# 21. MemoryRecord store remains untouched.
 def test_memory_store_remains_untouched(tmp_path: Path):
     _, _, _, workspace = _ingest_and_promote(tmp_path)
     memory = MemoryStore(persist=True, persist_dir=tmp_path / "memory")
@@ -413,8 +376,6 @@ def test_memory_store_remains_untouched(tmp_path: Path):
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
     core.handle(SaiRequest(input=f"what do you know about {word}"))
-    assert memory.count() == 0  # knowledge retrieval never spilled into MemoryRecord
+    assert memory.count() == 0
 
 
-# 22/23. existing MVP-001/002 tests + full suite, verified via the full-suite run
-# in the completion report; not re-imported here to avoid coupling.

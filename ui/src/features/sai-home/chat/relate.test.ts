@@ -20,7 +20,6 @@ describe('relate layer', () => {
     expect(relateOf({ ran: true, related: [{ title: 'x' }] })!.related).toEqual([])
   })
   it('still reads a row saved with the PERSONAL / WORLD split', () => {
-    // Stored message rows keep question_type and manual; they load and the extra fields are ignored.
     expect(relateOf({ question_type: 'WORLD', ran: true, manual: true, related: [item] })).toEqual({
       ran: true, reason: null, none: true, related: [item],
     })
