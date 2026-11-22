@@ -7,9 +7,9 @@ description: "Formally checks that a Sai LibraryJobs provider request marked SEN
 
 ## Property (plain)
 
-**Promise:** After a Library reorg job records that a provider request was `sent`, Sai must not send that job's request again by itself. A restart or another `process` leaves the call `ambiguous` / job `partial`. Only an **Owner retry** may clear the call back to `not_sent` and allow one new send (which spends another grant call).
+**Promise.** After a Library reorg job records that a provider request was `sent`, Sai must not send that job's request again by itself. A restart or another `process` leaves the call `ambiguous` / job `partial`. Only an **Owner retry** may clear the call back to `not_sent` and allow one new send (which spends another grant call).
 
-**Harm if broken:** The Owner can be charged twice for one logical call, or a duplicate model request runs after an ambiguous outcome.
+**Harm if broken.** The Owner can be charged twice for one logical call, or a duplicate model request runs after an ambiguous outcome.
 
 ## Why this tool
 

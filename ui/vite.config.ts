@@ -326,7 +326,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
                 body: '{}',
               })
             } catch {
-              // already down — fine, just start it
+              // already down, fine, just start it
             }
             for (let i = 0; i < 25 && (await portInUse(port)); i++) {
               await new Promise((r) => setTimeout(r, 200))

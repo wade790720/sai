@@ -487,7 +487,7 @@ def matches(alt: Any, text: str, low: str) -> bool:
 def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -> tuple[bool, list[str]]:
     """Is the answer right? `reject` (regexes) marks a claim the gold rules out: a hedge, or a fact the library lacks.
     A reject only counts in an asserted clause. In an abstention, a number with a unit the library lacks is made up."""
-    text = re.sub(r"[’‘ʼ]", "'", text or "")  # models write don’t with a curly apostrophe
+    text = re.sub(r"[’‘ʼ]", "'", text or "")  # models write don’t with a curly apostrophe (unslop: ignore)
     low = text.casefold()
     clauses = asserted(text)
     claimed = [p for p in q.get("reject") or [] if any(re.search(p, c, re.I) for c in clauses)]

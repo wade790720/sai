@@ -2,7 +2,7 @@
 
 **日期：** 2026-11-11  
 **結果。**PARTIAL（Owner 鎖死 overnight 定義：只交自動化報告；不做 Owner 真資料打分、不做桌面安裝／更新實測；不改 ROADMAP；不標 SUCCESS）  
-**main HEAD 當時：** `1b42c32f`（含 SAI-320 / 338 / 334 / 336）
+**main HEAD 當時。**`1b42c32f`（含 SAI-320 / 338 / 334 / 336）
 
 ## 閘門條件對照
 

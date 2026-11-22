@@ -46,7 +46,7 @@ function rememberThreadId(id: string | null): void {
     if (id) localStorage.setItem(LAST_THREAD_KEY, id)
     else localStorage.removeItem(LAST_THREAD_KEY)
   } catch {
-    // Private mode / blocked storage — continuity is a convenience here, not
+    // Private mode / blocked storage. Continuity is a convenience here, not
     // a guarantee, and the transcript is safe on disk either way.
   }
 }

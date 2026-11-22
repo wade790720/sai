@@ -34,6 +34,7 @@ _QUICK_RELPATHS = frozenset(
         "test_devlog_mirror.py",
         "test_docs_context_budget.py",
         "test_terminology.py",
+        "test_prose_style.py",
         "test_data_safety_001.py",
         "test_scripts_runtime_guard.py",
         # one file per top-level area

@@ -597,7 +597,7 @@ class SaiCore:
     def note_event(self, about_id: str, event_type: RuntimeEventType, **safe_metadata: Any) -> None:
         """ACTIVITY-REAL-EVENTS: a fact outside any chat run (a highlight, a plan, a
         review, a growth pass) on the same feed Home reads. The id it is about
-        stands as its run id; the workspace stamp keeps it visible to its owner only.
+        is its run id; the workspace stamp keeps it visible to its owner only.
         shortcut: these ids show up in list_runs() as runs of their own, filter them there when History grows a feed of its own."""
         self.events.emit(run_id=about_id, event_type=event_type, status="ok", source="sai.runtime.SaiCore",
                          safe_metadata={**safe_metadata, "workspace_id": self.workspace_id})

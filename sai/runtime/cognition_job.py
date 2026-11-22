@@ -18,7 +18,7 @@ starts; processing (whether a fresh run or a retry/recovery) skips any
 phase already SUCCEEDED. This is what makes "retry does not duplicate
 Growth/DomainSignal/DomainCandidate/DomainPlacement" true without needing
 to retrofit run_id-keyed idempotency into every one of those stores
-individually. GrowthService.from_conversation() additionally gained its own
+individually. GrowthService.from_conversation() also gained its own
 run_id idempotency check (mirroring from_activated_source(), which already
 had one) as defense in depth for the narrow crash window between a phase's
 store write and the job record's own update, see ADR for the real gap

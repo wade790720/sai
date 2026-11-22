@@ -11,7 +11,7 @@ attachment_reading:
     md: "same as txt; kept as written (headings, lists, code); a heading starts a new excerpt section"
     pdf: "text layer via pypdf (declared: pypdf>=6.0,<7) in an isolated child process; no OCR, no rendering, no scripts, no link fetching"
     images: "not read (003C): named to the model as an image Sai cannot see"
-  normalization: "NFC, LF line ends, trailing spaces removed, at most one blank line; PDF text additionally folds CJK radical code points (Kangxi via NFKC, a fixed table for the Radicals Supplement) back to ideographs, found live: Chrome's zh-TW PDFs emit ⻑/⽇/⼀ for 長/日/一"
+  normalization: "NFC, LF line ends, trailing spaces removed, at most one blank line; PDF text also folds CJK radical code points (Kangxi via NFKC, a fixed table for the Radicals Supplement) back to ideographs, found live: Chrome's zh-TW PDFs emit ⻑/⽇/⼀ for 長/日/一"
   pdf_limits:
     max_pages: 200  # more pages -> PDF_TOO_MANY_PAGES, nothing extracted
     max_chars: 200000  # extracted page text (page separators not counted); beyond it -> truncated, later pages never claimed
