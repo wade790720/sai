@@ -342,14 +342,15 @@ def test_time_budget(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_planner_sees_only_the_request_and_links(tmp_path: Path) -> None:
-    router = Scripted()
-    core = _core(tmp_path, router=router)
+    router, fetcher = Scripted(), FakeFetcher(TEXTS)
+    core = _core(tmp_path, router=router, fetcher=fetcher)
     core.personal_context.create(category="GOAL", title="Secret goal", content="PRIVATE-XYZ launch plan",
                                  origin="DECLARED", workspace_id=core.workspace_id)
     _chat(core, "幫我研究 JEV launch plan https://alpha.example/jev", "k-priv-0001")
     plan_prompt = next(p for s, p, _ in router.calls if s == "plan")
     assert "PRIVATE-XYZ" not in plan_prompt and "https://alpha.example/jev" in plan_prompt
-    assert "search" not in json.dumps(_runs(core)[0]["plan"]).lower() or True
+    # The plan is scripted here, so what it can show is that the run read the given link and searched nothing.
+    assert fetcher.calls == ["https://alpha.example/jev"]
 
 
 def test_research_events_are_real_and_core_completion_stays_last(tmp_path: Path) -> None:
