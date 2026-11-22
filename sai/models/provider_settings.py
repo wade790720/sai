@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import re
 import tempfile
@@ -29,6 +30,8 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID
 class UnreadableNotKept(OSError):
     """SAI-485: the file did not load and no copy of it could be made, so a save must not replace it."""
 
+_log = logging.getLogger(__name__)
+
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")
 
 
@@ -36,6 +39,11 @@ def default_path() -> Path:
     from sai.paths import get_data_dir
 
     return get_data_dir() / "settings" / "providers.json"
+
+
+def revoked_marker(path: Path) -> Path:
+    """SAI-497: revocations the last save could not write, {workspace_id: revoked_at}, beside providers.json."""
+    return path.with_name(path.stem + ".revoked.json")
 
 
 def _now_iso() -> str:
@@ -96,6 +104,10 @@ class ProviderSettingsStore:
                 self._data = {}  # a corrupt preference file must not stop Sai
                 self.skipped_files = 1
                 self.kept_aside = keep_unreadable(path)
+        # SAI-497: a revocation a refused save could not write; applied after the file, so it fails closed.
+        self._unsaved_revokes: dict[str, str] = self._read_revoked_marker()
+        for ws, stamp in self._unsaved_revokes.items():
+            self._revoke(ws, disallow=True, stamp=stamp, baseline=False)
         # SAI-497: what the file says now; a save that fails puts memory back to it.
         self._saved = self._state()
 
@@ -103,6 +115,27 @@ class ProviderSettingsStore:
 
     def _state(self) -> dict[str, Any]:
         return {name: copy.deepcopy(getattr(self, name)) for name in self._STATE}
+
+    def _read_revoked_marker(self) -> dict[str, str]:
+        if self.path is None:
+            return {}
+        marker = revoked_marker(self.path)
+        if not marker.is_file():
+            return {}
+        try:
+            raw = json.loads(marker.read_text(encoding="utf-8"))
+            if not isinstance(raw, dict):
+                raise ValueError("not an object")
+            return {str(ws): str(stamp or _now_iso()) for ws, stamp in raw.items()}
+        except (OSError, ValueError):
+            aside = keep_unreadable(marker)
+            _log.error("unreadable %s: its revocations are lost; kept aside as %s", marker.name, aside)
+            if aside is not None:
+                try:
+                    marker.unlink()
+                except OSError:
+                    pass
+            return {}
 
     def get(self, provider: str) -> dict[str, Any]:
         return dict(self._data.get(provider) or {})
@@ -116,8 +149,24 @@ class ProviderSettingsStore:
             except BaseException:
                 for name, value in copy.deepcopy(self._saved).items():
                     setattr(self, name, value)
+                if self._unsaved_revokes:
+                    self._write_revoked_marker()
                 raise
             self._saved = self._state()
+            if self._unsaved_revokes:  # the file now holds them
+                self._unsaved_revokes = {}
+                try:
+                    revoked_marker(self.path).unlink(missing_ok=True)
+                except OSError:
+                    _log.exception("could not remove %s; it is applied again at the next start", revoked_marker(self.path).name)
+
+    def _write_revoked_marker(self) -> None:
+        # A plain write to another file: whatever blocks replacing providers.json may not block this one.
+        assert self.path is not None
+        try:
+            revoked_marker(self.path).write_text(json.dumps(self._unsaved_revokes, indent=2), encoding="utf-8")
+        except OSError:
+            _log.exception("could not keep the unsaved revocation in %s", revoked_marker(self.path).name)
 
     def _write(self) -> None:
         assert self.path is not None
@@ -243,10 +292,13 @@ class ProviderSettingsStore:
             self._persist()
         return allowed
 
-    def _revoke(self, workspace_id: str, *, disallow: bool) -> None:
+    def _revoke(self, workspace_id: str, *, disallow: bool, stamp: Optional[str] = None, baseline: bool = True) -> None:
         """Fail closed: a revocation also goes into the rollback baseline, so a refused save keeps search off."""
-        stamp = _now_iso()
-        for book in (self._research_search, self._saved["_research_search"]):
+        stamp = stamp or _now_iso()
+        if baseline and self.path is not None:
+            self._unsaved_revokes.setdefault(workspace_id, stamp)
+        books = (self._research_search, self._saved["_research_search"]) if baseline else (self._research_search,)
+        for book in books:
             if disallow:
                 book.setdefault("workspaces", {})[workspace_id] = False
             rec = (book.get("standing") or {}).get(workspace_id)
