@@ -10,7 +10,7 @@ import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/useAttachments'
 import { ResearchProvider } from '../home/ResearchPanel'
 import { ChatView } from '../sai-home/chat/ChatView'
-import { HighlightProvider, useHighlights } from '../sai-home/highlight/HighlightStore'
+import { HighlightProvider, useHighlightActions } from '../sai-home/highlight/HighlightStore'
 import { HighlightInspector } from '../sai-home/highlight/Inspector'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
@@ -574,7 +574,7 @@ function Frame() {
 
 function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (route: string) => void }) {
   const { key } = useLocation()
-  const { inspect } = useHighlights()
+  const { inspect } = useHighlightActions()
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const thread = params.get('thread')
@@ -598,7 +598,7 @@ function DeepLinks({ onThread, onGo }: { onThread: (id: string) => void; onGo: (
 
 // Memoized so chat streaming in Frame does not redraw the Library while it is open.
 const Library = memo(function Library({ ctx, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { ctx: Omit<LibraryContext, 'onOpenAnswer'> }) {
-  const { openSource } = useHighlights()
+  const { openSource } = useHighlightActions()
   const onOpenAnswer = useCallback((threadId: string, messageId: string) => openSource({ thread_id: threadId, message_id: messageId }), [openSource])
   const full = useMemo(() => ({ ...ctx, onOpenAnswer }), [ctx, onOpenAnswer])
   return <LibraryHost {...rest} ctx={full} />

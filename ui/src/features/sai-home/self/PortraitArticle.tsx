@@ -10,7 +10,7 @@ import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { Textarea } from '../../../components/Textarea'
-import { useHighlights } from '../highlight/HighlightStore'
+import { useHighlightActions } from '../highlight/HighlightStore'
 import { useToast } from '../../../components/Toast'
 import { ITEM_BADGE, localDate } from './model'
 import type { PortraitHandle } from './usePortrait'
@@ -160,7 +160,7 @@ function PortraitSectionView({ section, basis, onSaved, onStale }: {
 
 function SentenceView({ sentence }: { sentence: PortraitSentence }) {
   const { t } = useTranslation('saiSelf')
-  const { openSource } = useHighlights()
+  const { openSource } = useHighlightActions()
   const [open, setOpen] = useState(false)
   const label = sentence.basis === 'GUESS' ? 'guess' : sentence.basis === 'SELF_PAGE' ? 'selfPage' : null
   return (
