@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Check } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { cx, layerRoot } from './cx'
-import { usePopStyle } from './Listbox'
+import { useClickOutside, usePopStyle } from './Listbox'
 
 export interface MenuItem {
   key: string
@@ -25,20 +25,13 @@ export interface MenuItem {
 
 const ROWS = '[role="menuitem"],[role="menuitemcheckbox"]'
 
-export function Menu({ label, children, items, className, triggerClass, menuClass, icon, disabled, testId }: {
+export function Menu({ label, children, items, className, icon, disabled, testId }: {
   /** The trigger's accessible name. */
   label: string
   /** What the trigger shows. */
   children: ReactNode
   items: MenuItem[]
   className?: string
-  /** Leave out for the shared look (a secondary button). */
-  triggerClass?: string
-  /**
-   * A screen's own list class. With it the list is drawn in place with the screen's styles (the look before the
-   * shared controls); without it the list has the shared look and is placed next to the trigger, above the page.
-   */
-  menuClass?: string
   /** The trigger shows only an icon: a square button with no ground. */
   icon?: boolean
   disabled?: boolean
@@ -48,19 +41,10 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
   const wrap = useRef<HTMLSpanElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const own = menuClass !== undefined
-  const style = usePopStyle(open && !own, wrap, 'down', 160)
-  // The shared list is hidden until it has a position; a hidden element cannot take focus.
-  const placed = own || style.visibility !== 'hidden'
-
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: MouseEvent) => {
-      if (![wrap, list].some((r) => r.current?.contains(e.target as Node))) setOpen(false)
-    }
-    document.addEventListener('mousedown', outside)
-    return () => document.removeEventListener('mousedown', outside)
-  }, [open])
+  const style = usePopStyle(open, wrap, 'down', 160)
+  // The list is hidden until it has a position; a hidden element cannot take focus.
+  const placed = style.visibility !== 'hidden'
+  useClickOutside(open, [wrap, list], () => setOpen(false))
 
   useEffect(() => {
     if (open && placed && !list.current?.contains(document.activeElement)) list.current?.querySelector<HTMLElement>(ROWS)?.focus()
@@ -77,11 +61,11 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
     else if (e.key === 'End') go(all.length - 1)
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
     // The shared list sits at the end of the workspace; Tab must go on from the trigger, not from there.
-    else if (e.key === 'Tab') { if (!own) trigger.current?.focus(); setOpen(false) }
+    else if (e.key === 'Tab') { trigger.current?.focus(); setOpen(false) }
   }
-  const item = (it: MenuItem, danger: string) => (
+  const item = (it: MenuItem) => (
     <button key={it.key} type="button" role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} tabIndex={-1} data-action={it.key}
-      className={it.danger ? danger : undefined} aria-disabled={it.disabled || undefined}
+      className={it.danger ? 'sai-menu-danger' : undefined} aria-disabled={it.disabled || undefined}
       onClick={() => { if (it.disabled) return; close(); it.onSelect() }}>
       {it.icon}
       {it.icon || it.checked !== undefined ? <span className="sai-menu-label">{it.label}</span> : it.label}
@@ -90,22 +74,17 @@ export function Menu({ label, children, items, className, triggerClass, menuClas
   )
 
   return (
-    <span ref={wrap} className={own ? className : cx('sai-menu', className)}>
-      <button ref={trigger} type="button" className={triggerClass ?? (icon ? 'd-btn d-btn-square d-btn-ghost' : 'd-btn d-btn-secondary')} aria-label={label} aria-haspopup="menu" aria-expanded={open}
+    <span ref={wrap} className={cx('sai-menu', className)}>
+      <button ref={trigger} type="button" className={icon ? 'd-btn d-btn-square d-btn-ghost' : 'd-btn d-btn-secondary'} aria-label={label} aria-haspopup="menu" aria-expanded={open}
         disabled={disabled} data-testid={testId} onClick={() => setOpen(!open)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true) } }}>
         {children}
       </button>
-      {open && own && (
-        <div ref={list} className={menuClass} role="menu" aria-label={label} onKeyDown={move}>
-          {items.map((it) => item(it, 'is-danger'))}
-        </div>
-      )}
-      {open && !own && createPortal(
+      {open && createPortal(
         <div ref={list} className="sai-pop" style={style} onKeyDown={move}>
           {/* daisyUI styles menu rows as children of <li>; role="none" keeps the menu > menuitem tree for assistive tech. */}
           <ul className="d-menu" role="menu" aria-label={label}>
-            {items.map((it) => <li key={it.key} role="none">{item(it, 'sai-menu-danger')}</li>)}
+            {items.map((it) => <li key={it.key} role="none">{item(it)}</li>)}
           </ul>
         </div>,
         layerRoot(),

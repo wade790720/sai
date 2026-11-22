@@ -10,7 +10,6 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import '../features/settings/model-picker.css'
 import { layerRoot } from './cx'
 import { Input } from './Input'
 
@@ -41,14 +40,19 @@ export function usePopStyle(open: boolean, anchor: RefObject<HTMLElement | null>
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
   useLayoutEffect(() => {
     if (!open) return
-    const update = () => {
+    let frame = 0
+    const place = () => {
+      frame = 0
       const el = anchor.current
       if (el) setStyle(placePop(el.getBoundingClientRect(), window.innerWidth, window.innerHeight, prefer, minWidth))
     }
-    update()
+    // One placement per frame: scroll fires many times a frame and each setStyle re-renders the list.
+    const update = () => { if (!frame) frame = requestAnimationFrame(place) }
+    place()
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('resize', update)
       window.removeEventListener('scroll', update, true)
     }
@@ -92,9 +96,9 @@ export type SelectOption = {
   value: string
   label: string
   disabled?: boolean
-  /** Shared look only. Rows that follow each other with the same group get one heading with their count. */
+  /** Rows that follow each other with the same group get one heading with their count. */
   group?: string
-  /** Shared look only. Drawn before and after the label, in the row and in the trigger (a status dot, a tag). */
+  /** Drawn before and after the label, in the row and in the trigger (a status dot, a tag). */
   before?: ReactNode
   after?: ReactNode
 }
@@ -102,7 +106,7 @@ export type SelectOption = {
 const SEARCH_FROM = 8
 
 /** A themed replacement for a native <select>: same value, same onChange (only when the value changes). */
-export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', shared = false, placeholder, title, search, emptyText, foot }: {
+export function Select({ value, options, onChange, label, disabled, className, triggerRef, testId, prefer = 'down', placeholder, title, search, emptyText, foot }: {
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
@@ -114,17 +118,15 @@ export function Select({ value, options, onChange, label, disabled, className, t
   triggerRef?: Ref<HTMLButtonElement>
   testId?: string
   prefer?: 'down' | 'up'
-  /** The shared look (components/Select). False draws the look from before the shared controls. */
-  shared?: boolean
   /** What the trigger shows when no option has the value. */
   placeholder?: string
   /** The trigger's native hint: the whole value, when the trigger may cut it. */
   title?: string
-  /** Shared look only. A search field over a long list; it filters by label and value. */
+  /** A search field over a long list; it filters by label and value. */
   search?: { label: string; placeholder?: string }
   /** Shown when the search matches no row. */
   emptyText?: string
-  /** Shared look only. A note under the rows. */
+  /** A note under the rows. */
   foot?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -143,7 +145,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
   }
   useClickOutside(open, [root, pop], close)
   const current = options.find((o) => o.value === value)
-  const searching = shared && !!search && options.length > SEARCH_FROM
+  const searching = !!search && options.length > SEARCH_FROM
   const q = query.trim().toLowerCase()
   const shown = searching && q ? options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q)) : options
   // The list is hidden until it has a place, and a hidden field cannot take the focus: focus it once it is placed.
@@ -201,7 +203,6 @@ export function Select({ value, options, onChange, label, disabled, className, t
   }
 
   // daisyUI styles list rows as children of <li>; role="none" keeps the listbox > option tree for assistive tech.
-  const List = shared ? 'ul' : 'div'
   const row = (o: SelectOption, i: number) => (
     <div
       key={o.value}
@@ -210,16 +211,14 @@ export function Select({ value, options, onChange, label, disabled, className, t
       data-index={i}
       aria-selected={o.value === value}
       aria-disabled={o.disabled || undefined}
-      className={shared
-        ? `${i === active ? 'd-menu-focus' : ''}${o.value === value ? ' d-menu-active' : ''}`.trim()
-        : `sai-picker__row${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
+      className={`${i === active ? 'd-menu-focus' : ''}${o.value === value ? ' d-menu-active' : ''}`.trim()}
       onMouseEnter={() => !o.disabled && setActive(i)}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => pick(o)}
     >
-      {shared && o.before}
-      <span className={shared ? 'sai-listbox__label' : 'sai-picker__id'}>{o.label}</span>
-      {shared && o.after}
+      {o.before}
+      <span className="sai-listbox__label">{o.label}</span>
+      {o.after}
     </div>
   )
   const runs: { group?: string; rows: [SelectOption, number][] }[] = []
@@ -229,7 +228,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
     else runs.push({ group: o.group, rows: [[o, i]] })
   })
   return (
-    <div className={shared ? 'sai-listbox' : 'sai-picker sai-select'} ref={root} onKeyDown={onKey}>
+    <div className="sai-listbox" ref={root} onKeyDown={onKey}>
       <button
         ref={(el) => {
           button.current = el
@@ -239,7 +238,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
         type="button"
         role="combobox"
         data-testid={testId}
-        className={`${shared ? 'd-btn d-btn-secondary sai-listbox__trigger' : `sai-picker__trigger${open ? ' is-open' : ''}`}${className ? ` ${className}` : ''}`}
+        className={`d-btn d-btn-secondary sai-listbox__trigger${className ? ` ${className}` : ''}`}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -249,15 +248,15 @@ export function Select({ value, options, onChange, label, disabled, className, t
         title={title}
         onClick={() => (open ? close() : show())}
       >
-        {shared && current?.before}
-        <span className={shared ? 'sai-listbox__value' : 'sai-picker__id'}>{current?.label ?? placeholder ?? ''}</span>
-        {shared && current?.after}
-        <svg className={shared ? 'sai-listbox__chev' : 'sai-picker__chev'} viewBox="0 0 16 16" aria-hidden>
+        {current?.before}
+        <span className="sai-listbox__value">{current?.label ?? placeholder ?? ''}</span>
+        {current?.after}
+        <svg className="sai-listbox__chev" viewBox="0 0 16 16" aria-hidden>
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && createPortal(
-        <div className={shared ? 'sai-pop sai-listbox__pop' : 'sai-picker__pop is-fixed sai-select__pop'} ref={pop} style={shared ? { ...style, width: undefined, minWidth: style.width } : style}>
+        <div className="sai-pop sai-listbox__pop" ref={pop} style={{ ...style, width: undefined, minWidth: style.width }}>
           {searching && (
             <div className="sai-listbox__search">
               <Input
@@ -273,27 +272,25 @@ export function Select({ value, options, onChange, label, disabled, className, t
               />
             </div>
           )}
-          <List className={shared ? 'd-menu' : 'sai-picker__list'} role="listbox" id={`${id}-list`} aria-label={label}>
-            {shared
-              ? runs.map((run) => {
-                  const items = run.rows.map(([o, i]) => <li key={o.value} role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row(o, i)}</li>)
-                  if (run.group === undefined) return items
-                  const head = `${id}-g-${run.rows[0][1]}`
-                  return (
-                    <li key={head} role="none">
-                      <ul role="group" aria-labelledby={head} className="sai-listbox__group">
-                        <li role="presentation" className="d-menu-title"><span id={head}>{run.group}</span><span aria-hidden>{run.rows.length}</span></li>
-                        {items}
-                      </ul>
-                    </li>
-                  )
-                })
-              : shown.map(row)}
-            {shared && !shown.length && emptyText && <li role="presentation" className="sai-listbox__empty">{emptyText}</li>}
-          </List>
-          {shared && foot && <p className="sai-listbox__foot">{foot}</p>}
+          <ul className="d-menu" role="listbox" id={`${id}-list`} aria-label={label}>
+            {runs.map((run) => {
+              const items = run.rows.map(([o, i]) => <li key={o.value} role="none" className={o.disabled ? 'd-menu-disabled' : undefined}>{row(o, i)}</li>)
+              if (run.group === undefined) return items
+              const head = `${id}-g-${run.rows[0][1]}`
+              return (
+                <li key={head} role="none">
+                  <ul role="group" aria-labelledby={head} className="sai-listbox__group">
+                    <li role="presentation" className="d-menu-title"><span id={head}>{run.group}</span><span aria-hidden>{run.rows.length}</span></li>
+                    {items}
+                  </ul>
+                </li>
+              )
+            })}
+            {!shown.length && emptyText && <li role="presentation" className="sai-listbox__empty">{emptyText}</li>}
+          </ul>
+          {foot && <p className="sai-listbox__foot">{foot}</p>}
         </div>,
-        shared ? layerRoot() : document.body,
+        layerRoot(),
       )}
     </div>
   )

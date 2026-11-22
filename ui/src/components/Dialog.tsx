@@ -23,6 +23,9 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  // Read at key time: an inline onClose would otherwise re-bind the listener on every render.
+  const latest = useRef(onClose)
+  latest.current = onClose
 
   useEffect(() => {
     if (!open) return
@@ -40,7 +43,7 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose()
+        latest.current()
         return
       }
       if (e.key !== 'Tab') return
@@ -54,7 +57,7 @@ export function Dialog({ open, onClose, title, closeLabel, variant = 'center', f
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
