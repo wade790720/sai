@@ -159,7 +159,7 @@ def _upsert_env_local(env_name: str, value: Optional[str]) -> Path:
     if path.is_file():
         lines = path.read_text(encoding="utf-8").splitlines()
 
-    key_line = re.compile(rf"\s*(?:export\s+)?{env_name}\s*=")
+    key_line = re.compile(rf"\s*(?:export\s+)?(?:{env_name}|'{env_name}')\s*=")
     replaced = False
     new_lines: list[str] = []
     for line in lines:
